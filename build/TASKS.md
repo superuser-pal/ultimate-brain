@@ -129,7 +129,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-434 | Cancelled and People: the skill text, in one fork release | the fork, then `.agents/skills/` | after CC-430; vendored after CC-431 | `todo` |
 | U-52 | Rearrange your views and layouts | your space | now, before CC-433 | author's task |
 | U-53 | 0.19.0 in your space and brain | your space and brain | after 0.19.0 is released | author's task |
-| CC-435 | Record 0120: every open row has an Area, and the author's Domain home | decision and amendment pointers, this plan | the author's answers of 2026-11-30 | `in progress` |
+| CC-435 | Record 0120: every open row has an Area, and the author's Domain home | decision and amendment pointers, this plan | the author's answers of 2026-11-30 | `review` |
 | CC-436 | Every open row has an Area: the contract | `docs/notion-space-design.md`, `notion/views-guide.md`, `spec/assistant.md`, `spec/cli.md` | after CC-435 | `todo` |
 | CC-437 | Every open row has an Area: the CLI | `src/`, `tests/` | after CC-436 and CC-431 | `todo` |
 
@@ -206,7 +206,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Acceptance:** every skill rule of the contract is in one skill (a table in the PR, rule → file); each changed skill keeps its report short (counts, what needs the user, the next action); the end-to-end scenarios for §3 and §4 are written into the PR for CC-426 (0118 §2); the vendored snapshot equals the fork's tag; the leak and PR format checks pass.
 **Added by 0120 (2026-11-30):** the same fork release carries the "no Area" signal's skill text: the review and the weekly clean-up propose an Area and ask, and say nothing when the brain filled it by itself ([0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §4, CC-436's contract); vendored after CC-437.
 
-### CC-435 · Record 0120: every open row has an Area, and Domain homes in the author's layout · `in progress`
+### CC-435 · Record 0120: every open row has an Area, and Domain homes in the author's layout · `review`
 **Release:** 0.19.0
 **Changelog:** development only: decision 0120 plans "Needs a place" on Home, the Alert asking for an Area, a "no Area" signal and the author's Domain home for 0.19.0.
 **Output:** planning only, from the author's question and answers of 2026-11-30 (no CLI, spec, skill, template, live Notion, brain or CHANGELOG change). (1) Decision [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md): the Area is the one placement (§1), "Needs a place" on Home (§2), the Alert asking for an Area on six databases (§3), the "no Area" signal (§4), the Domain home in the author's layout (§5), what it may not do (§6); "Amended by 0120" lines in 0061, 0113 and 0119. (2) This plan: the "Added by 0120" paragraph and rows CC-436 and CC-437 in 0.19.0; an "Added by 0120" line under CC-432, CC-433 and CC-434. **Reuse choice (0104):** no new database, relation or automation; the Domain rollup and the existing Alert, assistant review, weekly clean-up, `notion_change` and `set_field` carry it.
