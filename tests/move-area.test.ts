@@ -208,10 +208,9 @@ test("BEFORE_MISMATCH, NO_CHANGE, DUPLICATE_PENDING, STALE_PROPOSAL and fix hold
   const wrong = await run(dir, ["apply"], { decisions: [{ proposal: fixId, action: "fix", note: "the project", fixes: [{ value: PROJECT }], decided_at: DECIDED, decided_by: "chat" }] });
   assert.equal(wrong.json.data.decisions[0].reason, "INVALID_RESULT");
 
-  for (const target of ["per-3h8w2n6c", "mtg-8c4n2p7w"]) {
-    const result = await run(dir, ["proposal", "new"], { proposals: [move(target)] });
-    assert.equal(result.json.error?.code, "INPUT_INVALID", result.stdout);
-  }
+  // A meeting takes a set_field on its area from 0.19.0 (place_note, 0120 §4; tests/no-area.test.ts); a person never does.
+  const person = await run(dir, ["proposal", "new"], { proposals: [move("per-3h8w2n6c")] });
+  assert.equal(person.json.error?.code, "INPUT_INVALID", person.stdout);
   await lintClean(dir);
 });
 

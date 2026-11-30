@@ -23,8 +23,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** The `source` prefix of every proposal Ultimate Assistant writes (spec/cli.md §5.6). */
 export const ASSISTANT_SOURCE = "agent:ultimate-assistant/";
 /** set_field: the target types each field takes, and the type of note it names (0072, 0092). */
-const SET_FIELDS: Readonly<Record<string, { targets: readonly string[]; type: string }>> = { area: { targets: ["project", "decision", "question", "reference", "source"], type: "area" }, domain: { targets: ["area"], type: "domain" } };
-const TARGET_NAMES: Readonly<Record<string, string>> = { project: "project", decision: "decision", question: "question", reference: "Document", source: "source", area: "Area" };
+/** A meeting takes `area` from 0.19.0: `place_note` places one that has none (0120 §4, assistant.md §6.1). */
+const SET_FIELDS: Readonly<Record<string, { targets: readonly string[]; type: string }>> = { area: { targets: ["project", "decision", "question", "reference", "source", "meeting"], type: "area" }, domain: { targets: ["area"], type: "domain" } };
+const TARGET_NAMES: Readonly<Record<string, string>> = { project: "project", decision: "decision", question: "question", reference: "Document", source: "source", meeting: "meeting", area: "Area" };
 
 /**
  * A source and its whole Documents move together (0092 §3, spec/cli.md §5.6): the group of a source or of a
@@ -138,7 +139,7 @@ export function checkNotionChange(workspace: Workspace, item: Record<string, unk
 /** Check a set_field input item and fill `before` and `area` (spec/cli.md §5.6). Returns whether it changes nothing. */
 export function resolveSetField(workspace: Workspace, item: Record<string, unknown>, fields: Record<string, unknown>, pointer: string): { noChange: boolean } {
   const spec = typeof item.field === "string" ? SET_FIELDS[item.field] : undefined;
-  if (spec === undefined) invalid(`${pointer}/field`, "must be area (a project, decision, question, Document or source) or domain (an Area)");
+  if (spec === undefined) invalid(`${pointer}/field`, "must be area (a project, decision, question, Document, source or meeting) or domain (an Area)");
   const target = workspace.get(String(item.target)) ?? unknownId(`${pointer}/target`, item.target);
   if (!spec!.targets.includes(target.type)) invalid(`${pointer}/field`, `${String(item.field)} is set on a ${spec!.targets.map((type) => TARGET_NAMES[type]).join(", ")}, and ${target.id} is a ${TARGET_NAMES[target.type] ?? target.type}`);
   if (item.field === "area") { const problem = projectsProblem(workspace, target); if (problem !== undefined) invalid(`${pointer}/target`, problem); }
