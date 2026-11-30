@@ -287,7 +287,7 @@ export function buildSeed() {
     t++;
     const list = DUE[status] || [null];
     const due = x.due !== undefined ? x.due : list[(dueCount[status] = (dueCount[status] || 0) + 1) % list.length];
-    return add("Tasks", x.key || `tsk:${slug(title)}`, { Name: title, Status: status || undefined, Due: day(due), Project: ref(x.project), Area: ref(x.area), Meeting: ref(x.meeting), Source: ref(x.source), Factory: ref(x.factory), Kind: x.kind, "Document asked": x.asked || undefined }, x.body || "", { synced: !!x.synced, ...(x.id ? { id: x.id } : {}) });
+    return add("Tasks", x.key || `tsk:${slug(title)}`, { Name: title, Status: status || undefined, Due: day(due), Project: ref(x.project), Area: ref(x.area), Meeting: ref(x.meeting), Source: ref(x.source), Factory: ref(x.factory), Kind: x.kind, "Document asked": x.asked || undefined, People: refs(x.people) }, x.body || "", { synced: !!x.synced, ...(x.id ? { id: x.id } : {}) });
   };
   for (const p of PROJECTS) p.tasks.forEach((title, i) => {
     const done = p.status === "Done";
@@ -306,7 +306,8 @@ export function buildSeed() {
   const qProject = ["prj:harbor", "prj:orbit", "prj:kitchen", "prj:kessel", "prj:hiring", "prj:orbit"];
   const rProject = ["prj:harbor", "prj:quill", "prj:tax-2026", "prj:studio-site", "prj:half-marathon", null];
   const areaOfProject = Object.fromEntries(PROJECTS.map((p) => [p.key, p.area]));
-  QUESTIONS.forEach((title, i) => task(title, { key: `tsk:question-${slug(ALL[i])}`, kind: "Question", status: ALL[i], project: qProject[i], area: areaOfProject[qProject[i]], synced: true, id: { prefix: "que" } }));
+  // The question waiting on someone (which of Bram's quotes is current) names him in People, as the ingest sets it (0119 §4).
+  QUESTIONS.forEach((title, i) => task(title, { key: `tsk:question-${slug(ALL[i])}`, kind: "Question", status: ALL[i], project: qProject[i], area: areaOfProject[qProject[i]], people: ALL[i] === "Waiting On" ? ["per:bram"] : undefined, synced: true, id: { prefix: "que" } }));
   RISKS.forEach((title, i) => task(title, { key: `tsk:risk-${slug(ALL[i])}`, kind: "Risk", status: ALL[i], project: rProject[i] || undefined, area: rProject[i] ? areaOfProject[rProject[i]] : "area:pipeline", synced: true, id: { prefix: "que" } }));
   // What Sam wants built next in each Factory; a taken one carries its workflow item's wi- id (connected-workflows.md §8.4).
   const FACTORY_TASKS = {
@@ -325,9 +326,12 @@ export function buildSeed() {
   task("Summarise the hosting move for the case study", { key: "tsk:kept-as-document", status: "Done", due: -30, project: "prj:harbor", area: "area:client-work", body: "## Hosting move\n\nFly.io to Hetzner in two evenings. The data stayed in Germany throughout.\n" });
   task("Overdue for a long time", { key: "tsk:very-overdue", status: "To Do", due: -45, area: "area:home" });
   task("Due far in the future", { key: "tsk:far-future", status: "To Do", due: 300, area: "area:finances" });
-  task("Waiting on someone, in a Domain-less Area", { key: "tsk:waiting-no-domain", status: "Waiting On", due: 5, area: "area:reading" });
+  task("Waiting on someone, in a Domain-less Area", { key: "tsk:waiting-no-domain", status: "Waiting On", due: 5, area: "area:reading", people: ["per:corin"] });
   task("A task linked to everything", { key: "tsk:linked-to-everything", status: "Doing", due: 1, kind: "Task", project: "prj:harbor", area: "area:client-work", meeting: "mtg:harbor-go-live-date-check", source: "inb:only-keep-waiting", factory: "fac:harbor-api", synced: true, id: { prefix: "mtg", key: "mtg:harbor-go-live-date-check" } });
   task("A task in an archived Area", { key: "tsk:archived-area", status: "Someday", due: null, area: "area:teaching" });
+  // The Cancelled project's open tasks (0119 §3): one yours, one waiting on someone (People, 0119 §4). Last, so no other row moves.
+  task("Order the kiosk's card reader", { key: "tsk:kiosk-card-reader", status: "To Do", due: 4, project: "prj:fair-kiosk", area: "area:makers" });
+  task("Get the stall plan from Gwen", { key: "tsk:kiosk-stall-plan", status: "Waiting On", due: -2, project: "prj:fair-kiosk", area: "area:makers", people: ["per:gwen"] });
   fault("neglect-01", "neglect", "Pension consolidation is Active with no meeting, input or finished task.", ["prj:pension"]);
   fault("neglect-02", "neglect", "The goal for the studio site is twelve days past its deadline and its key results are unmet.", ["goal:studio-site"]);
   fault("neglect-03", "neglect", "The 2026 tax return passed its end date with tasks still open.", ["prj:tax-2026"]);
@@ -429,7 +433,7 @@ function minutes(title, topics, attendees, projects, x = {}) {
   return out.join("\n");
 }
 const transcript = () => "Jonas: Can we move the release a week?\nYuki: Only if the store review is quick.\nJonas: Then keep the date, and drop the German screens for now.\nYuki: I'd rather keep German and drop the reminder settings.\nJonas: Let me ask Helena.\n";
-const briefBody = (p) => (p.summary ? `## Brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
+const briefBody = (p) => (p.summary ? `## Project brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
 const overviewBody = (name, projects) => `## Overview\n\nPlan: ${name} follows the plan in its TASKS.md.\n\nBuilding now\n- the next endpoint on the list\n\nNext\n- what Sam asked for under "What should happen next here?"\n\nDone lately\n- two items in the last 14 days\n\n${projects.length} project${projects.length === 1 ? "" : "s"} linked.\n`;
 const WITHHELD_REPORT = "Withheld: this report rests on content you excluded from the brain, or was written before you excluded it, so it is not shown. Tick Refresh asked to rebuild it from what the brain may use now.\n";
 const docBody = (title, p) => (p ? `## ${title}\n\n${p.topics.map((t) => `### ${t[0]}\n\n${t[1]}\n\n- Decided: ${t[2]}\n- Open: ${t[3]}\n`).join("\n")}` : "");

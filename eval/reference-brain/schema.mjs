@@ -1,4 +1,4 @@
-// The Notion side of the reference brain (CC-424, decision 0118 §3): the databases of a space at migration 0031,
+// The Notion side of the reference brain (CC-424, decision 0118 §3): the databases of a space at migration 0032,
 // with only the properties a seed row may carry. Formulas, rollups, buttons and created/edited times are Notion's.
 // A two-way relation is written from one side only (the side listed here); Notion fills the other.
 //
@@ -62,7 +62,7 @@ export const DATABASES = {
     prefix: "prj",
     properties: {
       Name: { type: "title" }, Summary: { type: "text" },
-      Status: { type: "select", options: ["Planned", "Active", "On Hold", "Done"] },
+      Status: { type: "select", options: ["Planned", "Active", "On Hold", "Done", "Cancelled"] },
       Priority: { type: "select", options: ["High", "Medium", "Low"] },
       Dates: { type: "date" }, Area: { type: "relation:Areas" }, Goal: { type: "relation:Goals" },
       Client: { type: "relation:Orgs" }, People: { type: "relation:People" }, "Key Facts": { type: "text" },
@@ -104,6 +104,7 @@ export const DATABASES = {
       Due: { type: "date" }, Project: { type: "relation:Projects" }, Area: { type: "relation:Areas" },
       Meeting: { type: "relation:Meetings" }, Source: { type: "relation:Inbox" },
       Factory: { type: "relation:Factories", limit: 1 }, Kind: { type: "select", options: ["Task", "Question", "Risk"] },
+      People: { type: "relation:People" }, // who you wait on (0119 §4, migration 0032)
       "Document asked": { type: "checkbox" }, "Brain ID": { type: "text" },
     },
   },

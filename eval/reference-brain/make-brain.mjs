@@ -169,7 +169,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   }
 
   // ---- Projects (the shared three are memory-0.12's notes, merged above) ----
-  function briefOf(p) { return p.summary ? `## Brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : ""; }
+  function briefOf(p) { return p.summary ? `## Project brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : ""; }
   for (const r of rows.filter((r) => r.database === "Projects" && r.brain_id && !where.has(r.brain_id))) {
     const p = story[r.key];
     // Its facts, each as it came from the row (Key Facts, cli.md §5.14.4), with the entry that says so.

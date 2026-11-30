@@ -8,7 +8,7 @@ The first part holds the contract, the story and the Notion side. The second par
 |---|---|
 | `story.mjs` | The story: the organisations, people, Domains, Areas, goals, projects and Factories, written by hand |
 | `seed.mjs` | Builds every Notion row from the story, spreads the rows over every state, and lists the planted faults and the input packs |
-| `schema.mjs` | The databases of a space at migration 0031, with the properties and options a seed row may carry |
+| `schema.mjs` | The databases of a space at migration 0032, with the properties and options a seed row may carry |
 | `build.mjs` | Checks the seed against the schema and writes `notion-records.json` and `expected.json` |
 | `ids.mjs` | The one id function. A row's Brain ID and its note's id both come from it |
 | `make-brain.mjs` | Writes the Git brain from the same seed, links it, and writes `expected-brain.json` |
@@ -53,7 +53,7 @@ The script does not write views, buttons, templates or the Notion agent. The spa
 
 The author's answers of 2026-11-30 (0118 §11's lines for this task):
 
-1. **Size: about 400 rows in Notion.** At least 3 Domains, 8 Areas, 8 goals with 20 key results, 14 projects, 6 Factories, 45 people, 15 organisations, 40 meetings, 60 Inbox rows, 150 tasks and 30 documents. Today it holds 430 rows: 49 meetings, 70 Inbox rows and 34 documents among them. memory-0.12's seven sources and two withheld reports have a row each. `tests/reference-brain.test.mjs` holds these as minimums.
+1. **Size: about 400 rows in Notion.** At least 3 Domains, 8 Areas, 8 goals with 20 key results, 14 projects, 6 Factories, 45 people, 15 organisations, 40 meetings, 60 Inbox rows, 150 tasks and 30 documents. Today it holds 433 rows: 49 meetings, 70 Inbox rows and 34 documents among them. memory-0.12's seven sources and two withheld reports have a row each. `tests/reference-brain.test.mjs` holds these as minimums.
 2. **The story: one person with work and a personal life.** Sam Ortiz runs Northlight Studio and has a home, a knee and a tax return. The client projects Harbor, Orbit and Quill are those of [`eval/memory-0.12`](../memory-0.12/README.md), with the same names and facts, so its 108 cases stay valid on the Git brain of the second part. Three Domains (Studio, Personal, Community), one archived Domain and one Area with no Domain.
 3. **Dates are offsets from the day of the reset.** `--anchor` is that day. "Due yesterday" is always yesterday, so Today, Upcoming, overdue and the countdowns look the same on every run. The same anchor gives the same bytes: no clock, no randomness.
 4. **Notion first.** The space is filled from this part so the author can review it with real volume; the Git brain and the input packs follow from the same story.
@@ -63,12 +63,12 @@ The author's answers of 2026-11-30 (0118 §11's lines for this task):
 A view, a filter, a rollup or a formula that is never shown a row is never tested. The seed holds, and the tests check:
 
 - every option of every select, status and multi-select;
-- **Tasks:** each of the six statuses with Task, Question, Risk and no Kind; overdue, due today, upcoming and undated; linked to a Project, an Area, a Meeting, an Inbox row, a Factory, to all of them and to nothing; one with no status;
+- **Tasks:** each of the six statuses with Task, Question, Risk and no Kind; overdue, due today, upcoming and undated; linked to a Project, an Area, a Meeting, an Inbox row, a Factory, to all of them and to nothing; one with no status; Waiting On tasks with People, the one person waited on (0119 §4), a question among them;
 - **Inbox:** each of the nine Kinds as New, Ready and Done; a changed version with the row it was changed from; Only keep; Keep as document asked; a skipped duplicate; an empty capture;
 - **Documents:** each of the five Origins in each Lifecycle; a report linked to its Ask row; one accepted; one with a refresh asked and What to fix; one kept from a task;
 - **Meetings:** minutes to review, Ready, Done with its id and Ingested At, Skipped; past, today, upcoming and undated; a weekly series; a transcript with no minutes; minutes in the old shape;
 - **Goals and key results:** every status; a goal past its deadline; Number and Milestone results at 0, part way and 1; target equal to start, current above target, no numbers, no goal;
-- **Projects, Areas, Factories:** every status and priority; the workflow settings in each logging level; an archived row in each; a project and a goal with no Area.
+- **Projects, Areas, Factories:** every status and priority, Cancelled among them: a project closed with open tasks and an end date still ahead (0119 §3); the workflow settings in each logging level; an archived row in each; a project and a goal with no Area.
 
 ### The planted faults
 
@@ -165,7 +165,7 @@ There is no `corrections` entry, no `BOTH_CHANGED`, no `UNKNOWN_BRAIN_ID` and no
 
 Each rule keeps one thing out of the comparison. Nothing else is skipped.
 
-- **A page's sections.** A project's Brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
+- **A page's sections.** A project's Project brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
 - **`@notion_body`.** The hash of a body as Notion returns it. Offline it is the hash of the record's body. A writer that reads the page back gives the real one in the map: `{ "<seed key>": { "page": "…", "notion_body": "sha256:…" } }`.
 - **Key results.** `sync plan` returns one update per key result, and `sync apply` refuses each. The linker skips them, so a goal's `notion_fields` hold no `key_results` and the first real plan returns the 21 updates.
 - **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.
@@ -183,3 +183,4 @@ Each rule keeps one thing out of the comparison. Nothing else is skipped.
 - **Last edited time** is Notion's, so "Gone quiet" on Projects shows nothing right after a reset: every row was just written.
 - **Rollups, formulas and buttons** are Notion's; the seed gives them rows to work on and writes none of them.
 - **Views, filters and page layouts** belong to the space, from the template and its migrations.
+- **Migration 0032 comes before the reset that writes this seed.** The seed sets Tasks · People and a Cancelled project, which a space at 0031 has no property or option for, and a reset empties every property the seed leaves unset, People included. So a space at 0031 gets migration 0032's Part A first (A1 and A2 at least), then the reset.

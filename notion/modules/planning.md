@@ -18,7 +18,7 @@ Goals and key results above your areas and projects (decisions 0020, 0048; docs/
 | Descriptions per [Prompt 5](../prompts/05-ownership.md): every property of Key Results "Owner: you."; Goals Status, Archived, Key Results, Projects, Progress, Countdown "Owner: you."; Name, Area "Owner: you when creating, then brain."; Projects Goal "Owner: you when creating, then brain."; Brain ID and Last Synced "Owner: system. Do not edit."; the rest "Owner: brain." | agent |
 | Record the ids: `brain config set notion.databases.goals '"<id>"'` and `brain config set notion.databases.key_results '"<id>"'` | agent |
 
-**Notion AI**, on **Brain Data**: items 1–3 of [Prompt 4](../prompts/04-formula-rollup.md) (Key Results Progress, Goals Progress and Countdown), with "Add only these. Don't change anything else." The hand-pasted Countdown formula is there if Notion AI gets it wrong.
+**Notion AI**, on **Brain Data**: items 1–3 of [Prompt 4](../prompts/04-formula-rollup.md) (Key Results Progress, Goals Progress and Countdown), and item 13's Goals line (Alert), with "Add only these. Don't change anything else." The hand-pasted Countdown and Alert formulas are there if Notion AI gets them wrong. **By hand:** the **Archive this** button on Goals, and Alert first in a goal's heading ([migration 0032](../migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md) A5, A8).
 
 ### 3 · Pages and views
 

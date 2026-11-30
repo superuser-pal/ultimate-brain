@@ -9,7 +9,7 @@ First delete the lines of modules you didn't choose ([CHECKLIST](../CHECKLIST.md
 ```text
 Ignore the module names in square brackets at the start of lines.
 On this page ("Archive") add one tab per numbered item, each with one linked view:
-1. Tab "Projects": "Projects", Table, named "What's finished?": filter Status is Done or Archived is checked (a filter group joined with Or); sort Dates (end) descending; show Name, Dates, Status.
+1. Tab "Projects": "Projects", Table, named "What's finished?": filter Status is Done or Status is Cancelled or Archived is checked (a filter group joined with Or); sort Dates (end) descending; show Name, Dates, Status.
 [Planning] 2. Tab "Goals": "Goals", Table, named "Which goals are closed?": filter Status is Achieved or Dropped, or Archived is checked (a filter group joined with Or); sort Deadline descending; show Name, Status, Deadline.
 3. Tab "Areas": "Areas", List, named "Which areas did I close?": filter Archived is checked; sort Name; show Name.
 [Documents] 6b. Tab "Documents": "Documents", List, named "Which documents are archived?": filter Lifecycle is Archived; sort Name; show Name, Project.

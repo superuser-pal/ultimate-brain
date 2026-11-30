@@ -29,6 +29,7 @@ In the databases on "Brain Data", add these two-way relations. Use exactly these
 [Tasks] - Tasks "Area" ↔ Areas "Tasks"
 [Tasks] - Tasks "Meeting" ↔ Meetings "Tasks"
 [Tasks] - Tasks "Source" ↔ Inbox "Tasks"
+[Tasks] - Tasks "People" ↔ People "Tasks"
 - Areas "Domain" ↔ Domains "Areas" (limit Areas' side to one page)
 [Orgs] - Domains "Org" ↔ Orgs "Domains"
 [Factories] - Factories "Area" ↔ Areas "Factories" (limit Factories' side to one page)

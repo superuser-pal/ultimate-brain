@@ -7,6 +7,7 @@ The default page templates as they exist in the live Notion space, plus the impr
 - **Ids:** template, page and view ids are left out (`<id>`): the product repo holds no Notion ids from a real workspace (AGENTS.md, decision 0038). Look them up live.
 - **Since 0.16.0** ([migration 0027](migrations/0027-one-place-to-decide.md), decision 0099): the Decisions and Questions views and toggles are gone from the Areas, Projects and Meetings templates, and the area home has no "Review waiting" tab (0096). The snapshot below shows them removed; the rest is as last pulled.
 - **Since 0.18.0** ([migration 0031](migrations/0031-domain-homes-factories-and-home-cards.md), decision 0113): the Domains template is the Domain's home ([views-guide.md](views-guide.md) §9a), and Factories has one (§9b). The snapshot below has neither yet: the rest is as last pulled.
+- **Since 0.19.0** ([migration 0032](migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md), A10; decision 0121 §7, CC-439): the brain's toggle is **Area brain brief** in the Areas template and **Project brief** in the Projects template ("Brief" in both before), under the Projects template's new gray line; the snapshot below shows them renamed. The Domains template's layout from 0.19.0 is the author's (decision 0120 §5), recorded by CC-433. The rows' Alert line and the Archive this button are properties, in the page layouts ([views-guide.md](views-guide.md) §9), not in a template.
 - **Last pulled:** 2026-10-21, through the Notion API, read-only, after migration 0005 (U-13). Only Areas and Inbox changed since the 2026-10-14 pull. The API shows headings and linked views, not view tabs or filters; those are as built by hand from Prompt 6.
 
 The API returns each linked view's title and URL, but not its filters, sorts or visible properties. The filters listed below are the ones Prompt 6 asked for; they have not been checked live.
@@ -21,6 +22,7 @@ Legend: `▦` linked view · `▸` toggle · `## ▸` toggle heading.
 Template id `<id>`. Header shows the "People via projects" and "Clients via projects" rollups (page layout); migration 0005 removed the other two.
 
 ```text
+## ▸ Area brain brief                brain-written (0041, 0121; "Brief" before 0.19.0)
 ### What am I working toward here?   ▦ Goals       Area is this page, Status Active
 ### What's active here?              ▦ Projects    Active · Planned · Done
 ### What's on my plate here?         ▦ Tasks       Open · Waiting On · Done
@@ -42,9 +44,9 @@ Template id `<id>`
 Template id `<id>`
 
 ```text
-## ▸ Brief           brain-written (0026)
+gray italic: "The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo."
+## ▸ Project brief   brain-written (0026; "Brief" before 0.19.0)
 ## ▸ Decision log    brain-written (0026)
-gray italic: "Brief and Decision log above are written by the brain. Add your own notes in My notes."
 ### What's on my plate here?         ▦ Tasks       Open · Waiting On · Done
 ### Which meetings?                  ▦ Meetings    Upcoming · Past
 ### Who's involved?                  ▦ People

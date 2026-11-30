@@ -95,7 +95,8 @@ test("the design, the views guide and the module guides agree on the Tasks butto
   assert.match(design, /\| Keep \| Keep as document \| Tasks \(0\.16\.0, 0100\) \| Document asked \| — \| Tasks \(acted on with Documents\) \|/);
   const guide = await read("notion/views-guide.md");
   assert.match(guide, /^\| Keep \| Keep as document \| Tasks \| Document asked → checked \(nothing else: decision 0100\) \|/m);
-  assert.match(guide, /^\| Tasks \| Keep, Status, Due, Kind \| Panel · Document asked, /m);
+  // Migration 0032 (0119 §1) puts the Alert first in the heading; the rest stays.
+  assert.match(guide, /^\| Tasks \| (Alert, )?Keep, Status, Due, Kind \| Panel · Document asked, /m);
   assert.match(guide, /^\| Inbox \| .* \| Main · Domain, Document asked, Only keep, Kind, Changed from, What changed, /m);
   assert.match(guide, /^\| Documents \| .* Asked in, Task, Origin, Summary \|/m);
   assert.match(guide, /Kind Changed\) shows here too/);

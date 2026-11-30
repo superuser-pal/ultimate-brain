@@ -123,8 +123,20 @@ test("migration 0030's part D: the three texts by hand, each with its already-do
   assert.match(d, /Neither holds "6\. Then ask me about the task items in rounds of at most five" \(A3's text\) or "Ask me nothing to decide:"/);
   assert.match(d, /replace "not here\." with "not here, except a Weekly row's Actions and clean-up items, which I tick in that row\."/);
   const assistant = await read("notion/brain-assistant.md");
+  // A later migration may replace a passage part D quotes: brain-assistant.md then holds the replacement, and that
+  // migration names both (0032's A11 renames the brief toggles, decision 0121 §7).
+  const replacedLater: Record<string, { migration: string; now: string }> = {
+    "- Never touch a project's or area's \"Brief\"": { migration: "notion/migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md", now: "- Never touch a project's \"Project brief\"" },
+  };
   for (const quoted of ["- A Weekly row's ticks, its Your note lines and its Brain Status are mine:", "- Never touch a project's or area's \"Brief\"", "4. A row whose headings are \"Your week\" and \"Clean-up\"", "For a Weekly row whose Brain Status is New"]) {
-    assert.ok(assistant.includes(quoted), `brain-assistant.md holds what part D quotes: ${quoted}`);
+    const later = replacedLater[quoted];
+    if (later === undefined) {
+      assert.ok(assistant.includes(quoted), `brain-assistant.md holds what part D quotes: ${quoted}`);
+      continue;
+    }
+    const replacing = await read(later.migration);
+    assert.ok(replacing.includes(quoted) && replacing.includes(later.now), `${later.migration} replaces ${quoted} with ${later.now}`);
+    assert.ok(assistant.includes(later.now) && !assistant.includes(quoted), `brain-assistant.md holds the replacement: ${later.now}`);
   }
   const d4 = section(d, "### D4 · Read it back (by hand)", "\n## ");
   assert.match(d4, /Kind \*\*Weekly\*\*, Brain Status \*\*New\*\*/);
