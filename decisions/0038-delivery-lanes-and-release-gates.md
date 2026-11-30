@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-18
+**Amended by 0118:** [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (2026-11-30): one release per planned set; a same-day patch only for a trust, data-loss or recovery fault; `main` is released only through a candidate that passed the end-to-end run
 **Amended by:** [0103](0103-first-things-first-and-upgrades-with-unrelated-work.md) (2026-11-17; 0.16.1): an upgrade preserves unrelated uncommitted work and refuses only conflicting changes, naming the exact paths
 
 ## Context
