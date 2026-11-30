@@ -42,7 +42,8 @@ Both modes run the same steps and write the same things. The one difference is t
 7. **Select** (deterministic): `brain weekly select --input <judged>`, the input naming the plan by its `input_hash` (no copy of the plan), applies the limits (§5), repetition and dismissals (§7), and the priority order. It returns the row's items (Actions, doubtful items, session items, §6.1), the queued remainder and the counts, and saves them as a second hand-off file.
 8. **Write the proposals** for new items (§6.2): `brain proposal new`, all `pending`, nothing applied; a carried item's proposal gets this week in `weekly` (§15.6).
 9. **Write the report**: the skill writes Your week's prose (In short, the Highlights, Focus first's reasons) from step 3's candidates (§3). `brain weekly record --input`, naming the plan by its `input_hash` and carrying only the proposals, the prose and step 5a's result, reads the two hand-off files, renders the rest (Done this week, Actions, Waiting for you, Already cleaned, For you to tick) from steps 5a and 7, checks the shape (§3.3), writes the report (§2), updates `_weekly/state.json`, logs, and removes the hand-off files. Then `brain index`, `brain views`, `brain lint`, and a commit of exactly the paths written.
-10. **Publish** (§9.3): the week's Inbox row, Kind Weekly, with the ticks and notes it already has (§15.7), and an earlier row whose items moved (§15.6). Then `brain sync record`, commit, push per `settings.push`, and remove the attempt marker. No proposal is published (capture-and-review §7.1).
+9a. **Area reads** (0.19.0, [0121](../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md); §16): after `weekly record` and before `brain index`, the brain's read of each Area that isn't archived, by `brain area read` and `brain area brief --by weekly` (cli.md §5.40), within the budget. Its files go in step 9's commit.
+10. **Publish** (§9.3): the week's Inbox row, Kind Weekly, with the ticks and notes it already has (§15.7), an earlier row whose items moved (§15.6), and from 0.19.0 each Area whose read step 9a wrote (§16.2). Then `brain sync record`, commit, push per `settings.push`, and remove the attempt marker. No proposal is published (capture-and-review §7.1).
 
 **It never:** applies a proposal, including one the user already approved or ticked (that is catch-up's job, 0075 §6, §15.4), except the mechanical items of §15.2 it applies alone; reads or applies a tick; runs catch-up or ingests an input; writes a Notion-owned field; asks a question unattended; or starts a research agent or a sub-agent (0075 §7).
 
@@ -507,3 +508,27 @@ Under each doubtful item, the Notion row holds a toggle **Show the change** with
 
 ### 15.7 Ownership in the row (0110 §4, 0101)
 The row's body is the brain's (docs/notion-space-design.md §2), except **the ticks and the text after `Your note:`, which are yours**, and Brain Status's Ready. The brain never ticks or unticks a to-do and never writes a Your note line's text: a rerun in the same week, and every publish of the row, keeps each item's tick and note as you left them (cli.md §5.34, `--row-state`), and an item no longer offered loses its line with them. What you write anywhere else in the row's body is overwritten by the next publish, as for any brain-written body.
+
+## 16. The area reads (0.19.0, decision [0121](../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §1 to §5)
+
+Each Area's brief opens with the brain's read: highlights, one recommendation or none, and the lines the CLI computes (schema §16.3.1). The weekly run writes it; a session writes it on request; a catch-up never does (0121 §3).
+
+### 16.1 In the weekly run (step 9a)
+- **Which Areas:** every Area that isn't archived. For each, in title order, the skill runs `brain area read <area> --snapshot <weekly_snapshot> --week <this week's report>`. When it says `changed: false`, the Area keeps its read and its date, and nothing more is done for it.
+- **The model's part:** from `changes` and `projects` only, the skill writes one to three Highlights and the Recommendation, or `null` (schema §16.3.1), then runs `brain area brief <area> --input <file> --snapshot … --week … --by weekly`. It reads nothing else for it: no `brain query --read`, no search, no other agent (§10).
+- **The budget:** the read comes after the judging of step 6 and uses the same soft budget (§10): the deadline and `settings.weekly.max_judged`, each Area that needs a read counting one. At most **12** Areas get a new read in one run (`AREA_READS_MAX`), those with the most `changes` first, then by title; the others keep last week's read and come first next week. An Area not reached is not a failure and doesn't make the run partial: its read keeps its date, which says how old it is.
+- **Quiet runs** (§9.1) write no read: a quiet week has nothing new, so every Area keeps its read (0121 §3). A failure of one Area's `area brief` is logged in `failures` and the run goes on.
+
+### 16.2 Publishing
+The weekly run renders the Areas whose read it wrote, with the week's row, under `settings.publish` (§9.3): `sync render --ids <their ids>`. The skill writes each into the area page's **Area brain brief** toggle heading (cli.md §5.14.4: the read first, then the facts). Under `ask` an unattended run publishes nothing, and the next attended publish sends them, as it sends the row.
+
+### 16.3 On request, in a session
+"Refresh this area's brief" (or "… the brief of <area>"): the skill reads Notion into the assistant snapshot as step 2 does, runs `brain area read`, writes the Highlights and the Recommendation as §16.1 says, runs `brain area brief --by session`, commits the read with the message `area: read <area title>`, and publishes that Area. With `changed: false` it says the read is up to date and writes nothing. Any session may run it; the weekly review's skill holds the steps.
+
+### 16.4 What the read may do, and what it may not (0121 §4, §6)
+- **It is the brain's, and never read back.** It is replaced whole at each write; an edit made in the toggle in Notion is lost at the next publish, and nothing reads it (schema §16.3.1). It writes into no page but the Area's own toggle, and into no other toggle of that page.
+- **A recommendation is words.** Nothing it suggests changes until the user says yes in a session, through an action that exists: a proposal, a `set_field`, a merge (0003, 0096). It writes no proposal of its own.
+- **It shows what a view may show:** `area read` gives only what the eligibility rule lets §16's views show (eligibility.md), so a restricted note is never named.
+- **It adds** no database, property, automation or paid-plan feature, and a catch-up never writes it.
+- **Lifecycle** (0104 §2): source and owner, the area's notes and the snapshot; permission to read, the weekly run's and the session's; transformation, the CLI's lines and the model's highlights and recommendation, with no approval since it changes no knowledge; canonical place, its file in Git (schema §16.3.1), which the end-to-end run can read; later use, none (never evidence, ingested, searched or cited); shown, the Area brain brief toggle; read back, never; correction and failure, the next write replaces it, and a stale read shows its date.
+
