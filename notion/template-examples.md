@@ -15,9 +15,9 @@ Every row is invented. They tell one story with synthetic names only: a kickoff 
 | 5 | Projects | `Example · Website refresh` | | Area → 2 |
 | 6 | Meetings | `Example · Kickoff with Northwind` | Brain Status New; Date the day you build it; the minutes below | Project → 5, Area → 2, Attendees → 4 |
 | 7 | Tasks | `Example · Send the project plan` | Status To Do; Document asked unticked | Project → 5, Meeting → 6, Area → 2, Factory → 14 |
-| 8 | Tasks | `Example · Brand guidelines from Sam` | Status Waiting On; Document asked unticked | Project → 5, Meeting → 6, Area → 2 |
-| 9 | Inbox | `Example · Notes from a call with Sam` | Kind Capture, Brain Status Done, Summary below; Document asked unticked, Only keep empty, Changed from and What changed empty, Brain ID empty | Project → 5, People → 4 |
-| 10 | Tasks | `Example · Can the site go live by the end of March?` | Status Waiting On, Kind Question; Document asked unticked, Brain ID empty | Project → 5, Meeting → 6, Area → 2 |
+| 8 | Tasks | `Example · Brand guidelines from Sam` | Status Waiting On; Document asked unticked | Project → 5, Meeting → 6, Area → 2, People → 4 |
+| 9 | Inbox | `Example · Notes from a call with Sam` | Kind Capture, Brain Status Done, Summary below; Document asked unticked, Only keep empty, Changed from and What changed empty, Brain ID empty | Project → 5, Area → 2, People → 4 |
+| 10 | Tasks | `Example · Can the site go live by the end of March?` | Status Waiting On, Kind Question; Document asked unticked, Brain ID empty | Project → 5, Meeting → 6, Area → 2, People → 4 |
 | 11 | Documents | `Example · Website refresh brief` | Origin Kept, Lifecycle Reviewed, Summary below; Accepted unticked, Accepted at empty, Refresh asked unticked, What to fix empty, Task empty, Brain ID empty | Project → 5, Area → 2, Sources → 9 |
 | 12 | Goals | `Example · Launch three client websites this year` | Status Active, Why below | Area → 2, Projects → 5 |
 | 13 | Key Results | `Example · Sites launched` | Kind Number, Start 0, Current 1, Target 3 | Goal → 12 |
@@ -224,6 +224,7 @@ The relations of prompt 4's rows. Each relation points to the row with exactly t
 | Tasks `Example · Brand guidelines from Sam` | Project | `Example · Website refresh` |
 | | Meeting | `Example · Kickoff with Northwind` |
 | Inbox `Example · Notes from a call with Sam` | Project | `Example · Website refresh` |
+| | Area | `Example · Clients` (since 0.19.0: every Example row has a place, decision 0120) |
 | | People | `Example · Sam Rivera` |
 | Tasks `Example · Can the site go live by the end of March?` | Project | `Example · Website refresh` |
 | | Meeting | `Example · Kickoff with Northwind` |
@@ -237,6 +238,7 @@ The relations of prompt 4's rows. Each relation points to the row with exactly t
 | | Projects | `Example · Website refresh` |
 | Tasks `Example · Send the project plan` | Factory | `Example · Northwind website` |
 | The three Example Tasks | Area | `Example · Clients` (since 0.18.0: the Area the brain gives a task from its Project, decision 0114) |
+| Tasks `Example · Brand guidelines from Sam` and `Example · Can the site go live by the end of March?` | People | `Example · Sam Rivera` (since 0.19.0: who you wait on, the one person the minutes name, decision 0119 §4) |
 
 What prompt 2 can miss, set the same way:
 
@@ -252,7 +254,7 @@ Then check prompt 2's other relations against "The story" (Domain on the Area, O
 ## Check by hand
 
 - Brain Data starts with the callout, word for word.
-- Each of the fourteen rows exists once, with its title exactly as in "The story" (the prefix `Example · ` with the middle dot), its state and every relation of step 7 and "The story"; every Brain ID is empty. Sam's Role is Marketing lead, Northwind's Relationship is Client, and the Meeting has its Date and Area, and the Document its Area.
+- Each of the fourteen rows exists once, with its title exactly as in "The story" (the prefix `Example · ` with the middle dot), its state and every relation of step 7 and "The story"; every Brain ID is empty. Sam's Role is Marketing lead, Northwind's Relationship is Client, and the Meeting has its Date and Area, and the Document and the Inbox row their Area. The two Example tasks that wait on Sam have People `Example · Sam Rivera`; `Example · Send the project plan`, yours, has none.
 - The Meeting is **New**, and its page still has the template's blocks (the "Before setting Ready" callout, the notice, the Meeting notes block and the toggles), with the minutes below them. The question's Task is **Waiting On** with Kind **Question**. The Inbox row is **Done**, and its Changed from and What changed are empty. Nothing on the Document is ticked, and its Task is empty. No task's Document asked is ticked: a ticked one would be kept as a Document by the next catch-up.
 - The pages link to each other: the Project page lists the Meeting, the three Tasks, the Inbox row and the Document; the Project, the Meeting and the Document each show Domain `Example · Work`, and the `Example · Work` page lists all three in its views (decision 0105), with the Goal and the Factory (decision 0113); the Factory's page shows its Overview, and `Example · Send the project plan` on its board under To Do; Projects → Factories lists it; the Tasks page lists the question's Task under Questions; Plan shows the Goal at 33%.
 - The coordinator's read-only scan (TEMPLATE.md, step 10) lists these fourteen rows as Example rows, and nothing else.
@@ -281,3 +283,11 @@ After migration 0031 has added the Domain rollups, the Domains page template, Ho
 1. **Row 14:** create it as "Row 14" above says, with its two relations, and set **Factory** on row 7 and **Area** on the three Example tasks (step 7's table).
 2. **Row 1:** `Example · Work`'s page gets the Domain's home (migration 0031, B2).
 3. **Check by hand** as above: fourteen rows on Brain Data; `Example · Work`'s page lists the Area, the Project, the Goal, the Factory, the Meeting and the Document, and `Example · Send the project plan` under No date; its Inbox view is empty (the Example Inbox row has no Area).
+
+## Updating a copy to 0.19.0
+
+After migration 0032's Part A has added People on Tasks, the Alert lines and Needs a place (A1 to A12), its A13, on the copy's Brain Data (the agent through the API with your yes, or by hand):
+1. **People on two tasks:** set **People** to `Example · Sam Rivera` on `Example · Brand guidelines from Sam` (row 8) and `Example · Can the site go live by the end of March?` (row 10), the two tasks that wait on Sam, as the brain would have set them from the minutes' "Waiting on Sam" lines (decision 0119 §4). `Example · Send the project plan` (row 7) is yours, so its People stays empty. The agent reads each row back: People holds exactly that page.
+2. **The Inbox row's Area:** set **Area** to `Example · Clients` on `Example · Notes from a call with Sam` (row 9), so every Example row has a place and Home's Needs a place stays empty (decision 0120 §2). Read it back.
+3. **Nothing else changes:** no other property of any Example row, and no page body. The Example Area's and the Example Project's toggles are renamed by A9 like any page's: `Example · Clients` shows **Area brain brief** and `Example · Website refresh` **Project brief**, when they have one.
+4. **Check by hand** as above: fourteen rows on Brain Data; every tab of Home's Needs a place is empty; the Example rows' Alert lines show only what the story leaves empty (the Project's Status, Priority and Dates, the Tasks' Due), never an Area.
