@@ -1644,9 +1644,23 @@
             "brief",
             "decision_log",
             "area_brief",
+            "area_read",
             "report",
             "weekly_review"
           ]
+        },
+        "as_of": {
+          "description": "area_read: the time of the run that wrote the read, UTC (spec/schema.md §16.3.1).",
+          "$ref": "#/$defs/timestamp"
+        },
+        "by": {
+          "description": "area_read: which kind of run wrote it (spec/schema.md §16.3.1).",
+          "enum": ["weekly", "session"]
+        },
+        "inputs": {
+          "description": "area_read: the hash of what the read rests on (spec/cli.md §5.40 area read).",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
         },
         "week": {
           "description": "weekly_review: the ISO week (spec/weekly-review.md §2).",
@@ -1927,6 +1941,17 @@
                 }
               }
             ]
+          }
+        },
+        {
+          "description": "The brain's read of an area (spec/schema.md §16.3.1, 0.19.0) has its area, as_of, by and inputs, and none of a project view's or a report's fields; no other view has as_of, by or inputs.",
+          "if": { "properties": { "view_kind": { "const": "area_read" } } },
+          "then": {
+            "required": ["area", "as_of", "by", "inputs"],
+            "not": { "anyOf": [ { "required": ["project"] }, { "required": ["projects"] }, { "required": ["question"] }, { "required": ["asked_in"] }, { "required": ["fixes"] }, { "required": ["notion"] }, { "required": ["last_synced"] }, { "required": ["notion_published"] } ] }
+          },
+          "else": {
+            "not": { "anyOf": [ { "required": ["as_of"] }, { "required": ["by"] }, { "required": ["inputs"] } ] }
           }
         },
         {

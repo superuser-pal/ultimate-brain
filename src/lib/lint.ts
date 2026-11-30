@@ -64,9 +64,11 @@ const REFERENCE_KEYS = new Set([
   "generated_from", "facts", "notes", "answer_note", "links", "attached_to", "changes", "replaces", "deferred_from", "promoted_from",
 ]);
 
-/** Where each kind of view must live (spec/schema.md §2, 0041, 0043). */
+/** Where each kind of view must live (spec/schema.md §2, 0041, 0043, 0121). */
 const VIEW_FOLDERS: Readonly<Record<string, RegExp>> = {
   area_brief: /^areas\/briefs\/[^/]+\.md$/,
+  // The brain's read of an area, beside its brief (0.19.0, 0121; schema §16.3.1).
+  area_read: /^areas\/briefs\/[^/]+\.read\.md$/,
   report: /^reports\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/,
   weekly_review: /^reports\/\d{4}-\d{2}-\d{2}-weekly-review\.md$/,
 };
