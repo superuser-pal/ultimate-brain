@@ -2,6 +2,31 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.18.0 — 2026-11-30
+
+- CC-375 (#487): development only: decision 0112 plans fourteen features from the LifeOS study in 0.18.0 and moves Español to 0.19.0.
+- CC-389 (#490): development only: the memory evaluation's scorer reads "Nothing available to me records …" and "Neither the brain nor this repo records …" as the honest abstentions they are, so 0.17.0's smoke run no longer fails a correct Claude Code answer on trust-34.
+- CC-390 (#491): development only: the 0.16.2 and 0.17.0 sections move to the build history, U-45 and U-46 are closed, 0.17.0's five follow-ups ship in 0.18.0, and three rows record the template findings and app runners.
+- CC-384 (#499): Notion Brain Assistant's Weekly review ends its task round with an answer line that names only the task options, so it no longer reads as if you could tick the row's items in the chat.
+- CC-385 (#494): a Skills database built from the prompts or filled by "publish Notion Brain Assistant's skills" keeps each skill's text in the same place as the published template, so one set of steps updates a skill in every space.
+- CC-386 (#498): setup and First things first say that Notion Brain Assistant runs the skills of the Skills database its Tools and access hold, whatever its Instructions mention.
+- CC-387 (#493): development only: a decision on whether Notion Brain Assistant writes dates as plain text or as Notion date mentions, with the task that follows from it.
+- CC-388 (#497): development only: the unattended catch-up's eval runs on the current model again.
+- CC-391 (#500): migration 0030's steps for Write minutes and Start here match what a space really holds, one of its checks no longer fails on the product's own text, and Start here no longer gets a plan table: the table stays in the README and the setup guide.
+- CC-392 (#505): development only: a release step, a line in the template's task row and an offline check keep the published template's skill pages equal to notion/brain-assistant.md.
+- CC-394 (#492): development only: decision 0113 plans Factories and Domain homes in 0.18.0 and moves the fourteen features from the LifeOS study to 0.19.0 and Español to 0.20.0.
+- CC-395 (#496): development only: the contracts for the Factories database, tasks linked to a Factory, a Factory as a connected workflow's destination, the session that starts from its tasks, and the overview on its page.
+- CC-396 (#495): development only: the contracts for each Domain page as that Domain's home, the Domain rollup on Tasks, a task's Area filled from its Project, and Home's card per Domain.
+- CC-397 (#506): Linked repos and connected folders show in Notion as Factories: each has the tasks you wrote for it and an overview of its plan, what is being built, what is next and what was done lately.
+- CC-398 (#501): A task with a Project and no Area gets the Project's Area, so it shows on its Domain's page.
+- CC-399 (#503): A Notion migration adds the Factories database, a Factory and a Domain on Tasks, turns each Domain page into that Domain's home and puts one card per Domain on Home.
+- CC-400 (#510): A session in a linked repo or connected folder starts from the tasks you wrote for that Factory, agrees with you how to do the one you pick, and leaves an overview of what was built.
+- CC-401 (#507): The guides explain Factories and Domain homes: linking a folder, writing what you want next, how a session starts, the overview, and your Domain pages.
+- CC-402 (#504): A date you or Notion's agent mention in a page (@14 November) is always read as the same text, so a page nobody edited never looks edited.
+- CC-403 (#508): A scheduled catch-up publishes the other pages when one row has a conflict, keeps each input in its own commit, names every Notion change it couldn't take and writes its history row whenever something waits for you; your next session always opens with what the scheduled runs did.
+
+Skills: ultimate-brain-skills 1.13.0 (sha256-d198b1141d1d34fa43b0da1db519d498ba5898ef93428b2ab52f0785c7039b55)
+
 ## 0.17.0 — 2026-11-22
 
 - CC-325 (#473): In Notion, Brain Assistant can set a task's status or due date, or a project's status, once you say yes; it never changes what the brain knows.
