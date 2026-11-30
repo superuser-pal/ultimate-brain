@@ -18,6 +18,7 @@
 **Amended by:** [0115](0115-obsidian-as-a-reading-room-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also makes Obsidian an optional reading room, before 1.0.0, by explicit roadmap change after the cutoff
 **Amended by:** [0117](0117-a-factory-starter-for-repo-new-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also holds a factory starter for `brain repo new`, by explicit roadmap change after the cutoff
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30; 0.19.0): 0.19.0 holds five Notion changes from a beta tester's copy of the template, the author's views and 0118's test setup, by explicit roadmap change after the cutoff; the planned features move one version up, and 1.0.0 follows 0.22.0
+**Amended by:** [0120](0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) (2026-11-30; 0.19.0): 0.19.0 also holds "Needs a place", the Alert asking for an Area on six databases, a "no Area" signal and the author's Domain home layout.
 
 ## Context
 
