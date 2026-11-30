@@ -146,7 +146,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-420 | The unattended catch-up's `skipped` count says what a conflicted row and a report fix count as | `spec/cli.md` §3.9, `src/`, `tests/`, the fork if a skill gives it | contract first; any skill text in CC-381's release | `todo` |
 | CC-421 | A scheduled catch-up publishes in its sub-agent | the fork's brain-catch-up, `eval/unattended-0.7.0` | any time; its fork text in CC-381's release | `todo` |
 | CC-422 | The template's skill pages check runs without a clone of this repo | `package.json`, `scripts/skills-pages-check.mjs`, `docs/releasing.md`, TEMPLATE.md | any time | `todo` |
-| CC-428 | Close U-47: the 0.18.0 template is at 0031 | this plan, HISTORY.md | after U-47 | `review` |
+| CC-428 | Close U-47: the 0.18.0 template is at 0031 | this plan, HISTORY.md | after U-47 | `done` (#519) |
 
 ### CC-376 · The seven checks that open 0.19.0, then its scope review (0112 §15) · `todo`
 **Release:** 0.19.0
@@ -295,7 +295,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** found by CC-392 (#505): `scripts/skills-pages-check.mjs` is not in the npm package (`package.json` `files` lists no script), so a user's agent comparing their own Skills database, as the U rows' sentence and docs/releasing.md ask, needs a clone of this repo. The simplest sufficient way (0104): the script and what it reads (`notion/brain-assistant.md`, `notion/minutes-format.md`, already in `files`) run from the installed package, by a `files` entry or a `brain` command; a command is specified in `spec/cli.md` first. docs/releasing.md and notion/TEMPLATE.md say how a user runs it. Still offline, with no token and no new dependency.
 **Acceptance:** with only the installed package, the check runs on a synthetic `pages.json` (a test under `npm run test:package`); the existing tests of `scripts/skills-pages-check.mjs` pass; docs/releasing.md and TEMPLATE.md name the way it runs; a command, if one is added, follows its spec with a test per rule; `npm test`, `npm run test:package`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-428 · Close U-47: the 0.18.0 template is at 0031 · `review`
+### CC-428 · Close U-47: the 0.18.0 template is at 0031 · `done` (#519)
 **Release:** 0.19.0
 **Changelog:** development only: U-47 is closed, with what the 0.18.0 template got and what it left for 0.19.0.
 **Output:** bookkeeping only, from the coordinator's session of 2026-11-30 (no CLI, spec, skill, vendored snapshot, live Notion, brain or CHANGELOG change). (1) **U-47** in Your tasks keeps its text, gains a dated **Closed** note and reads Done; its table line in HISTORY.md's 0.18.0 section reads `done`. (2) The note records what the template got (migration 0031's API steps with the author's yes, the by-hand steps by the author), what it didn't (Part C, deferred by the author; the Example Factory and B2, since the template has no Example rows) and what the scan found, so 0.19.0's planning can take them up; no new row. (3) This row, its table line and a status line.
