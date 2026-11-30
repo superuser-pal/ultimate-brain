@@ -37,7 +37,7 @@ What the record shows:
 - Every name, company and figure is made up (the leak check applies).
 
 ### 4. One test space
-- **The existing test space is the only one.** It is renamed (by default **UB Test Space**; the author picks the name in U-51), keeps its one connection and its one Notion agent, and is never trashed.
+- **One test space, made once from the template.** The author duplicates the published template once it is at the current migration (0031, after U-47), names the copy (by default **UB Test Space**), and shares it with the existing connection (U-51). It replaces the earlier test space, which the author trashes: that one reads template version 0031 but has no Factories database, because a live check trashed it. From then on this space is the only one: it keeps its one connection and its one Notion agent, is never trashed and is not duplicated again.
 - **It is seeded once** with the reference brain's Notion side, and migrated at each release like any user's space, so a migration is also tested on a full space.
 - **A reset, not a copy.** A script returns the space to the seed: it writes what is missing or changed, by seed key, and trashes rows that are not in the seed. It touches nothing outside the space.
 - **The guard is required.** Every test session and script reaches Notion through the guard built in 0.18.0, which refuses any read or write outside the test space. A session without it does not run.
@@ -89,7 +89,7 @@ Notion AI's own replies, the buttons and the Notion agent's chat can't be driven
 
 ## Consequences
 
-- 0.19.0 gains CC-424 (the reference brain), CC-425 (the test space: seed, reset, guard, Scratch), CC-426 (the end-to-end run) and CC-427 (`docs/releasing.md`, `AGENTS.md` and the PR template say the new order), and U-51 (the author renames the space and says yes to seeding it). They come first, beside CC-376.
+- 0.19.0 gains CC-424 (the reference brain), CC-425 (the test space: seed, reset, guard, Scratch), CC-426 (the end-to-end run) and CC-427 (`docs/releasing.md`, `AGENTS.md` and the PR template say the new order), and U-51 (the author duplicates the template as the test space, after U-47, and says yes to seeding it). They come first, beside CC-376.
 - CC-413's scorer half (the `LEADS_ABSENT` rule and the CC-223 denial cue) has no smoke run left to serve; CC-426 decides whether that scorer is kept for a reported check. Its other half (Claude Code asks the brain's memory before saying it found nothing) stays, and is a scenario of the run.
 - The 0.19.0 tasks that planned a live check write a scenario instead.
 - No Notion database, property or tool for users; nothing in the package changes for a brain.
@@ -97,5 +97,5 @@ Notion AI's own replies, the buttons and the Notion agent's chat can't be driven
 
 ## Evidence
 
-- The author's request of 2026-11-30 and their answers the same day: one release per planned set ("one is enough"); the existing test space, renamed; the smoke run and the reviewed reading retired, their trust cases folded in; a throwaway copy only when a release changes setup.
+- The author's request of 2026-11-30 and their answers the same day: one release per planned set ("one is enough"); the existing test space, renamed, then, later that day, a fresh duplicate of the template at 0031 in its place, after a read-only survey found the earlier space without its Factories database and with every database empty; the smoke run and the reviewed reading retired, their trust cases folded in; a throwaway copy only when a release changes setup.
 - Read on 2026-11-30: the tags of this repo; `docs/releasing.md`; 0082 and 0083; `eval/memory-0.12/README.md` (108 cases, the world's size); the findings files of the 0.18.0 smoke runs (three runs on one package hash, 10, 11 and 9 of 12 in Claude Code; a reviewed reading at each of the last four releases); the coordinator's notes of 0.18.0 (five per-task asks to write in the test space, the guard built by CC-400).
