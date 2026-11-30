@@ -189,7 +189,7 @@ export function build(anchor) {
     must_cause: p.must_cause.map((c) => ({ ...c, ...(c.about ? { about: c.about.map(noteOf) } : {}), ...(c.except ? { except: c.except.map(noteOf) } : {}), ...(c.of ? { of: noteOf(c.of) } : {}) })),
   }));
   return {
-    records: { anchor, owner: seed.owner, template_version: "0031", databases: order, rows: records },
+    records: { anchor, owner: seed.owner, template_version: "0032", databases: order, rows: records },
     expected: { anchor, total: records.length, counts, coverage, pairs, faults, packs },
   };
 }

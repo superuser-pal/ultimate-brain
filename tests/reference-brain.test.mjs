@@ -70,6 +70,28 @@ test("reference brain: tasks cover the dates and links the Tasks views sort by",
   assert.ok(t.some((r) => !r.properties.Status), "a task with no status");
 });
 
+test("reference brain: the space is at migration 0032, with a Cancelled project and People on Tasks (0119 §3, §4)", () => {
+  assert.equal(records.template_version, "0032");
+  const cancelled = rows("Projects").filter((r) => r.properties.Status?.value === "Cancelled");
+  assert.equal(cancelled.length, 1);
+  const [p] = cancelled;
+  // Its Countdown is empty though its end date is still ahead, and its tasks are open: the assistant counts it closed.
+  assert.ok(p.properties.Dates.value.end > A, "an end date still ahead");
+  assert.ok(p.brain_id, "the brain holds it");
+  const open = rows("Tasks").filter((r) => r.properties.Project?.value.includes(p.key) && !["Done", "Won't Do"].includes(r.properties.Status?.value));
+  assert.ok(open.length >= 2, "its tasks are open");
+  // People names who you wait on, on a Waiting On task only; your own tasks keep it empty.
+  const withPeople = rows("Tasks").filter((r) => r.properties.People);
+  assert.ok(withPeople.length >= 3);
+  for (const r of withPeople) {
+    assert.equal(r.properties.Status?.value, "Waiting On", `${r.key}: People on a task that is not Waiting On`);
+    assert.equal(r.properties.People.value.length, 1, `${r.key}: one person`);
+    assert.ok(rows("People").some((x) => x.key === r.properties.People.value[0]), `${r.key}: a person row`);
+  }
+  assert.ok(withPeople.some((r) => r.properties.Kind?.value === "Question"), "a question waiting on someone");
+  assert.ok(withPeople.some((r) => r.properties.Project?.value.includes(p.key)), "the Cancelled project's waiting task");
+});
+
 test("reference brain: meetings cover past, today, upcoming and undated in each status that can hold them", () => {
   const m = rows("Meetings");
   const date = (r) => r.properties.Date?.value.start.slice(0, 10);

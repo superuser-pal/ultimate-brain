@@ -243,6 +243,13 @@ export const PROJECTS = [
   },
   // Planted gap: a project with no Area, Priority, Dates, people or work.
   { key: "prj:podcast", name: "Loose idea: a podcast about small studios", area: null, status: "Planned", priority: null, dates: null, goal: null, client: null, people: [], settings: {}, summary: "", facts: {}, tasks: [], meetings: [], topics: [], docs: [], captures: [] },
+  // Cancelled (0119 §3, migration 0032): closed without finishing, with open tasks and an end date still ahead, so its Countdown is
+  // empty and its tasks' project is closed. Its tasks are made last in seed.mjs, so no other row's generated state moves.
+  {
+    key: "prj:fair-kiosk", name: "Makers fair booking kiosk", area: "area:makers", status: "Cancelled", priority: "Low", dates: [-40, 12], goal: null, client: null, people: [], settings: {},
+    summary: "A booking kiosk for the Makers winter fair, cancelled when the fair was called off.", facts: {},
+    tasks: [], meetings: [], topics: [["Kiosk", "The winter fair was called off, so the kiosk is not built.", "the kiosk is cancelled", "nothing"]], docs: [], captures: [],
+  },
 ];
 
 // [key, name, area, projects, workflow, overviewOffset, archived]
