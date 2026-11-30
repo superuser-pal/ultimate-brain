@@ -264,7 +264,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Depends on:** CC-438 merged.
 **Answers (2026-11-30):** highlights up to 3 lines; the extra lines Waiting on you, Gone quiet, Next deadline and Goals; the clean-up state as counts only; the toggles keep the author's names, **Area brain brief** and **Project brief** (the project toggle added to this contract, being the same publish rule), with "Brief" still found on a page not yet through migration 0032 ([0121](../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §7).
 
-### CC-440 · The area brief's read: the CLI (0121 §1 to §5) · `in progress`
+### CC-440 · The area brief's read: the CLI (0121 §1 to §5) · `review`
 **Release:** 0.19.0
 **Changelog:** Each area's Brief opens with the brain's read of the week: what matters, one suggestion for how the area is organised, and what its clean-up did and left for you.
 **Output:** the code, tests and words for CC-439's contract, nothing it doesn't define: the commands that gather and store an Area's read; `brain views` keeping the read when it rebuilds the facts; the publish of the Brief with both parts; the weekly run's part if the CLI computes it. Fixtures are synthetic. English only: 0.22.0 translates.
