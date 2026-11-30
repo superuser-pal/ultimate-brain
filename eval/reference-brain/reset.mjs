@@ -38,7 +38,9 @@ const MAP = join(STATE, "map.json");
 const same = (a, b) => String(a).replace(/-/g, "") === String(b).replace(/-/g, "");
 
 // ---- The API: every call through the guard, every call logged ------------------------------------------------
-const guard = createGuard({ root: ROOT, token: TOKEN, dry: DRY, log: (line) => appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`) });
+// A test points the script at a made-up Notion on this machine; no other address is taken.
+const LOCAL = /^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(process.env.UB_TEST_NOTION_API || "") ? { base: process.env.UB_TEST_NOTION_API, pause: 0 } : {};
+const guard = createGuard({ root: ROOT, token: TOKEN, dry: DRY, ...LOCAL, log: (line) => appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`) });
 const api = guard.call;
 async function children(blockId) {
   const out = [];
@@ -139,7 +141,7 @@ const { title, found, scratch } = await discover();
 console.log(`space: ${title} · ${Object.keys(found).length} databases found under the root · anchor ${ANCHOR} · zone ${ZONE}${DRY ? " · dry run" : ""}`);
 const sources = new Set(Object.values(found).map((f) => f.source.replace(/-/g, "")));
 // The database ids a brain's brain.json names (make-brain.mjs --databases), kept beside the map.
-if (!DRY && !arg("--pull")) writeFileSync(join(STATE, "databases.json"), JSON.stringify(Object.fromEntries(Object.entries(found).map(([name, f]) => [name.toLowerCase().replace(/ /g, "_"), f.database])), null, 1) + "\n");
+if (!DRY && !arg("--pull") && !flag("--check")) writeFileSync(join(STATE, "databases.json"), JSON.stringify(Object.fromEntries(Object.entries(found).map(([name, f]) => [name.toLowerCase().replace(/ /g, "_"), f.database])), null, 1) + "\n");
 const inside = (page) => page.parent?.type === "data_source_id" && sources.has(page.parent.data_source_id.replace(/-/g, ""));
 
 if (arg("--pull")) {

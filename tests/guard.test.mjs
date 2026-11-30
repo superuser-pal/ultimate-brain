@@ -11,7 +11,7 @@ const ROOT = id(1), DATA = id(2), DB = id(3), SOURCE = id(4), ROW = id(5), CALLO
 const OTHER = id(20), OTHER_DB = id(21), OTHER_SOURCE = id(22), OTHER_ROW = id(23), MOVED = id(24);
 
 // A workspace: the test space under ROOT, and a second space beside it.
-function world() {
+function world(options = {}) {
   const objects = {
     [ROOT]: { kind: "pages", parent: { type: "workspace", workspace: true } },
     [DATA]: { kind: "pages", parent: { type: "page_id", page_id: ROOT } },
@@ -40,7 +40,7 @@ function world() {
     return reply(200, { object: kind === "pages" ? "page" : kind === "databases" ? "database" : kind.slice(0, -1), id: key, parent: o.parent, data_sources: o.data_sources });
   };
   const log = [];
-  const guard = createGuard({ root: ROOT, token: "t", fetchImpl, base: "https://notion.test/v1", pause: 0, log: (l) => log.push(l) });
+  const guard = createGuard({ root: ROOT, token: "t", fetchImpl, base: "https://notion.test/v1", pause: 0, log: (l) => log.push(l), ...options });
   return { guard, sent, log, writes: () => sent.filter((s) => !s.startsWith("GET") && !s.endsWith("/query")) };
 }
 const refused = (p) => assert.rejects(p, (e) => e instanceof Refused);
@@ -114,11 +114,22 @@ test("the rows of a query are known without a walk each", async () => {
   assert.equal(w.sent.length, before + 1);
 });
 
-test("a dry run sends no write", async () => {
-  const w = world();
-  const guard = createGuard({ root: ROOT, token: "t", dry: true, pause: 0, base: "https://notion.test/v1", fetchImpl: async () => { throw new Error("sent"); } });
-  await assert.rejects(guard.call("PATCH", `/pages/${ROW}`, {}), /sent/); // the walk is a read, and reads are sent
+test("a dry run sends the reads and no write", async () => {
+  const w = world({ dry: true });
+  assert.match((await w.guard.call("PATCH", `/pages/${ROW}`, { in_trash: true })).id, /^dry-/);
+  await w.guard.call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: SOURCE }, properties: {} });
+  await w.guard.call("POST", `/data_sources/${SOURCE}/query`, {});
   assert.deepEqual(w.writes(), []);
+  assert.ok(w.sent.includes(`POST /data_sources/${SOURCE}/query`));
+  assert.ok(w.log.some((l) => l.startsWith("DRY PATCH")));
+});
+
+test("a page the guard moved or trashed is proven again", async () => {
+  const w = world();
+  await w.guard.call("PATCH", `/pages/${ROW}`, { in_trash: true });
+  assert.equal(w.guard.inside(ROW), false);
+  await w.guard.call("GET", `/pages/${ROW}`);
+  assert.equal(w.guard.inside(ROW), true);
 });
 
 test("the space's id is kept in a local file, and a state folder belongs to one space", () => {

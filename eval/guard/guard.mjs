@@ -117,6 +117,8 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     if (dry && write) return { id: `dry-${calls++}` };
     const reply = await send(method, path, body);
     learn(reply);
+    // A page that was just moved, or put in the trash, is proven again from its parents the next time it is named.
+    if (write && touched[0].id !== ROOT && (path.split("?")[0].endsWith("/move") || body?.in_trash)) proven.delete(touched[0].id);
     return reply;
   }
 
