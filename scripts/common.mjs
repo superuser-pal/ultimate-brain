@@ -6,13 +6,16 @@ import { fileURLToPath } from "node:url";
 // Tests provide UB_ROOT to exercise the scripts against an isolated repository.
 export const ROOT = process.env.UB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+/** Room for a large command output: Node's 1 MB default is too small for a release's history file (CC-419). */
+const MAX_OUTPUT = 64 * 1024 * 1024;
+
 export function command(command, args, options = {}) {
-  return String(execFileSync(command, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options }) ?? "").trim();
+  return String(execFileSync(command, args, { cwd: ROOT, encoding: "utf8", maxBuffer: MAX_OUTPUT, stdio: ["ignore", "pipe", "pipe"], ...options }) ?? "").trim();
 }
 
 export function tryCommand(commandName, args, options = {}) {
   try { return { ok: true, stdout: command(commandName, args, options) }; }
-  catch (error) { return { ok: false, message: String(error.stderr ?? error.message).trim() }; }
+  catch (error) { return { ok: false, message: String(error.stderr || error.message).trim() }; }
 }
 
 export function fail(message) {
@@ -110,9 +113,12 @@ export function packageVersion() {
 export const REVIEW_OVERRIDE_NOTE = "Review gate overridden by user.";
 
 /** A file's text at a commit, read through the GitHub contents API. */
+/** A file at a ref, in the contents API's raw form: its JSON form leaves out the content of a file over 1 MB (CC-419). Not trimmed. */
 export function contentAt(repo, path, ref) {
-  const result = tryCommand("gh", ["api", `repos/${repo}/contents/${path}?ref=${ref}`, "--jq", ".content"]);
-  return result.ok ? { ok: true, stdout: Buffer.from(result.stdout.replace(/\s/g, ""), "base64").toString("utf8") } : result;
+  try {
+    const stdout = execFileSync("gh", ["api", `repos/${repo}/contents/${path}?ref=${ref}`, "-H", "Accept: application/vnd.github.raw"], { cwd: ROOT, encoding: "utf8", maxBuffer: MAX_OUTPUT, stdio: ["ignore", "pipe", "pipe"] });
+    return { ok: true, stdout: String(stdout ?? "") };
+  } catch (error) { return { ok: false, message: String(error.stderr || error.message).trim() }; }
 }
 
 /** Who may pass a PR, by its branch prefix: never the author. A `claude/` PR is passed by Codex or by the Claude reviewer sub-agent (decision 0063). */

@@ -1,6 +1,6 @@
 // pr-format.mjs, merge.mjs, merge-ready.mjs and main-guard.mjs: the PR checks.
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
@@ -163,6 +163,30 @@ test("PR format accepts a task row moved from TASKS.md to HISTORY.md and rejects
   assert.match(unreadable.stderr, /Cannot read build\/HISTORY\.md: gh: Bad credentials/);
   const network = run("pr-format.mjs", ["1"], { root, env: { PATH: historyFormatPath(root, one, undefined, "connection reset fetching ref 404abcd") } });
   assert.match(network.stderr, /Cannot read build\/HISTORY\.md: connection reset/);
+});
+
+test("PR format reads a HISTORY.md over 1 MB in the contents API's raw form (CC-419)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const both = "### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n\n### CC-2 · Two · `done` (#2)\n**Release:** 0.4.0\n**Changelog:** Two\n";
+  const one = "### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n";
+  // 1.2 MB of history before the moved row: over the API's 1 MB JSON limit and Node's 1 MB default output buffer.
+  const big = join(root, "history.md");
+  writeFileSync(big, "# Build history\n\n" + "A done row's text.\n".repeat(64_000) + "\n### CC-2 · Two · `done` (#2)\n**Release:** 0.4.0\n**Changelog:** Two\n");
+  const path = fakeCommands(root, {
+    gh: `raw=no; case "$*" in *"Accept: application/vnd.github.raw"*) raw=yes ;; esac
+    case "$1 $2" in
+      "pr view") printf '%s' '{"headRefName":"codex/CX-1-one","headRefOid":"head","baseRefOid":"base","title":"CX-1: One"}' ;;
+      "repo view") printf owner/repo ;;
+      "api repos/owner/repo/contents/build/TASKS.md?ref=base") printf '%s' '${taskRows(both)}' ;;
+      "api repos/owner/repo/contents/build/TASKS.md?ref=head") printf '%s' '${taskRows(one)}' ;;
+      "api repos/owner/repo/contents/build/HISTORY.md?ref=base") echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
+      "api repos/owner/repo/contents/build/HISTORY.md?ref=head") if [ $raw = yes ]; then cat '${big}'; else echo 'no raw Accept header' >&2; exit 1; fi ;;
+      "api repos/owner/repo/contents/CHANGELOG.md?ref=base"|"api repos/owner/repo/contents/CHANGELOG.md?ref=head") printf '' ;;
+    esac`,
+  });
+  const result = run("pr-format.mjs", ["1"], { root, env: { PATH: path } });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("PR format rejects a CHANGELOG.md line lost from another task", (t) => {
