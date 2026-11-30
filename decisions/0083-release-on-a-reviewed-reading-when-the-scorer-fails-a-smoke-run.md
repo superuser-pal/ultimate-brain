@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-12
+**Amended by 0118:** [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (2026-11-30): the reviewed reading is retired with the smoke run; a failure of the end-to-end run is fixed, never released on a reading
 **Release:** 0.14.0
 **Amends:** [0082](0082-native-smoke-run-per-release-full-native-acceptance-before-1-0.md) §1, two sentences only: "A failure holds the release" (a failed critical-trust case whose every failure is the scorer's may be released on the user's yes after a reviewed reading) and "Running the same package again does not rescue a failed critical-trust case" (still true of a rerun; a reviewed reading is not a rerun)
 **Keeps:** every other rule of 0082: the 15-case set, the package and its head, the pass rule's three gate columns, answerable and unknown cases reported and not gated, the rerun when `main` moves, the record kept outside this repo, and §2 and §3 (the complete native acceptance and CC-206 at 1.0.0)

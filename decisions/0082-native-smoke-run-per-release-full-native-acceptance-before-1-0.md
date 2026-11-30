@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-11
+**Amended by 0118:** [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (2026-11-30): §1's 15-case smoke run per release is retired; its critical-trust kinds become scenarios of the end-to-end run; §2 and §3 are read again at 1.0.0's scope review
 **Release:** 0.13.0
 **§1 amended by:** [0083](0083-release-on-a-reviewed-reading-when-the-scorer-fails-a-smoke-run.md) (2026-11-12): a failed critical-trust case whose every failure is the scorer's may be released on the user's yes after a reviewed reading of the failing replies; the scorer is fixed before the next release's smoke run
 **§2 amended by:** [0106](0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) (2026-11-18): CC-186 with CC-206 runs on the 1.0.0-rc.1 package, cut once 3 testers have used the brain for 2 weeks with no developer help, no trust, data-loss or recovery issue is open and U-36 passed; its fixes become the next rc
