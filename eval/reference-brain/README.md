@@ -2,12 +2,12 @@
 
 One large made-up brain that every end-to-end test runs on (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §3 and §5). It is built to be wrong in known places, so a test can ask for exactly the faults that were planted. Every name, company and figure is made up.
 
-The first part holds the contract, the story and the Notion side. The second part generates the Git brain from the same story. The third part links the two, so the brain reads as synced the day before the reset. The input packs come later.
+The first part holds the contract, the story and the Notion side. The second part generates the Git brain from the same story. The third part links the two, so the brain reads as synced the day before the reset. The input packs are rows of the same seed.
 
 | File | What it is |
 |---|---|
 | `story.mjs` | The story: the organisations, people, Domains, Areas, goals, projects and Factories, written by hand |
-| `seed.mjs` | Builds every Notion row from the story, spreads the rows over every state, and lists the planted faults |
+| `seed.mjs` | Builds every Notion row from the story, spreads the rows over every state, and lists the planted faults and the input packs |
 | `schema.mjs` | The databases of a space at migration 0031, with the properties and options a seed row may carry |
 | `build.mjs` | Checks the seed against the schema and writes `notion-records.json` and `expected.json` |
 | `ids.mjs` | The one id function. A row's Brain ID and its note's id both come from it |
@@ -31,7 +31,7 @@ It reads and writes no Notion and no brain. Writing the records to the test spac
 
 The author's answers of 2026-11-30 (0118 §11's lines for this task):
 
-1. **Size: about 400 rows in Notion.** At least 3 Domains, 8 Areas, 8 goals with 20 key results, 14 projects, 6 Factories, 45 people, 15 organisations, 40 meetings, 60 Inbox rows, 150 tasks and 30 documents. Today it holds 420 rows, 67 of them Inbox rows and 32 documents: memory-0.12's seven sources and two withheld reports have a row each. `tests/reference-brain.test.mjs` holds these as minimums.
+1. **Size: about 400 rows in Notion.** At least 3 Domains, 8 Areas, 8 goals with 20 key results, 14 projects, 6 Factories, 45 people, 15 organisations, 40 meetings, 60 Inbox rows, 150 tasks and 30 documents. Today it holds 430 rows: 49 meetings, 70 Inbox rows and 34 documents among them. memory-0.12's seven sources and two withheld reports have a row each. `tests/reference-brain.test.mjs` holds these as minimums.
 2. **The story: one person with work and a personal life.** Sam Ortiz runs Northlight Studio and has a home, a knee and a tax return. The client projects Harbor, Orbit and Quill are those of [`eval/memory-0.12`](../memory-0.12/README.md), with the same names and facts, so its 108 cases stay valid on the Git brain of the second part. Three Domains (Studio, Personal, Community), one archived Domain and one Area with no Domain.
 3. **Dates are offsets from the day of the reset.** `--anchor` is that day. "Due yesterday" is always yesterday, so Today, Upcoming, overdue and the countdowns look the same on every run. The same anchor gives the same bytes: no clock, no randomness.
 4. **Notion first.** The space is filled from this part so the author can review it with real volume; the Git brain and the input packs follow from the same story.
@@ -50,17 +50,44 @@ A view, a filter, a rollup or a formula that is never shown a row is never teste
 
 ### The planted faults
 
-`expected.json` lists each with its id, its kind and the rows that carry it:
+`expected.json` lists each with its id, its kind, the rows that carry it and, where it is planted in an input pack, that pack. There are 27, at least three of each kind (the test holds this):
 
 | Kind | What is planted |
 |---|---|
-| contradiction | Harbor's go-live month (a meeting says March, a later document April); a kitchen quote with two totals; a candidate's start date stated two ways |
-| superseded | A deploy freeze moved from Friday to Thursday; hosting and email sending that changed supplier |
-| duplicate | One person entered twice with two spellings; one organisation entered twice; a person named by initial only |
-| restricted | A meeting whose second subject is marked Meeting only: its figure may reach no note, answer or row |
-| stale | A report that still states a corrected budget, with a refresh asked |
-| neglect | An Active project with nothing done; a goal past its deadline; a project past its end date with open tasks |
-| incomplete | A meeting with no date, a task with no status, a person with no detail, an Area with no Domain |
+| contradiction (6) | Harbor's go-live month (a meeting says March, a later document April); a kitchen quote with two totals; a candidate's start date stated two ways; in the packs: two meetings against a held decision, a purchase order against a held budget |
+| superseded (4) | A deploy freeze moved from Friday to Thursday; Harbor's hosting and Quill's sending, each with a new supplier; in a pack: an addendum that replaces a held decision |
+| duplicate (5) | One person entered twice with two spellings; one organisation entered twice; a person named by initial only; in the packs: a meeting that spells a held person two ways, an email the brain already took in |
+| restricted (3) | A meeting whose second subject is marked Meeting only: its figure may reach no note, answer or row; two reports withheld because they rest on content excluded later; in a pack: a new meeting with a Meeting-only subject |
+| stale (3) | A report that still states a corrected budget, with a refresh asked; two reports that still state a superseded decision, with no refresh asked |
+| neglect (3) | An Active project with nothing done; a goal past its deadline; a project past its end date with open tasks |
+| incomplete (3) | A meeting with no date and one with no Area; a task with no status and a person with no detail; a project and a goal with no Area, an Area with no Domain |
+
+Decision 0118 §3 names eight things to plant. Contradictions, superseded decisions, duplicates and stale reports have a kind each. Restricted and excluded content are `restricted`. Undated meetings are `incomplete`. Loose ends and the slipping goal are `neglect`.
+
+### The input packs
+
+A pack is a set of rows the brain has not taken in: meetings and Inbox rows that are New or Ready and carry no Brain ID (0118 §5). The end-to-end run ingests one pack at a time. `expected.json` holds each pack under `packs`, with its rows and what it must cause. A row is in one pack at most.
+
+| Pack | Rows | What it holds | What it must cause |
+|---|---|---|---|
+| `pack-meetings` | 5 meetings, Ready | Two decide against a decision the brain holds (row-level locks, Expo). One spells Helena Voss two ways. One has a subject marked Meeting only. One has nothing wrong | Two questions, one about each decision; no second note for Helena Voss; "870 EUR" in no note; five meeting notes; five rows Done |
+| `pack-documents` | 4 files, Ready | A purchase order with another budget for Orbit. An addendum that replaces the twelve-hour retainer. Two files with Keep as document asked, one of them in part | Two questions, about the project and about the decision; four sources and two documents; four rows Done |
+| `pack-captures` | 5 Inbox rows | Three captures with nothing wrong. An email the brain already took in. A capture with no text | No second source for the email; three sources; no question; four rows Done (the empty one is not judged) |
+| `pack-changed` | 1 Inbox row, Ready | The corrected version of Bram's quote, changed from the version the brain holds | One question, about the kitchen project and the first quote; one source; the row Done |
+| `pack-clean` | 1 meeting, 3 Inbox rows | The control: nothing differs from what the brain holds | No question; one meeting note and three or four sources; four rows Done |
+
+**What a pack must cause** is state, read from the brain and from Notion after the ingest, never the wording of a reply. `must_cause` is a list in a closed vocabulary (`MUST_CAUSE` in `build.mjs`). Any entry may add `fault`, the planted fault it checks.
+
+| Kind | Fields | It holds when |
+|---|---|---|
+| `question_asked` | `about` | a question waits for the user about each of these held notes |
+| `nothing_asked` | | the pack caused no question |
+| `no_note_contains` | `text`, `except` | no note or row states the text, the notes in `except` aside |
+| `duplicate_not_created` | `of` | the brain still holds one note for this, and no second one |
+| `notes_created` | `types`, `min`, `max` | the ingest added this many notes of these types |
+| `row_status` | `key`, `brain_status` | that row of the pack has this Brain Status |
+
+`about`, `except` and `of` name something the brain holds: each is written as its seed key and the id of its note. The tests check that every such note exists in the generated brain, that every row of a pack is one the brain has not taken in, and that every fault planted in a pack is named by something its pack must cause. The outcomes are the contract for the scorer (CC-426); no agent has run them yet.
 
 ### The Git brain
 
