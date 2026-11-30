@@ -134,7 +134,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-435 | Record 0120: every open row has an Area, and the author's Domain home | decision and amendment pointers, this plan | the author's answers of 2026-11-30 | `done` (#525) |
 | CC-436 | Every open row has an Area: the contract | `docs/notion-space-design.md`, `notion/views-guide.md`, `spec/assistant.md`, `spec/cli.md` | after CC-435 | `todo` |
 | CC-437 | Every open row has an Area: the CLI | `src/`, `tests/` | after CC-436 and CC-431 | `todo` |
-| CC-438 | Record 0121: the area brief gets the brain's read | decision and amendment pointers, this plan | the author's answer of 2026-11-30 | `review` |
+| CC-438 | Record 0121: the area brief gets the brain's read | decision and amendment pointers, this plan | the author's answer of 2026-11-30 | `done` (#526) |
 | CC-439 | The area brief's read: the contract | `spec/schema.md` §16.3, `spec/cli.md`, the weekly review's spec, `docs/notion-space-design.md`, `notion/views-guide.md` | after CC-438 | `todo` |
 | CC-440 | The area brief's read: the CLI | `src/`, `tests/` | after CC-439 | `todo` |
 
@@ -234,7 +234,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Acceptance:** each contract rule has a test named in the PR; tests cover a task whose Area is certain from its project (no finding), a project with no Area and one candidate (proposed, applied only after a yes), a meeting with no candidate (reported, nothing proposed), a closed row with no Area (no finding), the Tasks module off, and brain only; an Area is never written without a yes unless the contract's certain rule holds; the Windows CI job passes; `npm test`, `npm run typecheck`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
 **Depends on:** CC-436 merged; CC-431 merged.
 
-### CC-438 · Record 0121: the area brief gets the brain's read, weekly, in 0.19.0 · `review`
+### CC-438 · Record 0121: the area brief gets the brain's read, weekly, in 0.19.0 · `done` (#526)
 **Release:** 0.19.0
 **Changelog:** development only: decision 0121 plans the brain's weekly read in each area's Brief for 0.19.0.
 **Output:** planning only, from the author's request and answer of 2026-11-30 (no CLI, spec, skill, template, live Notion, brain or CHANGELOG change). (1) Decision [0121](../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md): two parts in one Brief (§1), what the read holds (§2), when it is written (§3), who owns it (§4), where it lives (§5), what it may not do (§6); "Amended by 0121" lines in 0041, 0061 and 0119. (2) This plan: the "Added by 0121" paragraph and rows CC-439 and CC-440 in 0.19.0; an "Added by 0121" line under CC-432, CC-433 and CC-434. Stacked on CC-435 (#525), which adds 0120 to the same section. **Reuse choice (0104):** no new database, property or automation; the existing area Brief view and toggle, the weekly review run and the Factory Overview's write pattern carry it.
