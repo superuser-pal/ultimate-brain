@@ -116,7 +116,10 @@ test("reference brain (Git): with a map, notes carry the written space's page id
   const at = (key) => mapped.files.get(join("brain", mapped.expected.rows.find((x) => x.key === key).path));
   assert.match(at("prj:kitchen"), new RegExp(`\nnotion: ${page("prj:kitchen")}\n`));
   assert.match(at("prj:harbor"), new RegExp(`\nnotion: ${page("prj:harbor")}\n`));
-  assert.match(at("inb:lena-start-april"), new RegExp(`source_key: "notion:${page("inb:lena-start-april")}"`));
+  // A row the user made is keyed by its own page; a row the brain made only links to it.
+  assert.match(at("inb:capture-done"), new RegExp(`source_key: "notion:${page("inb:capture-done")}"`));
+  assert.match(at("inb:lena-start-april"), new RegExp(`source_key: "agent:[^"]+"[\\s\\S]*\nnotion: ${page("inb:lena-start-april")}\n`));
+  assert.match(at("src:harbor-kickoff"), new RegExp(`source_key: "notion:${page("src:harbor-kickoff")}"[\\s\\S]*\nnotion: ${page("src:harbor-kickoff")}\n`));
   const minutes = [...mapped.files].find(([p]) => p.endsWith("harbor-go-live-date-check-minutes.md"))[1];
   assert.match(minutes, new RegExp(`source_key: "notion:${page("mtg:harbor-go-live-date-check")}"`));
   // The pricing call's extracts (memory-0.12's) name the meeting's real page, and so does their suppression record.
