@@ -232,7 +232,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Depends on:** CC-435 merged; CC-430's contract (merged).
 **The author's answers (2026-11-30):** Meetings and Inbox rows count after take-in (Done, Area empty), for the last 90 days; the weekly row ticks one suggested Area and counts the rest; a suggestion needs one clear lead (two tied offered together); the signal reads open rows, and meetings and Inbox rows of the last 90 days. Recorded in 0120 §7.
 
-### CC-437 · Every open row has an Area: the CLI (0120 §4) · `in progress`
+### CC-437 · Every open row has an Area: the CLI (0120 §4) · `review`
 **Release:** 0.19.0
 **Changelog:** The review names an open task, meeting, Document or Inbox row with no Area and proposes one from its projects or related notes; the weekly row offers one clear suggestion as a tick and counts the rest under Needs a place.
 **Output:** the code, tests and words for CC-436's contract, nothing it doesn't define: the "no Area" finding in `brain assistant findings` and its report line; the recommendations and any new `set_field` target; the weekly clean-up's part, if the CLI computes it. Fixtures are synthetic. English only: 0.22.0 translates.
