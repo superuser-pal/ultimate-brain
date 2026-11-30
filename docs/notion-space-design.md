@@ -164,7 +164,7 @@ Every space has it, with the Domains module on or off: the module decides only w
 | Projects | Relation → Projects | You |
 | Progress | Rollup: Key Results → Progress, average, shown as % | You (derived) |
 | Countdown | Formula: "12 days left", "Overdue", or empty when there is no Deadline or Status is Achieved or Dropped | You (derived, Notion-only) |
-| Alert | Formula: `⚠️ Missing: Area` when Area is empty, else empty (0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §3) | You (derived, Notion-only; the brain never reads it) |
+| Alert | Formula: `⚠️ Missing: Area` when Area is empty and Status is not Achieved or Dropped, else empty (0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §3) | You (derived, Notion-only; the brain never reads it) |
 | Domain | Rollup: Area → Domain, Show original (0.18.0, 0114 §3; wherever the Goals database is, hidden with the Domains module off) | Notion (derived from the Area; you never edit it, and the brain never writes or reads it) |
 | Archived | Checkbox | You |
 | Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |

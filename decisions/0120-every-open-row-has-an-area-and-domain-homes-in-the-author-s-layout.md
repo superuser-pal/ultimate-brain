@@ -34,6 +34,16 @@ The Domains page template becomes the author's layout of 2026-11-30: the page pr
 ### 6. What it may not do
 Add a database, a relation to Domains other than Areas · Domain, an automation or a paid-plan feature; let the brain write Alert or a Domain; refuse or hide a row for having no Area; change a mapped tasks database without asking (0018: it is offered the Alert, as any new property).
 
+### 7. Settled in the contract (CC-436, the author's answers of 2026-11-30)
+§2 and §3 left the exact filters to the contract. The author answered, in one round with options and a recommendation:
+- **Meetings and Inbox rows count after take-in**, not before: "open" for them is Brain Status **Done** with the Area still empty (the brain took the row in and found no Area), so a fresh capture or a meeting not taken in yet never shows in Needs a place and has no Alert. This replaces §2's default "Brain Status New or Ready".
+- **Meetings and Inbox rows are read for the last 90 days only** (Notion's relative date filter in Needs a place; `NO_AREA_RECENT_DAYS` in the signal), so a first review of an older brain doesn't list its whole history. Projects, goals, tasks and Documents have no window.
+- **The Inbox kinds left out** are those that never carry a place: Catch-up and Weekly (§2), and Ask (a question; its answer is a report) and Changed (a changed version of a row that already has one).
+- **A report has no Area to miss:** the Documents Alert and Needs a place leave out Origin Report. Goals that are Achieved or Dropped count as closed, as Done or Cancelled projects do.
+- **The weekly row:** one suggested Area is a tickable item; none or two are one counted line, placed in a session ("place them").
+- **How sure a suggestion must be:** one clear lead, else two tied Areas offered together, else none (spec/assistant.md §3.3).
+- Needs a place's tabs come in the order of what you most often place: Tasks, Meetings, Inbox, Documents, Projects, Goals.
+
 ## Consequences
 
 - 0.19.0 gains CC-436 (the contract for §2 to §5), CC-437 (the CLI for §4). CC-432 adds §2 and §3 to migration 0032 and the template; CC-433 records §5 with the author's other views (after U-52); CC-434 adds §4's skill text to its fork release. Each of those rows gets an "Added by 0120" line.
