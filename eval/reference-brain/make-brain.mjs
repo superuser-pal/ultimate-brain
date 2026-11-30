@@ -414,17 +414,23 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     "contradiction-02": [held("inb:bram-quote-original"), held("prj:kitchen")],
     "contradiction-03": [held("inb:lena-start-february"), held("inb:lena-start-april"), held("per:lena")],
     "superseded-01": ["mem:p-freeze-friday", "mem:p-freeze-thursday"].map(world.idOf),
-    "superseded-02": ["dec:harbor-flyio", "dec:harbor-hetzner", "dec:quill-postmark", "dec:quill-ses"].map(world.idOf),
+    "superseded-02": ["dec:harbor-flyio", "dec:harbor-hetzner"].map(world.idOf), "superseded-03": ["dec:quill-postmark", "dec:quill-ses"].map(world.idOf),
+    "superseded-04": [world.idOf("dec:velmor-retainer")],
+    "restricted-02": MEMORY_REPORTS.map((m) => held(m.key)), "restricted-03": [held("prj:kessel")],
+    "contradiction-04": [world.idOf("dec:harbor-locks")], "contradiction-05": [world.idOf("dec:orbit-expo")], "contradiction-06": [held("prj:orbit")],
+    "duplicate-04": [held("per:helena")], "duplicate-05": [held("inb:lena-start-february")],
+    "stale-02": [held("doc:report-harbor-hosting"), world.idOf("dec:harbor-flyio"), world.idOf("dec:harbor-hetzner")], "stale-03": [held("doc:report-quill-sending"), world.idOf("dec:quill-postmark"), world.idOf("dec:quill-ses")],
     "duplicate-01": [held("per:priya"), held("per:priya-dup")], "duplicate-02": [held("org:velmor"), held("org:velmor-dup")], "duplicate-03": [held("per:jonas"), held("per:jonas-dup")],
     "stale-01": [held("doc:report-orbit-budget"), held("prj:orbit")],
     "neglect-01": [held("prj:pension")], "neglect-02": [held("goal:studio-site")], "neglect-03": [held("prj:tax-2026")],
-    "incomplete-01": [held("area:reading")],
+    "incomplete-02": [held("per:no-detail")].filter(Boolean), "incomplete-03": [held("area:reading")],
   };
   const expected = {
     anchor, notes: {}, factories: brainJson.factories.length, plan: plantedPlan(),
     rows: rows.filter((r) => r.brain_id).map((r) => ({ key: r.key, database: r.database, brain_id: r.brain_id, ...(where.has(r.brain_id) ? { path: where.get(r.brain_id) } : { path: null }) })),
     left_out: leftOut,
     faults: seedExpected.faults.map((f) => ({ id: f.id, kind: f.kind, says: f.says, rows: f.rows, notes: (FAULT_NOTES[f.id] ?? []).map(at) })),
+    packs: seedExpected.packs,
     restricted_text: { text: "18 percent", only_in: FAULT_NOTES["restricted-01"].slice(1).map((id) => where.get(id)) },
   };
   /**

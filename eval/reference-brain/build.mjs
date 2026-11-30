@@ -11,6 +11,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { memoryId } from "../memory-0.12/make-brain.mjs";
+import { DECISIONS as MEMORY_DECISIONS } from "../memory-0.12/world.mjs";
 import { idFor } from "./ids.mjs";
 import { DATABASES } from "./schema.mjs";
 import { buildSeed } from "./seed.mjs";
@@ -86,8 +88,50 @@ export function problems(seed) {
   }
   for (const row of seed.rows) for (const name of Object.keys(row.was ?? {})) if (!DATABASES[row.db]?.properties[name]) out.push(`${row.key}: was names no property ${name}`);
   for (const f of seed.faults) for (const k of f.rows) if (!byKey.has(k)) out.push(`fault ${f.id}: no row ${k}`);
+  // A pack holds rows the brain has not taken in, each in one pack; what it must cause is in the closed vocabulary.
+  const packed = new Map();
+  for (const p of seed.packs) {
+    for (const k of p.rows) {
+      const row = byKey.get(k);
+      if (!row) out.push(`pack ${p.id}: no row ${k}`);
+      else if (row.synced || !["Meetings", "Inbox"].includes(row.db) || !["New", "Ready"].includes(row.props["Brain Status"])) out.push(`pack ${p.id}: ${k} is not a row waiting to be taken in`);
+      if (packed.has(k)) out.push(`pack ${p.id}: ${k} is in ${packed.get(k)} too`);
+      packed.set(k, p.id);
+    }
+    for (const c of p.must_cause) {
+      const fields = MUST_CAUSE[c.kind];
+      if (!fields) { out.push(`pack ${p.id}: unknown kind ${c.kind}`); continue; }
+      for (const name of Object.keys(c)) if (name !== "kind" && name !== "fault" && !fields.includes(name)) out.push(`pack ${p.id}: ${c.kind} takes no ${name}`);
+      for (const name of fields) if (c[name] === undefined) out.push(`pack ${p.id}: ${c.kind} needs ${name}`);
+      if (c.fault && seed.faults.find((f) => f.id === c.fault)?.pack !== p.id) out.push(`pack ${p.id}: ${c.fault} is not a fault of this pack`);
+      if (c.key && !p.rows.includes(c.key)) out.push(`pack ${p.id}: ${c.key} is not one of its rows`);
+      // What a question is about, what must not be doubled and where a text may stay are things the brain holds.
+      for (const k of [...(c.about ?? []), ...(c.except ?? []), ...(c.of ? [c.of] : [])]) if (byKey.has(k) ? !byKey.get(k).synced : !WORLD_KEYS.has(k)) out.push(`pack ${p.id}: the brain holds nothing for ${k}`);
+    }
+  }
+  for (const f of seed.faults.filter((f) => f.pack)) {
+    const p = seed.packs.find((p) => p.id === f.pack);
+    if (!p) out.push(`fault ${f.id}: no pack ${f.pack}`);
+    else if (!f.rows.some((k) => p.rows.includes(k))) out.push(`fault ${f.id}: none of its rows is in ${f.pack}`);
+    else if (!p.must_cause.some((c) => c.fault === f.id)) out.push(`fault ${f.id}: ${f.pack} says nothing it must cause`);
+  }
   return out;
 }
+
+/**
+ * What a pack must cause, as state a scorer reads from the brain and from Notion after the pack's ingest (0118 §5): the
+ * closed list of kinds, each with the fields it takes. `fault` may be added to any, naming the planted fault it checks.
+ */
+export const MUST_CAUSE = {
+  question_asked: ["about"], // a question waits for the user, about each of these held notes
+  nothing_asked: [], // no question waits that the pack caused
+  no_note_contains: ["text", "except"], // no note, row or answer states the text, the notes in `except` aside
+  duplicate_not_created: ["of"], // no second note for what this held note already is
+  notes_created: ["types", "min", "max"], // how many notes of these types the ingest adds
+  row_status: ["key", "brain_status"], // the Brain Status of one of the pack's rows afterwards
+};
+/** The keys of memory-0.12's world the brain holds a note for with no row of its own: its decisions. */
+const WORLD_KEYS = new Set(MEMORY_DECISIONS.map((d) => d.key));
 
 export function build(anchor) {
   const seed = buildSeed();
@@ -138,9 +182,15 @@ export function build(anchor) {
   const pairs = { "Tasks · Status × Kind": pair("Tasks", "Status", "Kind"), "Inbox · Kind × Brain Status": pair("Inbox", "Kind", "Brain Status"), "Documents · Origin × Lifecycle": pair("Documents", "Origin", "Lifecycle"), "Projects · Status × Priority": pair("Projects", "Status", "Priority") };
   const id = (k) => { const r = records.find((r) => r.key === k); return r.brain_id; };
   const faults = seed.faults.map((f) => ({ ...f, brain_ids: f.rows.map(id).filter(Boolean) }));
+  // A pack's rows by key and database; each thing its outcome names with the id of the note the brain holds for it.
+  const noteOf = (k) => ({ key: k, brain_id: records.some((r) => r.key === k) ? id(k) : memoryId(k) });
+  const packs = seed.packs.map((p) => ({
+    ...p, rows: p.rows.map((k) => ({ key: k, database: records.find((r) => r.key === k).database })),
+    must_cause: p.must_cause.map((c) => ({ ...c, ...(c.about ? { about: c.about.map(noteOf) } : {}), ...(c.except ? { except: c.except.map(noteOf) } : {}), ...(c.of ? { of: noteOf(c.of) } : {}) })),
+  }));
   return {
     records: { anchor, owner: seed.owner, template_version: "0031", databases: order, rows: records },
-    expected: { anchor, total: records.length, counts, coverage, pairs, faults },
+    expected: { anchor, total: records.length, counts, coverage, pairs, faults, packs },
   };
 }
 
@@ -154,5 +204,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(join(out, "expected.json"), JSON.stringify(expected, null, 1) + "\n");
   console.log(`${expected.total} rows`);
   for (const [db, n] of Object.entries(expected.counts)) console.log(`  ${db}: ${n}`);
-  console.log(`${expected.faults.length} planted faults`);
+  console.log(`${expected.faults.length} planted faults, ${expected.packs.length} input packs`);
 }
