@@ -644,7 +644,8 @@
                 "Planned",
                 "Active",
                 "On Hold",
-                "Done"
+                "Done",
+                "Cancelled"
               ]
             },
             "priority": {
