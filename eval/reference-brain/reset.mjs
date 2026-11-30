@@ -3,52 +3,41 @@
 //
 //   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id of the test space> [--anchor YYYY-MM-DD]
 //       [--state <folder, default ~/.ub-test-space>] [--zone Europe/Madrid] [--dry-run] [--trial]
+//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id> --pull <folder>
+//       reads every row and saves each query reply as a file, for `brain sync snapshot --input <folder>`. It writes
+//       nothing to Notion.
 //
-// The guard: this script never searches. It finds the space's databases by walking down from --root, writes only
-// to a data source it found that way, and changes or trashes only a page whose parent is one of them. Every call
-// is written to the state folder's calls.log with the page or database it touched. The token comes from the
-// environment and is never printed. The state folder is outside this repository: it holds the map from each seed
-// key to its Notion page, which is how a reset knows a row again.
+// Every call goes through the guard (eval/guard/guard.mjs): it proves, by walking parents up to the root, that the
+// page or database a call names is inside the test space, and refuses a search. This script finds the databases by
+// walking down from the root, and changes or trashes only a row of one of them. Every call is written to the state
+// folder's calls.log. The token comes from the environment and is never printed. The state folder is outside this
+// repository: it holds the root's id (space.json, written from --root the first time, so later runs need no --root)
+// and the map from each seed key to its Notion page, which is how a reset knows a row again.
 
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { build } from "./build.mjs";
 import { DATABASES } from "./schema.mjs";
+import { createGuard, defaultState, loadSpace } from "../guard/guard.mjs";
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i === -1 ? null : process.argv[i + 1]; };
 const flag = (name) => process.argv.includes(name);
-const ROOT = (arg("--root") || "").replace(/-/g, "");
-const STATE = arg("--state") || join(homedir(), ".ub-test-space");
+const STATE = arg("--state") || defaultState();
 const ZONE = arg("--zone") || Intl.DateTimeFormat().resolvedOptions().timeZone;
 const ANCHOR = arg("--anchor") || new Date().toLocaleDateString("en-CA", { timeZone: ZONE });
 const DRY = flag("--dry-run");
 const TOKEN = process.env.NOTION_TOKEN;
-if (!/^[0-9a-f]{32}$/.test(ROOT)) { console.error("usage: reset.mjs --root <page id of the test space> [--anchor <day>] [--state <folder>] [--zone <tz>] [--dry-run] [--trial]"); process.exit(2); }
 if (!TOKEN) { console.error("NOTION_TOKEN is not set"); process.exit(2); }
-mkdirSync(STATE, { recursive: true });
+let ROOT;
+try { ROOT = loadSpace(STATE, arg("--root")).root; } catch (e) { console.error(`${e.message}\nusage: reset.mjs [--root <page id of the test space>] [--anchor <day>] [--state <folder>] [--zone <tz>] [--dry-run] [--trial] [--pull <folder>]`); process.exit(2); }
 const LOG = join(STATE, "calls.log");
 const MAP = join(STATE, "map.json");
 const same = (a, b) => String(a).replace(/-/g, "") === String(b).replace(/-/g, "");
 
-// ---- The API, one call at a time, every call logged -----------------------------------------------------------
-let calls = 0;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function api(method, path, body, touches) {
-  const write = method !== "GET" && !path.endsWith("/query");
-  appendFileSync(LOG, `${new Date().toISOString()} ${DRY && write ? "DRY " : ""}${method} ${path} ${touches || ""}\n`);
-  if (DRY && write) return { id: `dry-${calls++}` };
-  for (let attempt = 0; ; attempt++) {
-    await sleep(340);
-    const res = await fetch(`https://api.notion.com/v1${path}`, { method, headers: { Authorization: `Bearer ${TOKEN}`, "Notion-Version": "2026-03-11", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-    calls++;
-    if (res.ok) return res.json();
-    const text = await res.text();
-    if ((res.status === 429 || res.status === 529 || res.status === 502 || res.status === 504) && attempt < 6) { await sleep((Number(res.headers.get("retry-after")) || 2 ** attempt) * 1000); continue; }
-    throw new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`);
-  }
-}
+// ---- The API: every call through the guard, every call logged ------------------------------------------------
+const guard = createGuard({ root: ROOT, token: TOKEN, dry: DRY, log: (line) => appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`) });
+const api = guard.call;
 async function children(blockId) {
   const out = [];
   for (let cursor; ;) {
@@ -59,12 +48,13 @@ async function children(blockId) {
   }
 }
 
-// ---- The guard: the space's databases, found only by walking down from the root ---------------------------------
+// ---- The space's databases, found only by walking down from the root ---------------------------------------------
 async function discover() {
   const root = await api("GET", `/pages/${ROOT}`);
   if (root.in_trash) throw new Error("the root page is in the trash");
   const title = root.properties?.title?.title?.map((t) => t.plain_text).join("") || "";
   const found = {};
+  let scratch = null;
   const seen = new Set();
   const walk = async (id, depth) => {
     if (depth > 4 || seen.has(id)) return;
@@ -77,14 +67,17 @@ async function discover() {
           if (found[name]) throw new Error(`two databases named ${name} under the root`);
           found[name] = { database: b.id, source: db.data_sources[0].id };
         }
-      } else if (b.type === "child_page") { if (["Brain Data"].includes(b.child_page.title)) await walk(b.id, depth + 1); }
+      } else if (b.type === "child_page") {
+        if (b.child_page.title === "Brain Data") await walk(b.id, depth + 1);
+        else if (b.child_page.title === "Scratch" && id === ROOT) scratch = b.id;
+      }
       else if (b.has_children && ["column_list", "column", "callout", "synced_block", "toggle"].includes(b.type)) await walk(b.id, depth + 1);
     }
   };
   await walk(ROOT, 0);
   const missing = Object.keys(DATABASES).filter((n) => !found[n]);
   if (missing.length) throw new Error(`not found under the root: ${missing.join(", ")}`);
-  return { title, found };
+  return { title, found, scratch };
 }
 async function rowsOf(source) {
   const out = [];
@@ -138,12 +131,31 @@ function cleared(record) {
 }
 
 // ---- Run ---------------------------------------------------------------------------------------------------------
-const { title, found } = await discover();
+const { title, found, scratch } = await discover();
 console.log(`space: ${title} · ${Object.keys(found).length} databases found under the root · anchor ${ANCHOR} · zone ${ZONE}${DRY ? " · dry run" : ""}`);
 const sources = new Set(Object.values(found).map((f) => f.source.replace(/-/g, "")));
 // The database ids a brain's brain.json names (make-brain.mjs --databases), kept beside the map.
-if (!DRY) writeFileSync(join(STATE, "databases.json"), JSON.stringify(Object.fromEntries(Object.entries(found).map(([name, f]) => [name.toLowerCase().replace(/ /g, "_"), f.database])), null, 1) + "\n");
+if (!DRY && !arg("--pull")) writeFileSync(join(STATE, "databases.json"), JSON.stringify(Object.fromEntries(Object.entries(found).map(([name, f]) => [name.toLowerCase().replace(/ /g, "_"), f.database])), null, 1) + "\n");
 const inside = (page) => page.parent?.type === "data_source_id" && sources.has(page.parent.data_source_id.replace(/-/g, ""));
+
+if (arg("--pull")) {
+  // The databases `brain sync snapshot` takes (spec/cli.md §5.14.1); Meetings and Factories are not among them.
+  const out = arg("--pull");
+  mkdirSync(out, { recursive: true });
+  let rows = 0;
+  for (const name of Object.keys(found).filter((n) => !["Meetings", "Factories"].includes(n))) {
+    let n = 0;
+    for (let cursor; ;) {
+      const page = await api("POST", `/data_sources/${found[name].source}/query`, { page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }, `data source ${found[name].source}`);
+      writeFileSync(join(out, `${name.toLowerCase().replace(/ /g, "_")}-${String(++n).padStart(2, "0")}.json`), JSON.stringify(page));
+      rows += page.results.length;
+      if (!page.has_more) break;
+      cursor = page.next_cursor;
+    }
+  }
+  console.log(`${rows} rows read into ${out} · ${guard.calls()} calls · nothing written to Notion`);
+  process.exit(0);
+}
 
 if (flag("--trial")) {
   // Three throwaway pages in the Inbox, to see how a body, a toggle and a to-do come back. Trashed at the end.
@@ -154,7 +166,7 @@ if (flag("--trial")) {
     console.log(`--- trial ${i + 1} sent ---\n${markdown(body)}\n--- came back ---\n${back.markdown}`);
     await api("PATCH", `/pages/${page.id}`, { in_trash: true }, `trial page ${page.id}`);
   }
-  console.log(`trial pages trashed · ${calls} calls`);
+  console.log(`trial pages trashed · ${guard.calls()} calls`);
   process.exit(0);
 }
 
@@ -189,7 +201,7 @@ for (const record of records.rows) {
   if (entry) {
     await api("PATCH", `/pages/${entry.page}`, { properties: { ...cleared(record), ...properties(record, map, true) } }, `${record.database} ${record.key}`);
     if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(record.body) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
-    entry.hash = h; stats.updated++;
+    entry.hash = h; entry.brain_id = record.brain_id; stats.updated++;
   } else {
     const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(record.body), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`);
     map[record.key] = { page: page.id, database: record.database, brain_id: record.brain_id, hash: h };
@@ -198,6 +210,12 @@ for (const record of records.rows) {
   }
   if ((stats.created + stats.updated) % 20 === 0) { save(); console.log(`  ${stats.created} created, ${stats.updated} updated…`); }
 }
-for (const record of later) await api("PATCH", `/pages/${map[record.key].page}`, { properties: properties(record, map, true) }, `${record.database} ${record.key} relations`);
+if (!DRY) for (const record of later) await api("PATCH", `/pages/${map[record.key].page}`, { properties: properties(record, map, true) }, `${record.database} ${record.key} relations`);
 save();
-console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${calls} calls · log ${LOG}`);
+
+// Scratch: the one page for a fact check about Notion itself (0118 §2). A reset leaves it there and empty.
+let scratchLeft = 0;
+if (scratch) for (const b of await children(scratch)) { await api("DELETE", `/blocks/${b.id}`, null, "Scratch, emptied"); scratchLeft++; }
+else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } }, markdown: "A page for checking a fact about Notion itself. Anything here is removed by the next reset.", markdown_version: "v2" }, "Scratch, created");
+console.log(`Scratch: ${scratch ? `${scratchLeft} blocks removed` : "created"}`);
+console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${guard.calls()} calls · log ${LOG}`);

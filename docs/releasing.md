@@ -117,6 +117,15 @@ It compares them with "Skills" of [notion/brain-assistant.md](../notion/brain-as
 
 **The release's U rows say so.** The row that publishes the release's template always carries the sentence "compare every skill page with notion/brain-assistant.md and trash a retired one", and the row for the author's own space says the same for their Skills database.
 
+## The test space
+
+Tests that need Notion run on one kept test space, filled with the reference brain (decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §2 to §4). No test asks for a copy of the template, a new connection or a new token.
+
+- **Reach it only through [the guard](../eval/guard/README.md).** It proves each call is inside the space and refuses a search.
+- **Return it to the seed** with `node eval/reference-brain/reset.mjs` before a run ([the reference brain](../eval/reference-brain/README.md)). The reset sets back what differs and trashes rows that are not in the seed.
+- **Scratch** is the one page for checking a fact about Notion itself: how a block reads back, what a property accepts. Write the check there and nowhere else. The next reset empties it.
+- Never write to the published template, a real space or a real brain.
+
 ## Windows acceptance follow-up
 
 Under [0104](../decisions/0104-product-design-principles.md), review the release's changed behavior and platform impact to identify manual Windows checks that still need a person. Reuse existing automated coverage and recorded acceptance evidence when sufficient. Record why no manual run is needed when none applies.

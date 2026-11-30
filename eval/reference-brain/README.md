@@ -12,6 +12,7 @@ The first part holds the contract, the story and the Notion side. The second par
 | `build.mjs` | Checks the seed against the schema and writes `notion-records.json` and `expected.json` |
 | `ids.mjs` | The one id function. A row's Brain ID and its note's id both come from it |
 | `make-brain.mjs` | Writes the Git brain from the same seed, with `expected-brain.json` |
+| `reset.mjs` | Writes the rows to the test space, and returns the space to them |
 
 ## Run it
 
@@ -24,7 +25,27 @@ node --experimental-strip-types --test tests/reference-brain-git.test.mjs
 
 `make-brain.mjs` writes `brain/`, `repos/`, `cases.json` and `expected-brain.json`. Give `--map <map.json>` to use the page ids of a written space; the map is `{ "<seed key>": { "page": "<page id>" } }`. With no map, each note gets a placeholder page id made from its key. Give `--databases <ids.json>` to fill `notion.databases` in `brain.json`; with no file they stay empty.
 
-It reads and writes no Notion and no brain. Writing the records to the test space, and returning the space to them, is CC-425.
+`build.mjs` and `make-brain.mjs` read and write no Notion and no brain.
+
+## The test space (CC-425)
+
+`reset.mjs` writes the records to the one test space and returns the space to them. Every call goes through [the guard](../guard/README.md).
+
+```sh
+NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id of the test space>   # the first time
+NOTION_TOKEN=… node eval/reference-brain/reset.mjs                                       # every reset after it
+NOTION_TOKEN=… node eval/reference-brain/reset.mjs --dry-run                             # sends no write
+NOTION_TOKEN=… node eval/reference-brain/reset.mjs --pull <folder>                       # reads only
+```
+
+- **It knows a row by its seed key.** The state folder (`~/.ub-test-space`, outside this repository) holds `map.json`, from each key to its page. A row whose content still equals the seed is left alone. A row that differs is set back, and a property the seed doesn't set is emptied.
+- **A row that is not in the seed goes to Notion's trash**, where it stays for 30 days. The script trashes only a row of one of the space's twelve databases, found by walking down from the root.
+- **Scratch** is one page under the root for checking a fact about Notion itself. A reset empties it.
+- **Templates stay the space's.** A Domain, Area, Goal, Project, Person, Organisation or Factory is created from its database's default template, and its body is never written again.
+- **`--pull`** saves each query reply as a file. `brain sync snapshot --input <folder>` reads them, so `brain sync plan` can compare the space with the Git brain.
+- It also writes `databases.json`, the database ids that `make-brain.mjs --databases` puts in `brain.json`.
+
+The script does not write views, buttons, templates or the Notion agent. The space keeps them and gets them from migrations.
 
 ## The contract
 
