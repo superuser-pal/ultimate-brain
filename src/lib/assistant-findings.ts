@@ -48,6 +48,7 @@ export interface Snapshot {
   as_of: string;
   notion: "live" | "unreachable";
   task_statuses?: Array<{ name: string; group: string | null }>;
+  project_statuses?: string[];
   tasks?: TaskRow[];
   projects?: ProjectRow[];
   areas?: AreaRow[];
@@ -218,7 +219,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     const status = live ? row?.status ?? null : str(fields.status);
     projects.set(note.id, {
       id: note.id, title: String(note.attributes.title ?? note.id), note, page: str(note.attributes.notion) ?? row?.page_id ?? null,
-      archived, status, live: !archived && status !== "Done", area: str(note.attributes.area), aliases: list(note.attributes.aliases),
+      archived, status, live: !archived && status !== "Done" && status !== "Cancelled", area: str(note.attributes.area), aliases: list(note.attributes.aliases),
       created: String(note.attributes.created ?? ""),
     });
   }
@@ -322,6 +323,9 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     .map((draft, index) => ({ letter: String.fromCharCode(97 + index), action: draft.action, value: draft.value, label: draft.label }));
   const taskStatus = (value: string | null): Draft => ({ action: "set_task_status", value, label: `mark it ${value}`, notionOwned: true, keep: value !== null });
   const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: `set Status to ${value}`, notionOwned: true, keep: project.page !== null });
+  // Cancelled only where the Projects database has the option (0119 §3, migration 0032); never the recommended action.
+  const hasCancelled = (snapshot.project_statuses ?? []).some((name) => name.trim().toLowerCase() === "cancelled");
+  const cancelProject = (project: Project): Draft => ({ ...projectStatus(project, "Cancelled"), keep: project.page !== null && hasCancelled });
   const addTask = (project: Project): Draft => ({ action: "add_task", value: { project: project.id }, label: "add a next step", notionOwned: true, keep: tasksOn });
   const taskOffers = (): StatusOffer[] => (live ? [waitingStatus, somedayStatus].filter((value): value is string => value !== null).map((value) => ({ action: "set_task_status", value })) : []);
   const projectOffers = (project: Project): StatusOffer[] => (live && project.page !== null ? [{ action: "set_project_status", value: "On Hold" }] : []);
@@ -386,7 +390,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
         const project = projectByPage.get(pageId);
         if (project !== undefined) { if (!project.live) closed.push(pageId); continue; }
         const row = projectRowByPage.get(pageId);
-        if (row !== undefined && (row.status === "Done" || row.archived)) closed.push(pageId);
+        if (row !== undefined && (row.status === "Done" || row.status === "Cancelled" || row.archived)) closed.push(pageId);
       }
       if (task.row.projects.length === 0 || closed.length === task.row.projects.length) {
         // The task's Area: the one live Area note its `areas` names; only when it names no page, the one Area of its closed projects.
@@ -434,12 +438,12 @@ export function computeFindings(input: FindingsInput): FindingsResult {
         const kindLabel = { task_done: "task done", meeting: "meeting", note: "note", source: "source", project_note: "project note" }[last.kind];
         projectFinding(project, "project_stalled", { last_activity: { date: last.date, kind: last.kind, ref: last.ref }, days_idle: idle },
           `nothing done or mentioned for ${count(idle, "day")} (last: ${kindLabel} ${last.title}, ${dayMonth(last.date)})`,
-          finish([projectStatus(project, "On Hold"), addTask(project), projectStatus(project, "Done")]), projectOffers(project), idle);
+          finish([projectStatus(project, "On Hold"), addTask(project), projectStatus(project, "Done"), cancelProject(project)]), projectOffers(project), idle);
       }
     }
     if (runs("project_no_next_step") && active && !doneButOpen && !stalled && !own.some(isNextStep) && !rollupTargetsProject(project)) {
       const evidence = { tasks_someday: own.filter((task) => task.state === "someday").length, tasks_done: own.filter((task) => task.state === "done").length, tasks_dropped: own.filter((task) => task.state === "dropped").length };
-      projectFinding(project, "project_no_next_step", evidence, "Active with no next step", finish([addTask(project), projectStatus(project, "On Hold"), projectStatus(project, "Done")]), projectOffers(project), null);
+      projectFinding(project, "project_no_next_step", evidence, "Active with no next step", finish([addTask(project), projectStatus(project, "On Hold"), projectStatus(project, "Done"), cancelProject(project)]), projectOffers(project), null);
     }
     if (doneButOpen) {
       const done = own.filter((task) => task.state === "done").length;

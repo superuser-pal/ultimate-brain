@@ -26,7 +26,7 @@
         "due": "Due",
         "project": "Project",
         "area": "Area",
-        "owner": "",
+        "owner": "People",
         "meeting": "Meeting",
         "meeting_url": "",
         "source": "Source",
@@ -35,7 +35,8 @@
         "document_asked": "Document asked"
       },
       "new_task_status": "To Do",
-      "status_type": "status"
+      "status_type": "status",
+      "owner_type": "relation"
     }
   }
 }

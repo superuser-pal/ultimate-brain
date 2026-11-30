@@ -16,7 +16,7 @@ import type { Workspace } from "./workspace.ts";
 
 /** The properties each database takes on a notion_change (spec/cli.md §5.6). */
 const PROPERTIES: Readonly<Record<string, readonly string[]>> = { tasks: ["status", "due", "project", "area"], projects: ["status", "archived"], areas: ["archived"] };
-const PROJECT_STATUSES = ["Planned", "Active", "On Hold", "Done"];
+const PROJECT_STATUSES = ["Planned", "Active", "On Hold", "Done", "Cancelled"];
 const LABELS: Readonly<Record<string, string>> = { status: "Status", due: "Due", project: "Project", area: "Area", archived: "Archived", domain: "Domain" };
 const PAGE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

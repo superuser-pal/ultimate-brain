@@ -69,6 +69,7 @@ const cases: Array<{ name: string; item: Record<string, unknown>; title: string;
   { name: "task project", item: taskChange("project", [], [PROJECT_PAGE], { finding: `task_no_project:notion:${TASK_PAGE}` }), title: "Send the revised quote: Project → Acme website", property: "Project", payload: { type: "relation", value: [PROJECT_PAGE] }, expect: [], value: [PROJECT_PAGE] },
   { name: "task area", item: taskChange("area", [CLIENTS_PAGE], [PERSONAL_PAGE], { finding: undefined }), title: "Send the revised quote: Area → Personal", property: "Area", payload: { type: "relation", value: [PERSONAL_PAGE] }, expect: [CLIENTS_PAGE], value: [PERSONAL_PAGE] },
   { name: "project status", item: change({ database: "projects", target: PROJECT, page: PROJECT_PAGE, page_title: "Acme website", property: "status", value_before: "Active", value_after: "On Hold", finding: `project_stalled:${PROJECT}` }), title: "Acme website: Status → On Hold", property: "Status", payload: { type: "select", value: "On Hold" }, expect: "Active", value: "On Hold" },
+  { name: "project cancelled (0119 §3)", item: change({ database: "projects", target: PROJECT, page: PROJECT_PAGE, page_title: "Acme website", property: "status", value_before: "On Hold", value_after: "Cancelled", finding: `project_stalled:${PROJECT}` }), title: "Acme website: Status → Cancelled", property: "Status", payload: { type: "select", value: "Cancelled" }, expect: "On Hold", value: "Cancelled" },
   { name: "area archived", item: change({ database: "areas", target: PERSONAL, page: PERSONAL_PAGE, page_title: "Personal", property: "archived", value_before: false, value_after: true, finding: `area_empty:${PERSONAL}` }), title: "Personal: Archived → yes", property: "Archived", payload: { type: "checkbox", value: true }, expect: false, value: true },
 ];
 
@@ -176,6 +177,8 @@ test("proposal new refuses a notion_change that doesn't fit; skips NO_CHANGE and
   };
   await refused(taskChange("status", "To Do", "Done", { target: PROJECT }), "INPUT_INVALID", /target/);
   await refused(taskChange("archived", false, true), "INPUT_INVALID", /property/);
+  // A person you set on a task is never changed: the brain proposes no change to a task's owner (0119 §4).
+  await refused(taskChange("owner", null, "Maria"), "INPUT_INVALID", /property/);
   await refused(taskChange("status", "To Do", null), "INPUT_INVALID", /value_after/);
   await refused(taskChange("project", [], [PERSONAL_PAGE, CLIENTS_PAGE]), "INPUT_INVALID", /value_after/);
   await refused(taskChange("status", "To Do", "Done", { page: "2B8C4D6E1F3A4B5C8D7E9F0A1B2C3D4E" }), "INPUT_INVALID", /page/);

@@ -43,6 +43,14 @@
             "unreachable"
           ]
         },
+        "project_statuses": {
+          "type": "array",
+          "description": "The option names of Projects · Status in the database's order (spec/assistant.md §2.1, decision 0119 §3). Optional, live only.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "task_statuses": {
           "type": "array",
           "items": {
@@ -300,6 +308,11 @@
                 {
                   "required": [
                     "task_statuses"
+                  ]
+                },
+                {
+                  "required": [
+                    "project_statuses"
                   ]
                 },
                 {
