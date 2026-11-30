@@ -903,7 +903,7 @@ As of {D Mon YYYY} · from {the weekly review|a session}
 Highlights:
 - {highlight}
 Recommendation: {one sentence}
-Waiting on you: {n} meetings to review · {n} tasks overdue · {n} rows to decide
+Waiting on you: {n} meetings to review · {n} tasks overdue · {n} proposals waiting
 Gone quiet: {project}; {project}; and {n} more
 Next deadline: {title} · {D Mon}
 Goals: {goal} · {p}%; {goal} · {p}%; and {n} more
