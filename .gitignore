@@ -15,3 +15,5 @@ dist/
 *.excalidraw.png
 *.excalidraw.svg
 /diagrams/
+# Obsidian opened on the product checkout (root only: a fixture under tests/ stays visible)
+/.obsidian/

@@ -90,8 +90,9 @@ export function fakeCommands(root, scripts) {
   return `${bin}:${process.env.PATH}`;
 }
 
+/** A file's text as the fake gh prints it inside single quotes: the contents API's raw form (CC-419). */
 export function taskRows(rows) {
-  return Buffer.from(rows).toString("base64");
+  return rows.replace(/'/g, "'\\''");
 }
 
 /** A fake npm logged in as an owner of the package. */
