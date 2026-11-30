@@ -138,6 +138,7 @@ Ongoing responsibilities (clients, health, learning…).
 | Meetings to review | Formula: the Meetings with Brain Status New and Date today or earlier, counted | You (derived, Notion-only, 0050) |
 | At a glance | Formula: the two counts as one line, "1 meeting · 2 due", leaving out each count that is 0 and each module that is off, or "all clear" (#145) | You (derived, Notion-only; what Home shows next to the area's name) |
 | Archived | Checkbox | You |
+| Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
 | People via projects | Rollup: Projects → People, show original | You (derived, Notion-only) |
 | Clients via projects | Rollup: Projects → Client, show original | You (derived, Notion-only) |
 | Workflow | Select: Standard, Connected. Empty = Standard (§3.19) | You (the brain sets it at workflow setup and end, with your yes) |
@@ -150,7 +151,7 @@ Page body: a toggle heading **Brief** (brain-written, 0041: the area's projects,
 
 ### Domains database (0055; in every space, 0065)
 
-Every space has it, with the Domains module on or off: the module decides only whether the brain reads and publishes Domains and whether pages show them (migration 0014 adds it to an older space). Name (title) and Summary (text) are brain-owned after creation, and say what kind of context the Domain is; Archived (checkbox) is yours; no Lifecycle (0070) and no Type (0.16.1, [0105](../decisions/0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md) §3: Type held Personal, Entrepreneurship or Professional from 0.9.0, when it replaced Areas · Type, to 0.16.0; migration 0028 removes it after your yes). Brain ID (text) and Last Synced (date) are system fields. Areas is the inverse of Areas · Domain, limited on the Area side to one page by hand. Org is a correctable relation to Orgs, created when the space has an Orgs database; Orgs · Domains is its inverse. The Domain page shows Areas and, when enabled, Org, then is that Domain's home: the views of §4.1, filtered by Areas · Domain or by each database's Domain rollup (0.18.0, 0113 §8; from 0.16.1 it listed its Projects, Meetings and Documents, 0105 §1).
+Every space has it, with the Domains module on or off: the module decides only whether the brain reads and publishes Domains and whether pages show them (migration 0014 adds it to an older space). Name (title) and Summary (text) are brain-owned after creation, and say what kind of context the Domain is; Archived (checkbox) is yours, ticked by the **Archive this** button, which asks first (0.19.0, 0119 §2; §3.15); no Lifecycle (0070) and no Type (0.16.1, [0105](../decisions/0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md) §3: Type held Personal, Entrepreneurship or Professional from 0.9.0, when it replaced Areas · Type, to 0.16.0; migration 0028 removes it after your yes). Brain ID (text) and Last Synced (date) are system fields. Areas is the inverse of Areas · Domain, limited on the Area side to one page by hand. Org is a correctable relation to Orgs, created when the space has an Orgs database; Orgs · Domains is its inverse. The Domain page shows Areas and, when enabled, Org, then is that Domain's home: the views of §4.1, filtered by Areas · Domain or by each database's Domain rollup (0.18.0, 0113 §8; from 0.16.1 it listed its Projects, Meetings and Documents, 0105 §1).
 
 ### 3.2 Goals
 | Property | Type | Owner |
@@ -165,6 +166,7 @@ Every space has it, with the Domains module on or off: the module decides only w
 | Countdown | Formula: "12 days left", "Overdue", or empty when there is no Deadline or Status is Achieved or Dropped | You (derived, Notion-only) |
 | Domain | Rollup: Area → Domain, Show original (0.18.0, 0114 §3; wherever the Goals database is, hidden with the Domains module off) | Notion (derived from the Area; you never edit it, and the brain never writes or reads it) |
 | Archived | Checkbox | You |
+| Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
 
 ### 3.3 Key Results
 Notion-owned entirely (0020). Not mirrored as brain notes; the brain snapshots them into the goal.
@@ -185,7 +187,7 @@ Notion-owned entirely (0020). Not mirrored as brain notes; the brain snapshots t
 ### 3.4 Projects
 | Property | Type | Owner |
 |---|---|---|
-| Status | Select: Planned, Active, On Hold, Done | You |
+| Status | Select: Planned, Active, On Hold, Done, Cancelled | You. **Cancelled** (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §3): closed without finishing, beside Done. The brain never sets it; Notion Brain Assistant may, after your yes, as any Status (§2). A Cancelled project is closed wherever a Done one is: the views that leave Done out leave it out, Countdown is empty, and the assistant counts it closed ([spec/assistant.md](../spec/assistant.md) §3.1) |
 | Priority | Select: High, Medium, Low | You |
 | Dates | Date (range) | You |
 | Area | Relation → Areas | You on creation, then Brain |
@@ -198,7 +200,9 @@ Notion-owned entirely (0020). Not mirrored as brain notes; the brain snapshots t
 | Tasks | Relation → Tasks (two-way with Project) | You |
 | Key Facts | Text | Brain: current key facts, e.g. "Budget: 80000 EUR · Launch date: 2027-02" (format in spec/cli.md §5.14.4) |
 | Archived | Checkbox | You |
-| Countdown | Formula: days to the end of Dates ("23 days left", "Overdue"); empty when Dates is empty or Status is Done | You (derived, Notion-only) |
+| Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
+| Countdown | Formula: the end of Dates in time bands (0.19.0, 0119 §5): `🔴 Overdue`, `🟠 Due today`, `🟡 N days left` (1 to 3 days), `🟢 N days left` (4 to 7) and `N days left` (8 or more), with `1 day left` for one; empty when Dates is empty or Status is Done or Cancelled. Notion Brain Assistant's Today reads the word Overdue in it | You (derived, Notion-only) |
+| Alert | Formula: `⚠️ Missing: ` and what is missing, in this order, joined by `, `: Status, Priority, Area, Dates; empty when nothing is (0.19.0, 0119 §1) | You (derived, Notion-only; the brain never reads it) |
 | Task Progress | Formula: completed and dropped counts separately, with completed / (total − dropped); zero active scope shows no percentage (0055) | You (derived, Notion-only) |
 | Workflow | Select: Standard, Connected. Empty = Standard (§3.19) | You (the brain sets it at workflow setup and end, with your yes) |
 | Work type | Select: Software, General (§3.19) | You (as Workflow) |
@@ -238,6 +242,8 @@ The brain **never edits the meeting page body** (0007), with one exception from 
 | Projects | Relation → Projects | Brain |
 | Meetings | Relation → Meetings (two-way with Attendees) | Brain |
 | Sources | Relation → Inbox (two-way with People) | Brain (filled from the Inbox side) |
+| Tasks | Relation → Tasks (two-way with Tasks · People; Tasks module, 0.19.0, 0119 §4) | Filled from the Tasks side: the tasks where you wait on this person |
+| Alert | Formula: `⚠️ Missing: Org or Email` when both are empty, else empty (0.19.0, 0119 §1) | You (derived, Notion-only; the brain never reads it) |
 
 ### 3.7 Orgs
 Clients, partners, suppliers, your employer. One canonical entity database (your pattern's rule).
@@ -249,6 +255,7 @@ Clients, partners, suppliers, your employer. One canonical entity database (your
 | Projects | Relation → Projects (two-way with Client) | Brain |
 | Website | URL | You |
 | Archived | Checkbox (0070: Orgs have no Lifecycle; this closes one) | You |
+| Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
 | Meetings via projects | Rollup: Projects → Meetings, show original | You (derived, Notion-only) |
 
 ### 3.8 Decisions (retired in 0.16.0)
@@ -323,6 +330,9 @@ Minimal, so the brain can send action items (0018). If you already have a tasks 
 | Domain | Rollup: Area → Domain, Show original (0.18.0, 0113 §9; wherever the default Tasks database is, hidden with the Domains module off) | Owned by Notion, as 0105's: derived from the Area; you never edit it, and the brain never writes or reads it. A database you map yourself is offered it at connect (spec/setup.md §6.2.3) or goes without it: its Tasks views are then left off the Domain homes |
 | Meeting | Relation → Meetings | The backlink for action items |
 | Source | Relation → Inbox | The backlink for your action items from documents, emails, chats, notes and captures (0037) |
+| People | Relation → People (two-way with People · Tasks; 0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §4) | Yours: who you wait on. Mapped as `notion.tasks.properties.owner` with `owner_type` `relation` (schema §12). The brain sets it only on a Waiting On task it creates, to the one person the ingest matched ([spec/cli.md](../spec/cli.md) §5.14.5), and never changes it; your own tasks keep it empty, which means yours |
+| Countdown | Formula: Due in Projects' time bands (0.19.0, 0119 §5): `🔴 Overdue`, `🟠 Due today`, `🟡 N days left` (1 to 3 days), `🟢 N days left` (4 to 7) and `N days left` (8 or more), with `1 day left` for one; empty when Due is empty or the status is Done or Won't Do | Derived, Notion-only |
+| Alert | Formula: `⚠️ Missing: ` and what is missing, in this order, joined by `, `: `Project or Area` (when both are empty), Due; empty when nothing is (0.19.0, 0119 §1) | Derived, Notion-only; the brain never reads it |
 | Kind | Select: Task, Question, Risk | 0099 §4. The brain sets Question or Risk on a task it creates to track a question or risk you said to follow up (spec/capture-and-review.md §6.4), and sends no Kind on any other task; you may set Task. The Questions and Risks tabs filter on it. A database you map yourself is offered it at connect (spec/setup.md §6.2.1); without it, such a task's title starts with `Question: ` or `Risk: ` |
 | Brain ID | Text | Set when the brain created it; on a task that tracks a question, the question's id |
 | Keep | Button labelled **Keep as document**: ticks Document asked | You (Tasks module, 0.16.0, [0100](../decisions/0100-keep-a-task-as-a-document.md); the connect step expects it on the default database, spec/setup.md §6.2.2). The brain acts on it with the Documents module on; with Documents off, a ticked box stays ticked |
@@ -359,6 +369,7 @@ A new version of a kept file proposes the changed lines to its Documents (an `up
 | Created time | Created time | System (Notion fills it) |
 | Last edited time | Last edited time | System (Notion fills it; sorts "What did we keep?") |
 | Domain | Rollup: Area → Domain, Show original (0.16.1, 0105 §1; in every space with Documents, hidden with the Domains module off) | Notion (derived from the Area; you never edit it, and the brain never writes or reads it) |
+| Alert | Formula: `⚠️ Missing: Project or Area` when both are empty, else empty (0.19.0, 0119 §1) | You (derived, Notion-only; the brain never reads it) |
 
 
 Plus the common properties (a report leaves Summary and Lifecycle empty). Page body: the kept text (brain-written), on a promoted Document yours after the first write, on a report the brain's six sections (Where it stands, Timeline, Decisions in force, Open questions and risks, People involved, Gaps). Accepted, Accepted at and the **Accept** button are in §3.17.
@@ -372,10 +383,15 @@ Plus the common properties (a report leaves Summary and Lifecycle empty). Page b
 | Keep | Keep as document | Inbox | Document asked | sets Brain Status to Ready | Documents |
 | Keep | Keep as document | Tasks (0.16.0, 0100) | Document asked | — | Tasks (acted on with Documents) |
 | Update | Refresh report | Documents (reports; the Inbox's Report rows before 0.9.1, 0071) | none: Send message to Notion Brain Assistant (0.8.0, §3.17) | — | Reports |
+| Archive | Archive this | Domains, Areas, Goals, Projects, Orgs (0.19.0, 0119 §2) | Archived, after a confirmation | — | the database's |
 
 **A button's property name and its label differ** (#144): the page layout shows the name on the left and the label on the button, so the same text would show twice. The names are short and clash with no other property (not Report, Documents or Refresh asked). The brain never reads a button, only the checkbox it ticks, so a space that names its buttons otherwise works the same. Each checkbox has its own name, because Notion can't give a button and another property the same name.
 
 Archived and Done (on a milestone) stay checkboxes: they describe a state, not a request.
+
+**Archive asks first (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2).** Domains, Areas, Goals, Projects and Orgs have the button **Archive this** (property name Archive). Its first step is Notion's **Show confirmation dialog**, with the text `Archive this? It leaves your views. Untick Archived to bring it back.` and the options **Archive** and **Cancel**; its second sets Archived to checked on This page. Unlike the request buttons above, it ticks a state, which the brain reads and never clears: unticking Archived brings the row back. Factories have none (their Archived is the brain's, §3.20); People and Documents have none (Lifecycle Archived closes them). A button's actions can't be made or read through the API, so it is added and read back by hand.
+
+**Alert is pinned (0.19.0, 0119 §1).** On Projects, Tasks, Documents and People the Alert line is the first pinned property, so a row that misses something says so at the top; it is empty, and shows nothing, once the row is complete.
 
 **Page layout rule.** Each database's page layout has three parts: what you act on is **pinned at the top**; what the brain wrote comes next; system fields are **collapsed**. The API can't edit page layouts, so each is set by hand (migration 0010 lists every change, database by database).
 
@@ -385,7 +401,7 @@ Archived and Done (on a milestone) stay checkboxes: they describe a state, not a
 | Documents | Write, Update, Accept, Refresh asked, What to fix, Lifecycle, Project, Area, Sources | Origin, Brain ID, Last Synced, Created time, Last edited time |
 | Areas | At a glance | Brain ID, Last Synced |
 | Goals, Projects, People, Orgs, Meetings, Tasks | the "You" properties of §3 | Brain ID, Last Synced, Ingested At |
-| Domains | Archived | Brain ID, Last Synced |
+| Domains | Archive, Archived | Brain ID, Last Synced |
 | Factories (0.18.0) | Workflow, Area, Projects | Brain ID, Last Synced |
 
 **Domain on Projects, Meetings and Documents (0.16.1, 0105 §1), and on Tasks, Inbox and Goals (0.18.0).** The Domain rollup sits in the property group right after Area (on Inbox, whose Area is pinned, first in the group) with the Domains module on, and is hidden with it off, as Domain is on area homes. It is never pinned: you change the Area, not the Domain. The Domains layout keeps Areas, Org and Summary in its property group, and shows no Type (0105 §3).
