@@ -39,7 +39,7 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 **Job:** see in ten seconds what you have to do today, then what the brain needs from you.
 
 Nothing sits above the two columns (#143, decision 0053).
-**Left column:** navigation, then a small heading "Needs you" with one short list (view 2). You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox tab ([the weekly row](#the-weekly-row)).
+**Left column:** navigation, then a small heading "Needs you" with one short list (view 2), then **"What needs a place?"** as a tabs block (views 8a to 8f; 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2), with the Domains module on or off. You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox tab ([the weekly row](#the-weekly-row)).
 **Right column:** the buttons in a row, then "What's on today?" as a tabs block (views 0 to 5b), then "What did the brain take in?" as a second tabs block (views 6–7).
 
 **With the Domains module** (decision 0113 §10), two things change and nothing else: the first tab is **Domains** (views 0c, 0d) instead of Areas, and there is no Projects tab. Your day is never split by Domain: Tasks, Meetings and Inbox keep every Domain together. A duplicate of the template holds both sets (Domains, Areas, Tasks, Meetings, Projects, Inbox): with Domains on, delete Areas and Projects; with Domains off, ignore or delete Domains.
@@ -57,6 +57,12 @@ Nothing sits above the two columns (#143, decision 0053).
 | 5b | Inbox | What's in my inbox? | Inbox | List | Brain Status is New or Ready | Created, ascending | Name, Kind, Brain Status | Rows waiting for the brain, oldest first: set one Ready when it can be taken in. The week's review (Kind Weekly) and a catch-up's summary (Kind Catch-up) show here until they are Done; they are never taken in. On the week's review, tick what you agree with and set it Ready ([the weekly row](#the-weekly-row)). A changed version of a document waiting for your check (Kind Changed) shows here too: read it, edit it if you want, then say *go* in your agent session or set it Ready (decision 0098 §4). The last tab; the buttons and the boxes they tick are on each row's page (#146) |
 | 6 | Came in | What came in lately? | Inbox | List, 10 rows | Brain Status is Done | Created, descending | Name, Kind, Project | The Brain feed (0043): every document, email and capture the brain took in, newest first (reports are in Documents since 0.9.1) |
 | 7 | Meetings | Which meetings did it take in? | Meetings | List, 10 rows | Brain Status is Done | Ingested At, descending | Name, Date, Project | The meetings the brain ingested, newest first. Together with view 6, everything the brain did |
+| 8a | Tasks *(Tasks)* | Tasks with no place | Tasks | List | Area is empty · Status is not Done · Status is not Won't Do | Due, ascending | Name, Project, Due | Open tasks on no area home. A task with a Project gets its Area at the next catch-up (spec/capture-and-review.md §6.5); the rest wait for you or the review's suggestion |
+| 8b | Meetings | Meetings with no place | Meetings | List | Area is empty · Brain Status is Done · Date is within the past 90 days | Date, descending | Name, Date, Project | Meetings the brain took in and couldn't place. One not taken in yet never shows here |
+| 8c | Inbox | Captures with no place | Inbox | List | Area is empty · Brain Status is Done · Kind is not Ask, Catch-up, Weekly or Changed · Created is within the past 90 days | Created, descending | Name, Kind | What came in with no Area. A fresh capture never shows here |
+| 8d | Documents *(Documents)* | Documents with no place | Documents | List | Area is empty · Origin is not Report · Lifecycle is not Archived | Last edited time, descending | Name, Origin, Project | Documents on no area home |
+| 8e | Projects | Projects with no place | Projects | List | Area is empty · Status is not Done · Status is not Cancelled · Archived is unchecked | Name | Name, Status | A project the brain can't take in until it has an Area (sync's `MISSING_REQUIRED`) |
+| 8f | Goals *(Planning)* | Goals with no place | Goals | List | Area is empty · Status is not Achieved · Status is not Dropped · Archived is unchecked | Name | Name, Status | As for projects: a goal needs an Area to come into the brain |
 
 **Buttons** (`/button`, each with *Open page after creation* on):
 
@@ -252,37 +258,33 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 
 **Hide system properties everywhere.** Brain ID, Last Synced, Created time and Last edited time are plumbing (owner "system"). Hide them in every view and layout, except where a view lists one to show (for example Last edited time in "Which projects have gone quiet?"). Don't delete them, because the brain matches records by Brain ID.
 
-## 9a. The Domains page template: a Domain's home (decisions 0105, 0113 §8)
+## 9a. The Domains page template: a Domain's home (decisions 0105, 0113 §8; the layout from 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §5)
 
-*(Domains)* A Domain's page is that Domain's home: what needs you, your areas, tasks, projects, goals, factories, meetings and documents of that Domain. It is a page template, so it is built by hand. Open **Domains** → the **New** arrow (▾) → the default template (create one if there is none, and set it as the default) → **Edit**. Under the title, the page shows **Areas** and, with Orgs, **Org**, and no Type. Then the blocks below, in this order, each under an H3 heading with *Show database title* off. **Every filter also holds the Domain filter:** **Domain** contains **This page**.
+*(Domains)* A Domain's page is that Domain's home: its areas, then its projects, goals, tasks, meetings, factories and documents, and what it has closed. It is a page template, so it is built by hand. Open **Domains** → the **New** arrow (▾) → the default template (create one if there is none, and set it as the default) → **Edit**. Under the title, the page shows **Areas**, with Orgs **Org**, and **Summary**, and no Type. Then the blocks below, in this order. **Every filter also holds the Domain filter:** **Domain** contains **This page**.
 
-| Heading | View name | Database | Layout | Filter, besides **Domain** contains **This page** | Sort | Show | Module |
+| Block | View name | Database | Layout | Filter, besides **Domain** contains **This page** | Sort | Show | Module |
 |---|---|---|---|---|---|---|---|
-| What needs me here? | Today | Tasks | List | Status is not Done · Status is not Won't Do · Due is on or before today | Due, ascending | Name, Project, Due | Tasks |
-| | Meetings to review | Meetings | List | Brain Status is New · Date is on or before today | Date, descending | Name, Date, Project | core |
-| | Inbox | Inbox | List | Brain Status is New or Ready | Created, ascending | Name, Kind, Brain Status | core |
-| How are my areas? | Areas | Areas | List | Archived is unchecked | Name | Name, At a glance | core |
-| What's on my plate here? | Due | Tasks | List | Status is To Do or Doing · Due is on or before today | Due, ascending | Name, Project, Due | Tasks |
-| | Upcoming | Tasks | List | Status is To Do or Doing · Due is after today | Due, ascending | Name, Project, Due | Tasks |
-| | No date | Tasks | List, grouped by Project | Status is To Do or Doing · Due is empty | Name | Name, Project | Tasks |
-| What's active here? | Projects | Projects | List | Status is Active or Planned · Archived is unchecked | Name | Name, Status, Area | core |
-| What am I working toward here? | Goals | Goals | List | Status is Active · Archived is unchecked | Deadline, ascending | Name, Progress, Countdown | Planning |
-| Where is work being built? | Factories | Factories | List | Archived is unchecked | Name | Name, Area, Workflow | Factories |
-| Which meetings? | Upcoming | Meetings | List | Date is on or after today | Date, ascending | Name, Date, Project | core |
-| | Past | Meetings | List | Date is before today | Date, descending | Name, Date, Project | core |
-| What do we know? | Documents | Documents | List | Origin is not Report | Last edited time, descending | Name, Origin, Area | Documents |
+| Areas | Areas | Areas | Gallery, *Card preview* None | Archived is unchecked | Name | Name, At a glance | core |
+| Tabs: Projects | Projects | Projects | List | Status is Planned, Active or On Hold · Archived is unchecked | Name | Name, Status, Area, Countdown | core |
+| Tabs: Goals | Goals | Goals | List | Status is Not Started or Active · Archived is unchecked | Deadline, ascending | Name, Progress, Countdown | Planning |
+| Tabs: Tasks | Tasks | Tasks | List | Status is not Done · Status is not Won't Do | Due, ascending | Name, Project, Due, Area | Tasks |
+| Tabs: Meetings | Meetings | Meetings | List | Date is within the past month, **or** Date is on or after today | Date, descending | Name, Date, Project | core |
+| Tabs: Factories | Factories | Factories | List | Archived is unchecked | Name | Name, Area, Workflow | Factories |
+| Tabs: Documents | Documents | Documents | List | Origin is not Report · Lifecycle is not Archived | Last edited time, descending | Name, Origin, Area | Documents |
+| Tabs: Archive | Closed projects | Projects | List | Status is Done or Cancelled, **or** Archived is checked | Last edited time, descending | Name, Status | core |
+| | Archived areas | Areas | List | Archived is checked | Last edited time, descending | Name, At a glance | core |
+| | Closed goals | Goals | List | Status is Achieved or Dropped, **or** Archived is checked | Last edited time, descending | Name, Status | Planning |
 
-Then a toggle **My notes**.
+- **Areas** is a gallery under the page's properties: one card per Area of this Domain, showing At a glance ("all clear", "1 due"); click a card for that area's home.
+- **The tabs** are one tabs block (`/tabs`), one tab per row above, in that order, each tab labelled with its name and holding its linked view with *Show database title* off. **Archive** holds its three views, each with its database title shown.
+- **Domain** is the rollup on each database; on Areas it is the relation Areas · Domain. *This page* is offered in the filter's value menu only while you edit a page template: **build the views in the template**, not on a Domain page, or the filter can only name one Domain by hand.
+- A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and leave the Tasks tab out when it has no Domain.
 
-- **What needs me here?** is a tabs block (`/tabs`), one tab per view, with the view's name as its label. **What's on my plate here?** and **Which meetings?** are one linked view each, holding their views in that order.
-- **Domain** is the rollup on each database; on Areas it is the relation Areas · Domain. *This page* is offered in the filter's value menu only while you edit a page template.
-- A row of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and leave its views out when it has no Domain.
+**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in Home's **What needs a place?** (§1, views 8a to 8f). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox tab.
 
-**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: a meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox tab.
+**Add a row where its Area is known:** open the Area from the Areas gallery. A row added in a Domain's home has no Area yet, since the Domain is computed, so it leaves the view.
 
-**Add a row where its Area is known:** open the Area from "How are my areas?". A row added in a Domain's home has no Area yet, since the Domain is computed, so it leaves the view.
-
-A Domain page made before the template changed keeps its old body: [migration 0031](migrations/0031-domain-homes-factories-and-home-cards.md), part B, gives it the new one.
+A Domain page made before the template changed keeps its old body: [migration 0031](migrations/0031-domain-homes-factories-and-home-cards.md), part B, gave it 0.18.0's; migration 0032 gives it this one (0120 §5).
 
 ## 9b. Factories (decision 0113 §1, §3, §6)
 
