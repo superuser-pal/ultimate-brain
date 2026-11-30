@@ -9,7 +9,7 @@
 // The scoring rules are in README.md; this file is their implementation.
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -322,7 +322,7 @@ async function main() {
   const adapterName = option("--adapter", "query-candidates");
   const casesFile = option("--cases", join(here, "cases.json"));
   const { cases } = JSON.parse(readFileSync(casesFile, "utf8"));
-  const adapter = (await import(join(here, "adapters", `${adapterName}.mjs`))).default;
+  const adapter = (await import(pathToFileURL(join(here, "adapters", `${adapterName}.mjs`)).href)).default;
   if (!["retrieval", "answer"].includes(adapter.level)) throw new Error(`adapter ${adapterName}: level must be retrieval or answer`);
 
 
