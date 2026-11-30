@@ -108,6 +108,61 @@ test("the formulas of A3 and A4 are Prompt 4's, and give the design's words", as
   assert.doesNotMatch(prompt4, /if\(empty\(prop\("Dates"\)\) or prop\("Status"\) == "Done", ""/);
 });
 
+/**
+ * Evaluates an Alert expression of A4 on one row, for the few Notion formula forms it uses: `if`, `lets` with one
+ * name, `empty`, `prop`, `and`, `or`, `==`, `!=`, `+`, a list with `.filter(current != "")`, `.length()` and `.join`.
+ * An empty value is "", null or []: a relation as a list of page ids, a date as null or a string.
+ */
+function alert(expression: string, row: Record<string, unknown>): string {
+  const js = expression
+    .replace(/\blets\(m, /g, "LET(m = ")
+    .replace(/\.filter\(current != ""\)/g, '.filter((current) => current != "")')
+    .replace(/\.length\(\)/g, ".length")
+    .replace(/\band\b/g, "&&")
+    .replace(/\bor\b/g, "||")
+    .replace(/\bif\(/g, "IF(")
+    .replace(/\bempty\(/g, "EMPTY(")
+    .replace(/\bprop\(/g, "PROP(");
+  assert.doesNotMatch(js, /\b(lets|ifs|dateBetween|format|today)\(/, "the evaluator knows every form the expression uses");
+  const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+  const prop = (name: string) => row[name] ?? null;
+  // Notion's if: both branches are values here (no side effects), so eager evaluation gives the same result.
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval
+  return new Function("IF", "EMPTY", "PROP", "LET", `let m; return (${js});`)(
+    (c: boolean, a: unknown, b: unknown) => (c ? a : b), empty, prop, (_bound: unknown, body: unknown) => body,
+  ) as string;
+}
+
+test("the Alert of a closed row is empty: closed rows show no Alert (the author's answer, 2026-11-30)", async () => {
+  const migration = await read(MIGRATION);
+  const a4 = between(migration, "### A4 · ", "\n### A5");
+  const expressions = Object.fromEntries(a4.split("\n").filter((l) => /^\| [A-Z]/.test(l) && !l.startsWith("| Database"))
+    .map((l) => [l.split(" | ")[0]!.slice(2), /`([^`]*prop\([^`]*)`/.exec(l.split(" | ")[2]!)![1]!]));
+  const projects = expressions["Projects"]!, tasks = expressions["Tasks (the default database)"]!, documents = expressions["Documents"]!, goals = expressions["Goals"]!;
+  // An open row says what it misses; a complete one says nothing.
+  assert.equal(alert(projects, { Status: "Active", Priority: null, Area: [], Dates: null }), "⚠️ Missing: Priority, Area, Dates");
+  assert.equal(alert(projects, { Status: null, Priority: "High", Area: ["a"], Dates: "2026-12-01" }), "⚠️ Missing: Status");
+  assert.equal(alert(projects, { Status: "Active", Priority: "High", Area: ["a"], Dates: "2026-12-01" }), "");
+  assert.equal(alert(tasks, { Status: "To Do", Area: [], Due: null }), "⚠️ Missing: Area, Due");
+  assert.equal(alert(tasks, { Status: "Waiting On", Area: ["a"], Due: null }), "⚠️ Missing: Due");
+  assert.equal(alert(documents, { Origin: "Meeting", Lifecycle: "Reviewed", Area: [] }), "⚠️ Missing: Area");
+  assert.equal(alert(documents, { Origin: "Report", Lifecycle: "Reviewed", Area: [] }), "");
+  assert.equal(alert(goals, { Status: "Active", Area: [] }), "⚠️ Missing: Area");
+  // A closed row, missing everything it could, shows nothing.
+  for (const status of ["Done", "Cancelled"]) assert.equal(alert(projects, { Status: status, Priority: null, Area: [], Dates: null }), "", `a ${status} project`);
+  for (const status of ["Done", "Won't Do"]) assert.equal(alert(tasks, { Status: status, Area: [], Due: null }), "", `a ${status} task`);
+  assert.equal(alert(documents, { Origin: "Meeting", Lifecycle: "Archived", Area: [] }), "", "an archived document");
+  for (const status of ["Achieved", "Dropped"]) assert.equal(alert(goals, { Status: status, Area: [] }), "", `a ${status} goal`);
+  // The design says so on each of these rows, and Prompt 4 asks for it in words.
+  const design = await read("docs/notion-space-design.md");
+  assert.match(design, /Status, Priority, Area, Dates; empty when nothing is, and on a closed project, Done or Cancelled/);
+  assert.match(design, /Area, Due; empty when nothing is, and on a closed task, Done or Won't Do, and on your own tasks database its done and dropped statuses/);
+  assert.match(design, /`⚠️ Missing: Area` when Area is empty, Origin is not Report and Lifecycle is not Archived/);
+  const prompt4 = await read("notion/prompts/04-formula-rollup.md");
+  assert.match(prompt4, /empty when Status is Done or Cancelled\. \[Tasks\] In "Tasks": Area, Due, in that order; empty when Status is Done or Won't Do\./);
+  assert.match(a4, /Then a closed row that misses a field, .*: its Alert is empty\./);
+});
+
 test("A5 to A8 are the design's buttons, views and layouts", async () => {
   const migration = await read(MIGRATION);
   const design = await read("docs/notion-space-design.md");
