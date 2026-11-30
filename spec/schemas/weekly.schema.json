@@ -55,7 +55,7 @@
     "findingKey": {
       "description": "An Ultimate Assistant finding (assistant.md §3.3); the same pattern as assistant.schema.json $defs/findingKey.",
       "type": "string",
-      "pattern": "^(task_overdue|task_stalled|task_no_project):notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^(project_stalled|project_no_next_step|project_done_but_open|project_misplaced):prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^project_duplicate:prj-[0-9abcdefghjkmnpqrstvwxyz]{8}\\+prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^(area_no_domain|area_empty):area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"
+      "pattern": "^(task_overdue|task_stalled|task_no_project):notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^(project_stalled|project_no_next_step|project_done_but_open|project_misplaced):prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^project_duplicate:prj-[0-9abcdefghjkmnpqrstvwxyz]{8}\\+prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^(area_no_domain|area_empty):area-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^no_area:notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^no_area:(mtg|ref|con|src)-[0-9abcdefghjkmnpqrstvwxyz]{8}$"
     },
     "correctionKey": { "description": "correction:<claim key> (weekly-review.md §7).", "type": "string", "pattern": "^correction:[a-z]{2,4}-[0-9abcdefghjkmnpqrstvwxyz]{8}(:[a-z][a-z0-9_]*|:rule:prp-[0-9abcdefghjkmnpqrstvwxyz]{8})?$" },
     "itemKey": {
@@ -421,7 +421,7 @@
         "key": { "$ref": "#/$defs/itemKey" },
         "stream": { "enum": ["work", "knowledge", "correction", "cleanup"] },
         "kind": {
-          "enum": ["Correction", "Contradiction", "Stale fact", "Stalled", "No next step", "Done but open", "Misplaced", "Duplicate project", "No project", "No Domain", "Empty Area", "Duplicate", "Promotion", "Theme", "Clean-up", "Action"]
+          "enum": ["Correction", "Contradiction", "Stale fact", "Stalled", "No next step", "Done but open", "Misplaced", "Duplicate project", "No project", "No Domain", "Empty Area", "No Area", "Duplicate", "Promotion", "Theme", "Clean-up", "Action"]
         },
         "category": { "$ref": "#/$defs/category" },
         "subject": { "type": "string", "minLength": 1 },

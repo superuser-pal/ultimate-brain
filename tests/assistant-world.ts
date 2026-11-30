@@ -61,6 +61,8 @@ export interface WorldOptions {
   /** notion.tasks.properties overrides. */
   properties?: Record<string, string>;
   repos?: unknown[];
+  /** brain.json `factories` (schema §12). */
+  factories?: unknown[];
 }
 
 /** A brain made by `brain init`, with the given notes written as files. */
@@ -75,6 +77,7 @@ export async function world(context: TestContext, notes: readonly NoteSpec[], op
   config.notion.tasks = { ...config.notion.tasks, database: "0d000000-0000-4000-8000-000000000001", ...options.tasks };
   config.notion.tasks.properties = { ...config.notion.tasks.properties, ...options.properties };
   if (options.repos !== undefined) config.repos = options.repos;
+  if (options.factories !== undefined) config.factories = options.factories;
   await writeFile(join(root, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
   for (const spec of notes) {
     const { path, ...attributes } = spec;
@@ -84,7 +87,7 @@ export async function world(context: TestContext, notes: readonly NoteSpec[], op
   return root;
 }
 
-export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; created: string; last_edited: string }
+export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; factories?: string[]; created: string; last_edited: string }
 
 export const task = (n: number, title: string, fields: Partial<TaskRow> = {}): TaskRow => ({
   page_id: taskPage(n), title, status: "To Do", due: null, projects: [], areas: [], created: stampAgo(60), last_edited: stampAgo(1), ...fields,

@@ -1,4 +1,5 @@
 import { DAY_MS, DISMISS_DAYS, type Dismissal } from "./assistant-dismissals.ts";
+import { factoriesOf, factoriesOn, factoryArea } from "./factories.ts";
 import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
@@ -10,37 +11,42 @@ export const TASK_OVERDUE_DAYS = 3;
 export const TASK_STALLED_DAYS = 14;
 export const PROJECT_STALLED_DAYS = 21;
 export const MISPLACED_MIN_NOTES = 3;
+/** `no_area` (0.19.0, 0120 §4): a meeting's `date` and a source's `captured` count this many days back. */
+export const NO_AREA_RECENT_DAYS = 90;
+/** `no_area`'s suggested Area by related notes: at least this many, and one Area with two thirds of them (AREA_LEAD_SHARE). */
+export const AREA_LEAD_MIN_NOTES = 2;
 
 export const SIGNALS = [
   "task_overdue", "task_stalled", "project_stalled", "project_no_next_step", "project_done_but_open",
-  "project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty",
+  "project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area",
 ] as const;
 export type Signal = (typeof SIGNALS)[number];
 
 const CATEGORY: Record<Signal, "overdue" | "stalled" | "no next step" | "structure"> = {
   task_overdue: "overdue", task_stalled: "stalled", project_stalled: "stalled", project_no_next_step: "no next step",
   project_done_but_open: "no next step", project_misplaced: "structure", project_duplicate: "structure",
-  task_no_project: "structure", area_no_domain: "structure", area_empty: "structure",
+  task_no_project: "structure", area_no_domain: "structure", area_empty: "structure", no_area: "structure",
 };
 const CATEGORY_ORDER = ["overdue", "stalled", "no next step", "structure"];
 /** §3.5: the table's order, except project_stalled before task_stalled. */
 const RANK_ORDER: readonly Signal[] = [
   "task_overdue", "project_stalled", "task_stalled", "project_no_next_step", "project_done_but_open",
-  "project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty",
+  "project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area",
 ];
 
 export const SIGNAL_LABELS: Record<Signal, string> = {
   task_overdue: "overdue tasks", task_stalled: "stalled tasks", project_stalled: "stalled projects",
   project_no_next_step: "projects with no next step", project_done_but_open: "finished projects still open",
   project_misplaced: "misplaced projects", project_duplicate: "duplicate projects", task_no_project: "tasks with no project",
-  area_no_domain: "Areas without a Domain", area_empty: "empty Areas",
+  area_no_domain: "Areas without a Domain", area_empty: "empty Areas", no_area: "rows with no Area",
 };
 
 const STOP_WORDS = new Set("a an and the of for to in on project de del la el los las y en para proyecto".split(" "));
 const ACTIVITY_KINDS = ["task_done", "meeting", "note", "source", "project_note"] as const;
 type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
-export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; created: string; last_edited: string }
+/** `factories` from 0.19.0 (assistant.md §2.1): absent in an older snapshot, read as `[]`. */
+export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; factories?: string[]; created: string; last_edited: string }
 export interface ProjectRow { page_id: string; brain_id: string | null; title: string; status: string | null; archived: boolean; last_edited: string }
 export interface AreaRow { page_id: string; brain_id: string | null; title: string; archived: boolean }
 export interface RepoEntry { name: string; rollup?: { target?: { project?: string; area?: string }; counts?: Record<string, number> }; error?: string }
@@ -89,6 +95,8 @@ export interface FindingsInput {
   config: Record<string, unknown>;
   dismissals: readonly Dismissal[];
   scope: Note | null;
+  /** `--signal` (0.19.0): only this signal's findings count. */
+  signal?: Signal | null;
   exclude: ReadonlySet<string>;
   limit: number;
   numberFrom: number;
@@ -339,7 +347,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const raw: Array<Omit<RankedFinding, "rank">> = [];
   const add = (finding: Omit<RankedFinding, "rank" | "category">) => raw.push({ ...finding, category: CATEGORY[finding.signal] });
 
-  const taskFinding = (task: Task, signal: Signal, evidence: Record<string, unknown>, evidenceText: string, recommendations: Recommendation[], offers: StatusOffer[], days: number | null) => {
+  const taskFinding = (task: Task, signal: Signal, evidence: Record<string, unknown>, evidenceText: string, recommendations: Recommendation[], offers: StatusOffer[], days: number | null, reach?: Set<string>) => {
     const liveProjects = task.projects.filter((project) => project.live);
     const placed = firstProject(liveProjects) ?? firstProject(task.projects);
     const ownArea = [...task.row.areas].map((pageId) => areaByPage.get(pageId)).filter((area): area is Area => area !== undefined).sort(byTitle)[0];
@@ -351,7 +359,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       evidence, recommendations, status_offers: offers,
       text: { subject: `"${task.row.title}" (task${placed === undefined ? "" : ` in ${placed.title}`})`, evidence: evidenceText, title: task.row.title, days },
       subjectKeys: [`notion:${task.row.page_id}`],
-      reach: new Set([...task.projects.map((project) => project.id), ...areaIds, ...areaIds.map(domainOf).filter((id): id is string => id !== null)]),
+      reach: reach ?? new Set([...task.projects.map((project) => project.id), ...areaIds, ...areaIds.map(domainOf).filter((id): id is string => id !== null)]),
     });
   };
   const projectFinding = (project: Project, signal: Signal, evidence: Record<string, unknown>, evidenceText: string, recommendations: Recommendation[], offers: StatusOffer[], days: number | null) => add({
@@ -519,8 +527,105 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
   }
 
-  // ---- scope, dismissals, exclusions, ranking, the cap (§3.5)
-  const inScope = raw.filter((finding) => input.scope === null || finding.reach.has(input.scope.id));
+  // ---- no_area (0.19.0, 0120 §4): an open row with no Area that the brain doesn't fill by itself
+  const liveArea = (id: unknown): Area | undefined => { const found = typeof id === "string" ? areas.get(id) : undefined; return found !== undefined && !found.archived ? found : undefined; };
+  /** Each counted thing's Area, once: the candidates by count, then by the Area's title, at most 3; and how many Areas there were. */
+  const tally = (areaIds: readonly string[]): { candidates: Array<{ area: string; count: number }>; distinct: number } => {
+    const counts = new Map<string, number>();
+    for (const id of areaIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const ranked = [...counts].sort(([a, n], [b, m]) => m - n || byTitle(areas.get(a)!, areas.get(b)!)).map(([area, count]) => ({ area, count }));
+    return { candidates: ranked.slice(0, 3), distinct: ranked.length };
+  };
+  const suggestionOf = (evidence: NoAreaEvidence): Area[] => suggestedAreas(evidence).map((id) => areas.get(id)!).sort(byTitle);
+  const placeText = (evidence: NoAreaEvidence, distinct: number, suggested: readonly Area[]): string => {
+    const names = (list: readonly Area[]) => list.map((area) => area.title).join(" and ");
+    if (evidence.basis === "projects") return evidence.candidates.length <= 2 ? `no Area, its projects are in ${names(suggested)}` : `no Area, its projects are in ${distinct} Areas`;
+    if (evidence.basis === "none") return "no Area, nothing to go by";
+    if (suggested.length === 1) return `no Area, ${evidence.candidates[0]!.count} of its ${evidence.of} related notes are in ${suggested[0]!.title}`;
+    if (suggested.length === 2) return `no Area, its related notes are split between ${names(suggested)}`;
+    return "no Area, its related notes point nowhere clearly";
+  };
+  const reachOfAreas = (ids: readonly string[]) => [...ids, ...ids.map(domainOf).filter((id): id is string => id !== null)];
+  const factoryList = factoriesOn(config) ? factoriesOf(config) : [];
+  // A Factory's page as brain.json keeps it may be undashed (schema §12); the snapshot's is dashed.
+  const bare = (page: string) => page.replaceAll("-", "").toLowerCase();
+  const factoryAreaOf = (page: string): string | undefined => { const entry = factoryList.find((candidate) => typeof candidate.notion === "string" && bare(candidate.notion) === bare(page)); return entry === undefined ? undefined : factoryArea(config, entry); };
+
+  // The task part: live, Tasks on, `status` and `area` mapped; otherwise left out silently (§3.3 "Needs").
+  if (live && tasksOn && mapped("status") && mapped("area")) {
+    for (const task of tasks) {
+      if (!isOpen(task) || task.row.areas.length > 0) continue;
+      // A catch-up fills it when it is certain (capture-and-review §6.5): its projects, all in the brain, share one Area; with no project, its Factories do.
+      const factoryPages = task.row.factories ?? [];
+      const certain = (values: ReadonlyArray<string | null | undefined>) => values.length > 0 && values.every((value) => typeof value === "string") && new Set(values).size === 1;
+      if (task.row.projects.length > 0 ? certain(task.row.projects.map((page) => projectByPage.get(page)?.area)) : certain(factoryPages.map(factoryAreaOf))) continue;
+      const counted = task.projects.length > 0
+        ? task.projects.map((project) => liveArea(project.area)).filter((area): area is Area => area !== undefined).map((area) => area.id)
+        : factoryPages.map(factoryAreaOf).map(liveArea).filter((area): area is Area => area !== undefined).map((area) => area.id);
+      const { candidates, distinct } = tally(counted);
+      const evidence: NoAreaEvidence = counted.length > 0 ? { basis: "projects", candidates, of: counted.length } : { basis: "none", candidates: [], of: 0 };
+      const suggested = suggestionOf(evidence);
+      const drafts: Draft[] = suggested.length === 0
+        ? [{ action: "set_task_area", value: null, label: "put it in an Area (say which)", notionOwned: true }]
+        : suggested.map((area) => ({ action: "set_task_area", value: area.id, label: `put it in ${area.title}`, notionOwned: true, keep: area.page !== null }));
+      const reach = new Set([...task.projects.map((project) => project.id), ...reachOfAreas(task.projects.map((project) => project.area).filter((id): id is string => id !== null)), ...reachOfAreas(suggested.map((area) => area.id))]);
+      taskFinding(task, "no_area", { ...evidence }, placeText(evidence, distinct, suggested), finish(drafts), [], null, reach);
+    }
+  }
+
+  // The meeting, Document and source parts: the brain only.
+  const recent = (value: unknown) => { const date = dateOf(value); return date !== null && age(date) <= NO_AREA_RECENT_DAYS; };
+  const archivedNote = (note: Note) => note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
+  const placeable = (note: Note): "meeting" | "document" | "source" | null => {
+    if (str(note.attributes.area) !== null) return null;
+    if (note.type === "meeting") return recent(note.attributes.date) ? "meeting" : null;
+    if (note.type === "reference") return archivedNote(note) ? null : "document";
+    if (note.type === "source") {
+      const kind = str(note.attributes.kind) ?? "minutes";
+      return kind !== "minutes" && note.attributes.attached_to === undefined && recent(note.attributes.captured) ? "source" : null;
+    }
+    return null;
+  };
+  const SUBJECT_TEXT = { meeting: "meeting", document: "Document", source: "inbox" } as const;
+  // The notes that can be related (any type but view, proposal and memory, with a live Area), by each value their frontmatter holds.
+  const placedNotes = notes.filter((other) => !["view", "proposal", "memory"].includes(other.type) && liveArea(other.attributes.area) !== undefined);
+  const naming = new Map<string, Set<Note>>();
+  for (const other of placedNotes) for (const value of stringsIn(other.attributes)) naming.set(value, (naming.get(value) ?? new Set()).add(other));
+  for (const subject of notes) {
+    const kind = placeable(subject);
+    if (kind === null) continue;
+    const own = list(subject.attributes.projects).map((id) => projects.get(id)).filter((project): project is Project => project !== undefined);
+    // 1. By its projects.
+    let counted = own.map((project) => liveArea(project.area)).filter((area): area is Area => area !== undefined).map((area) => area.id);
+    let basis: NoAreaEvidence["basis"] = "projects";
+    if (counted.length === 0) {
+      // 2. By related notes: they share a person with it, or name its id in their frontmatter.
+      const people = new Set(peopleOf(subject));
+      const named = naming.get(subject.id) ?? new Set<Note>();
+      counted = placedNotes.filter((other) => other.id !== subject.id && (named.has(other) || peopleOf(other).some((id) => people.has(id))))
+        .map((other) => String(other.attributes.area));
+      basis = counted.length > 0 ? "related" : "none";
+    }
+    const { candidates, distinct } = tally(counted);
+    const evidence: NoAreaEvidence = { basis, candidates, of: counted.length };
+    const suggested = suggestionOf(evidence);
+    const drafts: Draft[] = suggested.length === 0
+      ? [{ action: "place_note", value: null, label: "put it in an Area (say which)", notionOwned: false }]
+      : suggested.map((area) => ({ action: "place_note", value: area.id, label: `put it in ${area.title}`, notionOwned: false }));
+    const title = String(subject.attributes.title ?? subject.id);
+    const placed = firstProject(own);
+    add({
+      key: `no_area:${subject.id}`, signal: "no_area",
+      subject: { kind, id: subject.id, page_id: str(subject.attributes.notion), title, current: { area: null, projects: list(subject.attributes.projects) } },
+      project: placed?.id ?? null, area: null, evidence: { ...evidence }, recommendations: finish(drafts), status_offers: [],
+      text: { subject: `${title} (${SUBJECT_TEXT[kind]})`, evidence: placeText(evidence, distinct, suggested), title, days: null },
+      subjectKeys: [subject.id],
+      reach: new Set([...own.map((project) => project.id), ...reachOfAreas(own.map((project) => project.area).filter((id): id is string => id !== null)), ...reachOfAreas(suggested.map((area) => area.id))]),
+    });
+  }
+
+  // ---- scope, the signal, dismissals, exclusions, ranking, the cap (§3.5)
+  const inScope = raw.filter((finding) => (input.scope === null || finding.reach.has(input.scope.id)) && (input.signal === undefined || input.signal === null || finding.signal === input.signal));
   const asOfMs = Date.parse(snapshot.as_of);
   const active = new Set(input.dismissals.filter((entry) => Date.parse(entry.until) > asOfMs).map((entry) => entry.key));
   for (const note of notes) {
@@ -548,6 +653,38 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     findings,
     tasksOn,
   };
+}
+
+/** `no_area`'s evidence (assistant.md §3.3): what it was placed by, the Areas counted (at most 3) and how many things were counted. */
+export interface NoAreaEvidence { basis: "projects" | "related" | "none"; candidates: Array<{ area: string; count: number }>; of: number }
+
+/** A note's people (assistant.md §3.3 step 2): a meeting's `attendees`, any other note's `people`; a Document or a source has none. */
+function peopleOf(note: Note): string[] {
+  if (note.type === "reference" || note.type === "source") return [];
+  return list(note.attributes[note.type === "meeting" ? "attendees" : "people"]).filter((id) => id.startsWith("per-"));
+}
+
+/** Every string a frontmatter value holds, at any depth: a note names an id when it is one of them. */
+function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
+  if (typeof value === "string") out.add(value);
+  else if (Array.isArray(value)) for (const item of value) stringsIn(item, out);
+  else if (isRecord(value)) for (const item of Object.values(value)) stringsIn(item, out);
+  return out;
+}
+
+/**
+ * The suggested Areas of a `no_area` finding (assistant.md §3.3, 0120 §4), from its evidence, in its candidates' order: by its projects, one or two
+ * Areas (three or more, none); by related notes, the one Area with a clear lead (N ≥ AREA_LEAD_MIN_NOTES and 3 × t1 ≥ 2 × N), else exactly two
+ * Areas tied at the top (t1 = t2 > t3) holding enough (3 × (t1 + t2) ≥ 2 × N), else none: a three-way tie suggests none (0120 §7).
+ */
+export function suggestedAreas(evidence: NoAreaEvidence): string[] {
+  const [first, second, third] = evidence.candidates;
+  if (first === undefined || evidence.basis === "none") return [];
+  if (evidence.basis === "projects") return evidence.candidates.length <= 2 ? evidence.candidates.map((candidate) => candidate.area) : [];
+  const n = evidence.of;
+  if (n >= AREA_LEAD_MIN_NOTES && 3 * first.count >= 2 * n) return [first.area];
+  if (second !== undefined && first.count === second.count && second.count > (third?.count ?? 0) && 3 * (first.count + second.count) >= 2 * n) return [first.area, second.area];
+  return [];
 }
 
 /** The shared tokens when two live projects look like duplicates (§3.3), in the clause order; null when they don't. */

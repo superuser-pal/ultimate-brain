@@ -49,9 +49,10 @@ async function corrected(context: TestContext, extra: NoteSpec[] = []): Promise<
     note({ id: MIRA, type: "person", title: "Mira Stone" }),
     question(HOSTING, "Does the budget cover hosting?"),
     question(PHASES, "Was the first phase priced right?"),
-    meeting(KICKOFF, "Quarry kickoff", "2026-09-10", { projects: [QUARRY] }),
+    // The ingest gave both their projects' Area (schema §4 meeting, 0105 §2), so neither is a no_area finding (0.19.0).
+    meeting(KICKOFF, "Quarry kickoff", "2026-09-10", { area: HOME, projects: [QUARRY] }),
     note({ id: "dec-2p9f6h1r", type: "decision", title: "Quarry budget set", created: "2026-09-10", date: "2026-09-10", projects: [QUARRY], sources: [KICKOFF] }),
-    note({ path: `sources/text/${QUOTE}.md`, id: QUOTE, type: "source", title: "Vendor quote", captured: "2026-09-01", kind: "text", projects: [QUARRY] }),
+    note({ path: `sources/text/${QUOTE}.md`, id: QUOTE, type: "source", title: "Vendor quote", captured: "2026-09-01", kind: "text", area: HOME, projects: [QUARRY] }),
     ...extra,
   ]);
   await bodies(root, {

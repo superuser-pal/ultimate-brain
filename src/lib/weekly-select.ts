@@ -1,3 +1,4 @@
+import { suggestedAreas, type NoAreaEvidence } from "./assistant-findings.ts";
 import type { InputProblem } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { claimParts, type Claim, type Target } from "./weekly-corrections.ts";
@@ -31,12 +32,16 @@ export interface Selection {
 export const CAPS = { A: 5, C: 10, T: LIMIT } as const;
 const WORK_LABEL: Record<string, string> = {
   project_stalled: "Stalled", project_no_next_step: "No next step", project_done_but_open: "Done but open",
-  project_misplaced: "Misplaced", project_duplicate: "Duplicate project", task_no_project: "No project", area_no_domain: "No Domain", area_empty: "Empty Area",
+  project_misplaced: "Misplaced", project_duplicate: "Duplicate project", task_no_project: "No project", area_no_domain: "No Domain", area_empty: "Empty Area", no_area: "No Area",
 };
 const KNOWLEDGE_LABEL: Record<JudgedFinding["kind"], string> = { contradiction: "Contradiction", stale: "Stale fact", promotion: "Promotion", duplicate: "Duplicate", theme: "Theme" };
 /** §5.2: Actions take these work signals, in the assistant's rank; doubtful items these structure signals. */
 const ACTION_SIGNALS = new Set(["project_stalled", "project_no_next_step", "project_done_but_open"]);
-const DOUBTFUL_SIGNALS = new Set(["project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty"]);
+const DOUBTFUL_SIGNALS = new Set(["project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area"]);
+
+/** A `no_area` finding is a doubtful item only with exactly one suggested Area; else it is counted in Needs a place (§3.3, §6.1; 0.19.0). */
+export const oneSuggestedArea = (finding: { signal: string; evidence?: unknown }): boolean =>
+  finding.signal === "no_area" && suggestedAreas(finding.evidence as NoAreaEvidence).length === 1;
 /** Order within C (§5.2): stale facts, promotions, duplicates (0052's severity), then structure, then mechanical items. */
 const DOUBTFUL_ORDER: Record<string, number> = { stale: 1, promotion: 2, duplicate: 3 };
 
@@ -139,6 +144,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       continue;
     }
     if (!ACTION_SIGNALS.has(signal) && !DOUBTFUL_SIGNALS.has(signal)) continue;
+    if (signal === "no_area" && !oneSuggestedArea(finding)) continue; // Needs a place only (§6.1)
     const shape = itemShape(finding as unknown as { signal: string; subject: unknown; recommendations: unknown });
     if (shape === null || shape.lives !== "session" || shape.recommendation === null) continue;
     if (retired(shape.targets)) continue;

@@ -286,8 +286,9 @@ test("task_no_project: no project, or every project it names closed; the recomme
     areas: [areaRow(3, "area-aaaaaaa3", "Finance")],
   }));
   assert.equal(run.code, 0, run.stdout);
-  assert.deepEqual(keys(run), [`task_no_project:notion:${taskPage(3)}`, `task_no_project:notion:${taskPage(2)}`, `task_no_project:notion:${taskPage(1)}`]);
-  const byTitle = Object.fromEntries(run.json.data.findings.map((f: { subject: { title: string } }) => [f.subject.title, f]));
+  // Tasks 3 and 4 name only projects outside the brain, so they have no Area either (no_area, 0.19.0); task 2's closed project gives it one.
+  assert.deepEqual(keys(run), [`task_no_project:notion:${taskPage(3)}`, `task_no_project:notion:${taskPage(2)}`, `task_no_project:notion:${taskPage(1)}`, `no_area:notion:${taskPage(3)}`, `no_area:notion:${taskPage(4)}`]);
+  const byTitle = Object.fromEntries(run.json.data.findings.filter((f: { signal: string }) => f.signal === "task_no_project").map((f: { subject: { title: string } }) => [f.subject.title, f]));
   assert.deepEqual(byTitle["Renew the domain"].evidence, { projects: [] });
   assert.deepEqual(byTitle["Renew the domain"].recommendations, [
     { letter: "a", action: "set_task_project", value: "prj-fffffff1", label: "put it in Budget" },
