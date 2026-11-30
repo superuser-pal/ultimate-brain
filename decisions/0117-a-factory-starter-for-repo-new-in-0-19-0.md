@@ -5,6 +5,7 @@
 **Release:** 0.19.0
 **Amends:** [0066](0066-linked-repos-and-the-link-kit.md) (`repo new` gains a second starter beside `generic`; spec/linked-repos.md §7's "the only starter"); [0112](0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) and [0115](0115-obsidian-as-a-reading-room-in-0-19-0.md) (0.19.0 holds one more feature); [0061](0061-roadmap-and-launch-boundary.md) (release scope: an explicit roadmap change after the cutoff)
 **Keeps:** [0014](0014-product-repo-vs-brain-repo.md) and 0066's hub (knowledge belongs in the brain; the brain writes only the kit in a linked repo, and `repo new` writes the new repo's folder); [0074](0074-scoped-memory-handovers-and-bounded-recall.md) §3 and §4 (hot context is generated, never stored; a work handover is a `**Stopped:**` line in the task's own record); every rule of [0113](0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) (the user's intent tasks stay in Notion, §3; the detailed plan stays in the folder, §7); [0104](0104-product-design-principles.md); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §10 (the open-core test); every rule of 0112 and 0115
+**Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): the factory starter ships in 0.20.0, its rules unchanged
 
 ## Context
 
