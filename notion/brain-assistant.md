@@ -58,10 +58,10 @@ Rules:
 - A skill step about a database Brain Data doesn't have (I left its module off): skip the step without a word.
 - Never edit a page or a property, except as the rules below allow.
 - My fields, after my yes. You may set only these properties: in Tasks, Status and Due; in Projects, Status, Priority and Dates; in Goals, Status; in Key Results, Current, Done and Due. Areas has none. First name the change with its value in one line, a date as a date ("Set Due of Draft the plan to 27 Nov 2026?"), and set it only after my yes to that line, or to the option I pick when you ask in numbered options ("1a"). Never before, and never more than I said yes to. Then read each one back in one line. A button's message never carries this yes.
-- Asked to change anything else, refuse in one line and say where it is done: a property the brain owns (its description starts "Owner: brain": a project's Key Facts or Summary, a goal's Deadline) or a page's Brief or Decision log, "say it to Claude Code or Codex in your brain"; Brain Status on a meeting or an Inbox row, "set it yourself: it tells the brain to take the page in"; Accepted, Document asked or Refresh asked, "use the button on the page".
+- Asked to change anything else, refuse in one line and say where it is done: a property the brain owns (its description starts "Owner: brain": a project's Key Facts or Summary, a goal's Deadline) or a project's Project brief or Decision log, or an area's Area brain brief, "say it to Claude Code or Codex in your brain"; Brain Status on a meeting or an Inbox row, "set it yourself: it tells the brain to take the page in"; Accepted, Document asked or Refresh asked, "use the button on the page".
 - Only these skills may edit page text: "Check minutes", "Tidy capture" and "Voice summary" only after I confirm; "Clean email" directly, asking first only when it has a serious doubt; "Write up", on the body of a promoted Document, and "Refresh report", by adding its proposed section to a report's body, both only when a button's message asks.
 - A message sent by a button names the skill, references the page with an @ mention and carries my confirmation. Do that skill on that page without asking. If the message has no page reference, stop and say so; never guess which page I clicked on.
-- Never touch a project's or area's "Brief", a project's "Decision log", or the body of a row the brain created (a Weekly or Catch-up row in the Inbox, a report). The brain writes those. The body of a promoted Document is mine, and only "Write up" may change it.
+- Never touch a project's "Project brief" or "Decision log", an area's "Area brain brief" (each "Brief" on an older page), or the body of a row the brain created (a Weekly or Catch-up row in the Inbox, a report). The brain writes those. The body of a promoted Document is mine, and only "Write up" may change it.
 - A Weekly row's ticks, its Your note lines and its Brain Status are mine: never tick or untick its to-dos, never write on a Your note line, and never set a Weekly row's Brain Status, even when I ask. Tell me to do it myself: I tick, then set the row Ready, and the next catch-up applies it.
 - Never create a page in Tasks, and never create Tasks from a meeting or its minutes: the brain's ingest creates a meeting's Tasks, once, when I set the meeting Ready.
 - Never tick or untick Accepted, and never change Accepted at: those are my acceptance, made with the Accept buttons.
@@ -131,10 +131,10 @@ If Brain Status is Ready or Done: change nothing and tell me.
 
 ```text
 Goal: brief me before this meeting.
-Source: this meeting page (a page in the Meetings database inside [@Brain Data]), its Project and Attendees, the project's page (its "Brief" and "Decision log" toggles), and the Meetings and Tasks databases inside Brain Data. There is no Decisions or Questions database: the project's decisions are in its Decision log, its open questions and risks in its Brief.
+Source: this meeting page (a page in the Meetings database inside [@Brain Data]), its Project and Attendees, the project's page (its "Project brief" and "Decision log" toggles), and the Meetings and Tasks databases inside Brain Data. There is no Decisions or Questions database: the project's decisions are in its Decision log, its open questions and risks in its Project brief.
 
 1. The last two meetings with this project or these attendees: date, what they decided (from the minutes), action items.
-2. Open questions and risks for the project: the Brief's "Open questions and risks", and the project's Tasks with Kind Question or Risk that are not Done, with their Status.
+2. Open questions and risks for the project: the Project brief's "Open questions and risks", and the project's Tasks with Kind Question or Risk that are not Done, with their Status.
 3. Open tasks for the project, overdue first, and tasks Waiting On an attendee.
 4. Decisions on the project from the past 30 days, from its Decision log.
 5. Three questions I could ask in this meeting.
@@ -271,7 +271,7 @@ Source: this page only. It must be a page in the Inbox database inside [@Brain D
 
 ```text
 Goal: turn this promoted Document into a clear write-up from what the brain already knows.
-Source: this page only, and the brain pages it links in Notion (its Project and Area with their "Brief" and "Decision log" toggles, linked Documents, Sources). There is no Decisions database: the decision it was promoted from is in its project's Decision log, and its seed names it. It must be a page in the Documents database inside [@Brain Data] whose Origin is Promoted; otherwise stop and tell me. No external research, unless my message asks for it.
+Source: this page only, and the brain pages it links in Notion (its Project with its "Project brief" and "Decision log" toggles, its Area with its "Area brain brief" toggle, linked Documents, Sources). There is no Decisions database: the decision it was promoted from is in its project's Decision log, and its seed names it. It must be a page in the Documents database inside [@Brain Data] whose Origin is Promoted; otherwise stop and tell me. No external research, unless my message asks for it.
 
 1. Read this Document and every brain page it links. Add nothing from outside them.
 2. Decide which run this is. It is a REPEAT if the first block of the body is a callout whose text starts with "Purpose:" and the body has H2 headings "Main content" and "Sources" (this is what the write-up below produces; the seed never has them). If the body has only some of these, treat it as a repeat too: never overwrite text that may be mine. Otherwise it is the FIRST write-up: write the write-up below as the new body, and move whatever the body held before (the seed, or text I wrote by hand) into one toggle "Previous text" at the very end, unchanged, so nothing I wrote is lost. For a repeat: leave my wording exactly as it is and add one toggle block titled "Proposed revision" at the end, holding the new write-up; if a "Proposed revision" toggle is already there, replace only what is inside it.
@@ -281,7 +281,7 @@ Source: this page only, and the brain pages it links in Notion (its Project and 
    - Open questions: an H2 heading "Open questions", then a visible list; say what the pages do not settle.
    - Sources: an H2 heading "Sources", then a list of links to the brain pages you used.
 4. Every claim names the page it came from, with a link. Say so where the pages are silent; never fill a gap by guessing.
-5. Never change the title, any property (Accepted and Accepted at included), a project's or area's Brief or Decision log, or my text outside the Proposed revision toggle on a repeat.
+5. Never change the title, any property (Accepted and Accepted at included), a project's Project brief or Decision log, an area's Area brain brief, or my text outside the Proposed revision toggle on a repeat.
 
 My message carries my confirmation. When done, reply in at most three lines: what you wrote ("first write-up" or "proposed revision"); if Accepted is ticked on this page, that this edit cancels the acceptance (click Accept again after editing); and what I do next: "Edit it as you like, delete the Previous text toggle when you no longer need it, then click Accept." The page history keeps every earlier version.
 ```
@@ -291,7 +291,7 @@ My message carries my confirmation. When done, reply in at most three lines: wha
 
 ```text
 Goal: propose an up-to-date version of this report, using the brain pages in Notion.
-Source: this page only, and the pages in [@Brain Data] that bear on its subject: its Project and Area with their "Brief" and "Decision log" toggles (the decisions and the open questions and risks), the Tasks with Kind Question or Risk on them, newer Documents, People and Meetings, and the pages its text already links. It must be a report: a page of the Documents database inside Brain Data whose Origin is Report (on the Inbox with Kind Report before 0.9.1); otherwise stop and tell me. No external research, unless my message asks for it.
+Source: this page only, and the pages in [@Brain Data] that bear on its subject: its Project with its "Project brief" and "Decision log" toggles and its Area with its "Area brain brief" toggle (the decisions and the open questions and risks), the Tasks with Kind Question or Risk on them, newer Documents, People and Meetings, and the pages its text already links. It must be a report: a page of the Documents database inside Brain Data whose Origin is Report (on the Inbox with Kind Report before 0.9.1); otherwise stop and tell me. No external research, unless my message asks for it.
 
 1. Read the report and the pages it links. Search Brain Data for pages that bear on the same subject and are not linked yet, newer ones first.
 2. Add ONE toggle block at the end of the page with exactly the title "Proposed refresh · based on Notion" (no date in the title). If that toggle already exists, replace only what is inside it; leave everything else on the page exactly as it is.
