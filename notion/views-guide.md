@@ -79,7 +79,7 @@ Nothing sits above the two columns (#143, decision 0053).
 | 1 | Today | What's due today? | List | Status is To Do or Doing · Due is on or before today | Due, ascending | — | Name, Project, Due, Status | Your day, overdue first. Set Doing when you start |
 | 2 | Upcoming | What's coming up? | List | Status is To Do or Doing · Due is after today | Due, ascending | Due (by day) | Name, Project | The days ahead, one group per day |
 | 3 | No date | What has no date? | List | Status is To Do or Doing · Due is empty | — | Project | Name, Meeting | Meeting tasks often arrive without a date. Give each a Due, or move it to Someday |
-| 4 | Waiting On | What am I waiting on? | List | Status is Waiting On | Due, ascending | — | Name, Project, Due | Things that depend on someone else. Chase them, or set them back to To Do |
+| 4 | Waiting On | What am I waiting on? | List | Status is Waiting On | Due, ascending | — | Name, People, Project, Due | Things that depend on someone else. Chase them, or set them back to To Do |
 | 5 | Someday | What could I do someday? | List | Status is Someday | — | Project | Name | Ideas you're not committing to yet |
 | 6 | Questions | Which questions am I following up? | List | Kind is Question · Status is not Done · Status is not Won't Do | Due, ascending | — | Name, Project, Status | The open questions you track, across every project. When one is answered, your agent session asks to record the answer and set the task Done |
 | 7 | Risks | Which risks am I following up? | List | Kind is Risk · Status is not Done · Status is not Won't Do | Due, ascending | — | Name, Project, Status | The risks you act on, across every project |
@@ -118,8 +118,8 @@ A space built before 0.16.2 named these Not Reviewed, Reviewed and Ingested; [mi
 
 | # | Tab | View name | Layout | Filter | Sort | Group | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Active | What's active? | Board | Archived is unchecked · Status is not Done | Priority (High→Low) | Status (Planned, Active, On Hold) | Name, Priority, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | Move projects between stages; see time left and work done on each card |
-| 2 | By area | What's in each area? | Board | Archived is unchecked · Status is not Done | Priority (High→Low) | Area (show "No area") | Name, Status, Countdown | Balance across areas; link projects with no area |
+| 1 | Active | What's active? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Status (Planned, Active, On Hold) | Name, Priority, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | Move projects between stages; see time left and work done on each card |
+| 2 | By area | What's in each area? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Area (show "No area") | Name, Status, Countdown | Balance across areas; link projects with no area |
 | 3 | Deadlines | What's due soon? | Timeline (by Dates) | Status is Active or Planned · Archived is unchecked | Dates (end), ascending | — | Name, Countdown | Deadlines in order; the timeline shows overlap |
 | 4 | Gone quiet | Which projects have gone quiet? | Table | Status is Active · Last edited time is **before** *one month ago* (relative) | Last edited time, ascending | — | Name, Last edited time, Last Synced | Active projects nobody has touched in 30 days. Restart, pause (On Hold) or close each one |
 | 5 | Factories *(Factories)* | Where is work being built? | Table of **Factories** | Archived is unchecked | Overview as of, descending | — | Name, Area, Projects, Workflow, Overview as of | Every folder where agents build, the newest overview first. Open one to see what is being built and to write the next task (§9b) |
@@ -137,7 +137,7 @@ A space built before 0.16.2 named these Not Reviewed, Reviewed and Ingested; [mi
 | 1 | Goals | What am I working toward? | Gallery (medium cards) | Status is Active · Archived is unchecked | Deadline, ascending | — | Name, Progress (bar), Countdown, Area | Your active goals with progress and time left. Glance at it weekly |
 | 2 | Key results | How are my key results moving? | Table | Goal → Status is Active (if your Notion can't filter through a relation, use Done is unchecked) | Due, ascending | Goal | Name, Current, Target, Unit, Progress, Done | Update Current and tick milestones here |
 | 3 | Areas | Which areas do I own? | Gallery (small cards) | Archived is unchecked | Name | — | Name | Open an area to see its goals, projects, tasks, meetings and people, and its Brief |
-| 4 | Projects by goal | Which projects serve each goal? | Board | Archived is unchecked · Status is not Done | Priority (High→Low) | Goal (show "No goal") | Name, Status | Spot projects with no goal, and goals with no project |
+| 4 | Projects by goal | Which projects serve each goal? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Goal (show "No goal") | Name, Status | Spot projects with no goal, and goals with no project |
 
 **Progress as a bar:** click Progress → *Show as* → **Bar**, color green, show the number.
 
@@ -190,7 +190,7 @@ There is no Decisions or Questions tab since 0.16.0 (decision 0099): a project's
 
 | Tab | View name | Database | Layout | Filter | Sort | Show |
 |---|---|---|---|---|---|---|
-| Projects | What's finished? | Projects | Table | Status is Done **or** Archived is checked (filter group joined with Or) | Dates (end), descending | Name, Dates, Status |
+| Projects | What's finished? | Projects | Table | Status is Done **or** Status is Cancelled **or** Archived is checked (filter group joined with Or) | Dates (end), descending | Name, Dates, Status |
 | Goals *(Planning)* | Which goals are closed? | Goals | Table | Status is Achieved or Dropped, **or** Archived is checked | Deadline, descending | Name, Status, Deadline |
 | Areas | Which areas did I close? | Areas | List | Archived is checked | Name | Name |
 | Documents *(Documents)* | Which documents are archived? | Documents | List | Lifecycle is Archived | Name | Name, Project |
