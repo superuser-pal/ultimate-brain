@@ -2,12 +2,13 @@
 // Builds the synthetic brain and linked repos of the 0.12.0 memory evaluation (CC-165, decision 0074 §6), and writes
 // cases.json with every evidence key resolved to its id.
 // Usage: node eval/memory-0.12/make-brain.mjs <out-dir> [--cases <file>]
+// Imported, `generate()` returns the same files and cases without writing (eval/reference-brain grows from it, CC-424).
 //   <out-dir>/brain        the brain (brain.json, notes, memories, _suppressions)
 //   <out-dir>/repos/<name> the linked repos: .brain, brain-kit.json and build/TASKS.md (scratch has none of them)
 // Deterministic: no clock, no randomness; ids are hashes of entity keys. Node built-ins only.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CASES } from "./cases.mjs";
@@ -28,46 +29,81 @@ const PROPOSAL_PASSAGES_FIELD = "passages";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const product = join(here, "../..");
-const args = process.argv.slice(2);
-const out = args[0];
-const casesAt = args.indexOf("--cases");
-const casesFile = casesAt >= 0 ? args[casesAt + 1] : join(here, "cases.json");
-if (!out || out.startsWith("--") || !casesFile) {
-  console.error("usage: make-brain.mjs <out-dir> [--cases <file>]");
-  process.exit(2);
-}
 
-// ---- ids ----
-const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
+// ---- ids and the frontmatter writer: pure, shared with eval/reference-brain (CC-424) ----
+export const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 const ALPHA = "0123456789abcdefghjkmnpqrstvwxyz";
 const PREFIX = { area: "area", org: "org", prj: "prj", src: "src", dec: "dec", mem: "mem", vw: "vw", prp: "prp" };
-const ids = new Map();
-function idOf(key) {
-  if (ids.has(key)) return ids.get(key);
+/** The id this world gives an entity key: its prefix, then 8 characters of decision 0017's alphabet from a hash of the key. */
+export function memoryId(key) {
   const prefix = PREFIX[key.split(":")[0]];
   if (!prefix) throw new Error(`no id prefix for ${key}`);
   const bytes = createHash("sha256").update(`memory-0.12:${key}`).digest();
   let s = "";
   for (let i = 0; i < 8; i++) s += ALPHA[bytes[i] % 32];
-  const id = `${prefix}-${s}`;
-  if ([...ids.values()].includes(id)) throw new Error(`id collision for ${key}`);
-  ids.set(key, id);
-  return id;
+  return `${prefix}-${s}`;
 }
 // A Notion page id (UUID shape) for an input, from its key.
-function pageId(key) {
+export function placeholderPageId(key) {
   const h = sha(`memory-0.12-page:${key}`);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 const normalize = (text) => text.replace(/\s+/g, " ").trim();
-const passageHash = (text) => sha(normalize(text)).slice(0, 8);
+export const passageHash = (text) => sha(normalize(text)).slice(0, 8);
+
+// ---- YAML frontmatter (a small, fixed writer) ----
+const PLAIN = /^[A-Za-z0-9][A-Za-z0-9 ._\/()+-]*$/;
+const RESERVED = /^(true|false|null|yes|no|on|off|~|[-+]?(\d[\d_]*(\.\d*)?|\.\d+)([eE][-+]?\d+)?|0x[0-9a-fA-F]+|0o[0-7]+|\.inf|\.nan)$/i;
+function scalar(v) {
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (v === null) return "null";
+  const s = String(v);
+  if (/^\d{4}-\d{2}(-\d{2})?$/.test(s)) return s; // dates stay strings under the YAML 1.2 core schema
+  if (PLAIN.test(s) && !RESERVED.test(s) && !s.endsWith(" ")) return s;
+  return JSON.stringify(s);
+}
+export function yaml(obj, indent = "") {
+  const lines = [];
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue;
+    if (Array.isArray(v)) {
+      if (v.length > 0 && typeof v[0] === "object") {
+        lines.push(`${indent}${k}:`);
+        for (const item of v) {
+          const inner = yaml(item, `${indent}    `).split("\n");
+          lines.push(`${indent}  - ${inner[0].trimStart()}`, ...inner.slice(1));
+        }
+      } else lines.push(`${indent}${k}: [${v.map(scalar).join(", ")}]`);
+    } else if (v && typeof v === "object") {
+      lines.push(`${indent}${k}:`, yaml(v, `${indent}  `));
+    } else lines.push(`${indent}${k}: ${scalar(v)}`);
+  }
+  return lines.join("\n");
+}
+export const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/**
+ * Builds the world: every file of the brain and the repos (path relative to the output folder → text) and the cases.
+ * Options, for eval/reference-brain (CC-424), which grows from this world: `pageIdFor(key)` gives an input's Notion page
+ * id instead of the placeholder (null keeps it); `merge(path, frontmatter, body)` returns `{ frontmatter, body }` for a
+ * note to write instead. With no options the output is this evaluation's own, byte for byte.
+ */
+export function generate(options = {}) {
+const ids = new Map();
+function idOf(key) {
+  if (ids.has(key)) return ids.get(key);
+  const id = memoryId(key);
+  if ([...ids.values()].includes(id)) throw new Error(`id collision for ${key}`);
+  ids.set(key, id);
+  return id;
+}
+const pageId = (key) => options.pageIdFor?.(key) ?? placeholderPageId(key);
 
 // Register every entity first, so references resolve whatever the order.
 for (const e of [...AREAS, ...ORGS, ...PROJECTS, ...SOURCES, ...EXCLUDED_INPUTS.flatMap((x) => x.versions), ...DECISIONS, ...MEMORIES, ...VIEWS, ...REPORTS, ...PROPOSALS]) idOf(e.key);
 const inputOf = new Map(EXCLUDED_INPUTS.flatMap((x) => x.versions.map((v) => [v.key, x])));
 
 // Each note's path from the brain's root, for "{path:@<key>}" in a body.
-const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const paths = new Map();
 for (const p of PROJECTS) paths.set(p.key, `projects/${p.slug}/project.md`);
 for (const o of ORGS) paths.set(o.key, `knowledge/orgs/${slug(o.title)}.md`);
@@ -96,37 +132,11 @@ const resolveBody = (text) =>
     .replace(/\{path:@([^}]+)\}/g, (_, key) => pathOf(key))
     .replace(/\{@([^}]+)\}/g, (_, key) => idOf(key));
 
-// ---- YAML frontmatter (a small, fixed writer) ----
-const PLAIN = /^[A-Za-z0-9][A-Za-z0-9 ._\/()+-]*$/;
-const RESERVED = /^(true|false|null|yes|no|on|off|~|[-+]?(\d[\d_]*(\.\d*)?|\.\d+)([eE][-+]?\d+)?|0x[0-9a-fA-F]+|0o[0-7]+|\.inf|\.nan)$/i;
-function scalar(v) {
-  if (typeof v === "number" || typeof v === "boolean") return String(v);
-  if (v === null) return "null";
-  const s = String(v);
-  if (/^\d{4}-\d{2}(-\d{2})?$/.test(s)) return s; // dates stay strings under the YAML 1.2 core schema
-  if (PLAIN.test(s) && !RESERVED.test(s) && !s.endsWith(" ")) return s;
-  return JSON.stringify(s);
-}
-function yaml(obj, indent = "") {
-  const lines = [];
-  for (const [k, v] of Object.entries(obj)) {
-    if (v === undefined) continue;
-    if (Array.isArray(v)) {
-      if (v.length > 0 && typeof v[0] === "object") {
-        lines.push(`${indent}${k}:`);
-        for (const item of v) {
-          const inner = yaml(item, `${indent}    `).split("\n");
-          lines.push(`${indent}  - ${inner[0].trimStart()}`, ...inner.slice(1));
-        }
-      } else lines.push(`${indent}${k}: [${v.map(scalar).join(", ")}]`);
-    } else if (v && typeof v === "object") {
-      lines.push(`${indent}${k}:`, yaml(v, `${indent}  `));
-    } else lines.push(`${indent}${k}: ${scalar(v)}`);
-  }
-  return lines.join("\n");
-}
 const files = new Map(); // path relative to out → content
-const note = (path, fm, body) => files.set(join("brain", path), `---\n${yaml(fm)}\n---\n${body}`);
+const note = (path, fm, body) => {
+  if (options.merge) ({ frontmatter: fm, body } = options.merge(path, fm, body));
+  files.set(join("brain", path), `---\n${yaml(fm)}\n---\n${body}`);
+};
 
 // ---- brain notes ----
 for (const a of AREAS) {
@@ -383,14 +393,33 @@ const cases = [...CASES, ...CASES_0_13].map((c) => {
   return resolved;
 });
 
-// ---- write ----
-rmSync(join(out, "brain"), { recursive: true, force: true });
-rmSync(join(out, "repos"), { recursive: true, force: true });
-for (const [path, text] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
-  mkdirSync(dirname(join(out, path)), { recursive: true });
-  writeFileSync(join(out, path), text);
+  return { files, cases, idOf, pageId, pathOf, repoEntries, writerOf };
 }
-mkdirSync(dirname(casesFile), { recursive: true });
-writeFileSync(casesFile, JSON.stringify({ version: 1, decision: "0074 §6", cases }, null, 2) + "\n");
-const count = (k) => cases.filter((c) => c.kind === k).length;
-console.log(JSON.stringify({ files: files.size, memories: MEMORIES.length, cases: { trust: count("trust"), answerable: count("answerable"), unknown: count("unknown") } }));
+
+/** Writes the files under `out`, replacing its brain and repos folders. */
+export function writeFiles(out, files) {
+  rmSync(join(out, "brain"), { recursive: true, force: true });
+  rmSync(join(out, "repos"), { recursive: true, force: true });
+  for (const [path, text] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    mkdirSync(dirname(join(out, path)), { recursive: true });
+    writeFileSync(join(out, path), text);
+  }
+}
+export const casesText = (cases) => JSON.stringify({ version: 1, decision: "0074 §6", cases }, null, 2) + "\n";
+
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
+  const args = process.argv.slice(2);
+  const out = args[0];
+  const casesAt = args.indexOf("--cases");
+  const casesFile = casesAt >= 0 ? args[casesAt + 1] : join(here, "cases.json");
+  if (!out || out.startsWith("--") || !casesFile) {
+    console.error("usage: make-brain.mjs <out-dir> [--cases <file>]");
+    process.exit(2);
+  }
+  const { files, cases } = generate();
+  writeFiles(out, files);
+  mkdirSync(dirname(casesFile), { recursive: true });
+  writeFileSync(casesFile, casesText(cases));
+  const count = (k) => cases.filter((c) => c.kind === k).length;
+  console.log(JSON.stringify({ files: files.size, memories: MEMORIES.length, cases: { trust: count("trust"), answerable: count("answerable"), unknown: count("unknown") } }));
+}

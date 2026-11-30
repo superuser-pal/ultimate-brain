@@ -8,21 +8,23 @@
 // yesterday" is always yesterday. The same anchor gives the same bytes: there is no clock and no randomness here.
 // It reads and writes no Notion and no brain.
 
-import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { idFor } from "./ids.mjs";
 import { DATABASES } from "./schema.mjs";
 import { buildSeed } from "./seed.mjs";
 
-const ALPHA = "0123456789abcdefghjkmnpqrstvwxyz"; // decision 0017's alphabet
-export function brainId(db, key) {
-  const prefix = DATABASES[db].prefix;
-  if (!prefix) return null;
-  const bytes = createHash("sha256").update(`reference-brain:${key}`).digest();
-  let s = "";
-  for (let i = 0; i < 8; i++) s += ALPHA[bytes[i] % 32];
-  return `${prefix}-${s}`;
+/**
+ * The Brain ID a seed row carries, or null for a row the brain doesn't hold. It is the id of the record the brain keeps
+ * for the row (ids.mjs, the same function make-brain.mjs names its notes with): the database's prefix and the row's own
+ * key, unless the row's `id` names another prefix or another row's key (a task carries its meeting's or question's id).
+ */
+export function brainId(db, key, row = {}) {
+  if (!row.synced) return null;
+  const prefix = row.id?.prefix ?? DATABASES[db].prefix;
+  if (!prefix) throw new Error(`${key}: a ${db} row needs an id prefix`);
+  return idFor(prefix, row.id?.key ?? key);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -90,13 +92,15 @@ export function build(anchor) {
       const type = schema[name].type.split(":")[0];
       properties[name] = { type, value: type === "date" ? when.value(value) : type === "relation" ? (Array.isArray(value) ? value : [value]).map((v) => v.slice(1)) : type === "title" ? when.name(value) : value };
     }
-    const id = row.synced ? brainId(row.db, row.key) : null;
+    const id = brainId(row.db, row.key, row);
     if (id) properties["Brain ID"] = { type: "text", value: id };
     if (id && schema["Last Synced"]) properties["Last Synced"] = { type: "date", value: when.value({ d: -1, t: "07:15" }) };
     return { key: row.key, database: row.db, brain_id: id, properties, body: row.body };
   });
-  const ids = records.map((r) => r.brain_id).filter(Boolean);
-  if (new Set(ids).size !== ids.length) throw new Error("two rows share a Brain ID");
+  // A row's own record is its alone; a task that carries another row's id (its meeting's) must name a row that has it.
+  const own = rows.filter((r) => r.synced && !r.id?.key).map((r) => brainId(r.db, r.key, r));
+  if (new Set(own).size !== own.length) throw new Error("two rows share a Brain ID");
+  for (const r of rows.filter((r) => r.synced && r.id?.key)) if (!own.includes(brainId(r.db, r.key, r))) throw new Error(`${r.key}: carries the id of ${r.id.key}, which no row holds`);
 
   const counts = Object.fromEntries(order.map((db) => [db, records.filter((r) => r.database === db).length]));
   // Coverage: for each database, how many rows carry each option of each select, and each pair worth seeing together.

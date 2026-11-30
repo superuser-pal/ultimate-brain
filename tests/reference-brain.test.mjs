@@ -84,9 +84,15 @@ test("reference brain: meetings cover past, today, upcoming and undated in each 
 });
 
 test("reference brain: a row the brain holds has its id, and one it has not taken in has none", () => {
-  const ids = records.rows.map((r) => r.brain_id).filter(Boolean);
+  // A task created by a meeting's ingest carries that meeting's id (cli.md §5.14.5); every other id is its row's alone.
+  const meetingTask = (r) => r.database === "Tasks" && r.brain_id?.startsWith("mtg-");
+  const ids = records.rows.filter((r) => !meetingTask(r)).map((r) => r.brain_id).filter(Boolean);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ids) assert.match(id, /^(org|dom|area|goal|per|prj|fac|src|tsk|doc)-[0-9a-hjkmnp-tv-z]{8}$/);
+  for (const r of records.rows.filter(meetingTask)) assert.ok(rows("Meetings").some((m) => m.brain_id === r.brain_id), r.key);
+  // The prefixes of spec/schema.md §1, and a workflow item's wi- (connected-workflows.md §8.4).
+  for (const id of records.rows.map((r) => r.brain_id).filter(Boolean)) assert.match(id, /^(org|dom|area|gol|per|prj|fac|mtg|src|vw|que|ref|wi)-[0-9a-hjkmnp-tv-z]{8}$/);
+  assert.ok(rows("Documents").filter((r) => r.properties.Origin?.value === "Report").every((r) => r.brain_id.startsWith("vw-")));
+  assert.ok(rows("Inbox").filter((r) => ["Ask", "Catch-up"].includes(r.properties.Kind?.value)).every((r) => r.brain_id === null));
   for (const r of rows("Inbox").filter((r) => r.properties["Brain Status"].value === "New" && !["Weekly", "Catch-up", "Changed"].includes(r.properties.Kind?.value))) assert.equal(r.brain_id, null, r.key);
   assert.ok(rows("Key Results").every((r) => r.brain_id === null));
 });

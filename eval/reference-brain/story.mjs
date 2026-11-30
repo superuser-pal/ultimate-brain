@@ -21,8 +21,8 @@ export const ORGS = [
   ["org:fennick", "Fennick Insurance", "Other", "Broker for the studio's liability cover and Sam's home insurance.", null],
   ["org:summit", "Summit Physio", "Other", "Physiotherapy practice Sam goes to for a knee injury.", null],
   ["org:castellan", "Castellan Media", "Client", "Former client; the archive handover closed the account.", null, { archived: true }],
-  // Planted duplicate: the same client entered a second time, misspelt, by a hurried capture.
-  ["org:velmor-dup", "Velmor Frieght", "Client", "Freight company (entered from a forwarded email).", null, { draftOnly: true }],
+  // Planted duplicate: the same client entered a second time, misspelt, from a forwarded email.
+  ["org:velmor-dup", "Velmor Frieght", "Client", "Freight company (entered from a forwarded email).", null],
 ];
 
 // [key, name, role, org, lifecycle, summary]
