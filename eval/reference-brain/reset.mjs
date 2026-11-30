@@ -180,10 +180,12 @@ const stats = { created: 0, updated: 0, unchanged: 0, trashed: 0 };
 // What is there now. A page the map does not know is not in the seed: it goes to the trash.
 const known = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([k, v]) => [v.page.replace(/-/g, ""), k]));
 const live = new Set();
+const edited = new Map(); // page → Notion's last edited time, as read now
 for (const [name, f] of Object.entries(found)) {
   for (const page of await rowsOf(f.source)) {
     if (!inside(page)) throw new Error(`a row of ${name} is not inside the space: ${page.id}`);
     const id = page.id.replace(/-/g, "");
+    edited.set(id, page.last_edited_time);
     if (known.has(id)) live.add(id);
     else { await api("PATCH", `/pages/${page.id}`, { in_trash: true }, `${name} row not in the seed`); stats.trashed++; }
   }
@@ -197,7 +199,10 @@ for (const record of records.rows) {
   const h = hash(record);
   const entry = map[record.key];
   const selfRelation = Object.entries(record.properties).some(([n, p]) => p.type === "relation" && DATABASES[record.database].properties[n].type === `relation:${record.database}`);
-  if (entry && entry.hash === h) { stats.unchanged++; continue; }
+  // A row is left alone when the seed still gives the same content and nothing has touched the page since the last
+  // reset: Notion's last edited time is the one this script read at the end of that run.
+  const at = entry && edited.get(entry.page.replace(/-/g, ""));
+  if (entry && entry.hash === h && (entry.edited === undefined || entry.edited === at)) { entry.edited = at; stats.unchanged++; continue; }
   if (entry) {
     await api("PATCH", `/pages/${entry.page}`, { properties: { ...cleared(record), ...properties(record, map, true) } }, `${record.database} ${record.key}`);
     if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(record.body) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
@@ -211,11 +216,16 @@ for (const record of records.rows) {
   if ((stats.created + stats.updated) % 20 === 0) { save(); console.log(`  ${stats.created} created, ${stats.updated} updated…`); }
 }
 if (!DRY) for (const record of later) await api("PATCH", `/pages/${map[record.key].page}`, { properties: properties(record, map, true) }, `${record.database} ${record.key} relations`);
+// What Notion now gives as each row's last edited time (a write to one row can touch the row it links to).
+if (!DRY && stats.created + stats.updated + stats.trashed > 0) {
+  const pages = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => [v.page.replace(/-/g, ""), v]));
+  for (const f of Object.values(found)) for (const page of await rowsOf(f.source)) { const v = pages.get(page.id.replace(/-/g, "")); if (v) v.edited = page.last_edited_time; }
+}
 save();
 
 // Scratch: the one page for a fact check about Notion itself (0118 §2). A reset leaves it there and empty.
 let scratchLeft = 0;
 if (scratch) for (const b of await children(scratch)) { await api("DELETE", `/blocks/${b.id}`, null, "Scratch, emptied"); scratchLeft++; }
-else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } }, markdown: "A page for checking a fact about Notion itself. Anything here is removed by the next reset.", markdown_version: "v2" }, "Scratch, created");
+else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } } }, "Scratch, created");
 console.log(`Scratch: ${scratch ? `${scratchLeft} blocks removed` : "created"}`);
 console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${guard.calls()} calls · log ${LOG}`);

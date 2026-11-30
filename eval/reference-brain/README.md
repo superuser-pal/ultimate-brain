@@ -38,7 +38,7 @@ NOTION_TOKEN=… node eval/reference-brain/reset.mjs --dry-run                  
 NOTION_TOKEN=… node eval/reference-brain/reset.mjs --pull <folder>                       # reads only
 ```
 
-- **It knows a row by its seed key.** The state folder (`~/.ub-test-space`, outside this repository) holds `map.json`, from each key to its page. A row whose content still equals the seed is left alone. A row that differs is set back, and a property the seed doesn't set is emptied.
+- **It knows a row by its seed key.** The state folder (`~/.ub-test-space`, outside this repository) holds `map.json`, from each key to its page. A row is left alone when the seed still gives the same content and Notion's last edited time is the one the last reset read. Any other row is set back, and a property the seed doesn't set is emptied. Notion keeps that time to the minute, so an edit made in the same minute as a reset can be missed.
 - **A row that is not in the seed goes to Notion's trash**, where it stays for 30 days. The script trashes only a row of one of the space's twelve databases, found by walking down from the root.
 - **Scratch** is one page under the root for checking a fact about Notion itself. A reset empties it.
 - **Templates stay the space's.** A Domain, Area, Goal, Project, Person, Organisation or Factory is created from its database's default template, and its body is never written again.
