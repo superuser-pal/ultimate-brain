@@ -398,9 +398,9 @@ Archived and Done (on a milestone) stay checkboxes: they describe a state, not a
 | Database | Pinned at the top | Collapsed |
 |---|---|---|
 | Inbox | Keep, Tidy, Brain Status, Project, Area | Brain ID, Last Synced, Created |
-| Documents | Write, Update, Accept, Refresh asked, What to fix, Lifecycle, Project, Area, Sources | Origin, Brain ID, Last Synced, Created time, Last edited time |
-| Areas | At a glance | Brain ID, Last Synced |
-| Goals, Projects, People, Orgs, Meetings, Tasks | the "You" properties of §3 | Brain ID, Last Synced, Ingested At |
+| Documents | Alert (0.19.0), Write, Update, Accept, Refresh asked, What to fix, Lifecycle, Project, Area, Sources | Origin, Brain ID, Last Synced, Created time, Last edited time |
+| Areas | At a glance, Archive (0.19.0) | Brain ID, Last Synced |
+| Goals, Projects, People, Orgs, Meetings, Tasks | the "You" properties of §3; from 0.19.0, Alert first on Projects, People and Tasks, and Archive last on Goals, Projects and Orgs | Brain ID, Last Synced, Ingested At |
 | Domains | Archive, Archived | Brain ID, Last Synced |
 | Factories (0.18.0) | Workflow, Area, Projects | Brain ID, Last Synced |
 
@@ -608,7 +608,7 @@ Each Space: the synced Spaces navigation in a narrow left column, then one tabs 
 | **Projects** | Run projects | Active (board by Status) · By area · Deadlines (timeline) · Gone quiet · Factories (Factories module, 0.18.0: where is work being built?, §3.20) |
 | **Plan** (Planning module) | Areas → goals → key results → projects | Goals · Key results (by goal) · Areas (the way into each Area page) · Projects by goal |
 | **Knowledge** | Navigate what the brain knows | Documents (What did we keep?, 0045, 0049; What did we learn?, 0071) · People (by org, Disputed) · Orgs (Clients, Others) · Inbox (What came in?: Done, newest first; the rows still waiting are Home's Inbox tab). Each tab follows its module |
-| **Archive** (linked from System) | Find what's finished | One tab per database of your modules: Projects (Done or Archived) · Goals (Achieved, Dropped or Archived) · Areas · Documents · People · Orgs (Archived) |
+| **Archive** (linked from System) | Find what's finished | One tab per database of your modules: Projects (Done, Cancelled or Archived) · Goals (Achieved, Dropped or Archived) · Areas · Documents · People · Orgs (Archived) |
 
 Every view, with its filters, sort and properties, is in [notion/views-guide.md](../notion/views-guide.md) and Prompts 7a–7h.
 
