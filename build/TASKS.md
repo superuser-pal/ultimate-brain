@@ -119,7 +119,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-426 | The end-to-end run | `eval/e2e/`, `tests/` | after CC-424 and CC-425 | `todo` |
 | CC-427 | The release steps say the new order | `docs/releasing.md`, `AGENTS.md`, the PR template, this plan | after CC-426 | `todo` |
 | U-51 | Duplicate the template as the one test space and say yes to seeding it | the test space | after U-47, before CC-425's first live run | author's task |
-| CC-429 | Record 0119 and move the planned features one version up | decision and amendment pointers, this plan, vision, v2-ideas, AGENTS.md | the author's answers of 2026-11-30 | `review` |
+| CC-429 | Record 0119 and move the planned features one version up | decision and amendment pointers, this plan, vision, v2-ideas, AGENTS.md | the author's answers of 2026-11-30 | `done` (#520) |
 | CC-430 | The Notion changes: checks, then their contract | `docs/notion-space-design.md`, `spec/assistant.md`, `spec/cli.md`, `spec/setup.md`, `spec/schema.md`, `notion/views-guide.md` | first, beside CC-424 | `todo` |
 | CC-431 | Cancelled projects and People on Tasks: the CLI | `src/`, `tests/` | after CC-430 | `todo` |
 | CC-432 | Migration 0032, the template and its examples | `notion/migrations/`, `notion/TEMPLATE.md`, `notion/template-examples.md`, `notion/templates.md`, the reference brain's seed | after CC-430 | `todo` |
@@ -162,7 +162,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Acceptance:** no place in `docs/releasing.md`, `AGENTS.md` or the PR template still tells a reader to run the 15-case smoke run or to release on a reviewed reading (a search, with its output); the six steps can be followed from the document alone on macOS and Windows (the reviewer walks them against CC-426's README); each 0.19.0 row changed carries its dated line and nothing else differs; relative links resolve.
 **Depends on:** CC-426.
 
-### CC-429 · Record 0119: Notion changes and the test setup in 0.19.0, the rest one version up · `review`
+### CC-429 · Record 0119: Notion changes and the test setup in 0.19.0, the rest one version up · `done` (#520)
 **Release:** 0.19.0
 **Changelog:** development only: decision 0119 plans five Notion changes, the author's views and the test setup for 0.19.0, and moves the planned features one version up.
 **Output:** planning only, from the author's request and answers of 2026-11-30 (no CLI, spec, skill, template, live Notion, brain or CHANGELOG change). (1) Decision [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md): the five changes (§1 to §5), the author's views and layouts (§6), what is not taken and why (§7), the release and the sequence (§8), the design principles (§9); "Amended by 0119" lines in 0061, 0112, 0113, 0115, 0116, 0117 and 0118. (2) This plan: the release sequence's rows 0.19.0 to 1.0.0; this section, with 0118's rows and rows CC-430 to CC-434, U-52 and U-53; the former 0.19.0 section as 0.20.0, its rows that are not done set to `**Release:** 0.20.0` with a Moved line; the access layer as 0.21.0 and Español as 0.22.0, the same way; U-44 and U-40 in Your tasks; a status line. (3) `docs/vision.md`'s roadmap, `docs/v2-ideas.md` and `AGENTS.md`'s release line. **Reuse choice (0104 §3, §5):** no new database or tool; one select option, one relation, formulas and buttons on databases that exist (0119 §9).
