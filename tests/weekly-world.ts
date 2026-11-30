@@ -71,6 +71,8 @@ function proposalFor(item: any, planData: any, source: string): Record<string, u
   if (rec.action === "set_project_status") return { ...base, database: "projects", target: subject.id, page: subject.page_id, page_title: subject.title, property: "status", value_before: subject.current.status, value_after: rec.value };
   if (rec.action === "archive_area") return { ...base, database: "areas", target: subject.id, page: subject.page_id, page_title: subject.title, property: "archived", value_before: false, value_after: true };
   if (rec.action === "set_task_status") return { ...base, database: "tasks", page: subject.page_id, page_title: subject.title, property: "status", value_before: subject.current.status, value_after: rec.value };
+  // no_area (0.19.0): a placement's why is its evidence text, as assistant.md §6.3 writes it.
+  if (rec.action === "place_note") return { kind: "set_field", target: subject.id, field: "area", after: rec.value, why: found.why ?? "no Area (synthetic)", source, finding: item.key };
   throw new Error(`no synthetic proposal for ${rec.action}`);
 }
 

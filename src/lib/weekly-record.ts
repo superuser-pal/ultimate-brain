@@ -147,9 +147,14 @@ function notionChangeText(a: Record<string, unknown>, notes: readonly Note[]): s
   }
 }
 
+/** A `no_area` placement (0.19.0): a proposal written from a `no_area` finding (§3.3 A placement in words). */
+const isPlacement = (a: Record<string, unknown>): boolean => typeof a.finding === "string" && a.finding.startsWith("no_area:");
+
 /** What the change does, in words (§3.3, §15.5): the whole change, from the proposal. `notes` name a notion_change's related pages. */
 export function changeText(a: Record<string, unknown>, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
   const target = titleOf(get, a.target);
+  if (isPlacement(a) && a.kind === "set_field") return `Put ${quote(target)} in ${titleOf(get, a.after)}`;
+  if (isPlacement(a) && a.kind === "notion_change") return `Put ${quote(String(a.page_title ?? "the page"))} in ${notionValueWords(String(a.property), a.value_after, notes)}`;
   switch (a.kind) {
     case "new_task": return `Add the next step ${quote(String(a.task_title))} to ${target}`;
     case "notion_change": return notionChangeText(a, notes);
@@ -199,8 +204,10 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       const shortWhat = clip(what, Math.max(40, room - 40));
       row.A.push({ label, proposal, text: `${label} · ${shortWhat} (${clip(why, room - shortWhat.length - 3)})` });
     } else {
-      const tail = " · recommended: yes · [Show the change]()";
-      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)} · recommended: yes · [Show the change](${reports(proposal)})` });
+      // A placement says why it is recommended: its evidence text, the proposal's `why` (§3.3 A placement in words).
+      const reason = isPlacement(a) ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
+      const tail = ` · recommended: yes${reason} · [Show the change]()`;
+      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)} · recommended: yes${reason} · [Show the change](${reports(proposal)})` });
     }
     row.slots[label] = { proposal, base: [] };
   }
@@ -321,11 +328,16 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     ...(clarify > 0 ? [`${clarify} correction match${clarify === 1 ? " needs" : "es need"} clarification: say "weekly review corrections".`] : []),
     ...(partialLine !== "" ? [partialLine] : []),
   ];
-  const cleanUp = row.U.length + row.C.length === 0 ? ["- Nothing to clean up this week."] : [
-    ...(row.U.length > 0 ? ["**Already cleaned**", ...row.U.map((line) => `- [ ] ${line.text}`)] : []),
-    ...(row.U.length > 0 && row.C.length > 0 ? [""] : []),
-    ...(row.C.length > 0 ? ["**For you to tick**", ...row.C.map((line) => `- [ ] ${line.text}`)] : []),
-  ];
+  // Needs a place (§3.3, 0.19.0): the `no_area` findings that are no item, and that no proposal waits for.
+  const itemKeys = new Set(selection.items.map((item) => item.key));
+  const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;
+  const needsPlace = unplaced === 0 ? [] : ["**Needs a place**", `- ${unplaced} ${unplaced === 1 ? "row has" : "rows have"} no Area and no one Area I can suggest: say *place them* in Claude Code or Codex.`];
+  const parts = [
+    row.U.length > 0 ? ["**Already cleaned**", ...row.U.map((line) => `- [ ] ${line.text}`)] : [],
+    row.C.length > 0 ? ["**For you to tick**", ...row.C.map((line) => `- [ ] ${line.text}`)] : [],
+    needsPlace,
+  ].filter((part) => part.length > 0);
+  const cleanUp = parts.length === 0 ? ["- Nothing to clean up this week."] : parts.flatMap((part, index) => (index === 0 ? part : ["", ...part]));
   // Shape (§3.3): every label once; a Clean-up line at most 200 characters, link targets not counted.
   const labels = [...row.A, ...row.C, ...row.U].map((line) => line.label);
   if (new Set(labels).size !== labels.length) problems.push({ pointer: "/selection/items", message: "a label is used twice" });

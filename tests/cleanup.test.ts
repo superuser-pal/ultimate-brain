@@ -443,7 +443,8 @@ test("the caps hold: at most 10 doubtful items, the rest queued with the clean-u
   assert.equal(selection.items.filter((item: any) => item.part === "C").length, 10);
   assert.equal(selection.queued.length, KINDS.length + ids.length - 10);
 
-  const quiet = await world(context, [meeting(MEET, "Harbor sync", "2026-10-02", { decisions: [] })]);
+  // Older than 90 days, so its missing Area is no finding (no_area, 0.19.0) and the week stays quiet.
+  const quiet = await world(context, [meeting(MEET, "Harbor sync", "2026-08-02", { decisions: [] })]);
   settle(quiet, "a quiet brain");
   const before = await tree(quiet);
   const planned = await plan(quiet, snapshot({ as_of: NOW }), NOW);

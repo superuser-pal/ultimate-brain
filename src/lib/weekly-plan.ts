@@ -74,7 +74,8 @@ export function itemShape(finding: { signal: string; subject: unknown; recommend
   const chosen = list(finding.recommendations).filter(isRecord).find((rec) => rec.value !== null && rec.value !== undefined && rec.action !== "add_task");
   if (chosen === undefined) return null;
   const recommendation = { action: String(chosen.action), value: chosen.value, label: String(chosen.label) };
-  if (TASK_SIGNALS.has(finding.signal)) return page === null ? null : { lives: "session", targets: [`notion:${page}`], recommendation };
+  // A task subject (a task signal, or `no_area` on a task, 0.19.0) is named by its page.
+  if (TASK_SIGNALS.has(finding.signal) || subject.kind === "task") return page === null ? null : { lives: "session", targets: [`notion:${page}`], recommendation };
   if (chosen.action === "merge_projects" && isRecord(chosen.value)) return { lives: "session", targets: [String(chosen.value.target), String(chosen.value.merge_into)], recommendation };
   const id = typeof subject.id === "string" ? subject.id : Array.isArray(subject.ids) ? String(subject.ids[0]) : null;
   return id === null ? null : { lives: "session", targets: [id], recommendation };
