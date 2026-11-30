@@ -79,7 +79,7 @@ test("the Domains page template lists projects, meetings and documents, and the 
   const guide = await read("notion/views-guide.md");
   const section = guide.slice(guide.indexOf("## 9a. The Domains page template"), guide.indexOf("## 10. Navigation"));
   // Since 0.18.0 it is the Domain's home (decision 0113 §8): every view also holds the one Domain filter.
-  for (const database of ["| Projects | Projects |", "| Past | Meetings |", "| Documents | Documents |"]) assert.ok(section.includes(database));
+  for (const database of ["| Tabs: Projects | Projects | Projects |", "| Tabs: Meetings | Meetings | Meetings |", "| Tabs: Documents | Documents | Documents |"]) assert.ok(section.includes(database), database);
   assert.match(section, /Every filter also holds the Domain filter:\*\* \*\*Domain\*\* contains \*\*This page\*\*/);
   const design = await read("docs/notion-space-design.md");
   const row = design.split("\n").find((l) => l.startsWith("| Domains | Areas and"));

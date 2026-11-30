@@ -81,16 +81,22 @@ test("Factories: the prompts and the module file build the same database, relati
 });
 
 test("the views guide's Domain home is the design's, view by view, and Home changes only with Domains on", async () => {
-  const design = rows(between(await read("docs/notion-space-design.md"), "| Heading | Tab | Database | Also filtered by |", "\nThen a toggle"));
+  // From 0.19.0 the Domain home is the author's layout (decision 0120 §5, §7): an Areas gallery, then one tabs block whose Archive tab holds three views.
+  const design = rows(between(await read("docs/notion-space-design.md"), "| Block | Tab | Database | Also filtered by |", "\n\n"));
   const guide = await read("notion/views-guide.md");
-  const section = rows(between(guide, "| Heading | View name | Database | Layout |", "\nThen a toggle"));
-  assert.equal(section.length, 13);
-  assert.equal(design.length, 13);
-  design.forEach(([heading, tab, database, , , shows, module], i) => {
-    const [h, name, db, , , , s, m] = section[i];
-    assert.deepEqual([h, db, s, m], [heading, database, shows, module], `row ${i + 1}`);
-    assert.equal(name, tab === "—" ? database : tab, `row ${i + 1}'s name`);
+  const section = rows(between(guide, "| Block | View name | Database | Layout |", "\n\n"));
+  assert.deepEqual(design.map(([, tab]) => tab), ["—", "Projects", "Goals", "Tasks", "Meetings", "Factories", "Documents", "Archive"]);
+  assert.equal(section.length, 10);
+  design.slice(0, 7).forEach(([block, tab, database, , , shows, module], i) => {
+    const [b, name, db, , , , s, m] = section[i];
+    assert.deepEqual([db, s, m], [database, shows, module], `row ${i + 1}`);
+    assert.equal(name, tab === "—" ? block.replace(/ \(.*\)$/, "") : tab, `row ${i + 1}'s name`);
+    assert.equal(b, tab === "—" ? name : `Tabs: ${tab}`, `row ${i + 1}'s block`);
   });
+  const archive = design[7];
+  assert.match(archive[2], /^Projects; Goals; Factories \(three linked views in the tab, in this order/);
+  assert.deepEqual(section.slice(7).map((r) => r[2]), ["Projects", "Goals", "Factories"], "Archive's three views, in the design's order");
+  assert.equal(section[7][0], "Tabs: Archive");
   const prompt = await read("notion/prompts/07a-home.md");
   for (const line of ['[Domains] 5b. Tab "Domains", first', '[Domains off] 5b. Tab "Areas", first', "[Domains off] 8. Tab \"Projects\"", '[Domains off] [Tasks] In the same tab']) assert.ok(prompt.includes(line), line);
   const home = between(guide, "## 1. Home", "## 2. Tasks");
