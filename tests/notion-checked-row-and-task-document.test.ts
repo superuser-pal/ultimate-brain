@@ -98,7 +98,8 @@ test("the design, the views guide and the module guides agree on the Tasks butto
   // Migration 0032 (0119 §1) puts the Alert first in the heading; the rest stays.
   assert.match(guide, /^\| Tasks \| (Alert, )?Keep, Status, Due, Kind \| Panel · Document asked, /m);
   assert.match(guide, /^\| Inbox \| .* \| Main · Domain, Document asked, Only keep, Kind, Changed from, What changed, /m);
-  assert.match(guide, /^\| Documents \| .* Asked in, Task, Origin, Summary \|/m);
+  // Migration 0032 (0122, CC-433) adds Favorite last in the panel.
+  assert.match(guide, /^\| Documents \| .* Asked in, Task, Origin, Summary, Favorite \|/m);
   assert.match(guide, /Kind Changed\) shows here too/);
   const tasks = await read("notion/modules/tasks.md");
   assert.match(tasks, /named "Keep", with the label "Keep as document"\. Action \*\*Edit property\*\* on \*\*This page\*\*: Document asked → checked\. Nothing else\./);
