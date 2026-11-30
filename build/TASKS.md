@@ -139,6 +139,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-438 | Record 0121: the area brief gets the brain's read | decision and amendment pointers, this plan | the author's answer of 2026-11-30 | `done` (#526) |
 | CC-439 | The area brief's read: the contract | `spec/schema.md` §16.3, `spec/cli.md`, the weekly review's spec, `docs/notion-space-design.md`, `notion/views-guide.md` | after CC-438 | `todo` |
 | CC-440 | The area brief's read: the CLI | `src/`, `tests/` | after CC-439 | `todo` |
+| CC-441 | The Domain home tests follow 0120's layout | `tests/` | now | `in progress` |
 
 ### CC-423 · Record 0118: one release per planned set, the reference brain and one end-to-end run · `done` (#518)
 **Release:** 0.19.0
@@ -265,6 +266,12 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Changelog:** development only: U-47 is closed, with what the 0.18.0 template got and what it left for 0.19.0.
 **Output:** bookkeeping only, from the coordinator's session of 2026-11-30 (no CLI, spec, skill, vendored snapshot, live Notion, brain or CHANGELOG change). (1) **U-47** in Your tasks keeps its text, gains a dated **Closed** note and reads Done; its table line in HISTORY.md's 0.18.0 section reads `done`. (2) The note records what the template got (migration 0031's API steps with the author's yes, the by-hand steps by the author), what it didn't (Part C, deferred by the author; the Example Factory and B2, since the template has no Example rows) and what the scan found, so 0.19.0's planning can take them up; no new row. (3) This row, its table line and a status line.
 **Acceptance:** U-47's row text is byte for byte as on `main` before its note; the note names no person, Notion id or private content; only U-47's lines, this row, its table line and one status line change; `git diff --stat` touches only `build/TASKS.md` and `build/HISTORY.md`; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-441 · The Domain home tests follow 0120's layout · `in progress`
+**Release:** 0.19.0
+**Changelog:** development only: two document tests read the Domain home in 0120's layout, so `main`'s tests pass again.
+**Output:** from the coordinator's session of 2026-11-30: PR #528 (CC-436) merged with its `test` job red, since the contract replaced 0.18.0's stacked Domain home (13 headed views) with 0120's Areas gallery and tabs, and two tests still read the old tables (the PR ran only `npm run test:scripts`). `tests/notion-domain-homes-and-factories.test.ts`: the design's §4.1 table and the views guide's §9a table agree view by view (database, shown properties, module, view name, block), the tabs in 0120's order, and the Archive tab's three views (Projects, Goals, Factories, 0120 §7) in the design's order. `tests/notion-domain-rollups.test.ts`: §9a lists the Projects, Meetings and Documents tabs. No spec, design, guide, CLI or skill change.
+**Acceptance:** `npm test` passes in full (the count as printed), where `main` at c22dfe82 fails exactly these two tests; each rewritten test fails when the guide's Archive order or a tab's database is changed (a mutation shown in the PR); only the two test files and this row change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ## 0.20.0 — Fourteen features from the LifeOS study (decisions 0111, 0112, 0113, 0119)
 
