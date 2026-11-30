@@ -158,7 +158,7 @@ A work or life context that groups Areas; distinct from an Org.
 | `client` | ID (`org-`) | | brain |
 | `people` | list of IDs (`per-`) | | brain |
 - Common `facts` keys: `launch_date`, `budget`, `owner` (person ID), `deadline`. Others allowed.
-- `notion_fields`: `status` (`Planned`·`Active`·`On Hold`·`Done`), `priority` (`High`·`Medium`·`Low`), `dates` (`{start, end}`), `archived`.
+- `notion_fields`: `status` (`Planned`·`Active`·`On Hold`·`Done`·`Cancelled`; `Cancelled` from 0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §3), `priority` (`High`·`Medium`·`Low`), `dates` (`{start, end}`), `archived`.
 - Body: why, scope, narrative. The brief and decision log are separate generated views.
 
 ### person · `knowledge/people/` · Notion: People
@@ -646,11 +646,12 @@ A withheld standalone proposal is closed with `closed_reason: stale` (§11.1). A
     "tasks": {
       "database": "",
       "properties": { "title": "Name", "status": "Status", "due": "Due", "project": "Project",
-                      "area": "Area", "owner": "", "meeting": "Meeting", "meeting_url": "", "source": "Source",
+                      "area": "Area", "owner": "People", "meeting": "Meeting", "meeting_url": "", "source": "Source",
                       "brain_id": "Brain ID", "kind": "Kind", "document_asked": "Document asked",
                       "factory": "Factory" },
       "new_task_status": "To Do",
-      "status_type": "status"
+      "status_type": "status",
+      "owner_type": "relation"
     }
   }
 }
@@ -746,7 +747,8 @@ From 0.18.0 a kit's Projects are copied to **`projects`**, a list of `prj-` ids 
 - `waiting_on_status` (0055): non-empty name of the status for a commitment someone else made and the user tracks; absent means `Waiting On`. A mapping, as `wont_do_status`: sync reads a task's status only for the task that tracks an open question (0101 §6, cli.md §5.14.2), and Git stores none in a note; Ultimate Assistant reads them live and sets one only after your yes in the session, given at once or to its pending proposal later (§7, [assistant.md](assistant.md)).
 - `wont_do_status` (0055): non-empty name of the closed-without-doing status; absent means `Won't Do`. This is a mapping, not a status the ingest or sync writes; Ultimate Assistant may set it only after your yes (§7).
 - `status_type` (#113): the Notion type of the mapped `status` property, `status` (Notion's built-in Status, as in the default Tasks database) or `select`. Absent means `select`, the type every brain made before 0.3.2 was sent, so an existing mapping to a select property keeps working; the template `brain.json` sets `status` for the default Tasks database. It isn't a property name, so it sits next to `new_task_status`, outside `properties`.
-- `owner`: a person or text property for the action item's owner.
+- `owner`: the property for who a task is for: a person or text property, or (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §4) the default Tasks database's **People**, a relation to People. Empty → no owner is sent.
+- `owner_type` (0.19.0, 0119 §4): `person_name` (absent means this: the owner's name, written as text or resolved to a Notion user by the skill, as before 0.19.0) or `relation` (a relation to the brain's People database; the template `brain.json` sets it, with `owner` = `People`). With `relation`, the brain sends an owner only on a Waiting On task, as the person's page (cli.md §5.14.5); your own tasks keep it empty, which means yours. Like `status_type`, it isn't a property name, so it sits next to `properties`.
 - **Backlink to the meeting** (required by 0018): `meeting` = a relation property to the Meetings database (preferred), or `meeting_url` = a URL property when your Tasks database has no relation to Meetings. Once `tasks.database` is set, `title` and at least one of the two must be non-empty (the JSON Schema enforces it).
 - `source` (0037): a relation property to the Inbox, the backlink for an owner task taken from a document, email, chat, note or capture (cli.md §5.14.5). Empty → such tasks have no backlink.
 - `brain_id`: a text property holding the brain's id for the task's source meeting (or source), so a re-run never duplicates tasks; on a task that tracks a question, the question's id (cli.md §5.14.5).
