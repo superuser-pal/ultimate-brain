@@ -22,7 +22,7 @@
     "findingKey": {
       "description": "<signal>:<subject key> (spec/assistant.md §3.3). The same pattern as proposal.schema.json $defs/findingKey.",
       "type": "string",
-      "pattern": "^(task_overdue|task_stalled|task_no_project):notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^(project_stalled|project_no_next_step|project_done_but_open|project_misplaced):prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^project_duplicate:prj-[0-9abcdefghjkmnpqrstvwxyz]{8}\\+prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^(area_no_domain|area_empty):area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"
+      "pattern": "^(task_overdue|task_stalled|task_no_project):notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^(project_stalled|project_no_next_step|project_done_but_open|project_misplaced):prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^project_duplicate:prj-[0-9abcdefghjkmnpqrstvwxyz]{8}\\+prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^(area_no_domain|area_empty):area-[0-9abcdefghjkmnpqrstvwxyz]{8}$|^no_area:notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^no_area:(mtg|ref|con|src)-[0-9abcdefghjkmnpqrstvwxyz]{8}$"
     },
     "snapshot": {
       "description": "What the skill read for one session (spec/assistant.md §2).",
@@ -124,6 +124,10 @@
                 "$ref": "#/$defs/pageIds"
               },
               "areas": {
+                "$ref": "#/$defs/pageIds"
+              },
+              "factories": {
+                "description": "The Factory relation's page ids, sorted (0.19.0, spec/assistant.md §2.1, decision 0120 §4): [] when unmapped, empty or with the Factories module off; a snapshot written before 0.19.0 has none, read as [].",
                 "$ref": "#/$defs/pageIds"
               },
               "created": {

@@ -3,7 +3,7 @@ import { unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { DAY_MS, DISMISS_DAYS, DISMISSALS_PATH, readDismissals, schemaProblems, serializeDismissals, type Dismissal } from "../lib/assistant-dismissals.ts";
-import { computeFindings, type Snapshot } from "../lib/assistant-findings.ts";
+import { computeFindings, SIGNALS, type Signal, type Snapshot } from "../lib/assistant-findings.ts";
 import { reportText } from "../lib/assistant-report.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
@@ -19,7 +19,8 @@ import { formatTimestamp, normalizeTimestamp } from "../lib/time.ts";
 
 const ID = "[0-9abcdefghjkmnpqrstvwxyz]{8}";
 const PAGE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const SUBJECT_KEY = new RegExp(`^(notion:${PAGE}|prj-${ID}|area-${ID})$`);
+// A `no_area` subject (0.19.0) is a meeting, a Document (`ref-`, or `con-` for a learned Document converted from a concept) or a source.
+const SUBJECT_KEY = new RegExp(`^(notion:${PAGE}|(prj|area|mtg|ref|con|src)-${ID})$`);
 
 function positiveInteger(value: unknown, name: string, fallback: number): number {
   if (value === undefined) return fallback;
@@ -66,22 +67,25 @@ async function readExclude(path: string | undefined): Promise<Set<string>> {
   const keys = value as unknown[];
   keys.forEach((key, index) => {
     const ok = typeof key === "string" && (SUBJECT_KEY.test(key) || finding({ dismissals: [{ key, reason: "" }] }));
-    if (!ok) problems.push({ pointer: `/${index}`, message: "must be a finding key or a subject key (notion:<page id>, a prj- or area- id)" });
+    if (!ok) problems.push({ pointer: `/${index}`, message: "must be a finding key or a subject key (notion:<page id>, or a prj-, area-, mtg-, ref-, con- or src- id)" });
   });
   assertNoProblems(problems);
   return new Set(keys as string[]);
 }
 
-/** `brain assistant findings --input <file|-> [--scope <id>] [--limit <n>] [--exclude <file>] [--number-from <n>]` (cli.md §5.31). */
+/** `brain assistant findings --input <file|-> [--scope <id>] [--signal <name>] [--limit <n>] [--exclude <file>] [--number-from <n>]` (cli.md §5.31). */
 export const assistantFindingsCommand: Command = {
   name: "assistant findings",
-  usage: "brain assistant findings --input <file|-> [--scope <id>] [--limit <n>] [--exclude <file>] [--number-from <n>] [--json]",
+  usage: "brain assistant findings --input <file|-> [--scope <id>] [--signal <name>] [--limit <n>] [--exclude <file>] [--number-from <n>] [--json]",
   summary: "Compute Ultimate Assistant's findings from the brain and a Notion snapshot, ranked, with the report text. Writes nothing.",
-  options: { input: "string", scope: "string", limit: "string", exclude: "string", "number-from": "string" },
+  options: { input: "string", scope: "string", signal: "string", limit: "string", exclude: "string", "number-from": "string" },
   maxPositionals: 0,
   needsBrain: true,
   async run({ args, brain }) {
     const limit = positiveInteger(args.options.limit, "limit", 10);
+    const signalName = args.options.signal as string | undefined;
+    if (signalName !== undefined && !(SIGNALS as readonly string[]).includes(signalName)) throw new BrainError("USAGE", `--signal must be one of ${SIGNALS.join(", ")}`);
+    const signal = (signalName ?? null) as Signal | null;
     const numberFrom = positiveInteger(args.options["number-from"], "number-from", 1);
     const config = brain!.config;
     const snapshot = readSnapshot(await readJsonInput(args.options.input as string | undefined, "assistant findings"), modulesOf(config).tasks);
@@ -95,7 +99,7 @@ export const assistantFindingsCommand: Command = {
     if (scopeId !== undefined && scope === null) throw new BrainError("UNKNOWN_ID", `--scope: no note with id ${scopeId}`);
     if (scope !== null && !["area", "domain", "project"].includes(scope.type)) assertNoProblems([{ pointer: "", message: `--scope ${scope.id} is a ${scope.type}, not an Area, Domain or Project` }]);
 
-    const result = computeFindings({ snapshot, notes, config, dismissals: store.entries, scope, exclude, limit, numberFrom });
+    const result = computeFindings({ snapshot, notes, config, dismissals: store.entries, scope, signal, exclude, limit, numberFrom });
     const report = reportText(result, snapshot.as_of, scope);
     const findings = result.findings.map((finding) => ({
       rank: finding.rank, key: finding.key, signal: finding.signal, category: finding.category, subject: finding.subject,
