@@ -7,6 +7,7 @@
 **Keeps:** [0105](0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md) (Domain is a rollup through the Area); [0045](0045-review-in-one-row-fix-before-ingest.md) and [0071](0071-a-simpler-notion.md) (Documents keep Lifecycle, Accepted and Refresh asked apart); [0109](0109-meetings-use-the-inbox-s-status-names.md) (Brain Status is a select); [0018](0018-notion-tasks-mapping.md) (a mapped tasks database is offered new properties at connect, never required); [0022](0022-architecture-changes-repo-first.md); [0104](0104-product-design-principles.md); docs/notion-space-design.md §3.15 (a state is a checkbox, a button only ticks it); every rule of 0112, 0115, 0117 and 0118 §2 to §9
 **Amended by:** [0120](0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) (2026-11-30; 0.19.0): §1's Alert asks for an Area on Tasks and Documents and is added to Meetings, Inbox and Goals; §6 records the author's Domain home as the template's.
 **Amended by:** [0121](0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) (2026-11-30; 0.19.0): 0.19.0 also holds the brain's weekly read in each area's Brief
+**Amended by:** [0122](0122-the-0-19-0-template-is-made-from-the-author-s-space.md) (2026-11-30; 0.19.0): §6's views reach the published template through a copy of the author's space, emptied; the Favorite checkbox on Documents and Home's Recents and Favorites are recorded by CC-433
 
 ## Context
 
