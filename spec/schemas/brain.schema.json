@@ -442,6 +442,13 @@
                 "select"
               ]
             },
+            "owner_type": {
+              "enum": [
+                "person_name",
+                "relation"
+              ],
+              "description": "How the owner is sent (spec/schema.md §12, decision 0119 §4): person_name (absent means this) or relation, the brain's People database, sent only on a Waiting On task."
+            },
             "waiting_on_status": {
               "type": "string",
               "minLength": 1,

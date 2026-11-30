@@ -1266,6 +1266,32 @@ function putArea(workspace: Workspace, put: (key: string, type: string, value: u
   if (pages.length > 0) put("area", "relation", pages);
 }
 
+/**
+ * A new task's owner (cli §5.14.5, 0119 §4). `owner_person`, when given, must name a person note in every mode. With `owner_type`
+ * `person_name` the owner's name is sent when `sendName` says so; with `relation` only a Waiting On item sends one, as the person's page
+ * (a person with no page yet goes to `pending_relations`), and a Waiting On item whose name matched no one person gets a warning.
+ */
+function putOwner(workspace: Workspace, put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string>; owner_type: "person_name" | "relation" }, item: Record<string, unknown>, index: number, waiting: boolean, sendName: boolean, pending: Array<Record<string, unknown>>, warnings: TaskPayloads["warnings"]): void {
+  let person: Note | undefined;
+  if (item.owner_person !== undefined) {
+    const pointer = `/items/${index}/owner_person`;
+    if (typeof item.owner_person !== "string") throw new BrainError("INPUT_INVALID", "owner_person is a person id", [{ pointer, message: "must be a per- id" }]);
+    person = workspace.get(item.owner_person);
+    if (person === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${item.owner_person}`, [{ pointer, message: "does not exist" }]);
+    if (person.type !== "person") throw new BrainError("INPUT_INVALID", `${person.id} is not a person`, [{ pointer, message: `is a ${person.type}, not a person` }]);
+  }
+  if (config.owner_type !== "relation") { if (sendName) put("owner", "person_name", item.owner); return; }
+  if (!waiting) return;
+  const property = config.properties.owner;
+  if (typeof property !== "string" || property === "") return;
+  if (person === undefined) {
+    if (typeof item.owner === "string" && item.owner.trim() !== "") warnings.push({ code: "TASK_OWNER_NOT_SET", message: `Item ${index + 1} "${String(item.title)}": ${item.owner} matched no one person, so People is empty (cli §5.14.5)` });
+    return;
+  }
+  if (typeof person.attributes.notion === "string") put("owner", "relation", [person.attributes.notion]);
+  else pending.push({ property, ids: [person.id] });
+}
+
 /** Task payloads for a meeting's or source's action items, or (targetId undefined, `--direct`) for tasks the user said yes to in a chat (cli §5.14.5). */
 export function renderTasks(workspace: Workspace, targetId: string | undefined, input: unknown): TaskPayloads {
   if (!isRecord(input) || !Array.isArray(input.items)) throw new BrainError("INPUT_INVALID", "tasks input needs an items list");
@@ -1288,7 +1314,8 @@ export function renderTasks(workspace: Workspace, targetId: string | undefined, 
     // Waiting On (capture-and-review §6): someone else's commitment, tracked only when the item says so; the owner is their name.
     const waiting = item.status === "waiting_on";
     if (waiting && (typeof item.owner !== "string" || item.owner.trim() === "")) throw new BrainError("INPUT_INVALID", "a Waiting On task needs the owner's name", [{ pointer: `/items/${index}/owner`, message: "must be the name of the person you wait on" }]);
-    put("title", "title", item.title); put("status", config.status_type, waiting ? config.waiting_on_status : config.new_task_status); if (item.due !== undefined) put("due", "date", dateOutput(item.due)); if ((!sourceMode || waiting) && item.owner !== undefined) put("owner", "person_name", item.owner);
+    put("title", "title", item.title); put("status", config.status_type, waiting ? config.waiting_on_status : config.new_task_status); if (item.due !== undefined) put("due", "date", dateOutput(item.due));
+    putOwner(workspace, put, config, item, index, waiting, (!sourceMode || waiting) && item.owner !== undefined, pending_relations, warnings);
     const projectProperty = config.properties.project;
     if (typeof projectProperty === "string" && projectProperty !== "") {
       const unpublished = projects.filter((id) => typeof workspace.get(id)?.attributes.notion !== "string");
@@ -1327,7 +1354,7 @@ function checkFollowUp(workspace: Workspace, target: Note, item: Record<string, 
   const followUp = item.follow_up;
   if (target.type !== "source" || target.attributes.extract !== true) refuse("follow_up", "a follow-up Task comes only from an extract source (--source)");
   if (typeof followUp !== "string" || !FOLLOW_UP.test(followUp)) refuse("follow_up", "a follow-up is a q id: q and digits, lower case");
-  for (const key of ["item", "due", "status", "owner"]) if (item[key] !== undefined) refuse(key, `a follow-up Task has no ${key}`);
+  for (const key of ["item", "due", "status", "owner", "owner_person"]) if (item[key] !== undefined) refuse(key, `a follow-up Task has no ${key}`);
   const id = followUp as string;
   if (seen.has(id)) refuse("follow_up", `${id} is given twice`);
   seen.add(id);
@@ -1363,7 +1390,7 @@ function renderDirectTasks(workspace: Workspace, items: unknown[]): TaskPayloads
     const put = (key: string, type: string, value: unknown) => { const name = config.properties[key]; if (typeof name === "string" && name !== "") properties[name] = { type, value }; };
     put("title", "title", item.title); put("status", config.status_type, waiting ? config.waiting_on_status : config.new_task_status);
     if (item.due !== undefined) put("due", "date", dateOutput(item.due));
-    if (waiting) put("owner", "person_name", item.owner);
+    putOwner(workspace, put, config, item, index, waiting, waiting, pending_relations, warnings);
     const projectProperty = config.properties.project;
     if (typeof projectProperty === "string" && projectProperty !== "") {
       const unpublished = projects.filter((id) => typeof workspace.get(id)?.attributes.notion !== "string");
@@ -1406,10 +1433,11 @@ export function renderQuestionTask(workspace: Workspace, questionId: string, inp
   const item = input.items[0];
   if (!isRecord(item)) throw new BrainError("INPUT_INVALID", "the task item must be an object", [{ pointer: "/items/0", message: "must be an object" }]);
   // Title, projects and area come from the question; an extract item and a follow-up belong to other inputs.
-  const problems = unknownKeys(item, ["status", "owner", "due"], "/items/0").map((problem) => ({ ...problem, message: "comes from the question, or belongs to another form of sync tasks" }));
+  const problems = unknownKeys(item, ["status", "owner", "owner_person", "due"], "/items/0").map((problem) => ({ ...problem, message: "comes from the question, or belongs to another form of sync tasks" }));
   if (item.status !== undefined && item.status !== "waiting_on") problems.push({ pointer: "/items/0/status", message: "must be waiting_on, or absent" });
   const waiting = item.status === "waiting_on";
   if (item.owner !== undefined && (!waiting || typeof item.owner !== "string" || item.owner.trim() === "")) problems.push({ pointer: "/items/0/owner", message: "is the name of the person you wait on, only with waiting_on" });
+  if (item.owner_person !== undefined && !waiting) problems.push({ pointer: "/items/0/owner_person", message: "is the person you wait on, only with waiting_on" });
   assertNoProblems(problems);
   const config = tasksConfig(workspace); const a = question.attributes; const warnings: TaskPayloads["warnings"] = [];
   const properties: Record<string, unknown> = {}; const pending_relations: Array<Record<string, unknown>> = [];
@@ -1419,7 +1447,7 @@ export function renderQuestionTask(workspace: Workspace, questionId: string, inp
   put("title", "title", hasKind ? a.title : `${label}: ${String(a.title)}`);
   if (hasKind) put("kind", "select", label);
   put("status", config.status_type, waiting ? config.waiting_on_status : config.new_task_status);
-  if (waiting && item.owner !== undefined) put("owner", "person_name", item.owner);
+  putOwner(workspace, put, config, item, 0, waiting, waiting && item.owner !== undefined, pending_relations, warnings);
   if (item.due !== undefined) put("due", "date", dateOutput(item.due));
   const projects = (Array.isArray(a.projects) ? a.projects : []).filter((id): id is string => typeof id === "string");
   if (typeof config.properties.project === "string" && config.properties.project !== "") {
@@ -1468,7 +1496,7 @@ function taskProjects(workspace: Workspace, meeting: Note | undefined, value: un
   return projects;
 }
 function publishedPages(value: unknown, workspace: Workspace): string[] { return (Array.isArray(value) ? value : []).map((id) => workspace.get(String(id))?.attributes.notion).filter((id): id is string => typeof id === "string"); }
-function tasksConfig(workspace: Workspace): { database: string; properties: Record<string, string>; new_task_status: string; waiting_on_status: string; status_type: "status" | "select" } { if (!loadSchemas().brain(workspace.config)) throw new BrainError("BRAIN_CONFIG_INVALID", "brain.json fails its schema"); const notion = workspace.config.notion as Record<string, unknown>; const tasks = notion.tasks as Record<string, unknown>; if (typeof tasks.database !== "string" || tasks.database === "") throw new BrainError("BRAIN_CONFIG_INVALID", "Tasks database is not configured"); return { database: tasks.database as string, properties: tasks.properties as Record<string, string>, new_task_status: tasks.new_task_status as string, waiting_on_status: typeof tasks.waiting_on_status === "string" ? tasks.waiting_on_status : "Waiting On", status_type: tasks.status_type === "status" ? "status" : "select" }; }
+function tasksConfig(workspace: Workspace): { database: string; properties: Record<string, string>; new_task_status: string; waiting_on_status: string; status_type: "status" | "select"; owner_type: "person_name" | "relation" } { if (!loadSchemas().brain(workspace.config)) throw new BrainError("BRAIN_CONFIG_INVALID", "brain.json fails its schema"); const notion = workspace.config.notion as Record<string, unknown>; const tasks = notion.tasks as Record<string, unknown>; if (typeof tasks.database !== "string" || tasks.database === "") throw new BrainError("BRAIN_CONFIG_INVALID", "Tasks database is not configured"); return { database: tasks.database as string, properties: tasks.properties as Record<string, string>, new_task_status: tasks.new_task_status as string, waiting_on_status: typeof tasks.waiting_on_status === "string" ? tasks.waiting_on_status : "Waiting On", status_type: tasks.status_type === "status" ? "status" : "select", owner_type: tasks.owner_type === "relation" ? "relation" : "person_name" }; }
 
 /** `task_items` of a record (cli §5.14.6, 0055): item id (or a follow-up's `q` id, 0079) to Notion task page id, on an extract source only. */
 function bindTaskItems(note: Note, attributes: Record<string, unknown>, value: unknown, recordTasks: unknown): void {
