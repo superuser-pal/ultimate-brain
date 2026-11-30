@@ -37,7 +37,11 @@ function dates(anchor) {
   return {
     iso,
     // A time is the wall-clock time in the space's own zone: the writer adds the zone, the seed names none.
-    value: (v) => ({ start: v.t ? `${iso(v.d)}T${v.t}:00` : iso(v.d), end: v.end === undefined ? null : iso(v.end) }),
+    // `on` is a day memory-0.12's world fixes (its pricing call): the same day whatever the anchor.
+    value: (v) => (v.on ? { start: v.on, end: null } : { start: v.t ? `${iso(v.d)}T${v.t}:00` : iso(v.d), end: v.end === undefined ? null : iso(v.end) }),
+    // A page body: `{iso:<offset>}` is that day, and `{{note:<key>|<text>}}` names a note with no page, by its text. A
+    // `{{page:<key>}}` stays: it is the row's Notion address, which the writer of the space fills (ids.mjs `pageUrls`).
+    body: (text) => text.replace(/\{iso:(-?\d+)\}/g, (_, d) => iso(+d)).replace(/\{\{note:[^|}]+\|([^}]*)\}\}/g, "$1"),
     name: (text) => text
       .replace(/\{monday:(-?\d+)\}/g, (_, d) => { const x = at(+d); return human(new Date(x.getTime() - ((x.getUTCDay() + 6) % 7) * 86400000)); })
       .replace(/\{date:(-?\d+)\}/g, (_, d) => human(at(+d))),
@@ -68,12 +72,19 @@ export function problems(seed) {
           else if (to.db !== target) out.push(`${row.key}: ${name} points to ${to.db}, not ${target}`);
           else if (to.db !== row.db && order.indexOf(to.db) > order.indexOf(row.db)) out.push(`${row.key}: ${name} points forward to ${to.db}`);
         }
-      } else if (type === "date") { if (typeof value !== "object" || !Number.isInteger(value.d)) out.push(`${row.key}: ${name} is not a day offset`); }
+      } else if (type === "date") { if (typeof value !== "object" || !(Number.isInteger(value.d) || /^\d{4}-\d{2}-\d{2}$/.test(value.on ?? ""))) out.push(`${row.key}: ${name} is not a day offset`); }
       else if (type === "number") { if (typeof value !== "number") out.push(`${row.key}: ${name} is not a number`); }
       else if (type === "checkbox") { if (value !== true) out.push(`${row.key}: ${name} is written only when ticked`); }
       else if (typeof value !== "string") out.push(`${row.key}: ${name} is not text`);
     }
   }
+  // A body names a page only of a database written before its own, so the writer knows the address when it writes.
+  for (const row of seed.rows) for (const [, key] of row.body.matchAll(/\{\{page:([^}]+)\}\}/g)) {
+    const to = byKey.get(key);
+    if (!to) out.push(`${row.key}: its body names no row ${key}`);
+    else if (order.indexOf(to.db) >= order.indexOf(row.db)) out.push(`${row.key}: its body names ${key}, which is written later`);
+  }
+  for (const row of seed.rows) for (const name of Object.keys(row.was ?? {})) if (!DATABASES[row.db]?.properties[name]) out.push(`${row.key}: was names no property ${name}`);
   for (const f of seed.faults) for (const k of f.rows) if (!byKey.has(k)) out.push(`fault ${f.id}: no row ${k}`);
   return out;
 }
@@ -87,15 +98,20 @@ export function build(anchor) {
   const rows = [...seed.rows].sort((a, b) => order.indexOf(a.db) - order.indexOf(b.db));
   const records = rows.map((row) => {
     const schema = DATABASES[row.db].properties;
-    const properties = {};
-    for (const [name, value] of Object.entries(row.props)) {
-      const type = schema[name].type.split(":")[0];
-      properties[name] = { type, value: type === "date" ? when.value(value) : type === "relation" ? (Array.isArray(value) ? value : [value]).map((v) => v.slice(1)) : type === "title" ? when.name(value) : value };
-    }
+    const typed = (props) => {
+      const out = {};
+      for (const [name, value] of Object.entries(props)) {
+        const type = schema[name].type.split(":")[0];
+        out[name] = { type, value: type === "date" ? when.value(value) : type === "relation" ? (Array.isArray(value) ? value : [value]).map((v) => v.slice(1)) : type === "title" ? when.name(value) : value };
+      }
+      return out;
+    };
+    const properties = typed(row.props);
     const id = brainId(row.db, row.key, row);
     if (id) properties["Brain ID"] = { type: "text", value: id };
     if (id && schema["Last Synced"]) properties["Last Synced"] = { type: "date", value: when.value({ d: -1, t: "07:15" }) };
-    return { key: row.key, database: row.db, brain_id: id, properties, body: row.body };
+    // `at_sync`: what a property held when the brain last synced, where the row has changed since. No writer sends it.
+    return { key: row.key, database: row.db, brain_id: id, properties, body: when.body(row.body), ...(row.was ? { at_sync: typed(row.was) } : {}) };
   });
   // A row's own record is its alone; a task that carries another row's id (its meeting's) must name a row that has it.
   const own = rows.filter((r) => r.synced && !r.id?.key).map((r) => brainId(r.db, r.key, r));

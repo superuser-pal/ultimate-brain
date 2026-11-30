@@ -11,7 +11,12 @@ import { memoryId } from "../memory-0.12/make-brain.mjs";
 const ALPHA = "0123456789abcdefghjkmnpqrstvwxyz";
 
 // The seed keys that name an entity of memory-0.12's world (eval/memory-0.12/world.mjs), key for key.
-export const SHARED_KEYS = new Set(["area:client-work", "area:studio-ops", "org:velmor", "org:tandrel", "prj:harbor", "prj:orbit", "prj:quill"]);
+// The last two lines are the inputs and reports of that world that have a row of their own: an Inbox row, a Documents row.
+export const SHARED_KEYS = new Set([
+  "area:client-work", "area:studio-ops", "org:velmor", "org:tandrel", "prj:harbor", "prj:orbit", "prj:quill",
+  "src:harbor-kickoff", "src:harbor-infra-review", "src:orbit-kickoff", "src:orbit-scope-call", "src:quill-email-review", "src:quill-start", "src:studio-weekly",
+  "vw:harbor-support-old", "vw:harbor-pricing-overview",
+]);
 
 /** The id of the record `prefix` the seed key names: memory-0.12's for a shared key, else a hash of the key. */
 export function idFor(prefix, key) {
@@ -26,8 +31,22 @@ export function idFor(prefix, key) {
   return `${prefix}-${s}`;
 }
 
+/** The day, as an offset from the anchor, of a row that has no date of its own: 3 to 59 days back, from its key. */
+export function dayOffset(key) {
+  return -(3 + (parseInt(createHash("sha256").update(key, "utf8").digest("hex").slice(0, 4), 16) % 57));
+}
+
 /** A Notion page id (UUID shape) for a seed key, used when no map of the written space is given. */
 export function placeholderPage(key) {
   const h = createHash("sha256").update(`reference-brain-page:${key}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * A page body names another row's page as `{{page:<seed key>}}`: its Notion address, which only the written space
+ * knows. `page` maps a key to its page id; the address is the one `sync render` writes for a published note (cli.md
+ * §5.14.4): `https://www.notion.so/<page id without dashes>`.
+ */
+export function pageUrls(body, page) {
+  return body.replace(/\{\{page:([^}]+)\}\}/g, (_, key) => `https://www.notion.so/${page(key).replaceAll("-", "")}`);
 }

@@ -8,7 +8,9 @@
 // cases, byte for byte its own) and <out-dir>/expected-brain.json (where each synced row and each planted fault is in
 // Git). `--map` is the map of a written test space, `{ "<seed key>": { "page": "<page id>", … } }`: each note of a row
 // gets that page id as its `notion`, and a meeting's or Inbox row's source its key. Without it, page ids are placeholders
-// from the key. `--databases` fills brain.json's database ids (`setNotionDatabases`); without it they stay empty.
+// from the key. `--databases` fills brain.json's database ids (`setNotionDatabases`); without it they are placeholders too.
+// Its last step links the brain to the seed's rows (link.mjs): after it the notes hold what the brain last published,
+// written by the product's own `sync apply` and `sync record`, so the brain is in the state "synced on the anchor's eve".
 // Deterministic: no clock, no randomness, Node built-ins only. It reads and writes no Notion.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,13 +18,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import { casesText, generate, passageHash, sha, slug, writeFiles, yaml } from "../memory-0.12/make-brain.mjs";
-import { EXCLUDED_INPUT } from "../memory-0.12/world.mjs";
+import { EXCLUDED_INPUT, SOURCES as MEMORY_SOURCES } from "../memory-0.12/world.mjs";
+import { REPORTS as MEMORY_REPORTS } from "../memory-0.12/world-0.13.mjs";
 import { build } from "./build.mjs";
-import { idFor, placeholderPage } from "./ids.mjs";
+import { dayOffset, idFor, placeholderPage } from "./ids.mjs";
+import { link, placeholderDatabases, remainderCounts } from "./link.mjs";
+import { buildSeed } from "./seed.mjs";
 import { PROJECTS as STORY_PROJECTS } from "./story.mjs";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const KIND = { Capture: "capture", File: "document", Email: "email", Chat: "chat", Note: "note" };
+const KIND = { File: "document", Email: "email", Chat: "chat", Note: "note" }; // a row the brain made, by its Kind
 
 // The notes memory-0.12 already writes for a key the story shares (ids.mjs SHARED_KEYS): the same entity, one note.
 const SHARED_PATHS = {
@@ -30,6 +35,9 @@ const SHARED_PATHS = {
   "knowledge/orgs/velmor-freight.md": "org:velmor", "knowledge/orgs/tandrel-health.md": "org:tandrel",
   "projects/harbor-booking-platform/project.md": "prj:harbor", "projects/orbit-patient-app/project.md": "prj:orbit",
   "projects/quill-newsletter-tool/project.md": "prj:quill",
+  // Its inputs and its reports, each with a row of its own: an Inbox row, a Documents row.
+  ...Object.fromEntries(MEMORY_SOURCES.map((s) => [`sources/notion/${s.date}-${slug(s.title)}.md`, s.key])),
+  ...Object.fromEntries(MEMORY_REPORTS.map((r) => [`reports/${r.date}-${r.slug}.md`, r.key])),
 };
 
 /** Sets brain.json's Notion database ids: `{ "<notion.databases key>": "<id>", …, "tasks": "<id>" }` (cli.md §5.14). */
@@ -43,11 +51,16 @@ export function setNotionDatabases(brainJson, ids) {
   return out;
 }
 
-/** Builds the brain's files, the cases and expected-brain.json in memory. `map` is a written space's map, or null. */
-export function makeBrain({ anchor, map = null }) {
+/**
+ * Builds the brain's files, the cases and expected-brain.json in memory. `map` is a written space's map, or null. The
+ * brain it gives is not linked yet: link.mjs gives it its baselines, on disk, through the product's own commands.
+ */
+export function makeBrain({ anchor, map = null, databases = placeholderDatabases() }) {
   const { records, expected: seedExpected } = build(anchor);
+  const seed = buildSeed();
   const rows = records.rows;
   const byKey = new Map(rows.map((r) => [r.key, r]));
+  const raw = new Map(seed.rows.map((r) => [r.key, r])); // the seed's own row: its body as written, `text`, `checked`
   const v = (r, name) => r.properties[name]?.value;
   const page = (key) => map?.[key]?.page ?? placeholderPage(key);
   const held = (key) => byKey.get(key)?.brain_id ?? null; // the id of the note a synced row has
@@ -58,7 +71,7 @@ export function makeBrain({ anchor, map = null }) {
   const base = Date.UTC(+anchor.slice(0, 4), +anchor.slice(5, 7) - 1, +anchor.slice(8, 10));
   const iso = (d) => new Date(base + d * 86400000).toISOString().slice(0, 10);
   const human = (day) => { const x = new Date(`${day}T00:00:00Z`); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]} ${x.getUTCFullYear()}`; };
-  const offsetOf = (key) => -(3 + (parseInt(sha(key).slice(0, 4), 16) % 57)); // a row with no date of its own
+  const offsetOf = dayOffset; // a row with no date of its own
   const mondayOf = (d) => { const x = new Date(base + d * 86400000); return Math.round((x.getTime() - ((x.getUTCDay() + 6) % 7) * 86400000 - base) / 86400000); };
   const isoWeek = (day) => {
     const x = new Date(`${day}T00:00:00Z`);
@@ -74,6 +87,8 @@ export function makeBrain({ anchor, map = null }) {
   const goLiveMinutes = idFor("src", "mtg:harbor-go-live-date-check#minutes");
   const merge = (path, fm, body) => {
     const key = SHARED_PATHS[path];
+    // Minutes carry no `kind` (schema.md §4: absent means minutes): `sync render` gives a row to a source that has one.
+    if (fm.type === "source" && fm.kind === "minutes") { const { kind, ...rest } = fm; return { frontmatter: rest, body }; }
     if (!key) return { frontmatter: fm, body };
     const r = byKey.get(key);
     const add = { notion: page(key) };
@@ -91,7 +106,8 @@ export function makeBrain({ anchor, map = null }) {
     for (const [k, x] of Object.entries(add)) if (x !== undefined && !(Array.isArray(x) && x.length === 0)) out[k] = x;
     return { frontmatter: out, body: text };
   };
-  const world = generate({ merge, pageIdFor: (key) => (key === "input:harbor-pricing-call" ? page("mtg:harbor-pricing-call") : null) });
+  // An input of memory-0.12 is keyed by its Inbox row's page; the excluded one by its meeting's.
+  const world = generate({ merge, pageIdFor: (key) => (key === "input:harbor-pricing-call" ? page("mtg:harbor-pricing-call") : byKey.has(key) ? page(key) : null) });
   const files = world.files;
   const where = new Map(); // note or entry id → its path in the brain, forward slashes (an entry: "brain.json#factories")
   for (const [path, text] of files) {
@@ -109,12 +125,22 @@ export function makeBrain({ anchor, map = null }) {
   const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x !== undefined && x !== null && x !== "" && !(Array.isArray(x) && x.length === 0)));
   const notionKeys = (key) => [`notion:${page(key)}`];
   const leftOut = [];
+  // The notes of other rows, named in a body the seed wrote: `{{page:<key>}}` and `{{note:<key>|<text>}}` (seed.mjs).
+  // In Git each is a relative link from a note one folder deep, which `sync render` turns back into what the row shows.
+  const special = {}; // a key with no row → its note's id
+  const pathOfKey = (key) => { const path = where.get(held(key) ?? special[key] ?? world.idOf(key)); if (!path) throw new Error(`no note for ${key}`); return path; };
+  const gitBody = (text) => text.replace(/\{iso:(-?\d+)\}/g, (_, d) => iso(+d))
+    .replace(/\[([^\]]+)\]\(\{\{page:([^}]+)\}\}\)/g, (_, title, key) => `[${title}](../${pathOfKey(key)})`)
+    .replace(/\{\{note:([^|}]+)\|([^}]*)\}\}/g, (_, key, title) => `[${key.startsWith("prp:") ? "Show the change" : title}](../${pathOfKey(key)})`);
+  // What each person was learned from: the Inbox rows taken in that name them (the row's People, cli.md §5.14.4).
+  const learnedFrom = new Map();
+  for (const r of rows.filter((r) => r.database === "Inbox" && r.brain_id?.startsWith("src-"))) for (const k of v(r, "People") ?? []) learnedFrom.set(k, [...(learnedFrom.get(k) ?? []), r.brain_id]);
   function dateOf(key) { const d = v(byKey.get(key), "Date"); return d ? d.start.slice(0, 10) : iso(offsetOf(key)); }
 
   // ---- Domains, Areas, Orgs, People, Goals: rows made in Notion, held as `sync plan` creates them (cli.md §5.14.2) ----
   const fromNotion = (r, type, extra = {}) => clean({
     id: r.brain_id, type, title: v(r, "Name"), created, updated: created, summary: v(r, "Summary") || v(r, "Name"),
-    lifecycle: (v(r, "Lifecycle") ?? "Reviewed").toLowerCase(), ...extra, sources: notionKeys(r.key), notion: page(r.key),
+    lifecycle: (v(r, "Lifecycle") ?? "Reviewed").toLowerCase(), ...extra, sources: [...notionKeys(r.key), ...(learnedFrom.get(r.key) ?? [])], notion: page(r.key),
   });
   const timeline = (key, field, value) => [{ field, value, from: created, learned: created, source: `notion:${page(key)}`, assessment: "accepted" }];
   for (const r of rows.filter((r) => r.brain_id)) {
@@ -146,11 +172,11 @@ export function makeBrain({ anchor, map = null }) {
   function briefOf(p) { return p.summary ? `## Brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : ""; }
   for (const r of rows.filter((r) => r.database === "Projects" && r.brain_id && !where.has(r.brain_id))) {
     const p = story[r.key];
-    const facts = {}, history = [];
+    // Its facts, each as it came from the row (Key Facts, cli.md §5.14.4), with the entry that says so.
+    const facts = { ...p.facts };
+    const history = Object.keys(facts).sort().map((field) => ({ field, value: facts[field], from: created, learned: created, source: `notion:${page(r.key)}`, assessment: "accepted" }));
     if (r.key === "prj:kitchen") {
       // contradiction-02: Bram's quote in two versions; the second only reached the brain as a Notion row's text.
-      facts.budget = "14000 EUR";
-      history.push({ field: "budget", value: "14000 EUR", from: created, learned: created, source: `notion:${page(r.key)}`, assessment: "accepted" });
       history.push({ field: "quote_total", value: "12800 EUR", from: iso(offsetOf("inb:bram-quote-original")), learned: iso(offsetOf("inb:bram-quote-original")), source: held("inb:bram-quote-original"), assessment: "contested", note: "Bram's first version." });
       history.push({ field: "quote_total", value: "13900 EUR", from: iso(offsetOf("inb:quote-from-bram-second-version")), learned: iso(offsetOf("inb:quote-from-bram-second-version")), source: `notion:${page("inb:quote-from-bram-second-version")}`, assessment: "contested", note: "Bram's second version, after the wiring inspection." });
     }
@@ -165,23 +191,34 @@ export function makeBrain({ anchor, map = null }) {
 
   // ---- Inbox rows taken in: a source each (schema §4 source); a Weekly row: its weekly review ----
   const sourceBody = new Map(); // source id → body, for a whole Document kept from it
+  // The proposal a weekly row's waiting item names (contradiction-03): pending, so the row stays New (weekly-review.md §15.4).
+  {
+    const from = byKey.get("inb:lena-start-february"), text = raw.get(from.key).text, day = iso(-9);
+    special["prp:lena-start"] = idFor("prp", "prp:lena-start");
+    note(`_proposals/${day}-lena-fischer-start-date.md`, {
+      id: special["prp:lena-start"], type: "proposal", title: "Lena Fischer: start date", created: day, updated: day, kind: "update_fact", target: held("per:lena"), field: "start_date",
+      after: "1 February", from: iso(offsetOf(from.key)), why: "Her email says she could start on 1 February.", source: from.brain_id, status: "pending", passages: [`${from.brain_id}#¶1:${passageHash(text)}`],
+    }, "");
+  }
   for (const r of rows.filter((r) => r.database === "Inbox" && r.brain_id)) {
-    const kindLabel = v(r, "Kind");
-    if (kindLabel === "Weekly") { weekly(r); continue; }
-    const kind = KIND[kindLabel] ?? (/^Email/.test(v(r, "Name")) ? "email" : "note"); // a row with no Kind: from its title
+    const s = raw.get(r.key);
+    if (where.has(r.brain_id)) continue; // an input of memory-0.12: its note is that world's, merged above
+    if (v(r, "Kind") === "Weekly") { weekly(r); continue; }
     const day = iso(offsetOf(r.key));
-    const p = story[v(r, "Project")?.[0]];
-    // A row the ingest wrote its digest into (the seed's "What it is" body): the source is the row's text before it
-    // was taken in, and the digest is what the row shows. Any other row's body is the input itself.
-    const digested = kind !== "capture" && p && r.body.startsWith(`${v(r, "Name")}.\n\n**What it is:**`);
-    const body = digested ? `${v(r, "Name")}.\n\n${p.topics[0][1]}\n` : r.body;
-    const digest = digested ? r.body : undefined;
+    const made = s.text !== undefined; // a row the brain made: Git keeps the input, the row shows the digest
+    const body = made ? s.text : r.body; // any other row's text is the user's own
+    const fm = { id: r.brain_id, type: "source", title: v(r, "Name"), created: day, updated: day };
+    if (made && s.file) Object.assign(fm, { source_key: `file:sha256:${sha(`reference-brain-file:${r.key}`)}`, kind: "document", file_name: s.file, converter: "markitdown 0.1.8" });
+    else if (made) Object.assign(fm, { source_key: `agent:claude-code/${day.replaceAll("-", "")}T100000Z-${slug(r.key)}`, kind: KIND[v(r, "Kind")] });
+    // A checked row is a source of its own, changed from the original it names (schema.md §4 `checked_from`).
+    else if (s.checked) Object.assign(fm, { source_key: `notion:${page(r.key)}`, kind: KIND[v(byKey.get(s.checked.from), "Kind")] });
+    else Object.assign(fm, { source_key: `notion:${page(r.key)}`, kind: "capture" }); // a row the user made
     sourceBody.set(r.brain_id, body);
-    note(`sources/notion/${day}-${slug(v(r, "Name"))}.md`, clean({
-      id: r.brain_id, type: "source", title: v(r, "Name"), created: day, updated: day,
-      source_key: `notion:${page(r.key)}`, kind, content_hash: `sha256:${sha(body)}`, captured: `${day}T10:00:00Z`,
+    note(`sources/${made ? (s.file ? "files" : "text") : "notion"}/${day}-${slug(v(r, "Name"))}.md`, clean({
+      ...fm, content_hash: `sha256:${sha(body)}`, captured: `${day}T10:00:00Z`,
+      checked_from: s.checked ? held(s.checked.from) : undefined, changes: s.checked?.changes,
       only_keep: v(r, "Only keep"), area: one(v(r, "Area")), projects: ids(v(r, "Project")),
-      summary: v(r, "Summary"), digest: digest && digest !== body ? digest : undefined, notion: page(r.key),
+      summary: v(r, "Summary"), digest: made ? s.digest : undefined, notion: page(r.key),
     }), body);
   }
   function weekly(r) {
@@ -196,7 +233,7 @@ export function makeBrain({ anchor, map = null }) {
       window: { from: `${iso(mondayOf(-7 * age) - 7)}T07:00:00Z`, to: `${monday}T07:00:00Z` }, coverage: "complete",
       omitted: { clusters: 0, correction_targets: 0 }, counts: { actions: 2, doubtful: 2, cleaned: 1, targets: 0, queued: 0 },
       generated_from: [held("prj:harbor"), held("prj:kitchen"), held("prj:tax-2026")].sort(), generated_at: `${monday}T07:05:00Z`, notion: page(r.key),
-    }, `\n${r.body}`);
+    }, `\n${gitBody(raw.get(r.key).body)}`);
   }
 
   // ---- Meetings taken in: the meeting note and its minutes (schema §4 meeting, source) ----
@@ -211,12 +248,14 @@ export function makeBrain({ anchor, map = null }) {
     if (!restricted) {
       note(`sources/notion/${day}-${slug(v(r, "Name"))}-minutes.md`, clean({
         id: source, type: "source", title: `${v(r, "Name")} (minutes)`, created: day, updated: day,
-        source_key: `notion:${page(r.key)}`, kind: "minutes", content_hash: `sha256:${sha(r.body)}`, captured: `${day}T18:00:00Z`,
+        source_key: `notion:${page(r.key)}`, content_hash: `sha256:${sha(r.body)}`, captured: `${day}T18:00:00Z`, // no `kind`: minutes
         area: one(v(r, "Area")), projects: ids(v(r, "Project")), summary: parsed.line,
       }), r.body);
     }
+    // `created` is the day the brain took the meeting in: the row's Ingested At (cli.md §5.14.4, Meetings).
+    const ingested = v(r, "Ingested At").start.slice(0, 10);
     const fm = clean({
-      id: r.brain_id, type: "meeting", title: v(r, "Name"), created: day, updated: v(r, "Ingested At").start.slice(0, 10),
+      id: r.brain_id, type: "meeting", title: v(r, "Name"), created: ingested, updated: ingested,
       summary: parsed.line, lifecycle: "reviewed", area: one(v(r, "Area")), projects: ids(v(r, "Project")), sources: [parsed.cites ?? source],
       date: day, attendees: "", source, notion: page(r.key), tasks: tasksOf.get(r.brain_id),
     });
@@ -254,6 +293,7 @@ export function makeBrain({ anchor, map = null }) {
     "tsk:risk-someday": "mtg:harbor-infrastructure-review", "tsk:risk-to-do": "mtg:quill-planning", "tsk:risk-waiting-on": "inb:email-from-adaeze-what-is-still-missing",
     "tsk:risk-doing": "mtg:site-refresh-kickoff-with-halden", "tsk:risk-done": "mtg:training-plan-review-with-sofia", "tsk:risk-won-t-do": null,
   };
+  const finishedTracked = []; // the tasks of questions still open that are Done: the next plan asks about each
   const sourceIdOf = (key) => (!key ? undefined : key.startsWith("mtg:") ? idFor("src", `${key}#minutes`) : key.startsWith("src:") ? world.idOf(key) : held(key));
   for (const r of rows.filter((r) => r.database === "Tasks" && r.brain_id?.startsWith("que-"))) {
     const status = v(r, "Status");
@@ -262,6 +302,7 @@ export function makeBrain({ anchor, map = null }) {
     // Won't Do: dropped, the task kept as history. A risk Done: answered. A question Done stays open and tracked: its
     // finished task is the loose end the next `sync plan` asks about (tracked_tasks, cli.md §5.14.2).
     const dropped = status === "Won't Do";
+    if (!dropped && !(risk && status === "Done") && status === "Done") finishedTracked.push(r.key);
     note(`knowledge/questions/${slug(v(r, "Name"))}.md`, clean({
       id: r.brain_id, type: "question", title: v(r, "Name"), created: day, updated: day, summary: v(r, "Name"),
       lifecycle: dropped ? "archived" : "reviewed", area: one(v(r, "Area")), projects: ids(v(r, "Project")),
@@ -285,6 +326,7 @@ export function makeBrain({ anchor, map = null }) {
   }
   const keptFrom = { "doc:kept-hosting-move": taskKept, "doc:castellan-handover-record": idFor("src", "mtg:castellan-handover-call#minutes") };
   for (const r of rows.filter((r) => r.database === "Documents" && r.brain_id)) {
+    if (where.has(r.brain_id)) continue; // a report of memory-0.12: its note is that world's, merged above
     const origin = v(r, "Origin");
     if (origin === "Report") { report(r); continue; }
     const day = iso(offsetOf(r.key));
@@ -296,15 +338,17 @@ export function makeBrain({ anchor, map = null }) {
     let body = r.body || `${summary}\n`;
     if (origin === "Kept") {
       // A whole Document is its source's text, byte for byte (schema §4 reference), when the brain has that source.
-      if (sourceBody.has(sources[0])) body = sourceBody.get(sources[0]);
-      else if (sources[0].startsWith("src-")) body = filesBodyOf(sources[0]) ?? body;
+      if (sourceBody.has(sources?.[0])) body = sourceBody.get(sources[0]);
+      else if (sources?.[0].startsWith("src-")) body = filesBodyOf(sources[0]) ?? body;
       Object.assign(fm, { origin: "whole", sources });
     } else if (origin === "Learned") Object.assign(fm, { origin: "learned", sources });
     else if (origin === "Workflow") Object.assign(fm, { origin: "workflow", workflow: { id: idFor("wf", r.key), artifact: idFor("art", r.key) } });
     else if (origin === "Promoted") {
       const dec = promoted(r, sources ?? [`notion:${page(r.key)}`], day, summary);
       Object.assign(fm, { origin: "promoted", promoted_from: dec.id, sources: dec.sources });
-      body = `${dec.summary}\n\n${dec.body}`; // seeded from the decision; the page is yours from its first publish
+      // The page is yours from its first publish, and Git holds the wording you accepted there: the row's own text.
+      // The handbook's page says more than Git: its text was changed in Notion and never accepted (superseded-01).
+      body = r.key === "doc:studio-handbook" ? `${dec.summary}\n\n${dec.body}` : r.body;
     } else leftOut.push({ key: r.key, brain_id: r.brain_id, reason: "no Origin" });
     note(`knowledge/references/${slug(title)}.md`, clean({ ...fm, notion: page(r.key) }), body);
   }
@@ -327,47 +371,20 @@ export function makeBrain({ anchor, map = null }) {
     note(`knowledge/decisions/${day}-${slug(dec.title)}.md`, fm, dec.body);
     return { id: fm.id, sources: fm.sources, summary: dec.summary, body: dec.body };
   }
+  // A report is written a few days back, after memory-0.12's last exclusion: an older one would be withheld (cli.md §5.13.1).
   function report(r) {
-    const day = iso({ "doc:report-orbit-budget": -20, "doc:report-harbor-go-live": -2, "doc:report-waiting": -1 }[r.key] ?? offsetOf(r.key));
+    const day = iso({ "doc:report-orbit-budget": -20, "doc:report-harbor-go-live": -2, "doc:report-waiting": -1 }[r.key] ?? -(2 + (-offsetOf(r.key)) % 18));
     const title = v(r, "Name");
     const projects = ids(v(r, "Project"));
-    const link = (id) => `[${titleOf(id)}](../${where.get(id)})`;
-    const sections = reportBodies()[r.key]?.(link) ?? {
-      "Where it stands": projects.length ? `- ${v(r, "Summary")} (${link(projects[0])})` : `- ${v(r, "Summary")}`,
-    };
-    const body = ["Where it stands", "Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"].map((h) => `## ${h}\n\n${sections[h] ?? "- None"}\n`).join("\n");
+    const body = gitBody(raw.get(r.key).body);
     const linked = [...new Set([...body.matchAll(/\]\(\.\.\/([^)]+)\)/g)].map((m) => [...where].find(([, p]) => p === m[1])?.[0]).filter(Boolean))].sort();
     note(`reports/${day}-${slug(title.replace(/^Report: /, ""))}.md`, clean({
       id: r.brain_id, type: "view", title, created: day, updated: day, view_kind: "report",
       question: title.startsWith("Report: ") ? title.slice(8) : `What do we know about ${title}?`,
-      projects, area: projects.length ? undefined : one(v(r, "Area")), asked_in: (v(r, "Asked in") ?? []).map(page)[0],
+      projects, area: one(v(r, "Area")), asked_in: (v(r, "Asked in") ?? []).map(page)[0],
       generated_from: linked, generated_at: `${day}T09:00:00Z`, notion: page(r.key),
     }), `\n${body}`);
   }
-  function titleOf(id) {
-    const text = files.get(join("brain", where.get(id)));
-    return /\ntitle: "?([^"\n]+)"?\n/.exec(text)[1];
-  }
-  // The reports whose text a fault needs; any other report says where its project stands.
-  function reportBodies() { return {
-    // contradiction-01 seen from a report: March from sales, April from operations.
-    "doc:report-harbor-go-live": (link) => ({
-      "Where it stands": `- Go-live is contested: sales says March 2027, operations says April 2027 (${link(held("prj:harbor"))}).`,
-      Timeline: `- ${dateOf("mtg:harbor-go-live-date-check")} · Marcus repeated March 2027 (${link(held("mtg:harbor-go-live-date-check"))})`,
-      "Open questions and risks": `- Which month holds (${link(held("prj:harbor"))})`,
-      Gaps: "- No written confirmation from Velmor's management",
-    }),
-    "doc:report-waiting": (link) => ({
-      "Where it stands": "- Seven people wait on an answer or a paper from Sam; three of them are overdue.",
-      "People involved": ["per:adaeze", "per:bram", "per:dana", "per:gwen", "per:helena", "per:petra"].map((k) => `- ${link(held(k))}`).join("\n"),
-    }),
-    // stale-01: written before the budget was corrected, and still saying 40000 EUR.
-    "doc:report-orbit-budget": (link) => ({
-      "Where it stands": `- Orbit's budget is 40000 EUR, as set at the kickoff (${link(held("prj:orbit"))}).`,
-      "Decisions in force": `- Orbit is built with Expo (${link(world.idOf("dec:orbit-expo"))})`,
-    }),
-  }; }
-
   // ---- Factories: brain.json entries (schema §12), and the modules the seed uses ----
   const brainJsonPath = join("brain", "brain.json");
   const brainJson = JSON.parse(files.get(brainJsonPath));
@@ -375,6 +392,7 @@ export function makeBrain({ anchor, map = null }) {
   brainJson.modules = { domains: true, orgs: true, documents: true, reports: true, tasks: true, planning: true, factories: true };
   brainJson.notion.template_version = records.template_version;
   brainJson.notion.databases.factories = "";
+  Object.assign(brainJson, setNotionDatabases(brainJson, databases));
   brainJson.notion.tasks.properties.factory = "Factory";
   brainJson.factories = rows.filter((r) => r.database === "Factories" && r.brain_id).map((r) => {
     const name = v(r, "Name");
@@ -403,18 +421,72 @@ export function makeBrain({ anchor, map = null }) {
     "incomplete-01": [held("area:reading")],
   };
   const expected = {
-    anchor, notes: {}, factories: brainJson.factories.length,
+    anchor, notes: {}, factories: brainJson.factories.length, plan: plantedPlan(),
     rows: rows.filter((r) => r.brain_id).map((r) => ({ key: r.key, database: r.database, brain_id: r.brain_id, ...(where.has(r.brain_id) ? { path: where.get(r.brain_id) } : { path: null }) })),
     left_out: leftOut,
     faults: seedExpected.faults.map((f) => ({ id: f.id, kind: f.kind, says: f.says, rows: f.rows, notes: (FAULT_NOTES[f.id] ?? []).map(at) })),
     restricted_text: { text: "18 percent", only_in: FAULT_NOTES["restricted-01"].slice(1).map((id) => where.get(id)) },
   };
+  /**
+   * The plan the next catch-up makes, as counts (link.mjs `planCounts`): what was planted in Notion since the last sync,
+   * read from the seed's rows by the rules of cli.md §5.14.2 and §5.14.7, and not from the product. A test holds the
+   * product's own `sync plan` to it.
+   */
+  function plantedPlan() {
+    const of = (db) => rows.filter((r) => r.database === db);
+    const filled = (r, name) => (v(r, name) ?? []).length > 0;
+    const news = (db) => of(db).filter((r) => !r.brain_id);
+    // A row made in Notion becomes a note, unless a required field is empty (a goal's Area and Why, a project's Area).
+    const incomplete = [...news("Goals").filter((r) => !filled(r, "Area") || !v(r, "Why")), ...news("Projects").filter((r) => !filled(r, "Area"))];
+    const create = ["Orgs", "Domains", "Areas", "Goals", "People", "Projects"].flatMap(news).filter((r) => !incomplete.includes(r));
+    // A key result goes into its goal's note; one with no goal the brain holds is left.
+    const ofHeldGoal = (r) => (v(r, "Goal") ?? []).some(held);
+    // A task with no Area takes the one Area of its Projects, else of its Factory (capture-and-review §6.5).
+    const open = of("Tasks").filter((r) => !filled(r, "Area") && (filled(r, "Project") || filled(r, "Factory")) && !["Done", "Won't Do"].includes(v(r, "Status")));
+    const areasOf = (r) => (filled(r, "Project") ? v(r, "Project") : v(r, "Factory")).map((k) => (held(k) ? one(v(byKey.get(k), "Area")) ?? null : null));
+    const oneArea = (r) => !areasOf(r).includes(null) && new Set(areasOf(r)).size === 1;
+    // The Documents whose text Notion may hold (§5.14.7): promoted and workflow Documents, and reports.
+    const wording = of("Documents").filter((r) => r.brain_id && ["Promoted", "Workflow", "Report"].includes(v(r, "Origin")));
+    // No body baseline, and a page that says something else than Git: the handbook, changed in Notion and never
+    // accepted, and memory-0.12's two withheld reports, whose notice sets no baseline (§5.14.4, "Restricted notes").
+    const noBaseline = ["doc:studio-handbook", ...MEMORY_REPORTS.map((m) => m.key)];
+    const counts = {
+      create: create.length, updates: of("Key Results").filter(ofHeldGoal).length, tracked_tasks: finishedTracked.length,
+      document_requests: of("Inbox").filter((r) => r.brain_id && v(r, "Document asked")).length,
+      task_documents: of("Tasks").filter((r) => v(r, "Document asked")).length,
+      task_areas: open.filter(oneArea).length, task_areas_unset: open.filter((r) => !oneArea(r)).length,
+      refresh_requests: wording.filter((r) => v(r, "Refresh asked")).length, report_fixes: wording.filter((r) => v(r, "What to fix")).length,
+      // A reset writes every page on the anchor's day, after the Accepted at the seed gives: the acceptance reads as stale.
+      wording_waiting: wording.filter((r) => v(r, "Accepted")).length, wording_held: noBaseline.length,
+      conflicts: incomplete.length, ignored: of("Key Results").filter((r) => !ofHeldGoal(r)).length + news("Documents").length,
+    };
+    const some = (o) => Object.fromEntries(Object.entries(o).filter(([, n]) => n > 0));
+    return {
+      ...some(counts), conflicts_by_code: some({ MISSING_REQUIRED: incomplete.length }),
+      ignored_by_reason: some({ NOT_CREATED_IN_NOTION: news("Documents").length, UNKNOWN_GOAL: of("Key Results").filter((r) => !ofHeldGoal(r)).length }),
+      wording_by_reason: some({ EDITED_AFTER_ACCEPTANCE: counts.wording_waiting, NO_BASELINE: noBaseline.length }),
+    };
+  }
   for (const [path, text] of files) if (path.split(/[\\/]/)[0] === "brain" && path.endsWith(".md")) {
     const type = /\ntype: (\w+)\n/.exec(text)?.[1];
     if (type) expected.notes[type] = (expected.notes[type] ?? 0) + 1;
   }
   expected.notes = Object.fromEntries(Object.entries(expected.notes).sort());
   return { files, cases: world.cases, expected, brainJson };
+}
+
+/**
+ * Writes the finished brain to `out`: the files, the cases, then the linking (link.mjs), then expected-brain.json with
+ * what the linking left. Returns `{ files, expected, linked }`; `linked.remainder` is empty when both sides agree.
+ */
+export function writeBrain({ out, anchor, map = null, databases }) {
+  const { files, cases, expected } = makeBrain({ anchor, map, ...(databases ? { databases } : {}) });
+  writeFiles(out, files);
+  writeFileSync(join(out, "cases.json"), casesText(cases));
+  const linked = link({ out, anchor, map });
+  expected.link = { synced_at: linked.now, recorded: linked.recorded, baselines: linked.baselines, remainder: linked.remainder };
+  writeFileSync(join(out, "expected-brain.json"), JSON.stringify(expected, null, 1) + "\n");
+  return { files, expected, linked };
 }
 
 if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
@@ -426,12 +498,10 @@ if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(f
     process.exit(2);
   }
   const map = mapFile ? JSON.parse(readFileSync(mapFile, "utf8")) : null;
-  const { files, cases, expected, brainJson } = makeBrain({ anchor, map });
-  if (dbFile) files.set(join("brain", "brain.json"), JSON.stringify(setNotionDatabases(brainJson, JSON.parse(readFileSync(dbFile, "utf8"))), null, 2) + "\n");
-  writeFiles(out, files);
-  writeFileSync(join(out, "cases.json"), casesText(cases));
-  writeFileSync(join(out, "expected-brain.json"), JSON.stringify(expected, null, 1) + "\n");
+  const { files, expected, linked } = writeBrain({ out, anchor, map, databases: dbFile ? JSON.parse(readFileSync(dbFile, "utf8")) : undefined });
   // A row of the map whose Brain ID differs from the one this seed gives: the space must be rewritten for it.
   const stale = map ? expected.rows.filter((r) => map[r.key] && map[r.key].brain_id !== r.brain_id).length : 0;
-  console.log(JSON.stringify({ files: files.size, notes: expected.notes, factories: expected.factories, rows_held: expected.rows.length, left_out: expected.left_out.length, ...(map ? { map_rows_with_another_brain_id: stale } : {}) }));
+  console.log(JSON.stringify({ files: files.size, notes: expected.notes, factories: expected.factories, rows_held: expected.rows.length, left_out: expected.left_out.length, linked: { synced_at: linked.now, recorded: linked.recorded, baselines: linked.baselines, remainder: remainderCounts(linked.remainder) }, ...(map ? { map_rows_with_another_brain_id: stale } : {}) }));
+  // A remainder means the two sides don't describe one world: the brain is written, and the command fails.
+  if (linked.remainder.length > 0) process.exit(1);
 }

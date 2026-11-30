@@ -2,7 +2,7 @@
 
 One large made-up brain that every end-to-end test runs on (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §3 and §5). It is built to be wrong in known places, so a test can ask for exactly the faults that were planted. Every name, company and figure is made up.
 
-The first part holds the contract, the story and the Notion side. The second part generates the Git brain from the same story. The input packs come later.
+The first part holds the contract, the story and the Notion side. The second part generates the Git brain from the same story. The third part links the two, so the brain reads as synced the day before the reset. The input packs come later.
 
 | File | What it is |
 |---|---|
@@ -11,7 +11,8 @@ The first part holds the contract, the story and the Notion side. The second par
 | `schema.mjs` | The databases of a space at migration 0031, with the properties and options a seed row may carry |
 | `build.mjs` | Checks the seed against the schema and writes `notion-records.json` and `expected.json` |
 | `ids.mjs` | The one id function. A row's Brain ID and its note's id both come from it |
-| `make-brain.mjs` | Writes the Git brain from the same seed, with `expected-brain.json` |
+| `make-brain.mjs` | Writes the Git brain from the same seed, links it, and writes `expected-brain.json` |
+| `link.mjs` | Links the Git brain to the seed's rows with the product's own sync commands, and reports what does not agree |
 | `reset.mjs` | Writes the rows to the test space, and returns the space to them |
 
 ## Run it
@@ -20,10 +21,10 @@ The first part holds the contract, the story and the Notion side. The second par
 node eval/reference-brain/build.mjs --anchor 2026-12-01 --out /tmp/reference-brain
 node --test tests/reference-brain.test.mjs
 node eval/reference-brain/make-brain.mjs /tmp/reference-brain-git --anchor 2026-12-01
-node --experimental-strip-types --test tests/reference-brain-git.test.mjs
+node --experimental-strip-types --test tests/reference-brain-git.test.mjs tests/reference-brain-link.test.mjs
 ```
 
-`make-brain.mjs` writes `brain/`, `repos/`, `cases.json` and `expected-brain.json`. Give `--map <map.json>` to use the page ids of a written space; the map is `{ "<seed key>": { "page": "<page id>" } }`. With no map, each note gets a placeholder page id made from its key. Give `--databases <ids.json>` to fill `notion.databases` in `brain.json`; with no file they stay empty.
+`make-brain.mjs` writes `brain/`, `repos/`, `cases.json` and `expected-brain.json`. Give `--map <map.json>` to use the page ids of a written space; the map is `{ "<seed key>": { "page": "<page id>" } }`. With no map, each note gets a placeholder page id made from its key. Give `--databases <ids.json>` to fill `notion.databases` in `brain.json`; with no file each database gets a placeholder id made from its name. The last step is the linking, below: the command exits 1 when a row and its note do not agree. `link.mjs <out-dir> --anchor <day>` runs that step alone on a brain already written.
 
 `build.mjs` and `make-brain.mjs` read and write no Notion and no brain.
 
@@ -51,7 +52,7 @@ The script does not write views, buttons, templates or the Notion agent. The spa
 
 The author's answers of 2026-11-30 (0118 §11's lines for this task):
 
-1. **Size: about 400 rows in Notion.** At least 3 Domains, 8 Areas, 8 goals with 20 key results, 14 projects, 6 Factories, 45 people, 15 organisations, 40 meetings, 60 Inbox rows, 150 tasks and 30 documents. `tests/reference-brain.test.mjs` holds these as minimums.
+1. **Size: about 400 rows in Notion.** At least 3 Domains, 8 Areas, 8 goals with 20 key results, 14 projects, 6 Factories, 45 people, 15 organisations, 40 meetings, 60 Inbox rows, 150 tasks and 30 documents. Today it holds 420 rows, 67 of them Inbox rows and 32 documents: memory-0.12's seven sources and two withheld reports have a row each. `tests/reference-brain.test.mjs` holds these as minimums.
 2. **The story: one person with work and a personal life.** Sam Ortiz runs Northlight Studio and has a home, a knee and a tax return. The client projects Harbor, Orbit and Quill are those of [`eval/memory-0.12`](../memory-0.12/README.md), with the same names and facts, so its 108 cases stay valid on the Git brain of the second part. Three Domains (Studio, Personal, Community), one archived Domain and one Area with no Domain.
 3. **Dates are offsets from the day of the reset.** `--anchor` is that day. "Due yesterday" is always yesterday, so Today, Upcoming, overdue and the countdowns look the same on every run. The same anchor gives the same bytes: no clock, no randomness.
 4. **Notion first.** The space is filled from this part so the author can review it with real volume; the Git brain and the input packs follow from the same story.
@@ -89,11 +90,11 @@ The Git brain grows from [`eval/memory-0.12`](../memory-0.12/README.md). Its not
 - **One id function.** A key the story shares with memory-0.12 (Harbor, Orbit, Quill, Velmor, Tandrel and the two Areas) keeps memory-0.12's id. Any other key hashes to a new id.
 - **Every row with a Brain ID has a note**, of the right type, under that id. A Factory is an entry in `brain.json`. A meeting's task carries the meeting's id. A question task carries its question's id. A Weekly row and a report carry their view's id.
 - **Left out:** a taken Factory task carries a `wi-` id. That is a workflow record, not a note, so the brain holds none.
-- **Links to Notion:** each note's `notion` is its row's page. A source from Notion has the key `notion:<page>`. The brain holds no `notion_fields`, `notion_published` or `last_synced`. The first `brain sync plan` fills them.
+- **Links to Notion:** each note's `notion` is its row's page. A row the user made is a source with the key `notion:<page>`. A row the brain made is a source with its own key (`file:sha256:…` for a document, `agent:…` for pasted text) and the row's page in `notion`. Minutes are a source with no `kind`, so no Inbox row is made for them. The baselines (`notion_fields`, `notion_published`, `last_synced`) come from the linking.
 - **Modules:** every module is on, since the seed uses them all.
 - **Faults:** each planted fault is real in the notes. `expected-brain.json` lists, for each fault, the notes that carry it. The 18 percent of the restricted meeting appears only where memory-0.12 put it.
 
-`brain lint` finds no error. Its warnings are expected:
+`brain lint` finds no error, before and after the linking. Its warnings are expected:
 
 | Warning | Count | Why |
 |---|---|---|
@@ -103,9 +104,51 @@ The Git brain grows from [`eval/memory-0.12`](../memory-0.12/README.md). Its not
 | `near-duplicate` | 1 | The planted duplicate "J. Aldecott" |
 | `freshness` | 1 | The tax-return list says "as soon as" |
 
+### The linking
+
+After `make-brain.mjs`, both sides describe one state: **the brain synced on the day before the reset at 07:15 UTC, and since then only the planted things happened.** `link.mjs` builds no baseline by hand. It runs the product on the generated brain, with `--now` at that time:
+
+1. `brain sync snapshot` and `brain sync plan` on the seed's rows as they were at that sync, then `brain sync apply` of the plan's `updates`. Each note gets its `notion_fields` (what Notion owns: Status, Priority, the dates, Email) and the body baselines of a Promoted or Workflow Document.
+2. `brain sync render --changed`. Each rendered property and each page body is compared with the seed's row. What agrees goes to `brain sync record`, which writes `notion_published` and `last_synced`.
+3. `brain sync render --changed` again. It must select nothing.
+
+What does not agree is the **remainder**: a property, a body, a note with no row, an item still selected. It is empty today, `expected-brain.json` holds it under `link`, and `tests/reference-brain-link.test.mjs` fails when it is not. A difference is fixed in the seed, the story or the generator, never in the linker.
+
+**How a value is compared.** Both sides in the form of spec/cli.md §5.14.1. A relation as a sorted list of pages. An empty value equals a missing one. A property the brain fills only when empty agrees when the row has any value. A property the brain only adds to agrees when the row holds everything the brain sends. A body agrees when it is the row's body, trailing space aside.
+
+**What happened since the sync** is planted, and the linker leaves it alone. `expected-brain.json` holds under `plan` what the next `brain sync plan` returns, and the test asserts each count:
+
+| In the plan | Count | The planted rows |
+|---|---|---|
+| `create` | 16 | People who are only in Notion |
+| `updates` | 21 | The key results of the goals the brain holds (see below) |
+| `task_areas` | 10 | Tasks with a Project or a Factory and no Area |
+| `tracked_tasks` | 1 | An open question whose task is Done |
+| `task_documents` | 1 | The task with Document asked |
+| `refresh_requests`, `report_fixes` | 1 each | The report with a refresh asked and What to fix |
+| `wording_waiting` | 1 | The accepted report (`EDITED_AFTER_ACCEPTANCE`) |
+| `wording_held` | 3 | The studio handbook and memory-0.12's two withheld reports (`NO_BASELINE`) |
+| `conflicts` | 2 | The goal and the project with no Area (`MISSING_REQUIRED`) |
+| `ignored` | 2 | The document made in Notion (`NOT_CREATED_IN_NOTION`); the key result with no goal (`UNKNOWN_GOAL`) |
+
+There is no `corrections` entry, no `BOTH_CHANGED`, no `UNKNOWN_BRAIN_ID` and no `NOTION_ID_MISMATCH`. The Inbox rows that are New or Ready are not in the plan: `brain ingest` reads them. A row the user changed since the sync carries `at_sync` in its record: the values it had at the sync. The Weekly row is one: its baseline says New, the row says Ready.
+
+### What the linking can't compare
+
+Each rule keeps one thing out of the comparison. Nothing else is skipped.
+
+- **A page's sections.** A project's Brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
+- **`@notion_body`.** The hash of a body as Notion returns it. Offline it is the hash of the record's body. A writer that reads the page back gives the real one in the map: `{ "<seed key>": { "page": "…", "notion_body": "sha256:…" } }`.
+- **Key results.** `sync plan` returns one update per key result, and `sync apply` refuses each. The linker skips them, so a goal's `notion_fields` hold no `key_results` and the first real plan returns the 21 updates.
+- **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.
+- **Tasks and Key Results rows** take no baseline: the brain publishes to neither database.
+- **`wi-` task ids.** The brain holds no workflow record, so the product reads such a task as taken elsewhere.
+- **Last edited time.** The plan above is the one for pages edited at the reset. That is why the accepted report waits and three documents are held.
+- **The anchor.** memory-0.12's dates are fixed, so use an anchor on or after 2026-12-01.
+
 ### What a record is
 
-`notion-records.json` holds one record per row: its seed `key`, its `database`, its `brain_id` (set when the brain already holds the row, from the key; `null` on a row that exists only in Notion so far), its `properties` (each with its type; a relation as the keys it points to; a date as `start` and `end`, a time being wall-clock time in the space's own zone) and its page `body` as Markdown (a toggle is a `<details>` block). The databases are listed in the order a writer creates them, so a relation never points forward; Inbox · Changed from points within its own database.
+`notion-records.json` holds one record per row: its seed `key`, its `database`, its `brain_id` (set when the brain already holds the row, from the key; `null` on a row that exists only in Notion so far), its `properties` (each with its type; a relation as the keys it points to; a date as `start` and `end`, a time being wall-clock time in the space's own zone) and its page `body` as Markdown (a toggle is a `<details>` block). A body may hold `{{page:<seed key>}}`: the writer puts `https://www.notion.so/<that row's page id, no dashes>` there. A record may hold `at_sync`, the values the row had at the last sync; the writer ignores it. The databases are listed in the order a writer creates them, so a relation never points forward; Inbox · Changed from points within its own database.
 
 ## What it can't set
 

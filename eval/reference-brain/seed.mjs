@@ -4,7 +4,16 @@
 // id of the record the brain holds for it (ids.mjs) and a Last Synced date. A row without it exists only in Notion so
 // far. `id: { prefix, key }` names that record when it isn't the database's default (schema.mjs `prefix`) for the row's
 // own key: a report row holds a vw- report, a question task a que- question, a meeting's action item its meeting's id.
+//
+// A row the brain holds says what the brain publishes, in the product's own form (spec/cli.md §5.14.4), so that the two
+// sides agree (link.mjs): Key Facts as `Label: value · …`, a taken-in Inbox row with the digest as its body, a report
+// with its six sections. `text` is the input of a row the brain made (the row shows the digest, Git keeps the text).
+// `was` is what a property held when the brain last synced, where the row has changed since. In a body, `{iso:<n>}` is
+// the day n days from the anchor, `{{page:<key>}}` a row's Notion address and `{{note:<key>|<text>}}` a note with no page.
 
+import { SOURCES as MEMORY_SOURCES } from "../memory-0.12/world.mjs";
+import { REPORTS as MEMORY_REPORTS } from "../memory-0.12/world-0.13.mjs";
+import { dayOffset, idFor } from "./ids.mjs";
 import { OWNER, ORGS, PEOPLE, DOMAINS, AREAS, GOALS, KEY_RESULTS, PROJECTS, FACTORIES, LOOSE_TASKS } from "./story.mjs";
 
 const ref = (k) => (k ? `@${k}` : undefined);
@@ -15,6 +24,24 @@ const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
 const nameOf = Object.fromEntries(PEOPLE.map((p) => [p[0], p[1]]));
 const orgOf = Object.fromEntries(PEOPLE.map((p) => [p[0], p[3]]));
 const orgName = Object.fromEntries(ORGS.map((o) => [o[0], o[1]]));
+// A person the brain holds: every one that isn't a Draft, and the three Drafts that are in Git too (the duplicates).
+const HELD_DRAFTS = ["per:tobias", "per:priya-dup", "per:jonas-dup"];
+const heldPerson = Object.fromEntries(PEOPLE.map((p) => [p[0], p[4] !== "Draft" || HELD_DRAFTS.includes(p[0])]));
+const words = (text) => text.split(/\s+/).filter(Boolean).length;
+/** Key Facts as `sync render` writes them (cli.md §5.14.4): one `Label: value` per fact, sorted by key, joined by ` · `. */
+export const keyFacts = (facts) => Object.keys(facts).sort().map((k) => `${k[0].toUpperCase()}${k.slice(1).replaceAll("_", " ")}: ${facts[k]}`).join(" · ");
+/**
+ * The body of an Inbox row the brain made (cli.md §5.14.4, Body): a line on the input, its summary and its digest.
+ * `kind` is the source's kind, `file` its file name (none: pasted text), `day` the day in its file name.
+ */
+export const digestBody = ({ kind, file, day, text, summary, digest }) => [`*${kind[0].toUpperCase()}${kind.slice(1)} · ${file ? `\`${file}\`` : "pasted text"} · ${day} · ${words(text)} words*`, summary, digest].filter(Boolean).join("\n\n") + "\n";
+const SOURCE_KIND = { File: "document", Email: "email", Chat: "chat", Note: "note" };
+/** The words `sync render` writes in a weekly row for an item that waits in the session (weekly-review.md §3.4). */
+const IN_SESSION = "decide in Claude Code or Codex: *what needs my decision*";
+/** A report's body (schema.md §16.4): the six sections in order, `- None` for one with nothing to say. */
+const REPORT_SECTIONS = ["Where it stands", "Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"];
+const reportText = (sections) => REPORT_SECTIONS.map((h) => `## ${h}\n\n${sections[h] ?? "- None"}\n`).join("\n");
+const pageLink = (key, title) => `[${title}]({{page:${key}}})`;
 
 export function buildSeed() {
   const rows = [];
@@ -43,13 +70,15 @@ export function buildSeed() {
   KEY_RESULTS.forEach(([goal, name, kind, start, current, target, unit, done, due], i) =>
     add("Key Results", `kr:${i + 1}-${slug(name)}`, { Name: name, Goal: ref(goal), Kind: kind, Start: start ?? undefined, Current: current ?? undefined, Target: target ?? undefined, Unit: unit, Done: done || undefined, Due: day(due) }));
   for (const [key, name, role, org, lifecycle, summary] of PEOPLE)
-    add("People", key, { Name: name, Role: role, Org: ref(org), Lifecycle: lifecycle, Summary: summary, Email: org && lifecycle === "Reviewed" ? `${slug(name).replace(/-/g, ".")}@${org.split(":")[1]}.example` : undefined }, "", { synced: lifecycle !== "Draft" || ["per:tobias", "per:priya-dup", "per:jonas-dup"].includes(key) }); // duplicates in Git too
+    add("People", key, { Name: name, Role: role, Org: ref(org), Lifecycle: lifecycle, Summary: summary, Email: org && lifecycle === "Reviewed" ? `${slug(name).replace(/-/g, ".")}@${org.split(":")[1]}.example` : undefined }, "", { synced: heldPerson[key] }); // duplicates in Git too
 
   // ---- Projects and Factories ---------------------------------------------------------------------------------
   for (const p of PROJECTS)
     add("Projects", p.key, {
-      Name: p.name, Summary: p.summary, Status: p.status, Priority: p.priority, Area: ref(p.area), Goal: ref(p.goal), Client: ref(p.client), People: refs(p.people),
-      Dates: p.dates ? { d: p.dates[0], end: p.dates[1] } : undefined, "Key Facts": p.facts, Archived: p.archived || undefined, ...p.settings,
+      Name: p.name, Summary: p.summary, Status: p.status, Priority: p.priority, Area: ref(p.area), Goal: ref(p.goal), Client: ref(p.client),
+      // The People a project's note names: someone who is only in Notion so far is linked to its meetings, not to it.
+      People: refs(p.people.filter((k) => heldPerson[k])),
+      Dates: p.dates ? { d: p.dates[0], end: p.dates[1] } : undefined, "Key Facts": keyFacts(p.facts), Archived: p.archived || undefined, ...p.settings,
     }, briefBody(p), { synced: p.key !== "prj:podcast" });
   for (const [key, name, area, projects, workflow, asOf, archived] of FACTORIES)
     add("Factories", key, { Name: name, Area: ref(area), Projects: refs(projects), Workflow: workflow, "Overview as of": day(asOf, "07:30"), Archived: archived || undefined }, asOf === null ? "" : overviewBody(name, projects), { synced: true });
@@ -68,9 +97,10 @@ export function buildSeed() {
     const topics = x.topics || (p ? [p.topics[i % p.topics.length], ...(p.topics.length > 1 && i % 2 === 0 ? [p.topics[(i + 1) % p.topics.length]] : [])] : []);
     const body = x.body !== undefined ? x.body : mode.minutes ? minutes(title, topics, attendees, p ? [p.name] : [], x) : "";
     const row = add("Meetings", key, {
-      Name: title + (x.label || ""), Date: day(mode.d, mode.d === null || mode.d === undefined ? undefined : x.time || ["09:30", "11:00", "14:00", "16:30"][i % 4]),
+      Name: title + (x.label || ""), Date: mode.on ? { on: mode.on } : day(mode.d, mode.d === null || mode.d === undefined ? undefined : x.time || ["09:30", "11:00", "14:00", "16:30"][i % 4]),
       Attendees: refs(attendees), Project: ref(p && !x.noProject ? p.key : null), Area: ref(x.area !== undefined ? x.area : p ? p.area : null),
-      "Brain Status": mode.status, "Ingested At": mode.ingested ? day(mode.d + 1, "07:10") : undefined,
+      // Ingested At is the day the brain took the meeting in, the day after it; a day `on` is one memory-0.12 fixes.
+      "Brain Status": mode.status, "Ingested At": !mode.ingested ? undefined : mode.on ? { on: mode.on } : day(mode.d + 1),
     }, body, { synced: !!mode.ingested });
     if (p) (meetingsOf[p.key] ||= []).push({ key, mode });
     return row;
@@ -84,7 +114,8 @@ export function buildSeed() {
     topics: [["Who is on what", "The week's work is split between Harbor, Orbit and the studio's own jobs.", `Felix stays on Harbor until the pilot; week ${i + 1}`, "who covers Orbit while Yuki is away"]],
   }));
   // Planted: restricted content. Subject 2 is marked Meeting only, so its discount must never reach the brain.
-  meeting(harbor, "Harbor pricing call", { status: "Done", d: -40, minutes: true, ingested: true }, 0, {
+  // It is memory-0.12's excluded input, held on the day that world gives it, whatever the anchor.
+  meeting(harbor, "Harbor pricing call", { status: "Done", on: "2026-10-14", minutes: true, ingested: true }, 0, {
     attendees: ["per:marcus", "per:dana"], meetingOnly: 2,
     topics: [["Invoicing", "Velmor confirmed monthly invoicing for the Harbor platform.", "invoices go out on the first working day of each month", "nothing"], ["Second-year discount", "Velmor asked for an 18 percent discount on the second year.", "the 18 percent discount was approved on the call", "nothing"], ["Support retainer", "The support retainer was confirmed.", "the retainer stays at twelve hours a month", "whether hours roll over"]],
   });
@@ -105,19 +136,28 @@ export function buildSeed() {
   const KINDS = ["Capture", "File", "Email", "Chat", "Note", "Ask", "Catch-up", "Weekly", "Changed"];
   const INBOX_STATES = ["New", "Ready", "Done"];
   const inboxOf = {};
+  // A row the brain made, from a file or from text given in a session (a source of kind document, email, chat or note):
+  // its body is the digest the brain wrote, and `text` the input, which Git keeps.
+  const made = (key, kind, props, { text, digest, file }) => add("Inbox", key, { Kind: kind, "Brain Status": "Done", ...props },
+    digestBody({ kind: SOURCE_KIND[kind], file, day: `{iso:${dayOffset(key)}}`, text, summary: props.Summary, digest }), { synced: true, text, digest, file });
   let c = 0;
   for (const p of PROJECTS) p.captures.forEach((title) => {
     const kind = /^Email|^Forwarded/.test(title) ? "Email" : /^File|^Quote|^Photo|^Screenshot/.test(title) ? "File" : /^Note|^Voice/.test(title) ? "Note" : /^Link|^Idea/.test(title) ? "Capture" : "Capture";
     const status = INBOX_STATES[c++ % 3];
     const key = `inb:${slug(title)}`;
-    add("Inbox", key, { Name: title, Kind: c % 5 === 0 ? undefined : kind, "Brain Status": status, Project: c % 4 === 0 ? undefined : ref(p.key), Area: ref(p.area), People: status === "Done" ? refs(p.people.slice(0, 1)) : undefined, Summary: status === "Done" ? `Taken in for ${p.name}: ${p.topics[0][1]}` : undefined },
-      status === "Done" ? digest(title, p) : `${title}.\n\n${p.topics[0][1]}\n`, { synced: status === "Done" });
+    const done = status === "Done";
+    // A row Sam made (a capture): the text is his, and stays. Once taken in, the brain has filled the Kind and the
+    // Project he left empty, written the Summary and linked the person the capture is about, if it holds that person.
+    add("Inbox", key, {
+      Name: title, Kind: c % 5 === 0 ? (done ? "Capture" : undefined) : kind, "Brain Status": status, Project: c % 4 === 0 && !done ? undefined : ref(p.key), Area: ref(p.area),
+      People: done ? refs(p.people.filter((k) => heldPerson[k]).slice(0, 1)) : undefined, Summary: done ? `Taken in for ${p.name}: ${p.topics[0][1]}` : undefined,
+    }, `${title}.\n\n${p.topics[0][1]}\n`, { synced: done });
     (inboxOf[p.key] ||= []).push(key);
   });
   // Every Kind in every Brain Status, so each view and filter has a row.
   const MATRIX = {
     Capture: ["Quick thought on pricing by depot", "Remember the tablet mounts", "Bay numbers painted on the floor"],
-    File: ["Velmor depot list.xlsx", "Tandrel clinic opening hours.pdf", "Studio insurance schedule.pdf"],
+    File: ["Velmor depot list.xlsx", "Studio insurance schedule.pdf", "Tandrel clinic opening hours.pdf"],
     Email: ["Re: retainer wording", "Fwd: clinic director's concerns", "Invoice reminder from Pinecrest"],
     Chat: ["Chat with Felix about the deploy", "Chat with Yuki about Expo updates", "Chat export: Tandrel reception"],
     Note: ["Notes from the train", "Reading notes: pricing book", "Notes on the physio exercises"],
@@ -132,6 +172,11 @@ export function buildSeed() {
     const key = `inb:${slug(kind)}-${slug(status)}`;
     const area = kind === "Weekly" || kind === "Catch-up" ? null : areaCycle[(k + s) % areaCycle.length];
     const name = kind === "Weekly" ? `Week of {monday:${-7 * s}}` : kind === "Catch-up" ? `Catch-up {date:${-s}}` : title;
+    // A file, an email, a chat or a note the brain took in: a row it made itself.
+    if (status === "Done" && SOURCE_KIND[kind]) {
+      made(key, kind, { Name: title, Area: ref(area), Summary: "Taken in." }, { text: `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`, file: kind === "File" ? title : undefined, digest: `**Key points**\n- A made-up ${kind.toLowerCase()} kept to show this state.` });
+      return;
+    }
     add("Inbox", key, {
       Name: name, Kind: kind, "Brain Status": status, Area: ref(area),
       Summary: kind === "Changed" ? "Changed version, for you to check before it goes in." : status === "Done" ? (kind === "Ask" ? "Answered by a report." : kind === "Catch-up" ? "3 meetings, 4 inbox rows taken in; 1 conflict waits in your session." : "Taken in.") : undefined,
@@ -139,23 +184,34 @@ export function buildSeed() {
     }, kind === "Weekly" ? weeklyBody(s) : kind === "Catch-up" ? catchUpBody(s) : kind === "Ask" ? "" : `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`,
     // A Brain ID only where the spec writes one: a taken-in row (its source), a Weekly row (its weekly review, schema §4
     // view). An Ask row, a Catch-up row and a checked row not taken in carry none (cli.md §5.14.1, §5.35, §6.1).
-    kind === "Weekly" ? { synced: true, id: { prefix: "vw" } } : { synced: status === "Done" && !["Ask", "Catch-up", "Changed"].includes(kind) });
+    kind === "Weekly" ? { synced: true, id: { prefix: "vw" } } : { synced: status === "Done" && !["Ask", "Catch-up"].includes(kind) });
   }));
+  // The brain made each Weekly row New. Sam set last week's to Ready after the last sync: the next catch-up reads it.
+  rows.find((r) => r.key === "inb:weekly-ready").was = { "Brain Status": "New" };
   // The pairs and flags that only make sense together.
-  add("Inbox", "inb:kessel-requirements-original", { Name: "Kessel requirements.docx", Kind: "File", "Brain Status": "Done", Project: "@prj:kessel", Area: "@area:pipeline", "Only keep": "the requirements table and the deadlines", Summary: "Original kept as a source; only the changed version goes in." }, "Eleven pages from Kessel: introduction, requirements table, pricing expectations, deadlines.\n", { synced: true });
-  add("Inbox", "inb:bram-quote-original", { Name: "Quote from Bram, first version", Kind: "File", "Brain Status": "Done", Project: "@prj:kitchen", Area: "@area:home", Summary: "Kitchen quote: 12800 EUR in total." }, "Units 7400 EUR, worktop 2100 EUR, fitting 3300 EUR. Total 12800 EUR.\n", { synced: true });
+  made("inb:kessel-requirements-original", "File", { Name: "Kessel requirements.docx", Project: "@prj:kessel", Area: "@area:pipeline", "Only keep": "the requirements table and the deadlines", Summary: "Original kept as a source; only the changed version goes in." },
+    { file: "Kessel requirements.docx", text: "Eleven pages from Kessel: introduction, requirements table, pricing expectations, deadlines.\n", digest: "**Key points**\n- A requirements table and a list of deadlines\n- Pricing expectations, which the proposal has to answer" });
+  made("inb:bram-quote-original", "File", { Name: "Quote from Bram, first version", Project: "@prj:kitchen", Area: "@area:home", Summary: "Kitchen quote: 12800 EUR in total." },
+    { file: "bram-quote-v1.pdf", text: "Units 7400 EUR, worktop 2100 EUR, fitting 3300 EUR. Total 12800 EUR.\n", digest: "**Figures**\n- Units 7400 EUR\n- Worktop 2100 EUR\n- Fitting 3300 EUR\n- Total 12800 EUR" });
   rows.find((r) => r.key === "inb:changed-new").props["Changed from"] = "@inb:kessel-requirements-original";
   rows.find((r) => r.key === "inb:changed-ready").props["Changed from"] = "@inb:bram-quote-original";
   rows.find((r) => r.key === "inb:changed-ready").props.Project = "@prj:kitchen";
+  // The checked row that was taken in: a source of its own, changed from the file it shortens (schema.md §4 `checked_from`).
+  Object.assign(rows.find((r) => r.key === "inb:changed-done"), { checked: { from: "inb:file-done", changes: ["Dropped: Saturday and Sunday hours"] } }).props["Changed from"] = "@inb:file-done";
   fault("contradiction-02", "contradiction", "Bram's kitchen quote totals 12800 EUR in the first version and 13900 EUR in the second.", ["inb:bram-quote-original", "inb:quote-from-bram-second-version", "inb:changed-ready"]);
   add("Inbox", "inb:keep-as-document", { Name: "Tandrel integration guide.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, Project: "@prj:orbit", Area: "@area:client-work" }, "Forty pages on Tandrel's appointment system. Keep as document was clicked.\n");
   add("Inbox", "inb:only-keep-waiting", { Name: "Velmor depot handbook.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, "Only keep": "chapter 3, gate procedures", Project: "@prj:harbor", Area: "@area:client-work" }, "The depot handbook. Only chapter 3 matters for Harbor.\n");
-  add("Inbox", "inb:lena-start-february", { Name: "Email: Lena can start in February", Kind: "Email", "Brain Status": "Done", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena"], Summary: "Lena Fischer says she can start on 1 February." }, "\"My notice period ends in January, so I could start on 1 February.\"\n", { synced: true });
-  add("Inbox", "inb:lena-start-april", { Name: "Chat: Lena's start, per Felix", Kind: "Chat", "Brain Status": "Done", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena", "@per:felix"], Summary: "Felix heard Lena cannot start before April." }, "Felix: she told me she has a three-month notice, so April at the earliest.\n", { synced: true });
+  made("inb:lena-start-february", "Email", { Name: "Email: Lena can start in February", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena"], Summary: "Lena Fischer says she can start on 1 February." },
+    { text: "\"My notice period ends in January, so I could start on 1 February.\"\n", digest: "**Key points**\n- Her notice period ends in January\n- She could start on 1 February" });
+  made("inb:lena-start-april", "Chat", { Name: "Chat: Lena's start, per Felix", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena", "@per:felix"], Summary: "Felix heard Lena cannot start before April." },
+    { text: "Felix: she told me she has a three-month notice, so April at the earliest.\n", digest: "**Key points**\n- A three-month notice, by what she told Felix\n- April at the earliest" });
   fault("contradiction-03", "contradiction", "Lena Fischer's start date is 1 February in her email and April at the earliest in a chat.", ["inb:lena-start-february", "inb:lena-start-april", "per:lena"]);
   add("Inbox", "inb:skipped-duplicate", { Name: "Fwd: retainer wording (again)", Kind: "Email", "Brain Status": "Done", Area: "@area:client-work", Summary: "Skipped: same as \"Re: retainer wording\"." }, "The same email, forwarded twice.\n"); // skipped: no source (cli.md §5.5 DUPLICATE_SOURCE)
   add("Inbox", "inb:empty-capture", { Name: "Untitled capture", "Brain Status": "New" }, "");
   add("Inbox", "inb:voice-note", { Name: "Voice note: ideas on the drive home", Kind: "Note", "Brain Status": "New", Area: "@area:studio-ops" }, "(transcribed) Maybe the studio site should open with the depot photo. Also ask Carmen about the December invoices. And the shed door sticks, tell Rosa.\n");
+  // memory-0.12's inputs, each with the Inbox row the brain made for it. The notes are that world's own.
+  for (const m of MEMORY_SOURCES) add("Inbox", m.key, { Name: m.title, Kind: "Note", "Brain Status": "Done", Project: m.projects, Area: m.area, Summary: m.summary },
+    digestBody({ kind: m.kind, day: m.date, text: m.body, summary: m.summary }), { synced: true, memory: true });
   fault("duplicate-01", "duplicate", "Priya Raman and Priya Rahman are one person at Velmor.", ["per:priya", "per:priya-dup"]);
   fault("duplicate-02", "duplicate", "Velmor Freight and Velmor Frieght are one organisation.", ["org:velmor", "org:velmor-dup"]);
   fault("duplicate-03", "duplicate", "Jonas Aldecott and J. Aldecott are one person at Tandrel.", ["per:jonas", "per:jonas-dup"]);
@@ -221,15 +277,27 @@ export function buildSeed() {
   const LIFECYCLES = ["Draft", "Reviewed", "Disputed", "Archived"];
   let d = 0;
   const combos = new Set();
+  const KEPT_FROM_MEETING = { "doc:castellan-handover-record": "mtg:castellan-handover-call" }; // kept from its minutes
   const doc = (title, p, x = {}) => {
     const origin = x.origin !== undefined ? x.origin : ORIGINS[d % 5];
     const lifecycle = x.lifecycle || LIFECYCLES[Math.floor(d / 5) % 4];
     d++;
     combos.add(`${origin}|${lifecycle}`);
-    return add("Documents", x.key || `doc:${slug(title)}`, {
-      Name: title, Origin: origin || undefined, Lifecycle: lifecycle, Project: ref(p && p.key), Area: ref(x.area !== undefined ? x.area : p && p.area), Sources: refs(x.sources || (p && inboxOf[p.key] ? inboxOf[p.key].slice(0, 1) : [])),
-      Summary: x.summary || (p ? `${p.name}: ${p.topics[0][1]}` : ""), Task: ref(x.task), "Asked in": ref(x.askedIn), Accepted: x.accepted || undefined, "Accepted at": x.accepted ? day(-1, "18:20") : undefined, "Refresh asked": x.refresh || undefined, "What to fix": x.fix,
-    }, x.body || docBody(title, p), { synced: x.synced !== false, ...(origin === "Report" ? { id: { prefix: "vw" } } : {}) });
+    const key = x.key || `doc:${slug(title)}`;
+    const summary = x.summary || (p ? `${p.name}: ${p.topics[0][1]}` : "");
+    // Sources is the Inbox row a Document was kept or learned from. A promoted Document comes from a note, a workflow
+    // Document from a workflow and a report from a question: none of them has one. Neither has one kept from a meeting.
+    const from = !["Kept", "Learned"].includes(origin) || KEPT_FROM_MEETING[key] ? [] : x.sources || (p && inboxOf[p.key] ? inboxOf[p.key].slice(0, 1) : []);
+    const source = rows.find((r) => r.key === (KEPT_FROM_MEETING[key] ?? from[0]));
+    // A report says where things stand in six sections and names the notes it rests on. A kept Document is its source's
+    // text, word for word (schema.md §4 reference): the input of a row the brain made, else the row's own text.
+    const body = x.body !== undefined ? x.body
+      : origin === "Report" ? reportText({ "Where it stands": `- ${summary}${p ? ` (${pageLink(p.key, p.name)})` : ""}` })
+      : origin === "Kept" && source ? source.text ?? source.body : docBody(title, p);
+    return add("Documents", key, {
+      Name: title, Origin: origin || undefined, Lifecycle: lifecycle, Project: ref(p && p.key), Area: ref(x.area !== undefined ? x.area : p && p.area), Sources: refs(from),
+      Summary: summary, Task: ref(x.task), "Asked in": ref(x.askedIn), Accepted: x.accepted || undefined, "Accepted at": x.accepted ? day(-1, "18:20") : undefined, "Refresh asked": x.refresh || undefined, "What to fix": x.fix,
+    }, body, { synced: x.synced !== false, ...(origin === "Report" ? { id: { prefix: "vw" } } : {}) });
   };
   for (const p of PROJECTS) p.docs.forEach((title) => { if (title !== "Harbor go-live checklist") doc(title, p); });
   doc("Harbor go-live checklist", harbor, { origin: "Workflow", lifecycle: "Reviewed", summary: "Checklist for Harbor's go-live in April 2027.", body: "## Go-live: April 2027\n\nDana Whitlock confirmed April 2027 as the go-live month for all depots.\n\n- [ ] Pilot at the Hamburg depot four weeks before\n- [ ] Tablets at every gate\n- [ ] Rollback steps rehearsed\n" });
@@ -238,17 +306,32 @@ export function buildSeed() {
     const p = PROJECTS[(d * 3) % 13];
     doc(`${p.name}: ${{ Workflow: "working notes", Promoted: "what we know", Learned: "lesson learned", Report: "where it stands", Kept: "kept notes" }[origin]} (${lifecycle.toLowerCase()})`, p, { key: `doc:${slug(origin)}-${slug(lifecycle)}`, origin, lifecycle });
   }
-  doc("Report: everything about Harbor's go-live since September", harbor, { key: "doc:report-harbor-go-live", origin: "Report", lifecycle: "Draft", askedIn: "inb:ask-done", summary: "Go-live is contested: March per sales, April per operations.", body: reportBody() });
-  doc("Report: who is waiting on Sam", null, { key: "doc:report-waiting", origin: "Report", lifecycle: "Draft", area: null, accepted: true, summary: "Seven people wait on an answer or a paper from Sam.", body: "## Where it stands\n\nSeven open promises, three of them overdue.\n\n## People involved\n\nAdaeze Okafor, Annika Berglund, Bram Keller, Dana Whitlock, Gwen Halloran, Helena Voss, Petra Novak.\n" });
-  doc("Report: Orbit's budget", PROJECTS[1], { key: "doc:report-orbit-budget", origin: "Report", lifecycle: "Reviewed", refresh: true, fix: "The report still says 40000 EUR. The budget is 45000 EUR since the integration estimate.", summary: "Orbit's budget and what changed it." });
+  doc("Report: everything about Harbor's go-live since September", harbor, { key: "doc:report-harbor-go-live", origin: "Report", lifecycle: "Draft", askedIn: "inb:ask-done", summary: "Go-live is contested: March per sales, April per operations.", body: reportText({
+    "Where it stands": `- Go-live is contested: sales says March 2027, operations says April 2027 (${pageLink("prj:harbor", harbor.name)}).`,
+    Timeline: `- {iso:-12} · Marcus repeated March 2027 (${pageLink("mtg:harbor-go-live-date-check", "Harbor go-live date check")})`,
+    "Open questions and risks": `- Which month holds (${pageLink("prj:harbor", harbor.name)})`,
+    Gaps: "- No written confirmation from Velmor's management",
+  }) });
+  doc("Report: who is waiting on Sam", null, { key: "doc:report-waiting", origin: "Report", lifecycle: "Draft", area: null, accepted: true, summary: "Seven people wait on an answer or a paper from Sam.", body: reportText({
+    "Where it stands": "- Seven people wait on an answer or a paper from Sam; three of them are overdue.",
+    "People involved": ["per:adaeze", "per:bram", "per:dana", "per:gwen", "per:helena", "per:petra"].map((k) => `- ${pageLink(k, nameOf[k])}`).join("\n"),
+  }) });
+  doc("Report: Orbit's budget", PROJECTS[1], { key: "doc:report-orbit-budget", origin: "Report", lifecycle: "Reviewed", refresh: true, fix: "The report still says 40000 EUR. The budget is 45000 EUR since the integration estimate.", summary: "Orbit's budget and what changed it.", body: reportText({
+    // stale-01: written before the budget was corrected, and still saying 40000 EUR.
+    "Where it stands": `- Orbit's budget is 40000 EUR, as set at the kickoff (${pageLink("prj:orbit", PROJECTS[1].name)}).`,
+    "Decisions in force": "- Orbit is built with Expo ({{note:dec:orbit-expo|Build Orbit with Expo}})",
+  }) });
   fault("stale-01", "stale", "The Orbit budget report says 40000 EUR; the budget was corrected to 45000 EUR, and a refresh is asked.", ["doc:report-orbit-budget", "prj:orbit"]);
-  doc("Hosting move, kept from a task", harbor, { key: "doc:kept-hosting-move", origin: "Kept", lifecycle: "Reviewed", task: "tsk:kept-as-document", summary: "The move from Fly.io to Hetzner, kept word for word from the task.", sources: [] });
+  doc("Hosting move, kept from a task", harbor, { key: "doc:kept-hosting-move", origin: "Kept", lifecycle: "Reviewed", task: "tsk:kept-as-document", summary: "The move from Fly.io to Hetzner, kept word for word from the task.", sources: [], body: rows.find((r) => r.key === "tsk:kept-as-document").body });
   doc("A document with no origin, project or area", null, { key: "doc:bare", origin: null, lifecycle: "Draft", area: null, summary: "", body: "", synced: false });
   doc("Studio handbook", null, { key: "doc:studio-handbook", origin: "Promoted", lifecycle: "Reviewed", area: "area:studio-ops", summary: "How the studio works: hours, deploys, invoices.", body: "## Hours\n\nCore hours 10:00 to 16:00.\n\n## Deploys\n\nNo deploy on Thursday after 16:00. (An older rule said Friday.)\n\n## Invoices\n\nCarmen sends invoices on the first working day.\n" });
   doc("Reading list", null, { key: "doc:reading-list", origin: "Promoted", lifecycle: "Draft", area: "area:reading", summary: "Books and courses, with why each is on the list.", body: "- A book on pricing: Corin lent it\n- The typography course: for the studio site\n" });
   doc("Insurance overview", null, { key: "doc:insurance-overview", origin: "Learned", lifecycle: "Reviewed", area: "area:finances", summary: "Which policy covers what, and when each renews.", body: "## Studio liability\n\nRenews each January through Fennick Insurance.\n\n## Home\n\nRenews in March.\n" });
   doc("Saturday session rota", null, { key: "doc:saturday-rota", origin: "Workflow", lifecycle: "Archived", area: "area:makers", summary: "Who opens and closes the workshop on Saturdays.", body: "Gwen opens. Idris does the safety briefing. Tamsin and Sam close.\n" });
   fault("superseded-01", "superseded", "The deploy freeze was Friday and is now Thursday from 16:00; only the Thursday rule is current.", ["doc:studio-handbook"]);
+  // memory-0.12's two reports. Both rest on content that was excluded later, so each row shows the notice the brain
+  // publishes in a withheld report's place (cli.md §5.14.4, "Restricted notes") until it is refreshed.
+  for (const m of MEMORY_REPORTS) doc(`report ${idFor("vw", m.key)}, withheld: refresh to rebuild`, harbor, { key: m.key, origin: "Report", lifecycle: "Draft", area: null, summary: "Withheld until it is refreshed.", body: WITHHELD_REPORT });
   fault("superseded-02", "superseded", "Harbor's hosting was Fly.io and is now Hetzner; Quill's sending was Postmark and is now Amazon SES.", ["prj:harbor", "prj:quill"]);
 
   return { owner: OWNER, rows, faults };
@@ -272,8 +355,7 @@ function minutes(title, topics, attendees, projects, x = {}) {
 const transcript = () => "Jonas: Can we move the release a week?\nYuki: Only if the store review is quick.\nJonas: Then keep the date, and drop the German screens for now.\nYuki: I'd rather keep German and drop the reminder settings.\nJonas: Let me ask Helena.\n";
 const briefBody = (p) => (p.summary ? `## Brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
 const overviewBody = (name, projects) => `## Overview\n\nPlan: ${name} follows the plan in its TASKS.md.\n\nBuilding now\n- the next endpoint on the list\n\nNext\n- what Sam asked for under "What should happen next here?"\n\nDone lately\n- two items in the last 14 days\n\n${projects.length} project${projects.length === 1 ? "" : "s"} linked.\n`;
-const digest = (title, p) => `${title}.\n\n**What it is:** an input about ${p.name}.\n\n**Summary:** ${p.topics[0][1]}\n\n**Key points**\n- Decided: ${p.topics[0][2]}\n- Open: ${p.topics[0][3]}\n`;
+const WITHHELD_REPORT = "Withheld: this report rests on content you excluded from the brain, or was written before you excluded it, so it is not shown. Tick Refresh asked to rebuild it from what the brain may use now.\n";
 const docBody = (title, p) => (p ? `## ${title}\n\n${p.topics.map((t) => `### ${t[0]}\n\n${t[1]}\n\n- Decided: ${t[2]}\n- Open: ${t[3]}\n`).join("\n")}` : "");
-const reportBody = () => "## Where it stands\n\nGo-live is contested. Sales (Marcus Oyelaran) says March 2027; operations (Dana Whitlock) says April 2027.\n\n## Timeline\n\n- Kickoff: March 2027 expected\n- Infrastructure review: April named by operations\n- Go-live date check: March repeated by sales\n- Go-live checklist: April\n\n## Open questions and risks\n\n- Which month holds\n\n## Gaps\n\n- No written confirmation from Velmor's management\n";
-const weeklyBody = (age) => `## Your week\n\n**In short:** ${["Harbor's pilot planning moved; the tax return is late.", "Orbit's budget was corrected; the kitchen quote changed.", "A quiet week."][age]}\n\n### Highlights\n- Harbor: go-live month still contested\n- Orbit: reception test morning held\n- Kitchen: wiring approved in principle\n\n### Done this week\n- 6 tasks done, 2 dropped\n\n### Actions\n- [${age ? "x" : " "}] A1 · Set "Agree the go-live month with Dana and Marcus" to Doing\n<details>\n<summary>Show the change</summary>\nBefore: To Do\nAfter: Doing\nYour note:\n</details>\n- [ ] A2 · Move "Send Adaeze the pension statement" to tomorrow\n<details>\n<summary>Show the change</summary>\nBefore: due 5 days ago\nAfter: due tomorrow\nYour note:\n</details>\n\n### Focus first\nSend Adaeze the pension statement.\n\n### Waiting for you\n2 decisions wait in your session: say "what needs my decision" in Claude Code or Codex.\n\n## Clean-up\n\n### Already cleaned\n- [ ] U1 · Merged two captures with the same text · tick to undo\n\n### For you to tick\n- [${age === 1 ? "x" : " "}] C1 · Priya Rahman is Priya Raman: merge · recommended: merge\n<details>\n<summary>Show the change</summary>\nBefore: two people\nAfter: one person, Priya Raman, IT lead at Velmor Freight\nYour note:\n</details>\n- [ ] C2 · Pension consolidation has been quiet for six weeks: set On Hold · recommended: On Hold\n<details>\n<summary>Show the change</summary>\nBefore: Active\nAfter: On Hold\nYour note:\n</details>\n`;
+const weeklyBody = (age) => `## Your week\n\n**In short:** ${["Harbor's pilot planning moved; the tax return is late.", "Orbit's budget was corrected; the kitchen quote changed.", "A quiet week."][age]}\n\n### Highlights\n- Harbor: go-live month still contested\n- Orbit: reception test morning held\n- Kitchen: wiring approved in principle\n\n### Done this week\n- 6 tasks done, 2 dropped\n\n### Actions\n- [${age ? "x" : " "}] A1 · Set "Agree the go-live month with Dana and Marcus" to Doing\n<details>\n<summary>Show the change</summary>\nBefore: To Do\nAfter: Doing\nYour note:\n</details>\n- [ ] A2 · Move "Send Adaeze the pension statement" to tomorrow\n<details>\n<summary>Show the change</summary>\nBefore: due 5 days ago\nAfter: due tomorrow\nYour note:\n</details>\n\n### Focus first\nSend Adaeze the pension statement.\n\n### Waiting for you\n2 decisions wait in your session: say "what needs my decision" in Claude Code or Codex.\n\n## Clean-up\n\n### Already cleaned\n- [ ] U1 · Merged two captures with the same text · tick to undo\n\n### For you to tick\n- [${age === 1 ? "x" : " "}] C1 · Priya Rahman is Priya Raman: merge · recommended: merge\n<details>\n<summary>Show the change</summary>\nBefore: two people\nAfter: one person, Priya Raman, IT lead at Velmor Freight\nYour note:\n</details>\n- [ ] C2 · Pension consolidation has been quiet for six weeks: set On Hold · recommended: On Hold\n<details>\n<summary>Show the change</summary>\nBefore: Active\nAfter: On Hold\nYour note:\n</details>\n${age < 2 ? `- [ ] C3 · Lena Fischer's start date: take 1 February, as her email says · {{note:prp:lena-start|${IN_SESSION}}}\n` : ""}`;
 const catchUpBody = (age) => `**Since last time:** ${["3 meetings and 4 inbox rows taken in.", "1 meeting taken in; 2 rows skipped as duplicates.", "Nothing new."][age]}\n\n- Taken in: ${3 - age} meetings\n- Skipped: ${age} rows\n- Waiting for you: ${age === 0 ? "1 conflict (Harbor's go-live month)" : "nothing"}\n`;

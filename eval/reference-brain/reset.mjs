@@ -117,6 +117,8 @@ export const markdown = (body) => body.replace(/<details>\n<summary>(.*?)<\/summ
 // These databases have a default page template that carries the page's views and layout (a Domain's home, a
 // Factory's page). A row there is created from that template and its body is left to it: writing a body would
 // replace the template's content.
+// A body names another row's page as {{page:<seed key>}}: here it becomes that page's address in the space.
+const withPages = (body, map) => body.replace(/\{\{page:([^}]+)\}\}/g, (_, key) => { if (!map[key]?.page) throw new Error(`a body names ${key}, which has no page yet`); return `https://www.notion.so/${map[key].page.replace(/-/g, "")}`; });
 const TEMPLATED = new Set(["Domains", "Areas", "Goals", "Projects", "People", "Orgs", "Factories"]);
 const hash = (record) => createHash("sha256").update(JSON.stringify(["2", record.properties, record.body])).digest("hex").slice(0, 16);
 // On an update, a property the seed no longer sets is emptied, so a row returns to the seed and nothing lingers.
@@ -205,10 +207,10 @@ for (const record of records.rows) {
   if (entry && entry.hash === h && (entry.edited === undefined || entry.edited === at)) { entry.edited = at; stats.unchanged++; continue; }
   if (entry) {
     await api("PATCH", `/pages/${entry.page}`, { properties: { ...cleared(record), ...properties(record, map, true) } }, `${record.database} ${record.key}`);
-    if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(record.body) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
+    if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(withPages(record.body, map)) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
     entry.hash = h; entry.brain_id = record.brain_id; stats.updated++;
   } else {
-    const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(record.body), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`);
+    const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(withPages(record.body, map)), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`);
     map[record.key] = { page: page.id, database: record.database, brain_id: record.brain_id, hash: h };
     stats.created++;
     if (selfRelation) later.push(record);

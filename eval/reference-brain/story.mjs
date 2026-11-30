@@ -144,7 +144,7 @@ export const PROJECTS = [
   {
     key: "prj:harbor", name: "Harbor booking platform", area: "area:client-work", status: "Active", priority: "High", dates: [-150, 110], goal: "goal:two-retainers", client: "org:velmor",
     people: ["per:dana", "per:marcus", "per:ingrid", "per:tobias", "per:priya", "per:felix", "per:noor"], settings: CONNECTED,
-    summary: "Loading-bay booking platform for Velmor Freight's depots.", facts: "Go-live: contested (March or April 2027). Hosting: Hetzner, Falkenstein. Pilot depot: Hamburg.",
+    summary: "Loading-bay booking platform for Velmor Freight's depots.", facts: {},
     tasks: ["Write the bay-locking test for double bookings", "Move the staging database to Hetzner", "Agree the go-live month with Dana and Marcus", "Draft the driver onboarding screens", "Set up single sign-on with Velmor's directory", "Load test the booking endpoint at 200 requests a second", "Write the data-residency note for Ingrid", "Order ten tablets for the Hamburg pilot", "Fix the timezone bug in recurring bookings", "Prepare the pilot training session for depot staff", "Send Velmor the March invoice", "Document the rollback steps for a failed deploy"],
     meetings: ["Harbor weekly with Velmor", "Harbor infrastructure review", "Harbor pilot planning, Hamburg depot", "Harbor pricing call"],
     topics: [["Go-live month", "Velmor's operations and sales sides name different months for go-live.", "the pilot depot starts four weeks before go-live", "whether go-live is March or April"], ["Hosting", "Hosting moved from Fly.io to Hetzner so booking data stays in Germany.", "all environments run in Falkenstein", "who pays the migration days"], ["Tablets", "Depot staff will use shared tablets at the gate.", "ten tablets for the Hamburg pilot", "whether drivers may use their own phones"]],
@@ -153,7 +153,7 @@ export const PROJECTS = [
   {
     key: "prj:orbit", name: "Orbit patient app", area: "area:client-work", status: "Active", priority: "High", dates: [-140, 60], goal: "goal:two-retainers", client: "org:tandrel",
     people: ["per:helena", "per:jonas", "per:mirela", "per:dev", "per:yuki"], settings: { ...CONNECTED, "Logging level": "Tasks + final outputs", "Log artifacts": ["Specifications", "Final deliverables"] },
-    summary: "Appointment app for Tandrel Health's patients.", facts: "Budget: 45000 EUR (corrected from 40000). Built with Expo. Offline mode: contested between first and second release.",
+    summary: "Appointment app for Tandrel Health's patients.", facts: { budget: "45000 EUR" },
     tasks: ["Build the appointment reschedule flow", "Settle offline mode with Helena and Jonas", "Submit the iOS build for review", "Write the privacy text for the app stores", "Connect to Tandrel's appointment system in staging", "Test the reminder notifications on Android", "Send the revised budget to Helena", "Run the reception team's test morning", "Translate the booking screens into German", "Fix the crash when a clinic has no free slots"],
     meetings: ["Orbit scope call", "Orbit test morning with reception", "Orbit budget review"],
     topics: [["Offline mode", "The product owner moved offline mode to the second release; the clinic director had asked for the first.", "the first release ships without offline booking", "whether Helena accepts the move"], ["Budget", "The budget rose from 40000 to 45000 EUR after the integration estimate.", "the budget is 45000 EUR", "whether translation is inside the budget"], ["Reminders", "Patients get a reminder the day before an appointment.", "reminders go out at 18:00 the day before", "whether SMS is needed beside push"]],
@@ -161,7 +161,7 @@ export const PROJECTS = [
   },
   {
     key: "prj:quill", name: "Quill newsletter tool", area: "area:studio-ops", status: "Active", priority: "Medium", dates: [-200, 30], goal: null, client: null, people: ["per:felix", "per:noor"], settings: { Workflow: "Standard", "Work type": "Software", "Logging level": "Tasks only" },
-    summary: "The studio's own tool for writing and sending its newsletter.", facts: "Sends through Amazon SES since October 2026; Postmark retired. Drafts are Markdown files.",
+    summary: "The studio's own tool for writing and sending its newsletter.", facts: {},
     tasks: ["Add an unsubscribe page", "Move the last templates off Postmark", "Write the December issue", "Add bounce handling for SES", "Import the old subscriber list", "Schedule sending for Tuesday mornings", "Add a preview for mobile mail apps", "Clean up subscribers who never opened"],
     meetings: ["Quill email delivery review", "Quill planning"],
     topics: [["Sending", "Postmark's price tripled, so Quill sends through Amazon SES.", "newsletters go through SES", "whether the sandbox limit is lifted in time"], ["Schedule", "The newsletter goes out monthly.", "issues go out on the first Tuesday", "whether to add a mid-month note"]],
@@ -169,7 +169,7 @@ export const PROJECTS = [
   },
   {
     key: "prj:studio-site", name: "Studio site refresh", area: "area:studio-ops", status: "On Hold", priority: "Low", dates: [-90, -12], goal: "goal:studio-site", client: null, people: ["per:noor", "per:corin", "per:elif", "per:beatrix"], settings: {},
-    summary: "A new studio site with case studies of Harbor and Orbit.", facts: "On hold until Harbor's pilot is over. Typeface licensed from Ardent.",
+    summary: "A new studio site with case studies of Harbor and Orbit.", facts: { typeface: "licensed from Ardent", waits_for: "the end of Harbor's pilot" },
     tasks: ["Write the Harbor case study", "Write the Orbit case study", "Choose between the two homepage layouts", "Renew the web licence for the typeface", "Collect three client quotes", "Set up Plausible on the new site", "Photograph the studio"],
     meetings: ["Site refresh kickoff with Halden", "Site refresh: homepage review"],
     topics: [["Positioning", "The site should say what the studio builds in one line.", "the line is \"booking systems for people who work on their feet\"", "whether to name clients on the homepage"], ["Case studies", "Two case studies carry the site.", "Harbor and Orbit are the two case studies", "whether Velmor allows its name"]],
@@ -177,7 +177,7 @@ export const PROJECTS = [
   },
   {
     key: "prj:kessel", name: "Kessel proposal", area: "area:pipeline", status: "Planned", priority: "High", dates: [-10, 21], goal: "goal:pipeline", client: "org:kessel", people: ["per:rafael", "per:annika"], settings: {},
-    summary: "A proposal for a dock scheduling system at Kessel Logistics.", facts: "Kessel needs three references before signing. Budget not stated.",
+    summary: "A proposal for a dock scheduling system at Kessel Logistics.", facts: { references_needed: "three, before signing" },
     tasks: ["Write the Kessel proposal", "Ask Dana to be a reference for Kessel", "Estimate the dock scheduling work in weeks", "Send Annika the three references", "Book the proposal walkthrough with Rafael"],
     meetings: ["Kessel first call", "Kessel proposal walkthrough"],
     topics: [["Scope", "Kessel wants dock scheduling for two warehouses.", "the proposal covers two warehouses", "whether their ERP has an API"], ["References", "Procurement needs three references.", "Velmor is the first reference", "who the other two are"]],
@@ -185,64 +185,64 @@ export const PROJECTS = [
   },
   {
     key: "prj:brightwell", name: "Brightwell discovery", area: "area:pipeline", status: "Planned", priority: "Medium", dates: null, goal: "goal:pipeline", client: "org:brightwell", people: ["per:simone", "per:luca"], settings: { Workflow: "Standard", "Work type": "General", "Logging level": "Custom", "Log artifacts": ["Briefs"] },
-    summary: "Find out whether Brightwell Dental needs its own booking system or a product.", facts: "",
+    summary: "Find out whether Brightwell Dental needs its own booking system or a product.", facts: {},
     tasks: ["Visit the practice and watch a morning at reception", "Compare three off-the-shelf booking products", "Write the discovery summary for Simone"],
     meetings: ["Brightwell first conversation"], topics: [["Need", "Brightwell books by phone into a paper diary.", "a visit comes before any proposal", "whether a product would do"]], docs: ["Brightwell visit notes"], captures: ["Note from the phone call with Simone"],
   },
   {
     key: "prj:bookkeeping", name: "Bookkeeping migration", area: "area:studio-ops", status: "Active", priority: "Medium", dates: [-45, 15], goal: null, client: null, people: ["per:carmen", "per:hugo"], settings: { Workflow: "Standard", "Work type": "General", "Logging level": "Tasks + final outputs", "Log artifacts": ["Final deliverables"] },
-    summary: "Move the studio's books from spreadsheets to an accounting tool.", facts: "Cut-over on the first of the month. Opening balances come from Hugo.",
+    summary: "Move the studio's books from spreadsheets to an accounting tool.", facts: { cut_over: "the first of the month", opening_balances: "from Hugo" },
     tasks: ["Export the 2026 invoices from the spreadsheet", "Get the opening balances from Hugo", "Connect the bank feed", "Check October against the old spreadsheet", "Show Carmen the recurring invoices", "Archive the old spreadsheets"],
     meetings: ["Bookkeeping cut-over plan"], topics: [["Cut-over", "The books move at the start of a month so no month is split.", "cut-over is on the first of next month", "whether 2025 is imported too"]], docs: ["Bookkeeping cut-over checklist"], captures: ["File: chart of accounts from Hugo", "Email from Carmen: October does not match"],
   },
   {
     key: "prj:hiring", name: "Hiring a second developer", area: "area:studio-ops", status: "On Hold", priority: "Medium", dates: [-30, 120], goal: "goal:second-dev", client: null, people: ["per:felix", "per:kai", "per:lena"], settings: {},
-    summary: "Find a permanent developer beside Felix.", facts: "On hold until a retainer is signed. Two candidates so far.",
+    summary: "Find a permanent developer beside Felix.", facts: { candidates: "two so far", waits_for: "a signed retainer" },
     tasks: ["Write the job description", "Reply to Kai's application", "Clear up Lena's start date", "Decide the salary range", "Plan a paid trial day"],
     meetings: ["Interview: Kai Okonkwo", "Interview: Lena Fischer"], topics: [["Start date", "Lena's start date is stated two ways.", "a trial day comes before an offer", "whether Lena can start in February or in April"]], docs: ["Developer role description"], captures: ["Email: Lena's notice period"],
   },
   {
     key: "prj:kitchen", name: "Kitchen renovation", area: "area:home", status: "Active", priority: "High", dates: [-35, 45], goal: "goal:kitchen", client: null, people: ["per:bram", "per:petra", "per:theo"], settings: {},
-    summary: "New units, worktop and wiring in the flat's kitchen.", facts: "Budget: 14000 EUR. Bram's quote exists in two versions (12800 and 13900 EUR). Drilling only after nine.",
+    summary: "New units, worktop and wiring in the flat's kitchen.", facts: { budget: "14000 EUR", drilling: "only after nine" },
     tasks: ["Confirm which of Bram's two quotes is current", "Get Petra's written approval for the wiring", "Choose the worktop", "Book the electrician's inspection", "Order the oven and hob", "Empty the kitchen cupboards", "Apologise to Theo and agree drilling hours", "Pay Bram's second instalment"],
     meetings: ["Kitchen site visit with Bram", "Call with Petra about the wiring"], topics: [["Quote", "Bram's quote was revised after the wiring inspection.", "the wiring is replaced before the units go in", "whether 12800 or 13900 EUR is the agreed price"], ["Hours", "A neighbour complained about early drilling.", "no drilling before nine", "whether Saturday work is allowed"]],
     docs: ["Kitchen plan and measurements"], captures: ["Photo: the fuse box", "Quote from Bram, second version", "Email from Petra: conditions for the wiring work"],
   },
   {
     key: "prj:half-marathon", name: "Half marathon training", area: "area:health", status: "Active", priority: "Medium", dates: [-49, 96], goal: "goal:half-marathon", client: null, people: ["per:sofia", "per:ines"], settings: {},
-    summary: "Sixteen weeks of training for the spring half marathon.", facts: "Three runs a week. The knee was signed off by the physiotherapist.",
+    summary: "Sixteen weeks of training for the spring half marathon.", facts: { runs_a_week: "three" },
     tasks: ["Do this week's long run", "Book the next physio check", "Buy new running shoes", "Register for the race", "Add the strength session on Thursdays", "Ask Sofia about the taper weeks"],
     meetings: ["Physio check with Ines", "Training plan review with Sofia"], topics: [["Knee", "The knee holds up to fourteen kilometres.", "long runs grow by two kilometres a fortnight", "whether to run on consecutive days"]], docs: ["Half marathon training plan"], captures: ["Note: how the knee felt after 14 km", "File: race registration confirmation"],
   },
   {
     key: "prj:tax-2026", name: "Tax return 2026", area: "area:finances", status: "Active", priority: "High", dates: [-60, -5], goal: null, client: null, people: ["per:adaeze"], settings: {},
-    summary: "Sam's personal tax return for 2026.", facts: "Due to Adaeze five days ago. Missing: the pension statement and two donation receipts.",
+    summary: "Sam's personal tax return for 2026.", facts: { missing: "the pension statement and two donation receipts" },
     tasks: ["Send Adaeze the pension statement", "Find the two donation receipts", "Total the home-office costs", "Sign the return"],
     meetings: ["Tax return call with Adaeze"], topics: [["Missing papers", "Two papers are missing for the return.", "Adaeze files as soon as the statement arrives", "whether the home office counts for the whole year"]], docs: ["Tax return papers list"], captures: ["Email from Adaeze: what is still missing"],
   },
   {
     // Planted neglect: Active, with nothing done for six weeks.
     key: "prj:pension", name: "Pension consolidation", area: "area:finances", status: "Active", priority: "Low", dates: [-120, 40], goal: null, client: null, people: [], settings: {},
-    summary: "Bring three old pension pots into one.", facts: "Three providers. Nothing has happened since the first letter.",
+    summary: "Bring three old pension pots into one.", facts: { providers: "three" },
     tasks: ["Request transfer values from the three providers", "Compare the fees of the receiving fund"], meetings: [], topics: [["Transfer", "Three old pots could move into one.", "nothing yet", "whether an exit fee applies"]], docs: [], captures: [],
   },
   {
     key: "prj:winter-course", name: "Makers winter course", area: "area:makers", status: "Planned", priority: "Medium", dates: [20, 76], goal: null, client: "org:riverside", people: ["per:gwen", "per:idris", "per:tamsin"], settings: {},
-    summary: "An eight-week beginners' course in electronics at Riverside Makers.", facts: "Twelve places. Saturdays, 10:00 to 12:30.",
+    summary: "An eight-week beginners' course in electronics at Riverside Makers.", facts: { places: "twelve", sessions: "Saturdays, 10:00 to 12:30" },
     tasks: ["Write the course outline", "Order twelve starter kits", "Agree the safety briefing with Idris", "Open sign-up with Gwen", "Print the handouts for week one"],
     meetings: ["Course planning with Gwen and Idris"], topics: [["Places", "The room holds twelve at the benches.", "twelve places, Saturdays", "whether under-sixteens need a guardian"]], docs: ["Winter course outline"], captures: ["Note: kit list from last year", "Email from Gwen: room booking confirmed"],
   },
   {
     key: "prj:castellan-handover", name: "Castellan archive handover", area: "area:client-work", status: "Done", priority: "Low", dates: [-400, -330], goal: null, client: "org:castellan", people: ["per:wendell"], settings: {}, archived: true,
-    summary: "Hand the article archive back to Castellan Media and close the account.", facts: "Closed. The archive was delivered as static files.",
+    summary: "Hand the article archive back to Castellan Media and close the account.", facts: { archive: "delivered as static files" },
     tasks: ["Deliver the archive export", "Send the final invoice"], meetings: ["Castellan handover call"], topics: [["Handover", "The archive goes back as static files.", "the account is closed", "nothing"]], docs: ["Castellan handover record"], captures: [],
   },
   {
     key: "prj:shed", name: "Garden shed for Rosa", area: "area:home", status: "Done", priority: "Low", dates: [-80, -50], goal: null, client: null, people: ["per:rosa"], settings: {},
-    summary: "Build a small shed in Rosa's garden.", facts: "Finished in two weekends.", tasks: ["Buy the timber", "Treat the wood", "Fit the door"], meetings: [], topics: [["Shed", "A small shed for garden tools.", "done", "nothing"]], docs: ["Shed cutting list"], captures: ["Photo: the finished shed"],
+    summary: "Build a small shed in Rosa's garden.", facts: { built_in: "two weekends" }, tasks: ["Buy the timber", "Treat the wood", "Fit the door"], meetings: [], topics: [["Shed", "A small shed for garden tools.", "done", "nothing"]], docs: ["Shed cutting list"], captures: ["Photo: the finished shed"],
   },
   // Planted gap: a project with no Area, Priority, Dates, people or work.
-  { key: "prj:podcast", name: "Loose idea: a podcast about small studios", area: null, status: "Planned", priority: null, dates: null, goal: null, client: null, people: [], settings: {}, summary: "", facts: "", tasks: [], meetings: [], topics: [], docs: [], captures: [] },
+  { key: "prj:podcast", name: "Loose idea: a podcast about small studios", area: null, status: "Planned", priority: null, dates: null, goal: null, client: null, people: [], settings: {}, summary: "", facts: {}, tasks: [], meetings: [], topics: [], docs: [], captures: [] },
 ];
 
 // [key, name, area, projects, workflow, overviewOffset, archived]
