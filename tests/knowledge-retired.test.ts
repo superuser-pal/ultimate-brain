@@ -157,7 +157,7 @@ test("0099: the Brief lists open questions and risks, the risk labelled and the 
   // In Notion the Brief's question lines are text, and the task link is kept as written (cli §5.14.4 `sections`).
   const project = await run(dir, ["sync", "render", "--ids", "prj-9x4t1b7e"]);
   assert.equal(project.code, 0, project.stdout);
-  const notionBrief = project.json.data.items[0].sections.Brief as string;
+  const notionBrief = project.json.data.items[0].sections["Project brief"] as string;
   assert.match(notionBrief, new RegExp(`## Open questions and risks\\n- Who writes the Acme blog copy after launch\\? · \\[task\\]\\(https://www\\.notion\\.so/${TASK_PAGE.replaceAll("-", "")}\\)\\n- Migrating old blog posts to Contentful could delay the launch \\(risk\\)`));
   assert.doesNotMatch(project.json.data.items[0].sections["Decision log"], /\]\(https:\/\/www\.notion\.so\//, "a decision has no page to link");
 

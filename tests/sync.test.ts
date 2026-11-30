@@ -106,7 +106,7 @@ test("sync render creates a project with no Notion page from the Projects templa
   assert.deepEqual(item.template, { type: "default" });
   for (const name of ["Name", "Summary", "Key Facts", "Area", "Brain ID"]) assert.ok(Object.hasOwn(item.properties, name), name);
   assert.equal(Object.hasOwn(item.properties, "Lifecycle"), false, "Projects have no Lifecycle (0070)");
-  assert.deepEqual(Object.keys(item.sections), ["Brief", "Decision log"]);
+  assert.deepEqual(Object.keys(item.sections), ["Project brief", "Decision log"], "the author's toggle name (0121, cli §5.14.4)");
   assert.equal(item.body, null);
   assert.ok(typeof item.published["@content"] === "string");
 

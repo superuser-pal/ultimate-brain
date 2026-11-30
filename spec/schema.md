@@ -913,15 +913,18 @@ Clean-up: {n} cleaned · {n} wait for you in this week's review
 - **As of** is the run's date with an English month abbreviation (`30 Nov 2026`), and which kind of run wrote it.
 - **Highlights:** what moved in the area and what matters now, one to three lines (the author, 2026-11-30), each one line of at most 160 characters, written by the model from what `area read` gives. With nothing new to say, the one line `- Nothing new.`
 - **Recommendation:** at most one, one sentence of at most 240 characters, on how the area is organised (two projects that are one, a project that belongs to another Area, an Area that could be archived), or `None.` It is words only: nothing it suggests is applied except through an action that exists (a proposal, a `set_field`, a merge) after a yes in a session (0003, 0096; 0121 §4).
+- **Singular for one:** a count of 1 takes the singular (`1 meeting to review`, `1 task overdue`, `1 proposal waiting`, `1 waits for you`).
 - **Waiting on you:** the area's meetings to review (Brain Status New, held today or earlier), its tasks overdue (open, Due before today) and its proposals waiting for a decision in a session (`pending`, targeting a note that belongs to the area); a zero part is left out, and the line when all are zero. A row that needs a place has no Area, so it is on no area's read: it is in Home's Needs a place (0120 §2).
-- **Gone quiet:** the area's projects that the assistant's `project_stalled` signal names (assistant.md §3.3: Active, nothing done or mentioned for 21 days), by title, at most 3, then `and {n} more`.
-- **Next deadline:** the nearest date on or after today among the area's open tasks' Due, its live projects' end date (`notion_fields.dates.end`) and its open key results' `due`, with that row's title; on a tie, a task first, then a project, then a key result, then by title.
-- **Goals:** the area's goals with status Not Started or Active and not archived, each with its progress (`notion_fields.progress`, a whole percentage), by title, at most 3, then `and {n} more`.
+- **Gone quiet:** the area's projects that the assistant's `project_stalled` signal names (assistant.md §3.3: Active, nothing done or mentioned for 21 days), less those you dismissed (assistant.md §3.5), by title, at most 3, then `and {n} more`.
+- **Next deadline:** the nearest date on or after today among the area's open tasks' Due, its live projects' end date (`notion_fields.dates.end`) and its open key results' `due` (of its goals not archived and not Achieved or Dropped), with that row's title; on a tie, a task first, then a project, then a key result, then by title.
+- **Goals:** the area's goals with status Not Started or Active and not archived, each with its progress (`notion_fields.progress`, a whole percentage; a goal with none shows no percentage), by title, at most 3, then `and {n} more`.
 - **Clean-up:** this week's clean-up for the area, from the week's report (weekly-review.md §3.3): the Already cleaned items and the For you to tick items whose target belongs to the area. A zero part is left out, and the line when both are zero or the week has no report.
 - **Belongs to the area** is §16.3's rule; a task belongs to it when its `areas` holds the area or one of its projects has that area. The lines of Waiting on you, Gone quiet, Next deadline and Goals are computed by the CLI, never by the model.
 - **The eligibility rule** (eligibility.md): the read is made only from what `area read` gives, which is what §16's views may show (a note in the awaiting-cleanup form or restricted whole is not given, and a restricted line is left out), and it names no such note (0077, 0121 §4).
 
-**Unchanged:** when `inputs` equals the file's, the read is not rewritten, and keeps its text and date (0121 §3: an Area with nothing new keeps last week's read with its date).
+**Withheld:** a read the derived-content rule withholds (cli.md §5.13.1) is left out of the Area brain brief; the facts are still published.
+
+**Unchanged:** when the read has no `changes` (cli.md §5.40) and `inputs` equals the file's, the read is not rewritten, and keeps its text and date (0121 §3: an Area with nothing new keeps last week's read with its date).
 
 ### 16.4 `reports/YYYY-MM-DD-<slug>.md` (`view_kind: report`, 0043)
 Written by `brain report new` from the skill's text; no `@generated` markers. The body is exactly these six `##` sections, in this order, and nothing before the first:

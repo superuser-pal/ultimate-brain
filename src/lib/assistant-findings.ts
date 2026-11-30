@@ -61,6 +61,8 @@ export interface Snapshot {
   repos: RepoEntry[];
   /** The brain's Weekly rows in the Inbox (0.17.0, weekly-review.md §15.6): read by `weekly plan` for the carry-over, unused by the assistant. */
   weekly_rows?: Array<{ page: string; week: string; brain_status: "New" | "Ready" | "Done" }>;
+  /** Meetings with Brain Status New held today or earlier (0.19.0, assistant.md §2.1): read by `brain area read` only, ignored here. */
+  meetings_to_review?: Array<{ page_id: string; title: string; date: string; areas: string[] }>;
 }
 
 export interface Recommendation { letter: string; action: string; value: unknown; label: string }
@@ -134,7 +136,7 @@ const isActive = (task: Task) => task.state === "open";
 const isNextStep = (task: Task) => isOpen(task) && task.state !== "someday";
 
 /** Match Notion rows to notes (assistant.md §2.1): by brain_id (the lower page_id wins a shared one), else by a note's `notion`. */
-function matchRows<R extends { page_id: string; brain_id: string | null }>(rows: readonly R[], notes: readonly Note[]): { rowOf: Map<string, R>; unmatched: number } {
+export function matchRows<R extends { page_id: string; brain_id: string | null }>(rows: readonly R[], notes: readonly Note[]): { rowOf: Map<string, R>; unmatched: number } {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const rowOf = new Map<string, R>();
   const left: R[] = [];
@@ -154,7 +156,7 @@ function matchRows<R extends { page_id: string; brain_id: string | null }>(rows:
   return { rowOf, unmatched };
 }
 
-function archivedInBrain(note: Note, liveArchived: boolean | undefined): boolean {
+export function archivedInBrain(note: Note, liveArchived: boolean | undefined): boolean {
   const fields = isRecord(note.attributes.notion_fields) ? note.attributes.notion_fields : {};
   const flag = liveArchived ?? fields.archived === true;
   return flag || note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
