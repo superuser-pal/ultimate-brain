@@ -3,7 +3,7 @@
 **Design change:** decision [0119](../../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §1 to §5, CC-430 (release 0.19.0; docs/notion-space-design.md §3.1 to §3.7, §3.11, §3.12, §3.14, §3.15, [../views-guide.md](../views-guide.md) §2, §4, §5, §8 and §9). Decision [0120](../../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2, §3 and §7, CC-436 (docs/notion-space-design.md §3 and §5 Home, views-guide §1 views 8a to 8f). Decision [0121](../../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §5 and §7, CC-439 (the toggles' names; docs/notion-space-design.md §2 and §4, spec/cli.md §5.14.4, [../brain-assistant.md](../brain-assistant.md)). Part A is CC-432's; Part B, the author's views and layouts (0119 §6, 0120 §5, [0122](../../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md)), is CC-433's. It is 0.19.0's one Notion migration. **Applies to:** every space built or migrated before 0.19.0, the template's copy included. Needs migration 0031. A step already done changes nothing, so running this again is safe.
 
 **What changes:**
-- **An Alert line** (0119 §1, 0120 §3): a formula on Projects, Tasks, Documents, People, Meetings, Inbox and Goals that says in one line what a row still needs, `⚠️ Missing: Area, Priority`, and is empty once nothing is missing. It is first in each row's heading. It is yours and Notion's: the brain never reads or writes it.
+- **An Alert line** (0119 §1, 0120 §3): a formula on Projects, Tasks, Documents, People, Meetings, Inbox and Goals that says in one line what a row still needs, `⚠️ Missing: Priority, Area`, and is empty once nothing is missing and on a closed row (a project Done or Cancelled, a task Done or Won't Do, a goal Achieved or Dropped, an archived document; the author's answer of 2026-11-30). It is first in each row's heading. It is yours and Notion's: the brain never reads or writes it.
 - **Archive asks first** (0119 §2): Domains, Areas, Goals, Projects and Orgs get a button **Archive this** that asks for a confirmation, then ticks Archived. Archived stays a checkbox: untick it to bring a row back.
 - **Projects can be Cancelled** (0119 §3): Status gains **Cancelled**, closed without finishing, beside Done. The views that leave Done out leave it out too. The brain never sets it.
 - **People on Tasks** (0119 §4): the default Tasks database gains **People**, a relation to People (People · Tasks on the other side): who you wait on. The brain sets it only on a Waiting On task it creates, from the one person it matched, and never changes it.
@@ -85,9 +85,9 @@ One formula property named **Alert** on each database below that your space has,
 
 | Database | Shows | Expression |
 |---|---|---|
-| Projects | `⚠️ Missing: ` and Status, Priority, Area, Dates, the missing ones in this order | `lets(m, [if(empty(prop("Status")), "Status", ""), if(empty(prop("Priority")), "Priority", ""), if(empty(prop("Area")), "Area", ""), if(empty(prop("Dates")), "Dates", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", ")))` |
-| Tasks (the default database) | `⚠️ Missing: ` and Area, Due, in this order | `lets(m, [if(empty(prop("Area")), "Area", ""), if(empty(prop("Due")), "Due", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", ")))` |
-| Documents | `⚠️ Missing: Area` when Area is empty and Origin is not Report | `if(empty(prop("Area")) and prop("Origin") != "Report", "⚠️ Missing: Area", "")` |
+| Projects | `⚠️ Missing: ` and Status, Priority, Area, Dates, the missing ones in this order; nothing when Status is Done or Cancelled | `if(prop("Status") == "Done" or prop("Status") == "Cancelled", "", lets(m, [if(empty(prop("Status")), "Status", ""), if(empty(prop("Priority")), "Priority", ""), if(empty(prop("Area")), "Area", ""), if(empty(prop("Dates")), "Dates", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", "))))` |
+| Tasks (the default database) | `⚠️ Missing: ` and Area, Due, in this order; nothing when Status is Done or Won't Do | `if(prop("Status") == "Done" or prop("Status") == "Won't Do", "", lets(m, [if(empty(prop("Area")), "Area", ""), if(empty(prop("Due")), "Due", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", "))))` |
+| Documents | `⚠️ Missing: Area` when Area is empty, Origin is not Report and Lifecycle is not Archived | `if(empty(prop("Area")) and prop("Origin") != "Report" and prop("Lifecycle") != "Archived", "⚠️ Missing: Area", "")` |
 | People | `⚠️ Missing: Org or Email` when both are empty | `if(empty(prop("Org")) and empty(prop("Email")), "⚠️ Missing: Org or Email", "")` |
 | Meetings | `⚠️ Missing: Area` when Area is empty and Brain Status is Done | `if(empty(prop("Area")) and prop("Brain Status") == "Done", "⚠️ Missing: Area", "")` |
 | Inbox | `⚠️ Missing: Area` when Area is empty, Brain Status is Done, and Kind is not Ask, Catch-up, Weekly or Changed | `if(empty(prop("Area")) and prop("Brain Status") == "Done" and prop("Kind") != "Ask" and prop("Kind") != "Catch-up" and prop("Kind") != "Weekly" and prop("Kind") != "Changed", "⚠️ Missing: Area", "")` |
@@ -98,9 +98,9 @@ People without an Orgs database: `if(empty(prop("Email")), "⚠️ Missing: Emai
 1. **Already done?** The database has **Alert**, a formula, and a row that misses a field shows the line the table says. Then change nothing.
 2. **Otherwise,** the agent adds it with a data source update, `{ "Alert": { "formula": { "expression": "…" }, "description": "Owner: you." } }`. If the API refuses it, add it by hand: **+** in the database's header → **Formula**, named `Alert`, and paste the expression.
 3. **A property of yours already named Alert, of another kind:** change nothing, report it and ask.
-4. **Your own tasks database** (0018): the agent offers it, once: "Add an Alert to your tasks database, saying when a task has no Area or no Due?" with your own names. A no leaves it as it is (0120 §6).
+4. **Your own tasks database** (0018): the agent offers it, once: "Add an Alert to your tasks database, saying when a task has no Area or no Due?" with your own names, and empty on its done and dropped statuses (spec/assistant.md §3.4: Done, or the first status of the Complete group, and `notion.tasks.wont_do_status`). A no leaves it as it is (0120 §6).
 
-**Read back by its values:** on each database, query one row that misses a field and one that misses none (where your space has one), and compare Alert with the table: the line, word for word, or empty. The emoji is in the value, never in the property's name.
+**Read back by its values:** on each database, query one row that misses a field and one that misses none (where your space has one), and compare Alert with the table: the line, word for word, or empty. Then a closed row that misses a field, where your space has one: a project Done or Cancelled with no Priority, a task Done or Won't Do with no Due, an archived document with no Area, a goal Achieved or Dropped with no Area: its Alert is empty. The emoji is in the value, never in the property's name.
 
 ### A5 · Archive asks first: the Archive this button (by hand)
 
@@ -143,7 +143,7 @@ Tabs are made by hand. [../views-guide.md](../views-guide.md) §1 holds the six 
 ### A8 · Page layouts (by hand)
 
 The API can't edit a layout. Open a row → **Customize layout**, database by database ([../views-guide.md](../views-guide.md) §9, docs/notion-space-design.md §3.15):
-- **Alert, first in the heading,** on Projects, Tasks, Documents, People, Meetings, Inbox and Goals: it shows nothing once the row is complete.
+- **Alert, first in the heading,** on Projects, Tasks, Documents, People, Meetings, Inbox and Goals: it shows nothing once the row is complete, or closed.
 - **Archive (the Archive this button), last in the heading,** on Goals, Projects and Orgs; after At a glance on Areas; first, before Archived, on Domains.
 - **Tasks:** People in the property group after Factory; Countdown in it after Document asked. **People:** Tasks in the property group after Sources.
 1. **Already done?** A Project's heading starts with Alert and ends with Archive this. Then go through the others, and change only what differs.
@@ -223,7 +223,7 @@ Part A:
 - [ ] *(API)* Projects · Status holds Planned, Active, On Hold, Done and Cancelled; every option that was there before keeps its id, and no project's Status changed.
 - [ ] *(API)* (Tasks) Tasks · People is a two-way relation to People, whose side is People · Tasks, each with its description; no task's People is set (template's copy: only the two Example tasks of A13, and the Example Inbox row has its Area).
 - [ ] *(API)* Countdown on Projects and (Tasks) Tasks reads `🔴 Overdue`, `🟠 Due today` and `N days left` on rows whose end or Due is past, today and 8 or more days ahead, and is empty with no date or on a closed row (Done or Cancelled; Done or Won't Do).
-- [ ] *(API)* Alert exists on Projects, People, Meetings, Inbox and, of your modules, Tasks, Documents and Goals; a row that misses a field shows the line of A4 word for word, and a complete row shows none.
+- [ ] *(API)* Alert exists on Projects, People, Meetings, Inbox and, of your modules, Tasks, Documents and Goals; a row that misses a field shows the line of A4 word for word, and a complete row and a closed row (Done or Cancelled; Done or Won't Do; Achieved or Dropped; an archived document) show none.
 - [ ] *(you)* **Archive this** on Domains, Areas, Goals, Projects and Orgs asks first; Cancel changes nothing; Archive ticks Archived.
 - [ ] *(you)* A Cancelled project is in "What's finished?" and in no "Status is not Done" view of A6; the Waiting On view shows People.
 - [ ] *(you)* Home's left column shows **Needs a place** with the tabs Tasks, Meetings, Inbox, Documents, Projects, Goals (those of your modules), in both Home variants.

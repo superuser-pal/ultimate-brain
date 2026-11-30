@@ -19,7 +19,7 @@ Ignore the module names in square brackets at the start of lines.
 11. In "Areas", add a formula property "At a glance" that returns text: "<n> meeting" (or "<n> meetings") from Meetings to review, or "all clear" when it is 0.
 [Tasks] In "At a glance", also join "<n> due" from Due, after the meetings part, with " · ", left out when 0; "all clear" when both are 0.
 [Tasks] 12. In "Tasks", add a formula property "Countdown" as in 4, from Due instead of Dates, empty when Due is empty or Status is Done or Won't Do.
-13. Add a formula property "Alert" that returns text (decision 0119 §1, 0120 §3): "⚠️ Missing: " followed by what the row lacks, joined with ", ", or empty when it lacks nothing. In "Projects": Status, Priority, Area, Dates, in that order. [Tasks] In "Tasks": Area, Due, in that order. [Documents] In "Documents": Area, only when Origin is not Report. In "People": "Org or Email" when both are empty ([Orgs] off: "Email" when Email is empty). In "Meetings": Area, only when Brain Status is Done. In "Inbox": Area, only when Brain Status is Done and Kind is not Ask, Catch-up, Weekly or Changed. [Planning] In "Goals": Area, only when Status is not Achieved or Dropped.
+13. Add a formula property "Alert" that returns text (decision 0119 §1, 0120 §3): "⚠️ Missing: " followed by what the row lacks, joined with ", ", or empty when it lacks nothing and on a closed row. In "Projects": Status, Priority, Area, Dates, in that order; empty when Status is Done or Cancelled. [Tasks] In "Tasks": Area, Due, in that order; empty when Status is Done or Won't Do. [Documents] In "Documents": Area, only when Origin is not Report and Lifecycle is not Archived. In "People": "Org or Email" when both are empty ([Orgs] off: "Email" when Email is empty). In "Meetings": Area, only when Brain Status is Done. In "Inbox": Area, only when Brain Status is Done and Kind is not Ask, Catch-up, Weekly or Changed. [Planning] In "Goals": Area, only when Status is not Achieved or Dropped.
 Do not change or add any other property.
 ```
 
@@ -52,19 +52,19 @@ if(empty(prop("Due")) or prop("Status") == "Done" or prop("Status") == "Won't Do
 Alert, one per database (0.19.0, decisions 0119 §1, 0120 §3; migration 0032, A4, which holds the same table). Projects:
 
 ```text
-lets(m, [if(empty(prop("Status")), "Status", ""), if(empty(prop("Priority")), "Priority", ""), if(empty(prop("Area")), "Area", ""), if(empty(prop("Dates")), "Dates", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", ")))
+if(prop("Status") == "Done" or prop("Status") == "Cancelled", "", lets(m, [if(empty(prop("Status")), "Status", ""), if(empty(prop("Priority")), "Priority", ""), if(empty(prop("Area")), "Area", ""), if(empty(prop("Dates")), "Dates", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", "))))
 ```
 
 Tasks:
 
 ```text
-lets(m, [if(empty(prop("Area")), "Area", ""), if(empty(prop("Due")), "Due", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", ")))
+if(prop("Status") == "Done" or prop("Status") == "Won't Do", "", lets(m, [if(empty(prop("Area")), "Area", ""), if(empty(prop("Due")), "Due", "")].filter(current != ""), if(m.length() == 0, "", "⚠️ Missing: " + m.join(", "))))
 ```
 
 Documents:
 
 ```text
-if(empty(prop("Area")) and prop("Origin") != "Report", "⚠️ Missing: Area", "")
+if(empty(prop("Area")) and prop("Origin") != "Report" and prop("Lifecycle") != "Archived", "⚠️ Missing: Area", "")
 ```
 
 People (without Orgs: `if(empty(prop("Email")), "⚠️ Missing: Email", "")`):
@@ -127,7 +127,7 @@ Mapping your own tasks database? Build Task Progress and Due over your own Tasks
 ## Verify
 - [ ] (Planning) Create a test goal with two key results: a Number one (Start 4, Current 6, Target 10) shows 33%; a Milestone one with Done checked shows 100%. The goal's Progress shows 67%.
 - [ ] (Planning) Give the test goal a Deadline 10 days from today: Countdown shows "10 days left". Set Status to Achieved: Countdown is empty.
-- [ ] Give a test project Dates ending today: Countdown shows "🟠 Due today"; ending in 2 days, "🟡 2 days left"; in 5, "🟢 5 days left"; yesterday, "🔴 Overdue". Set Status to Cancelled: Countdown is empty. Its Alert shows "⚠️ Missing: Priority, Area" until you set both.
+- [ ] Give a test project Dates ending today: Countdown shows "🟠 Due today"; ending in 2 days, "🟡 2 days left"; in 5, "🟢 5 days left"; yesterday, "🔴 Overdue". Its Alert shows "⚠️ Missing: Priority, Area" while both are empty; set Status to Cancelled: Countdown and Alert are empty (closed rows show no Alert).
 - [ ] (Tasks) Create a project with eight Done and two Won't Do: Task Progress shows 8 completed · 2 dropped · 100%. With three dropped and no other tasks it shows 0 completed · 3 dropped; with no tasks it shows no active tasks.
 - [ ] In Areas, a test area with no meeting shows At a glance "all clear"; link a test meeting dated yesterday, Brain Status New: it shows "1 meeting".
 - [ ] Delete the test goal, key results, project, tasks, meeting and area.
