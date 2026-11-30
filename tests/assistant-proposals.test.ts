@@ -177,6 +177,8 @@ test("proposal new refuses a notion_change that doesn't fit; skips NO_CHANGE and
   };
   await refused(taskChange("status", "To Do", "Done", { target: PROJECT }), "INPUT_INVALID", /target/);
   await refused(taskChange("archived", false, true), "INPUT_INVALID", /property/);
+  // A person you set on a task is never changed: the brain proposes no change to a task's owner (0119 §4).
+  await refused(taskChange("owner", null, "Maria"), "INPUT_INVALID", /property/);
   await refused(taskChange("status", "To Do", null), "INPUT_INVALID", /value_after/);
   await refused(taskChange("project", [], [PERSONAL_PAGE, CLIENTS_PAGE]), "INPUT_INVALID", /value_after/);
   await refused(taskChange("status", "To Do", "Done", { page: "2B8C4D6E1F3A4B5C8D7E9F0A1B2C3D4E" }), "INPUT_INVALID", /page/);

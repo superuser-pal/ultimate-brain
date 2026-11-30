@@ -18,26 +18,39 @@ const QUESTION = "que-8n3v5x1d";
 
 const CLIENTS = area("area-aaaaaaa1", "Clients", { domain: "dom-aaaaaaa1", notion: areaPage(1) });
 
-test("a Cancelled project is closed: it raises no project finding, and a task naming only it has no project", async (context) => {
-  const recent = { updated: daysAgo(1) };
+test("a Cancelled project is closed: no stalled, no-next-step or done-but-open finding, and a task naming only it has no project", async (context) => {
+  // Two old, idle projects in one Area: Old pitch with an open task, Wrapped with every task done.
+  const old = { created: daysAgo(90), updated: daysAgo(90) };
   const root = await world(context, [
     domain("dom-aaaaaaa1", "Work"), CLIENTS,
-    project("prj-ddddddd1", "Old pitch", "area-aaaaaaa1", { notion: projectPage(1), ...recent }),
-    project("prj-ddddddd2", "Launch", "area-aaaaaaa1", { notion: projectPage(2), ...recent }),
+    project("prj-ddddddd1", "Old pitch", "area-aaaaaaa1", { notion: projectPage(1), ...old }),
+    project("prj-ddddddd2", "Launch", "area-aaaaaaa1", { notion: projectPage(2), updated: daysAgo(1) }),
+    project("prj-ddddddd4", "Wrapped", "area-aaaaaaa1", { notion: projectPage(4), updated: daysAgo(1) }),
   ]);
-  const run = await findings(root, snapshot({
-    tasks: [task(1, "Send the deck", { projects: [projectPage(1)] }), task(2, "Draft the plan", { projects: [projectPage(3)] }), task(3, "Ship it", { projects: [projectPage(2)] })],
+  const at = (status: string) => findings(root, snapshot({
+    tasks: [
+      task(1, "Send the deck", { projects: [projectPage(1)] }), task(2, "Draft the plan", { projects: [projectPage(3)] }), task(3, "Ship it", { projects: [projectPage(2)] }),
+      task(4, "Close out", { status: "Done", projects: [projectPage(4)] }),
+    ],
     projects: [
-      projectRow(1, "prj-ddddddd1", "Old pitch", { status: "Cancelled" }),
+      projectRow(1, "prj-ddddddd1", "Old pitch", { status }),
       projectRow(2, "prj-ddddddd2", "Launch"),
-      // A row that isn't in the brain: Cancelled closes it too.
-      projectRow(3, null, "Side thing", { status: "Cancelled" }),
+      // A row that isn't in the brain: Cancelled closes it as Done does.
+      projectRow(3, null, "Side thing", { status }),
+      projectRow(4, "prj-ddddddd4", "Wrapped", { status }),
     ],
     areas: [areaRow(1, "area-aaaaaaa1", "Clients")],
   }));
+  // The control: Active, the same projects raise their findings and their tasks have a project.
+  const active = await at("Active");
+  assert.equal(active.code, 0, active.stdout);
+  const before = keys(active);
+  for (const key of ["project_stalled:prj-ddddddd1", "project_done_but_open:prj-ddddddd4"]) assert.ok(before.includes(key), before.join(", "));
+  assert.ok(!before.includes(`task_no_project:notion:${taskPage(1)}`), before.join(", "));
+  const run = await at("Cancelled");
   assert.equal(run.code, 0, run.stdout);
   const found = keys(run);
-  assert.ok(!found.some((key) => key.endsWith(":prj-ddddddd1")), found.join(", "));
+  assert.ok(!found.some((key) => key.endsWith(":prj-ddddddd1") || key.endsWith(":prj-ddddddd4")), found.join(", "));
   assert.ok(found.includes(`task_no_project:notion:${taskPage(1)}`), found.join(", "));
   assert.ok(found.includes(`task_no_project:notion:${taskPage(2)}`), found.join(", "));
   assert.ok(!found.includes(`task_no_project:notion:${taskPage(3)}`), found.join(", "));
@@ -102,15 +115,31 @@ test("owner_type relation: a Waiting On task names the person's page; your own t
   assert.deepEqual(meeting.json.data.items[1].properties.People, { type: "relation", value: [MARIA_PAGE] });
 });
 
-test("owner_type relation: a Waiting On name that matched no one person sends no owner and warns TASK_OWNER_NOT_SET", async (context) => {
+test("owner_type relation: a Waiting On name that matched no person, or two, sends no owner and warns TASK_OWNER_NOT_SET", async (context) => {
   const dir = await peopleBrain(context, "relation");
-  const run = await tasks(dir, ["--direct"], [{ title: "Ana sends the quote", status: "waiting_on", owner: "Ana" }]);
+  // The skill gives owner_person only for exactly one match (cli §5.14.5), so none and two reach the CLI alike: without it.
+  const run = await tasks(dir, ["--direct"], [
+    { title: "Ana sends the quote", status: "waiting_on", owner: "Ana" },
+    { title: "Mar sends the logo", status: "waiting_on", owner: "Mar" },
+  ]);
   assert.equal(run.code, 0, run.stdout);
-  assert.equal(run.json.data.items[0].properties.People, undefined);
-  assert.deepEqual(run.json.data.items[0].pending_relations, []);
+  for (const item of run.json.data.items) { assert.equal(item.properties.People, undefined); assert.deepEqual(item.pending_relations, []); }
   const warnings = run.json.warnings as Array<{ code: string; message: string }>;
-  assert.deepEqual(warnings.map((w) => w.code), ["TASK_OWNER_NOT_SET"]);
+  assert.deepEqual(warnings.map((w) => w.code), ["TASK_OWNER_NOT_SET", "TASK_OWNER_NOT_SET"]);
   assert.match(warnings[0].message, /^Item 1 "Ana sends the quote"/);
+  assert.match(warnings[1].message, /^Item 2 "Mar sends the logo"/);
+});
+
+test("owner_type relation on a database without People mapped: nothing is sent and nothing warns", async (context) => {
+  const dir = await peopleBrain(context, "relation");
+  const path = join(dir, "brain.json");
+  const config = JSON.parse(await readFile(path, "utf8"));
+  config.notion.tasks.properties.owner = "";
+  await writeFile(path, JSON.stringify(config, null, 2));
+  const run = await tasks(dir, ["--direct"], [{ title: "Maria sends the plan", status: "waiting_on", owner: "Maria", owner_person: MARIA }, { title: "Ana sends the quote", status: "waiting_on", owner: "Ana" }]);
+  assert.equal(run.code, 0, run.stdout);
+  for (const item of run.json.data.items) { assert.deepEqual(Object.keys(item.properties).filter((name) => name === "People" || name === ""), []); assert.deepEqual(item.pending_relations, []); }
+  assert.deepEqual(run.json.warnings ?? [], []);
 });
 
 test("owner_person must name a person note in every mode, and on a question task needs waiting_on", async (context) => {
