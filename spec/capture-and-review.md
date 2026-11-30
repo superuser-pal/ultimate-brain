@@ -375,7 +375,7 @@ From 0.16.0 there is no Review database. A proposal (schema §11) is a file in `
 | Two notes that are the same thing | `merge` | **asked** | waits |
 | An answer to an open question | `answer` | **asked** | waits |
 | A note the agent is unsure about (a possible duplicate person) | `new_item` | **asked** | waits |
-| A project, decision, question, Document or source moved to another Area, or an Area to another Domain | `set_field` | **asked** | waits |
+| A project, decision, question, Document or source moved to another Area, an Area to another Domain, or (0.19.0, 0120 §4) a meeting, Document or source with no Area placed in one | `set_field` | **asked** | waits |
 | A Notion work item changed (a task's status or due date, a project's status) | `notion_change` | **asked** | waits |
 | The cleanup after an exclusion: Remove, Keep, Restore, "is this note independent?" | a `review_notes` with `cleanup` (§5.2) | **asked** | waits (written, never applied) |
 | Anything flagged unsure: an item's `unsure` flags, a note's `note_flags`, two values for one field (0090 §6's flags, kept) | — | **asked** in its part, before its yes | waits |

@@ -117,13 +117,16 @@ Rendered by `brain weekly record` from `plan`'s and `select`'s data, never by th
 ### 3.3 `## Clean-up` (0110 §2, §3)
 - **Already cleaned:** each mechanical item this run applied alone (§15.2), one to-do per item, `- [ ] U<n> · <what was done> (<why>) · tick to undo`, in the order applied. A tick, then Ready, undoes it (§15.4); unticked, it stays done. Left out when the run applied nothing.
 - **For you to tick:** at most **10** doubtful items (§5, §6.1), each `- [ ] C<n> · <the change> · recommended: <yes|no, with its reason> · [Show the change](<the proposal file>)`. Each is a pending proposal in `_proposals/` (0110 §2). In Git the link is the proposal file; in Notion `sync render` writes, under the to-do, a toggle **Show the change** holding the before and after (§15.5) and a line **Your note:**, empty.
-- With neither part, `- Nothing to clean up this week.`
+- **Needs a place** (0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §4): when `no_area` findings (assistant.md §3.3) are left that are no item (none or two suggested Areas, or beyond the cap), one line, rendered by `record`: `- <n> rows have no Area and no one Area I can suggest: say *place them* in Claude Code or Codex.` (`1 row has`). A `no_area` finding with exactly one suggested Area is a doubtful item (§6.1).
+- With none of these parts, `- Nothing to clean up this week.`
 
 **A Notion change in words** (a `notion_change`, CC-373). An Action's `<what>` and a doubtful item's `<the change>` say it by its property (cli.md §5.6), `<page>` being the proposal's `page_title`:
 - `status`: `Set <page> <status>` (`Set Pinecrest signage On Hold`);
 - `due`: `Set the due date of <page> to <D Mon YYYY>`, or `Clear the due date of <page>`;
 - `project`, `area`: `Set the project of <page> to <pages>` (`the area of`), or `Clear the project of <page>` for an empty list;
 - `archived`: `Archive <page>`, or `Unarchive <page>`.
+
+**A placement in words** (`no_area`, 0.19.0): a `set_field` `area` on a note that has none, and a `set_task_area` on a task with no Area, say `Put <title> in <Area>` (`Put "Q3 retro" in Product development`); `recommended: yes (<the evidence text, assistant.md §4.1>)`.
 
 A related page is named by its title: the title of the note whose `notion` is that page, the way the CLI maps relations (cli.md §5.14.1); several are joined with `, `. A page no note has is `a page not in the brain` (`<n> pages not in the brain` for several), never its id. Show the change (§15.5) names values the same way.
 
@@ -205,12 +208,13 @@ A **tick is a yes to a change shown in full**; a decision that needs a value cho
 | reflection stale fact | **doubtful** | `update_fact` | applies it |
 | reflection promotion | **doubtful** (the whole text it adds is shown, 0076 §1) | `add_to_note` | applies it |
 | reflection near duplicate | **doubtful** | `merge` | applies it |
-| `project_misplaced`, `area_no_domain` with a value, `task_no_project` with a value, `project_duplicate`, `area_empty` | **doubtful** | `set_field` or `notion_change`, as assistant.md §6.3 writes the first recommendation with a value | applies it |
+| `project_misplaced`, `area_no_domain` with a value, `task_no_project` with a value, `project_duplicate`, `area_empty`, `no_area` with exactly one suggested Area (0.19.0) | **doubtful** | `set_field` or `notion_change`, as assistant.md §6.3 writes the first recommendation with a value | applies it |
 | a mechanical item while `settings.cleanup.auto` is off (§15.2) | **doubtful** | `merge`, `archive_draft` or `fix_structure` (§15.2) | applies it |
 | a mechanical item while `settings.cleanup.auto` is on | **Already cleaned** | the same, applied alone by the run (`decided_by: cleanup`) | undoes it (§15.3) |
 | a correction group (§8) | **session**, counted in Waiting for you | `review_notes` per claim (§8.4) | none: decided with "what needs my decision" (capture-and-review §7.5) |
 | reflection contradiction | **session**, counted in Waiting for you | `contradiction` (keep both claims, never a chosen value: an unattended run never picks one, 0051) | none |
 | `task_overdue`, `task_stalled`, a blocked task, a finding with no recommendation a proposal can carry | **Focus first** only | none | none: the task is set in Notion (0093 §2) |
+| `no_area` with none or two suggested Areas (0.19.0) | **Needs a place** line only (§3.3), counted | none | none: placed in a session ("place them") |
 
 An ingest's questions are the session's already (capture-and-review §7.5) and are counted in Waiting for you. An `add_task` with the user's words still can't be an item (assistant.md §6.3): the Action's `new_task` carries words the brain wrote from evidence and shows them in full, and an item whose words the user wants changed takes a **Your note:** (§15.4).
 
