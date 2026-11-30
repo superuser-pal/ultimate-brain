@@ -29,6 +29,7 @@ import { citeLabel, contextFor, publishableNote, requireSuppressions, titleWithh
 import { importedItems } from "./selection.ts";
 import { chainOf, FOLLOW_UP } from "./extract.ts";
 import { wholeDocumentMarkdown } from "./whole-links.ts";
+import { areaReadPath, readMarkdown } from "./area-read.ts";
 import { FROM_THE_BRAIN_MARKER } from "./from-the-brain.ts";
 import { planTaskDocument, type TaskDocumentRequest } from "./task-documents.ts";
 import { byPage, newTaskArea, planTaskArea, type PlannedCreate, type TaskArea, type TaskAreaUnset } from "./task-areas.ts";
@@ -1091,7 +1092,15 @@ function renderedContent(note: Note, workspace: Workspace): { body: string | nul
   // A Brief or Decision log the derived-content rule withholds is a notice in its section (cli §5.14.4, "Restricted notes").
   // In a section, a draft links nowhere even with a page from before 0.9.1: Notion shows reviewed knowledge only (cli §5.14.4 `sections`, 0071, CC-261).
   const section = (view: Note | undefined, base: Note): string => view !== undefined && publishState(workspace).withheld.has(view.id) ? WITHHELD_VIEW : notionMarkdown(generatedBlock(view?.body ?? ""), base, workspace, { draftsUnlinked: true });
-  if (note.type === "area") { const brief = workspace.notes.find((x) => x.type === "view" && x.attributes.view_kind === "area_brief" && x.attributes.area === note.id); if (brief === undefined) return { body: null, sections: null }; const sections = { Brief: section(brief, brief) }; return { body: null, sections, hash: hash(JSON.stringify(sections)) }; }
+  // The Area brain brief: the area's read first, when it has one, then the brief's generated block ("Brief" before 0.19.0; cli §5.14.4, 0121).
+  // A read the derived-content rule withholds is left out: the facts still follow, or their own withheld line.
+  if (note.type === "area") {
+    const brief = workspace.notes.find((x) => x.type === "view" && x.attributes.view_kind === "area_brief" && x.attributes.area === note.id); if (brief === undefined) return { body: null, sections: null };
+    const read = workspace.notes.find((x) => x.path === areaReadPath(note) && x.type === "view" && x.attributes.view_kind === "area_read" && x.attributes.area === note.id && !publishState(workspace).withheld.has(x.id));
+    const facts = section(brief, brief);
+    const sections = { "Area brain brief": read === undefined ? facts : `${notionMarkdown(readMarkdown(read), read, workspace, { draftsUnlinked: true })}\n\n${facts}` };
+    return { body: null, sections, hash: hash(JSON.stringify(sections)) };
+  }
   // A source's digest is written once (0043).
   if (note.type === "source") { if (!hasInboxBody(note)) return { body: null, sections: null }; const body = digestBody(note); return { body, sections: null, hash: hash(body) }; }
   if (isReport(note)) { const body = notionMarkdown(note.body.replace(/^\n+/, ""), note, workspace); return { body, sections: null, hash: hash(body) }; }
@@ -1104,7 +1113,7 @@ function renderedContent(note: Note, workspace: Workspace): { body: string | nul
     const body = wholeDocumentMarkdown(above, workspace.notes, (id) => workspace.get(id)) + (at < 0 ? "" : `\n${notionMarkdown(rows.slice(at + 1).join("\n"), note, workspace)}`);
     return { body, sections: null, hash: hash(body) };
   }
-  if (note.type === "reference") { const body = notionMarkdown(note.body, note, workspace); return { body, sections: null, hash: hash(body) }; } if (note.type === "project") { const brief = workspace.notes.find((x) => x.path === `${note.path.slice(0, note.path.lastIndexOf("/"))}/brief.md`); const log = workspace.notes.find((x) => x.path === `${note.path.slice(0, note.path.lastIndexOf("/"))}/decision-log.md`); const sections = { Brief: section(brief, note), "Decision log": section(log, note) }; return { body: null, sections, hash: hash(JSON.stringify(sections)) }; } return { body: null, sections: null }; }
+  if (note.type === "reference") { const body = notionMarkdown(note.body, note, workspace); return { body, sections: null, hash: hash(body) }; } if (note.type === "project") { const brief = workspace.notes.find((x) => x.path === `${note.path.slice(0, note.path.lastIndexOf("/"))}/brief.md`); const log = workspace.notes.find((x) => x.path === `${note.path.slice(0, note.path.lastIndexOf("/"))}/decision-log.md`); const sections = { "Project brief": section(brief, note), "Decision log": section(log, note) }; return { body: null, sections, hash: hash(JSON.stringify(sections)) }; } return { body: null, sections: null }; }
 function generatedBlock(body: string): string { const start = body.indexOf("<!-- @generated:start -->"); const end = body.indexOf("<!-- @generated:end -->"); return start >= 0 && end > start ? body.slice(start + "<!-- @generated:start -->".length, end).trim() : body.trim(); }
 /** Types that get a Notion page only once reviewed (0071); a draft person keeps its page. */
 const REVIEWED_ONLY_TYPES = new Set(["reference"]);

@@ -189,12 +189,12 @@ test("render: a source from before 0.6.0 with notion_text full sends no Full tex
   await assertLintClean(dir);
 });
 
-test("render: an area page gets its Brief section from the area Brief, with links to published pages", async (context) => {
+test("render: an area page gets its Area brain brief section from the area Brief, with links to published pages", async (context) => {
   const dir = await inboxBrain(context);
   const result = await run(dir, ["sync", "render", "--ids", "area-2m7c4h8n"]);
   const [item] = result.json.data.items;
   assert.equal(item.body, null);
-  assert.deepEqual(item.sections, { Brief: "## Projects\n- [Acme website](https://www.notion.so/2b3c4d5e6f7a4b9c8d1e2f3a4b5c6d7e) — Active\n\n## Recent decisions\n- Nothing reviewed yet: 1 note waiting for your decision\n\n## Open questions and risks\n- Nothing reviewed yet: 1 note waiting for your decision\n\n## Documents\n- None" });
+  assert.deepEqual(item.sections, { "Area brain brief": "## Projects\n- [Acme website](https://www.notion.so/2b3c4d5e6f7a4b9c8d1e2f3a4b5c6d7e) — Active\n\n## Recent decisions\n- Nothing reviewed yet: 1 note waiting for your decision\n\n## Open questions and risks\n- Nothing reviewed yet: 1 note waiting for your decision\n\n## Documents\n- None" });
 });
 
 const REPORT_BODY = [
