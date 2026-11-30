@@ -125,12 +125,24 @@ export const markdown = (body) => body.replace(/<details>\n<summary>(.*?)<\/summ
 // Factory's page). A row there is created from that template and its body is left to it: writing a body would
 // replace the template's content.
 const TEMPLATED = new Set(["Domains", "Areas", "Goals", "Projects", "People", "Orgs", "Factories"]);
-const hash = (record) => createHash("sha256").update(JSON.stringify([record.properties, record.body])).digest("hex").slice(0, 16);
+const hash = (record) => createHash("sha256").update(JSON.stringify(["2", record.properties, record.body])).digest("hex").slice(0, 16);
+// On an update, a property the seed no longer sets is emptied, so a row returns to the seed and nothing lingers.
+const EMPTY = { text: { rich_text: [] }, select: { select: null }, status: null, multi_select: { multi_select: [] }, checkbox: { checkbox: false }, number: { number: null }, email: { email: null }, url: { url: null }, date: { date: null }, relation: { relation: [] } };
+function cleared(record) {
+  const out = {};
+  for (const [name, p] of Object.entries(DATABASES[record.database].properties)) {
+    const empty = EMPTY[p.type.split(":")[0]];
+    if (!(name in record.properties) && empty) out[name] = empty;
+  }
+  return out;
+}
 
 // ---- Run ---------------------------------------------------------------------------------------------------------
 const { title, found } = await discover();
 console.log(`space: ${title} · ${Object.keys(found).length} databases found under the root · anchor ${ANCHOR} · zone ${ZONE}${DRY ? " · dry run" : ""}`);
 const sources = new Set(Object.values(found).map((f) => f.source.replace(/-/g, "")));
+// The database ids a brain's brain.json names (make-brain.mjs --databases), kept beside the map.
+if (!DRY) writeFileSync(join(STATE, "databases.json"), JSON.stringify(Object.fromEntries(Object.entries(found).map(([name, f]) => [name.toLowerCase().replace(/ /g, "_"), f.database])), null, 1) + "\n");
 const inside = (page) => page.parent?.type === "data_source_id" && sources.has(page.parent.data_source_id.replace(/-/g, ""));
 
 if (flag("--trial")) {
@@ -175,7 +187,7 @@ for (const record of records.rows) {
   const selfRelation = Object.entries(record.properties).some(([n, p]) => p.type === "relation" && DATABASES[record.database].properties[n].type === `relation:${record.database}`);
   if (entry && entry.hash === h) { stats.unchanged++; continue; }
   if (entry) {
-    await api("PATCH", `/pages/${entry.page}`, { properties: properties(record, map, true) }, `${record.database} ${record.key}`);
+    await api("PATCH", `/pages/${entry.page}`, { properties: { ...cleared(record), ...properties(record, map, true) } }, `${record.database} ${record.key}`);
     if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(record.body) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
     entry.hash = h; stats.updated++;
   } else {
