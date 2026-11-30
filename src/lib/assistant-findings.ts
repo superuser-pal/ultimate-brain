@@ -600,10 +600,9 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     let basis: NoAreaEvidence["basis"] = "projects";
     if (counted.length === 0) {
       // 2. By related notes: they share a person with it, or name its id in their frontmatter.
-      const people = new Set(PERSON_FIELDS.flatMap((field) => list(subject.attributes[field])).filter((id) => id.startsWith("per-")));
+      const people = new Set(peopleOf(subject));
       const named = naming.get(subject.id) ?? new Set<Note>();
-      counted = placedNotes.filter((other) => other.id !== subject.id
-        && (named.has(other) || PERSON_FIELDS.some((field) => list(other.attributes[field]).some((id) => people.has(id)))))
+      counted = placedNotes.filter((other) => other.id !== subject.id && (named.has(other) || peopleOf(other).some((id) => people.has(id))))
         .map((other) => String(other.attributes.area));
       basis = counted.length > 0 ? "related" : "none";
     }
@@ -659,8 +658,11 @@ export function computeFindings(input: FindingsInput): FindingsResult {
 /** `no_area`'s evidence (assistant.md §3.3): what it was placed by, the Areas counted (at most 3) and how many things were counted. */
 export interface NoAreaEvidence { basis: "projects" | "related" | "none"; candidates: Array<{ area: string; count: number }>; of: number }
 
-/** The person lists a related note shares with the subject (assistant.md §3.3 "a `per-` id in both `people` lists"). */
-const PERSON_FIELDS = ["people"] as const;
+/** A note's people (assistant.md §3.3 step 2): a meeting's `attendees`, any other note's `people`; a Document or a source has none. */
+function peopleOf(note: Note): string[] {
+  if (note.type === "reference" || note.type === "source") return [];
+  return list(note.attributes[note.type === "meeting" ? "attendees" : "people"]).filter((id) => id.startsWith("per-"));
+}
 
 /** Every string a frontmatter value holds, at any depth: a note names an id when it is one of them. */
 function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
@@ -672,16 +674,16 @@ function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
 
 /**
  * The suggested Areas of a `no_area` finding (assistant.md §3.3, 0120 §4), from its evidence, in its candidates' order: by its projects, one or two
- * Areas (three or more, none); by related notes, the one Area with a clear lead (N ≥ AREA_LEAD_MIN_NOTES and 3 × t1 ≥ 2 × N), else the two tied
- * Areas holding most (t1 = t2 and 3 × (t1 + t2) ≥ 2 × N), else none.
+ * Areas (three or more, none); by related notes, the one Area with a clear lead (N ≥ AREA_LEAD_MIN_NOTES and 3 × t1 ≥ 2 × N), else exactly two
+ * Areas tied at the top (t1 = t2 > t3) holding enough (3 × (t1 + t2) ≥ 2 × N), else none: a three-way tie suggests none (0120 §7).
  */
 export function suggestedAreas(evidence: NoAreaEvidence): string[] {
-  const [first, second] = evidence.candidates;
+  const [first, second, third] = evidence.candidates;
   if (first === undefined || evidence.basis === "none") return [];
   if (evidence.basis === "projects") return evidence.candidates.length <= 2 ? evidence.candidates.map((candidate) => candidate.area) : [];
   const n = evidence.of;
   if (n >= AREA_LEAD_MIN_NOTES && 3 * first.count >= 2 * n) return [first.area];
-  if (second !== undefined && first.count === second.count && 3 * (first.count + second.count) >= 2 * n) return [first.area, second.area];
+  if (second !== undefined && first.count === second.count && second.count > (third?.count ?? 0) && 3 * (first.count + second.count) >= 2 * n) return [first.area, second.area];
   return [];
 }
 

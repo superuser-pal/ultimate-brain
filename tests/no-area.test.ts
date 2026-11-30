@@ -145,10 +145,24 @@ test("no_area on a meeting: within 90 days; suggested by its projects, else by r
     decision("dec-fffffff2", "Close the shop", { area: OLD, ...names("mtg-fffffff1") }), // an archived Area doesn't count
     // A proposal naming it isn't a related note.
     note({ path: "_proposals/prp-fffffff3.md", id: "prp-fffffff3", type: "proposal", title: "x", area: CLIENTS, target: "mtg-fffffff1" }),
+    // Three Areas tied at the top: no clear lead and no two-way tie, so none (0120 §7).
+    meeting("mtg-hhhhhhh1", "Three-way chat", daysAgo(4)),
+    decision("dec-hhhhhhh1", "Book the venue", { area: CLIENTS, ...names("mtg-hhhhhhh1") }),
+    decision("dec-hhhhhhh2", "Pay the venue", { area: FINANCE, ...names("mtg-hhhhhhh1") }),
+    decision("dec-hhhhhhh3", "Test the venue", { area: LAB, ...names("mtg-hhhhhhh1") }),
+    // A meeting's people are its attendees; another note's its people (§3.3 step 2).
+    meeting("mtg-ggggggg1", "Studio visit", daysAgo(4), { attendees: ["per-ggggggg1"] }),
+    project("prj-ggggggg1", "Studio fit-out", CLIENTS, { notion: projectPage(7), people: ["per-ggggggg1"], ...recent }),
+    meeting("mtg-ggggggg2", "Studio walk", daysAgo(20), { area: CLIENTS, attendees: ["per-ggggggg1"] }),
+    meeting("mtg-ggggggg3", "Other walk", daysAgo(20), { area: FINANCE, attendees: ["per-ggggggg9"] }),
   ]);
   const run = await findings(root, snapshot({ projects: PROJECT_ROWS, areas: AREA_ROWS }), ["--signal", "no_area", "--limit", "20"]);
   assert.equal(run.code, 0, run.stdout);
-  assert.deepEqual(keys(run), ["mtg-ddddddd1", "mtg-aaaaaaa2", "mtg-aaaaaaa1", "mtg-fffffff1", "mtg-eeeeeee1", "mtg-aaaaaaa4", "mtg-bbbbbbb1", "mtg-ccccccc1"].map((id) => `no_area:${id}`));
+  assert.deepEqual(keys(run), ["mtg-ddddddd1", "mtg-aaaaaaa2", "mtg-aaaaaaa1", "mtg-fffffff1", "mtg-eeeeeee1", "mtg-aaaaaaa4", "mtg-bbbbbbb1", "mtg-ccccccc1", "mtg-ggggggg1", "mtg-hhhhhhh1"].map((id) => `no_area:${id}`));
+  assert.deepEqual(byKey(run)["no_area:mtg-hhhhhhh1"]!.evidence, { basis: "related", candidates: [{ area: CLIENTS, count: 1 }, { area: FINANCE, count: 1 }, { area: LAB, count: 1 }], of: 3 });
+  assert.deepEqual(recs(byKey(run)["no_area:mtg-hhhhhhh1"]!), ["a place_note null put it in an Area (say which)"], "1, 1 and 1 of 3: a three-way tie suggests none");
+  assert.deepEqual(byKey(run)["no_area:mtg-ggggggg1"]!.evidence, { basis: "related", candidates: [{ area: CLIENTS, count: 2 }], of: 2 }, "a project's people and a meeting's attendees");
+  assert.deepEqual(recs(byKey(run)["no_area:mtg-ggggggg1"]!), [`a place_note ${CLIENTS} put it in Clients`]);
   const found = byKey(run);
   const kickoff = found["no_area:mtg-aaaaaaa1"]!;
   assert.deepEqual(kickoff.subject, { kind: "meeting", id: "mtg-aaaaaaa1", page_id: null, title: "Kickoff call", current: { area: null, projects: ["prj-aaaaaaa1"] } });
@@ -173,6 +187,8 @@ test("no_area on a meeting: within 90 days; suggested by its projects, else by r
     "Clear lead chat (meeting) · no Area, 2 of its 3 related notes are in Clients\n",
     "Muddled chat (meeting) · no Area, its related notes point nowhere clearly\n   a) put it in an Area (say which)\n",
     "Edge sync (meeting) · no Area, nothing to go by\n",
+    "Three-way chat (meeting) · no Area, its related notes point nowhere clearly\n",
+    "Studio visit (meeting) · no Area, 2 of its 2 related notes are in Clients\n",
   ]) assert.ok(report.includes(line), `${line}\n${report}`);
 });
 
@@ -248,23 +264,26 @@ test("the snapshot's task factories: optional, page ids only", async (context) =
   assert.equal((await findings(root, snapshot({ tasks: [task(1, "Ship the API", { factories: [factoryPage(1)] })], areas: AREA_ROWS }))).code, 0);
 });
 
-test("place_note: a meeting's Area is proposed, written only after a yes, and its finding is gone", async (context) => {
+test("place_note: a meeting whose people point to one Area has it proposed, written only after a yes, and its finding is gone", async (context) => {
   const root = await world(context, [
     WORK, ...AREAS, ...PROJECTS,
-    meeting("mtg-aaaaaaa1", "Kickoff call", daysAgo(10), { projects: ["prj-aaaaaaa1"], attendees: [], source: "src-aaaaaaa9" }),
+    // Its attendees are the people of two notes in Clients (a project's people, another meeting's attendees).
+    meeting("mtg-aaaaaaa1", "Kickoff call", daysAgo(10), { attendees: ["per-ggggggg1"], source: "src-aaaaaaa9" }),
     source("src-aaaaaaa9", "Kickoff call minutes", { captured: stampAgo(10) }),
+    project("prj-ggggggg1", "Studio fit-out", CLIENTS, { notion: projectPage(7), people: ["per-ggggggg1"], ...recent }),
+    meeting("mtg-ggggggg2", "Studio walk", daysAgo(20), { area: CLIENTS, attendees: ["per-ggggggg1"], source: "src-ggggggg9" }),
   ]);
   const snap = snapshot({ projects: PROJECT_ROWS, areas: AREA_ROWS });
   const path = "knowledge/meetings/mtg-aaaaaaa1.md";
   const area = async () => (parseFrontmatter(await readFile(join(root, path), "utf8")).attributes as Record<string, unknown>).area;
   const first = await findings(root, snap, ["--signal", "no_area"]);
   const [finding] = first.json.data.findings;
-  assert.equal(finding.recommendations[0].action, "place_note");
+  assert.deepEqual([finding.key, finding.evidence.basis, finding.recommendations[0].action, finding.recommendations[0].value], ["no_area:mtg-aaaaaaa1", "related", "place_note", CLIENTS]);
   assert.equal(await area(), undefined, "findings writes nothing");
 
   // §6.1: place_note is a set_field on the meeting's area.
   const input = join(dirname(root), "proposal.json");
-  await writeFile(input, JSON.stringify(withPassages({ proposals: [{ kind: "set_field", target: "mtg-aaaaaaa1", field: "area", after: finding.recommendations[0].value, why: "no Area, its projects are in Clients", source: "agent:ultimate-assistant/20261106T100000Z", finding: finding.key }] })));
+  await writeFile(input, JSON.stringify(withPassages({ proposals: [{ kind: "set_field", target: "mtg-aaaaaaa1", field: "area", after: finding.recommendations[0].value, why: "no Area, 2 of its 2 related notes are in Clients", source: "agent:ultimate-assistant/20261106T100000Z", finding: finding.key }] })));
   const created = await brain(["proposal", "new", "--brain", root, "--input", input, "--now", AS_OF, "--json"]);
   assert.equal(created.code, 0, created.stdout);
   const id = created.json.data.created[0].id;
