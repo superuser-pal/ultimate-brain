@@ -186,30 +186,66 @@ test("area brief writes the read whole, first in its own file, and logs it; with
   const lint = await brain(["lint", "--brain", root, "--json"]);
   assert.deepEqual(lint.json.data.issues.filter((issue: { path: string }) => issue.path === READ), [], "lint accepts the read");
 
-  // An hour later nothing changed since the read: `since` is its as_of, so its changes are none, and the read is rewritten once with them.
+  // The unchanged rule: an hour later nothing changed since the read and its lines are the same, so nothing is written (0121 §3).
   const later = "2026-11-06T11:00:00Z";
   const reread = await areaRead(root, [CLIENTS], SNAPSHOT, later);
   assert.deepEqual(reread.json.data.previous, { as_of: NOW, by: "weekly", inputs: first.json.data.inputs });
   assert.equal(reread.json.data.since, NOW);
   assert.deepEqual(reread.json.data.changes, []);
-  const second = await areaBrief(root, [CLIENTS, "--by", "session"], { highlights: ["Nothing new."], recommendation: null }, SNAPSHOT, later);
-  assert.equal(second.json.data.unchanged, false);
-  assert.match(second.json.data.markdown, /^As of 6 Nov 2026 · from a session\nHighlights:\n- Nothing new\.\nRecommendation: None\.\n/);
-  const kept = parseFrontmatter(await readFile(join(root, READ), "utf8")).attributes;
-  assert.equal(kept.id, attributes.id, "replaced whole, under the same id");
-
-  // The unchanged rule: inputs equal to the file's, nothing written, the read keeps its text and date (0121 §3).
-  const before = await readFile(join(root, READ), "utf8");
-  const third = await areaBrief(root, [CLIENTS, "--by", "weekly"], { highlights: ["Something else."], recommendation: null }, SNAPSHOT, "2026-11-06T12:00:00Z");
-  assert.equal(third.code, 0, third.stdout);
-  assert.deepEqual(third.json.data, { path: READ, markdown: second.json.data.markdown, as_of: later, inputs: second.json.data.inputs, unchanged: true });
-  assert.equal(await readFile(join(root, READ), "utf8"), before);
-  assert.equal((await logLines(root)).length, 2, "an unchanged read logs nothing");
-  const check = await areaRead(root, [CLIENTS], SNAPSHOT, "2026-11-06T12:00:00Z");
-  assert.equal(check.json.data.changed, false);
+  assert.equal(reread.json.data.inputs, first.json.data.inputs, "the changes are not hashed");
+  assert.equal(reread.json.data.changed, false);
+  const second = await areaBrief(root, [CLIENTS, "--by", "session"], { highlights: ["Something else."], recommendation: null }, SNAPSHOT, later);
+  assert.equal(second.code, 0, second.stdout);
+  assert.deepEqual(second.json.data, { path: READ, markdown, as_of: NOW, inputs: first.json.data.inputs, unchanged: true });
+  assert.equal(await readFile(join(root, READ), "utf8"), text, "the read keeps its text and date");
+  assert.equal((await logLines(root)).length, 1, "an unchanged read logs nothing");
 });
 
-test("area brief and area read refuse a bad input, no --by, an unknown or archived Area and a --week that isn't a weekly review", async (context) => {
+test("the week after a read that had changes, a quiet week keeps it and its date; a changed line with no changes rewrites it, Nothing new", async (context) => {
+  const root = await world(context, [
+    WORK,
+    area(CLIENTS, "Clients", { domain: "dom-aaaaaaa1", notion: areaPage(1) }),
+    project("prj-aaaaaaa1", "Acme website", CLIENTS, { notion: projectPage(1), updated: daysAgo(1), notion_fields: { status: "Active" } }),
+    goal("gol-aaaaaaa1", "Grow revenue", CLIENTS, { notion_fields: { status: "Active", progress: 0.4 } }),
+  ]);
+  const first = await areaBrief(root, [CLIENTS, "--by", "weekly"], INPUT, null);
+  assert.equal(first.code, 0, first.stdout);
+  const read = await areaRead(root, [CLIENTS], null);
+  assert.equal(read.json.data.changes.length, 0, "the read is dated today: its own week's changes are behind it");
+  const written = await readFile(join(root, READ), "utf8");
+
+  const nextWeek = "2026-11-13T10:00:00Z";
+  const quiet = await areaRead(root, [CLIENTS], null, nextWeek);
+  assert.deepEqual(quiet.json.data.changes, []);
+  assert.equal(quiet.json.data.changed, false, "the week before had changes; this one has none and the same lines");
+  const kept = await areaBrief(root, [CLIENTS, "--by", "weekly"], { highlights: ["Nothing new."], recommendation: null }, null, nextWeek);
+  assert.equal(kept.json.data.unchanged, true, kept.stdout);
+  assert.equal(kept.json.data.as_of, NOW, "last week's date");
+  assert.equal(await readFile(join(root, READ), "utf8"), written, "the file and its date as they were");
+
+  // A new overdue task: no change in the notes, but a line moved, so the read is rewritten with Nothing new and the new line.
+  const overdue = { ...snapshot({ tasks: [task(1, "Send the quote", { projects: [projectPage(1)], due: "2026-11-10" })], projects: [projectRow(1, "prj-aaaaaaa1", "Acme website")], areas: [areaRow(1, CLIENTS, "Clients")], as_of: nextWeek }), meetings_to_review: [] };
+  const moved = await areaRead(root, [CLIENTS], overdue, nextWeek);
+  assert.deepEqual(moved.json.data.changes, []);
+  assert.equal(moved.json.data.lines.waiting, "Waiting on you: 1 task overdue");
+  assert.equal(moved.json.data.changed, true);
+  const rewritten = await areaBrief(root, [CLIENTS, "--by", "weekly"], { highlights: ["Nothing new."], recommendation: null }, overdue, nextWeek);
+  assert.equal(rewritten.json.data.unchanged, false, rewritten.stdout);
+  assert.equal(rewritten.json.data.markdown, "As of 13 Nov 2026 · from the weekly review\nHighlights:\n- Nothing new.\nRecommendation: None.\nWaiting on you: 1 task overdue\nGoals: Grow revenue · 40%");
+});
+
+test("Gone quiet leaves out a project_stalled you dismissed; an unreadable dismissals file is refused", async (context) => {
+  const root = await world(context, NOTES);
+  await mkdir(join(root, "_assistant"), { recursive: true });
+  await writeFile(join(root, "_assistant/dismissals.json"), `${JSON.stringify({ version: 1, dismissals: [{ key: "project_stalled:prj-aaaaaaa2", reason: "paused on purpose", dismissed_at: "2026-11-01T10:00:00Z", until: "2026-12-01T10:00:00Z" }] }, null, 2)}\n`);
+  const run = await areaRead(root, [CLIENTS]);
+  assert.equal(run.code, 0, run.stdout);
+  assert.equal(run.json.data.lines.gone_quiet, "Gone quiet: Cedar app; Delta site; Echo shop", "Beta portal was dismissed");
+  await writeFile(join(root, "_assistant/dismissals.json"), "{ not json");
+  assert.equal((await areaRead(root, [CLIENTS])).json.error.code, "DISMISSALS_UNREADABLE");
+});
+
+test("area brief and area read refuse a bad input, no --by, an unknown or archived Area, a title two live Areas share and a --week that isn't a weekly review", async (context) => {
   const root = await world(context, NOTES);
   const refused = async (input: unknown, pointer: string) => {
     const run = await areaBrief(root, [CLIENTS, "--by", "weekly"], input);
@@ -237,6 +273,12 @@ test("area brief and area read refuse a bad input, no --by, an unknown or archiv
   assert.equal(archived.json.error.code, "UNKNOWN_ID", "an archived Area has no read");
   assert.equal((await areaRead(root, ["Old shop"])).json.error.code, "UNKNOWN_ID");
   assert.equal((await areaRead(root, [CLIENTS, "--week", "areas/area-aaaaaaa1.md"])).json.error.code, "INPUT_INVALID");
+  const twin = await world(context, [WORK, area(CLIENTS, "Clients", { domain: "dom-aaaaaaa1" }), area(FINANCE, "clients", { domain: "dom-aaaaaaa1" }), area(OLD, "Finance", { lifecycle: "archived" }), area("area-aaaaaaa4", "Finance")]);
+  const shared = await areaRead(twin, ["Clients"], null);
+  assert.equal(shared.json.error.code, "INPUT_INVALID", "a read never lands on the wrong Area");
+  assert.match(shared.json.error.message, new RegExp(`${CLIENTS} and ${FINANCE}`));
+  assert.equal((await areaRead(twin, [CLIENTS], null)).code, 0, "by id it is one Area");
+  assert.equal((await areaRead(twin, ["Finance"], null)).json.data.area.id, "area-aaaaaaa4", "an archived Area doesn't share its title");
   assert.equal((await brain(["area", "read", "--brain", root, "--json"])).json.error.code, "USAGE");
 });
 
@@ -304,7 +346,6 @@ test("a restricted note is left out of what the read rests on, and the read neve
   assert.ok(!ids(after).includes(whole.id), "restricted whole: not given");
   assert.ok(!ids(after).includes(part.id), "with a restricted claim (the awaiting-cleanup form): not given");
   for (const text of ["Pricing", "95,000", "Price set"]) assert.ok(!after.stdout.includes(text), `nothing of them is in what the read rests on: "${text}"`);
-  assert.notEqual(after.json.data.inputs, before.json.data.inputs);
   const brief = await brain(["area", "brief", "area-2m7c4h8n", "--input", await file(dir, "brief", { highlights: ["Launch moved."], recommendation: null }), "--by", "session", "--brain", dir, "--now", now, "--json"]);
   assert.equal(brief.code, 0, brief.stdout);
   const read = await readFile(join(dir, "areas/briefs/clients.read.md"), "utf8");
@@ -344,6 +385,9 @@ test("render: the Area brain brief holds the read, then the facts; without a rea
   assert.equal(record.code, 0, record.stdout);
   const changed = async () => (await run(["sync", "render", "--changed"])).json.data.items.find((item: { id: string }) => item.id === "area-2m7c4h8n");
   assert.equal(await changed(), undefined);
+  // Something new in the area the week after: the next read is written.
+  const projectFile = join(dir, "projects/acme-website/project.md");
+  await writeFile(projectFile, (await readFile(projectFile, "utf8")).replace(/^updated: .*$/m, "updated: 2026-12-15"));
   const next = await brain(["area", "brief", "area-2m7c4h8n", "--input", await file(dir, "brief", { highlights: ["Launch confirmed."], recommendation: null }), "--by", "weekly", "--brain", dir, "--now", "2026-12-17T09:00:00Z", "--json"]);
   assert.equal(next.json.data.unchanged, false, next.stdout);
   assert.match((await changed()).sections["Area brain brief"], /^As of 17 Dec 2026 · from the weekly review\nHighlights:\n- Launch confirmed\.\n/);
