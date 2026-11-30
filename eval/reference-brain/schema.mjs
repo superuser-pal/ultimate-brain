@@ -1,0 +1,119 @@
+// The Notion side of the reference brain (CC-424, decision 0118 §3): the databases of a space at migration 0031,
+// with only the properties a seed row may carry. Formulas, rollups, buttons and created/edited times are Notion's.
+// A two-way relation is written from one side only (the side listed here); Notion fills the other.
+//
+// Types: title, text, select, status, multi_select, checkbox, date, number, email, url, relation:<Database>.
+
+const WORKFLOW = {
+  Workflow: { type: "select", options: ["Standard", "Connected"] },
+  "Work type": { type: "select", options: ["Software", "General"] },
+  "Logging level": { type: "select", options: ["Tasks only", "Tasks + final outputs", "Full durable record", "Custom"] },
+  "Log artifacts": { type: "multi_select", options: ["Briefs", "Plans", "Specifications", "Decisions", "Final deliverables"] },
+};
+const SYSTEM = { "Brain ID": { type: "text" }, "Last Synced": { type: "date" } };
+const LIFECYCLE = { type: "select", options: ["Draft", "Reviewed", "Disputed", "Archived"] };
+
+// Order matters: a database comes after every database its relations point to, a self relation aside.
+export const DATABASES = {
+  Orgs: {
+    prefix: "org",
+    properties: {
+      Name: { type: "title" }, Summary: { type: "text" },
+      Relationship: { type: "select", options: ["Client", "Prospect", "Partner", "Supplier", "Employer", "Other"] },
+      Website: { type: "url" }, Archived: { type: "checkbox" }, ...SYSTEM,
+    },
+  },
+  Domains: {
+    prefix: "dom",
+    properties: { Name: { type: "title" }, Summary: { type: "text" }, Archived: { type: "checkbox" }, Org: { type: "relation:Orgs" }, ...SYSTEM },
+  },
+  Areas: {
+    prefix: "area",
+    properties: {
+      Name: { type: "title" }, Summary: { type: "text" }, Domain: { type: "relation:Domains", limit: 1 },
+      Archived: { type: "checkbox" }, ...WORKFLOW, ...SYSTEM,
+    },
+  },
+  Goals: {
+    prefix: "goal",
+    properties: {
+      Name: { type: "title" }, Summary: { type: "text" }, Why: { type: "text" }, Deadline: { type: "date" },
+      Status: { type: "select", options: ["Not Started", "Active", "Achieved", "Dropped"] },
+      Area: { type: "relation:Areas" }, Archived: { type: "checkbox" }, ...SYSTEM,
+    },
+  },
+  "Key Results": {
+    prefix: null, // Notion only: the brain keeps no note for a key result
+    properties: {
+      Name: { type: "title" }, Goal: { type: "relation:Goals" }, Kind: { type: "select", options: ["Number", "Milestone"] },
+      Start: { type: "number" }, Current: { type: "number" }, Target: { type: "number" }, Unit: { type: "text" },
+      Done: { type: "checkbox" }, Due: { type: "date" },
+    },
+  },
+  People: {
+    prefix: "per",
+    properties: {
+      Name: { type: "title" }, Summary: { type: "text" }, Lifecycle: LIFECYCLE, Role: { type: "text" },
+      Org: { type: "relation:Orgs" }, Email: { type: "email" }, ...SYSTEM,
+    },
+  },
+  Projects: {
+    prefix: "prj",
+    properties: {
+      Name: { type: "title" }, Summary: { type: "text" },
+      Status: { type: "select", options: ["Planned", "Active", "On Hold", "Done"] },
+      Priority: { type: "select", options: ["High", "Medium", "Low"] },
+      Dates: { type: "date" }, Area: { type: "relation:Areas" }, Goal: { type: "relation:Goals" },
+      Client: { type: "relation:Orgs" }, People: { type: "relation:People" }, "Key Facts": { type: "text" },
+      Archived: { type: "checkbox" }, ...WORKFLOW, ...SYSTEM,
+    },
+  },
+  Factories: {
+    prefix: "fac",
+    properties: {
+      Name: { type: "title" }, Area: { type: "relation:Areas", limit: 1 }, Projects: { type: "relation:Projects" },
+      Workflow: WORKFLOW.Workflow, "Overview as of": { type: "date" }, Archived: { type: "checkbox" }, ...SYSTEM,
+    },
+  },
+  Meetings: {
+    prefix: "src",
+    properties: {
+      Name: { type: "title" }, Date: { type: "date" }, Attendees: { type: "relation:People" },
+      Project: { type: "relation:Projects" }, Area: { type: "relation:Areas" },
+      "Brain Status": { type: "select", options: ["New", "Ready", "Done", "Skipped"] },
+      "Ingested At": { type: "date" }, "Brain ID": { type: "text" },
+    },
+  },
+  Inbox: {
+    prefix: "src",
+    properties: {
+      Name: { type: "title" },
+      Kind: { type: "select", options: ["Capture", "File", "Email", "Chat", "Note", "Ask", "Catch-up", "Weekly", "Changed"] },
+      Summary: { type: "text" }, People: { type: "relation:People" }, Project: { type: "relation:Projects" },
+      Area: { type: "relation:Areas" }, "Brain Status": { type: "select", options: ["New", "Ready", "Done"] },
+      "Document asked": { type: "checkbox" }, "Only keep": { type: "text" }, "Changed from": { type: "relation:Inbox" },
+      "What changed": { type: "text" }, ...SYSTEM,
+    },
+  },
+  Tasks: {
+    prefix: "tsk",
+    properties: {
+      Name: { type: "title" },
+      Status: { type: "status", options: ["Someday", "To Do", "Waiting On", "Doing", "Done", "Won't Do"] },
+      Due: { type: "date" }, Project: { type: "relation:Projects" }, Area: { type: "relation:Areas" },
+      Meeting: { type: "relation:Meetings" }, Source: { type: "relation:Inbox" },
+      Factory: { type: "relation:Factories", limit: 1 }, Kind: { type: "select", options: ["Task", "Question", "Risk"] },
+      "Document asked": { type: "checkbox" }, "Brain ID": { type: "text" },
+    },
+  },
+  Documents: {
+    prefix: "doc",
+    properties: {
+      Name: { type: "title" }, Summary: { type: "text" }, Lifecycle: LIFECYCLE, Project: { type: "relation:Projects" },
+      Area: { type: "relation:Areas" }, Sources: { type: "relation:Inbox" },
+      Origin: { type: "select", options: ["Workflow", "Promoted", "Learned", "Report", "Kept"] },
+      Task: { type: "relation:Tasks" }, "Asked in": { type: "relation:Inbox" }, Accepted: { type: "checkbox" },
+      "Accepted at": { type: "date" }, "Refresh asked": { type: "checkbox" }, "What to fix": { type: "text" }, ...SYSTEM,
+    },
+  },
+};

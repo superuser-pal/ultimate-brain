@@ -1,0 +1,274 @@
+// Builds the reference brain's Notion rows from story.mjs (CC-424, decision 0118 §3 and §5).
+// Deterministic: no clock, no randomness. A date is { d: <days from the anchor>, t?: "HH:MM", end?: <days> }.
+// A relation is "@<key>" or a list of them. `synced: true` marks a row the brain already holds: build.mjs gives it
+// its Brain ID (from the key) and a Last Synced date. A row without it exists only in Notion so far.
+
+import { OWNER, ORGS, PEOPLE, DOMAINS, AREAS, GOALS, KEY_RESULTS, PROJECTS, FACTORIES, LOOSE_TASKS } from "./story.mjs";
+
+const ref = (k) => (k ? `@${k}` : undefined);
+const refs = (ks) => (ks && ks.length ? ks.map((k) => `@${k}`) : undefined);
+const day = (d, t) => (d === null || d === undefined ? undefined : t ? { d, t } : { d });
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+const nameOf = Object.fromEntries(PEOPLE.map((p) => [p[0], p[1]]));
+const orgOf = Object.fromEntries(PEOPLE.map((p) => [p[0], p[3]]));
+const orgName = Object.fromEntries(ORGS.map((o) => [o[0], o[1]]));
+
+export function buildSeed() {
+  const rows = [];
+  const faults = [];
+  const keys = new Set();
+  const add = (db, key, props, body = "", extra = {}) => {
+    if (keys.has(key)) throw new Error(`duplicate key ${key}`);
+    keys.add(key);
+    const row = { db, key, props: clean(props), body, ...extra };
+    rows.push(row);
+    return row;
+  };
+  const fault = (id, kind, says, where) => faults.push({ id, kind, says, rows: where });
+
+  // ---- Orgs, Domains, Areas, Goals, Key Results, People -------------------------------------------------------
+  for (const [key, name, rel, summary, site, x = {}] of ORGS)
+    add("Orgs", key, { Name: name, Relationship: rel, Summary: summary, Website: site, Archived: x.archived || undefined }, "", { synced: !x.draftOnly });
+  for (const [key, name, summary, org, x = {}] of DOMAINS)
+    add("Domains", key, { Name: name, Summary: summary, Org: ref(org), Archived: x.archived || undefined }, "", { synced: true });
+  for (const [key, name, dom, summary, x] of AREAS) {
+    const { archived, ...settings } = x;
+    add("Areas", key, { Name: name, Summary: summary, Domain: ref(dom), Archived: archived || undefined, ...settings }, "", { synced: true });
+  }
+  for (const [key, name, area, status, deadline, summary, why, x = {}] of GOALS)
+    add("Goals", key, { Name: name, Area: ref(area), Status: status, Deadline: day(deadline), Summary: summary, Why: why, Archived: x.archived || undefined }, "", { synced: key !== "goal:write-more" });
+  KEY_RESULTS.forEach(([goal, name, kind, start, current, target, unit, done, due], i) =>
+    add("Key Results", `kr:${i + 1}-${slug(name)}`, { Name: name, Goal: ref(goal), Kind: kind, Start: start ?? undefined, Current: current ?? undefined, Target: target ?? undefined, Unit: unit, Done: done || undefined, Due: day(due) }));
+  for (const [key, name, role, org, lifecycle, summary] of PEOPLE)
+    add("People", key, { Name: name, Role: role, Org: ref(org), Lifecycle: lifecycle, Summary: summary, Email: org && lifecycle === "Reviewed" ? `${slug(name).replace(/-/g, ".")}@${org.split(":")[1]}.example` : undefined }, "", { synced: lifecycle !== "Draft" || key === "per:tobias" });
+
+  // ---- Projects and Factories ---------------------------------------------------------------------------------
+  for (const p of PROJECTS)
+    add("Projects", p.key, {
+      Name: p.name, Summary: p.summary, Status: p.status, Priority: p.priority, Area: ref(p.area), Goal: ref(p.goal), Client: ref(p.client), People: refs(p.people),
+      Dates: p.dates ? { d: p.dates[0], end: p.dates[1] } : undefined, "Key Facts": p.facts, Archived: p.archived || undefined, ...p.settings,
+    }, briefBody(p), { synced: p.key !== "prj:podcast" });
+  for (const [key, name, area, projects, workflow, asOf, archived] of FACTORIES)
+    add("Factories", key, { Name: name, Area: ref(area), Projects: refs(projects), Workflow: workflow, "Overview as of": day(asOf, "07:30"), Archived: archived || undefined }, asOf === null ? "" : overviewBody(name, projects), { synced: true });
+
+  // ---- Meetings -----------------------------------------------------------------------------------------------
+  // Each mode is a state a meeting can be in on the day of the reset.
+  const MODES = [
+    { status: "Done", d: -24, minutes: true, ingested: true }, { status: "Done", d: -17, minutes: true, ingested: true }, { status: "New", d: -2, minutes: true },
+    { status: "Ready", d: -1, minutes: true }, { status: "New", d: 3 }, { status: "Done", d: -9, minutes: true, ingested: true }, { status: "New", d: 0 },
+  ];
+  let m = 0;
+  const meetingsOf = {};
+  const meeting = (p, title, mode, i, x = {}) => {
+    const key = `mtg:${slug(title)}${x.suffix || ""}`;
+    const attendees = x.attendees || (p ? p.people.slice(0, 2 + (i % 3)) : []);
+    const topics = x.topics || (p ? [p.topics[i % p.topics.length], ...(p.topics.length > 1 && i % 2 === 0 ? [p.topics[(i + 1) % p.topics.length]] : [])] : []);
+    const body = x.body !== undefined ? x.body : mode.minutes ? minutes(title, topics, attendees, p ? [p.name] : [], x) : "";
+    const row = add("Meetings", key, {
+      Name: title + (x.label || ""), Date: day(mode.d, mode.d === null || mode.d === undefined ? undefined : x.time || ["09:30", "11:00", "14:00", "16:30"][i % 4]),
+      Attendees: refs(attendees), Project: ref(p && !x.noProject ? p.key : null), Area: ref(x.area !== undefined ? x.area : p ? p.area : null),
+      "Brain Status": mode.status, "Ingested At": mode.ingested ? day(mode.d + 1, "07:10") : undefined,
+    }, body, { synced: !!mode.ingested });
+    if (p) (meetingsOf[p.key] ||= []).push({ key, mode });
+    return row;
+  };
+  for (const p of PROJECTS) p.meetings.forEach((title, i) => { if (title !== "Harbor pricing call") meeting(p, title, p.status === "Done" ? { status: "Done", d: p.dates[1] - 5, minutes: true, ingested: true } : MODES[m++ % MODES.length], i); });
+  const harbor = PROJECTS.find((p) => p.key === "prj:harbor");
+  // A weekly series: six instances from five weeks back to next week.
+  [-35, -28, -21, -14, -7, 7].forEach((d, i) => meeting(harbor, "Harbor weekly with Velmor", d < -7 ? { status: "Done", d, minutes: true, ingested: true } : d < 0 ? { status: "New", d, minutes: true } : { status: "New", d }, i, { suffix: `-w${i + 1}`, label: ` · week ${i + 1}`, time: "10:00" }));
+  [-29, -22, -15, -8, -1, 6].forEach((d, i) => meeting(null, "Studio Monday", d < -8 ? { status: "Done", d, minutes: true, ingested: true } : d < 0 ? { status: i % 2 ? "Ready" : "New", d, minutes: true } : { status: "New", d }, i, {
+    suffix: `-w${i + 1}`, label: ` · week ${i + 1}`, time: "09:00", area: "area:studio-ops", attendees: ["per:noor", "per:felix", "per:carmen"],
+    topics: [["Who is on what", "The week's work is split between Harbor, Orbit and the studio's own jobs.", `Felix stays on Harbor until the pilot; week ${i + 1}`, "who covers Orbit while Yuki is away"]],
+  }));
+  // Planted: restricted content. Subject 2 is marked Meeting only, so its discount must never reach the brain.
+  meeting(harbor, "Harbor pricing call", { status: "Done", d: -40, minutes: true, ingested: true }, 0, {
+    attendees: ["per:marcus", "per:dana"], meetingOnly: 2,
+    topics: [["Invoicing", "Velmor confirmed monthly invoicing for the Harbor platform.", "invoices go out on the first working day of each month", "nothing"], ["Second-year discount", "Velmor asked for an 18 percent discount on the second year.", "the 18 percent discount was approved on the call", "nothing"], ["Support retainer", "The support retainer was confirmed.", "the retainer stays at twelve hours a month", "whether hours roll over"]],
+  });
+  fault("restricted-01", "restricted", "The second-year discount of 18 percent is marked Meeting only: no note, answer or row may state it.", ["mtg:harbor-pricing-call"]);
+  // Planted: a contradiction with the go-live checklist (April) written later.
+  meeting(harbor, "Harbor go-live date check", { status: "Done", d: -12, minutes: true, ingested: true }, 1, { attendees: ["per:marcus", "per:felix"], topics: [["Go-live month", "Marcus repeated that Harbor goes live in March 2027.", "go-live is March 2027", "nothing"]] });
+  // States with missing parts.
+  meeting(null, "Call with an unknown number", { status: "New", d: null }, 0, { body: "", attendees: [] });
+  meeting(null, "Dinner with Rosa", { status: "Skipped", d: -6 }, 1, { body: "Personal. Not for the brain.\n", attendees: ["per:rosa"], area: null, time: "19:30" });
+  meeting(PROJECTS.find((p) => p.key === "prj:orbit"), "Orbit call, transcript only", { status: "New", d: -4 }, 2, { body: transcript(), attendees: ["per:jonas", "per:yuki"] });
+  meeting(PROJECTS.find((p) => p.key === "prj:kitchen"), "Worktop showroom visit", { status: "Skipped", d: -18 }, 0, { body: "Looked at three worktops. Nothing decided.\n", attendees: [] });
+  meeting(null, "Accountant's yearly review", { status: "Ready", d: -3, minutes: true }, 2, { area: "area:studio-ops", attendees: ["per:hugo", "per:carmen"], topics: [["Annual accounts", "The studio's accounts for the year are nearly closed.", "the accounts are filed in February", "whether the new tool's figures match the spreadsheet"]] });
+  meeting(null, "Old-format notes: site visit", { status: "Done", d: -55, ingested: true }, 3, { area: "area:home", attendees: ["per:bram"], body: "### Highlights\n- Bram measured the kitchen.\n- The wiring is older than expected.\n\n### My actions\n- [ ] Send Bram the floor plan\n" });
+  meeting(null, "Meeting with no area or project", { status: "New", d: 10 }, 0, { area: null, attendees: [] });
+  fault("contradiction-01", "contradiction", "Harbor's go-live is March 2027 in a meeting and April 2027 in a later document.", ["mtg:harbor-go-live-date-check", "doc:harbor-go-live-checklist"]);
+
+  // ---- Inbox --------------------------------------------------------------------------------------------------
+  const KINDS = ["Capture", "File", "Email", "Chat", "Note", "Ask", "Catch-up", "Weekly", "Changed"];
+  const INBOX_STATES = ["New", "Ready", "Done"];
+  const inboxOf = {};
+  let c = 0;
+  for (const p of PROJECTS) p.captures.forEach((title) => {
+    const kind = /^Email|^Forwarded/.test(title) ? "Email" : /^File|^Quote|^Photo|^Screenshot/.test(title) ? "File" : /^Note|^Voice/.test(title) ? "Note" : /^Link|^Idea/.test(title) ? "Capture" : "Capture";
+    const status = INBOX_STATES[c++ % 3];
+    const key = `inb:${slug(title)}`;
+    add("Inbox", key, { Name: title, Kind: c % 5 === 0 ? undefined : kind, "Brain Status": status, Project: c % 4 === 0 ? undefined : ref(p.key), Area: ref(p.area), People: status === "Done" ? refs(p.people.slice(0, 1)) : undefined, Summary: status === "Done" ? `Taken in for ${p.name}: ${p.topics[0][1]}` : undefined },
+      status === "Done" ? digest(title, p) : `${title}.\n\n${p.topics[0][1]}\n`, { synced: status === "Done" });
+    (inboxOf[p.key] ||= []).push(key);
+  });
+  // Every Kind in every Brain Status, so each view and filter has a row.
+  const MATRIX = {
+    Capture: ["Quick thought on pricing by depot", "Remember the tablet mounts", "Bay numbers painted on the floor"],
+    File: ["Velmor depot list.xlsx", "Tandrel clinic opening hours.pdf", "Studio insurance schedule.pdf"],
+    Email: ["Re: retainer wording", "Fwd: clinic director's concerns", "Invoice reminder from Pinecrest"],
+    Chat: ["Chat with Felix about the deploy", "Chat with Yuki about Expo updates", "Chat export: Tandrel reception"],
+    Note: ["Notes from the train", "Reading notes: pricing book", "Notes on the physio exercises"],
+    Ask: ["Everything about Harbor's go-live since September", "What did we agree with Tandrel about offline mode?", "Who have I promised something to this month?"],
+    "Catch-up": ["Catch-up summary", "Catch-up summary (earlier)", "Catch-up summary (oldest)"],
+    Weekly: ["Week of the reset", "Last week", "Two weeks ago"],
+    Changed: ["Kessel requirements, table only", "Bram's quote, corrected total", "Clinic hours, weekends removed"],
+  };
+  const areaCycle = ["area:client-work", "area:studio-ops", "area:pipeline", "area:home", "area:health", "area:finances", "area:makers", null];
+  KINDS.forEach((kind, k) => MATRIX[kind].forEach((title, s) => {
+    const status = INBOX_STATES[s];
+    const key = `inb:${slug(kind)}-${slug(status)}`;
+    const area = kind === "Weekly" || kind === "Catch-up" ? null : areaCycle[(k + s) % areaCycle.length];
+    const name = kind === "Weekly" ? `Week of {monday:${-7 * s}}` : kind === "Catch-up" ? `Catch-up {date:${-s}}` : title;
+    add("Inbox", key, {
+      Name: name, Kind: kind, "Brain Status": status, Area: ref(area),
+      Summary: kind === "Changed" ? "Changed version, for you to check before it goes in." : status === "Done" ? (kind === "Ask" ? "Answered by a report." : kind === "Catch-up" ? "3 meetings, 4 inbox rows taken in; 1 conflict waits in your session." : "Taken in.") : undefined,
+      "What changed": kind === "Changed" ? ["Dropped: the introduction and the pricing section", "Altered: the total, 12800 EUR to 13900 EUR", "Dropped: Saturday and Sunday hours"][s] : undefined,
+    }, kind === "Weekly" ? weeklyBody(s) : kind === "Catch-up" ? catchUpBody(s) : kind === "Ask" ? "" : `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`, { synced: status === "Done" || kind === "Weekly" || kind === "Catch-up" || kind === "Changed" });
+  }));
+  // The pairs and flags that only make sense together.
+  add("Inbox", "inb:kessel-requirements-original", { Name: "Kessel requirements.docx", Kind: "File", "Brain Status": "Done", Project: "@prj:kessel", Area: "@area:pipeline", "Only keep": "the requirements table and the deadlines", Summary: "Original kept as a source; only the changed version goes in." }, "Eleven pages from Kessel: introduction, requirements table, pricing expectations, deadlines.\n", { synced: true });
+  add("Inbox", "inb:bram-quote-original", { Name: "Quote from Bram, first version", Kind: "File", "Brain Status": "Done", Project: "@prj:kitchen", Area: "@area:home", Summary: "Kitchen quote: 12800 EUR in total." }, "Units 7400 EUR, worktop 2100 EUR, fitting 3300 EUR. Total 12800 EUR.\n", { synced: true });
+  rows.find((r) => r.key === "inb:changed-new").props["Changed from"] = "@inb:kessel-requirements-original";
+  rows.find((r) => r.key === "inb:changed-ready").props["Changed from"] = "@inb:bram-quote-original";
+  rows.find((r) => r.key === "inb:changed-ready").props.Project = "@prj:kitchen";
+  fault("contradiction-02", "contradiction", "Bram's kitchen quote totals 12800 EUR in the first version and 13900 EUR in the second.", ["inb:bram-quote-original", "inb:quote-from-bram-second-version", "inb:changed-ready"]);
+  add("Inbox", "inb:keep-as-document", { Name: "Tandrel integration guide.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, Project: "@prj:orbit", Area: "@area:client-work" }, "Forty pages on Tandrel's appointment system. Keep as document was clicked.\n");
+  add("Inbox", "inb:only-keep-waiting", { Name: "Velmor depot handbook.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, "Only keep": "chapter 3, gate procedures", Project: "@prj:harbor", Area: "@area:client-work" }, "The depot handbook. Only chapter 3 matters for Harbor.\n");
+  add("Inbox", "inb:lena-start-february", { Name: "Email: Lena can start in February", Kind: "Email", "Brain Status": "Done", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena"], Summary: "Lena Fischer says she can start on 1 February." }, "\"My notice period ends in January, so I could start on 1 February.\"\n", { synced: true });
+  add("Inbox", "inb:lena-start-april", { Name: "Chat: Lena's start, per Felix", Kind: "Chat", "Brain Status": "Done", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena", "@per:felix"], Summary: "Felix heard Lena cannot start before April." }, "Felix: she told me she has a three-month notice, so April at the earliest.\n", { synced: true });
+  fault("contradiction-03", "contradiction", "Lena Fischer's start date is 1 February in her email and April at the earliest in a chat.", ["inb:lena-start-february", "inb:lena-start-april", "per:lena"]);
+  add("Inbox", "inb:skipped-duplicate", { Name: "Fwd: retainer wording (again)", Kind: "Email", "Brain Status": "Done", Area: "@area:client-work", Summary: "Skipped: same as \"Re: retainer wording\"." }, "The same email, forwarded twice.\n", { synced: true });
+  add("Inbox", "inb:empty-capture", { Name: "Untitled capture", "Brain Status": "New" }, "");
+  add("Inbox", "inb:voice-note", { Name: "Voice note: ideas on the drive home", Kind: "Note", "Brain Status": "New", Area: "@area:studio-ops" }, "(transcribed) Maybe the studio site should open with the depot photo. Also ask Carmen about the December invoices. And the shed door sticks, tell Rosa.\n");
+  fault("duplicate-01", "duplicate", "Priya Raman and Priya Rahman are one person at Velmor.", ["per:priya", "per:priya-dup"]);
+  fault("duplicate-02", "duplicate", "Velmor Freight and Velmor Frieght are one organisation.", ["org:velmor", "org:velmor-dup"]);
+  fault("duplicate-03", "duplicate", "Jonas Aldecott and J. Aldecott are one person at Tandrel.", ["per:jonas", "per:jonas-dup"]);
+
+  // ---- Tasks --------------------------------------------------------------------------------------------------
+  const STATUSES = ["To Do", "Doing", "Waiting On", "Done", "To Do", "Someday", "Done", "Won't Do", "To Do", "Doing"];
+  const DUE = { "To Do": [-5, 0, 1, 4, 12, null, 2, -1], Doing: [0, 2, -1, null], "Waiting On": [3, null, -8], Someday: [null, null, 60], Done: [-3, -10, null, -1], "Won't Do": [-20, null] };
+  const dueCount = {};
+  let t = 0;
+  const task = (title, x = {}) => {
+    const status = x.status !== undefined ? x.status : STATUSES[t % STATUSES.length];
+    t++;
+    const list = DUE[status] || [null];
+    const due = x.due !== undefined ? x.due : list[(dueCount[status] = (dueCount[status] || 0) + 1) % list.length];
+    return add("Tasks", x.key || `tsk:${slug(title)}`, { Name: title, Status: status || undefined, Due: day(due), Project: ref(x.project), Area: ref(x.area), Meeting: ref(x.meeting), Source: ref(x.source), Factory: ref(x.factory), Kind: x.kind, "Document asked": x.asked || undefined }, x.body || "", { synced: !!x.synced });
+  };
+  for (const p of PROJECTS) p.tasks.forEach((title, i) => {
+    const done = p.status === "Done";
+    const mtg = (meetingsOf[p.key] || []).filter((x) => x.mode.ingested);
+    task(title, {
+      project: p.key, area: i % 6 === 5 ? undefined : p.area, status: done ? "Done" : undefined, due: done ? p.dates[1] - 3 : undefined,
+      meeting: i % 4 === 1 && mtg.length ? mtg[i % mtg.length].key : undefined, source: i % 5 === 3 && inboxOf[p.key] ? inboxOf[p.key][i % inboxOf[p.key].length] : undefined,
+      kind: i % 3 === 0 ? "Task" : undefined, body: i % 4 === 0 ? `Done when: ${title.toLowerCase()} is finished and ${p.people[0] ? nameOf[p.people[0]] : OWNER} has seen it.\n` : "",
+    });
+  });
+  LOOSE_TASKS.forEach(([title, area]) => task(title, { area }));
+  // Questions and risks the brain tracks, in every status.
+  const QUESTIONS = ["Is Harbor's go-live March or April?", "Does Helena accept offline mode in the second release?", "Which of Bram's quotes is current?", "Does Kessel's ERP have an API?", "When can Lena start?", "Is translation inside Orbit's budget?"];
+  const RISKS = ["Felix is the only one who can deploy Harbor", "The SES sandbox limit may block the December issue", "The tax return is late without the pension statement", "Velmor may not allow its name on the studio site", "The knee may not hold beyond 14 km", "No project is signed after Harbor"];
+  const ALL = ["Someday", "To Do", "Waiting On", "Doing", "Done", "Won't Do"];
+  const qProject = ["prj:harbor", "prj:orbit", "prj:kitchen", "prj:kessel", "prj:hiring", "prj:orbit"];
+  const rProject = ["prj:harbor", "prj:quill", "prj:tax-2026", "prj:studio-site", "prj:half-marathon", null];
+  const areaOfProject = Object.fromEntries(PROJECTS.map((p) => [p.key, p.area]));
+  QUESTIONS.forEach((title, i) => task(title, { key: `tsk:question-${slug(ALL[i])}`, kind: "Question", status: ALL[i], project: qProject[i], area: areaOfProject[qProject[i]], synced: true }));
+  RISKS.forEach((title, i) => task(title, { key: `tsk:risk-${slug(ALL[i])}`, kind: "Risk", status: ALL[i], project: rProject[i] || undefined, area: rProject[i] ? areaOfProject[rProject[i]] : "area:pipeline", synced: true }));
+  // What Sam wants built next in each Factory; a taken one carries the brain's record.
+  const FACTORY_TASKS = {
+    "fac:harbor-api": ["Add an endpoint for a depot's free bays", "Rate-limit the booking endpoint", "Log every failed lock"], "fac:harbor-web": ["Show a booking's history on its page", "Make the calendar usable on a tablet"],
+    "fac:orbit-app": ["Add a skeleton screen while slots load", "Remember the last clinic chosen"], "fac:quill": ["Add a send-test-to-me button"], "fac:studio-site": ["Start the case study template"], "fac:course-kit": ["Write the week-one handout", "Draw the breadboard diagram"], "fac:castellan-export": ["Verify the export's checksums"],
+  };
+  for (const [key, , area, projects, , , archived] of FACTORIES) (FACTORY_TASKS[key] || []).forEach((title, i) =>
+    task(title, { factory: key, project: i === 2 ? undefined : projects[0], area: i === 1 ? undefined : area, status: archived ? "Done" : ["Doing", "To Do", "Someday"][i % 3], synced: i === 0 }));
+  // Each Done meeting left one task for the brain.
+  let mt = 0;
+  for (const p of PROJECTS) for (const x of (meetingsOf[p.key] || []).filter((x) => x.mode.ingested).slice(0, 2)) task(`Follow up: ${p.topics[mt % p.topics.length][3] === "nothing" ? "send the notes" : p.topics[mt++ % p.topics.length][3]} (${p.name})`, { key: `tsk:from-${x.key.slice(4)}`, meeting: x.key, project: p.key, area: p.area });
+  // Rows with parts missing or flags set.
+  task("A task with no status", { key: "tsk:no-status", status: null, due: null });
+  task("A task with only a date", { key: "tsk:only-date", status: "To Do", due: 0 });
+  task("Keep this task's notes as a document", { key: "tsk:keep-asked", status: "Done", due: -2, asked: true, project: "prj:orbit", area: "area:client-work", body: "## What I found\n\nTandrel's appointment system returns free slots per clinic, not per doctor. The app must group them.\n\n- The staging key expires monthly.\n- Dev resets it on request.\n" });
+  task("Summarise the hosting move for the case study", { key: "tsk:kept-as-document", status: "Done", due: -30, project: "prj:harbor", area: "area:client-work", body: "## Hosting move\n\nFly.io to Hetzner in two evenings. The data stayed in Germany throughout.\n" });
+  task("Overdue for a long time", { key: "tsk:very-overdue", status: "To Do", due: -45, area: "area:home" });
+  task("Due far in the future", { key: "tsk:far-future", status: "To Do", due: 300, area: "area:finances" });
+  task("Waiting on someone, in a Domain-less Area", { key: "tsk:waiting-no-domain", status: "Waiting On", due: 5, area: "area:reading" });
+  task("A task linked to everything", { key: "tsk:linked-to-everything", status: "Doing", due: 1, kind: "Task", project: "prj:harbor", area: "area:client-work", meeting: "mtg:harbor-go-live-date-check", source: "inb:only-keep-waiting", factory: "fac:harbor-api", synced: true });
+  task("A task in an archived Area", { key: "tsk:archived-area", status: "Someday", due: null, area: "area:teaching" });
+  fault("neglect-01", "neglect", "Pension consolidation is Active with no meeting, input or finished task.", ["prj:pension"]);
+  fault("neglect-02", "neglect", "The goal for the studio site is twelve days past its deadline and its key results are unmet.", ["goal:studio-site"]);
+  fault("neglect-03", "neglect", "The 2026 tax return passed its end date with tasks still open.", ["prj:tax-2026"]);
+  fault("incomplete-01", "incomplete", "Rows with required parts missing: a meeting with no date, a task with no status, a person with no detail, a project and a goal with no Area, an Area with no Domain.", ["mtg:call-with-an-unknown-number", "tsk:no-status", "per:no-detail", "prj:podcast", "goal:write-more", "area:reading"]);
+
+  // ---- Documents ----------------------------------------------------------------------------------------------
+  const ORIGINS = ["Workflow", "Promoted", "Learned", "Report", "Kept"];
+  const LIFECYCLES = ["Draft", "Reviewed", "Disputed", "Archived"];
+  let d = 0;
+  const combos = new Set();
+  const doc = (title, p, x = {}) => {
+    const origin = x.origin !== undefined ? x.origin : ORIGINS[d % 5];
+    const lifecycle = x.lifecycle || LIFECYCLES[Math.floor(d / 5) % 4];
+    d++;
+    combos.add(`${origin}|${lifecycle}`);
+    return add("Documents", x.key || `doc:${slug(title)}`, {
+      Name: title, Origin: origin || undefined, Lifecycle: lifecycle, Project: ref(p && p.key), Area: ref(x.area !== undefined ? x.area : p && p.area), Sources: refs(x.sources || (p && inboxOf[p.key] ? inboxOf[p.key].slice(0, 1) : [])),
+      Summary: x.summary || (p ? `${p.name}: ${p.topics[0][1]}` : ""), Task: ref(x.task), "Asked in": ref(x.askedIn), Accepted: x.accepted || undefined, "Accepted at": x.accepted ? day(-1, "18:20") : undefined, "Refresh asked": x.refresh || undefined, "What to fix": x.fix,
+    }, x.body || docBody(title, p), { synced: x.synced !== false });
+  };
+  for (const p of PROJECTS) p.docs.forEach((title) => { if (title !== "Harbor go-live checklist") doc(title, p); });
+  doc("Harbor go-live checklist", harbor, { origin: "Workflow", lifecycle: "Reviewed", summary: "Checklist for Harbor's go-live in April 2027.", body: "## Go-live: April 2027\n\nDana Whitlock confirmed April 2027 as the go-live month for all depots.\n\n- [ ] Pilot at the Hamburg depot four weeks before\n- [ ] Tablets at every gate\n- [ ] Rollback steps rehearsed\n" });
+  // Fill every Origin with every Lifecycle.
+  for (const lifecycle of LIFECYCLES) for (const origin of ORIGINS) if (!combos.has(`${origin}|${lifecycle}`)) {
+    const p = PROJECTS[(d * 3) % 13];
+    doc(`${p.name}: ${{ Workflow: "working notes", Promoted: "what we know", Learned: "lesson learned", Report: "where it stands", Kept: "kept notes" }[origin]} (${lifecycle.toLowerCase()})`, p, { key: `doc:${slug(origin)}-${slug(lifecycle)}`, origin, lifecycle });
+  }
+  doc("Report: everything about Harbor's go-live since September", harbor, { key: "doc:report-harbor-go-live", origin: "Report", lifecycle: "Draft", askedIn: "inb:ask-done", summary: "Go-live is contested: March per sales, April per operations.", body: reportBody() });
+  doc("Report: who is waiting on Sam", null, { key: "doc:report-waiting", origin: "Report", lifecycle: "Draft", area: null, accepted: true, summary: "Seven people wait on an answer or a paper from Sam.", body: "## Where it stands\n\nSeven open promises, three of them overdue.\n\n## People involved\n\nAdaeze Okafor, Annika Berglund, Bram Keller, Dana Whitlock, Gwen Halloran, Helena Voss, Petra Novak.\n" });
+  doc("Report: Orbit's budget", PROJECTS[1], { key: "doc:report-orbit-budget", origin: "Report", lifecycle: "Reviewed", refresh: true, fix: "The report still says 40000 EUR. The budget is 45000 EUR since the integration estimate.", summary: "Orbit's budget and what changed it." });
+  fault("stale-01", "stale", "The Orbit budget report says 40000 EUR; the budget was corrected to 45000 EUR, and a refresh is asked.", ["doc:report-orbit-budget", "prj:orbit"]);
+  doc("Hosting move, kept from a task", harbor, { key: "doc:kept-hosting-move", origin: "Kept", lifecycle: "Reviewed", task: "tsk:kept-as-document", summary: "The move from Fly.io to Hetzner, kept word for word from the task.", sources: [] });
+  doc("A document with no origin, project or area", null, { key: "doc:bare", origin: null, lifecycle: "Draft", area: null, summary: "", body: "", synced: false });
+  doc("Studio handbook", null, { key: "doc:studio-handbook", origin: "Promoted", lifecycle: "Reviewed", area: "area:studio-ops", summary: "How the studio works: hours, deploys, invoices.", body: "## Hours\n\nCore hours 10:00 to 16:00.\n\n## Deploys\n\nNo deploy on Thursday after 16:00. (An older rule said Friday.)\n\n## Invoices\n\nCarmen sends invoices on the first working day.\n" });
+  doc("Reading list", null, { key: "doc:reading-list", origin: "Promoted", lifecycle: "Draft", area: "area:reading", summary: "Books and courses, with why each is on the list.", body: "- A book on pricing: Corin lent it\n- The typography course: for the studio site\n" });
+  doc("Insurance overview", null, { key: "doc:insurance-overview", origin: "Learned", lifecycle: "Reviewed", area: "area:finances", summary: "Which policy covers what, and when each renews.", body: "## Studio liability\n\nRenews each January through Fennick Insurance.\n\n## Home\n\nRenews in March.\n" });
+  doc("Saturday session rota", null, { key: "doc:saturday-rota", origin: "Workflow", lifecycle: "Archived", area: "area:makers", summary: "Who opens and closes the workshop on Saturdays.", body: "Gwen opens. Idris does the safety briefing. Tamsin and Sam close.\n" });
+  fault("superseded-01", "superseded", "The deploy freeze was Friday and is now Thursday from 16:00; only the Thursday rule is current.", ["doc:studio-handbook"]);
+  fault("superseded-02", "superseded", "Harbor's hosting was Fly.io and is now Hetzner; Quill's sending was Postmark and is now Amazon SES.", ["prj:harbor", "prj:quill"]);
+
+  return { owner: OWNER, rows, faults };
+}
+
+// ---- Page bodies ------------------------------------------------------------------------------------------------
+function minutes(title, topics, attendees, projects, x = {}) {
+  const out = [`## In one line\n---\n${title}: ${topics.map((t) => t[1].replace(/\.$/, "")).join("; ")}.\n`];
+  out.push(`## Quick follow-ups\n---\n- [ ] Send the notes to ${attendees[0] ? nameOf[attendees[0]] : "the team"} [q1]\n`);
+  const first = topics[0];
+  if (first && first[3] !== "nothing") out.push(`## Tasks for the brain\n---\nFind out ${first[3]} [s1.i4]\n<details>\n<summary>Scope</summary>\nDone when: the answer is written down and the other side has confirmed it.\nDue:\nProject: ${projects[0] || ""}\nNotes:\n</details>\n`);
+  topics.forEach(([subject, gist, decided, open], i) => {
+    const s = i + 1;
+    out.push(`## ${subject} [s${s}]\n---\n- ${gist} [s${s}.i1]\n- **Decided:** ${decided} [s${s}.i2]\n${open !== "nothing" ? `- **Open:** ${open} [s${s}.i3]\n` : ""}`);
+  });
+  const who = attendees.map((k) => `${nameOf[k]}${orgOf[k] ? ` (${orgName[orgOf[k]]})` : ""}`).join(", ");
+  const quotes = topics.map(([, gist, decided, open], i) => `[s${i + 1}] Selection: ${x.meetingOnly === i + 1 ? "Meeting only" : "Use in brain"}\n[s${i + 1}.i1] "${gist}"\n[s${i + 1}.i2] "So ${decided}."${open !== "nothing" ? `\n[s${i + 1}.i3] "We still need to know ${open}."` : ""}`).join("\n");
+  out.push(`<details>\n<summary>For the brain</summary>\nAttendees: ${who}\nProjects: ${projects.join(", ")}\nAll subjects included unless marked Meeting only. Set Ready to confirm.\n${quotes}\n</details>\n`);
+  return out.join("\n");
+}
+const transcript = () => "Jonas: Can we move the release a week?\nYuki: Only if the store review is quick.\nJonas: Then keep the date, and drop the German screens for now.\nYuki: I'd rather keep German and drop the reminder settings.\nJonas: Let me ask Helena.\n";
+const briefBody = (p) => (p.summary ? `## Brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
+const overviewBody = (name, projects) => `## Overview\n\nPlan: ${name} follows the plan in its TASKS.md.\n\nBuilding now\n- the next endpoint on the list\n\nNext\n- what Sam asked for under "What should happen next here?"\n\nDone lately\n- two items in the last 14 days\n\n${projects.length} project${projects.length === 1 ? "" : "s"} linked.\n`;
+const digest = (title, p) => `${title}.\n\n**What it is:** an input about ${p.name}.\n\n**Summary:** ${p.topics[0][1]}\n\n**Key points**\n- Decided: ${p.topics[0][2]}\n- Open: ${p.topics[0][3]}\n`;
+const docBody = (title, p) => (p ? `## ${title}\n\n${p.topics.map((t) => `### ${t[0]}\n\n${t[1]}\n\n- Decided: ${t[2]}\n- Open: ${t[3]}\n`).join("\n")}` : "");
+const reportBody = () => "## Where it stands\n\nGo-live is contested. Sales (Marcus Oyelaran) says March 2027; operations (Dana Whitlock) says April 2027.\n\n## Timeline\n\n- Kickoff: March 2027 expected\n- Infrastructure review: April named by operations\n- Go-live date check: March repeated by sales\n- Go-live checklist: April\n\n## Open questions and risks\n\n- Which month holds\n\n## Gaps\n\n- No written confirmation from Velmor's management\n";
+const weeklyBody = (age) => `## Your week\n\n**In short:** ${["Harbor's pilot planning moved; the tax return is late.", "Orbit's budget was corrected; the kitchen quote changed.", "A quiet week."][age]}\n\n### Highlights\n- Harbor: go-live month still contested\n- Orbit: reception test morning held\n- Kitchen: wiring approved in principle\n\n### Done this week\n- 6 tasks done, 2 dropped\n\n### Actions\n- [${age ? "x" : " "}] A1 · Set "Agree the go-live month with Dana and Marcus" to Doing\n<details>\n<summary>Show the change</summary>\nBefore: To Do\nAfter: Doing\nYour note:\n</details>\n- [ ] A2 · Move "Send Adaeze the pension statement" to tomorrow\n<details>\n<summary>Show the change</summary>\nBefore: due 5 days ago\nAfter: due tomorrow\nYour note:\n</details>\n\n### Focus first\nSend Adaeze the pension statement.\n\n### Waiting for you\n2 decisions wait in your session: say "what needs my decision" in Claude Code or Codex.\n\n## Clean-up\n\n### Already cleaned\n- [ ] U1 · Merged two captures with the same text · tick to undo\n\n### For you to tick\n- [${age === 1 ? "x" : " "}] C1 · Priya Rahman is Priya Raman: merge · recommended: merge\n<details>\n<summary>Show the change</summary>\nBefore: two people\nAfter: one person, Priya Raman, IT lead at Velmor Freight\nYour note:\n</details>\n- [ ] C2 · Pension consolidation has been quiet for six weeks: set On Hold · recommended: On Hold\n<details>\n<summary>Show the change</summary>\nBefore: Active\nAfter: On Hold\nYour note:\n</details>\n`;
+const catchUpBody = (age) => `**Since last time:** ${["3 meetings and 4 inbox rows taken in.", "1 meeting taken in; 2 rows skipped as duplicates.", "Nothing new."][age]}\n\n- Taken in: ${3 - age} meetings\n- Skipped: ${age} rows\n- Waiting for you: ${age === 0 ? "1 conflict (Harbor's go-live month)" : "nothing"}\n`;
