@@ -3,7 +3,9 @@
 //
 //   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id of the test space> [--anchor YYYY-MM-DD]
 //       [--state <folder, default ~/.ub-test-space>] [--zone Europe/Madrid] [--dry-run] [--trial]
-//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id> --pull <folder>
+//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --check
+//       reads only: the row counts, and 20 rows' properties, against the seed.
+//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --pull <folder>
 //       reads every row and saves each query reply as a file, for `brain sync snapshot --input <folder>`. It writes
 //       nothing to Notion.
 //
@@ -30,7 +32,7 @@ const DRY = flag("--dry-run");
 const TOKEN = process.env.NOTION_TOKEN;
 if (!TOKEN) { console.error("NOTION_TOKEN is not set"); process.exit(2); }
 let ROOT;
-try { ROOT = loadSpace(STATE, arg("--root")).root; } catch (e) { console.error(`${e.message}\nusage: reset.mjs [--root <page id of the test space>] [--anchor <day>] [--state <folder>] [--zone <tz>] [--dry-run] [--trial] [--pull <folder>]`); process.exit(2); }
+try { ROOT = loadSpace(STATE, arg("--root")).root; } catch (e) { console.error(`${e.message}\nusage: reset.mjs [--root <page id of the test space>] [--anchor <day>] [--state <folder>] [--zone <tz>] [--dry-run] [--trial] [--pull <folder>] [--check]`); process.exit(2); }
 const LOG = join(STATE, "calls.log");
 const MAP = join(STATE, "map.json");
 const same = (a, b) => String(a).replace(/-/g, "") === String(b).replace(/-/g, "");
@@ -189,10 +191,38 @@ for (const [name, f] of Object.entries(found)) {
     const id = page.id.replace(/-/g, "");
     edited.set(id, page.last_edited_time);
     if (known.has(id)) live.add(id);
+    else if (flag("--check")) stats.trashed++; // counted, never trashed: a check only reads
     else { await api("PATCH", `/pages/${page.id}`, { in_trash: true }, `${name} row not in the seed`); stats.trashed++; }
   }
 }
 for (const [key, v] of Object.entries(map)) if (key !== "__root" && !live.has(v.page.replace(/-/g, ""))) delete map[key];
+
+if (flag("--check")) {
+  // Reads only: each database's row count, and every property of 20 rows spread over the seed, against the seed.
+  const plain = (p) => p.type === "title" || p.type === "rich_text" ? p[p.type].map((t) => t.plain_text).join("") || null
+    : p.type === "select" || p.type === "status" ? p[p.type]?.name ?? null
+    : p.type === "multi_select" ? p.multi_select.map((o) => o.name).sort()
+    : p.type === "relation" ? p.relation.map((r) => r.id.replace(/-/g, "")).sort()
+    : p.type === "date" ? (p.date ? `${p.date.start.slice(0, 16)}|${p.date.end ?? ""}` : null) : p[p.type];
+  const want = (record, name) => { const { type, value } = record.properties[name];
+    return type === "relation" ? value.map((k) => map[k].page.replace(/-/g, "")).sort() : type === "multi_select" ? [...value].sort() : type === "date" ? `${value.start.slice(0, 16)}|${value.end ?? ""}` : value; };
+  const wrong = stats.trashed ? [`${stats.trashed} rows are not in the seed`] : [];
+  for (const name of Object.keys(found)) {
+    const seeded = records.rows.filter((r) => r.database === name).length, there = [...known.values()].filter((k) => map[k]?.database === name && live.has(map[k].page.replace(/-/g, ""))).length;
+    if (seeded !== there) wrong.push(`${name}: ${there} rows, the seed has ${seeded}`);
+  }
+  const step = Math.floor(records.rows.length / 20);
+  const sample = records.rows.filter((_, i) => i % step === 0).slice(0, 20);
+  for (const record of sample) {
+    const page = await api("GET", `/pages/${map[record.key].page}`);
+    for (const name of Object.keys(record.properties)) {
+      const got = JSON.stringify(plain(page.properties[name])), expect = JSON.stringify(want(record, name));
+      if (got !== expect) wrong.push(`${record.key} · ${name}: ${got}, the seed has ${expect}`);
+    }
+  }
+  console.log(wrong.length ? wrong.join("\n") : `the ${Object.keys(found).length} databases hold the seed's ${records.rows.length} rows, and ${sample.length} sampled rows equal the seed in every property`);
+  process.exit(wrong.length ? 1 : 0);
+}
 
 // Create or update, database by database, so a relation's target is always there. A self relation waits.
 const later = [];

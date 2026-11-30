@@ -37,6 +37,7 @@ NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id of the test
 NOTION_TOKEN=… node eval/reference-brain/reset.mjs                                       # every reset after it
 NOTION_TOKEN=… node eval/reference-brain/reset.mjs --dry-run                             # sends no write
 NOTION_TOKEN=… node eval/reference-brain/reset.mjs --pull <folder>                       # reads only
+NOTION_TOKEN=… node eval/reference-brain/reset.mjs --check                               # reads only: counts and 20 rows against the seed
 ```
 
 - **It knows a row by its seed key.** The state folder (`~/.ub-test-space`, outside this repository) holds `map.json`, from each key to its page. A row is left alone when the seed still gives the same content and Notion's last edited time is the one the last reset read. Any other row is set back, and a property the seed doesn't set is emptied. Notion keeps that time to the minute, so an edit made in the same minute as a reset can be missed.
