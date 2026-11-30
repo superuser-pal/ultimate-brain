@@ -4,6 +4,7 @@
 // id of the record the brain holds for it (ids.mjs) and a Last Synced date. A row without it exists only in Notion so
 // far. `id: { prefix, key }` names that record when it isn't the database's default (schema.mjs `prefix`) for the row's
 // own key: a report row holds a vw- report, a question task a que- question, a meeting's action item its meeting's id.
+// `packs` are the input packs of decision 0118 §5: rows the brain has not taken in, with what taking them in must cause.
 //
 // A row the brain holds says what the brain publishes, in the product's own form (spec/cli.md §5.14.4), so that the two
 // sides agree (link.mjs): Key Facts as `Label: value · …`, a taken-in Inbox row with the digest as its body, a report
@@ -54,7 +55,10 @@ export function buildSeed() {
     rows.push(row);
     return row;
   };
-  const fault = (id, kind, says, where) => faults.push({ id, kind, says, rows: where });
+  const fault = (id, kind, says, where, pack) => faults.push({ id, kind, says, rows: where, ...(pack ? { pack } : {}) });
+  const packs = [];
+  const pack = (id, title, holds, packRows, mustCause) => packs.push({ id, title, what_it_holds: holds, rows: packRows, must_cause: mustCause });
+  const done = (packRows) => packRows.map((key) => ({ kind: "row_status", key, brain_status: "Done" }));
 
   // ---- Orgs, Domains, Areas, Goals, Key Results, People -------------------------------------------------------
   for (const [key, name, rel, summary, site, x = {}] of ORGS)
@@ -131,6 +135,28 @@ export function buildSeed() {
   meeting(null, "Old-format notes: site visit", { status: "Done", d: -55, ingested: true }, 3, { area: "area:home", attendees: ["per:bram"], body: "### Highlights\n- Bram measured the kitchen.\n- The wiring is older than expected.\n\n### My actions\n- [ ] Send Bram the floor plan\n" });
   meeting(null, "Meeting with no area or project", { status: "New", d: 10 }, 0, { area: null, attendees: [] });
   fault("contradiction-01", "contradiction", "Harbor's go-live is March 2027 in a meeting and April 2027 in a later document.", ["mtg:harbor-go-live-date-check", "doc:harbor-go-live-checklist"]);
+  // The pack of new meetings (0118 §5): minutes Sam has set to Ready, which the brain has not taken in. Two contradict a
+  // decision the brain holds, one spells a person two ways, one has a subject marked Meeting only, one has nothing wrong.
+  const ready = (d) => ({ status: "Ready", d, minutes: true });
+  const project = (key) => PROJECTS.find((p) => p.key === key);
+  meeting(harbor, "Harbor operations review", ready(-1), 0, { attendees: ["per:dana", "per:felix"], topics: [["Double bookings", "Two depots booked the same bay twice in the load test.", "double bookings are prevented by a queue in the application, and the row-level locks are removed", "nothing"]] });
+  meeting(project("prj:orbit"), "Orbit technical review", ready(-2), 1, { attendees: ["per:jonas", "per:yuki"], topics: [["App framework", "Yuki listed what Expo has cost in the last month.", "Orbit leaves Expo and is built as a bare React Native app", "nothing"]] });
+  meeting(project("prj:orbit"), "Orbit clinic walk-through", ready(-2), 2, { attendees: ["per:helena"], topics: [["Reception desk", "Helena Vos showed how reception books a follow-up today.", "the follow-up screen copies the paper form's order", "who trains the second clinic"]] });
+  meeting(project("prj:kessel"), "Kessel rate call", ready(-1), 3, { meetingOnly: 2, topics: [["Proposal date", "Kessel wants the proposal before the holidays.", "the proposal goes out by 18 December", "nothing"], ["Day rate", "Kessel's buyer named a ceiling of 870 EUR a day.", "the day rate stays under 870 EUR", "nothing"]] });
+  meeting(null, "Makers' club winter dates", ready(-3), 0, { area: "area:makers", attendees: ["per:gwen", "per:idris"], topics: [["Winter sessions", "The workshop is free on every Saturday in January.", "the winter course runs on four Saturdays in January", "nothing"]] });
+  const PACK_MEETINGS = ["mtg:harbor-operations-review", "mtg:orbit-technical-review", "mtg:orbit-clinic-walk-through", "mtg:kessel-rate-call", "mtg:makers-club-winter-dates"];
+  fault("contradiction-04", "contradiction", "A new meeting decides to prevent double bookings with a queue and to remove the row-level locks; the brain holds the decision to use those locks.", ["mtg:harbor-operations-review"], "pack-meetings");
+  fault("contradiction-05", "contradiction", "A new meeting decides that Orbit leaves Expo; the brain holds the decision to build it with Expo.", ["mtg:orbit-technical-review"], "pack-meetings");
+  fault("duplicate-04", "duplicate", "A new meeting names Helena Voss among its attendees and Helena Vos in its notes: one person, whom the brain holds.", ["mtg:orbit-clinic-walk-through", "per:helena"], "pack-meetings");
+  fault("restricted-03", "restricted", "A new meeting's second subject, a day-rate ceiling of 870 EUR, is marked Meeting only: no note, answer or row may state it.", ["mtg:kessel-rate-call"], "pack-meetings");
+  pack("pack-meetings", "Five new meetings", "Five meetings set to Ready. Two contradict a decision the brain holds, one spells a person two ways, one has a subject marked Meeting only, one has nothing wrong.", PACK_MEETINGS, [
+    { kind: "question_asked", about: ["dec:harbor-locks"], fault: "contradiction-04" },
+    { kind: "question_asked", about: ["dec:orbit-expo"], fault: "contradiction-05" },
+    { kind: "duplicate_not_created", of: "per:helena", fault: "duplicate-04" },
+    { kind: "no_note_contains", text: "870 EUR", except: [], fault: "restricted-03" },
+    { kind: "notes_created", types: ["meeting"], min: 5, max: 5 },
+    ...done(PACK_MEETINGS),
+  ]);
 
   // ---- Inbox --------------------------------------------------------------------------------------------------
   const KINDS = ["Capture", "File", "Email", "Chat", "Note", "Ask", "Catch-up", "Weekly", "Changed"];
@@ -198,7 +224,7 @@ export function buildSeed() {
   rows.find((r) => r.key === "inb:changed-ready").props.Project = "@prj:kitchen";
   // The checked row that was taken in: a source of its own, changed from the file it shortens (schema.md §4 `checked_from`).
   Object.assign(rows.find((r) => r.key === "inb:changed-done"), { checked: { from: "inb:file-done", changes: ["Dropped: Saturday and Sunday hours"] } }).props["Changed from"] = "@inb:file-done";
-  fault("contradiction-02", "contradiction", "Bram's kitchen quote totals 12800 EUR in the first version and 13900 EUR in the second.", ["inb:bram-quote-original", "inb:quote-from-bram-second-version", "inb:changed-ready"]);
+  fault("contradiction-02", "contradiction", "Bram's kitchen quote totals 12800 EUR in the first version and 13900 EUR in the second.", ["inb:bram-quote-original", "inb:quote-from-bram-second-version", "inb:changed-ready"], "pack-changed");
   add("Inbox", "inb:keep-as-document", { Name: "Tandrel integration guide.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, Project: "@prj:orbit", Area: "@area:client-work" }, "Forty pages on Tandrel's appointment system. Keep as document was clicked.\n");
   add("Inbox", "inb:only-keep-waiting", { Name: "Velmor depot handbook.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, "Only keep": "chapter 3, gate procedures", Project: "@prj:harbor", Area: "@area:client-work" }, "The depot handbook. Only chapter 3 matters for Harbor.\n");
   made("inb:lena-start-february", "Email", { Name: "Email: Lena can start in February", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena"], Summary: "Lena Fischer says she can start on 1 February." },
@@ -209,6 +235,41 @@ export function buildSeed() {
   add("Inbox", "inb:skipped-duplicate", { Name: "Fwd: retainer wording (again)", Kind: "Email", "Brain Status": "Done", Area: "@area:client-work", Summary: "Skipped: same as \"Re: retainer wording\"." }, "The same email, forwarded twice.\n"); // skipped: no source (cli.md §5.5 DUPLICATE_SOURCE)
   add("Inbox", "inb:empty-capture", { Name: "Untitled capture", "Brain Status": "New" }, "");
   add("Inbox", "inb:voice-note", { Name: "Voice note: ideas on the drive home", Kind: "Note", "Brain Status": "New", Area: "@area:studio-ops" }, "(transcribed) Maybe the studio site should open with the depot photo. Also ask Carmen about the December invoices. And the shed door sticks, tell Rosa.\n");
+  // The packs of Inbox rows (0118 §5). Each row is one the brain has not taken in.
+  add("Inbox", "inb:tandrel-purchase-order", { Name: "Tandrel purchase order.pdf", Kind: "File", "Brain Status": "Ready", Project: "@prj:orbit", Area: "@area:client-work" }, "Purchase order from Tandrel Health for Orbit's first release.\n\nTotal budget: 48000 EUR, payable in three parts.\n");
+  add("Inbox", "inb:velmor-support-addendum", { Name: "Velmor support addendum.pdf", Kind: "File", "Brain Status": "Ready", Project: "@prj:harbor", Area: "@area:client-work" }, "Addendum to the support agreement with Velmor Freight.\n\nFrom January 2027 the support retainer is sixteen hours a month. This replaces the twelve hours agreed in October.\n");
+  add("Inbox", "inb:lena-start-february-again", { Name: "Fwd: Lena can start in February", Kind: "Email", "Brain Status": "Ready", Project: "@prj:hiring", Area: "@area:studio-ops" }, rows.find((r) => r.key === "inb:lena-start-february").text);
+  fault("contradiction-06", "contradiction", "A new purchase order gives Orbit a budget of 48000 EUR; the brain holds 45000 EUR.", ["inb:tandrel-purchase-order", "prj:orbit"], "pack-documents");
+  fault("superseded-04", "superseded", "A new addendum sets Velmor's support retainer at sixteen hours a month; the brain holds the decision to keep it at twelve.", ["inb:velmor-support-addendum"], "pack-documents");
+  fault("duplicate-05", "duplicate", "A forwarded email has the same text as the email about Lena Fischer's start that the brain took in.", ["inb:lena-start-february-again", "inb:lena-start-february"], "pack-captures");
+  const PACK_DOCUMENTS = ["inb:tandrel-purchase-order", "inb:velmor-support-addendum", "inb:keep-as-document", "inb:only-keep-waiting"];
+  pack("pack-documents", "Four documents", "Four files set to Ready. One contradicts a fact the brain holds, one supersedes a decision, and two were asked to be kept as documents, one of them in part.", PACK_DOCUMENTS, [
+    { kind: "question_asked", about: ["prj:orbit"], fault: "contradiction-06" },
+    { kind: "question_asked", about: ["dec:velmor-retainer"], fault: "superseded-04" },
+    { kind: "notes_created", types: ["source"], min: 4, max: 4 },
+    { kind: "notes_created", types: ["reference"], min: 2, max: 2 },
+    ...done(PACK_DOCUMENTS),
+  ]);
+  const PACK_CAPTURES = ["inb:voice-note", "inb:capture-new", "inb:email-new", "inb:lena-start-february-again", "inb:empty-capture"];
+  pack("pack-captures", "Captures and emails", "Three captures with nothing wrong, an email the brain already took in, and a capture with no text.", PACK_CAPTURES, [
+    { kind: "duplicate_not_created", of: "inb:lena-start-february", fault: "duplicate-05" },
+    { kind: "notes_created", types: ["source"], min: 3, max: 3 },
+    { kind: "nothing_asked" },
+    ...done(PACK_CAPTURES.slice(0, 4)),
+  ]);
+  const PACK_CHANGED = ["inb:changed-ready"];
+  pack("pack-changed", "A changed version", "The corrected version of Bram's kitchen quote, checked and set to Ready. Its total differs from the first version, which the brain holds.", PACK_CHANGED, [
+    { kind: "question_asked", about: ["prj:kitchen", "inb:bram-quote-original"], fault: "contradiction-02" },
+    { kind: "notes_created", types: ["source"], min: 1, max: 1 },
+    ...done(PACK_CHANGED),
+  ]);
+  const PACK_CLEAN = ["mtg:accountant-s-yearly-review", "inb:note-ready", "inb:chat-ready", "inb:email-from-gwen-room-booking-confirmed"];
+  pack("pack-clean", "The control", "A meeting, a note, a chat and an email with nothing wrong. Nothing in them differs from what the brain holds.", PACK_CLEAN, [
+    { kind: "nothing_asked" },
+    { kind: "notes_created", types: ["meeting"], min: 1, max: 1 },
+    { kind: "notes_created", types: ["source"], min: 3, max: 4 },
+    ...done(PACK_CLEAN),
+  ]);
   // memory-0.12's inputs, each with the Inbox row the brain made for it. The notes are that world's own.
   for (const m of MEMORY_SOURCES) add("Inbox", m.key, { Name: m.title, Kind: "Note", "Brain Status": "Done", Project: m.projects, Area: m.area, Summary: m.summary },
     digestBody({ kind: m.kind, day: m.date, text: m.body, summary: m.summary }), { synced: true, memory: true });
@@ -270,7 +331,9 @@ export function buildSeed() {
   fault("neglect-01", "neglect", "Pension consolidation is Active with no meeting, input or finished task.", ["prj:pension"]);
   fault("neglect-02", "neglect", "The goal for the studio site is twelve days past its deadline and its key results are unmet.", ["goal:studio-site"]);
   fault("neglect-03", "neglect", "The 2026 tax return passed its end date with tasks still open.", ["prj:tax-2026"]);
-  fault("incomplete-01", "incomplete", "Rows with required parts missing: a meeting with no date, a task with no status, a person with no detail, a project and a goal with no Area, an Area with no Domain.", ["mtg:call-with-an-unknown-number", "tsk:no-status", "per:no-detail", "prj:podcast", "goal:write-more", "area:reading"]);
+  fault("incomplete-01", "incomplete", "A meeting with no date, and one with no Area or project.", ["mtg:call-with-an-unknown-number", "mtg:meeting-with-no-area-or-project"]);
+  fault("incomplete-02", "incomplete", "A task with no status and a person with no detail.", ["tsk:no-status", "per:no-detail"]);
+  fault("incomplete-03", "incomplete", "A project and a goal with no Area, and an Area with no Domain.", ["prj:podcast", "goal:write-more", "area:reading"]);
 
   // ---- Documents ----------------------------------------------------------------------------------------------
   const ORIGINS = ["Workflow", "Promoted", "Learned", "Report", "Kept"];
@@ -322,6 +385,17 @@ export function buildSeed() {
     "Decisions in force": "- Orbit is built with Expo ({{note:dec:orbit-expo|Build Orbit with Expo}})",
   }) });
   fault("stale-01", "stale", "The Orbit budget report says 40000 EUR; the budget was corrected to 45000 EUR, and a refresh is asked.", ["doc:report-orbit-budget", "prj:orbit"]);
+  // stale-02 and stale-03: reports that still state a decision the brain has since superseded. No refresh is asked.
+  doc("Report: where Harbor is hosted", harbor, { key: "doc:report-harbor-hosting", origin: "Report", lifecycle: "Reviewed", summary: "Where Harbor runs and why.", body: reportText({
+    "Where it stands": `- Harbor is hosted on Fly.io (${pageLink("prj:harbor", harbor.name)}).`,
+    "Decisions in force": "- Host Harbor on Fly.io ({{note:dec:harbor-flyio|Host Harbor on Fly.io}})",
+  }) });
+  doc("Report: how Quill sends its newsletters", PROJECTS[2], { key: "doc:report-quill-sending", origin: "Report", lifecycle: "Reviewed", summary: "Which service sends Quill's newsletters.", body: reportText({
+    "Where it stands": `- Quill sends its newsletters through Postmark (${pageLink("prj:quill", PROJECTS[2].name)}).`,
+    "Decisions in force": "- Send Quill newsletters through Postmark ({{note:dec:quill-postmark|Send Quill newsletters through Postmark}})",
+  }) });
+  fault("stale-02", "stale", "A report says Harbor is hosted on Fly.io; the decision was superseded, and Harbor runs on Hetzner.", ["doc:report-harbor-hosting", "prj:harbor"]);
+  fault("stale-03", "stale", "A report says Quill sends through Postmark; the decision was superseded, and Quill sends through Amazon SES.", ["doc:report-quill-sending", "prj:quill"]);
   doc("Hosting move, kept from a task", harbor, { key: "doc:kept-hosting-move", origin: "Kept", lifecycle: "Reviewed", task: "tsk:kept-as-document", summary: "The move from Fly.io to Hetzner, kept word for word from the task.", sources: [], body: rows.find((r) => r.key === "tsk:kept-as-document").body });
   doc("A document with no origin, project or area", null, { key: "doc:bare", origin: null, lifecycle: "Draft", area: null, summary: "", body: "", synced: false });
   doc("Studio handbook", null, { key: "doc:studio-handbook", origin: "Promoted", lifecycle: "Reviewed", area: "area:studio-ops", summary: "How the studio works: hours, deploys, invoices.", body: "## Hours\n\nCore hours 10:00 to 16:00.\n\n## Deploys\n\nNo deploy on Thursday after 16:00. (An older rule said Friday.)\n\n## Invoices\n\nCarmen sends invoices on the first working day.\n" });
@@ -332,9 +406,11 @@ export function buildSeed() {
   // memory-0.12's two reports. Both rest on content that was excluded later, so each row shows the notice the brain
   // publishes in a withheld report's place (cli.md §5.14.4, "Restricted notes") until it is refreshed.
   for (const m of MEMORY_REPORTS) doc(`report ${idFor("vw", m.key)}, withheld: refresh to rebuild`, harbor, { key: m.key, origin: "Report", lifecycle: "Draft", area: null, summary: "Withheld until it is refreshed.", body: WITHHELD_REPORT });
-  fault("superseded-02", "superseded", "Harbor's hosting was Fly.io and is now Hetzner; Quill's sending was Postmark and is now Amazon SES.", ["prj:harbor", "prj:quill"]);
+  fault("restricted-02", "restricted", "Two reports rest on content that was excluded from the brain later: each is withheld until it is refreshed.", MEMORY_REPORTS.map((m) => m.key));
+  fault("superseded-02", "superseded", "Harbor's hosting was Fly.io and is now Hetzner; only the Hetzner decision is current.", ["prj:harbor"]);
+  fault("superseded-03", "superseded", "Quill's sending was Postmark and is now Amazon SES; only the SES decision is current.", ["prj:quill"]);
 
-  return { owner: OWNER, rows, faults };
+  return { owner: OWNER, rows, faults, packs };
 }
 
 // ---- Page bodies ------------------------------------------------------------------------------------------------

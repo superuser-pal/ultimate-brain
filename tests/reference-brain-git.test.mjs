@@ -89,7 +89,9 @@ test("reference brain (Git): brain lint finds no error", () => {
 test("reference brain (Git): each planted fault is carried by notes that exist", () => {
   assert.equal(run.expected.faults.length, build(A).expected.faults.length);
   for (const f of run.expected.faults) {
-    assert.ok(f.notes.length > 0, f.id);
+    // A fault whose rows the brain does not hold yet (a meeting with no date, a task) has no note to name.
+    const heldRows = new Set(run.expected.rows.map((r) => r.key));
+    assert.ok(f.notes.length > 0 || !f.rows.some((k) => heldRows.has(k)), f.id);
     for (const n of f.notes) assert.equal(idOfFile(text(n.path) ?? ""), n.id, `${f.id}: ${n.id}`);
   }
   const note = (id) => text(run.expected.faults.flatMap((f) => f.notes).find((n) => n.id === id).path);
@@ -107,6 +109,21 @@ test("reference brain (Git): each planted fault is carried by notes that exist",
   const only = new Set(run.expected.restricted_text.only_in);
   for (const [path, t] of run.files) if (/18 percent/.test(t)) assert.ok(only.has(path.split(/[\\/]/).slice(1).join("/")), path);
   assert.doesNotMatch(note(fault("restricted-01").notes[0].id), /18 percent|discount/);
+});
+
+test("reference brain (Git): what a pack's outcome names is a note the brain holds, and a pack's rows have none", () => {
+  const ids = new Set([...run.files].filter(([path]) => path.endsWith(".md")).map(([, t]) => idOfFile(t)).filter(Boolean));
+  assert.equal(run.expected.packs.length, 5);
+  for (const p of run.expected.packs) for (const c of p.must_cause)
+    for (const ref of [...(c.about ?? []), ...(c.except ?? []), ...(c.of ? [c.of] : [])]) assert.ok(ids.has(ref.brain_id), `${p.id}: ${ref.key} ${ref.brain_id}`);
+  const held = new Set(run.expected.rows.map((r) => r.key));
+  for (const p of run.expected.packs) for (const r of p.rows) assert.ok(!held.has(r.key), r.key);
+  // The restricted figure of the meetings pack is in no file of the brain; the decisions two of its meetings contradict are.
+  for (const [path, t] of run.files) assert.doesNotMatch(t, /870 EUR/, path);
+  const all = [...run.files.values()].join("\n");
+  assert.match(all, /title: Prevent double bookings with Postgres row-level locks/);
+  assert.match(all, /title: Build Orbit with Expo/);
+  assert.match(all, /budget: 45000 EUR/);
 });
 
 test("reference brain (Git): with a map, notes carry the written space's page ids", () => {

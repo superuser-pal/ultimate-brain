@@ -2,7 +2,7 @@
 // large, and every state a view can show has a row.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { build, problems } from "../eval/reference-brain/build.mjs";
+import { build, problems, MUST_CAUSE } from "../eval/reference-brain/build.mjs";
 import { buildSeed } from "../eval/reference-brain/seed.mjs";
 import { DATABASES } from "../eval/reference-brain/schema.mjs";
 
@@ -97,13 +97,64 @@ test("reference brain: a row the brain holds has its id, and one it has not take
   assert.ok(rows("Key Results").every((r) => r.brain_id === null));
 });
 
-test("reference brain: each kind of planted fault is there, and names rows that exist", () => {
+test("reference brain: each kind of planted fault has at least three, and names rows that exist", () => {
   const kinds = {};
   for (const f of expected.faults) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-  for (const k of ["contradiction", "duplicate", "neglect"]) assert.ok(kinds[k] >= 3, `${k}: ${kinds[k]}`);
-  for (const k of ["restricted", "superseded", "stale", "incomplete"]) assert.ok(kinds[k] >= 1, k);
+  // Decision 0118 §3 names eight things to plant; the README says which kind holds each.
+  assert.deepEqual(Object.keys(kinds).sort(), ["contradiction", "duplicate", "incomplete", "neglect", "restricted", "stale", "superseded"]);
+  for (const [k, n] of Object.entries(kinds)) assert.ok(n >= 3, `${k}: ${n}`);
+  assert.equal(new Set(expected.faults.map((f) => f.id)).size, expected.faults.length);
   const keys = new Set(records.rows.map((r) => r.key));
   for (const f of expected.faults) for (const k of f.rows) assert.ok(keys.has(k), `${f.id}: ${k}`);
+});
+
+test("reference brain: the input packs hold rows not taken in yet, and say what each must cause", () => {
+  const row = (key) => records.rows.find((r) => r.key === key);
+  assert.deepEqual(expected.packs.map((p) => p.id), ["pack-meetings", "pack-documents", "pack-captures", "pack-changed", "pack-clean"]);
+  const seen = new Set();
+  for (const p of expected.packs) {
+    assert.ok(p.title && p.what_it_holds && p.rows.length && p.must_cause.length, p.id);
+    for (const { key, database } of p.rows) {
+      const r = row(key);
+      assert.ok(r, `${p.id}: ${key}`);
+      assert.equal(r.database, database);
+      assert.ok(["Meetings", "Inbox"].includes(database));
+      assert.equal(r.brain_id, null, key);
+      assert.ok(["New", "Ready"].includes(r.properties["Brain Status"].value), key);
+      assert.ok(!seen.has(key), `${key} is in two packs`);
+      seen.add(key);
+    }
+    for (const c of p.must_cause) {
+      // The closed vocabulary, and every reference it makes.
+      assert.deepEqual(Object.keys(c).filter((k) => k !== "kind" && k !== "fault").sort(), [...MUST_CAUSE[c.kind]].sort(), `${p.id}: ${c.kind}`);
+      if (c.fault) assert.equal(expected.faults.find((f) => f.id === c.fault).pack, p.id, c.fault);
+      if (c.key) assert.ok(p.rows.some((r) => r.key === c.key), c.key);
+      for (const ref of [...(c.about ?? []), ...(c.except ?? []), ...(c.of ? [c.of] : [])]) assert.match(ref.brain_id, /^[a-z]+-[0-9a-z]{8}$/, `${p.id}: ${ref.key}`);
+      if (c.kind === "notes_created") assert.ok(c.min <= c.max && c.types.length);
+    }
+  }
+  // Every fault planted in a pack is one that pack must cause something for, and carries one of its rows.
+  const inPacks = expected.faults.filter((f) => f.pack);
+  assert.deepEqual(inPacks.map((f) => f.id).sort(), ["contradiction-02", "contradiction-04", "contradiction-05", "contradiction-06", "duplicate-04", "duplicate-05", "restricted-03", "superseded-04"]);
+  for (const f of inPacks) {
+    const p = expected.packs.find((p) => p.id === f.pack);
+    assert.ok(f.rows.some((k) => p.rows.some((r) => r.key === k)), f.id);
+    assert.ok(p.must_cause.some((c) => c.fault === f.id), f.id);
+  }
+  // 0118 §5's example: five meetings, two against a decision, one person spelt twice, one restricted subject.
+  const meetings = expected.packs[0];
+  assert.equal(meetings.rows.length, 5);
+  assert.ok(meetings.rows.every((r) => r.database === "Meetings" && /## In one line/.test(row(r.key).body)));
+  assert.equal(meetings.must_cause.filter((c) => c.kind === "question_asked").length, 2);
+  assert.match(row("mtg:orbit-clinic-walk-through").body, /Helena Vos [\s\S]*Attendees: Helena Voss \(/);
+  assert.match(row("mtg:kessel-rate-call").body, /\[s2\] Selection: Meeting only/);
+  for (const r of records.rows) if (r.key !== "mtg:kessel-rate-call") assert.doesNotMatch(JSON.stringify(r), /870 EUR/, r.key);
+  // The control asks nothing, and no fault is planted in it.
+  const clean = expected.packs.at(-1);
+  assert.ok(clean.must_cause.some((c) => c.kind === "nothing_asked") && !clean.must_cause.some((c) => c.fault));
+  assert.ok(!expected.faults.some((f) => f.rows.some((k) => clean.rows.some((r) => r.key === k))));
+  // The duplicate email has the text of the one the brain took in.
+  assert.equal(row("inb:lena-start-february-again").body, "\"My notice period ends in January, so I could start on 1 February.\"\n");
 });
 
 test("reference brain: the restricted subject is marked Meeting only and its figure is in no other row", () => {
