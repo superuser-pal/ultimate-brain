@@ -32,6 +32,14 @@ In Git beside the facts, so the brain and the end-to-end run can read it, and in
 ### 6. What it may not do
 Add a database, a property, an automation or a paid-plan feature; write on a catch-up; read back what is on the page; apply a recommendation without a yes; show what the eligibility rule withholds; write into any page but the Area's own Brief.
 
+### 7. Settled in the contract (CC-439, the author's answers of 2026-11-30)
+§2 and §5 left these to the contract. The author answered in one round, with options and a recommendation:
+- **Highlights:** up to three lines.
+- **The other lines:** Waiting on you, Gone quiet, Next deadline and Goals, each computed by the CLI. Gone quiet uses the assistant's `project_stalled` rule (21 days), so there is one rule for it. Waiting on you counts meetings to review, tasks overdue and proposals waiting. A row that needs a place has no Area, so it stays in Home's Needs a place (0120 §2).
+- **The clean-up state:** counts only (cleaned, and waiting for you in this week's review). The details stay in the Weekly row.
+- **The toggle's name:** the author's, **Area brain brief**. The project page's toggle is the author's **Project brief**, the same rule for the same publish. A page not yet through migration 0032 keeps its "Brief" toggle, and the publish finds it.
+- **Where the read is kept in Git:** a file of its own beside the facts, `areas/briefs/<slug>.read.md` (spec/schema.md §16.3.1). `brain views` leaves it as it is.
+
 ## Consequences
 
 - 0.19.0 gains CC-439 (the contract for §1 to §5) and CC-440 (the CLI). CC-432 adds the Brief toggle to the Areas page template and the Example Area in migration 0032 if the contract says so; CC-433 records the author's Area page with U-52's views; CC-434 carries the skill text (the weekly review run writes the read; the session refreshes it on request). Each of those rows gets an "Added by 0121" line.
