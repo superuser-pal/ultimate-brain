@@ -8,6 +8,7 @@
 **Amended by:** [0113](0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) (2026-11-23): the fourteen features of §1 to §14 and the checks of §15 ship in 0.19.0, their rules unchanged, after Factories and Domain homes in 0.18.0; §F's Español ships in 0.20.0, and 1.0.0 is cut after it
 **Amended by:** [0115](0115-obsidian-as-a-reading-room-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also holds Obsidian as an optional reading room, beside the fourteen features, whose rules don't change
 **Amended by:** [0117](0117-a-factory-starter-for-repo-new-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also holds a factory starter for `brain repo new`; the fourteen features' rules don't change
+**Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): the fourteen features of §1 to §14 and the checks of §15 ship in 0.20.0, their rules unchanged
 
 ## Context
 
