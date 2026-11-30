@@ -135,7 +135,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-428 | Close U-47: the 0.18.0 template is at 0031 | this plan, HISTORY.md | after U-47 | `done` (#519) |
 | U-52 | Rearrange your views and layouts | your space | now, before CC-433 | author's task |
 | U-53 | 0.19.0 in your space and brain | your space and brain | after 0.19.0 is released | author's task |
-| CC-442 | Record 0122: the 0.19.0 template is made from the author's space | decision and amendment pointers, this plan | the author's answer of 2026-11-30 | `in progress` |
+| CC-442 | Record 0122: the 0.19.0 template is made from the author's space | decision and amendment pointers, this plan | the author's answer of 2026-11-30 | `review` |
 | U-54 | Copy your space for the 0.19.0 template | your workspace | after 0.19.0 is released | author's task |
 | CC-443 | The 0.19.0 template from your copy: empty, seed, compare, scan, publish | the copy, `notion/TEMPLATE.md` | after U-54 | `todo` |
 | CC-435 | Record 0120: every open row has an Area, and the author's Domain home | decision and amendment pointers, this plan | the author's answers of 2026-11-30 | `done` (#525) |
@@ -272,7 +272,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Output:** bookkeeping only, from the coordinator's session of 2026-11-30 (no CLI, spec, skill, vendored snapshot, live Notion, brain or CHANGELOG change). (1) **U-47** in Your tasks keeps its text, gains a dated **Closed** note and reads Done; its table line in HISTORY.md's 0.18.0 section reads `done`. (2) The note records what the template got (migration 0031's API steps with the author's yes, the by-hand steps by the author), what it didn't (Part C, deferred by the author; the Example Factory and B2, since the template has no Example rows) and what the scan found, so 0.19.0's planning can take them up; no new row. (3) This row, its table line and a status line.
 **Acceptance:** U-47's row text is byte for byte as on `main` before its note; the note names no person, Notion id or private content; only U-47's lines, this row, its table line and one status line change; `git diff --stat` touches only `build/TASKS.md` and `build/HISTORY.md`; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-442 · Record 0122: the 0.19.0 template is made from the author's space · `in progress`
+### CC-442 · Record 0122: the 0.19.0 template is made from the author's space · `review`
 **Release:** 0.19.0
 **Changelog:** development only: decision 0122 makes the 0.19.0 template again from a copy of the author's space.
 **Output:** planning only, from the author's proposal and answer of 2026-11-30 (no CLI, spec, skill, template, live Notion, brain or CHANGELOG change). (1) Decision [0122](../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md): the template made again by 0084 (§1), migration 0032 kept whole (§2), the copy checked against the repository and scanned (§3), the link (§4), one copy, once (§5); "Amended by 0122" lines in 0084, 0118 and 0119. (2) This plan: the "Added by 0122" paragraph; rows U-54 and CC-443 and their table lines; an "Added by 0122" line under CC-433 for Home's Recents and Favorites and the Favorite checkbox. **Reuse choice (0104):** 0084's method, scrub list and scan, and notion/TEMPLATE.md's steps; no new mechanism.
