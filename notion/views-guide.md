@@ -39,7 +39,7 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 **Job:** see in ten seconds what you have to do today, then what the brain needs from you.
 
 Nothing sits above the two columns (#143, decision 0053).
-**Left column:** navigation, then a small heading "Needs you" with one short list (view 2), then **"What needs a place?"** as a tabs block (views 8a to 8f; 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2), with the Domains module on or off. You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox tab ([the weekly row](#the-weekly-row)).
+**Left column:** navigation, then a small heading "Needs you" with one short list (view 2), then **"Needs a place"** as a tabs block (views 8a to 8f; 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2), with the Domains module on or off. You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox tab ([the weekly row](#the-weekly-row)).
 **Right column:** the buttons in a row, then "What's on today?" as a tabs block (views 0 to 5b), then "What did the brain take in?" as a second tabs block (views 6–7).
 
 **With the Domains module** (decision 0113 §10), two things change and nothing else: the first tab is **Domains** (views 0c, 0d) instead of Areas, and there is no Projects tab. Your day is never split by Domain: Tasks, Meetings and Inbox keep every Domain together. A duplicate of the template holds both sets (Domains, Areas, Tasks, Meetings, Projects, Inbox): with Domains on, delete Areas and Projects; with Domains off, ignore or delete Domains.
@@ -272,8 +272,8 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 | Tabs: Factories | Factories | Factories | List | Archived is unchecked | Name | Name, Area, Workflow | Factories |
 | Tabs: Documents | Documents | Documents | List | Origin is not Report · Lifecycle is not Archived | Last edited time, descending | Name, Origin, Area | Documents |
 | Tabs: Archive | Closed projects | Projects | List | Status is Done or Cancelled, **or** Archived is checked | Last edited time, descending | Name, Status | core |
-| | Archived areas | Areas | List | Archived is checked | Last edited time, descending | Name, At a glance | core |
 | | Closed goals | Goals | List | Status is Achieved or Dropped, **or** Archived is checked | Last edited time, descending | Name, Status | Planning |
+| | Archived factories | Factories | List | Archived is checked | Last edited time, descending | Name, Area | Factories |
 
 - **Areas** is a gallery under the page's properties: one card per Area of this Domain, showing At a glance ("all clear", "1 due"); click a card for that area's home.
 - **The tabs** are one tabs block (`/tabs`), one tab per row above, in that order, each tab labelled with its name and holding its linked view with *Show database title* off. **Archive** holds its three views, each with its database title shown.

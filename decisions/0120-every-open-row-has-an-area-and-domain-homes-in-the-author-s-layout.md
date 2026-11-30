@@ -43,6 +43,7 @@ Add a database, a relation to Domains other than Areas · Domain, an automation 
 - **The weekly row:** one suggested Area is a tickable item; none or two are one counted line, placed in a session ("place them").
 - **How sure a suggestion must be:** one clear lead, else two tied Areas offered together, else none (spec/assistant.md §3.3).
 - Needs a place's tabs come in the order of what you most often place: Tasks, Meetings, Inbox, Documents, Projects, Goals.
+- **The Domain home's Archive tab** holds the author's three views: closed Projects, closed Goals and archived Factories, in that order, in place of §5's archived Areas (an archived Area is in the Archive Space). Home's block is labelled **Needs a place**, a short label, not a question.
 
 ## Consequences
 
