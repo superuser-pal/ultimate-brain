@@ -433,7 +433,7 @@ function minutes(title, topics, attendees, projects, x = {}) {
   return out.join("\n");
 }
 const transcript = () => "Jonas: Can we move the release a week?\nYuki: Only if the store review is quick.\nJonas: Then keep the date, and drop the German screens for now.\nYuki: I'd rather keep German and drop the reminder settings.\nJonas: Let me ask Helena.\n";
-const briefBody = (p) => (p.summary ? `## Brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
+const briefBody = (p) => (p.summary ? `## Project brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
 const overviewBody = (name, projects) => `## Overview\n\nPlan: ${name} follows the plan in its TASKS.md.\n\nBuilding now\n- the next endpoint on the list\n\nNext\n- what Sam asked for under "What should happen next here?"\n\nDone lately\n- two items in the last 14 days\n\n${projects.length} project${projects.length === 1 ? "" : "s"} linked.\n`;
 const WITHHELD_REPORT = "Withheld: this report rests on content you excluded from the brain, or was written before you excluded it, so it is not shown. Tick Refresh asked to rebuild it from what the brain may use now.\n";
 const docBody = (title, p) => (p ? `## ${title}\n\n${p.topics.map((t) => `### ${t[0]}\n\n${t[1]}\n\n- Decided: ${t[2]}\n- Open: ${t[3]}\n`).join("\n")}` : "");

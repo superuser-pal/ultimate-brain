@@ -165,7 +165,7 @@ There is no `corrections` entry, no `BOTH_CHANGED`, no `UNKNOWN_BRAIN_ID` and no
 
 Each rule keeps one thing out of the comparison. Nothing else is skipped.
 
-- **A page's sections.** A project's Brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
+- **A page's sections.** A project's Project brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
 - **`@notion_body`.** The hash of a body as Notion returns it. Offline it is the hash of the record's body. A writer that reads the page back gives the real one in the map: `{ "<seed key>": { "page": "…", "notion_body": "sha256:…" } }`.
 - **Key results.** `sync plan` returns one update per key result, and `sync apply` refuses each. The linker skips them, so a goal's `notion_fields` hold no `key_results` and the first real plan returns the 21 updates.
 - **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.

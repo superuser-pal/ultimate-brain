@@ -185,7 +185,7 @@ const fold = (name, v) => (Array.isArray(v) ? [...v].sort() : name === "Lifecycl
  * - an *add* relation agrees when the row holds every page the brain names;
  * - `@content` of a `body` agrees when the row's page body is that text; with it go `@git_body` and, as the read-back of
  *   that same text, `@notion_body` (§5.14.7);
- * - `@content` of `sections` (a project's or an area's Brief and Decision log toggles) is taken as rendered: a record has
+ * - `@content` of `sections` (a project's Project brief and Decision log toggles, an area's Area brain brief; each "Brief" before 0.19.0) is taken as rendered: a record has
  *   no toggle, and the text inside one is `brain views`' to write (README, "What the linking can't compare");
  * - any other `@` key (`@fixes`) is the brain's own count, taken as rendered.
  * An item with no row (a `create`) and a property that differs go to the remainder. Returns the records to pass to
