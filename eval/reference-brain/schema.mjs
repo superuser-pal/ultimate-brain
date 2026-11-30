@@ -14,6 +14,7 @@ const SYSTEM = { "Brain ID": { type: "text" }, "Last Synced": { type: "date" } }
 const LIFECYCLE = { type: "select", options: ["Draft", "Reviewed", "Disputed", "Archived"] };
 
 // Order matters: a database comes after every database its relations point to, a self relation aside.
+// `prefix` is the id prefix of spec/schema.md §1 for the record a row of the database holds by default (ids.mjs).
 export const DATABASES = {
   Orgs: {
     prefix: "org",
@@ -35,7 +36,7 @@ export const DATABASES = {
     },
   },
   Goals: {
-    prefix: "goal",
+    prefix: "gol", // spec/schema.md §1
     properties: {
       Name: { type: "title" }, Summary: { type: "text" }, Why: { type: "text" }, Deadline: { type: "date" },
       Status: { type: "select", options: ["Not Started", "Active", "Achieved", "Dropped"] },
@@ -76,7 +77,7 @@ export const DATABASES = {
     },
   },
   Meetings: {
-    prefix: "src",
+    prefix: "mtg", // the meeting note (schema §4 meeting); its minutes are a src- source
     properties: {
       Name: { type: "title" }, Date: { type: "date" }, Attendees: { type: "relation:People" },
       Project: { type: "relation:Projects" }, Area: { type: "relation:Areas" },
@@ -85,7 +86,7 @@ export const DATABASES = {
     },
   },
   Inbox: {
-    prefix: "src",
+    prefix: "src", // a Kind Weekly row carries its weekly review's vw- id (seed: `id`)
     properties: {
       Name: { type: "title" },
       Kind: { type: "select", options: ["Capture", "File", "Email", "Chat", "Note", "Ask", "Catch-up", "Weekly", "Changed"] },
@@ -96,7 +97,7 @@ export const DATABASES = {
     },
   },
   Tasks: {
-    prefix: "tsk",
+    prefix: null, // a task is no note: its Brain ID is another record's (cli.md §5.14.5; the seed's `id` names it)
     properties: {
       Name: { type: "title" },
       Status: { type: "status", options: ["Someday", "To Do", "Waiting On", "Doing", "Done", "Won't Do"] },
@@ -107,7 +108,7 @@ export const DATABASES = {
     },
   },
   Documents: {
-    prefix: "doc",
+    prefix: "ref", // a reference (schema §4); a report row carries its report's vw- id (seed: `id`)
     properties: {
       Name: { type: "title" }, Summary: { type: "text" }, Lifecycle: LIFECYCLE, Project: { type: "relation:Projects" },
       Area: { type: "relation:Areas" }, Sources: { type: "relation:Inbox" },

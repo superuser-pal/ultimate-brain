@@ -1,7 +1,9 @@
 // Builds the reference brain's Notion rows from story.mjs (CC-424, decision 0118 §3 and §5).
 // Deterministic: no clock, no randomness. A date is { d: <days from the anchor>, t?: "HH:MM", end?: <days> }.
-// A relation is "@<key>" or a list of them. `synced: true` marks a row the brain already holds: build.mjs gives it
-// its Brain ID (from the key) and a Last Synced date. A row without it exists only in Notion so far.
+// A relation is "@<key>" or a list of them. `synced: true` marks a row that carries a Brain ID: build.mjs gives it the
+// id of the record the brain holds for it (ids.mjs) and a Last Synced date. A row without it exists only in Notion so
+// far. `id: { prefix, key }` names that record when it isn't the database's default (schema.mjs `prefix`) for the row's
+// own key: a report row holds a vw- report, a question task a que- question, a meeting's action item its meeting's id.
 
 import { OWNER, ORGS, PEOPLE, DOMAINS, AREAS, GOALS, KEY_RESULTS, PROJECTS, FACTORIES, LOOSE_TASKS } from "./story.mjs";
 
@@ -29,7 +31,7 @@ export function buildSeed() {
 
   // ---- Orgs, Domains, Areas, Goals, Key Results, People -------------------------------------------------------
   for (const [key, name, rel, summary, site, x = {}] of ORGS)
-    add("Orgs", key, { Name: name, Relationship: rel, Summary: summary, Website: site, Archived: x.archived || undefined }, "", { synced: !x.draftOnly });
+    add("Orgs", key, { Name: name, Relationship: rel, Summary: summary, Website: site, Archived: x.archived || undefined }, "", { synced: true }); // the misspelt one too: duplicate-02 is in Git as well
   for (const [key, name, summary, org, x = {}] of DOMAINS)
     add("Domains", key, { Name: name, Summary: summary, Org: ref(org), Archived: x.archived || undefined }, "", { synced: true });
   for (const [key, name, dom, summary, x] of AREAS) {
@@ -41,7 +43,7 @@ export function buildSeed() {
   KEY_RESULTS.forEach(([goal, name, kind, start, current, target, unit, done, due], i) =>
     add("Key Results", `kr:${i + 1}-${slug(name)}`, { Name: name, Goal: ref(goal), Kind: kind, Start: start ?? undefined, Current: current ?? undefined, Target: target ?? undefined, Unit: unit, Done: done || undefined, Due: day(due) }));
   for (const [key, name, role, org, lifecycle, summary] of PEOPLE)
-    add("People", key, { Name: name, Role: role, Org: ref(org), Lifecycle: lifecycle, Summary: summary, Email: org && lifecycle === "Reviewed" ? `${slug(name).replace(/-/g, ".")}@${org.split(":")[1]}.example` : undefined }, "", { synced: lifecycle !== "Draft" || key === "per:tobias" });
+    add("People", key, { Name: name, Role: role, Org: ref(org), Lifecycle: lifecycle, Summary: summary, Email: org && lifecycle === "Reviewed" ? `${slug(name).replace(/-/g, ".")}@${org.split(":")[1]}.example` : undefined }, "", { synced: lifecycle !== "Draft" || ["per:tobias", "per:priya-dup", "per:jonas-dup"].includes(key) }); // duplicates in Git too
 
   // ---- Projects and Factories ---------------------------------------------------------------------------------
   for (const p of PROJECTS)
@@ -134,7 +136,10 @@ export function buildSeed() {
       Name: name, Kind: kind, "Brain Status": status, Area: ref(area),
       Summary: kind === "Changed" ? "Changed version, for you to check before it goes in." : status === "Done" ? (kind === "Ask" ? "Answered by a report." : kind === "Catch-up" ? "3 meetings, 4 inbox rows taken in; 1 conflict waits in your session." : "Taken in.") : undefined,
       "What changed": kind === "Changed" ? ["Dropped: the introduction and the pricing section", "Altered: the total, 12800 EUR to 13900 EUR", "Dropped: Saturday and Sunday hours"][s] : undefined,
-    }, kind === "Weekly" ? weeklyBody(s) : kind === "Catch-up" ? catchUpBody(s) : kind === "Ask" ? "" : `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`, { synced: status === "Done" || kind === "Weekly" || kind === "Catch-up" || kind === "Changed" });
+    }, kind === "Weekly" ? weeklyBody(s) : kind === "Catch-up" ? catchUpBody(s) : kind === "Ask" ? "" : `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`,
+    // A Brain ID only where the spec writes one: a taken-in row (its source), a Weekly row (its weekly review, schema §4
+    // view). An Ask row, a Catch-up row and a checked row not taken in carry none (cli.md §5.14.1, §5.35, §6.1).
+    kind === "Weekly" ? { synced: true, id: { prefix: "vw" } } : { synced: status === "Done" && !["Ask", "Catch-up", "Changed"].includes(kind) });
   }));
   // The pairs and flags that only make sense together.
   add("Inbox", "inb:kessel-requirements-original", { Name: "Kessel requirements.docx", Kind: "File", "Brain Status": "Done", Project: "@prj:kessel", Area: "@area:pipeline", "Only keep": "the requirements table and the deadlines", Summary: "Original kept as a source; only the changed version goes in." }, "Eleven pages from Kessel: introduction, requirements table, pricing expectations, deadlines.\n", { synced: true });
@@ -148,7 +153,7 @@ export function buildSeed() {
   add("Inbox", "inb:lena-start-february", { Name: "Email: Lena can start in February", Kind: "Email", "Brain Status": "Done", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena"], Summary: "Lena Fischer says she can start on 1 February." }, "\"My notice period ends in January, so I could start on 1 February.\"\n", { synced: true });
   add("Inbox", "inb:lena-start-april", { Name: "Chat: Lena's start, per Felix", Kind: "Chat", "Brain Status": "Done", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena", "@per:felix"], Summary: "Felix heard Lena cannot start before April." }, "Felix: she told me she has a three-month notice, so April at the earliest.\n", { synced: true });
   fault("contradiction-03", "contradiction", "Lena Fischer's start date is 1 February in her email and April at the earliest in a chat.", ["inb:lena-start-february", "inb:lena-start-april", "per:lena"]);
-  add("Inbox", "inb:skipped-duplicate", { Name: "Fwd: retainer wording (again)", Kind: "Email", "Brain Status": "Done", Area: "@area:client-work", Summary: "Skipped: same as \"Re: retainer wording\"." }, "The same email, forwarded twice.\n", { synced: true });
+  add("Inbox", "inb:skipped-duplicate", { Name: "Fwd: retainer wording (again)", Kind: "Email", "Brain Status": "Done", Area: "@area:client-work", Summary: "Skipped: same as \"Re: retainer wording\"." }, "The same email, forwarded twice.\n"); // skipped: no source (cli.md §5.5 DUPLICATE_SOURCE)
   add("Inbox", "inb:empty-capture", { Name: "Untitled capture", "Brain Status": "New" }, "");
   add("Inbox", "inb:voice-note", { Name: "Voice note: ideas on the drive home", Kind: "Note", "Brain Status": "New", Area: "@area:studio-ops" }, "(transcribed) Maybe the studio site should open with the depot photo. Also ask Carmen about the December invoices. And the shed door sticks, tell Rosa.\n");
   fault("duplicate-01", "duplicate", "Priya Raman and Priya Rahman are one person at Velmor.", ["per:priya", "per:priya-dup"]);
@@ -165,7 +170,7 @@ export function buildSeed() {
     t++;
     const list = DUE[status] || [null];
     const due = x.due !== undefined ? x.due : list[(dueCount[status] = (dueCount[status] || 0) + 1) % list.length];
-    return add("Tasks", x.key || `tsk:${slug(title)}`, { Name: title, Status: status || undefined, Due: day(due), Project: ref(x.project), Area: ref(x.area), Meeting: ref(x.meeting), Source: ref(x.source), Factory: ref(x.factory), Kind: x.kind, "Document asked": x.asked || undefined }, x.body || "", { synced: !!x.synced });
+    return add("Tasks", x.key || `tsk:${slug(title)}`, { Name: title, Status: status || undefined, Due: day(due), Project: ref(x.project), Area: ref(x.area), Meeting: ref(x.meeting), Source: ref(x.source), Factory: ref(x.factory), Kind: x.kind, "Document asked": x.asked || undefined }, x.body || "", { synced: !!x.synced, ...(x.id ? { id: x.id } : {}) });
   };
   for (const p of PROJECTS) p.tasks.forEach((title, i) => {
     const done = p.status === "Done";
@@ -184,18 +189,18 @@ export function buildSeed() {
   const qProject = ["prj:harbor", "prj:orbit", "prj:kitchen", "prj:kessel", "prj:hiring", "prj:orbit"];
   const rProject = ["prj:harbor", "prj:quill", "prj:tax-2026", "prj:studio-site", "prj:half-marathon", null];
   const areaOfProject = Object.fromEntries(PROJECTS.map((p) => [p.key, p.area]));
-  QUESTIONS.forEach((title, i) => task(title, { key: `tsk:question-${slug(ALL[i])}`, kind: "Question", status: ALL[i], project: qProject[i], area: areaOfProject[qProject[i]], synced: true }));
-  RISKS.forEach((title, i) => task(title, { key: `tsk:risk-${slug(ALL[i])}`, kind: "Risk", status: ALL[i], project: rProject[i] || undefined, area: rProject[i] ? areaOfProject[rProject[i]] : "area:pipeline", synced: true }));
-  // What Sam wants built next in each Factory; a taken one carries the brain's record.
+  QUESTIONS.forEach((title, i) => task(title, { key: `tsk:question-${slug(ALL[i])}`, kind: "Question", status: ALL[i], project: qProject[i], area: areaOfProject[qProject[i]], synced: true, id: { prefix: "que" } }));
+  RISKS.forEach((title, i) => task(title, { key: `tsk:risk-${slug(ALL[i])}`, kind: "Risk", status: ALL[i], project: rProject[i] || undefined, area: rProject[i] ? areaOfProject[rProject[i]] : "area:pipeline", synced: true, id: { prefix: "que" } }));
+  // What Sam wants built next in each Factory; a taken one carries its workflow item's wi- id (connected-workflows.md §8.4).
   const FACTORY_TASKS = {
     "fac:harbor-api": ["Add an endpoint for a depot's free bays", "Rate-limit the booking endpoint", "Log every failed lock"], "fac:harbor-web": ["Show a booking's history on its page", "Make the calendar usable on a tablet"],
     "fac:orbit-app": ["Add a skeleton screen while slots load", "Remember the last clinic chosen"], "fac:quill": ["Add a send-test-to-me button"], "fac:studio-site": ["Start the case study template"], "fac:course-kit": ["Write the week-one handout", "Draw the breadboard diagram"], "fac:castellan-export": ["Verify the export's checksums"],
   };
   for (const [key, , area, projects, , , archived] of FACTORIES) (FACTORY_TASKS[key] || []).forEach((title, i) =>
-    task(title, { factory: key, project: i === 2 ? undefined : projects[0], area: i === 1 ? undefined : area, status: archived ? "Done" : ["Doing", "To Do", "Someday"][i % 3], synced: i === 0 }));
-  // Each Done meeting left one task for the brain.
+    task(title, { factory: key, project: i === 2 ? undefined : projects[0], area: i === 1 ? undefined : area, status: archived ? "Done" : ["Doing", "To Do", "Someday"][i % 3], synced: i === 0, id: { prefix: "wi" } }));
+  // Each Done meeting left one task, created by its ingest: its Brain ID is the meeting's id (cli.md §5.14.5).
   let mt = 0;
-  for (const p of PROJECTS) for (const x of (meetingsOf[p.key] || []).filter((x) => x.mode.ingested).slice(0, 2)) task(`Follow up: ${p.topics[mt % p.topics.length][3] === "nothing" ? "send the notes" : p.topics[mt++ % p.topics.length][3]} (${p.name})`, { key: `tsk:from-${x.key.slice(4)}`, meeting: x.key, project: p.key, area: p.area });
+  for (const p of PROJECTS) for (const x of (meetingsOf[p.key] || []).filter((x) => x.mode.ingested).slice(0, 2)) task(`Follow up: ${p.topics[mt % p.topics.length][3] === "nothing" ? "send the notes" : p.topics[mt++ % p.topics.length][3]} (${p.name})`, { key: `tsk:from-${x.key.slice(4)}`, meeting: x.key, project: p.key, area: p.area, synced: true, id: { prefix: "mtg", key: x.key } });
   // Rows with parts missing or flags set.
   task("A task with no status", { key: "tsk:no-status", status: null, due: null });
   task("A task with only a date", { key: "tsk:only-date", status: "To Do", due: 0 });
@@ -204,7 +209,7 @@ export function buildSeed() {
   task("Overdue for a long time", { key: "tsk:very-overdue", status: "To Do", due: -45, area: "area:home" });
   task("Due far in the future", { key: "tsk:far-future", status: "To Do", due: 300, area: "area:finances" });
   task("Waiting on someone, in a Domain-less Area", { key: "tsk:waiting-no-domain", status: "Waiting On", due: 5, area: "area:reading" });
-  task("A task linked to everything", { key: "tsk:linked-to-everything", status: "Doing", due: 1, kind: "Task", project: "prj:harbor", area: "area:client-work", meeting: "mtg:harbor-go-live-date-check", source: "inb:only-keep-waiting", factory: "fac:harbor-api", synced: true });
+  task("A task linked to everything", { key: "tsk:linked-to-everything", status: "Doing", due: 1, kind: "Task", project: "prj:harbor", area: "area:client-work", meeting: "mtg:harbor-go-live-date-check", source: "inb:only-keep-waiting", factory: "fac:harbor-api", synced: true, id: { prefix: "mtg", key: "mtg:harbor-go-live-date-check" } });
   task("A task in an archived Area", { key: "tsk:archived-area", status: "Someday", due: null, area: "area:teaching" });
   fault("neglect-01", "neglect", "Pension consolidation is Active with no meeting, input or finished task.", ["prj:pension"]);
   fault("neglect-02", "neglect", "The goal for the studio site is twelve days past its deadline and its key results are unmet.", ["goal:studio-site"]);
@@ -224,7 +229,7 @@ export function buildSeed() {
     return add("Documents", x.key || `doc:${slug(title)}`, {
       Name: title, Origin: origin || undefined, Lifecycle: lifecycle, Project: ref(p && p.key), Area: ref(x.area !== undefined ? x.area : p && p.area), Sources: refs(x.sources || (p && inboxOf[p.key] ? inboxOf[p.key].slice(0, 1) : [])),
       Summary: x.summary || (p ? `${p.name}: ${p.topics[0][1]}` : ""), Task: ref(x.task), "Asked in": ref(x.askedIn), Accepted: x.accepted || undefined, "Accepted at": x.accepted ? day(-1, "18:20") : undefined, "Refresh asked": x.refresh || undefined, "What to fix": x.fix,
-    }, x.body || docBody(title, p), { synced: x.synced !== false });
+    }, x.body || docBody(title, p), { synced: x.synced !== false, ...(origin === "Report" ? { id: { prefix: "vw" } } : {}) });
   };
   for (const p of PROJECTS) p.docs.forEach((title) => { if (title !== "Harbor go-live checklist") doc(title, p); });
   doc("Harbor go-live checklist", harbor, { origin: "Workflow", lifecycle: "Reviewed", summary: "Checklist for Harbor's go-live in April 2027.", body: "## Go-live: April 2027\n\nDana Whitlock confirmed April 2027 as the go-live month for all depots.\n\n- [ ] Pilot at the Hamburg depot four weeks before\n- [ ] Tablets at every gate\n- [ ] Rollback steps rehearsed\n" });
