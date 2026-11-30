@@ -1,0 +1,143 @@
+// The guard's offline cases (CC-425, decision 0118 §2, §4): no network, a made-up workspace behind a fake fetch.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createGuard, loadSpace, Refused } from "../eval/guard/guard.mjs";
+
+const id = (n) => n.toString(16).padStart(32, "0");
+const ROOT = id(1), DATA = id(2), DB = id(3), SOURCE = id(4), ROW = id(5), CALLOUT = id(6);
+const OTHER = id(20), OTHER_DB = id(21), OTHER_SOURCE = id(22), OTHER_ROW = id(23), MOVED = id(24);
+
+// A workspace: the test space under ROOT, and a second space beside it.
+function world(options = {}) {
+  const objects = {
+    [ROOT]: { kind: "pages", parent: { type: "workspace", workspace: true } },
+    [DATA]: { kind: "pages", parent: { type: "page_id", page_id: ROOT } },
+    [CALLOUT]: { kind: "blocks", parent: { type: "page_id", page_id: DATA } },
+    [DB]: { kind: "databases", parent: { type: "block_id", block_id: CALLOUT }, data_sources: [{ id: SOURCE }] },
+    [SOURCE]: { kind: "data_sources", parent: { type: "database_id", database_id: DB } },
+    [ROW]: { kind: "pages", parent: { type: "data_source_id", data_source_id: SOURCE } },
+    [OTHER]: { kind: "pages", parent: { type: "workspace", workspace: true } },
+    [OTHER_DB]: { kind: "databases", parent: { type: "page_id", page_id: OTHER }, data_sources: [{ id: OTHER_SOURCE }] },
+    [OTHER_SOURCE]: { kind: "data_sources", parent: { type: "database_id", database_id: OTHER_DB } },
+    [OTHER_ROW]: { kind: "pages", parent: { type: "data_source_id", data_source_id: OTHER_SOURCE } },
+    // A row that was in the space and was moved to the other one.
+    [MOVED]: { kind: "pages", parent: { type: "data_source_id", data_source_id: OTHER_SOURCE } },
+  };
+  const sent = [];
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() });
+  const fetchImpl = async (url, { method, body }) => {
+    const path = url.replace("https://notion.test/v1", "").split("?")[0];
+    sent.push(`${method} ${path.replace(/-/g, "")}`);
+    const [, kind, key, tail] = path.split("/");
+    if (kind === "search") return reply(200, { object: "list", results: Object.keys(objects).map((k) => ({ id: k, parent: objects[k].parent })) });
+    if (method === "POST" && kind === "pages" && !key) { const made = id(100 + sent.length); objects[made] = { kind: "pages", parent: JSON.parse(body).parent }; return reply(200, { object: "page", id: made, parent: objects[made].parent }); }
+    const o = objects[String(key).replace(/-/g, "")];
+    if (!o || (o.kind !== kind && !(kind === "blocks" && o.kind === "pages"))) return reply(404, { message: "not found" });
+    if (tail === "query") return reply(200, { object: "list", results: Object.entries(objects).filter(([, v]) => v.parent.data_source_id === key).map(([k, v]) => ({ object: "page", id: k, parent: v.parent })) });
+    return reply(200, { object: kind === "pages" ? "page" : kind === "databases" ? "database" : kind.slice(0, -1), id: key, parent: o.parent, data_sources: o.data_sources });
+  };
+  const log = [];
+  const guard = createGuard({ root: ROOT, token: "t", fetchImpl, base: "https://notion.test/v1", pause: 0, log: (l) => log.push(l), ...options });
+  return { guard, sent, log, writes: () => sent.filter((s) => !s.startsWith("GET") && !s.endsWith("/query")) };
+}
+const refused = (p) => assert.rejects(p, (e) => e instanceof Refused);
+
+test("a read and a write inside the space are allowed", async () => {
+  const w = world();
+  assert.equal((await w.guard.call("GET", `/pages/${ROW}`)).id, ROW);
+  await w.guard.call("PATCH", `/pages/${ROW}`, { properties: {} });
+  assert.deepEqual(w.writes(), [`PATCH /pages/${ROW}`]);
+});
+
+test("a dashed id is the same page", async () => {
+  const w = world();
+  const dashed = `${ROW.slice(0, 8)}-${ROW.slice(8, 12)}-${ROW.slice(12, 16)}-${ROW.slice(16, 20)}-${ROW.slice(20)}`;
+  await w.guard.call("PATCH", `/pages/${dashed}`, { in_trash: true });
+  assert.equal(w.writes().length, 1);
+});
+
+test("a read outside the space is refused, and the page's content is never fetched", async () => {
+  const w = world();
+  await refused(w.guard.call("GET", `/pages/${OTHER_ROW}/markdown`));
+  assert.ok(!w.sent.includes(`GET /pages/${OTHER_ROW}/markdown`));
+  await refused(w.guard.call("POST", `/data_sources/${OTHER_SOURCE}/query`, {}));
+  assert.ok(!w.sent.some((s) => s.endsWith("/query")));
+});
+
+test("a write outside the space is refused before it is sent", async () => {
+  const w = world();
+  await refused(w.guard.call("PATCH", `/pages/${OTHER_ROW}`, { in_trash: true }));
+  await refused(w.guard.call("PATCH", `/pages/${OTHER}`, { properties: {} }));
+  await refused(w.guard.call("DELETE", `/blocks/${OTHER}`));
+  assert.deepEqual(w.writes(), []);
+  assert.ok(w.log.some((l) => l.startsWith("REFUSED PATCH")));
+});
+
+test("a search is refused, and so is a path the guard does not know", async () => {
+  const w = world();
+  await refused(w.guard.call("POST", "/search", { query: "" }));
+  await refused(w.guard.call("GET", "/users"));
+  await refused(w.guard.call("POST", "/comments", { parent: { page_id: ROW } }));
+  assert.deepEqual(w.sent, []);
+});
+
+test("a page moved out of the space is refused", async () => {
+  const w = world();
+  await refused(w.guard.call("PATCH", `/pages/${MOVED}`, { properties: {} }));
+  assert.deepEqual(w.writes(), []);
+});
+
+test("a create is allowed under the space and refused outside it, or with no parent", async () => {
+  const w = world();
+  const made = await w.guard.call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: SOURCE }, properties: {} });
+  await w.guard.call("PATCH", `/pages/${made.id}`, { properties: {} });
+  await refused(w.guard.call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: OTHER_SOURCE }, properties: {} }));
+  await refused(w.guard.call("POST", "/pages", { parent: { type: "workspace", workspace: true }, properties: {} }));
+  await refused(w.guard.call("POST", "/pages", { properties: {} }));
+  assert.equal(w.writes().length, 2);
+});
+
+test("a move to a parent outside the space is refused", async () => {
+  const w = world();
+  await refused(w.guard.call("POST", `/pages/${ROW}/move`, { parent: { type: "page_id", page_id: OTHER } }));
+  assert.deepEqual(w.writes(), []);
+});
+
+test("the rows of a query are known without a walk each", async () => {
+  const w = world();
+  await w.guard.call("POST", `/data_sources/${SOURCE}/query`, {});
+  const before = w.sent.length;
+  await w.guard.call("PATCH", `/pages/${ROW}`, { properties: {} });
+  assert.equal(w.sent.length, before + 1);
+});
+
+test("a dry run sends the reads and no write", async () => {
+  const w = world({ dry: true });
+  assert.match((await w.guard.call("PATCH", `/pages/${ROW}`, { in_trash: true })).id, /^dry-/);
+  await w.guard.call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: SOURCE }, properties: {} });
+  await w.guard.call("POST", `/data_sources/${SOURCE}/query`, {});
+  assert.deepEqual(w.writes(), []);
+  assert.ok(w.sent.includes(`POST /data_sources/${SOURCE}/query`));
+  assert.ok(w.log.some((l) => l.startsWith("DRY PATCH")));
+});
+
+test("a page the guard moved or trashed is proven again", async () => {
+  const w = world();
+  await w.guard.call("PATCH", `/pages/${ROW}`, { in_trash: true });
+  assert.equal(w.guard.inside(ROW), false);
+  await w.guard.call("GET", `/pages/${ROW}`);
+  assert.equal(w.guard.inside(ROW), true);
+});
+
+test("the space's id is kept in a local file, and a state folder belongs to one space", () => {
+  const state = mkdtempSync(join(tmpdir(), "ub-guard-"));
+  assert.throws(() => loadSpace(state), /no test space is set/);
+  assert.equal(loadSpace(state, ROOT).root, ROOT);
+  assert.equal(JSON.parse(readFileSync(join(state, "space.json"), "utf8")).root, ROOT);
+  assert.equal(loadSpace(state).root, ROOT);
+  assert.throws(() => loadSpace(state, OTHER), /belongs to another space/);
+  assert.throws(() => loadSpace(mkdtempSync(join(tmpdir(), "ub-guard-")), "not-an-id"), /not a page id/);
+});

@@ -1,0 +1,35 @@
+# The guard (CC-425)
+
+The one way a test script or a test session reaches Notion (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §2 and §4). Tests run on one kept test space. The guard keeps them inside it.
+
+## What it does
+
+- **It proves a call is inside the space before it sends it.** It takes the page, block, database or data source a call names and walks its parents up to the space's root page. A create or a move must also name a parent inside the space.
+- **It refuses** a search, a path it doesn't know (users, comments, file uploads), a page it can't read, and a page that was moved out of the space. A refused call is never sent.
+- **It remembers what it has proven for one run.** A page it has seen inside the space stays proven until the process ends, or until the guard itself moves or trashes it. A page that someone else moves out of the space in the middle of a run is caught by the next run, not this one.
+- **It logs every call** with what it touched, in `calls.log` in the state folder.
+
+The root's id is in `space.json` in the state folder, `~/.ub-test-space` by default. That folder is outside this repository, so no Notion id is ever committed. The token is read from `NOTION_TOKEN` and is never printed or logged.
+
+## Use it
+
+From a script:
+
+```js
+import { createGuard, loadSpace } from "../guard/guard.mjs";
+const guard = createGuard({ root: loadSpace().root, token: process.env.NOTION_TOKEN });
+const page = await guard.call("GET", `/pages/${id}`);
+```
+
+From a shell or a session:
+
+```sh
+NOTION_TOKEN=… node eval/guard/guard.mjs GET /pages/<id>
+NOTION_TOKEN=… node eval/guard/guard.mjs PATCH /pages/<id> --body change.json
+```
+
+A refused call prints `refused: <why>` and exits 3.
+
+## Tests
+
+`node --test tests/guard.test.mjs` runs the offline cases on a made-up workspace: a read and a write inside the space, a read and a write outside it, a search, a moved page, a create and a move.
