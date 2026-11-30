@@ -118,3 +118,7 @@ export const DATABASES = {
     },
   },
 };
+
+// The side of a two-way relation that Notion fills: `<Database>: { <property>: [<the database that holds the written
+// side>, <its property>] }`. A seed row never carries it; a comparison reads it from the written side (link.mjs).
+export const MIRRORS = { Inbox: { Documents: ["Documents", "Sources"] } };
