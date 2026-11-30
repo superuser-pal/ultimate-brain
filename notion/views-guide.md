@@ -280,7 +280,7 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 - **Domain** is the rollup on each database; on Areas it is the relation Areas · Domain. *This page* is offered in the filter's value menu only while you edit a page template: **build the views in the template**, not on a Domain page, or the filter can only name one Domain by hand.
 - A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and leave the Tasks tab out when it has no Domain.
 
-**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in Home's **What needs a place?** (§1, views 8a to 8f). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox tab.
+**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in Home's **Needs a place** (§1, views 8a to 8f). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox tab.
 
 **Add a row where its Area is known:** open the Area from the Areas gallery. A row added in a Domain's home has no Area yet, since the Domain is computed, so it leaves the view.
 
