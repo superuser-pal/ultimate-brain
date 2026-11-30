@@ -2948,7 +2948,7 @@ A feature release, by explicit roadmap change after the cutoff ([0113](../decisi
 | CC-375 | Record 0112 and plan 0.18.0 and 0.19.0 | decision and amendment pointers, this plan, vision, v2-ideas, AGENTS.md | the author's selection of 2026-11-22 | `done` (#487) |
 | CC-389 | The smoke-run scorer reads Nothing records and Neither records as abstaining | `eval/memory-0.12/score.mjs`, its tests and README | any time; merged after 0.17.0 is released | `done` (#490) |
 | CC-390 | Close 0.17.0: its section and 0.16.2's to HISTORY.md, U-45 and U-46 closed, releases for CC-384 to CC-388, rows CC-391 to CC-393 | this plan, HISTORY.md | the author's answers of 2026-11-22 | `done` (#491) |
-| U-47 | Publish the 0.18.0 template | the published template | after 0.18.0 is released | author's task |
+| U-47 | Publish the 0.18.0 template | the published template | after 0.18.0 is released | `done` |
 | U-48 | 0.18.0 in your brain and your Notion space | your brain, your space | after 0.18.0 is released | author's task |
 
 ### CC-375 · Plan 0.18.0: fourteen features from the LifeOS study, and Español moved to 0.19.0 (decision 0112) · `done` (#487)
