@@ -55,7 +55,7 @@ export const areaBriefCommand: Command = {
     const { workspace, area, reading, named, warnings } = await gather(context, "brain area brief <area> --input <file|-> --by weekly|session");
     const path = areaReadPath(area);
     const body = readBody(input, reading.lines, formatTimestamp(now), by as ReadBy);
-    // 0121 §3: an Area with nothing new keeps its read and its date.
+    // 0121 §3: an Area with no changes and the same inputs keeps its read and its date (cli §5.40).
     if (!reading.changed) {
       const current = workspace.notes.find((note) => note.path === path)!;
       return { data: { path, markdown: current.body.trim(), as_of: reading.previous!.as_of, inputs: reading.inputs, unchanged: true }, warnings, human: `${reading.area.title}: unchanged, the read of ${reading.previous!.as_of} stays\n` };

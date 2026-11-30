@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
+import { readDismissals } from "./assistant-dismissals.ts";
 import { archivedInBrain, computeFindings, count, dayMonth, dayMonthYear, matchRows, taskStateOf, type Snapshot } from "./assistant-findings.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
@@ -57,7 +58,8 @@ const byTitle = (a: { title: string; id: string }, b: { title: string; id: strin
   compareCodePoints(titleKey(a.title), titleKey(b.title)) || compareCodePoints(a.id, b.id);
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
-/** The area `<area>` names: an `area-` id, or a title trimmed and compared ignoring case; none, or an archived one, is UNKNOWN_ID (cli §5.40). */
+/** The area `<area>` names: an `area-` id, or a title trimmed and compared ignoring case; none, or an archived one, is UNKNOWN_ID, and a title two
+ *  live Areas share is INPUT_INVALID (cli §5.40). */
 export function findArea(notes: readonly Note[], reference: string): Note {
   const wanted = reference.trim();
   const areas = notes.filter((note) => note.type === "area");
@@ -65,6 +67,8 @@ export function findArea(notes: readonly Note[], reference: string): Note {
   const named = byId === undefined ? areas.filter((note) => text(note.attributes.title).trim().toLowerCase() === wanted.toLowerCase()) : [byId];
   const live = named.filter((note) => !areaArchived(note)).sort((a, b) => compareCodePoints(a.id, b.id));
   if (live[0] === undefined) throw new BrainError("UNKNOWN_ID", named.length > 0 ? `${reference} is an archived Area: it has no read` : `No Area ${reference}`);
+  // A read must never land on the wrong Area: a title two live Areas share names neither (cli §5.40).
+  if (live.length > 1) throw new BrainError("INPUT_INVALID", `${live.length} live Areas are titled ${reference.trim()}: ${live.map((note) => note.id).join(" and ")}; name one by its id`);
   return live[0];
 }
 
@@ -136,12 +140,12 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
     cleanup: cleanupLine(workspace, options.week, targetBelongs),
   };
 
-  const contentKey = (id: string): string => { const note = byId.get(id)!; return text(note.attributes.content_hash) || text(note.attributes.updated); };
-  const inputs = `sha256:${createHash("sha256").update(JSON.stringify([changes.map((change) => [change.id, contentKey(change.id)]), projects.map((project) => [project.id, project.status]), lines]), "utf8").digest("hex")}`;
+  // The changes are not hashed: `since` moves with each read, so a quiet week after a week with changes keeps that read (0121 §3, cli §5.40).
+  const inputs = `sha256:${createHash("sha256").update(JSON.stringify([projects.map((project) => [project.id, project.status]), lines]), "utf8").digest("hex")}`;
   const context = contextFor(all, loaded);
   const areaTitle = publishedTitle(publishableNote(area, context)) ?? area.id;
   return {
-    reading: { area: { id: area.id, title: areaTitle, path: area.path }, previous, since, changes, projects, lines, inputs, changed: previous === null || previous.inputs !== inputs },
+    reading: { area: { id: area.id, title: areaTitle, path: area.path }, previous, since, changes, projects, lines, inputs, changed: changes.length > 0 || previous === null || previous.inputs !== inputs },
     named: [...named],
     warnings,
   };
@@ -193,11 +197,14 @@ function firstThree(items: readonly string[]): string {
   return items.length > NAMED_MAX ? [...shownItems, `and ${items.length - NAMED_MAX} more`].join("; ") : shownItems.join("; ");
 }
 
-/** Gone quiet: the area's projects the assistant's `project_stalled` names (assistant.md §3.3), on the same snapshot, by title (schema §16.3.1). */
+/** Gone quiet: the area's projects the assistant's `project_stalled` names (assistant.md §3.3), on the same snapshot and less the dismissed ones, by title (schema §16.3.1). */
 function goneQuietLine(workspace: Workspace, snapshot: Snapshot | null, now: Date, area: Note, shown: ReadonlyMap<string, Note>, named: Set<string>): string | null {
   // Brain only without a snapshot, as the assistant runs when Notion is unreachable (assistant.md §2.3).
   const input: Snapshot = snapshot ?? { as_of: formatTimestamp(now), notion: "unreachable", repos: [] };
-  const result = computeFindings({ snapshot: input, notes: workspace.notes, config: workspace.config, dismissals: [], scope: null, signal: "project_stalled", exclude: new Set(), limit: Number.MAX_SAFE_INTEGER, numberFrom: 1 });
+  // With the assistant's dismissals: a project_stalled you dismissed is not listed (cli §5.40, assistant.md §3.5).
+  const store = readDismissals(workspace.root);
+  if (store.problems.length > 0) throw new BrainError("DISMISSALS_UNREADABLE", `${store.problems[0]}; run brain lint to see it`);
+  const result = computeFindings({ snapshot: input, notes: workspace.notes, config: workspace.config, dismissals: store.entries, scope: null, signal: "project_stalled", exclude: new Set(), limit: Number.MAX_SAFE_INTEGER, numberFrom: 1 });
   const stalled = result.findings
     .filter((finding) => finding.area === area.id && finding.project !== null && shown.has(finding.project))
     .map((finding) => ({ id: finding.project!, title: text(shown.get(finding.project!)!.attributes.title) }))
