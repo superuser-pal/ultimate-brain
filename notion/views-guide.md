@@ -14,10 +14,10 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 
 1. On the Space page, type `/linked view of database` (or `/linked`) and pick the database. **Always link to the database on Brain Data. Never create a new database on a Space page.**
 2. Choose the layout (Table, Board, List, Gallery, Calendar, Timeline).
-3. Click the view name and rename it to the question in this guide, exactly, including the question mark.
+3. Click the view name and rename it to the name in this guide, exactly: in the Spaces a question, with its question mark; on Home, the Domain home and the Area and Project pages one or two words, never a question (docs/notion-space-design.md §4).
 4. Use **Filter**, **Sort** and **Group** in the view's toolbar (the `•••` menu → *Filter* / *Sort* / *Group*).
 5. **Properties** (in the `•••` menu) controls which columns or card fields are visible. Hide everything not listed under *Show*.
-6. To hide the database title on a linked view: `•••` → turn off *Show database title*. The view's question then acts as the heading.
+6. To hide the database title on a linked view: `•••` → turn off *Show database title*. The view's name then acts as the heading.
 
 **Date filters.** "Relative" date filters, such as *Last edited time is within Past week*, are set by choosing **Relative** in the date filter's dropdown.
 
@@ -28,7 +28,7 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 ## How a Space is arranged
 
 - **Left column (narrow):** the synced Spaces navigation, plus any buttons for that Space.
-- **Right column:** one **tabs** block (`/tabs`). Each tab holds one linked view, with *Show database title* turned off. The tab label is short ("Today"); the view's name is the question it answers ("What's due today?").
+- **Right column:** one **tabs** block (`/tabs`). Each tab holds one linked view, with *Show database title* turned off. The tab label is short ("Today"); in a Space the view's name is the question it answers ("What's due today?"). Home, the Domain home and the Area and Project pages use one or two words for both (§1, §9, §9a).
 - **Lifecycle order:** tabs run from now, to later, to done, as in Easlo's dashboards.
 - **Properties:** each view shows what you need to act on from that view, usually 2–4 properties. Anything else is one click away, on the page.
 
@@ -38,31 +38,34 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 
 **Job:** see in ten seconds what you have to do today, then what the brain needs from you.
 
-Nothing sits above the two columns (#143, decision 0053).
-**Left column:** navigation, then a small heading "Needs you" with one short list (view 2), then **"Needs a place"** as a tabs block (views 8a to 8f; 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2), with the Domains module on or off. You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox tab ([the weekly row](#the-weekly-row)).
-**Right column:** the buttons in a row, then "What's on today?" as a tabs block (views 0 to 5b), then "What did the brain take in?" as a second tabs block (views 6–7).
+**One layout, with the Domains module on or off** (0.19.0, the author's layout, CC-433). Every heading, tab and view here is one or two words, never a question (docs/notion-space-design.md §4). Nothing sits above the two columns (#143, decision 0053).
+**Left column:** *(Domains)* a callout **Domains** holding a link to each Domain's page (type `@` and pick each Domain's page, or paste its link; the template's links its Example Domain, and you add one for each Domain you make, since the brain never writes Home); then the synced Spaces navigation callout; then a small heading **Needs you** with one short list (view 2, **To review**); then **Needs a place** as a heading and a tabs block (views 8a to 8f; 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2, its label and views as 0120 §7 settled them). You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox view ([the weekly row](#the-weekly-row)).
+**Right column:** a callout holding the buttons in a row and, inside it below them, the view **Inbox** (view 5b).
+**Below the two columns:** one tabs block, **Areas**, **Projects**, **Tasks**, **Documents**, **Calendar** (views 0, 0b, 5, 3 and 5c to 5e); then a toggle heading **Taken in**, collapsed, holding a tabs block **Came in** and **Meetings** (views 6–7).
 
-**With the Domains module** (decision 0113 §10), two things change and nothing else: the first tab is **Domains** (views 0c, 0d) instead of Areas, and there is no Projects tab. Your day is never split by Domain: Tasks, Meetings and Inbox keep every Domain together. A duplicate of the template holds both sets (Domains, Areas, Tasks, Meetings, Projects, Inbox): with Domains on, delete Areas and Projects; with Domains off, ignore or delete Domains.
+**Gone in 0.19.0:** the heading "What's on today?" and its Domains tab, with the cards "Which domain?" (the Domains callout replaces them) and "Which areas have no domain?" (now in Plan, §5, view 3b, with the Domains module; every Area is also in the Areas tab); the Meetings tab "Which meetings are today?" (the Calendar tab shows today); and the two variants: the Areas and Projects tabs are there with Domains on too. The views below that were questions before 0.19.0 say their old name in their row.
 
 | # | Tab | View name | Database | Layout | Filter | Sort | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
-| 0c | Domains *(Domains)* | Which domain? | Domains | Gallery, *Card preview* None | Archived is unchecked | Name | Name, Summary | One card per Domain: click it for that Domain's home (§9a). The first tab |
-| 0d | Domains *(Domains)* | Which areas have no domain? | Areas | List | Domain is empty · Archived is unchecked | Name | Name, At a glance | Below the cards: the Areas on no Domain's home. Open one and give it a Domain, or leave it |
-| 0 | Areas *(Domains off)* | How are my areas? | Areas | List | Archived is unchecked | Name | Name, At a glance | Your areas, each line readable on its own: "Day job · 1 meeting · 2 due", or "all clear" (#145). Open one for its home (0050). The first tab |
-| 0b | Areas *(Domains off)* | What's due across areas? *(Tasks)* | Tasks | List, 5 rows | Status is not Done · Status is not Won't Do · Due is on or before today | Due, ascending | Name, Area, Due | Due today or overdue, in every area |
-| 2 | — | Which minutes need review? | Meetings | List, 5 rows | Brain Status is New · Date is on or before today | Date, descending | Name | Minutes to check before the brain may ingest them. Upcoming meetings stay out |
-| 3 | Tasks *(Tasks)* | What's due today? | Tasks | List | Status is To Do or Doing · Due is on or before today | Due, ascending | Name, Project, Due | Today's work, overdue first |
-| 4 | Meetings | Which meetings are today? | Meetings | List | Date is today | Date, ascending | Name, Date, Project | Today's meetings, with time and project |
-| 5 | Projects *(Domains off)* | What's active? | Projects | Gallery (small cards) | Status is Active · Archived is unchecked | Priority (High→Low), then Name | Name, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | What you're working on, and how far along each is |
-| 5b | Inbox | What's in my inbox? | Inbox | List | Brain Status is New or Ready | Created, ascending | Name, Kind, Brain Status | Rows waiting for the brain, oldest first: set one Ready when it can be taken in. The week's review (Kind Weekly) and a catch-up's summary (Kind Catch-up) show here until they are Done; they are never taken in. On the week's review, tick what you agree with and set it Ready ([the weekly row](#the-weekly-row)). A changed version of a document waiting for your check (Kind Changed) shows here too: read it, edit it if you want, then say *go* in your agent session or set it Ready (decision 0098 §4). The last tab; the buttons and the boxes they tick are on each row's page (#146) |
-| 6 | Came in | What came in lately? | Inbox | List, 10 rows | Brain Status is Done | Created, descending | Name, Kind, Project | The Brain feed (0043): every document, email and capture the brain took in, newest first (reports are in Documents since 0.9.1) |
-| 7 | Meetings | Which meetings did it take in? | Meetings | List, 10 rows | Brain Status is Done | Ingested At, descending | Name, Date, Project | The meetings the brain ingested, newest first. Together with view 6, everything the brain did |
+| 2 | — | To review | Meetings | List, 5 rows | Brain Status is New · Date is on or before today | Date, descending | Name | Under "Needs you": minutes to check before the brain may ingest them. Upcoming meetings stay out. "Which minutes need review?" before 0.19.0; the Meetings Space keeps that name |
+| 5b | — | Inbox | Inbox | List | Brain Status is New or Ready | Created, ascending | Name, Kind, Brain Status | In the buttons' callout: rows waiting for the brain, oldest first: set one Ready when it can be taken in. The week's review (Kind Weekly) and a catch-up's summary (Kind Catch-up) show here until they are Done; they are never taken in. On the week's review, tick what you agree with and set it Ready ([the weekly row](#the-weekly-row)). A changed version of a document waiting for your check (Kind Changed) shows here too: read it, edit it if you want, then say *go* in your agent session or set it Ready (decision 0098 §4). The buttons and the boxes they tick are on each row's page (#146). "What's in my inbox?", the last tab of "What's on today?", before 0.19.0 |
+| 0 | Areas | Areas | Areas | List | Archived is unchecked | Name | Name, At a glance | Your areas, each line readable on its own: "Day job · 1 meeting · 2 due", or "all clear" (#145). Open one for its home (0050). The first tab, with every Area, with or without a Domain. "How are my areas?" before 0.19.0 |
+| 0b | Areas | Due *(Tasks)* | Tasks | List, 5 rows | Status is not Done · Status is not Won't Do · Due is on or before today | Due, ascending | Name, Area, Due | Below the areas: due today or overdue, in every area. "What's due across areas?" before 0.19.0 |
+| 5 | Projects | Active | Projects | Gallery (small cards) | Status is Active · Archived is unchecked | Priority (High→Low), then Name | Name, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | What you're working on, and how far along each is. "What's active?" before 0.19.0, and only with Domains off |
+| 3 | Tasks *(Tasks)* | Due today | Tasks | List | Status is To Do or Doing · Due is on or before today | Due, ascending | Name, Project, Due | Today's work, overdue first. "What's due today?" before 0.19.0; the Tasks Space keeps that name |
+| 5c | Documents *(Documents)* | Recents | Documents | List | Lifecycle is not Archived | Last edited time, descending | Name, Origin, Area | What you and the brain touched lately (decision 0122) |
+| 5d | Documents *(Documents)* | Favorites | Documents | List | Favorite is checked | Name | Name, Origin, Area | The Documents you ticked Favorite on (docs/notion-space-design.md §3.14): yours, and the brain never reads it. A second view of the same linked view as 5c |
+| 5e | Calendar | Calendar | Meetings | Calendar, by Date | — | — | Name | Your meetings by day: today's, and the days around it |
+| 6 | Came in | Came in | Inbox | List, 10 rows | Brain Status is Done | Created, descending | Name, Kind, Project | Under "Taken in": the Brain feed (0043), every document, email and capture the brain took in, newest first (reports are in Documents since 0.9.1). "What came in lately?" before 0.19.0 |
+| 7 | Meetings | Meetings | Meetings | List, 10 rows | Brain Status is Done | Ingested At, descending | Name, Date, Project | Under "Taken in": the meetings the brain ingested, newest first. Together with view 6, everything the brain did. "Which meetings did it take in?" before 0.19.0 |
 | 8a | Tasks *(Tasks)* | Tasks with no place | Tasks | List | Area is empty · Status is not Done · Status is not Won't Do | Due, ascending | Name, Project, Due | Open tasks on no area home. A task with a Project gets its Area at the next catch-up (spec/capture-and-review.md §6.5); the rest wait for you or the review's suggestion |
 | 8b | Meetings | Meetings with no place | Meetings | List | Area is empty · Brain Status is Done · Date is within the past 90 days | Date, descending | Name, Date, Project | Meetings the brain took in and couldn't place. One not taken in yet never shows here |
 | 8c | Inbox | Captures with no place | Inbox | List | Area is empty · Brain Status is Done · Kind is not Ask, Catch-up, Weekly or Changed · Created is within the past 90 days | Created, descending | Name, Kind | What came in with no Area. A fresh capture never shows here |
 | 8d | Documents *(Documents)* | Documents with no place | Documents | List | Area is empty · Origin is not Report · Lifecycle is not Archived | Last edited time, descending | Name, Origin, Project | Documents on no area home |
 | 8e | Projects | Projects with no place | Projects | List | Area is empty · Status is not Done · Status is not Cancelled · Archived is unchecked | Name | Name, Status | A project the brain can't take in until it has an Area (sync's `MISSING_REQUIRED`) |
 | 8f | Goals *(Planning)* | Goals with no place | Goals | List | Area is empty · Status is not Achieved · Status is not Dropped · Archived is unchecked | Name | Name, Status | As for projects: a goal needs an Area to come into the brain |
+
+Each tab holds one linked view with *Show database title* off; the Areas tab holds two (0 and 0b), and the Documents tab one linked view with two views (5c, 5d). Views 8a to 8f keep the names 0120 gave them, "Needs a place" included (decision 0120 §7: a short label).
 
 **Buttons** (`/button`, each with *Open page after creation* on):
 
@@ -142,7 +145,8 @@ A space built before 0.16.2 named these Not Reviewed, Reviewed and Ingested; [mi
 |---|---|---|---|---|---|---|---|---|
 | 1 | Goals | What am I working toward? | Gallery (medium cards) | Status is Active · Archived is unchecked | Deadline, ascending | — | Name, Progress (bar), Countdown, Area | Your active goals with progress and time left. Glance at it weekly |
 | 2 | Key results | How are my key results moving? | Table | Goal → Status is Active (if your Notion can't filter through a relation, use Done is unchecked) | Due, ascending | Goal | Name, Current, Target, Unit, Progress, Done | Update Current and tick milestones here |
-| 3 | Areas | Which areas do I own? | Gallery (small cards) | Archived is unchecked | Name | — | Name | Open an area to see its goals, projects, tasks, meetings and people, and its Brief |
+| 3 | Areas | Which areas do I own? | Gallery (small cards) | Archived is unchecked | Name | — | Name | Open an area to see its projects, goals, tasks, meetings, documents and factories, and its Area brain brief |
+| 3b | Areas *(Domains)* | Which areas have no domain? | List | Domain is empty · Archived is unchecked | Name | — | Name, At a glance | Below the gallery, in the same tab: the Areas on no Domain's home. Open one and give it a Domain, or leave it. On Home's Domains tab before 0.19.0 (CC-433) |
 | 4 | Projects by goal | Which projects serve each goal? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Goal (show "No goal") | Name, Status | Spot projects with no goal, and goals with no project |
 
 **Progress as a bar:** click Progress → *Show as* → **Bar**, color green, show the number.
@@ -210,7 +214,7 @@ There is no Decisions or Questions tab since 0.16.0 (decision 0099): a project's
 Notion lets you shape how each database page opens. Set it once per database: open any row as a full page → `•••` → **Customize layout**. It applies to every page of that database.
 
 - **Heading:** the title plus pinned properties, left to right. Pin what *you* change; keep it to 2–4 so nothing falls into the side scroller.
-- **Property group:** one per layout, placed in the **main** page area or the **details panel**. Pinned properties leave it.
+- **Property group:** placed in the **main** page area or the **details panel**; pinned properties leave it. A layout may hold several groups, each of which can be collapsed (the Areas layout does, from 0.19.0).
 - **Hidden:** shown only on *Show all properties*.
 - **Backlinks:** *Show always*, *On hover* or *Off*.
 
@@ -242,16 +246,16 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 
 | Database | Heading (in order) | Property group: where · order | Hidden | Backlinks | Why |
 |---|---|---|---|---|---|
-| Areas | At a glance, Archive | Panel · Meetings to review, Due, Summary, People via projects, Clients via projects, Goals, Projects, Meetings, Documents, Inbox, Tasks, Factories, Archived, Workflow, Work type, Logging level, Log artifacts | Brain ID, Last Synced | Off | The area's home (0050): its counts as one line in the heading, everything else in its views. Its **Area brain brief** toggle ("Brief" before 0.19.0) is the brain's: its weekly read first, then the facts (0121; spec/schema.md §16.3.1) |
+| Areas | At a glance, *(Domains)* Domain, Archive | Panel, in collapsed property groups · Meetings to review, Due, Summary, People via projects, Clients via projects, Goals, Projects, Meetings, Documents, Inbox, Tasks, Factories, Archived, Workflow, Work type, Logging level, Log artifacts | Brain ID, Last Synced | Off | The area's home (0050), in the author's layout from 0.19.0 (CC-433): its counts as one line in the heading, with its Domain; everything else collapsed, and in its tabs ("The Areas page template", below). Its **Area brain brief** toggle ("Brief" before 0.19.0) is the brain's: its weekly read first, then the facts (0121; spec/schema.md §16.3.1) |
 | Goals | Alert, Status, Progress, Countdown, Archive | Panel · Deadline, Why, Area, Domain, Key Results, Projects, Summary, Archived | Brain ID, Last Synced | Off | Progress and status at a glance |
 | Key Results | Progress, Current, Target | Main · Goal, Kind, Start, Unit, Done, Due | — | Off | No body; you edit Current in the heading |
-| Projects | Alert, Status, Priority, Countdown, Task Progress, Archive | Panel · Dates, Key Facts, Client, Area, Domain, Goal, People, Summary, Archived, Meetings, Documents, Inbox, Tasks, Factories, Workflow, Work type, Logging level, Log artifacts | Brain ID, Last Synced, Last edited time | Off | Body = Project brief + Decision log toggles ("Brief" before 0.19.0); Key Facts first in the panel. The Workflow settings close the panel (decision 0059) |
+| Projects | Alert, Status, Priority, Countdown, Task Progress, Archive | Panel · Dates, Key Facts, Client, Area, Domain, Goal, People, Summary, Archived, Meetings, Documents, Inbox, Tasks, Factories, Workflow, Work type, Logging level, Log artifacts | Brain ID, Last Synced, Last edited time | Off | Body = the tabs block, then the Project brief and Decision log toggles ("Brief" before 0.19.0; "The Projects page template", below); Key Facts first in the panel. The Workflow settings close the panel (decision 0059) |
 | Meetings | Alert, Brain Status, Date, Project | Panel · Attendees, Area, Domain, Tasks | Brain ID, Ingested At | Off | Brain Status is the one field you change per meeting |
 | People | Alert, Role, Org | Panel · Email, Projects, Meetings, Sources, Tasks, Summary, Lifecycle | Brain ID, Last Synced | On hover | Who they are and where they work |
 | Domains | Archive, Archived | Panel · Areas, Org, Summary | Brain ID, Last Synced | Off | No Type (decision 0105): a Domain's Name and Summary say what kind of context it is. The body is the Domain's home (§9a) |
 | Orgs | Relationship, Website, Archive | Panel · Meetings via projects, People, Projects, Summary, Archived | Brain ID, Last Synced | On hover | — |
 | Inbox | Alert, Keep, Tidy, Brain Status, Project, Area | Main · Domain, Document asked, Only keep, Kind, Changed from, What changed, Summary, Documents, People, Tasks, Report | Brain ID, Last Synced, Created | Off | What came in, and what the brain made from it. The body is the brain's digest, and the "Full text" toggle when you chose it (0043); on a changed version (Kind Changed), the text you check (0098 §4) |
-| Documents | Alert, Write, Update, Accept, Lifecycle, Project, Area, Sources | Panel · Domain, Accepted, Accepted at, Refresh asked, What to fix, Asked in, Task, Origin, Summary | Brain ID, Last Synced, Created time, Last edited time | Show always | The body is brain-written, or yours on a promoted Document (0049) |
+| Documents | Alert, Write, Update, Accept, Lifecycle, Project, Area, Sources | Panel · Domain, Accepted, Accepted at, Refresh asked, What to fix, Asked in, Task, Origin, Summary, Favorite | Brain ID, Last Synced, Created time, Last edited time | Show always | The body is brain-written, or yours on a promoted Document (0049) |
 | Tasks | Alert, Keep, Status, Due, Kind | Panel · Document asked, Countdown, Project, Area, Domain, Factory, People, Meeting, Source | Brain ID, Last edited time | Off | Only if you use the default Tasks database |
 | Factories | Workflow, Area, Projects | Panel · Domain, Tasks, Overview as of, Archived | Brain ID, Last Synced | Off | The Overview and your board are the page (§9b). Pause work there with Workflow |
 
@@ -260,6 +264,41 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 **Domain on Projects, Meetings, Documents, Tasks, Inbox, Goals and Factories** (decisions 0105, 0113, 0114) is the rollup of Prompt 3: Notion computes it from the Area, and you never edit it. With the Domains module on, it sits in the property group right after Area (on Documents, Inbox and Factories, first in the group, since Area is pinned); with it off, hide it.
 
 **Hide system properties everywhere.** Brain ID, Last Synced, Created time and Last edited time are plumbing (owner "system"). Hide them in every view and layout, except where a view lists one to show (for example Last edited time in "Which projects have gone quiet?"). Don't delete them, because the brain matches records by Brain ID.
+
+### The Areas page template (0.19.0, the author's layout; CC-433, decision 0121 §7)
+
+Open **Areas** → the **New** arrow (▾) → the default template → **Edit**. In the heading, **At a glance** and, *(Domains)*, **Domain** (the layout above). Then one tabs block (`/tabs`), the tabs in this order, each labelled with its name and holding one linked view with *Show database title* off, filtered by **Area** is **This page** (on Factories, **Area** contains **This page**), with the views the area home's stacked sections had before 0.19.0. Last, a toggle heading 2 **Area brain brief** holding one empty paragraph, outside the tabs.
+
+| Tab | Database | Views (filter, besides Area is This page) | Sort | Show | Module |
+|---|---|---|---|---|---|
+| Projects | Projects | Active (Status is Active) · Planned (Status is Planned) · Done (Status is Done) | — | Name, Status, Countdown | core |
+| Goals | Goals | Goals (Status is Active) | — | Name, Progress, Countdown | Planning |
+| Tasks | Tasks | Open (Status is To Do or Doing) · Waiting On (Status is Waiting On) · Done (Status is Done) | — | Name, Project, Due | Tasks |
+| Meetings | Meetings | Upcoming (Date is on or after today, Date ascending) · Past (Date is before today, Date descending) | as in each view | Name, Date, Project | core |
+| Documents | Documents | Documents (Origin is not Report) | Last edited time, descending | Name, Summary, Project | Documents |
+| Factories | Factories | Factories (Archived is unchecked) | Name | Name, Workflow | Factories |
+
+- **Documents leaves reports out**, as "What do we know?" did: a report is in Knowledge → Documents, "Which reports do I have?", which shows its Area.
+- **Factories** had no section on the area home: its tab takes the Domain home's Factories filter (§9a), without the Area column.
+- **Gone from the template:** "What needs me here?" (Today, Meetings to review and Inbox: what needs you is on Home), "What came in?" (on each project's Inbox tab, and in Knowledge → Inbox), "Reports" and "My notes". Before 0.19.0 the page held them as stacked sections, each under a question heading.
+- A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and your Area relation; with none, leave the Tasks tab out.
+- **An existing Area page** keeps its body: rebuild it by hand from this table, or have the agent apply the template (docs/notion-space-design.md §4.1; migration 0032, B7). Nothing deletes your My notes.
+
+### The Projects page template (0.19.0, the author's layout; CC-433)
+
+Open **Projects** → the **New** arrow (▾) → the default template → **Edit**. First one tabs block (`/tabs`), the tabs in this order, each labelled with its name and holding one linked view with *Show database title* off, filtered by **Project** is **This page** (on People, **Projects** contains **This page**), with the views the project page's stacked sections had before 0.19.0. Then, outside the tabs, a toggle heading 2 **Project brief** and a toggle heading 2 **Decision log**, each holding one empty paragraph, and then a gray line: `The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo.`
+
+| Tab | Database | Views (filter, besides Project is This page) | Sort | Show | Module |
+|---|---|---|---|---|---|
+| Inbox | Inbox | Inbox | Created, descending | Name, Kind, Summary | core |
+| Tasks | Tasks | Open (Status is To Do or Doing) · Waiting On (Status is Waiting On) · Done (Status is Done) | — | Name, Due, Status | Tasks |
+| Meetings | Meetings | Upcoming (Date is on or after today, Date ascending) · Past (Date is before today, Date descending) | as in each view | Name, Date, Brain Status | core |
+| People | People | People | — | Name, Role | core |
+| Documents | Documents | Documents (Origin is not Report) | Last edited time, descending | Name, Summary | Documents |
+
+- **No Reports and no My notes** in the template: a report is in Knowledge → Documents, "Which reports do I have?". The brain creates a project's page from this template and waits for its **Project brief** and **Decision log** toggles (spec/cli.md §5.14.4), so it stays the Projects default, and the toggles stay outside the tabs.
+- A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names and your Project relation.
+- **An existing Project page** keeps its body, My notes included: rebuild it by hand, or have the agent apply the template (docs/notion-space-design.md §4.1; migration 0032, B7).
 
 ## 9a. The Domains page template: a Domain's home (decisions 0105, 0113 §8; the layout from 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §5)
 
@@ -283,11 +322,11 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 - **Domain** is the rollup on each database; on Areas it is the relation Areas · Domain. *This page* is offered in the filter's value menu only while you edit a page template: **build the views in the template**, not on a Domain page, or the filter can only name one Domain by hand.
 - A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and leave the Tasks tab out when it has no Domain.
 
-**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in Home's **Needs a place** (§1, views 8a to 8f). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox tab.
+**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in Home's **Needs a place** (§1, views 8a to 8f). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox view.
 
 **Add a row where its Area is known:** open the Area from the Areas gallery. A row added in a Domain's home has no Area yet, since the Domain is computed, so it leaves the view.
 
-A Domain page made before the template changed keeps its old body: [migration 0031](migrations/0031-domain-homes-factories-and-home-cards.md), part B, gave it 0.18.0's; migration 0032 gives it this one (0120 §5).
+A Domain page made before the template changed keeps its old body: [migration 0031](migrations/0031-domain-homes-factories-and-home-cards.md), part B, gave it 0.18.0's; migration 0032, part B (B4, B5), gives it this one (0120 §5).
 
 ## 9b. Factories (decision 0113 §1, §3, §6)
 
@@ -326,15 +365,17 @@ A Domain page made before the template changed keeps its old body: [migration 00
 ## 11. Done checklist
 
 - [ ] Every Space holds only linked views (plus the buttons on Home); no database lives outside Brain Data.
-- [ ] Home "Which minutes need review?" leaves out meetings dated after today.
+- [ ] Home's "To review" leaves out meetings dated after today.
 - [ ] Tasks has the statuses Waiting On and Someday, and the Done tab groups by week.
 - [ ] Archive is on System and linked from the navigation; "What's finished?" is no longer in Projects.
-- [ ] View names match this guide exactly, question marks included.
+- [ ] View names match this guide exactly: question marks included in the Spaces, and no question on Home, the Domain home and the Area and Project pages.
 - [ ] Home has no Review list, and no page or view shows a Review, Decisions or Questions database; Tasks has the tabs Questions and Risks (Tasks module).
 - [ ] Quick capture creates an Inbox row with Kind Capture and Brain Status Ready; New meeting and New project open a page with the default template.
 - [ ] (Tasks) New task, next to New project, opens a new Tasks row with Kind Task, the default Status and no project or due date.
 - [ ] Brain ID and Last Synced are hidden in every view and page layout.
 - [ ] (Domains) A Domain made from the Domains template is that Domain's home: §9a's headings, in order, with that Domain's rows only; no page or view shows a Domains · Type.
-- [ ] (Domains) Home's first tab is Domains: one card per Domain, and "Which areas have no domain?" below; there is no Areas or Projects tab.
+- [ ] Home has one layout with Domains on or off: (Domains) the Domains callout links each Domain; the tabs are Areas, Projects, Tasks, Documents and Calendar; "Taken in" is a collapsed toggle heading; there is no Domains tab and no "What's on today?".
+- [ ] (Domains) (Planning) Plan's Areas tab holds "Which areas have no domain?" below the gallery.
+- [ ] A new Area opens with At a glance (and Domain) in its heading, the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, and the Area brain brief last; a new Project with the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line.
 - [ ] (Factories) A new Factory opens with Overview, the board of its own tasks and My notes; the Projects Space has the tab Factories.
 - [ ] Editing Tier 1 nav on System updates every Space.

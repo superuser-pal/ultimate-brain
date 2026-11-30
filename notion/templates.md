@@ -7,7 +7,7 @@ The default page templates as they exist in the live Notion space, plus the impr
 - **Ids:** template, page and view ids are left out (`<id>`): the product repo holds no Notion ids from a real workspace (AGENTS.md, decision 0038). Look them up live.
 - **Since 0.16.0** ([migration 0027](migrations/0027-one-place-to-decide.md), decision 0099): the Decisions and Questions views and toggles are gone from the Areas, Projects and Meetings templates, and the area home has no "Review waiting" tab (0096). The snapshot below shows them removed; the rest is as last pulled.
 - **Since 0.18.0** ([migration 0031](migrations/0031-domain-homes-factories-and-home-cards.md), decision 0113): the Domains template is the Domain's home ([views-guide.md](views-guide.md) §9a), and Factories has one (§9b). The snapshot below has neither yet: the rest is as last pulled.
-- **Since 0.19.0** ([migration 0032](migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md), A10; decision 0121 §7, CC-439): the brain's toggle is **Area brain brief** in the Areas template and **Project brief** in the Projects template ("Brief" in both before), under the Projects template's new gray line; the snapshot below shows them renamed. The Domains template's layout from 0.19.0 is the author's (decision 0120 §5), recorded by CC-433. The rows' Alert line and the Archive this button are properties, in the page layouts ([views-guide.md](views-guide.md) §9), not in a template.
+- **Since 0.19.0** ([migration 0032](migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md), A10; decision 0121 §7, CC-439): the brain's toggle is **Area brain brief** in the Areas template and **Project brief** in the Projects template ("Brief" in both before), under the Projects template's new gray line; the snapshot below shows them renamed. The Domains, Areas and Projects templates' layouts from 0.19.0 are the author's (decision 0120 §5, 0121 §7; recorded by CC-433, [views-guide.md](views-guide.md) §9 and §9a): one tabs block labelled in one or two words, the brain's toggles outside it, no Reports and no My notes on Areas and Projects. The snapshots of those three below are as designed, not yet pulled. The rows' Alert line and the Archive this button are properties, in the page layouts ([views-guide.md](views-guide.md) §9), not in a template.
 - **Last pulled:** 2026-10-21, through the Notion API, read-only, after migration 0005 (U-13). Only Areas and Inbox changed since the 2026-10-14 pull. The API shows headings and linked views, not view tabs or filters; those are as built by hand from Prompt 6.
 
 The API returns each linked view's title and URL, but not its filters, sorts or visible properties. The filters listed below are the ones Prompt 6 asked for; they have not been checked live.
@@ -18,18 +18,16 @@ Legend: `▦` linked view · `▸` toggle · `## ▸` toggle heading.
 
 ## Snapshot
 
-### Areas · "Default Area" (default)
-Template id `<id>`. Header shows the "People via projects" and "Clients via projects" rollups (page layout); migration 0005 removed the other two.
+### Areas · "Default Area" (default; 0.19.0 as designed, not yet pulled)
+Template id `<id>`. Heading: At a glance and, with Domains, Domain; the other properties in collapsed groups, the "People via projects" and "Clients via projects" rollups among them (page layout).
 
 ```text
+tabs: Projects ▦ Projects (Active · Planned · Done) · Goals ▦ Goals · Tasks ▦ Tasks (Open · Waiting On · Done)
+      · Meetings ▦ Meetings (Upcoming · Past) · Documents ▦ Documents · Factories ▦ Factories      Area is this page
 ## ▸ Area brain brief                brain-written (0041, 0121; "Brief" before 0.19.0)
-### What am I working toward here?   ▦ Goals       Area is this page, Status Active
-### What's active here?              ▦ Projects    Active · Planned · Done
-### What's on my plate here?         ▦ Tasks       Open · Waiting On · Done
-### Which meetings?                  ▦ Meetings    Upcoming · Past
-▸ My notes
-(empty paragraph)
 ```
+
+Before 0.19.0 (last pulled 2026-10-21): the Brief toggle, then "What am I working toward here?", "What's active here?", "What's on my plate here?", "Which meetings?" and "My notes".
 
 ### Goals · "Default Goal" (default)
 Template id `<id>`
@@ -40,18 +38,18 @@ Template id `<id>`
 ▸ My notes
 ```
 
-### Projects · "Default Project" (default)
+### Projects · "Default Project" (default; 0.19.0 as designed, not yet pulled)
 Template id `<id>`
 
 ```text
-gray italic: "The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo."
+tabs: Inbox ▦ Inbox · Tasks ▦ Tasks (Open · Waiting On · Done) · Meetings ▦ Meetings (Upcoming · Past)
+      · People ▦ People · Documents ▦ Documents                                            Project is this page
 ## ▸ Project brief   brain-written (0026; "Brief" before 0.19.0)
 ## ▸ Decision log    brain-written (0026)
-### What's on my plate here?         ▦ Tasks       Open · Waiting On · Done
-### Which meetings?                  ▦ Meetings    Upcoming · Past
-### Who's involved?                  ▦ People
-▸ My notes
+gray italic: "The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo."
 ```
+
+Before 0.19.0 (last pulled 2026-10-21): the gray line first, then the two toggles, "What's on my plate here?", "Which meetings?", "Who's involved?" and "My notes".
 
 ### Meetings · "Default Meeting" (default)
 Template id `<id>`. Reworked by hand on 2026-10-13.
@@ -92,19 +90,13 @@ Template id `<id>`. Header shows the "Meetings via projects" rollup (page layout
 ### Inbox · "Capture" (default)
 Template id `<id>`. Empty body; it only sets Kind = Capture on a new row (migration 0005), so a quick capture needs nothing set.
 
-### Domains · the Domain's home (default, 0.18.0; as designed, not yet pulled)
+### Domains · the Domain's home (default; 0.19.0 as designed, not yet pulled)
 Every view also: Domain contains This page.
 
 ```text
-### What needs me here?              tabs: Today ▦ Tasks · Meetings to review ▦ Meetings · Inbox ▦ Inbox
-### How are my areas?                ▦ Areas
-### What's on my plate here?         ▦ Tasks       Due · Upcoming · No date
-### What's active here?              ▦ Projects
-### What am I working toward here?   ▦ Goals
-### Where is work being built?       ▦ Factories
-### Which meetings?                  ▦ Meetings    Upcoming · Past
-### What do we know?                 ▦ Documents
-▸ My notes
+▦ Areas (gallery)
+tabs: Projects ▦ Projects · Goals ▦ Goals · Tasks ▦ Tasks · Meetings ▦ Meetings · Factories ▦ Factories
+      · Documents ▦ Documents · Archive ▦ Closed projects, ▦ Closed goals, ▦ Archived factories
 ```
 
 ### Factories · "Factory" (default, 0.18.0; as designed, not yet pulled)

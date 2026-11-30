@@ -24,18 +24,18 @@ Goals and key results above your areas and projects (decisions 0020, 0048; docs/
 
 **Notion AI**:
 1. On **Ultimate Brain**, create a page "Plan" right after "Projects". Then, on that page, paste [Prompt 7b](../prompts/07b-plan.md).
-2. On each template in turn, with "Add only these. Don't change anything else.": the Areas template's "What am I working toward here?" (after "What needs me here?") and the Goals template, both from the `[Planning]` lines of [Prompt 6](../prompts/06-templates.md).
+2. On each template in turn, with "Add only these. Don't change anything else.": the Areas template's tab "Goals" (after "Projects") and the Goals template, both from the `[Planning]` lines of [Prompt 6](../prompts/06-templates.md).
 3. On **Archive**: the `[Planning]` line of [Prompt 7h](../prompts/07h-archive.md) (the Goals tab).
 
-**By hand:** with the Domains module on, put Domain after Area in the Goals layout ([views-guide.md](../views-guide.md) §9; hide it with Domains off), and add "What am I working toward here?" to the Domains page template (§9a). Add Plan to the Tier 1 navigation on System ([Prompt 8](../prompts/08-navigation.md)), if you use it.
+**By hand:** with the Domains module on, put Domain after Area in the Goals layout ([views-guide.md](../views-guide.md) §9; hide it with Domains off), and add the tab "Goals" to the Domains page template (§9a). With Domains on too, add "Which areas have no domain?" below the Areas gallery of Plan ([Prompt 7b](../prompts/07b-plan.md), the `[Domains]` line). Add Plan to the Tier 1 navigation on System ([Prompt 8](../prompts/08-navigation.md)), if you use it.
 
 ### Verify
 - [ ] `brain modules` shows `planning` on with nothing missing.
 - [ ] A test goal with a Number key result (Start 4, Current 6, Target 10) shows 33% Progress. Delete it.
 - [ ] Goals has the Domain rollup (Area → Domain, Show original).
-- [ ] The Plan page has four tabs; a new area shows "What am I working toward here?".
+- [ ] The Plan page has four tabs; a new area shows the tab "Goals".
 - [ ] After the next sync, goals you created are in the brain (`brain index`).
 
 ## Turning it off
 
-The brain stops reading Goals and Key Results, so a catch-up reads less. You may hide: the Plan page and its navigation link, "What am I working toward here?" on area pages, Goal on Projects, and the Goals tab of Archive.
+The brain stops reading Goals and Key Results, so a catch-up reads less. You may hide: the Plan page and its navigation link, the Goals tab on area pages, Goal on Projects, and the Goals tab of Archive.
