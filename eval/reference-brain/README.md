@@ -2,7 +2,7 @@
 
 One large made-up brain that every end-to-end test runs on (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §3 and §5). It is built to be wrong in known places, so a test can ask for exactly the faults that were planted. Every name, company and figure is made up.
 
-This first part holds the contract, the story and the Notion side. The Git brain generated from the same story, and the input packs, are the second part of CC-424.
+The first part holds the contract, the story and the Notion side. The second part generates the Git brain from the same story. The input packs come later.
 
 | File | What it is |
 |---|---|
@@ -10,13 +10,19 @@ This first part holds the contract, the story and the Notion side. The Git brain
 | `seed.mjs` | Builds every Notion row from the story, spreads the rows over every state, and lists the planted faults |
 | `schema.mjs` | The databases of a space at migration 0031, with the properties and options a seed row may carry |
 | `build.mjs` | Checks the seed against the schema and writes `notion-records.json` and `expected.json` |
+| `ids.mjs` | The one id function. A row's Brain ID and its note's id both come from it |
+| `make-brain.mjs` | Writes the Git brain from the same seed, with `expected-brain.json` |
 
 ## Run it
 
 ```sh
 node eval/reference-brain/build.mjs --anchor 2026-12-01 --out /tmp/reference-brain
 node --test tests/reference-brain.test.mjs
+node eval/reference-brain/make-brain.mjs /tmp/reference-brain-git --anchor 2026-12-01
+node --experimental-strip-types --test tests/reference-brain-git.test.mjs
 ```
+
+`make-brain.mjs` writes `brain/`, `repos/`, `cases.json` and `expected-brain.json`. Give `--map <map.json>` to use the page ids of a written space; the map is `{ "<seed key>": { "page": "<page id>" } }`. With no map, each note gets a placeholder page id made from its key. Give `--databases <ids.json>` to fill `notion.databases` in `brain.json`; with no file they stay empty.
 
 It reads and writes no Notion and no brain. Writing the records to the test space, and returning the space to them, is CC-425.
 
@@ -54,6 +60,27 @@ A view, a filter, a rollup or a formula that is never shown a row is never teste
 | stale | A report that still states a corrected budget, with a refresh asked |
 | neglect | An Active project with nothing done; a goal past its deadline; a project past its end date with open tasks |
 | incomplete | A meeting with no date, a task with no status, a person with no detail, an Area with no Domain |
+
+### The Git brain
+
+The Git brain grows from [`eval/memory-0.12`](../memory-0.12/README.md). Its notes, ids and cases are all kept, so `score.mjs <out> --adapter reference-answers` still gives 108 of 108.
+
+- **One id function.** A key the story shares with memory-0.12 (Harbor, Orbit, Quill, Velmor, Tandrel and the two Areas) keeps memory-0.12's id. Any other key hashes to a new id.
+- **Every row with a Brain ID has a note**, of the right type, under that id. A Factory is an entry in `brain.json`. A meeting's task carries the meeting's id. A question task carries its question's id. A Weekly row and a report carry their view's id.
+- **Left out:** a taken Factory task carries a `wi-` id. That is a workflow record, not a note, so the brain holds none.
+- **Links to Notion:** each note's `notion` is its row's page. A source from Notion has the key `notion:<page>`. The brain holds no `notion_fields`, `notion_published` or `last_synced`. The first `brain sync plan` fills them.
+- **Modules:** every module is on, since the seed uses them all.
+- **Faults:** each planted fault is real in the notes. `expected-brain.json` lists, for each fault, the notes that carry it. The 18 percent of the restricted meeting appears only where memory-0.12 put it.
+
+`brain lint` finds no error. Its warnings are expected:
+
+| Warning | Count | Why |
+|---|---|---|
+| `no-sources` | 40 | 31 memories from memory-0.12, which have none by design; 6 workflow documents, which take none (schema.md §4, reference); the learned insurance overview; two questions raised in Notion |
+| `skill-competing`, `index-stale`, `unknown-key`, `view-stale`, `skills-unpinned` | 20 | The same as memory-0.12's own brain |
+| `orphan` | 5 | Three organisations and two people that nothing links to |
+| `near-duplicate` | 1 | The planted duplicate "J. Aldecott" |
+| `freshness` | 1 | The tax-return list says "as soon as" |
 
 ### What a record is
 
