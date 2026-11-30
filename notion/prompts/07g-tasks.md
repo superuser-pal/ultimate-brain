@@ -9,7 +9,7 @@ On this page ("Tasks") add eight tabs, each a linked view of "Tasks", List layou
 1. Tab "Today", named "What's due today?": filter Status is To Do or Doing and Due is on or before today; sort Due ascending; show Name, Project, Due, Status.
 2. Tab "Upcoming", named "What's coming up?": filter Status is To Do or Doing and Due is after today; sort Due ascending; group by Due (by day); show Name, Project.
 3. Tab "No date", named "What has no date?": filter Status is To Do or Doing and Due is empty; group by Project; show Name, Meeting.
-4. Tab "Waiting On", named "What am I waiting on?": filter Status is Waiting On; sort Due ascending; show Name, Project, Due.
+4. Tab "Waiting On", named "What am I waiting on?": filter Status is Waiting On; sort Due ascending; show Name, People, Project, Due.
 5. Tab "Someday", named "What could I do someday?": filter Status is Someday; group by Project; show Name.
 6. Tab "Questions", named "Which questions am I following up?": filter Kind is Question and Status is not Done and Status is not Won't Do; sort Due ascending; show Name, Project, Status.
 7. Tab "Risks", named "Which risks am I following up?": filter Kind is Risk and Status is not Done and Status is not Won't Do; sort Due ascending; show Name, Project, Status.

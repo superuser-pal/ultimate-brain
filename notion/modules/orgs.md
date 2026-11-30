@@ -17,7 +17,7 @@ Clients, partners, suppliers and your employer, linked to their people and proje
 | Descriptions: Relationship, Website, Archived "Owner: you."; Name "Owner: you when creating, then brain."; Brain ID, Last Synced "Owner: system. Do not edit."; the rest "Owner: brain." | agent |
 | Record the id: `brain config set notion.databases.orgs '"<id>"'` | agent |
 
-**Notion AI**, on **Brain Data**: items 7 and 8 of [Prompt 4](../prompts/04-formula-rollup.md) (Areas "Clients via projects", Orgs "Meetings via projects"), with "Add only these. Don't change anything else."
+**Notion AI**, on **Brain Data**: items 7 and 8 of [Prompt 4](../prompts/04-formula-rollup.md) (Areas "Clients via projects", Orgs "Meetings via projects"), with "Add only these. Don't change anything else." **By hand:** the **Archive this** button on Orgs, last in an org's heading ([migration 0032](../migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md) A5, A8). With Orgs on, People's Alert reads "Org or Email" (Prompt 4 item 13).
 
 ### 3 · Views
 
