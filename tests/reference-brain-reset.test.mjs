@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,8 +50,9 @@ function fakeNotion() {
   return { server, writes, pages, sources: Object.fromEntries(Object.entries(dbs).map(([, v]) => [v.name, v.source])) };
 }
 
-const run = (port, state, ...args) => new Promise((done) => {
-  const child = spawn(process.execPath, [join(ROOT_DIR, "eval/reference-brain/reset.mjs"), "--state", state, "--anchor", "2026-12-01", "--zone", "UTC", ...args], { env: { ...process.env, NOTION_TOKEN: "made-up", UB_TEST_NOTION_API: `http://127.0.0.1:${port}/v1` } });
+const run = (port, state, ...args) => runIn({}, port, state, "--zone", "UTC", ...args);
+const runIn = (env, port, state, ...args) => new Promise((done) => {
+  const child = spawn(process.execPath, [join(ROOT_DIR, "eval/reference-brain/reset.mjs"), "--state", state, "--anchor", "2026-12-01", ...args], { env: { ...process.env, ...env, NOTION_TOKEN: "made-up", UB_TEST_NOTION_API: `http://127.0.0.1:${port}/v1` } });
   let out = "";
   child.stdout.on("data", (d) => { out += d; }); child.stderr.on("data", (d) => { out += d; });
   child.on("close", (code) => done({ code, out }));
@@ -98,9 +99,48 @@ test("the reset seeds an empty space, leaves a seeded one alone, and sets back w
     // The made-up Notion gives properties back as they were sent, so only the check's row counts are read here.
     assert.doesNotMatch((await run(port, state, "--check")).out, /not in the seed|rows, the seed has/);
 
+    // A row an earlier seed wrote, which the map still knows under a key the seed no longer has, goes to the trash.
+    const made = await (await post("/pages", "POST", { parent: { type: "data_source_id", data_source_id: notion.sources.Tasks }, properties: { Name: { title: [{ text: { content: "Dropped from the seed" } }] } } })).json();
+    const stale = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+    stale["tsk:dropped-from-the-seed"] = { page: made.id, database: "Tasks", hash: "0" };
+    writeFileSync(join(state, "map.json"), JSON.stringify(stale));
+    assert.match((await run(port, state, "--check")).out, /1 rows are not in the seed/);
+    const fourth = await run(port, state);
+    assert.match(fourth.out, new RegExp(`created 0 · updated 0 · unchanged ${total} · trashed 1`), fourth.out);
+    assert.equal(notion.pages.get(made.id).in_trash, true);
+    assert.ok(!("tsk:dropped-from-the-seed" in JSON.parse(readFileSync(join(state, "map.json"), "utf8"))), "its key leaves the map");
+
     // A state folder belongs to one space.
     const other = await run(port, state, "--root", id(9));
     assert.equal(other.code, 2);
     assert.match(other.out, /belongs to another space/);
   } finally { notion.server.close(); }
+});
+
+// A seed date is a day, or a wall-clock time in the space's zone: the machine's own zone never moves it.
+test("a seed date reaches the space unchanged whatever the machine's zone", async () => {
+  const seedDates = (tz) => new Promise((done) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", `const { build } = await import(${JSON.stringify(join(ROOT_DIR, "eval/reference-brain/build.mjs"))}); const out = {}; for (const r of build("2026-12-01").records.rows) for (const [n, p] of Object.entries(r.properties)) if (p.type === "date") out[r.key + " " + n] = p.value; console.log(JSON.stringify(out));`], { env: { ...process.env, TZ: tz } });
+    let out = ""; child.stdout.on("data", (d) => { out += d; }); child.on("close", () => done(JSON.parse(out)));
+  });
+  const utc = await seedDates("UTC");
+  assert.ok(Object.keys(utc).length > 50);
+  for (const tz of ["America/Los_Angeles", "Pacific/Auckland"]) {
+    assert.deepEqual(await seedDates(tz), utc, `the seed's dates under TZ=${tz}`);
+    const notion = fakeNotion();
+    await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
+    const state = mkdtempSync(join(tmpdir(), "ub-reset-tz-"));
+    try {
+      const done = await runIn({ TZ: tz }, notion.server.address().port, state, "--zone", "Europe/Brussels", "--root", SPACE);
+      assert.equal(done.code, 0, done.out);
+      const map = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+      for (const [where, value] of Object.entries(utc)) {
+        const [key, ...name] = where.split(" ");
+        const sent = notion.pages.get(map[key].page).properties[name.join(" ")].date;
+        assert.equal(sent.start, value.start, `${where} under TZ=${tz}`);
+        assert.equal(sent.end ?? undefined, value.end ?? undefined, `${where} end under TZ=${tz}`);
+        assert.equal(sent.time_zone, value.start.includes("T") ? "Europe/Brussels" : undefined, `${where} zone under TZ=${tz}`);
+      }
+    } finally { notion.server.close(); }
+  }
 });

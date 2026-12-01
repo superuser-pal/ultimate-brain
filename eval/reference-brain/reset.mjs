@@ -183,8 +183,10 @@ map.__root = ROOT;
 const save = () => { if (!DRY) writeFileSync(MAP, JSON.stringify(map, null, 1) + "\n"); };
 const stats = { created: 0, updated: 0, unchanged: 0, trashed: 0 };
 
-// What is there now. A page the map does not know is not in the seed: it goes to the trash.
-const known = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([k, v]) => [v.page.replace(/-/g, ""), k]));
+// What is there now. A page the map does not know is not in the seed: it goes to the trash. So does a page the map
+// knows under a key the seed no longer has (a row an earlier seed wrote), and its key leaves the map.
+const seedKeys = new Set(records.rows.map((r) => r.key));
+const known = new Map(Object.entries(map).filter(([k]) => k !== "__root" && seedKeys.has(k)).map(([k, v]) => [v.page.replace(/-/g, ""), k]));
 const live = new Set();
 const edited = new Map(); // page → Notion's last edited time, as read now
 for (const [name, f] of Object.entries(found)) {

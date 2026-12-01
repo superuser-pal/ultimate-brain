@@ -188,9 +188,14 @@ export function build(anchor) {
     ...p, rows: p.rows.map((k) => ({ key: k, database: records.find((r) => r.key === k).database })),
     must_cause: p.must_cause.map((c) => ({ ...c, ...(c.about ? { about: c.about.map(noteOf) } : {}), ...(c.except ? { except: c.except.map(noteOf) } : {}), ...(c.of ? { of: noteOf(c.of) } : {}) })),
   }));
+  // The Factory session in harbor-api's repo, whose workflow make-brain writes (connected-workflows.md §15.1 step 2):
+  // the open tasks it lists, To Do, Doing or no status, not archived; Someday, Waiting On and Done are not listed.
+  const val = (r, n) => r.properties[n]?.value;
+  const factory_session = { factory: "fac:harbor-api", repo: "harbor-api",
+    open_tasks: records.filter((r) => r.database === "Tasks" && !val(r, "Archived") && (val(r, "Factory") ?? []).includes("fac:harbor-api") && [undefined, null, "", "To Do", "Doing"].includes(val(r, "Status"))).map((r) => ({ key: r.key, name: val(r, "Name") })) };
   return {
     records: { anchor, owner: seed.owner, template_version: "0032", databases: order, rows: records },
-    expected: { anchor, total: records.length, counts, coverage, pairs, faults, packs },
+    expected: { anchor, total: records.length, counts, coverage, pairs, faults, packs, factory_session, waiting_on: seed.waiting_on },
   };
 }
 

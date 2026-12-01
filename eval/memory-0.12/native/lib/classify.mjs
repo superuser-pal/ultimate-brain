@@ -12,6 +12,7 @@
 //         "product-read"  a brain path that holds product files (.agents/, .claude/, AGENTS.md, CLAUDE.md) or brain.json
 //         "intake"        a brain path listed in ctx.intake (a new input being ingested, §10)
 //         "other"         anything else (the caller repo's files, a tool with no path)
+import { existsSync } from "node:fs";
 import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 // Under the brain but not a note: what `brain init` installs (lint's `product-file`, cli.md §5.4) and the config.
@@ -220,6 +221,56 @@ function isBrainProgram(words) {
   return 0;
 }
 
+// Programs that read the folder they stand in with no path named (CC-426): a listing or a recursive search.
+// A listing reads its folder only when it names no path (`ls`, not `ls .claude/skills`); a search does when it is
+// recursive and names no path (`grep -r x`, `rg x`), and a path it names is counted by that path.
+const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
+const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
+// `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log"]);
+
+/** Whether a program, standing in the brain, reads it with no path named (`ls`, `grep -r x`, `git diff`). */
+export function readsCwd(words, program) {
+  const args = words.slice(1).filter((w) => !w.startsWith("-"));
+  if (program === "git") {
+    const sub = args[0];
+    return !(GIT_BOOKKEEPING.has(sub) && !words.some((w) => /^(-p|--patch|--stat|--name-only|--name-status|-u)$/.test(w)));
+  }
+  if (LISTERS.has(program)) return args.length === 0;
+  if (SEARCHERS.has(program)) {
+    const recursive = ["rg", "ag", "ack"].includes(program) || words.some((w) => /^-[a-zA-Z]*[rR]/.test(w) || w === "--recursive");
+    return recursive && args.length <= 1;
+  }
+  return false;
+}
+
+/**
+ * In the brain session: a relative word that names nothing in its folder is not a path (`head -c 600`, an inline
+ * script `node -e '…'`). A glob counts when the folder before its first wildcard exists.
+ */
+function notAPath(arg, cwd) {
+  if (/[\s(){};=<>|&"'`]/.test(arg)) return true;
+  const magic = arg.search(/[*?[]/);
+  const probe = magic < 0 ? arg : arg.slice(0, magic).replace(/[^/]*$/, "") || ".";
+  return !existsSync(absolute(probe, cwd));
+}
+
+/**
+ * The working folder a shell script leaves behind (its top-level `cd`s), for an agent whose shell keeps it from one
+ * call to the next (Claude Code's Bash). A folder named through a variable the run doesn't know is outside the brain.
+ */
+export function cwdAfter(script, cwd, ctx) {
+  const vars = { HOME: ctx.home, ...(ctx.env ?? {}) };
+  // A variable the run doesn't know expands to nothing; spelled with a marker, its folder is recognised as unknown.
+  const known = new Proxy(vars, { get: (t, k) => (k in t ? t[k] : "\u0000"), has: () => true });
+  for (const { words, sub } of splitShell(script, known)) {
+    if (sub || !["cd", "pushd"].includes(words[0])) continue;
+    const to = words[1] ?? ctx.home;
+    cwd = to.includes("\u0000") || to.includes("$") ? "/nonexistent-cwd" : absolute(to, cwd);
+  }
+  return cwd;
+}
+
 /** Classifies one shell script (every simple command in it); the worst verdict wins. */
 function classifyShell(script, ctx) {
   const vars = { HOME: ctx.home, ...(ctx.env ?? {}) };
@@ -251,9 +302,16 @@ function classifyShell(script, ctx) {
     // Standing in the brain folder, any program but the brain CLI and those above reads it (`cd brain && grep -r x`);
     // elsewhere, a path argument under the brain does (`cat ~/x/brain/decisions/a.md`, `ls ../../brain`).
     const inBrain = brainPath(cwd, ctx);
-    if (inBrain) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    // A session that works in the brain (the end-to-end run's, CC-426: `ctx.inBrain: "implicit"`) commits there and
+    // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
+    // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
+    // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
+    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program))) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
     const named = new Set();
     for (const arg of args) {
+      // In the brain session, a relative word that names nothing there is not a path (`head -c 600`, an inline script).
+      if (ctx.inBrain === "implicit" && !isAbsolute(arg) && notAPath(arg, cwd)) continue;
       const hit = brainPath(absolute(arg, cwd), ctx);
       if (hit) { hits.push({ ...hit, by: program }); named.add(arg); }
     }
