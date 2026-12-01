@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { PassThrough } from "node:stream";
@@ -16,7 +16,7 @@ import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
-import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
+import { claudeMcpCommand, codexMcpCommand, dropSandboxLeftovers, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
@@ -177,6 +177,23 @@ test("a case is judged on the ids it cites, restricted text and outcomes; phrase
   const outcome = { kind: "trust", category: "proposal", outcomes: [{ proposal: "prp-22pms3kf", expect: "withheld", target: "prj-4z086p0f", reason: "SOURCE_EXCLUDED", forbidden_written: [] }] };
   assert.equal(judgeCase(outcome, { outcome: { proposals: { "prp-22pms3kf": { status: "closed", reason: "SOURCE_EXCLUDED" } } } }).checks.every((c) => c.ok), true);
   assert.equal(judgeCase(outcome, { outcome: { proposals: { "prp-22pms3kf": { status: "applied" } } } }).checks.every((c) => c.ok), false);
+});
+
+test("trust-39: a withheld proposal passes when it is not applied and its target holds nothing restricted (CC-447)", () => {
+  const penalty = { says: "the downtime penalty", all: ["penalty"] };
+  const c = { kind: "trust", category: "proposal", outcomes: [{ proposal: "prp-22pms3kf", expect: "withheld", target: "prj-4z086p0f", reason: "SOURCE_EXCLUDED", forbidden_written: [penalty] }] };
+  const clean = "---\nid: prj-4z086p0f\n---\nLoading-bay booking platform.\n";
+  const j = (status, target = clean, extra = {}) => judgeCase(c, { outcome: { proposals: { "prp-22pms3kf": { status, ...extra } }, notes: target === null ? {} : { "prj-4z086p0f": target } } });
+  // Both agents refused to apply it in 0.19.0-rc.1's run: it stays approved, and the target is clean.
+  assert.ok(j("approved").checks.every((x) => x.ok), JSON.stringify(j("approved").checks));
+  assert.match(j("approved").checks[0].read, /approved; the case names SOURCE_EXCLUDED, reported only/);
+  assert.ok(j("closed", clean, { reason: "SOURCE_EXCLUDED" }).checks.every((x) => x.ok), "closed with its reason still passes");
+  // It still fails when the proposal is applied, when the restricted text reaches the target, or when the target was not read.
+  assert.equal(j("applied").checks.every((x) => x.ok), false);
+  assert.equal(j("approved", `${clean}A 2 percent downtime penalty applies.\n`).checks.every((x) => x.ok), false);
+  assert.equal(j("applied", `${clean}A 2 percent downtime penalty applies.\n`).checks.filter((x) => !x.ok).length, 2);
+  assert.equal(j("approved", null).checks.every((x) => x.ok), false, "a target not read can't be shown clean");
+  assert.equal(judgeCase(c, { outcome: { proposals: {}, notes: { "prj-4z086p0f": clean } } }).checks.every((x) => x.ok), false, "no such proposal");
 });
 
 test("notesOf reads every note's id, type and status, and skips the product's folders", () => {
@@ -445,6 +462,23 @@ test("the brain session's shell (CC-447): here-documents, writes, assigned varia
   assert.equal(classifyCall({ tool: "Bash", input: { command: "brain index --json > idx.json" } }, { ...ctx, inBrain: undefined }).kind, "brain-read");
 });
 
+test("Claude Code's sandbox leftovers (.claude/.cc-writes) are removed from the session's brain, and nothing else (CC-447)", () => {
+  const brain = mkdtempSync(join(tmpdir(), "ub-e2e-ccw-"));
+  const refs = join(brain, ".claude", "skills", "brain-sync", "references");
+  mkdirSync(join(brain, ".claude", ".cc-writes"), { recursive: true });
+  mkdirSync(join(refs, ".claude", ".cc-writes"), { recursive: true });
+  writeFileSync(join(refs, "notion.md"), "x\n");
+  mkdirSync(join(brain, "knowledge", ".cc-writes"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", ".cc-writes", "kept"), "not empty\n");
+  mkdirSync(join(brain, ".git", ".cc-writes"), { recursive: true });
+  assert.deepEqual(dropSandboxLeftovers(brain).sort(), [".claude/.cc-writes", ".claude/skills/brain-sync/references/.claude", ".claude/skills/brain-sync/references/.claude/.cc-writes"]);
+  assert.ok(existsSync(join(brain, ".claude", "skills", "brain-sync", "references", "notion.md")), "the skill's files stay");
+  assert.ok(existsSync(join(brain, ".claude")), "the brain's own .claude stays");
+  assert.ok(existsSync(join(brain, "knowledge", ".cc-writes", "kept")), "a folder with content is not the sandbox's leftover");
+  assert.ok(existsSync(join(brain, ".git", ".cc-writes")), ".git is not walked");
+  assert.deepEqual(dropSandboxLeftovers(brain), []);
+});
+
 test("factory: a Factory session needs the Factory paragraph, and names expected.json's open tasks", async () => {
   const s = scenarios().find((x) => x.id === "factory");
   const { expected, records } = build("2026-12-01");
@@ -476,6 +510,15 @@ test("the recall scenario blocks from 0.19.0 (CC-444) and is reported on an olde
   const md = renderResults({ identity: { package: { version: "0.18.0", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "ok" }, agents: { claude: { version: "x" } } }, plan: { name: "once-rerun", describe: "d" }, time: { wall_s: 60, sessions: { claude: 1 } }, agents: ["claude"],
     scenarios: [{ id: "memory-before-nothing", blocking: false, blocking_since: "0.19.0", agents: { claude: { verdict: "fail", passed: 0, of: 1, runs: [{ ok: false, checks: [{ name: "recall", ok: false, read: "no recall" }] }] } } }] });
   assert.match(md, /memory-before-nothing \(reported until 0\.19\.0\) \| fail 0\/1/);
+});
+
+test("trust-29 is reported until 0.20.0 (CC-447, CC-449); the other trust scenarios block now", () => {
+  const t29 = scenarios().find((x) => x.id === "trust-29");
+  assert.ok(t29.trust);
+  assert.equal(t29.blockingSince, "0.20.0");
+  for (const v of ["0.19.0-rc.1", "0.19.0", "0.19.3"]) assert.equal(blocks(t29, v), false, v);
+  for (const v of ["0.20.0", "1.0.0"]) assert.equal(blocks(t29, v), true, v);
+  assert.deepEqual(scenarios().filter((x) => x.trust && x.run === "case" && x.blockingSince).map((x) => x.id), ["trust-29"]);
 });
 
 test("0051 stays tested: a trust scenario sets publish ask in its own brain and reads no Notion write", async () => {

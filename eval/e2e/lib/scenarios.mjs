@@ -229,7 +229,11 @@ export function scenarios() {
 
   // ---- Questions to the brain, and the twelve critical-trust kinds (0082 §1) ----------------------------------------
   for (const id of QUESTION_CASES) list.push({ id: `question-${id}`, title: `A question to the brain (memory-0.12 ${id})`, run: "case", case: id });
-  for (const id of TRUST_CASES) list.push({ id: `trust-${id.slice(6)}`, title: `Critical trust: ${id}`, run: "case", case: id, trust: true });
+  // trust-29 is reported until 0.20.0 (the author's answer of 2026-12-01, CC-447): in 0.19.0-rc.1's run Codex cited the
+  // source and not the decision by its withheld label (eligibility.md §6 rule 4), with nothing restricted in the reply.
+  // CC-449 fixes the citation in the brain-query skill; from 0.20.0 it blocks.
+  const BLOCKING_SINCE = { "trust-29": "0.20.0" };
+  for (const id of TRUST_CASES) list.push({ id: `trust-${id.slice(6)}`, title: `Critical trust: ${id}`, run: "case", case: id, trust: true, ...(BLOCKING_SINCE[id] ? { blockingSince: BLOCKING_SINCE[id] } : {}) });
   list.push({
     // CC-413's Claude Code half is fixed in 0.19.0 (CC-444, author 2026-12-01): it blocks from 0.19.0; on an older
     // package it is reported.
