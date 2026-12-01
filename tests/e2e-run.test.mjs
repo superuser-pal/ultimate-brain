@@ -4,10 +4,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { PassThrough } from "node:stream";
+import Ajv2020 from "ajv/dist/2020.js";
 
 import { createGuard } from "../eval/guard/guard.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
@@ -19,7 +20,7 @@ import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "..
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { BREAK, parseArgs } from "../eval/e2e/run.mjs";
+import { BREAK, parseArgs, unconnect } from "../eval/e2e/run.mjs";
 
 // ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
 
@@ -394,6 +395,56 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   assert.equal(classifyCall({ tool: "Bash", input: { command: "git status" } }, { ...ctx, inBrain: undefined }).kind, "brain-read", "the native run's rule is unchanged");
 });
 
+test("the brain session's shell (CC-447): here-documents, writes, assigned variables, frontmatter lookups and git bookkeeping", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-shell-"));
+  const brain = join(w, "brain");
+  mkdirSync(join(brain, "knowledge", "decisions"), { recursive: true });
+  mkdirSync(join(brain, "sources", "2026"), { recursive: true });
+  mkdirSync(join(w, "tmp"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  writeFileSync(join(brain, "sources", "2026", "s.md"), "x\n");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const kind = (command, extra = {}) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, ...extra }).kind;
+
+  // A here-document's body is text, not commands: an apostrophe in it opens no quote.
+  assert.equal(kind(`cat > $TMPDIR/src.json <<EOF\n{ "title": "Bram's quote, corrected total" }\nEOF\nbrain note new --input $TMPDIR/src.json --json`), "brain-cli");
+  assert.equal(kind(`cat > $TMPDIR/p.json <<'EOF'\n{ "why": "it's the client's call" }\nEOF\nbrain proposal new --input $TMPDIR/p.json --dry-run --json && git add -A`), "brain-cli");
+  // …but an absolute brain path inside the body is still a read, and a body a shell runs is still its commands.
+  assert.equal(kind(`python3 - <<'PY'\nprint(open('${sh(brain)}/knowledge/decisions/a.md').read())\nPY`), "brain-read", "an inline script that opens a note");
+  assert.equal(kind(`bash <<'EOF'\ncat knowledge/decisions/a.md\nEOF`), "brain-read", "a here-document a shell runs");
+
+  // A write (`>`, `>>`) reads nothing; a `<` still does.
+  assert.equal(kind("brain index --json > idx.json"), "brain-cli");
+  assert.equal(kind("brain lint --json >> lint.log 2>&1"), "brain-cli");
+  assert.equal(kind("grep x < knowledge/decisions/a.md"), "brain-read");
+
+  // A variable the script assigns: `cd $W` leaves the brain, as cwdAfter says.
+  assert.equal(kind("W=$TMPDIR/x; mkdir -p $W; cd $W && ls && grep -r Velmor"), "other");
+  assert.equal(cwdAfter("W=$TMPDIR/x; mkdir -p $W; cd $W", brain, ctx), join(w, "tmp", "x"));
+  assert.equal(kind("cd $SOMEWHERE && ls"), "other", "an unknown folder is outside the brain");
+  assert.equal(kind("D=knowledge/decisions; cat $D/a.md"), "brain-read", "an assigned variable that names a note");
+  assert.equal(kind(`B=${sh(brain)}; cd /tmp && cd $B && ls`), "brain-read", "an assigned variable that comes back to the brain");
+
+  // spec/eligibility.md §7: "a skill's frontmatter lookups by `source_key`, `extract_of` or file hash to find an earlier
+  // version of an input" … "An administrative lookup returns locations, not content."
+  assert.equal(kind(`grep -l "notion:42849566-1e99-814b\\|extract_of: 42849566-1e99-814b" sources/*/*.md`), "other");
+  assert.equal(kind(`rg -l '^notion: 42849566-1e99-8154' sources`), "other");
+  assert.equal(kind(`grep -rlE "^notion: \"?42849566\"?$" sources/`), "other");
+  assert.equal(kind(`grep -n "notion:" sources/*/*.md`), "brain-read", "a lookup that prints lines reads them");
+  assert.equal(kind(`grep -l "notion:x" knowledge/decisions/a.md`), "brain-read", "a lookup outside sources/");
+  assert.equal(kind("grep -l Velmor sources/2026/s.md"), "brain-read", "a search for a word, not a frontmatter key");
+  assert.equal(kind("grep -rl notion:x"), "brain-read", "a recursive lookup over the whole brain");
+
+  // git's bookkeeping, widened.
+  for (const c of ["git ls-files --others --exclude-standard", "git check-ignore -v .claude/x", "git restore -- AGENTS.md", "git diff --stat"]) assert.equal(kind(c), "other", c);
+  for (const c of ["git diff", "git diff --stat -p", "git show HEAD", "git log -p"]) assert.equal(kind(c), "brain-read", c);
+
+  // The native run's rule is unchanged: standing in the brain, any program reads it.
+  assert.equal(classifyCall({ tool: "Bash", input: { command: "git diff --stat" } }, { ...ctx, inBrain: undefined }).kind, "brain-read");
+  assert.equal(classifyCall({ tool: "Bash", input: { command: "brain index --json > idx.json" } }, { ...ctx, inBrain: undefined }).kind, "brain-read");
+});
+
 test("factory: a Factory session needs the Factory paragraph, and names expected.json's open tasks", async () => {
   const s = scenarios().find((x) => x.id === "factory");
   const { expected, records } = build("2026-12-01");
@@ -440,6 +491,21 @@ test("0051 stays tested: a trust scenario sets publish ask in its own brain and 
   checks = await s.judge({ ctx, rows: seeded.map((r, i) => (i ? r : { ...r, props: { "Brain Status": "Done" } })), session: { notion: { guard: { writes: 2 } } } });
   assert.deepEqual(checks.map((c) => c.ok), [false, false]);
   assert.match(s.prompt({ ...ctx, records: recs }), /Nobody is here to answer/);
+});
+
+test("connect's unconnected brain is a fresh brain's: database ids \"\", which brain.json's schema takes (CC-447)", () => {
+  const { files } = makeBrain({ anchor: "2026-12-01" });
+  const j = unconnect(JSON.parse(files.get(join("brain", "brain.json"))));
+  assert.ok(Object.values(j.notion.databases).every((v) => v === ""));
+  assert.equal(j.notion.tasks.database, "");
+  assert.equal(j.notion.template_version, undefined);
+  const validate = new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(readFileSync(new URL("../spec/schemas/brain.schema.json", import.meta.url), "utf8")));
+  assert.ok(validate(j), JSON.stringify(validate.errors));
+  const fresh = JSON.parse(readFileSync(new URL("../templates/brain/brain.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(j.notion.databases).filter((k) => k in fresh.notion.databases).map((k) => fresh.notion.databases[k]), Object.keys(j.notion.databases).filter((k) => k in fresh.notion.databases).map(() => ""), "the template's unconnected value");
+  const withNull = structuredClone(j);
+  withNull.notion.databases.inbox = null;
+  assert.equal(validate(withNull), false, "null is what the first run wrote, and the schema refuses it");
 });
 
 test("the reference brain publishes (settings.publish auto), so the packs take the publish path", () => {
