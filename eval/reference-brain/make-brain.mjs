@@ -24,7 +24,7 @@ import { build } from "./build.mjs";
 import { dayOffset, idFor, placeholderPage } from "./ids.mjs";
 import { link, placeholderDatabases, remainderCounts } from "./link.mjs";
 import { buildSeed } from "./seed.mjs";
-import { PROJECTS as STORY_PROJECTS } from "./story.mjs";
+import { ALIASES, PROJECTS as STORY_PROJECTS } from "./story.mjs";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const KIND = { File: "document", Email: "email", Chat: "chat", Note: "note" }; // a row the brain made, by its Kind
@@ -152,7 +152,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     else if (r.database === "People") {
       const role = v(r, "Role");
       note(`knowledge/people/${slug(v(r, "Name"))}.md`, fromNotion(r, "person", {
-        org: one(v(r, "Org")), ...(role ? { facts: { role }, timeline: timeline(key, "role", role) } : {}),
+        org: one(v(r, "Org")), ...(ALIASES[key] ? { aliases: ALIASES[key] } : {}), ...(role ? { facts: { role }, timeline: timeline(key, "role", role) } : {}),
         // contradiction-03: her start date is stated two ways, so it is contested and has no current value (schema §5).
         ...(key === "per:lena" ? { timeline: [...timeline(key, "role", role), ...lenaStart()] } : {}),
       }), `${v(r, "Summary")}\n`);
@@ -390,6 +390,9 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   const brainJson = JSON.parse(files.get(brainJsonPath));
   const repoNames = new Set(brainJson.repos.map((x) => x.name));
   brainJson.modules = { domains: true, orgs: true, documents: true, reports: true, tasks: true, planning: true, factories: true };
+  // The brain publishes after each run (schema.md §12 `publish: auto`), so the packs' unattended runs take the publish
+  // path and their rows end Done; 0051's `ask` is tested by the e2e run's own scenario (coordinator, 2026-12-01).
+  brainJson.settings = { ...brainJson.settings, publish: "auto" };
   brainJson.notion.template_version = records.template_version;
   brainJson.notion.databases.factories = "";
   Object.assign(brainJson, setNotionDatabases(brainJson, databases));
@@ -403,6 +406,26 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     return entry;
   });
   files.set(brainJsonPath, JSON.stringify(brainJson, null, 2) + "\n");
+
+  // ---- One open workflow: harbor-api's Factory (connected-workflows.md §3.5), so that a session in its repo is a
+  // Factory session (§15): `brain link` writes the Factory paragraph only for an open workflow. Its record and the
+  // repo's pointer are what `brain workflow new` writes; the brain holds no item, so the taken task's wi- id reads as
+  // taken elsewhere (§8.4). Added by CC-426 (2026-12-01).
+  const harborApi = brainJson.factories.find((f) => f.repo === "harbor-api");
+  const workflowId = idFor("wf", "wf:harbor-api");
+  const connectedAt = `${iso(-30)}T09:00:00Z`;
+  files.set(`brain/_workflows/${workflowId}/workflow.json`, JSON.stringify({
+    id: workflowId, rev: 1, state: "connected",
+    opted_in: { at: connectedAt, statement: "Connect harbor-api as a Factory in the Area Client work" },
+    folder: { name: "harbor-api", repo: "harbor-api" },
+    destination: { factory: harborApi.id },
+    settings: { work_type: "software", logging: "tasks_only", custom: [], read_at: connectedAt },
+    status_map: { todo: "To Do", in_progress: "Doing", waiting: "Waiting On", review: "Doing", done: "Done", dropped: "Won't Do" },
+    status_read: { Someday: "todo" },
+    modules_offered: [], outside: [], needs_you: [],
+    summary: { written_at: null, sha256: null },
+  }, null, 2) + "\n");
+  files.set("repos/harbor-api/.brain-workflow.json", JSON.stringify({ workflow: workflowId }, null, 2) + "\n");
 
   // ---- What the brain holds, by row, and the planted faults with the notes that carry them ----
   for (const r of rows.filter((r) => r.brain_id && !r.brain_id.startsWith("wi-")))
@@ -427,6 +450,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   };
   const expected = {
     anchor, notes: {}, factories: brainJson.factories.length, plan: plantedPlan(),
+    workflows: [{ id: workflowId, factory: harborApi.id, repo: "harbor-api", state: "connected" }],
     rows: rows.filter((r) => r.brain_id).map((r) => ({ key: r.key, database: r.database, brain_id: r.brain_id, ...(where.has(r.brain_id) ? { path: where.get(r.brain_id) } : { path: null }) })),
     left_out: leftOut,
     faults: seedExpected.faults.map((f) => ({ id: f.id, kind: f.kind, says: f.says, rows: f.rows, notes: (FAULT_NOTES[f.id] ?? []).map(at) })),

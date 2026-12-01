@@ -25,6 +25,11 @@ export const ORGS = [
   ["org:velmor-dup", "Velmor Frieght", "Client", "Freight company (entered from a forwarded email).", null],
 ];
 
+// Aliases the person notes carry (schema.md §5 `aliases`). "the accountant" is shared by two people on purpose (Sam
+// calls both partners of Okafor & Lindqvist that): a Waiting On line that names it matches two people, so the brain
+// guesses neither (CC-426, for CC-434's scenario).
+export const ALIASES = { "per:hugo": ["the accountant"], "per:adaeze": ["the accountant"] };
+
 // [key, name, role, org, lifecycle, summary]
 export const PEOPLE = [
   ["per:dana", "Dana Whitlock", "Operations lead", "org:velmor", "Reviewed", "Runs depot operations at Velmor; says Harbor goes live in April."],
