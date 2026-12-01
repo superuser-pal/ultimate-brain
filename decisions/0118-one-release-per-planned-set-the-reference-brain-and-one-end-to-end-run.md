@@ -7,6 +7,7 @@
 **Keeps:** 0038's one channel, its lanes, the reviewer's pass and `merge-ready` on every PR; [0082](0082-native-smoke-run-per-release-full-native-acceptance-before-1-0.md) §2 and §3 (the complete native acceptance at 1.0.0) until 1.0.0's scope review reads them against this decision (§11); [0104](0104-product-design-principles.md); the release sequence (0.19.0, 0.20.0, 0.21.0, 1.0.0) and every feature rule of [0112](0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md), [0115](0115-obsidian-as-a-reading-room-in-0-19-0.md), [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) and [0117](0117-a-factory-starter-for-repo-new-in-0-19-0.md); the rule that no agent writes to the published template or to a real space or brain
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30; 0.19.0): §1's planned sets are 0.19.0, 0.20.0, 0.21.0, 0.22.0 and 1.0.0; 0.19.0 holds 0119's Notion changes beside this decision's test setup, which stays in 0.19.0
 **Amended by:** [0122](0122-the-0-19-0-template-is-made-from-the-author-s-space.md) (2026-11-30; 0.19.0): §6 step 6 and §7, for 0.19.0: the published template is made again from one copy of the author's space (0084), and migration 0032 still reaches every other space
+**Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): §1's planned sets are 0.19.0, 0.20.0, 0.21.0 and 1.0.0
 
 ## Context
 
