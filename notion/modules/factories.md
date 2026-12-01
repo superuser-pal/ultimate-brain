@@ -85,7 +85,7 @@ Then, in the **New** ▾ menu, ••• next to the template → **Set as defau
 
 **Already done?** **Projects** (the Space) has a tab **Factories**. Otherwise add the tab, last, with the linked view of [views-guide.md](../views-guide.md) §4: "Where is work being built?". **What you should see:** the tab lists the open Factories, newest overview first, and no archived one.
 
-**With the Domains module on:** add "Where is work being built?" to the Domains page template, after "What am I working toward here?" ([views-guide.md](../views-guide.md) §9a), and to each Domain page you have, filtered to that Domain.
+**The Areas page template** (0.19.0): add the tab "Factories", last, with its linked view ([views-guide.md](../views-guide.md) §9, "The Areas page template"). **With the Domains module on:** add the tab "Factories" to the Domains page template, after Meetings ([views-guide.md](../views-guide.md) §9a), and to each Domain page you have, filtered to that Domain.
 
 ### 8 · The rows and the first overviews (the skills)
 

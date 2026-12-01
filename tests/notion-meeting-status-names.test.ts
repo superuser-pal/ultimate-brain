@@ -26,8 +26,9 @@ test("the database prompt, the formula and the views read New, Ready and Done", 
   assert.match(formula, /add a formula property "Meetings to review"/, "the formula keeps its name (0109 §7)");
 
   const home = await read("notion/prompts/07a-home.md");
-  assert.match(home, /"Which minutes need review\?" of "Meetings": filter Brain Status is New and Date/);
-  assert.match(home, /"Which meetings did it take in\?": filter Brain Status is Done;/);
+  // From 0.19.0 Home's views are named in one or two words (CC-433); the Meetings Space keeps its question.
+  assert.match(home, /"To review" of "Meetings": filter Brain Status is New and Date/);
+  assert.match(home, /named "Meetings": filter Brain Status is Done; sort Ingested At/);
 
   const meetings = await read("notion/prompts/07d-meetings.md");
   assert.match(meetings, /Tab "To review": Table, named "Which minutes need review\?": filter Brain Status is New and/);
@@ -35,7 +36,9 @@ test("the database prompt, the formula and the views read New, Ready and Done", 
   assert.match(meetings, /Tab "Ingested": [^\n]*filter Brain Status is Done and Ingested At/, "the tab keeps its label; its filter reads Done");
 
   const templates = await read("notion/prompts/06-templates.md");
-  assert.match(templates, /tab "Meetings": Meetings where Area is this page, Brain Status is New and Date/);
+  // From 0.19.0 the area home has no "What needs me here?" (CC-433): meetings to review are on Home, and its Meetings tab lists them all.
+  assert.doesNotMatch(templates, /What needs me here\?/);
+  assert.match(templates, /tab "Meetings": Meetings \(views: "Upcoming" Date on or after today/);
 });
 
 test("the Meetings template says Before setting Ready, Set Ready again and Set Ready to confirm", async () => {

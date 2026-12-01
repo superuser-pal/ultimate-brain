@@ -32,8 +32,8 @@ Use the Task Progress and Due formulas in [Prompt 4](../prompts/04-formula-rollu
 
 **Notion AI**:
 1. On **Ultimate Brain**, create a page "Tasks" right after "Home". Then, on that page, paste [Prompt 7g](../prompts/07g-tasks.md).
-2. On **Home**: [Prompt 7a](../prompts/07a-home.md)'s `[Tasks]` lines only (the "Tasks" tab of "What's on today?" and, with Domains off, "What's due across areas?" in the Areas tab), with "Add only these. Don't change anything else."
-3. On each template in turn: the `[Tasks]` lines of [Prompt 6](../prompts/06-templates.md) for Areas ("Today" in "What needs me here?", "What's on my plate here?"), Projects ("What's on my plate here?") and Meetings (the toggle "Tasks"), with "Add only these. Don't change anything else."
+2. On **Home**: [Prompt 7a](../prompts/07a-home.md)'s `[Tasks]` lines only (the "Tasks" tab below the two columns, and "Due" in the Areas tab), with "Add only these. Don't change anything else."
+3. On each template in turn: the `[Tasks]` lines of [Prompt 6](../prompts/06-templates.md) for Areas and Projects (the tab "Tasks") and Meetings (the toggle "Tasks"), with "Add only these. Don't change anything else."
 
 **By hand:**
 1. **Tasks → Keep:** open Tasks as a full page → `•••` → Properties → **New property** → **Button**, named "Keep", with the label "Keep as document". Action **Edit property** on **This page**: Document asked → checked. Nothing else. On your own tasks database, only if you said yes to it at the mapping.
@@ -44,10 +44,10 @@ Use the Task Progress and Due formulas in [Prompt 4](../prompts/04-formula-rollu
 ### Verify
 - [ ] `brain modules` shows `tasks` on with nothing missing; `brain status` shows `tasks_database: true`.
 - [ ] The default Tasks has the Domain rollup (Area → Domain, Show original).
-- [ ] The Tasks page has its eight tabs, Questions and Risks among them; a new project shows "What's on my plate here?".
+- [ ] The Tasks page has its eight tabs, Questions and Risks among them; a new project shows the tab "Tasks".
 - [ ] After the next ingest of a meeting with an action item for you, the task appears in Tasks → Today or Upcoming, linked to the meeting.
 - [ ] Clicking **Keep as document** on a task ticks Document asked and changes nothing else (untick it if you clicked only to check). With Documents on, the next catch-up keeps the task's page as a Document, linked to the task by Task, and clears the box.
 
 ## Turning it off
 
-The brain stops creating tasks and lists action items in its report instead; nothing is tracked, and a question you would follow up stays in its project's Brief. Your tasks stay where they are. You may hide: the Tasks page and its navigation link, Home's Tasks tab and "What's due across areas?" in its Areas tab, and the Tasks views on area, project and meeting pages.
+The brain stops creating tasks and lists action items in its report instead; nothing is tracked, and a question you would follow up stays in its project's Brief. Your tasks stay where they are. You may hide: the Tasks page and its navigation link, Home's Tasks tab and "Due" in its Areas tab, and the Tasks tab or views on area, project and meeting pages.

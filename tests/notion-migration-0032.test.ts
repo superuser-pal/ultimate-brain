@@ -25,23 +25,24 @@ function blocks(text: string): string[] {
   return [...text.matchAll(/```text\n([\s\S]*?)\n```/g)].map((m) => m[1]!);
 }
 
+const PART_B = ["### B1 · ", "### B2 · ", "### B3 · ", "### B4 · ", "### B5 · ", "### B6 · ", "### B7 · ", "### B8 · "];
 const STEPS = ["### A1 · ", "### A2 · ", "### A3 · ", "### A4 · ", "### A5 · ", "### A6 · ", "### A7 · ", "### A8 · ", "### A9 · ", "### A10 · ", "### A11 · ", "### A12 · "];
 
-test("migration 0032 is 0.19.0's one migration: part A in order, part B left to CC-433, and the version last", async () => {
+test("migration 0032 is 0.19.0's one migration: part A, then part B, in order, and the version last", async () => {
   const files = await readdir(join(root, "notion/migrations"));
   assert.deepEqual(files.filter((f) => f.startsWith("0032-")), [FILE]);
   const migration = await read(MIGRATION);
-  const order = ["## Part A · ", ...STEPS, "### A13 · ", "## Part B · ", "## The last steps", "### L1 · ", "## What this migration doesn't do", "## Verify"];
+  const order = ["## Part A · ", ...STEPS, "### A13 · ", "## Part B · ", ...PART_B, "## The last steps", "### L1 · ", "## What this migration doesn't do", "## Verify"];
   const at = order.map((h) => migration.indexOf(h));
   at.forEach((i, n) => assert.ok(i >= 0, `${order[n]} is there`));
   assert.deepEqual([...at].sort((a, b) => a - b), at, "in order");
   assert.match(migration, /Needs migration 0031\./);
   assert.match(migration, /change it to `Template version: 0032`/);
   assert.match(migration, /- \[ \] \*\(API\)\* The System callout reads `Template version: 0032`\./);
-  // Part B is CC-433's: marked, not written.
+  // Part B is CC-433's, written (tests/notion-views-and-layouts.test.ts checks its steps).
   const partB = between(migration, "## Part B · ", "\n## The last steps");
-  assert.match(partB, /<!-- CC-433 writes this part from U-52/);
-  assert.match(partB, /Until it is here, stop after Part A and leave the last steps for later\./);
+  assert.doesNotMatch(partB, /<!-- CC-433 writes this part|Not written yet/);
+  assert.match(migration, /in this order: A1 to A12, then B1 to B8, then the last steps\./);
   assert.ok(migration.indexOf("after Part B, if it reads a lower number") > migration.indexOf("## Part B · "), "the version line waits for part B");
   const readme = await read("notion/migrations/README.md");
   assert.match(readme, new RegExp(`\\[0032\\]\\(${FILE.replace(/\./g, "\\.")}\\)[^\\n]*0\\.19\\.0's one migration[^\\n]*CC-432 \\(release 0\\.19\\.0\\)[^\\n]*CC-433[^\\n]*\\|$`, "m"));
@@ -65,10 +66,12 @@ test("every step of part A says who does it, how to tell it is done, and what it
 
 test("0032 warns before any delete, deletes nothing, and adds no database, automation or paid-plan feature", async () => {
   const migration = await read(MIGRATION);
-  assert.match(migration, /\*\*Nothing is deleted\.\*\* No row, property, option, view, page or block of yours goes/);
+  assert.match(migration, /\*\*Nothing is deleted\*\* by Part A\. No row, property, option, view, page or block of yours goes/);
+  // Part B moves and renames views by hand; what it replaces it names, and you delete it, never a row, property, page or text.
+  assert.match(migration, /Part B moves and renames your views by hand; the few views and empty headings it replaces, which each step names, you delete yourself, and never a row, property, page or text of yours\./);
   assert.match(migration, /stops, says which, and asks you/);
   const doesnt = between(migration, "## What this migration doesn't do", "\n## Verify");
-  assert.match(doesnt, /\*\*It deletes nothing\*\*/);
+  assert.match(doesnt, /\*\*It deletes nothing of yours\*\*: no row, property, option, page or text\./);
   assert.match(doesnt, /\*\*It adds no database, automation or paid-plan feature\*\*/);
   assert.match(doesnt, /\*\*The brain never writes\*\* Alert, Countdown, Archived or Cancelled/);
   assert.match(doesnt, /\*\*It changes no mapped tasks database without asking\*\*/);
@@ -186,9 +189,10 @@ test("A5 to A8 are the design's buttons, views and layouts", async () => {
   const layouts = between(guide, "| Database | Heading (in order) |", "\n\n");
   for (const db of ["Goals", "Projects", "Meetings", "People", "Inbox", "Documents", "Tasks"]) assert.match(layouts, new RegExp(`\\n\\| ${db} \\| Alert, `), `${db}: Alert first`);
   for (const db of ["Goals", "Projects", "Orgs"]) assert.match(layouts, new RegExp(`\\n\\| ${db} \\| [^|]*, Archive \\|`), `${db}: Archive last`);
-  assert.match(layouts, /\n\| Areas \| At a glance, Archive \|/);
+  // From 0.19.0 (CC-433, the author's layout) the Area heading holds Domain between At a glance and Archive this.
+  assert.match(layouts, /\n\| Areas \| At a glance, \*\(Domains\)\* Domain, Archive \|/);
   assert.match(layouts, /\n\| Domains \| Archive, Archived \|/);
-  assert.match(design, /\| Areas \| At a glance, Archive \(0\.19\.0\) \|/);
+  assert.match(design, /\| Areas \| At a glance, Domain \(with the Domains module; [^|]*\), Archive \(0\.19\.0\) \|/);
 });
 
 test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant.md says the new names only", async () => {

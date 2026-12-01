@@ -80,7 +80,7 @@ test("Factories: the prompts and the module file build the same database, relati
   assert.ok((await read("notion/prompts/07c-projects.md")).includes('"Where is work being built?"'));
 });
 
-test("the views guide's Domain home is the design's, view by view, and Home changes only with Domains on", async () => {
+test("the views guide's Domain home is the design's, view by view, and Home has one layout with Domains on or off", async () => {
   // From 0.19.0 the Domain home is the author's layout (decision 0120 §5, §7): an Areas gallery, then one tabs block whose Archive tab holds three views.
   const design = rows(between(await read("docs/notion-space-design.md"), "| Block | Tab | Database | Also filtered by |", "\n\n"));
   const guide = await read("notion/views-guide.md");
@@ -97,11 +97,16 @@ test("the views guide's Domain home is the design's, view by view, and Home chan
   assert.match(archive[2], /^Projects; Goals; Factories \(three linked views in the tab, in this order/);
   assert.deepEqual(section.slice(7).map((r) => r[2]), ["Projects", "Goals", "Factories"], "Archive's three views, in the design's order");
   assert.equal(section[7][0], "Tabs: Archive");
+  // From 0.19.0 Home has one layout (CC-433): the Domains callout is the one part that depends on the module, and the
+  // Domains tab of 0.18.0 is gone; migration 0031 keeps it as history.
   const prompt = await read("notion/prompts/07a-home.md");
-  for (const line of ['[Domains] 5b. Tab "Domains", first', '[Domains off] 5b. Tab "Areas", first', "[Domains off] 8. Tab \"Projects\"", '[Domains off] [Tasks] In the same tab']) assert.ok(prompt.includes(line), line);
+  assert.ok(prompt.includes('[Domains] 1. First, a callout "Domains"'));
+  assert.doesNotMatch(prompt, /\[Domains off\]|Tab "Domains"|"Which domain\?"/);
   const home = between(guide, "## 1. Home", "## 2. Tasks");
-  for (const view of ["| 0c | Domains *(Domains)* | Which domain? |", "| 0d | Domains *(Domains)* | Which areas have no domain? |", "| 0 | Areas *(Domains off)* |", "| 5 | Projects *(Domains off)* |"]) assert.ok(home.includes(view), view);
-  for (const path of ["notion/TEMPLATE.md", "notion/views-guide.md", MIGRATION]) assert.ok((await read(path)).includes("Domains, Areas, Tasks, Meetings, Projects, Inbox"), `${path}: the template's Home holds both sets`);
+  for (const view of ["| 0 | Areas | Areas |", "| 5 | Projects | Active |"]) assert.ok(home.includes(view), view);
+  assert.doesNotMatch(home, /\| 0c \||\| 0d \||\*\(Domains off\)\*/);
+  assert.ok((await read(MIGRATION)).includes("Domains, Areas, Tasks, Meetings, Projects, Inbox"), "0031 keeps 0.18.0's Home");
+  for (const path of ["notion/TEMPLATE.md", "docs/notion-space-design.md"]) assert.match(await read(path), /one layout for Domains on and off/, `${path}: one Home`);
 });
 
 test("the Example Factory: one row in every list, and the count is the same everywhere", async () => {

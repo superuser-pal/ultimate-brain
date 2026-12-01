@@ -1,6 +1,6 @@
-# 0032 · 0.19.0: the Alert line, Archive asks first, Cancelled projects, People on Tasks, Countdown in time bands, Needs a place and the brief toggles
+# 0032 · 0.19.0: the Alert line, Archive asks first, Cancelled projects, People on Tasks, Countdown in time bands, Needs a place, the brief toggles and your views and layouts
 
-**Design change:** decision [0119](../../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §1 to §5, CC-430 (release 0.19.0; docs/notion-space-design.md §3.1 to §3.7, §3.11, §3.12, §3.14, §3.15, [../views-guide.md](../views-guide.md) §2, §4, §5, §8 and §9). Decision [0120](../../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2, §3 and §7, CC-436 (docs/notion-space-design.md §3 and §5 Home, views-guide §1 views 8a to 8f). Decision [0121](../../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §5 and §7, CC-439 (the toggles' names; docs/notion-space-design.md §2 and §4, spec/cli.md §5.14.4, [../brain-assistant.md](../brain-assistant.md)). Part A is CC-432's; Part B, the author's views and layouts (0119 §6, 0120 §5, [0122](../../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md)), is CC-433's. It is 0.19.0's one Notion migration. **Applies to:** every space built or migrated before 0.19.0, the template's copy included. Needs migration 0031. A step already done changes nothing, so running this again is safe.
+**Design change:** decision [0119](../../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §1 to §5, CC-430 (release 0.19.0; docs/notion-space-design.md §3.1 to §3.7, §3.11, §3.12, §3.14, §3.15, [../views-guide.md](../views-guide.md) §2, §4, §5, §8 and §9). Decision [0120](../../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2, §3 and §7, CC-436 (docs/notion-space-design.md §3 and §5 Home, views-guide §1 views 8a to 8f). Decision [0121](../../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §5 and §7, CC-439 (the toggles' names; docs/notion-space-design.md §2 and §4, spec/cli.md §5.14.4, [../brain-assistant.md](../brain-assistant.md)). Part A is CC-432's; Part B, the author's views and layouts (0119 §6, 0120 §5, 0121 §7, [0122](../../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md); docs/notion-space-design.md §3.14, §3.15, §4, §4.1, §5, views-guide §1, §5, §9, §9a), is CC-433's. It is 0.19.0's one Notion migration. **Applies to:** every space built or migrated before 0.19.0, the template's copy included. Needs migration 0031. A step already done changes nothing, so running this again is safe.
 
 **What changes:**
 - **An Alert line** (0119 §1, 0120 §3): a formula on Projects, Tasks, Documents, People, Meetings, Inbox and Goals that says in one line what a row still needs, `⚠️ Missing: Priority, Area`, and is empty once nothing is missing and on a closed row (a project Done or Cancelled, a task Done or Won't Do, a goal Achieved or Dropped, an archived document; the author's answer of 2026-11-30). It is first in each row's heading. It is yours and Notion's: the brain never reads or writes it.
@@ -9,21 +9,22 @@
 - **People on Tasks** (0119 §4): the default Tasks database gains **People**, a relation to People (People · Tasks on the other side): who you wait on. The brain sets it only on a Waiting On task it creates, from the one person it matched, and never changes it.
 - **Countdown in time bands** (0119 §5): Projects' Countdown and a new Countdown on Tasks show `🔴 Overdue`, `🟠 Due today`, `🟡 3 days left`, `🟢 6 days left`, then `12 days left`.
 - **Needs a place on Home** (0120 §2): a tabs block in Home's left column listing the open rows with no Area, one tab per database.
+- **Your views and layouts** (0119 §6, 0120 §5, 0122; CC-433): Home in one layout for Domains on and off, labelled in one or two words; the Domain home in the author's layout; the Areas and Projects page templates as one tabs block with the brain's toggles outside it; Documents gains **Favorite**, a checkbox that is yours.
 - **The brief toggles' names** (0121 §7, CC-439): on every Area page "Brief" becomes **Area brain brief**, on every Project page **Project brief**, their contents kept; the Areas and Projects page templates, the Projects template's gray line, and Notion Brain Assistant's texts that named "Brief" follow.
 
 | Part | For | Skip it when |
 |---|---|---|
 | A · The Notion changes of 0119 and 0120, and the brief toggles | every space | a step's database is not in your space: that step alone (each step says) |
-| B · Your views and layouts (CC-433) | every space | never; written before the release |
+| B · Your views and layouts (CC-433) | every space | a step's database or module is not in your space: that step alone (each step says); B7 is optional |
 | The last steps | every space with a Template version line | it has none |
 
-Run it after `brain upgrade` has put 0.19.0 in place, in an attended session (never from a schedule), in this order: A1 to A12, then Part B, then the last steps. **The template's copy** (no brain) does every step, and A13 for its Example rows. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md).
+Run it after `brain upgrade` has put 0.19.0 in place, in an attended session (never from a schedule), in this order: A1 to A12, then B1 to B8, then the last steps. **The template's copy** (no brain) does every step, and A13 for its Example rows. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md).
 
 Who does each step:
 - **agent:** the `brain-notion-change` skill, through your Notion connection, with your yes. Notion's API can answer 200 and still ignore a write, so the agent reads every write back.
 - **by hand:** you, in Notion. Notion's API documents no way to make a button or its actions, edit a page template, put a view in a tab, or change a view's filter or a page layout (API reference, version 2026-03-11, read on 2026-11-30; CC-430's checks).
 
-**Nothing is deleted.** No row, property, option, view, page or block of yours goes, and no value you set changes. A step that finds something it would have to delete or replace (a second "Brief" toggle on a page, a property of yours already named People, Alert or Archive with another type) stops, says which, and asks you. Formulas compute new values (Countdown, Alert): that is Notion deriving them, not a change to your rows.
+**Nothing is deleted** by Part A. No row, property, option, view, page or block of yours goes, and no value you set changes. Part B moves and renames your views by hand; the few views and empty headings it replaces, which each step names, you delete yourself, and never a row, property, page or text of yours. A step that finds something it would have to delete or replace (a second "Brief" toggle on a page, a property of yours already named People, Alert or Archive with another type) stops, says which, and asks you. Formulas compute new values (Countdown, Alert): that is Notion deriving them, not a change to your rows.
 
 ## Part A · The Notion changes of 0119 and 0120, and the brief toggles (CC-432)
 
@@ -127,7 +128,7 @@ The API can't change a view's filter. In each view below that your space has, th
 | Archive, tab Projects | What's finished? | Status is Done **or** Status is Cancelled **or** Archived is checked (one filter group joined with Or) |
 | Tasks Space, tab Waiting On *(Tasks)* | What am I waiting on? | unchanged; it **shows** People after Name (Name, People, Project, Due) |
 
-Views that list only Active or Planned projects (Home's "What's active?", "What's due soon?", the area home's "What's active here?") leave Cancelled out already. The Domain home's Archive tab, which lists Cancelled projects, is Part B's.
+Views that list only Active or Planned projects (Home's "What's active?", Active from Part B; "What's due soon?"; the area home's "What's active here?", the Projects tab from Part B) leave Cancelled out already. The Domain home's Archive tab, which lists Cancelled projects, is Part B's.
 
 1. **Already done?** Each filter above already reads as the table says. Then change nothing.
 2. **What you should see:** set a made-up project, `Cancel check: delete me`, to **Cancelled**: it leaves "What's active?", "What's in each area?" and "Which projects serve each goal?", shows in "What's finished?", and its Countdown is empty. Move it to the trash before any catch-up.
@@ -165,10 +166,10 @@ For each page of **Areas** and of **Projects** (archived ones too), the agent li
 ### A10 · The Areas and Projects page templates (by hand)
 
 The API can't edit a page template. Open each database → the arrow next to **New** → its default template → **Edit**:
-1. **Already done?** The Areas template's first toggle heading reads **Area brain brief**, and the Projects template's first reads **Project brief**, under the gray line below. Then change nothing.
-2. **Areas:** rename the toggle heading "Brief" to `Area brain brief`, and keep its one empty paragraph. A template with no such toggle gets one, first, as docs/notion-space-design.md §4 has it: a toggle heading 2 `Area brain brief` holding one empty paragraph.
-3. **Projects:** rename the toggle heading "Brief" to `Project brief`. "Decision log" keeps its name. Replace the gray line above them, "The brain writes only inside its toggles: Brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo. Add your own notes in My notes.", with `The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo.` (docs/notion-space-design.md §4). Nothing else in the template changes.
-4. **What you should see:** create a project `Template check: delete me` from the template: it shows the new gray line, then **Project brief** and **Decision log** as toggle headings. Move it to the trash before any catch-up. The brain creates a project's page from this template and waits for these two toggles (spec/cli.md §5.14.4), so the template stays the Projects default.
+1. **Already done?** The Areas template's first toggle heading reads **Area brain brief**, and the Projects template's first reads **Project brief**, and its gray line is the one below (above the toggles, or below them once B6 has moved it). Then change nothing.
+2. **Areas:** rename the toggle heading "Brief" to `Area brain brief`, and keep its one empty paragraph. A template with no such toggle gets one: a toggle heading 2 `Area brain brief` holding one empty paragraph (B6 puts it last, below the tabs, as docs/notion-space-design.md §4 has it).
+3. **Projects:** rename the toggle heading "Brief" to `Project brief`. "Decision log" keeps its name. Replace the gray line above them, "The brain writes only inside its toggles: Brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo. Add your own notes in My notes.", with `The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo.` (docs/notion-space-design.md §4; B6 moves it below the toggles). Nothing else in the template changes here.
+4. **What you should see:** create a project `Template check: delete me` from the template: it shows the new gray line and **Project brief** and **Decision log** as toggle headings. Move it to the trash before any catch-up. The brain creates a project's page from this template and waits for these two toggles (spec/cli.md §5.14.4), so the template stays the Projects default.
 
 ### A11 · Notion Brain Assistant's Instructions (by hand)
 
@@ -195,9 +196,97 @@ Only on the template's copy (no brain): [../template-examples.md](../template-ex
 
 ## Part B · Your views and layouts (CC-433)
 
-<!-- CC-433 writes this part from U-52 (decision 0119 §6): the author's views and page layouts, read back with the author's yes; the Domain home in the author's layout (0120 §5; docs/notion-space-design.md §4.1, views-guide §9a: the Domains page template, then each Domain page through the API's template apply, read back, then 0.18.0's sections deleted by hand); the Area page (0121 §7); Home's Documents views Recents and Favorites and the Documents Favorite checkbox (0122). Each step by API or by hand, with its "Already done?" and its read-back, as in Part A. -->
+The author's layout of 2026-11-30 (decision 0119 §6, U-52), recorded in docs/notion-space-design.md §3.14, §3.15, §4, §4.1 and §5 and [../views-guide.md](../views-guide.md) §1, §5, §9 and §9a (decisions 0120 §5, 0121 §7, [0122](../../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md)). Every heading, tab and view on Home, the Domain home and the Area and Project pages is one or two words, never a question; the Spaces keep their view names. Only B1 adds a property; the rest is views, layouts, labels and their order, so it is by hand, but for applying a template to a page you already have (B5, B7): Notion's API can't put a view in a tab, change a view's filter, edit a page template or a page layout. **Read back** on a by-hand step is a list you read to the agent, or tick yourself: the agent can't see it.
 
-Not written yet: CC-433 adds it before 0.19.0 is released, once the author's views are recorded (decision 0119 §6, 0122 §3). It changes views, layouts, labels and their order, and the Domain home (0120 §5). Until it is here, stop after Part A and leave the last steps for later.
+A by-hand step **moves and renames** your views where it can, so their filters stay. The few views it replaces (each step names them) you delete yourself, once the new one shows the same rows; no row, property, page or text of yours goes.
+
+### B1 · Documents · Favorite (agent; Documents module)
+
+A checkbox you tick on a Document you want at hand; Home's Documents tab lists them (B3). It is yours and Notion-only: the brain never reads or writes it (docs/notion-space-design.md §3.14, decision 0122).
+
+Read the Documents data source first.
+1. **Already done?** Documents has **Favorite**, a checkbox, described `Owner: you.` Then change nothing.
+2. **Missing:** add it with a data source update: `{ "Favorite": { "checkbox": {}, "description": "Owner: you." } }`.
+3. **A property of yours already named Favorite, of another kind:** change nothing, report it and ask. Never rename or replace a property of yours.
+
+**Read back** the data source: Favorite is a `checkbox` with its description, and no Document has it ticked (a query on Documents filtered on Favorite is checked returns no row). The brain's snapshot never maps it (spec/cli.md §5.14.2, "Not read").
+
+### B2 · "Which areas have no domain?" in Plan (by hand; Domains and Planning)
+
+Before 0.19.0 this list sat under Home's Domains tab. From 0.19.0 it is in the Plan Space's Areas tab ([../views-guide.md](../views-guide.md) §5, view 3b); with Planning off, every Area is in Home's Areas tab, and an Area's Domain is on its page.
+1. **Already done?** Plan's Areas tab holds "Which areas have no domain?" below the gallery. Then change nothing.
+2. **Otherwise,** drag the view from Home's Domains tab into Plan's Areas tab, below "Which areas do I own?", before B3 deletes that tab; or make it there as view 3b says.
+
+**Read back** (you): Plan's Areas tab shows the gallery, then "Which areas have no domain?" with the Areas that have none, or nothing.
+
+### B3 · Home (by hand)
+
+[../views-guide.md](../views-guide.md) §1 holds every view; docs/notion-space-design.md §5 the layout. One layout, with the Domains module on or off.
+1. **Already done?** Home has no heading "What's on today?", the buttons sit in a callout that also holds the view **Inbox**, and below the two columns a tabs block reads **Areas, Projects, Tasks, Documents, Calendar**. Then go to the read-back.
+2. **Left column,** top to bottom:
+   - *(Domains)* a callout **Domains** above the navigation, holding a link to each Domain's page (type `@` and pick it). A Domain you make later gets its link by hand: the brain never writes Home.
+   - the navigation, as it is;
+   - under **Needs you**, rename the view "Which minutes need review?" to `To review`; its filter stays;
+   - **Needs a place** (A7), as it is.
+3. **Right column:** put the buttons in a callout (`/callout`, then drag them in). Drag the Inbox tab's view, "What's in my inbox?", into the callout below the buttons and rename it `Inbox`; its filter stays.
+4. **Below the two columns, one tabs block** (the old "What's on today?" block, moved there), its tabs in this order:
+   - **Areas:** "How are my areas?" renamed `Areas`, with Domains on too; below it, *(Tasks)* "What's due across areas?" renamed `Due`. With Domains on and no Areas tab, make them as views 0 and 0b say.
+   - **Projects:** "What's active?" renamed `Active`; with Domains on and no Projects tab, make it as view 5 says.
+   - *(Tasks)* **Tasks:** "What's due today?" renamed `Due today`.
+   - *(Documents)* **Documents,** new: one linked view of Documents, List, with the views `Recents` (view 5c) and `Favorites` (view 5d).
+   - **Calendar,** new: a linked view of Meetings, Calendar by Date, named `Calendar` (view 5e).
+   - Then delete the heading "What's on today?", and the views this layout replaces: the Domains tab's gallery "Which domain?" (the Domains callout replaces it), and the Meetings tab's "Which meetings are today?" (the Calendar shows today). "Which areas have no domain?" is in Plan already (B2).
+5. **Taken in:** turn the heading 3 "What did the brain take in?" into a toggle heading 3 (`⋮⋮` → **Turn into** → **Toggle heading 3**), rename it `Taken in`, and drag its tabs block inside it; rename the views "What came in lately?" to `Came in` and "Which meetings did it take in?" to `Meetings`. Close the toggle.
+6. **Your own tasks database** (0018): the Due and Due today views filter on your Status, Done and Won't Do names, as before.
+
+**Read back** (you; the template's copy: every module): the Domains callout (Domains on), the navigation, Needs you with To review, Needs a place; the buttons' callout with Quick capture, Ask the brain, New meeting, New project, New task and the view Inbox; the tabs Areas (Areas, Due), Projects (Active), Tasks (Due today), Documents (Recents, Favorites), Calendar; the collapsed toggle heading Taken in with Came in and Meetings. No heading, tab or view on Home is a question, and none of "What's on today?", "Which domain?" and "Which meetings are today?" is left. Tick a Document's Favorite: it shows in Favorites; untick it.
+
+### B4 · The Domains page template (by hand; Domains module)
+
+[../views-guide.md](../views-guide.md) §9a holds the views, in order (decision 0120 §5, §7). Its labels are already one or two words. Open **Domains** → the **New** arrow (▾) → the default template → **Edit**.
+1. **Already done?** Under the page's properties the template holds the **Areas** gallery, then one tabs block whose tabs read Projects, Goals, Tasks, Meetings, Factories, Documents, Archive. Then change nothing.
+2. **Otherwise,** build §9a's gallery and tabs there, each view filtered by **Domain** contains **This page** (*This page* is offered only while you edit the template). Then delete 0.18.0's stacked sections in the template (What needs me here?, How are my areas?, What's on my plate here?, What's active here?, What am I working toward here?, Where is work being built?, Which meetings?, What do we know?). A tab of a module you left off is left out.
+3. **What you should see:** create a Domain named `Home check: delete me` from the template: it shows the gallery and the seven tabs (those of your modules), each empty and without a warning. Move it to the trash before any catch-up: B5 shows them with your own rows.
+
+**Read back** (you): the gallery Areas; the tabs in order; each tab's view name as §9a, Archive with its three views Closed projects, Closed goals, Archived factories, each with its database title shown; each filter holds *Domain contains This page*.
+
+### B5 · Domain pages you already have (agent, with your yes for each page; or by hand; Domains module)
+
+A Domain page made before B4 keeps its 0.18.0 sections (docs/notion-space-design.md §4.1). For each Domain:
+1. **Already done?** Its page holds the Areas gallery and the tabs block, once. Then change nothing.
+2. **Otherwise,** the agent shows what it will do, and on your yes applies the default template to the page (a page update with `template` of type `default` and nothing else: never the API's option that erases the page's content, which would delete your notes for good). Notion adds the template's blocks below what the page holds; your text stays.
+3. **Read back, before anything is removed:** the page holds the gallery and the tabs block once, and each new view's filter names **this Domain's page** (the agent reads each view). If one names another page, has no filter, or the read fails, the agent says which and stops: set that view's filter to this Domain by hand.
+4. **By hand, after the read back:** delete 0.18.0's sections above (the ones B4 names) and, if the page has two, the empty **My notes** toggle. Move your own text where you want it.
+5. **Without the API call,** by hand on the page: copy the gallery and the tabs block from a Domain made from the template, and set each filter to **Domain contains** this Domain.
+
+**Read back** (you): the page opens with its properties, the Areas gallery and the tabs, shows only this Domain's rows, and your own text is still there.
+
+### B6 · The Areas and Projects page templates (by hand)
+
+[../views-guide.md](../views-guide.md) §9, "The Areas page template" and "The Projects page template", hold the tabs and views; docs/notion-space-design.md §4 the layout. Open each database → the arrow next to **New** → its default template → **Edit**. A template change reaches **new pages only**: no existing page changes here (B7).
+1. **Already done?** The Areas template starts with a tabs block whose tabs read Projects, Goals, Tasks, Meetings, Documents, Factories and ends with the toggle heading **Area brain brief**; the Projects template starts with a tabs block whose tabs read Inbox, Tasks, Meetings, People, Documents, then **Project brief**, **Decision log** and the gray line. Then change nothing.
+2. **Areas:** add a tabs block at the top and move each stacked section's view into its tab, keeping its filter and its views: "What's active here?" → **Projects**, "What am I working toward here?" → **Goals**, "What's on my plate here?" → **Tasks**, "Which meetings?" → **Meetings**, "What do we know?" → **Documents**; add **Factories** (Factories where Area contains This page, Archived is unchecked). Drag the **Area brain brief** toggle heading below the tabs block, outside it, last. Then delete the template's empty headings, "What needs me here?" with its three tabs, "What came in?", "Reports" and "My notes": this is the template, so no page of yours loses anything.
+3. **Projects:** add a tabs block at the top and move each section's view into its tab: "What came in?" → **Inbox**, "What's on my plate here?" → **Tasks**, "Which meetings?" → **Meetings**, "Who's involved?" → **People**, "What do we know?" → **Documents**. Below the tabs block, outside it, the toggle headings **Project brief** and **Decision log** (A10's names), then the gray line A10 wrote, moved below them. Then delete the template's empty headings, "Reports" and "My notes".
+4. **The labels:** each tab is named as above, and each view keeps the name of its views (Active, Planned, Done; Open, Waiting On, Done; Upcoming, Past) or takes its tab's name: no question.
+5. **What you should see:** create an area `Template check: delete me` and a project `Template check: delete me` from the templates: each shows its tabs, empty and without a warning, and its brain toggles outside them (the project's then the gray line). Move both to the trash before any catch-up. The brain creates a project's page from this template and waits for its two toggles (spec/cli.md §5.14.4), so it stays the Projects default.
+
+**Read back** (you): the Areas template's tabs and their views, then Area brain brief, last; the Projects template's tabs and their views, then Project brief, Decision log and the gray line; no Reports, no My notes, and no heading, tab or view that is a question, in either.
+
+### B7 · Area and Project pages you already have (optional: by hand, or the agent with your yes)
+
+**Nothing changes on your pages here,** and nothing deletes your My notes or any text you wrote: B6 changed the templates, which shape new pages only. You may give an existing page the new layout (docs/notion-space-design.md §4.1):
+1. **By hand:** on the page, build the tabs block as B6 did in the template, each filter set to **Area** (or **Project**) is this page, and move the brain's toggles below it. Delete the old sections when you like.
+2. **The agent, with your yes for each page:** it applies the default template to the page as B5 does, never erasing its content, and reads each new view's filter back, as B5 does. The template adds its own empty brain toggles below the page's own, so the page holds each twice: **the agent stops** and names them, and you delete the new, empty **Area brain brief** (or **Project brief** and **Decision log**) by hand, keeping the ones with the brain's text, before any publish. Then the agent counts again: one of each. Then the old sections, and My notes, are yours to keep or delete.
+
+**Read back** (agent): on each page it changed, one toggle heading of each brain name, with the same block id and the same number of children as before; each new view's filter names this page.
+
+### B8 · The Areas page layout (by hand)
+
+Open any Area → **Customize layout** ([../views-guide.md](../views-guide.md) §9; docs/notion-space-design.md §3.15).
+1. **Already done?** The heading shows At a glance, *(Domains)* Domain, then Archive this, and every other property sits in a collapsed property group. Then change nothing.
+2. **Otherwise,** pin **Domain** after At a glance (with Domains on), keep **Archive this** after them (A8), and put the other properties in property groups, collapsed.
+
+**Read back** (you): the heading's order, and the groups closed when an Area opens.
 
 ## The last steps
 
@@ -207,10 +296,10 @@ Not written yet: CC-433 adds it before 0.19.0 is released, once the author's vie
 
 ## What this migration doesn't do
 
-- **It deletes nothing**: no row, property, option, view, page or block. A toggle is renamed in place, with its contents. Anything that would need a delete stops the step and is asked.
+- **It deletes nothing of yours**: no row, property, option, page or text. A toggle is renamed in place, with its contents. Anything that would need a delete stops the step and is asked. Part B's by-hand steps name the views and empty headings they replace, and you delete those yourself; on an existing Area or Project page, nothing (B7).
 - **It changes no value you set,** but on the template copy's Example rows: People on two Example tasks and the Example Inbox row's Area (A13). Alert and Countdown are formulas: Notion computes them.
 - **The brain never writes** Alert, Countdown, Archived or Cancelled, and never changes People on a task after creating it (0119 §4). It never reads Alert or Countdown.
-- **It adds no database, automation or paid-plan feature** (0119 §7, 0120 §6, 0121 §6), and no relation to Domains.
+- **It adds no database, automation or paid-plan feature** (0119 §7, 0120 §6, 0121 §6), and no relation to Domains. Its one new property is Favorite on Documents (B1), which the brain never reads or writes.
 - **It fills in no Area.** A row with no Area shows in Needs a place and its Alert asks for one; the review proposes one and asks (spec/assistant.md §3.3), and a catch-up fills a task's only when it is certain (spec/capture-and-review.md §6.5).
 - **It changes no mapped tasks database without asking** (0018): People, Countdown and Alert are offered, once each.
 - **It doesn't write the area's read.** The weekly review run writes it into the Area brain brief (spec/schema.md §16.3.1); this migration only renames the toggle.
@@ -229,12 +318,20 @@ Part A:
 - [ ] *(you)* Home's left column shows **Needs a place** with the tabs Tasks, Meetings, Inbox, Documents, Projects, Goals (those of your modules), in both Home variants.
 - [ ] *(you)* Alert is first in the heading of Projects, Tasks, Documents, People, Meetings, Inbox and Goals; Archive this shows as A8 says.
 - [ ] *(API)* No Area or Project page holds a toggle heading named "Brief"; each renamed toggle kept its id and its children.
-- [ ] *(you)* A new project from the template shows the new gray line, then **Project brief** and **Decision log**; a new area shows **Area brain brief** first.
+- [ ] *(you)* A new project from the template shows **Project brief** and **Decision log** and the new gray line (below its tabs once B6 is done); a new area shows **Area brain brief** (last, once B6 is done).
 - [ ] *(API)* Where Skills is shared with the integration, Prep's, Write up's and Refresh report's Description and body, read together, hold `"Project brief"`, and none holds `"Brief" and "Decision log" toggles`.
 - [ ] *(you)* In the agent's chat, ask "change the Project brief of a project": it refuses in one line and says to tell Claude Code or Codex.
 - [ ] *(with a brain)* `brain config get notion.tasks` shows `owner` People and `owner_type` relation (default database); `brain sync render --changed` then writes an area's brief into its **Area brain brief** toggle and a project's into **Project brief**, and adds no second toggle.
 
-Part B: CC-433's list.
+Part B:
+- [ ] *(API)* (Documents) Documents · Favorite is a checkbox described `Owner: you.`, and no Document has it ticked.
+- [ ] *(you)* (Domains) (Planning) Plan's Areas tab holds "Which areas have no domain?" below the gallery.
+- [ ] *(you)* Home: (Domains) the Domains callout links each Domain; Needs you holds To review; the buttons' callout holds the view Inbox; below the columns the tabs read Areas, Projects, Tasks, Documents, Calendar, with Domains on or off; Taken in is a collapsed toggle heading with Came in and Meetings; no heading, tab or view on Home is a question.
+- [ ] *(you)* (Documents) A Document you tick Favorite shows in Home's Favorites.
+- [ ] *(you)* (Domains) A Domain made from the template, and each Domain page you had, shows the Areas gallery and the tabs Projects, Goals, Tasks, Meetings, Factories, Documents, Archive, with only its own rows.
+- [ ] *(you)* A new area shows the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, then Area brain brief; a new project the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line; neither has Reports or My notes.
+- [ ] *(API)* Every Area and Project page holds one toggle heading of each brain name, never two (after B7, on a page the agent changed too).
+- [ ] *(you)* An Area's heading shows At a glance, (Domains) Domain and Archive this; its other properties sit in collapsed groups.
 
 The last steps:
 - [ ] *(API)* The System callout reads `Template version: 0032`.

@@ -19,7 +19,7 @@ On the page "Brain Data", create these full-page databases with exactly these pr
 [Documents] Also in "Inbox": Document asked (checkbox), Only keep (text).
 [Tasks] 9. "Tasks": Name (title), Status (status: To Do, Doing, Waiting On, Someday, Done; put Waiting On and Someday in any group except Complete), Due (date), Kind (select: Task, Question, Risk), Document asked (checkbox), Brain ID (text), Last edited time (last edited time).
 [Documents] 10. "Documents": Name (title), Summary (text), Lifecycle (select: Draft, Reviewed, Disputed, Archived), Origin (select: Kept, Learned, Report, Promoted, Workflow), Brain ID (text), Last Synced (date), Created time (created time), Last edited time (last edited time).
-[Documents] Also in "Documents": Accepted (checkbox), Accepted at (date, with time).
+[Documents] Also in "Documents": Accepted (checkbox), Accepted at (date, with time), Favorite (checkbox).
 [Reports] Also in "Documents": Refresh asked (checkbox), What to fix (text).
 11. "Domains": Name (title), Summary (text), Archived (checkbox), Brain ID (text), Last Synced (date).
 [Factories] 12. "Factories": Name (title), Workflow (select: Standard, Connected), Overview as of (date), Archived (checkbox), Brain ID (text), Last Synced (date).
