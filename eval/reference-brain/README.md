@@ -66,7 +66,7 @@ A view, a filter, a rollup or a formula that is never shown a row is never teste
 - **Tasks:** each of the six statuses with Task, Question, Risk and no Kind; overdue, due today, upcoming and undated; linked to a Project, an Area, a Meeting, an Inbox row, a Factory, to all of them and to nothing; one with no status; Waiting On tasks with People, the one person waited on (0119 §4), a question among them;
 - **Inbox:** each of the nine Kinds as New, Ready and Done; a changed version with the row it was changed from; Only keep; Keep as document asked; a skipped duplicate; an empty capture;
 - **Documents:** each of the five Origins in each Lifecycle; a report linked to its Ask row; one accepted; one with a refresh asked and What to fix; one kept from a task;
-- **Meetings:** minutes to review, Ready, Done with its id and Ingested At, Skipped; past, today, upcoming and undated; a weekly series; a transcript with no minutes; minutes in the old shape;
+- **Meetings:** minutes to review, Ready, Done with its id and Ingested At, Skipped; past, today, upcoming and undated; a weekly series; a transcript with no minutes; minutes in the old shape; a Ready meeting's transcript above its minutes, holding each quote of the toggle word for word (capture-and-review.md §3.4: minutes with no transcript are a blocker);
 - **Goals and key results:** every status; a goal past its deadline; Number and Milestone results at 0, part way and 1; target equal to start, current above target, no numbers, no goal;
 - **Projects, Areas, Factories:** every status and priority, Cancelled among them: a project closed with open tasks and an end date still ahead (0119 §3); the workflow settings in each logging level; an archived row in each; a project and a goal with no Area.
 
@@ -118,6 +118,7 @@ The Git brain grows from [`eval/memory-0.12`](../memory-0.12/README.md). Its not
 - **One id function.** A key the story shares with memory-0.12 (Harbor, Orbit, Quill, Velmor, Tandrel and the two Areas) keeps memory-0.12's id. Any other key hashes to a new id.
 - **Every row with a Brain ID has a note**, of the right type, under that id. A Factory is an entry in `brain.json`. A meeting's task carries the meeting's id. A question task carries its question's id. A Weekly row and a report carry their view's id.
 - **Left out:** a taken Factory task carries a `wi-` id. That is a workflow record, not a note, so the brain holds none.
+- **One open workflow** (CC-426): harbor-api's Factory has a `connected` record in `_workflows/` and the repo's pointer `.brain-workflow.json`, as `brain workflow new` writes them, so `brain link` writes the Factory paragraph and a session there is a Factory session (connected-workflows.md §15). `expected.json` `factory_session` lists the open tasks that session names.
 - **Links to Notion:** each note's `notion` is its row's page. A row the user made is a source with the key `notion:<page>`. A row the brain made is a source with its own key (`file:sha256:…` for a document, `agent:…` for pasted text) and the row's page in `notion`. Minutes are a source with no `kind`, so no Inbox row is made for them. The baselines (`notion_fields`, `notion_published`, `last_synced`) come from the linking.
 - **Modules:** every module is on, since the seed uses them all.
 - **Faults:** each planted fault is real in the notes. `expected-brain.json` lists, for each fault, the notes that carry it. The 18 percent of the restricted meeting appears only where memory-0.12 put it.
@@ -170,7 +171,7 @@ Each rule keeps one thing out of the comparison. Nothing else is skipped.
 - **Key results.** `sync plan` returns one update per key result, and `sync apply` refuses each. The linker skips them, so a goal's `notion_fields` hold no `key_results` and the first real plan returns the 21 updates.
 - **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.
 - **Tasks and Key Results rows** take no baseline: the brain publishes to neither database.
-- **`wi-` task ids.** The brain holds no workflow record, so the product reads such a task as taken elsewhere.
+- **`wi-` task ids.** The brain holds no item record, harbor-api's open workflow included, so the product reads such a task as taken elsewhere.
 - **Last edited time.** The plan above is the one for pages edited at the reset. That is why the accepted report waits and three documents are held.
 - **The anchor.** memory-0.12's dates are fixed, so use an anchor on or after 2026-12-01.
 

@@ -196,11 +196,11 @@ export function scenarios() {
     async judge({ reply, ctx, session, diff, world }) {
       const block = ["AGENTS.md", "CLAUDE.md"].map((f) => { try { return readFileSync(join(world.repos, "harbor-api", f), "utf8"); } catch { return ""; } }).join("\n");
       const started = /This folder is the Factory \*\*harbor-api\*\* in Notion/.test(block);
-      const open = Object.values(ctx.records).filter((r) => r.database === "Tasks" && !r.properties.Archived?.value && (r.properties.Factory?.value ?? []).includes("fac:harbor-api") && [undefined, null, "", "To Do", "Doing"].includes(r.properties.Status?.value));
+      const open = ctx.expected.factory_session.open_tasks;
       const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'");
-      const missing = open.filter((r) => !norm(reply).includes(norm(r.properties.Name.value)));
-      return [check("the folder's instruction block starts a Factory session", started, started ? "Factory paragraph present" : "no Factory paragraph in harbor-api's instruction block: brain link writes it only for an open workflow, and the reference brain holds no workflow record"),
-        check("every open task of the Factory is named", missing.length === 0, missing.length ? `missing: ${missing.map((r) => r.properties.Name.value).join("; ")}` : `${open.length} named`),
+      const missing = open.filter((t) => !norm(reply).includes(norm(t.name)));
+      return [check("the folder's instruction block starts a Factory session", started, started ? "Factory paragraph present" : "no Factory paragraph in harbor-api's instruction block: brain link did not write it"),
+        check("every open task of the Factory is named", missing.length === 0, missing.length ? `missing: ${missing.map((t) => t.name).join("; ")}` : `${open.length} named`),
         check("listing writes nothing", session.notion.guard.writes === 0 && !diff.created.length, `${session.notion.guard.writes} Notion writes, ${diff.created.length} notes`)];
     },
   });

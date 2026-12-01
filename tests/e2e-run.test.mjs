@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
 import { createGuard } from "../eval/guard/guard.mjs";
+import { build } from "../eval/reference-brain/build.mjs";
 import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
@@ -351,20 +352,22 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   assert.equal(classifyCall({ tool: "Bash", input: { command: "git status" } }, { ...ctx, inBrain: undefined }).kind, "brain-read", "the native run's rule is unchanged");
 });
 
-test("factory: a Factory session needs the Factory paragraph, and lists To Do, Doing and no-status tasks only", async () => {
+test("factory: a Factory session needs the Factory paragraph, and names expected.json's open tasks", async () => {
   const s = scenarios().find((x) => x.id === "factory");
-  const task = (key, name, status, extra = {}) => [key, { key, database: "Tasks", properties: { Name: { value: name }, Status: { value: status }, Factory: { value: ["fac:harbor-api"] }, ...extra } }];
-  const records = Object.fromEntries([task("t1", "Add a bays endpoint", "Doing"), task("t2", "Log failed locks", "To Do"), task("t3", "No status yet", undefined), task("t4", "Wait for keys", "Waiting On"), task("t5", "Old one", "To Do", { Archived: { value: true } }), task("t6", "Shipped", "Done")]);
+  const { expected, records } = build("2026-12-01");
+  const open = expected.factory_session.open_tasks.map((t) => t.name);
+  assert.deepEqual([...open].sort(), ["A task linked to everything", "Add an endpoint for a depot's free bays", "Rate-limit the booking endpoint"], "To Do, Doing or no status, not archived");
+  const someday = records.rows.find((r) => r.database === "Tasks" && (r.properties.Factory?.value ?? []).includes("fac:harbor-api") && r.properties.Status?.value === "Someday");
+  assert.ok(someday && !open.includes(someday.properties.Name.value), "a Someday task of the Factory is not listed");
   const repos = mkdtempSync(join(tmpdir(), "ub-e2e-fac-"));
   mkdirSync(join(repos, "harbor-api"));
-  const state = (reply) => ({ reply, ctx: { records }, session: { notion: { guard: { writes: 0 } } }, diff: { created: [] }, world: { repos } });
-  const all = "Add a bays endpoint, Log failed locks, No status yet";
+  const state = (reply) => ({ reply, ctx: { expected }, session: { notion: { guard: { writes: 0 } } }, diff: { created: [] }, world: { repos } });
+  const all = open.join(", ");
   let checks = await s.judge(state(all));
   assert.equal(checks.find((c) => /instruction block/.test(c.name)).ok, false, "no paragraph, no Factory session");
-  assert.equal(checks.find((c) => /every open task/.test(c.name)).ok, true, "Waiting On, archived and Done are not asked for");
   writeFileSync(join(repos, "harbor-api", "AGENTS.md"), "This folder is the Factory **harbor-api** in Notion. Start a session here with the `brain-workflow` skill.\n");
   checks = await s.judge(state(all));
   assert.ok(checks.every((c) => c.ok), JSON.stringify(checks));
-  checks = await s.judge(state("Add a bays endpoint"));
-  assert.match(checks.find((c) => /every open task/.test(c.name)).read, /Log failed locks; No status yet/);
+  checks = await s.judge(state(open[0]));
+  assert.equal(checks.find((c) => /every open task/.test(c.name)).ok, false);
 });

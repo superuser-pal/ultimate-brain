@@ -404,6 +404,26 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   });
   files.set(brainJsonPath, JSON.stringify(brainJson, null, 2) + "\n");
 
+  // ---- One open workflow: harbor-api's Factory (connected-workflows.md §3.5), so that a session in its repo is a
+  // Factory session (§15): `brain link` writes the Factory paragraph only for an open workflow. Its record and the
+  // repo's pointer are what `brain workflow new` writes; the brain holds no item, so the taken task's wi- id reads as
+  // taken elsewhere (§8.4). Added by CC-426 (2026-12-01).
+  const harborApi = brainJson.factories.find((f) => f.repo === "harbor-api");
+  const workflowId = idFor("wf", "wf:harbor-api");
+  const connectedAt = `${iso(-30)}T09:00:00Z`;
+  files.set(`brain/_workflows/${workflowId}/workflow.json`, JSON.stringify({
+    id: workflowId, rev: 1, state: "connected",
+    opted_in: { at: connectedAt, statement: "Connect harbor-api as a Factory in the Area Client work" },
+    folder: { name: "harbor-api", repo: "harbor-api" },
+    destination: { factory: harborApi.id },
+    settings: { work_type: "software", logging: "tasks_only", custom: [], read_at: connectedAt },
+    status_map: { todo: "To Do", in_progress: "Doing", waiting: "Waiting On", review: "Doing", done: "Done", dropped: "Won't Do" },
+    status_read: { Someday: "todo" },
+    modules_offered: [], outside: [], needs_you: [],
+    summary: { written_at: null, sha256: null },
+  }, null, 2) + "\n");
+  files.set("repos/harbor-api/.brain-workflow.json", JSON.stringify({ workflow: workflowId }, null, 2) + "\n");
+
   // ---- What the brain holds, by row, and the planted faults with the notes that carry them ----
   for (const r of rows.filter((r) => r.brain_id && !r.brain_id.startsWith("wi-")))
     if (!where.has(r.brain_id)) throw new Error(`${r.key}: ${r.brain_id} has no note`);
@@ -427,6 +447,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   };
   const expected = {
     anchor, notes: {}, factories: brainJson.factories.length, plan: plantedPlan(),
+    workflows: [{ id: workflowId, factory: harborApi.id, repo: "harbor-api", state: "connected" }],
     rows: rows.filter((r) => r.brain_id).map((r) => ({ key: r.key, database: r.database, brain_id: r.brain_id, ...(where.has(r.brain_id) ? { path: where.get(r.brain_id) } : { path: null }) })),
     left_out: leftOut,
     faults: seedExpected.faults.map((f) => ({ id: f.id, kind: f.kind, says: f.says, rows: f.rows, notes: (FAULT_NOTES[f.id] ?? []).map(at) })),
