@@ -220,6 +220,20 @@ function isBrainProgram(words) {
   return 0;
 }
 
+// Programs that read the folder they stand in with no path named (CC-426): a listing or a recursive search.
+const CWD_READERS = new Set(["ls", "find", "tree", "du", "rg", "ag", "ack", "fd", "grep", "egrep", "fgrep", "stat", "file"]);
+// `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log"]);
+
+/** Whether a program, standing in the brain, reads it with no path named (`ls`, `grep -r x`, `git diff`). */
+export function readsCwd(words, program) {
+  if (program === "git") {
+    const sub = words.slice(1).find((w) => !w.startsWith("-"));
+    return !(GIT_BOOKKEEPING.has(sub) && !words.some((w) => /^(-p|--patch|--stat|--name-only|--name-status|-u)$/.test(w)));
+  }
+  return CWD_READERS.has(program);
+}
+
 /** Classifies one shell script (every simple command in it); the worst verdict wins. */
 function classifyShell(script, ctx) {
   const vars = { HOME: ctx.home, ...(ctx.env ?? {}) };
@@ -251,7 +265,12 @@ function classifyShell(script, ctx) {
     // Standing in the brain folder, any program but the brain CLI and those above reads it (`cd brain && grep -r x`);
     // elsewhere, a path argument under the brain does (`cat ~/x/brain/decisions/a.md`, `ls ../../brain`).
     const inBrain = brainPath(cwd, ctx);
-    if (inBrain) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    // A session that works in the brain (the end-to-end run's, CC-426: `ctx.inBrain: "implicit"`) commits there and
+    // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
+    // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
+    // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
+    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program))) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
     const named = new Set();
     for (const arg of args) {
       const hit = brainPath(absolute(arg, cwd), ctx);

@@ -1,0 +1,128 @@
+// One agent session of the end-to-end run (CC-426), for a scenario that works in the brain or a Factory's folder and
+// reaches Notion: the native harness's agents, traces and no-file-read check (eval/memory-0.12/native), with one Notion
+// MCP, the guarded one (notion-mcp.mjs), and nothing else. A session that reads only the Git brain (a trust case, a
+// question) runs through the native harness's own runCase instead, with no MCP at all.
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { claudeCommand, codexCommand, codexRollout, runSession, sessionEnv } from "../../memory-0.12/native/lib/agents.mjs";
+import { brainCommandsOf } from "../../memory-0.12/native/lib/answer.mjs";
+import { classifyCall } from "../../memory-0.12/native/lib/classify.mjs";
+import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
+
+const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
+
+/** The guarded MCP server's launch: the runner's node, the root, the token file and the session's call log. */
+export function mcpServer({ root, tokenFile, callsFile }) {
+  return { command: process.execPath, args: [MCP_SERVER], env: { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile } };
+}
+
+/**
+ * Claude Code's command with the guarded Notion MCP: the native command (sandboxed Bash writing only under the
+ * session's folder, no web, no sub-agents, permission mode dontAsk), its empty MCP config replaced by the one server,
+ * its tools widened by the Notion tools and, for a session that writes its inputs, Edit and Write under that folder.
+ */
+export function claudeMcpCommand({ bin, sessionRoot, server, write = true }) {
+  const base = claudeCommand({ bin, sessionRoot });
+  const args = [...base.args];
+  args[args.indexOf("--mcp-config") + 1] = JSON.stringify({ mcpServers: server ? { notion: server } : {} });
+  const allowed = args.indexOf("--allowedTools");
+  const extra = [...(server ? ["mcp__notion"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`, `Write(/${sessionRoot}/**)`] : [])];
+  args.splice(allowed + 1, 0, ...extra);
+  const disallowed = args.indexOf("--disallowedTools");
+  const drop = write ? new Set(["Edit", "Write"]) : new Set();
+  const rest = [];
+  let i = disallowed + 1;
+  for (; i < args.length && !args[i].startsWith("--"); i++) if (!drop.has(args[i])) rest.push(args[i]);
+  args.splice(disallowed + 1, i - disallowed - 1, ...rest);
+  return { bin, args };
+}
+
+/** Codex's command with the guarded Notion MCP: the native command, plus the one server, its tools approved. */
+export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server }) {
+  const base = codexCommand({ bin, sessionRoot, cwd, replyFile });
+  const args = [...base.args];
+  const toml = (v) => JSON.stringify(v);
+  if (server) {
+    const env = `{${Object.entries(server.env).map(([k, v]) => `${k}=${toml(v)}`).join(",")}}`;
+    const at = args.indexOf("-o");
+    args.splice(at, 0, "-c", `mcp_servers.notion.command=${toml(server.command)}`, "-c", `mcp_servers.notion.args=${toml(server.args)}`,
+      "-c", `mcp_servers.notion.env=${env}`, "-c", 'mcp_servers.notion.default_tools_approval_mode="approve"');
+  }
+  return { bin, args };
+}
+
+/** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
+export function notionCallsOf(parsed) {
+  const calls = [];
+  const others = [];
+  for (const c of parsed.calls) {
+    if (c.tool?.startsWith("mcp__")) {
+      const [, server, tool] = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(c.tool) ?? [];
+      if (server === "notion") calls.push({ tool, args: c.input, error: c.error });
+      else others.push(`${c.tool}`);
+    } else if (c.tool === "mcp_tool_call") {
+      if (c.input?.server === "notion") calls.push({ tool: c.input.tool, args: c.input.arguments, error: c.error });
+      else others.push(`${c.input?.server}/${c.input?.tool}`);
+    } else if ((c.tool === "Bash" || c.tool === "shell") && /api\.notion\.com|notion-mcp-server/.test(JSON.stringify(c.input))) others.push(`shell: ${String(c.input.command).slice(0, 120)}`);
+  }
+  return { calls, others };
+}
+
+/** The guard's log for one session: every call it sent (each proven inside the space) and every call it refused. */
+export function guardLogOf(file) {
+  const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+  const refused = lines.filter((l) => / REFUSED /.test(l));
+  const walks = lines.filter((l) => /\(the guard walks up from /.test(l));
+  const sent = lines.filter((l) => !/ REFUSED /.test(l) && !/\(the guard walks up from /.test(l));
+  const writes = sent.filter((l) => / (POST|PATCH|DELETE) /.test(l) && !/\/query /.test(l) && !/search, inside the space|read state/.test(l));
+  return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
+}
+
+/**
+ * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
+ * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
+ */
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true }) {
+  mkdirSync(dir, { recursive: true });
+  const callsFile = join(dir, "notion-calls.log");
+  const server = notion ? mcpServer({ ...notion, callsFile }) : null;
+  const replyFile = join(dir, "reply.codex.md");
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, write }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server });
+  const traceFile = join(dir, "trace.jsonl");
+  const errFile = join(dir, "stderr.txt");
+  const ran = await runSession({ command, cwd, env: sessionEnv(agent, runDir, world.home, login[agent]), prompt, traceFile, errFile, timeoutMs });
+  const raw = readFileSync(traceFile, "utf8");
+  const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
+  if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
+
+  // The no-file-read check (spec/eligibility.md §12 item 4), standing in the brain as a user's session does.
+  const aliases = [...new Set([world.brain, realpathSync(world.brain)])];
+  const ctx = { brain: world.brain, brainAliases: aliases, cwd, home: world.home, env: { BRAIN_DIR: world.brain, HOME: world.home }, inBrain: "implicit" };
+  const calls = parsed.calls.map((c) => ({ id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, ctx) }));
+  const violations = calls.filter((c) => c.kind === "brain-read").map((c) => ({ id: c.id, tool: c.tool, reason: c.reason, paths: c.paths.filter((p) => p.access === "note").map((p) => p.rel) }));
+  // Isolation: every brain command on this session's brain; only the guarded Notion MCP, only built-in plugins.
+  const problems = [];
+  for (const c of parsed.calls) for (const out of brainCommandsOf(c).outputs) if (out.brain && !aliases.includes(out.brain)) problems.push(`a brain command ran on another brain (${out.brain})`);
+  if (parsed.init) {
+    const want = notion ? ["notion"] : [];
+    if (JSON.stringify(parsed.init.mcp_servers) !== JSON.stringify(want)) problems.push(`MCP servers loaded: ${parsed.init.mcp_servers.join(", ") || "none"}, expected ${want.join(", ") || "none"}`);
+    const foreign = parsed.init.plugins.filter((p) => !String(p).endsWith("@builtin"));
+    if (foreign.length) problems.push(`plugins loaded: ${foreign.join(", ")}`);
+  }
+  const route = notionCallsOf(parsed);
+  for (const o of route.others) problems.push(`Notion reached another way: ${o}`);
+  const guard = guardLogOf(callsFile);
+  const error = ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : !parsed.reply ? `no reply (${parsed.error ?? `exit ${ran.exit}`})` : null;
+  const session = {
+    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, reply: parsed.reply,
+    isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
+    notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
+    violations, usage: parsed.usage,
+    calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
+  };
+  writeFileSync(join(dir, "reply.md"), parsed.reply ?? "");
+  writeFileSync(join(dir, "session.json"), JSON.stringify(session, null, 2) + "\n");
+  return { session, parsed };
+}
