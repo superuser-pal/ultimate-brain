@@ -157,7 +157,7 @@ The brain writes inside a toggle heading by its name (spec/cli.md §5.14.4). Fro
 For each page of **Areas** and of **Projects** (archived ones too), the agent lists the page's top-level blocks and looks for a toggle heading (`heading_1`, `heading_2` or `heading_3` with `is_toggleable` true) whose text is exactly the old name:
 1. **Already done?** The page has a toggle heading **Area brain brief** (an Area) or **Project brief** (a Project), and none named "Brief". Then change nothing.
 2. **One toggle heading "Brief":** the agent shows the count of pages it will rename, and on your yes updates each block's text to the new name, keeping its id, its level, `is_toggleable` true and its colour (a block update of its `rich_text` only). The block's children, the brain's text, stay as they are: the block is renamed, never replaced or deleted.
-3. **No "Brief" toggle** (a page made before the brain published to it, or one whose toggle you removed): nothing to rename. The next publish appends the new toggle at the end of the page; drag it to the top once.
+3. **No "Brief" toggle** (a page made before the brain published to it, or one whose toggle you removed): nothing to rename. The next publish appends the new toggle at the end of the page; drag it to the top once. A space with no brain has no publish, so such a page keeps no toggle (Verify says so).
 4. **Anything else** (two "Brief" toggles, a "Brief" that is not a toggle heading, or a page holding both "Brief" and the new name): change nothing on that page, name it, and ask. Never delete one.
 5. **By hand,** without the agent: click into the toggle heading's text and type the new name.
 
@@ -180,13 +180,13 @@ The API can't read or change a Custom Agent's Instructions. Open **Agents → No
    - The line that starts `- Never touch a project's or area's "Brief"` becomes the line of brain-assistant.md that starts `- Never touch a project's "Project brief"`, copied as it is.
 3. The mentions of Brain Data and How it works don't change.
 
-### A12 · The Prep, Write up and Refresh report skills (by hand, or the agent)
+### A12 · The Prep, Write Up and Refresh Report skills (by hand, or the agent)
 
-Open **Skills** (on System; "Brain Assistant Skills" in a space built before 0.14.0) and the pages **Prep**, **Write up** and **Refresh report**. [../brain-assistant.md](../brain-assistant.md) has each skill's new text block (the code block under its heading). For each page, replace the text where the page keeps it, word for word, and nothing else on the page:
+Open **Skills** (on System; "Brain Assistant Skills" in a space built before 0.14.0) and the pages **Prep**, **Write Up** and **Refresh Report**, as the template names them. A space whose Skills pages you made yourself may name them "Write up" and "Refresh report", as [../brain-assistant.md](../brain-assistant.md)'s headings do: find each page by its name ignoring case, and rename none. brain-assistant.md has each skill's new text block (the code block under its heading). For each page, replace the text where the page keeps it, word for word, and nothing else on the page:
 - **The text is in the Description property and the page body is empty** (the template's layout, and every space duplicated from it): replace **Description's whole text**, and leave the body empty. The agent may do this through the API with your yes, then reads Description back: it equals the text block.
 - **The text is in the page body** (a Skills database built from Prompt 9 before 0.18.0): replace the whole **body**, and leave Description as it is (its short line didn't change). By hand.
 
-Re-link *[@Brain Data]* with a real @mention of Brain Data under your top page wherever you paste a text block. Keep **Use automatically** on. Only the names of the toggles change: Prep reads the project's "Project brief" and "Decision log" toggles; Write up and Refresh report read a Project's "Project brief" and "Decision log" and an Area's "Area brain brief". No Notion Brain Assistant: skip this step; Claude Code and Codex read the new text from the installed copy.
+Re-link *[@Brain Data]* with a real @mention of Brain Data under your top page wherever you paste a text block. Keep **Use automatically** on. Only the names of the toggles change: Prep reads the project's "Project brief" and "Decision log" toggles; Write Up and Refresh Report read a Project's "Project brief" and "Decision log" and an Area's "Area brain brief". No Notion Brain Assistant: skip this step; Claude Code and Codex read the new text from the installed copy.
 1. **Already done?** Each page's text (in Description, or in the body) holds `"Project brief"`, and none holds `its "Brief" and "Decision log" toggles` or `their "Brief" and "Decision log" toggles`. Then change nothing.
 2. **Check it took:** open Description and the body again. Neither holds the old phrase; if Description still does, the agent still runs the old skill.
 
@@ -319,7 +319,7 @@ Part A:
 - [ ] *(you)* Alert is first in the heading of Projects, Tasks, Documents, People, Meetings, Inbox and Goals; Archive this shows as A8 says.
 - [ ] *(API)* No Area or Project page holds a toggle heading named "Brief"; each renamed toggle kept its id and its children.
 - [ ] *(you)* A new project from the template shows **Project brief** and **Decision log** and the new gray line (below its tabs once B6 is done); a new area shows **Area brain brief** (last, once B6 is done).
-- [ ] *(API)* Where Skills is shared with the integration, Prep's, Write up's and Refresh report's Description and body, read together, hold `"Project brief"`, and none holds `"Brief" and "Decision log" toggles`.
+- [ ] *(API)* Where Skills is shared with the integration, Prep's, Write Up's and Refresh Report's (each found by its name ignoring case, A12) Description and body, read together, hold `"Project brief"`, and none holds `"Brief" and "Decision log" toggles`.
 - [ ] *(you)* In the agent's chat, ask "change the Project brief of a project": it refuses in one line and says to tell Claude Code or Codex.
 - [ ] *(with a brain)* `brain config get notion.tasks` shows `owner` People and `owner_type` relation (default database); `brain sync render --changed` then writes an area's brief into its **Area brain brief** toggle and a project's into **Project brief**, and adds no second toggle.
 
@@ -330,7 +330,7 @@ Part B:
 - [ ] *(you)* (Documents) A Document you tick Favorite shows in Home's Favorites.
 - [ ] *(you)* (Domains) A Domain made from the template, and each Domain page you had, shows the Areas gallery and the tabs Projects, Goals, Tasks, Meetings, Factories, Documents, Archive, with only its own rows.
 - [ ] *(you)* A new area shows the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, then Area brain brief; a new project the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line; neither has Reports or My notes.
-- [ ] *(API)* Every Area and Project page holds one toggle heading of each brain name, never two (after B7, on a page the agent changed too).
+- [ ] *(API)* No Area or Project page holds two toggle headings of one brain name (after B7, on a page the agent changed too), and every Project page holds its **Project brief** (a Project page with no toggle heading at all, A9's step 3, gets it at the next publish). An Area page with no **Area brain brief** is expected right after the migration: A9 renames only a "Brief" the page had, and A10 gives the template one for new areas only. The brain adds it once, at the next publish (spec/cli.md §5.14.4): the first publish on 0.19.0 sends every published area once, since its section's new name is new content to the brain, and a weekly review sends each area whose read it wrote (spec/weekly-review.md §16.2). On a page with neither "Area brain brief" nor "Brief", that publish appends one **Area brain brief** toggle heading at the end of the page and fills it, and every later publish finds it there. A space with no brain (the template's copy, the test space) has no publish, so its Area pages keep none.
 - [ ] *(you)* An Area's heading shows At a glance, (Domains) Domain and Archive this; its other properties sit in collapsed groups.
 
 The last steps:

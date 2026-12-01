@@ -224,6 +224,18 @@ test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant
     for (const old of ['its "Brief" and "Decision log" toggles', 'their "Brief" and "Decision log" toggles']) assert.ok(!text.includes(old) && migration.includes(old), `${name}: ${old}`);
   }
   for (const name of ["Write up", "Refresh report"]) assert.ok(skill(name).includes('"Area brain brief"'), `${name}: names the Area brain brief`);
+  // A12 names the pages as the template does, and finds them ignoring case (CC-446): a space whose pages you made may say "Write up".
+  const a12 = between(migration, "### A12 · ", "\n###");
+  assert.match(a12, /the pages \*\*Prep\*\*, \*\*Write Up\*\* and \*\*Refresh Report\*\*, as the template names them/);
+  assert.match(a12, /find each page by its name ignoring case, and rename none/);
+  // Verify holds right after the migration (CC-446): no page holds a brain toggle twice; an Area page without one waits for the publish,
+  // which appends it at the end of the page as cli.md says.
+  const verify = between(migration, "## Verify", "\nThe last steps:");
+  assert.doesNotMatch(verify, /Every Area and Project page holds one toggle heading of each brain name/);
+  assert.match(verify, /No Area or Project page holds two toggle headings of one brain name/);
+  assert.match(verify, /An Area page with no \*\*Area brain brief\*\* is expected right after the migration/);
+  assert.match(verify, /appends one \*\*Area brain brief\*\* toggle heading at the end of the page/);
+  assert.match(cli, /a page with neither gets an "Area brain brief" toggle heading appended at the \*\*end\*\* of the page, then filled/);
 });
 
 test("brain upgrade names 0032 to a space at 0031, and nothing to a space at 0032", async () => {
