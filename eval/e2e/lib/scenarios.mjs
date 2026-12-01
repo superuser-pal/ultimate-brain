@@ -11,8 +11,10 @@
 //   prep           what the runner changes in the session's copy of the brain first ("unconnected", "publish-ask"…)
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const QUESTION_CASES = ["ans-01", "ans-39", "unk-05"];
@@ -74,15 +76,20 @@ export function scenarios() {
   });
   list.push({
     id: "sync-pull", title: "Sync from Notion: the plan holds exactly the planted items", run: "none", reads: ["notion", "git"],
-    async judge({ cli, pull, ctx, planCounts }) {
+    // The pull is the skill's: the query replies (reset.mjs --pull) and the rows file it passes beside them, the tracked
+    // tasks by page id and each Document's wording, read through the guard (pull.mjs, CC-447). The goals' Progress the
+    // space computes is set aside, and said (pull.mjs withoutComputedProgress).
+    async judge({ cli, pull, ctx, planCounts, guard, brainJson, rows }) {
       const folder = await pull();
+      writeFileSync(join(folder.dir, "rows.json"), JSON.stringify(await pulledRows({ cli, guard, brainJson, databases: ctx.state.databases, rows })));
       const snap = cli(["sync", "snapshot", "--input", folder.dir, "--output", folder.snapshot]);
       if (!snap.json?.ok) return [check("brain sync snapshot reads the space", false, `${snap.json?.error?.code ?? "no JSON"}: ${snap.json?.error?.message ?? snap.stderr.slice(0, 200)}`)];
       const plan = cli(["sync", "plan", "--input", folder.snapshot]);
       if (!plan.json?.ok) return [check("brain sync plan runs", false, `${plan.json?.error?.code}: ${plan.json?.error?.message ?? ""}`)];
-      const got = planCounts(plan.json.data);
+      const { plan: planted, aside } = withoutComputedProgress(plan.json.data);
+      const got = planCounts(planted);
       const want = ctx.expectedBrain.plan;
-      return Object.entries(want).map(([k, v]) => check(`plan ${k}`, JSON.stringify(got[k] ?? (typeof v === "object" ? {} : 0)) === JSON.stringify(v), `${JSON.stringify(got[k] ?? 0)}, expected ${JSON.stringify(v)}`));
+      return Object.entries(want).map(([k, v]) => check(`plan ${k}`, JSON.stringify(got[k] ?? (typeof v === "object" ? {} : 0)) === JSON.stringify(v), `${JSON.stringify(got[k] ?? 0)}, expected ${JSON.stringify(v)}${k === "updates" && aside ? ` (and ${aside} goals' Progress, which Notion computes, set aside)` : ""}`));
     },
   });
   list.push({

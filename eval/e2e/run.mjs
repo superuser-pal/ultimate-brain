@@ -210,7 +210,8 @@ async function main() {
         return { dir: folder, snapshot: join(dir, "snapshot") };
       };
       let checks;
-      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts }); } catch (e) { checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }]; }
+      const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
+      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson }); } catch (e) { checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }]; }
       record(s, "none", { round, ok: runOk({ checks }), checks });
       say(`${s.id} round ${round}: ${runOk({ checks }) ? "pass" : "fail"}`);
       if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });

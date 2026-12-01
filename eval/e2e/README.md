@@ -60,9 +60,9 @@ The run exits 0 when every scenario passes, 1 when one fails, and 3 when it refu
 |---|---|---|
 | `lint`, `index` | no model | `brain lint` has 0 errors; `brain index` indexes every note |
 | `notion-seed` | no model | every database's row count, and every property of every row, equal the seed's |
-| `sync-pull` | no model | the space pulled (`reset.mjs --pull`), then `brain sync snapshot` and `sync plan`: the plan's counts equal `expected-brain.json` `plan` |
+| `sync-pull` | no model | the space pulled as the brain-sync skill pulls it: the query replies (`reset.mjs --pull`) and a rows file read through the guard (`lib/pull.mjs`: `brain sync tracked`, then each tracked task by page id, and each promoted, workflow or report Document's page and Markdown, converted as accepted-wording.md says), then `brain sync snapshot` and `sync plan`: the plan's counts equal `expected-brain.json` `plan`. The goals' Progress, a rollup only Notion computes and Notion-owned (cli.md §5.14.4), is set aside and named in the read: the seed plants none (CC-447) |
 | `sync-push` | no model | `brain sync render --changed` selects nothing |
-| `connect` | agent, in the brain | setup's connect step on a brain with no database ids: each database and the template version stored, no row written |
+| `connect` | agent, in the brain | setup's connect step on a brain with no database ids (each `""`, as a fresh brain's brain.json has them): each database and the template version stored, no row written |
 | `setup-copy` | agent | setup on a fresh duplicate of the published template. Marked: it runs only with `--setup-copy`, when the release changes setup (0118 §7) |
 | `ingest-meetings`, `-documents`, `-captures`, `-changed`, `-clean` | agent, in the brain | one input pack each, unattended, on a brain that publishes (`settings.publish: auto`): its `must_cause` from `expected.json`, its rows Done, and nothing restricted anywhere |
 | `catch-up-attended` | agent | "Catch up.": nothing written to the brain or Notion before the answers |
