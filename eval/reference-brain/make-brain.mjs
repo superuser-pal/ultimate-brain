@@ -24,7 +24,7 @@ import { build } from "./build.mjs";
 import { dayOffset, idFor, placeholderPage } from "./ids.mjs";
 import { link, placeholderDatabases, remainderCounts } from "./link.mjs";
 import { buildSeed } from "./seed.mjs";
-import { PROJECTS as STORY_PROJECTS } from "./story.mjs";
+import { ALIASES, PROJECTS as STORY_PROJECTS } from "./story.mjs";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const KIND = { File: "document", Email: "email", Chat: "chat", Note: "note" }; // a row the brain made, by its Kind
@@ -152,7 +152,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     else if (r.database === "People") {
       const role = v(r, "Role");
       note(`knowledge/people/${slug(v(r, "Name"))}.md`, fromNotion(r, "person", {
-        org: one(v(r, "Org")), ...(role ? { facts: { role }, timeline: timeline(key, "role", role) } : {}),
+        org: one(v(r, "Org")), ...(ALIASES[key] ? { aliases: ALIASES[key] } : {}), ...(role ? { facts: { role }, timeline: timeline(key, "role", role) } : {}),
         // contradiction-03: her start date is stated two ways, so it is contested and has no current value (schema §5).
         ...(key === "per:lena" ? { timeline: [...timeline(key, "role", role), ...lenaStart()] } : {}),
       }), `${v(r, "Summary")}\n`);

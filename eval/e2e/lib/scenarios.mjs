@@ -260,12 +260,15 @@ export function scenarios() {
     needs: "waitingOn",
     prompt: (ctx) => `Ingest these rows from Notion, and only these: ${named(ctx, ctx.waitingOn().keys)}. ${UNATTENDED}`,
     async judge({ rows, ctx }) {
+      // expected.json names people by seed key; the space's rows name them by page (the reset's map).
       const w = ctx.waitingOn();
       const created = rows.filter((r) => r.database === "Tasks" && !r.key);
+      const pageOf = (k) => ctx.state.map[k]?.page?.replace(/-/g, "") ?? `(no page for ${k})`;
       return w.expect.map((e) => {
         const task = created.find((t) => (t.props.Name ?? "").toLowerCase().includes(e.task.toLowerCase()));
         const people = task?.props.People ?? null;
-        return check(e.says, task && JSON.stringify(people ?? []) === JSON.stringify(e.people), task ? `People ${JSON.stringify(people)}` : `no new task named like "${e.task}"`);
+        const want = e.people.map(pageOf).sort();
+        return check(e.says, Boolean(task) && JSON.stringify(people ?? []) === JSON.stringify(want), task ? `People ${JSON.stringify(people)}, expected ${JSON.stringify(want)}` : `no new task named like "${e.task}"`);
       });
     },
   });
