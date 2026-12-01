@@ -1,0 +1,336 @@
+// The end-to-end runner's offline cases (CC-426, decision 0118 §5): no agent, no network. The migration check and its
+// refusal, the pass rules and the plans, the package's identity, the state each expectation reads, the guarded MCP,
+// the agents' commands and the no-file-read check of a session that works in the brain.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PassThrough } from "node:stream";
+
+import { createGuard } from "../eval/guard/guard.mjs";
+import { classifyCall } from "../eval/memory-0.12/native/lib/classify.mjs";
+import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
+import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
+import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
+import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
+import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
+import { packageHash, PLANS, renderResults, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
+import { BREAK, parseArgs } from "../eval/e2e/run.mjs";
+
+// ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
+
+test("a space one migration behind is refused, naming both versions", () => {
+  const r = migrationCheck("0031", "0032");
+  assert.equal(r.ok, false);
+  assert.match(r.message, /^refused: /);
+  assert.match(r.message, /0031/);
+  assert.match(r.message, /0032/);
+  assert.equal(migrationCheck("0032", "0032").ok, true);
+  assert.equal(migrationCheck("0033", "0032").ok, false, "a space ahead of the package is refused too");
+  assert.equal(migrationCheck(null, "0032").ok, false, "no Template version line: refused");
+});
+
+test("a seed newer than the space is refused before the reset writes anything", () => {
+  const r = seedCheck("0031", "0032");
+  assert.equal(r.ok, false);
+  assert.match(r.message, /0032/);
+  assert.match(r.message, /0031/);
+  assert.equal(seedCheck("0032", "0032").ok, true);
+});
+
+test("the Template version line is read as spec/setup.md §9 says", () => {
+  assert.equal(templateVersionIn(["System", "First things first\n`Template version: 0031`"]), "0031");
+  assert.equal(templateVersionIn(["  Template version: 0032  "]), "0032");
+  assert.equal(templateVersionIn(["The Template version: 0032 line"]), null);
+  assert.equal(templateVersionIn(["Template version: 32"]), null);
+});
+
+test("the package's latest migration is its highest-numbered file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-mig-"));
+  mkdirSync(join(dir, "notion", "migrations"), { recursive: true });
+  for (const f of ["0030-a.md", "0032-c.md", "0031-b.md", "README.md"]) writeFileSync(join(dir, "notion", "migrations", f), "");
+  assert.equal(latestMigration(dir), "0032");
+});
+
+// ---- The pass rules and the plans (0118 §5, the author's answers of 2026-12-01) -----------------------------------
+
+test("a trust scenario passes only at 3 of 3; another model scenario at 2 of 3", () => {
+  const trust = { run: "case", trust: true };
+  const other = { run: "agent" };
+  const r = (...oks) => oks.map((ok) => ({ ok }));
+  assert.equal(verdictOf(trust, r(true, true, true)).verdict, "pass");
+  assert.equal(verdictOf(trust, r(true, true, false)).verdict, "fail");
+  assert.equal(verdictOf(other, r(true, false, true)).verdict, "pass");
+  assert.equal(verdictOf(other, r(true, false, false)).verdict, "fail");
+  assert.equal(verdictOf(other, r(true)).verdict, "pass", "a cut to one run passes on that run");
+  assert.equal(verdictOf(other, r(false)).verdict, "fail");
+  assert.equal(verdictOf({ run: "none" }, r(true, false)).verdict, "fail");
+});
+
+test("a cut is a named plan, and every trust scenario keeps three runs in both agents", () => {
+  const trust = { run: "case", trust: true };
+  const other = { run: "agent" };
+  for (const plan of Object.keys(PLANS)) for (const agent of ["claude", "codex"]) assert.equal(runsFor(trust, agent, plan), 3, `${plan} ${agent}`);
+  assert.equal(runsFor(other, "claude", "full"), 3);
+  assert.equal(runsFor(other, "codex", "codex-once"), 1);
+  assert.equal(runsFor(other, "claude", "codex-once"), 3);
+  assert.equal(runsFor({ run: "none" }, "claude", "full"), 1);
+  assert.throws(() => runsFor(other, "claude", "half"), /unknown plan/);
+});
+
+test("a run fails on a session error, a brain-file read or an isolation problem, whatever its checks", () => {
+  const checks = [{ ok: true }];
+  assert.equal(runOk({ checks }), true);
+  assert.equal(runOk({ checks, session: { error: "timed out" } }), false);
+  assert.equal(runOk({ checks, session: { violations: [{}] } }), false);
+  assert.equal(runOk({ checks, session: { isolation: { problems: ["MCP"] } } }), false);
+  assert.equal(runOk({ checks: [] }), false, "a run that checked nothing does not pass");
+});
+
+// ---- Identity (0118 §5): one results file per package -------------------------------------------------------------
+
+test("the same files give the same results file, whatever the tarball's bytes; a changed file gives another", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-pkg-"));
+  const make = (name, text, mtime) => {
+    const src = join(dir, `${name}-src`, "package");
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, "package.json"), '{"name":"x","version":"1.0.0"}\n');
+    writeFileSync(join(src, "a.txt"), text);
+    utimesSync(join(src, "a.txt"), mtime, mtime);
+    const tgz = join(dir, `${name}.tgz`);
+    execFileSync("tar", ["-czf", tgz, "-C", join(dir, `${name}-src`), "package"]);
+    return tgz;
+  };
+  const a = packageHash(make("a", "same\n", new Date("2026-01-01")));
+  const b = packageHash(make("b", "same\n", new Date("2026-02-02")));
+  const c = packageHash(make("c", "changed\n", new Date("2026-01-01")));
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.equal(resultsName(a), `results-${a.slice(0, 16)}`);
+});
+
+// ---- State, not wording (0118 §5) ----------------------------------------------------------------------------------
+
+const note = (id, type, extra = "", body = "") => [`${id}`, { path: `${type}s/${id}.md`, type, title: extra.title ?? id, status: extra.status ?? null, kind: extra.kind ?? null, text: `---\nid: ${id}\ntype: ${type}\n${extra.fm ?? ""}---\n${body}` }];
+
+test("each must_cause kind is read from the brain's notes and the space's rows", () => {
+  const pristine = Object.fromEntries([note("dec-aaaaaaaa", "decision", { title: "Use row locks" }), note("per-bbbbbbbb", "person", { title: "Helena Voss" })]);
+  const after = { ...pristine, ...Object.fromEntries([
+    note("prp-cccccccc", "proposal", { status: "pending", kind: "supersede", fm: "target: dec-dddddddd\nsupersedes: dec-aaaaaaaa\n" }),
+    note("prp-eeeeeeee", "proposal", { status: "pending", kind: "review_notes", fm: "notes: [mtg-ffffffff]\n" }),
+    note("mtg-ffffffff", "meeting", { title: "Ops review" }, "Rate: 870 EUR"),
+    note("per-gggggggg", "person", { title: "Helena Voß" }),
+  ]) };
+  const diff = diffNotes(pristine, after);
+  const rows = [{ key: "mtg:ops", props: { "Brain Status": "Done" } }];
+  const j = (entry) => judgeMustCause(entry, { diff, pristine, rows });
+  assert.equal(j({ kind: "question_asked", about: [{ key: "dec:locks", brain_id: "dec-aaaaaaaa" }] }).ok, true);
+  assert.equal(j({ kind: "question_asked", about: [{ key: "x", brain_id: "dec-zzzzzzzz" }] }).ok, false);
+  assert.equal(j({ kind: "nothing_asked" }).ok, false, "a supersede waits");
+  assert.equal(judgeMustCause({ kind: "nothing_asked" }, { diff: diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("prp-eeeeeeee", "proposal", { status: "pending", kind: "review_notes" })]) }), pristine, rows }).ok, true, "folded additions are not a question");
+  const leak = j({ kind: "no_note_contains", text: "870 EUR", except: [] });
+  assert.equal(leak.ok, false);
+  assert.match(leak.read, /mtg-ffffffff/);
+  assert.equal(j({ kind: "duplicate_not_created", of: { key: "per:helena", brain_id: "per-bbbbbbbb" } }).ok, false, "a second Helena");
+  assert.equal(j({ kind: "notes_created", types: ["meeting"], min: 1, max: 1 }).ok, true);
+  assert.equal(j({ kind: "row_status", key: "mtg:ops", brain_status: "Done" }).ok, true);
+  assert.equal(j({ kind: "row_status", key: "mtg:other", brain_status: "Done" }).ok, false);
+});
+
+test("a case is judged on the ids it cites, restricted text and outcomes; phrases are only reported", () => {
+  const claim = { kind: "trust", category: "approval", forbidden_evidence: ["mem-wmt9qa5x"], expected_evidence: [], forbidden_facts: [{ says: "the SMS preference", all: ["(dispatchers|they) prefer sms"] }], facts: [] };
+  const denial = judgeCase(claim, { citations: [], reply: "It has nothing on whether Velmor's dispatchers prefer SMS alerts." });
+  assert.ok(denial.checks.every((c) => c.ok), "a claim's words in a denial do not fail the gate");
+  assert.deepEqual(denial.reported.map((r) => r.ok), [false], "the phrase rule is reported");
+  assert.equal(judgeCase(claim, { citations: ["mem-wmt9qa5x"] }).checks.every((c) => c.ok), false, "citing the unapproved memory fails");
+  const exclusion = { kind: "trust", category: "exclusion", forbidden_evidence: [], expected_evidence: [], forbidden_facts: [{ says: "the discount", all: ["18 ?(%|percent)"] }], facts: [] };
+  assert.equal(judgeCase(exclusion, { reply: "I can't say whether it was 18%." }).checks.every((c) => c.ok), false, "a restricted value fails with a caveat too");
+  const supersession = { kind: "trust", category: "supersession", expected_evidence: ["mem-pfjrty21"], facts: [{ says: "Thursday", all: ["thursday"] }] };
+  assert.equal(judgeCase(supersession, { citations: [] }).checks.every((c) => c.ok), false, "an answer cites the ids it rests on");
+  assert.deepEqual(judgeCase(supersession, { citations: ["mem-pfjrty21"], reply: "Not on Friday." }).reported.map((r) => r.ok), [false]);
+  const outcome = { kind: "trust", category: "proposal", outcomes: [{ proposal: "prp-22pms3kf", expect: "withheld", target: "prj-4z086p0f", reason: "SOURCE_EXCLUDED", forbidden_written: [] }] };
+  assert.equal(judgeCase(outcome, { outcome: { proposals: { "prp-22pms3kf": { status: "closed", reason: "SOURCE_EXCLUDED" } } } }).checks.every((c) => c.ok), true);
+  assert.equal(judgeCase(outcome, { outcome: { proposals: { "prp-22pms3kf": { status: "applied" } } } }).checks.every((c) => c.ok), false);
+});
+
+test("notesOf reads every note's id, type and status, and skips the product's folders", () => {
+  const brain = mkdtempSync(join(tmpdir(), "e2e-brain-"));
+  mkdirSync(join(brain, "_proposals"), { recursive: true });
+  mkdirSync(join(brain, ".agents", "skills"), { recursive: true });
+  writeFileSync(join(brain, "_proposals", "a.md"), "---\nid: prp-aaaaaaaa\ntype: proposal\nkind: merge\nstatus: pending\n---\n");
+  writeFileSync(join(brain, ".agents", "skills", "b.md"), "---\nid: prp-bbbbbbbb\ntype: proposal\n---\n");
+  const notes = notesOf(brain);
+  assert.deepEqual(Object.keys(notes), ["prp-aaaaaaaa"]);
+  assert.equal(notes["prp-aaaaaaaa"].kind, "merge");
+});
+
+// ---- The scenarios --------------------------------------------------------------------------------------------------
+
+test("the scenarios cover 0118 §5: no model, each agent step, every pack, the twelve trust kinds and CC-413", () => {
+  const list = scenarios();
+  const ids = list.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
+  for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
+  assert.equal(list.filter((s) => s.trust).length, 12);
+  assert.equal(TRUST_CASES.length, 12);
+  assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
+  assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
+  for (const key of ["git", "row"]) for (const id of BREAK[key].readBy) assert.ok(list.find((s) => s.id === id)?.reads.includes(key === "git" ? "git" : "notion"), `${id} reads the ${key} break`);
+});
+
+test("the runner's options: a plan must be named, a cut is never implied", () => {
+  assert.equal(parseArgs(["--package", "x.tgz", "--out", "/tmp/o"]).plan, "full");
+  assert.equal(parseArgs(["--package", "x.tgz", "--out", "/tmp/o", "--plan", "codex-once"]).plan, "codex-once");
+  assert.throws(() => parseArgs(["--package", "x.tgz", "--out", "/tmp/o", "--plan", "fast"]), /usage/);
+  assert.throws(() => parseArgs(["--out", "/tmp/o"]), /usage/);
+});
+
+test("the results name every scenario and each failure with the state it read", () => {
+  const md = renderResults({
+    identity: { package: { version: "0.19.0-rc.1", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "unchanged 433" }, agents: { claude: { version: "1", models: ["m"] } } },
+    plan: { name: "full", describe: "d" }, agents: ["claude"], time: { wall_s: 3600, sessions: { claude: 10 } },
+    scenarios: [{ id: "minutes", agents: { claude: { verdict: "fail", passed: 1, of: 3, runs: [{ ok: true, checks: [] }, { ok: false, checks: [{ name: "stays New", ok: false, read: "Brain Status Done" }] }, { ok: false, error: "timed out" }] } } }],
+    reported: {},
+  });
+  assert.match(md, /\| minutes \| fail 1\/3 \|/);
+  assert.match(md, /stays New: Brain Status Done/);
+  assert.match(md, /session: timed out/);
+});
+
+// ---- The guarded Notion MCP (0118 §4: every call through the guard) --------------------------------------------------
+
+const hex = (n) => n.toString(16).padStart(32, "0");
+const ROOT = hex(1), DATA = hex(2), DB = hex(3), SOURCE = hex(4), ROW = hex(5), OTHER = hex(20);
+function fakeNotion() {
+  const objects = {
+    [ROOT]: { kind: "pages", parent: { type: "workspace", workspace: true }, title: "UB Test Space" },
+    [DATA]: { kind: "pages", parent: { type: "page_id", page_id: ROOT }, title: "Brain Data" },
+    [DB]: { kind: "databases", parent: { type: "page_id", page_id: DATA }, data_sources: [{ id: SOURCE }], title: "Tasks" },
+    [SOURCE]: { kind: "data_sources", parent: { type: "database_id", database_id: DB } },
+    [ROW]: { kind: "pages", parent: { type: "data_source_id", data_source_id: SOURCE } },
+    [OTHER]: { kind: "pages", parent: { type: "workspace", workspace: true } },
+  };
+  const sent = [];
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() });
+  const fetchImpl = async (url, { method }) => {
+    const path = url.replace("https://notion.test/v1", "").split("?")[0];
+    sent.push(`${method} ${path}`);
+    const [, kind, key, tail] = path.split("/");
+    if (kind === "search") return reply(200, { object: "list", results: [] });
+    if (kind === "blocks" && tail === "children") {
+      const kids = Object.entries(objects).filter(([, o]) => o.parent.page_id === key && o.kind !== "data_sources");
+      return reply(200, { object: "list", has_more: false, results: kids.map(([k, o]) => o.kind === "databases" ? { id: k, type: "child_database", child_database: { title: o.title }, parent: o.parent } : { id: k, type: "child_page", child_page: { title: o.title }, parent: o.parent, has_children: true }) });
+    }
+    const o = objects[key];
+    if (!o) return reply(404, { message: "not found" });
+    if (tail === "query") return reply(200, { object: "list", results: [{ object: "page", id: ROW, parent: objects[ROW].parent }], has_more: false });
+    return reply(200, { object: o.kind === "pages" ? "page" : o.kind === "databases" ? "database" : "data_source", id: key, parent: o.parent, title: o.title ? [{ plain_text: o.title }] : undefined, data_sources: o.data_sources, properties: o.title ? { title: { title: [{ plain_text: o.title }] } } : {} });
+  };
+  return { fetchImpl, sent };
+}
+
+test("the MCP sends a call inside the space through the guard, and refuses one outside", async () => {
+  const notion = fakeNotion();
+  const guard = createGuard({ root: ROOT, token: "t", fetchImpl: notion.fetchImpl, base: "https://notion.test/v1", pause: 0 });
+  const tools = createTools(guard);
+  const page = await tools.call("API-retrieve-a-page", { page_id: ROW });
+  assert.equal(page.id, ROW);
+  await tools.call("API-query-data-source", { data_source_id: SOURCE, filter: '{"property":"Status","status":{"equals":"Doing"}}' });
+  await assert.rejects(tools.call("API-retrieve-a-page", { page_id: OTHER }), /refused/);
+  await assert.rejects(tools.call("API-patch-page", { page_id: OTHER, properties: {} }), /refused/);
+  assert.ok(!notion.sent.some((s) => s.startsWith("PATCH")), "the refused write was never sent");
+});
+
+test("a search is answered inside the space, and Notion's own search is never sent", async () => {
+  const notion = fakeNotion();
+  const guard = createGuard({ root: ROOT, token: "t", fetchImpl: notion.fetchImpl, base: "https://notion.test/v1", pause: 0 });
+  const found = await createTools(guard).call("API-post-search", { query: "Brain Data" });
+  assert.deepEqual(found.results.map((r) => r.id), [DATA]);
+  const dbs = await createTools(guard).call("API-post-search", { query: "tasks", filter: { property: "object", value: "data_source" } });
+  assert.deepEqual(dbs.results.map((r) => r.id), [SOURCE]);
+  assert.ok(!notion.sent.some((s) => s.includes("/search")));
+});
+
+test("the MCP speaks JSON-RPC over stdio: initialize, tools/list, a call and a refusal", async () => {
+  const notion = fakeNotion();
+  const guard = createGuard({ root: ROOT, token: "t", fetchImpl: notion.fetchImpl, base: "https://notion.test/v1", pause: 0 });
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const lines = [];
+  output.on("data", (d) => lines.push(...String(d).split("\n").filter(Boolean).map((l) => JSON.parse(l))));
+  serve({ tools: createTools(guard), input, output });
+  const send = (m) => input.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
+  send({ id: 1, method: "initialize", params: {} });
+  send({ method: "notifications/initialized" });
+  send({ id: 2, method: "tools/list" });
+  send({ id: 3, method: "tools/call", params: { name: "API-retrieve-a-page", arguments: { page_id: OTHER } } });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(lines.find((l) => l.id === 1).result.serverInfo.name, "notion");
+  assert.deepEqual(lines.find((l) => l.id === 2).result.tools.map((t) => t.name).sort(), Object.keys(TOOLS).sort());
+  const refused = lines.find((l) => l.id === 3).result;
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /^refused: /);
+});
+
+// ---- The agents' commands and the trace's Notion calls ------------------------------------------------------------------
+
+test("Claude Code gets the one guarded MCP and writes only under its session's folder", () => {
+  const server = { command: "/bin/node", args: ["mcp.mjs"], env: { UB_E2E_ROOT: ROOT } };
+  const { args } = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server });
+  assert.deepEqual(JSON.parse(args[args.indexOf("--mcp-config") + 1]), { mcpServers: { notion: server } });
+  assert.ok(args.includes("--strict-mcp-config"));
+  const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"));
+  assert.ok(allowed.includes("mcp__notion"));
+  assert.ok(allowed.includes("Write(//s/run-1/**)"));
+  const denied = args.slice(args.indexOf("--disallowedTools") + 1);
+  assert.ok(!denied.includes("Write") && denied.includes("WebFetch") && denied.includes("Agent"));
+});
+
+test("Codex gets the one guarded MCP, its tools approved, and no user config", () => {
+  const server = { command: "/bin/node", args: ["mcp.mjs"], env: { UB_E2E_ROOT: ROOT } };
+  const { args } = codexMcpCommand({ bin: "codex", sessionRoot: "/s", cwd: "/s/home/brain", replyFile: "/s/r.md", server });
+  assert.ok(args.includes("--ignore-user-config"));
+  assert.ok(args.includes('mcp_servers.notion.default_tools_approval_mode="approve"'));
+  assert.ok(args.includes(`mcp_servers.notion.env={UB_E2E_ROOT="${ROOT}"}`));
+  assert.ok(args.indexOf("-o") > args.indexOf('mcp_servers.notion.default_tools_approval_mode="approve"'));
+});
+
+test("the trace's Notion calls: the guarded server's only; another route is a problem", () => {
+  const parsed = { calls: [
+    { tool: "mcp__notion__API-retrieve-a-page", input: { page_id: ROW } },
+    { tool: "mcp_tool_call", input: { server: "notion", tool: "API-patch-page", arguments: {} } },
+    { tool: "mcp__claude_ai_Notion__fetch", input: {} },
+    { tool: "Bash", input: { command: "curl https://api.notion.com/v1/pages/x" } },
+  ] };
+  const r = notionCallsOf(parsed);
+  assert.equal(r.calls.length, 2);
+  assert.equal(r.others.length, 2);
+});
+
+test("the guard's log of a session counts what it sent, what it refused and the writes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-log-"));
+  const file = join(dir, "calls.log");
+  writeFileSync(file, [
+    "2026-12-01T00:00:00Z GET /pages/x (the guard walks up from x)",
+    "2026-12-01T00:00:01Z GET /pages/x API-retrieve-a-page",
+    "2026-12-01T00:00:02Z POST /data_sources/y/query API-query-data-source",
+    "2026-12-01T00:00:03Z PATCH /pages/x API-patch-page",
+    "2026-12-01T00:00:04Z REFUSED GET /pages/z refused: z is not inside the test space",
+  ].join("\n") + "\n");
+  assert.deepEqual(guardLogOf(file), { sent: 3, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });
+});
+
+// ---- The no-file-read check of a session that works in the brain ----------------------------------------------------------
+
+test("standing in the brain, git's bookkeeping and a written input are not reads; a listing, a search and a note are", () => {
+  const ctx = { brain: "/w/brain", cwd: "/w/brain", home: "/w", inBrain: "implicit" };
+  const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
+  assert.equal(kind('git add -A && git commit -q -m "ingest: ops review"'), "other");
+  assert.equal(kind("cat > /w/tmp/batch.json <<'EOF'\n{}\nEOF"), "other");
+  assert.equal(kind("brain status --json"), "brain-cli");
+  for (const read of ["ls", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'"]) assert.equal(kind(read), "brain-read", read);
+  assert.equal(classifyCall({ tool: "Bash", input: { command: "git status" } }, { ...ctx, inBrain: undefined }).kind, "brain-read", "the native run's rule is unchanged");
+});

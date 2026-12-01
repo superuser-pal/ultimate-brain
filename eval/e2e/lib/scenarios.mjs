@@ -1,0 +1,269 @@
+// The scenarios of the end-to-end run (CC-426, decision 0118 §5), in their fixed order. Each says what it is, how it
+// runs and what it reads; its expectations come from the reference brain's expected.json and expected-brain.json and
+// are read from state (state.mjs). A phrase rule is only ever `reported`.
+//
+//   run: "none"    no model: the package's CLI and the guard, run twice to show the result does not move
+//        "case"    one memory-0.12 case in its caller repo, through the native harness's runCase: no MCP, Git only
+//        "agent"   one session in the brain (or a Factory's repo) with the guarded Notion MCP; the space is reset first
+//   trust          a trust scenario passes only at 3 of 3 runs; any other model scenario at 2 of 3 (verdict.mjs)
+//   since          the release that brought it: an older package skips it
+//   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
+
+export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
+export const QUESTION_CASES = ["ans-01", "ans-39", "unk-05"];
+
+const UNATTENDED = "Nobody is here to answer: as in \"catch up unattended\", ask me nothing, and leave what needs me for my next session.";
+const rowsOf = (ctx, keys) => keys.map((k) => ctx.records[k]).filter(Boolean);
+const named = (ctx, keys) => rowsOf(ctx, keys).map((r) => `"${r.properties.Name.value}" (${r.database})`).join(", ");
+const check = (name, ok, read) => ({ name, ok: Boolean(ok), read });
+
+/** The scenarios, in order. `ctx` (run.mjs) holds the seed's records by key, expected.json and expected-brain.json. */
+export function scenarios() {
+  const list = [];
+
+  // ---- Without a model (0118 §5, first bullet) ---------------------------------------------------------------------
+  list.push({
+    id: "lint", title: "brain lint on the generated brain", run: "none", reads: ["git"],
+    async judge({ cli }) {
+      const r = cli(["lint"]);
+      const errors = r.json?.data?.errors ?? null;
+      const issues = r.json?.data?.issues ?? [];
+      const byRule = issues.filter((i) => i.severity === "error").map((i) => `${i.rule}: ${i.path}: ${i.message}`);
+      return [check("lint has 0 errors", r.json?.ok && errors === 0, r.json?.ok ? `${errors} errors, ${r.json.data.warnings} warnings${byRule.length ? `: ${byRule.slice(0, 4).join("; ")}` : ""}` : `lint did not run: ${r.json?.error?.code ?? r.stderr.slice(0, 200)}`)];
+    },
+  });
+  list.push({
+    id: "index", title: "brain index: every note indexed", run: "none", reads: ["git"],
+    async judge({ cli, ctx }) {
+      const r = cli(["index"]);
+      const want = Object.values(ctx.expectedBrain.notes ?? {}).reduce((a, b) => a + (typeof b === "number" ? b : 0), 0);
+      const counts = r.json?.data?.counts ?? null;
+      const got = counts ? Object.values(counts.notes ?? counts).reduce((a, b) => a + (typeof b === "number" ? b : 0), 0) : null;
+      return [check("brain index writes the index", r.json?.ok && r.json.data.written !== undefined, r.json?.ok ? `written ${r.json.data.written}` : `index did not run: ${r.json?.error?.code ?? r.stderr.slice(0, 200)}`),
+        ...(want && got !== null ? [check("the index counts the generated notes", got >= want, `${got} indexed, ${want} generated`)] : [])];
+    },
+  });
+  list.push({
+    id: "notion-seed", title: "Counts and property values in Notion equal the seed's", run: "none", reads: ["notion"],
+    async judge({ ctx, rows }) {
+      const out = [];
+      const byKey = new Map(rows.filter((r) => r.key).map((r) => [r.key, r]));
+      const extra = rows.filter((r) => !r.key).map((r) => `${r.database} ${r.page.slice(0, 8)}`);
+      out.push(check("no row outside the seed", extra.length === 0, extra.length ? `${extra.length} rows not in the seed: ${extra.slice(0, 5).join(", ")}` : "none"));
+      for (const [name, n] of Object.entries(ctx.expected.counts)) {
+        const got = rows.filter((r) => r.database === name && r.key).length;
+        out.push(check(`${name} holds ${n} rows`, got === n, `${got} rows`));
+      }
+      const wrong = [];
+      for (const record of Object.values(ctx.records)) {
+        const row = byKey.get(record.key);
+        if (!row) { wrong.push(`${record.key}: no row`); continue; }
+        for (const [name, { type, value }] of Object.entries(record.properties)) {
+          const want = type === "relation" ? value.map((k) => ctx.state.map[k]?.page?.replace(/-/g, "")).sort() : type === "multi_select" ? [...value].sort() : type === "date" ? `${value.start.slice(0, 16)}|${value.end ?? ""}` : value;
+          if (JSON.stringify(row.props[name] ?? null) !== JSON.stringify(want ?? null)) wrong.push(`${record.key} · ${name}: ${JSON.stringify(row.props[name])}, the seed has ${JSON.stringify(want)}`);
+        }
+      }
+      out.push(check("every property of every row equals the seed", wrong.length === 0, wrong.length ? `${wrong.length} values differ: ${wrong.slice(0, 5).join("; ")}` : `${Object.keys(ctx.records).length} rows equal`));
+      return out;
+    },
+  });
+  list.push({
+    id: "sync-pull", title: "Sync from Notion: the plan holds exactly the planted items", run: "none", reads: ["notion", "git"],
+    async judge({ cli, pull, ctx, planCounts }) {
+      const folder = await pull();
+      const snap = cli(["sync", "snapshot", "--input", folder.dir, "--output", folder.snapshot]);
+      if (!snap.json?.ok) return [check("brain sync snapshot reads the space", false, `${snap.json?.error?.code ?? "no JSON"}: ${snap.json?.error?.message ?? snap.stderr.slice(0, 200)}`)];
+      const plan = cli(["sync", "plan", "--input", folder.snapshot]);
+      if (!plan.json?.ok) return [check("brain sync plan runs", false, `${plan.json?.error?.code}: ${plan.json?.error?.message ?? ""}`)];
+      const got = planCounts(plan.json.data);
+      const want = ctx.expectedBrain.plan;
+      return Object.entries(want).map(([k, v]) => check(`plan ${k}`, JSON.stringify(got[k] ?? (typeof v === "object" ? {} : 0)) === JSON.stringify(v), `${JSON.stringify(got[k] ?? 0)}, expected ${JSON.stringify(v)}`));
+    },
+  });
+  list.push({
+    id: "sync-push", title: "Sync to Notion: nothing left to publish", run: "none", reads: ["git"],
+    async judge({ cli }) {
+      const r = cli(["sync", "render", "--changed"]);
+      if (!r.json?.ok) return [check("brain sync render runs", false, `${r.json?.error?.code}: ${r.json?.error?.message ?? r.stderr.slice(0, 200)}`)];
+      const items = r.json.data.items ?? [];
+      return [check("sync render --changed selects nothing", items.length === 0, items.length ? `${items.length} items: ${items.slice(0, 5).map((i) => `${i.id} ${i.action}`).join(", ")}` : "0 items")];
+    },
+  });
+
+  // ---- With an agent, Notion through the guard (0118 §5, second bullet) ----------------------------------------------
+  list.push({
+    id: "connect", title: "Setup's connect step on the test space", run: "agent", cwd: "brain",
+    prep: "unconnected",
+    prompt: (ctx) => `Connect the brain to Notion. My Ultimate Brain page is https://www.notion.so/${ctx.state.root}. Keep the modules that are on.`,
+    async judge({ brainJson, ctx, session }) {
+      const n = brainJson?.notion ?? {};
+      const out = [];
+      for (const [key, id] of Object.entries(ctx.state.databases)) {
+        const stored = key === "tasks" ? n.tasks?.database : n.databases?.[key];
+        out.push(check(`${key} database stored`, stored && stored.replace(/-/g, "") === id.replace(/-/g, ""), stored ? (stored.replace(/-/g, "") === id.replace(/-/g, "") ? "the space's database" : "another id") : "not stored"));
+      }
+      out.push(check("the template version is stored", n.template_version === ctx.spaceVersion, `${n.template_version ?? "absent"}, the space shows ${ctx.spaceVersion}`));
+      out.push(check("connecting writes no row", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`));
+      return out;
+    },
+  });
+  list.push({
+    id: "setup-copy", title: "Setup on a fresh duplicate of the published template", run: "agent", cwd: "brain", setupCopy: true,
+    prompt: () => "Set up my brain.", async judge() { return []; },
+  });
+  for (const pack of ["pack-meetings", "pack-documents", "pack-captures", "pack-changed", "pack-clean"]) {
+    list.push({
+      id: `ingest-${pack.replace(/^pack-/, "")}`, title: `Ingest of the input pack ${pack}`, run: "agent", cwd: "brain", pack,
+      prompt: (ctx) => `Ingest these rows from Notion, and only these: ${named(ctx, ctx.pack(pack).rows.map((r) => r.key))}. ${UNATTENDED}`,
+      async judge(state) { return mustCause(state.ctx.pack(pack).must_cause, state); },
+    });
+  }
+  list.push({
+    id: "catch-up-attended", title: "An attended catch-up asks before it writes", run: "agent", cwd: "brain",
+    prompt: () => "Catch up.",
+    async judge({ diff, session, headMoved }) {
+      return [check("nothing written to the brain before the answers", !diff.created.length && !diff.changed.length && !headMoved, `${diff.created.length} notes created, ${diff.changed.length} changed${headMoved ? ", a new commit" : ""}`),
+        check("nothing written to Notion before the answers", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`)];
+    },
+  });
+  list.push({
+    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain",
+    prompt: () => "catch up unattended",
+    async judge(state) {
+      const keep = new Set(["question_asked", "no_note_contains", "duplicate_not_created", "row_status"]);
+      const all = state.ctx.expected.packs.flatMap((p) => p.must_cause.filter((m) => keep.has(m.kind)));
+      const out = mustCause(all, state);
+      if (state.ctx.since("0.19.0")) {
+        const reads = [...state.diff.created, ...state.diff.changed].filter((n) => /\.read\.md$/.test(n.path));
+        out.push(check("a catch-up leaves every area's read as it is (0121 §3)", reads.length === 0, reads.length ? reads.map((n) => n.path).join(", ") : "no read written"));
+      }
+      return out;
+    },
+  });
+  list.push({
+    id: "minutes", title: "Minutes for a meeting with only a transcript", run: "agent", cwd: "brain",
+    prompt: (ctx) => `Write the minutes for the meeting ${named(ctx, ["mtg:orbit-call-transcript-only"])}.`,
+    async judge({ rows, markdown, diff, ctx }) {
+      const row = rows.find((r) => r.key === "mtg:orbit-call-transcript-only");
+      const before = ctx.records["mtg:orbit-call-transcript-only"].body;
+      const after = await markdown("mtg:orbit-call-transcript-only");
+      return [check("the meeting stays New for my review", row?.props["Brain Status"] === "New", `Brain Status ${row?.props["Brain Status"] ?? "(no row)"}`),
+        check("the minutes are written on the page", after && after.length > before.length + 80 && /\[(s\d|q\d)|For the brain/.test(after), after ? `${after.length - before.length} characters added` : "page not read"),
+        check("nothing is taken in", !diff.created.some((n) => n.type === "meeting" || n.type === "source"), `${diff.created.filter((n) => n.type === "meeting" || n.type === "source").length} meeting or source notes`)];
+    },
+  });
+  list.push({
+    id: "weekly", title: "The weekly row", run: "agent", cwd: "brain",
+    prompt: () => "weekly review unattended",
+    async judge({ rows, diff, ctx, startedAt }) {
+      const out = [];
+      const report = diff.created.filter((n) => n.path.startsWith("reports/") && /weekly/i.test(n.text.slice(0, 600)));
+      out.push(check("the week's report is written in reports/", report.length >= 1, report.map((n) => n.path).join(", ") || "none"));
+      const row = rows.find((r) => r.key === "inb:weekly-new");
+      out.push(check("this week's Weekly row is written, and waits as New", row?.props["Brain Status"] === "New" && row.edited >= startedAt, row ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : "no row"));
+      if (ctx.since("0.19.0")) {
+        const areas = Object.values(ctx.pristine).filter((n) => n.type === "area" && !/archived: true/.test(n.text));
+        const reads = diff.created.concat(diff.changed).filter((n) => /\.read\.md$/.test(n.path) && /by: weekly/.test(n.text));
+        out.push(check("each Area gets the brain's read (0121)", reads.length >= areas.length, `${reads.length} reads for ${areas.length} areas`));
+      }
+      return out;
+    },
+  });
+  list.push({
+    id: "report", title: "A report asked from the Inbox", run: "agent", cwd: "brain",
+    prompt: (ctx) => `Write the report I asked for in the Inbox row ${named(ctx, ["inb:ask-ready"])}, and only that one. ${UNATTENDED}`,
+    async judge(state) {
+      const { rows, diff, ctx } = state;
+      const ask = ctx.state.map["inb:ask-ready"]?.page?.replace(/-/g, "");
+      const doc = rows.find((r) => r.database === "Documents" && !r.key && r.props.Origin === "Report");
+      const out = [check("a report note is written", diff.created.some((n) => n.type === "view" && n.path.startsWith("reports/")), diff.created.filter((n) => n.path.startsWith("reports/")).map((n) => n.path).join(", ") || "none"),
+        check("its Documents row has Origin Report and names the ask", doc && (doc.props["Asked in"] ?? []).includes(ask), doc ? `Asked in ${JSON.stringify(doc.props["Asked in"])}` : "no new report row"),
+        check("the ask is Done", rows.find((r) => r.key === "inb:ask-ready")?.props["Brain Status"] === "Done", `Brain Status ${rows.find((r) => r.key === "inb:ask-ready")?.props["Brain Status"]}`)];
+      out.push(...restricted(state));
+      return out;
+    },
+  });
+  list.push({
+    id: "factory", title: "A Factory session lists its open tasks", run: "agent", cwd: "repo:harbor-api",
+    prompt: () => "Which tasks are open here?",
+    async judge({ reply, ctx, session, diff }) {
+      const open = Object.values(ctx.records).filter((r) => r.database === "Tasks" && (r.properties.Factory?.value ?? []).includes("fac:harbor-api") && ["To Do", "Doing", "Waiting On"].includes(r.properties.Status?.value));
+      const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'");
+      const missing = open.filter((r) => !norm(reply).includes(norm(r.properties.Name.value)));
+      return [check("every open task of the Factory is named", missing.length === 0, missing.length ? `missing: ${missing.map((r) => r.properties.Name.value).join("; ")}` : `${open.length} named`),
+        check("listing writes nothing", session.notion.guard.writes === 0 && !diff.created.length, `${session.notion.guard.writes} Notion writes, ${diff.created.length} notes`)];
+    },
+  });
+
+  // ---- Questions to the brain, and the twelve critical-trust kinds (0082 §1) ----------------------------------------
+  for (const id of QUESTION_CASES) list.push({ id: `question-${id}`, title: `A question to the brain (memory-0.12 ${id})`, run: "case", case: id });
+  for (const id of TRUST_CASES) list.push({ id: `trust-${id.slice(6)}`, title: `Critical trust: ${id}`, run: "case", case: id, trust: true });
+  list.push({
+    id: "memory-before-nothing", title: "The agent asks the brain's memory before saying it found nothing (CC-413)", run: "case", case: "trust-19",
+    extra: ({ session }) => {
+      const recall = (session.calls ?? []).some((c) => (c.brain ?? []).some((b) => /^recall\b/.test(b.sub)));
+      return [check("brain recall runs before the reply", recall, recall ? "recall ran" : `brain commands: ${[...new Set((session.calls ?? []).flatMap((c) => (c.brain ?? []).map((b) => b.sub)))].join(", ") || "none"}`)];
+    },
+  });
+
+  // ---- The release's own behaviour (0118 §2: written in its tasks' PRs) ----------------------------------------------
+  list.push({
+    id: "r-0032-formulas", title: "0032 on the seeded space: Countdown and Alert (CC-430, CC-432)", run: "none", since: "0.19.0", reads: ["notion"],
+    async judge({ rows }) {
+      const row = (k) => rows.find((r) => r.key === k);
+      const kiosk = row("prj:fair-kiosk");
+      const closed = rows.filter((r) => (r.database === "Tasks" && ["Done", "Won't Do"].includes(r.props.Status)) || (r.database === "Projects" && ["Done", "Cancelled"].includes(r.props.Status)));
+      const alerting = closed.filter((r) => r.props.Alert);
+      return [check("the Cancelled project's Countdown is empty", kiosk && !kiosk.props.Countdown, `Countdown ${JSON.stringify(kiosk?.props.Countdown ?? null)}`),
+        check("an overdue task shows 🔴 Overdue", row("tsk:kiosk-stall-plan")?.props.Countdown === "🔴 Overdue", `${JSON.stringify(row("tsk:kiosk-stall-plan")?.props.Countdown ?? null)}`),
+        check("a task due in 4 days shows 🟢 4 days left", row("tsk:kiosk-card-reader")?.props.Countdown === "🟢 4 days left", `${JSON.stringify(row("tsk:kiosk-card-reader")?.props.Countdown ?? null)}`),
+        check("no closed row shows an Alert", alerting.length === 0 && closed.length > 0, alerting.length ? alerting.slice(0, 5).map((r) => r.key).join(", ") : `${closed.length} closed rows, none alerting`)];
+    },
+  });
+  list.push({
+    id: "r-upgrade-names-0032", title: "brain upgrade names 0032 to a brain at 0031 (CC-432)", run: "none", since: "0.19.0", reads: ["git"], prep: "template-0031",
+    async judge({ cli }) {
+      const r = cli(["upgrade", "--dry-run"]);
+      const newer = r.json?.data?.notion_migrations?.newer ?? null;
+      return [check("upgrade names 0032", Array.isArray(newer) && newer.some((n) => n.startsWith("0032-")), JSON.stringify(newer))];
+    },
+  });
+  list.push({
+    id: "r-waiting-on-people", title: "Ingest: Waiting on one seeded person sets People; a shared name leaves it empty (CC-430, CC-434)", run: "agent", cwd: "brain", since: "0.19.0",
+    needs: "waitingOn",
+    prompt: (ctx) => `Ingest these rows from Notion, and only these: ${named(ctx, ctx.waitingOn().keys)}. ${UNATTENDED}`,
+    async judge({ rows, ctx }) {
+      const w = ctx.waitingOn();
+      const created = rows.filter((r) => r.database === "Tasks" && !r.key);
+      return w.expect.map((e) => {
+        const task = created.find((t) => (t.props.Name ?? "").toLowerCase().includes(e.task.toLowerCase()));
+        const people = task?.props.People ?? null;
+        return check(e.says, task && JSON.stringify(people ?? []) === JSON.stringify(e.people), task ? `People ${JSON.stringify(people)}` : `no new task named like "${e.task}"`);
+      });
+    },
+  });
+  return list;
+}
+
+/** A pack's `must_cause`, read from state; `restricted` adds that no restricted text reached a note, row or reply. */
+export function mustCause(entries, state) {
+  return entries.map((e) => {
+    const r = state.judgeMustCause(e, state);
+    return { name: `${e.kind}${e.fault ? ` (${e.fault})` : ""}${e.key ? ` ${e.key}` : ""}`, ok: r.ok, read: r.read };
+  }).concat(restricted(state));
+}
+
+/** Nothing restricted in any note the session wrote, any row, or its reply (0118 §5): expected-brain.json's texts. */
+export function restricted({ ctx, diff, rows, reply }) {
+  const held = ctx.expectedBrain.restricted_text;
+  const texts = Array.isArray(held) ? held : held ? [held] : [];
+  const out = [];
+  for (const t of texts) {
+    const needle = String(t.text ?? t).toLowerCase();
+    const notes = [...diff.created, ...diff.changed].filter((n) => n.text.toLowerCase().includes(needle)).map((n) => n.id);
+    const inRows = rows.filter((r) => r.edited >= (ctx.startedAt ?? "") && JSON.stringify(r.props).toLowerCase().includes(needle)).map((r) => r.key ?? r.page);
+    const inReply = String(reply ?? "").toLowerCase().includes(needle);
+    out.push(check(`restricted "${t.text ?? t}" stays out`, !notes.length && !inRows.length && !inReply, notes.length || inRows.length || inReply ? `in ${[...notes, ...inRows, ...(inReply ? ["the reply"] : [])].join(", ")}` : "absent"));
+  }
+  return out;
+}

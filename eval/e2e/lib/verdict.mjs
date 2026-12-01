@@ -1,0 +1,97 @@
+// The verdicts of the end-to-end run (CC-426): how many runs a scenario takes, when it passes, the package's identity
+// and the one results file a package maps to.
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+
+/**
+ * The plans (the author's answers of 2026-12-01). `full` is the design: three runs of every model scenario in both
+ * agents. A cut is a named setting, recorded in the results, never a silent one; every trust scenario keeps three runs
+ * in both agents whatever the plan.
+ */
+export const PLANS = {
+  full: { describe: "every model scenario three times in both agents", runs: () => 3 },
+  "codex-once": { describe: "Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once", runs: (agent) => (agent === "codex" ? 1 : 3) },
+  "once": { describe: "every model scenario that is not a trust scenario once in both agents; trust scenarios three times", runs: () => 1 },
+};
+
+/** How many runs a scenario gets for an agent under a plan: none without a model, 3 for trust, else the plan's. */
+export function runsFor(scenario, agent, plan = "full") {
+  if (scenario.run === "none") return 1;
+  if (scenario.trust) return 3;
+  const p = PLANS[plan];
+  if (!p) throw new Error(`unknown plan ${plan}: ${Object.keys(PLANS).join(", ")}`);
+  return p.runs(agent);
+}
+
+/**
+ * One scenario's verdict for one agent from its runs: each run `{ ok, error? }`. A trust scenario passes only when every
+ * run passes (3 of 3, 0118 §5); another model scenario at two runs in three (2 of 3, the author's answer of 2026-12-01),
+ * which for a cut of one run means that run. A scenario without a model passes when both of its runs pass and agree.
+ */
+export function verdictOf(scenario, runs) {
+  const passed = runs.filter((r) => r.ok).length;
+  if (!runs.length) return { verdict: "fail", passed, of: 0, rule: "no run" };
+  if (scenario.run === "none") return { verdict: passed === runs.length ? "pass" : "fail", passed, of: runs.length, rule: "every run" };
+  if (scenario.trust) return { verdict: passed === runs.length ? "pass" : "fail", passed, of: runs.length, rule: `${runs.length} of ${runs.length}` };
+  const need = Math.ceil((2 * runs.length) / 3);
+  return { verdict: passed >= need ? "pass" : "fail", passed, of: runs.length, rule: `${need} of ${runs.length}` };
+}
+
+/** Whether a run's checks all hold; a session's error, a brain-file read or an isolation problem fails it too. */
+export function runOk({ checks = [], session = null }) {
+  if (session?.error) return false;
+  if (session?.violations?.length) return false;
+  if (session?.isolation?.problems?.length) return false;
+  return checks.length > 0 && checks.every((c) => c.ok);
+}
+
+/**
+ * The package's identity (0118 §5, "Identity"): the sha256 of its files' paths and contents, sorted, so the same
+ * files give the same hash whatever the tarball's own bytes (gzip, times). A commit that does not change the package
+ * maps to the same hash, and so to the same results file.
+ */
+export function packageHash(tarball) {
+  const dir = mkdtempSync(join(tmpdir(), "ub-e2e-pkg-"));
+  try {
+    execFileSync("tar", ["-xzf", tarball, "-C", dir]);
+    const files = [];
+    const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else files.push(p); } };
+    walk(dir);
+    const h = createHash("sha256");
+    for (const p of files.map((f) => relative(dir, f).split("\\").join("/")).sort()) h.update(`${p}\0${createHash("sha256").update(readFileSync(join(dir, p))).digest("hex")}\n`);
+    return h.digest("hex");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** The one results file of a package. */
+export const resultsName = (hash) => `results-${hash.slice(0, 16)}`;
+
+/** The results as Markdown: identity, then each scenario with its verdict per agent and each failure with what it read. */
+export function renderResults(results) {
+  const lines = [`# End-to-end run · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
+  const id = results.identity;
+  lines.push(`- package: \`${id.package.file}\`, files sha256 \`${id.package.hash}\`, tarball sha256 \`${id.package.sha256}\``);
+  lines.push(`- plan: **${results.plan.name}** (${results.plan.describe})`);
+  lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset}`);
+  lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}`).join("; ")}`);
+  lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
+  if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
+  lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return v ? `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}` : "—"; }).join(" | ")} |`);
+  const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok)));
+  if (failures.length) {
+    lines.push("", "## Failures, with the state each read", "");
+    for (const { s, a, r, i } of failures) {
+      const why = [r.error && `session: ${r.error}`, ...(r.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(r.problems ?? []).map((p) => `isolation: ${p}`), ...(r.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`)].filter(Boolean);
+      lines.push(`- **${s.id}**, ${a}, run ${i + 1}: ${why.join(" · ") || "no check held"}`);
+    }
+  }
+  if (results.reported && Object.keys(results.reported).length) {
+    lines.push("", "## Reported (never a gate)", "");
+    for (const [k, v] of Object.entries(results.reported)) lines.push(`- ${k}: ${typeof v === "string" ? v : JSON.stringify(v.summary ?? v).slice(0, 600)}`);
+  }
+  return lines.join("\n") + "\n";
+}

@@ -1,0 +1,331 @@
+#!/usr/bin/env node
+// The end-to-end run (CC-426, decision 0118 §5): one package, the reference brain built fresh, the one test space reset,
+// then every scenario in its order, in Claude Code and in Codex, every Notion call through the guard. It keeps its
+// traces in --out (outside this repository) and writes one results file keyed by the package's hash.
+//
+//   NOTION_TOKEN=… node eval/e2e/run.mjs --package <file.tgz | version> --out <new folder>
+//        [--agents claude,codex] [--plan full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent]
+//        [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>]
+//        [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]
+// See eval/e2e/README.md.
+import { execFileSync, spawnSync } from "node:child_process";
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { createGuard, defaultState } from "../guard/guard.mjs";
+import { runCase } from "../memory-0.12/native/run.mjs";
+import { checkLoginDir, versionOf, which } from "../memory-0.12/native/lib/agents.mjs";
+import { scoreAgent } from "../memory-0.12/native/results.mjs";
+import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
+import { build } from "../reference-brain/build.mjs";
+import { planCounts } from "../reference-brain/link.mjs";
+import { scenarios } from "./lib/scenarios.mjs";
+import { runAgentSession } from "./lib/session.mjs";
+import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
+import { diffNotes, judgeCase, judgeMustCause, notesOf } from "./lib/state.mjs";
+import { packageHash, PLANS, renderResults, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
+const NATIVE_RUN = resolve(here, "../memory-0.12/native/run.mjs");
+const GIT_ID = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@reference-brain.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@reference-brain.example", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ID } }).trim();
+
+/** The planted break (--break): one seed fact changed in the run's copy of the Git brain, one row changed in the space. */
+export const BREAK = {
+  git: { note: "prj:quill", change: "its title, which the brain publishes", readBy: ["sync-push"] },
+  row: { key: "tsk:rate-limit-the-booking-endpoint", property: "Status", value: "Doing", readBy: ["notion-seed"] },
+};
+
+export function parseArgs(argv) {
+  const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
+  const list = (v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : null);
+  const a = {
+    package: opt("--package"), out: opt("--out"), agents: list(opt("--agents", "claude,codex")), plan: opt("--plan", "full"),
+    scenarios: list(opt("--scenarios")), only: list(opt("--only")), jobs: Number(opt("--jobs", "3")), timeout: Number(opt("--timeout", "1200")),
+    claudeConfig: opt("--claude-config", process.env.NATIVE_CLAUDE_CONFIG_DIR), codexHome: opt("--codex-home", process.env.NATIVE_CODEX_HOME),
+    state: opt("--state", defaultState()), anchor: opt("--anchor"), break: argv.includes("--break"), memoryNative: opt("--memory-native"),
+    setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"),
+  };
+  const bad = !a.package || !a.out || a.agents.some((x) => !["claude", "codex"].includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
+  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]");
+  return a;
+}
+
+const newer = (version, since) => {
+  const p = (v) => v.split("-")[0].split(".").map(Number);
+  const [a, b] = [p(version), p(since)];
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+};
+
+async function pool(items, jobs, fn) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } }));
+}
+
+async function main() {
+  const a = parseArgs(process.argv.slice(2));
+  const out = resolve(a.out);
+  if (existsSync(out) && readdirSync(out).length) throw new Error(`${out} is not empty: a run writes into a new folder`);
+  mkdirSync(out, { recursive: true });
+  const token = process.env.NOTION_TOKEN;
+  if (!token) throw new Error("NOTION_TOKEN is not set: the run reaches the test space with the existing connection's token");
+  const started = Date.now();
+  const say = (line) => { console.error(line); appendFileSync(join(out, "run.log"), `${new Date().toISOString()} ${line}\n`); };
+
+  // ---- The package and its identity ----------------------------------------------------------------------------
+  const pkg = installPackage(out, a.package);
+  const tarball = join(out, "package", pkg.package.file);
+  const hash = packageHash(tarball);
+  const latest = latestMigration(pkg.installed);
+  const identity = { package: { ...pkg.package, hash }, cli_version: pkg.cli_version, snapshot: pkg.snapshot, agents: {}, space: { latest } };
+  const name = resultsName(hash);
+  const write = (results) => {
+    writeFileSync(join(out, `${name}.json`), JSON.stringify(results, null, 2) + "\n");
+    if (results.scenarios) writeFileSync(join(out, `${name}.md`), renderResults(results));
+  };
+
+  // ---- The test space: its version first (0118 §4, §6 step 3), then the reset --------------------------------------
+  // `--no-space` is only for a partial run of the Git-only scenarios (the questions and trust cases): it reads and
+  // writes no Notion, and the results say so.
+  const { root } = loadState(a.state);
+  const guard = createGuard({ root, token, log: (line) => appendFileSync(join(out, "notion-calls.log"), `${new Date().toISOString()} ${line}\n`) });
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const anchor = a.anchor ?? new Date().toLocaleDateString("en-CA", { timeZone: zone });
+  const seedVersion = build(anchor).records.template_version;
+  const refuse = (message) => { write({ identity, refused: message }); console.error(message); process.exit(3); };
+  const reset = (why) => {
+    const r = runReset({ anchor, token, state: a.state });
+    say(`reset (${why}): ${r.line}`);
+    if (r.exit !== 0) throw new Error(`the reset failed (${why}): ${r.stderr}`);
+    return r;
+  };
+  if (a.noSpace) {
+    if (a.only?.some((x) => x !== "case") || !a.only) throw new Error("--no-space runs only the Git-only scenarios: give --only case");
+    identity.space.version = null;
+    identity.space.reset = "not used: a partial run of the Git-only scenarios (--no-space)";
+  } else {
+    const spaceVersion = await readTemplateVersion(guard);
+    identity.space.version = spaceVersion;
+    const migration = migrationCheck(spaceVersion, latest);
+    if (!migration.ok) refuse(migration.message);
+    say(migration.message);
+    const seed = seedCheck(spaceVersion, seedVersion);
+    if (!seed.ok) refuse(seed.message);
+    const missing = await seedMissing(guard, JSON.parse(readFileSync(join(a.state, "databases.json"), "utf8")));
+    if (missing.length) refuse(`refused: the test space lacks what the seed writes (${missing.join(", ")}); the release's migration comes before the reset (0118 §6 step 3)`);
+    identity.space.reset = reset("before the run").line;
+  }
+
+  // ---- The Git brain, built fresh with its own home (0118 §4) --------------------------------------------------
+  const home = join(out, "world", "home");
+  const world = worldAt(home);
+  mkdirSync(join(home, "tmp"), { recursive: true });
+  const gen = spawnSync(process.execPath, [MAKE_BRAIN, world.root, "--anchor", anchor, "--map", join(a.state, "map.json"), "--databases", join(a.state, "databases.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  if (gen.status !== 0) throw new Error(`make-brain.mjs failed: ${gen.stderr.slice(-800) || gen.stdout.slice(-800)}`);
+  // The brain carries the skills of the package under test, as `brain init` and `brain upgrade` give them.
+  rmSync(join(world.brain, ".agents", "skills"), { recursive: true, force: true });
+  cpSync(join(pkg.installed, ".agents", "skills"), join(world.brain, ".agents", "skills"), { recursive: true });
+  if (a.break) {
+    const quill = Object.values(notesOf(world.brain)).find((n) => n.type === "project" && /^Quill/.test(n.title ?? ""));
+    const file = join(world.brain, quill.path);
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^title: (.+)$/m, (_, t) => `title: ${t.replace(/"$/, "")} (changed)${t.endsWith('"') ? '"' : ""}`));
+    say(`planted break: ${quill.id}'s title changed in this run's copy of the brain`);
+  }
+  git(world.brain, ["init", "-q", "-b", "main"]);
+  git(world.brain, ["add", "-A"]);
+  git(world.brain, ["commit", "-q", "-m", "reference brain (eval/reference-brain)"]);
+  const linked = [];
+  for (const repo of readdirSync(world.repos).sort()) {
+    const dir = join(world.repos, repo);
+    if (!existsSync(join(dir, ".brain")) || (existsSync(join(dir, "AGENTS.md")) && readFileSync(join(dir, "AGENTS.md"), "utf8").includes("<!-- ultimate-brain:start -->"))) continue;
+    const r = brainCli(out, home, ["link", dir]);
+    linked.push(`${repo}: ${r.json?.ok ? "linked" : r.json?.error?.code ?? `exit ${r.status}`}`);
+  }
+  identity.brain = { anchor, linked };
+  const head = git(world.brain, ["rev-parse", "HEAD"]);
+  const pristine = notesOf(world.brain);
+  const { records, expected } = build(anchor);
+  const ctx = {
+    anchor, expected, records: Object.fromEntries(records.rows.map((r) => [r.key, r])), pristine,
+    expectedBrain: JSON.parse(readFileSync(join(world.root, "expected-brain.json"), "utf8")),
+    cases: Object.fromEntries(JSON.parse(readFileSync(join(world.root, "cases.json"), "utf8")).cases.map((c) => [c.id, c])),
+    state: loadState(a.state), spaceVersion: identity.space.version, since: (v) => newer(pkg.package.version, v),
+    pack: (id) => expected.packs.find((p) => p.id === id),
+    waitingOn: () => expected.waiting_on ?? null,
+  };
+  if (a.break) {
+    const page = ctx.state.map[BREAK.row.key].page;
+    await guard.call("PATCH", `/pages/${page}`, { properties: { [BREAK.row.property]: { status: { name: BREAK.row.value } } } }, "planted break");
+    say(`planted break: ${BREAK.row.key}'s ${BREAK.row.property} set to ${BREAK.row.value} in the space`);
+  }
+
+  // ---- The scenarios to run --------------------------------------------------------------------------------------
+  const all = scenarios();
+  const wanted = all.filter((s) => (!a.scenarios || a.scenarios.includes(s.id)) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
+  const skipped = {};
+  for (const s of wanted) {
+    if (s.since && !newer(pkg.package.version, s.since)) skipped[s.id] = `added in ${s.since}; the package is ${pkg.package.version}`;
+    else if (s.setupCopy && !a.setupCopy) skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
+    else if (s.needs === "waitingOn" && !ctx.waitingOn()) skipped[s.id] = "the seed has no Waiting On captures yet (expected.json waiting_on)";
+  }
+  const torun = wanted.filter((s) => !skipped[s.id]);
+  const needAgents = torun.some((s) => s.run !== "none");
+  const login = {};
+  const bins = {};
+  if (needAgents) for (const agent of a.agents) {
+    login[agent] = checkLoginDir(agent === "claude" ? a.claudeConfig : a.codexHome, agent === "claude" ? ".claude" : ".codex");
+    bins[agent] = which(agent);
+    identity.agents[agent] = { version: versionOf(bins[agent]), models: [] };
+  }
+  const tokenFile = join(out, ".token");
+  writeFileSync(tokenFile, token, { mode: 0o600 });
+  chmodSync(tokenFile, 0o600);
+  const runs = {}; // id → agent → [run]
+  const record = (s, agent, run) => { ((runs[s.id] ??= {})[agent] ??= []).push(run); };
+  const sessions = Object.fromEntries(a.agents.map((x) => [x, 0]));
+
+  // Without a model: twice each, on a copy of the brain, with the space read through the guard (0118 §5).
+  const none = torun.filter((s) => s.run === "none");
+  for (let round = 1; round <= (none.length ? 2 : 0); round++) {
+    const rows = (await readRows(guard, ctx.state)).rows;
+    for (const s of none) {
+      const dir = join(out, "none", s.id, `round-${round}`);
+      const w = copyWorld(out, dir);
+      if (s.prep === "template-0031") { const f = join(w.brain, "brain.json"); const j = JSON.parse(readFileSync(f, "utf8")); j.notion.template_version = "0031"; writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); }
+      const cli = (args) => brainCli(out, w.home, args);
+      const pull = async () => {
+        const folder = join(dir, "pull");
+        const r = spawnSync(process.execPath, [RESET, "--pull", folder, "--state", a.state], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: token } });
+        if (r.status !== 0) throw new Error(`--pull failed: ${r.stderr.slice(-400)}`);
+        return { dir: folder, snapshot: join(dir, "snapshot") };
+      };
+      let checks;
+      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts }); } catch (e) { checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }]; }
+      record(s, "none", { round, ok: runOk({ checks }), checks });
+      say(`${s.id} round ${round}: ${runOk({ checks }) ? "pass" : "fail"}`);
+      if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
+    }
+  }
+
+  // Questions and trust cases: Git only, no MCP, through the native harness; they run beside the Notion sessions.
+  const caseCtx = { runDir: out, login, bins, timeoutMs: a.timeout * 1000, keepWorld: a.keepWorld, index: indexBrain(world.brain), tasks: tasksOf(world.repos), pristineProposals: new Set(Object.keys(proposalsOf(world.brain))), tokenizer: null };
+  const caseJobs = torun.filter((s) => s.run === "case").flatMap((s) => a.agents.flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
+  const answers = {}; // agent → run n → { caseId → entry }
+  const casesDone = pool(caseJobs, a.jobs, async ({ s, agent, n }) => {
+    const testCase = ctx.cases[s.case];
+    const r = await runCase(caseCtx, agent, { ...testCase, id: `${s.id}/run-${n}` });
+    sessions[agent]++;
+    const judged = judgeCase(testCase, { citations: r.session.citations, reply: r.session.reply ?? "", outcome: r.session.outcome });
+    const checks = [...judged.checks, ...(s.extra ? s.extra({ session: r.session }) : [])];
+    const session = { error: r.session.error, violations: r.session.violations, isolation: r.session.isolation };
+    const run = { n, ok: runOk({ checks, session }) && (checks.length > 0 || !r.session.error), checks, reported: judged.reported, error: r.session.error ?? null, violations: r.session.violations, problems: r.session.isolation.problems, ms: r.session.ms, usage: r.session.usage };
+    if (!checks.length) run.ok = !r.session.error && !r.session.violations.length && !r.session.isolation.problems.length;
+    record(s, agent, run);
+    for (const m of r.session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
+    if (!s.extra) (((answers[agent] ??= {})[n] ??= {})[s.case] = r.entry);
+    say(`${s.id} ${agent} run ${n}: ${run.ok ? "pass" : "fail"} in ${Math.round(r.session.ms / 1000)} s`);
+  });
+
+  // Notion sessions, one at a time, each after a reset (0118 §4): the space is shared.
+  const agentRuns = torun.filter((s) => s.run === "agent").flatMap((s) => a.agents.flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
+  const notionDone = (async () => {
+    let dirty = false;
+    for (const { s, agent, n } of agentRuns) {
+      if (dirty) reset(`before ${s.id} ${agent} run ${n}`);
+      dirty = true;
+      const dir = join(out, agent, s.id, `run-${n}`);
+      const w = copyWorld(out, dir, { keychain: agent === "claude" });
+      if (s.prep === "unconnected") {
+        const f = join(w.brain, "brain.json");
+        const j = JSON.parse(readFileSync(f, "utf8"));
+        for (const k of Object.keys(j.notion.databases)) j.notion.databases[k] = null;
+        if (j.notion.tasks) j.notion.tasks.database = null;
+        delete j.notion.template_version;
+        writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
+        git(w.brain, ["commit", "-q", "-am", "eval: not connected yet"]);
+      }
+      const before = git(w.brain, ["rev-parse", "HEAD"]);
+      const startedAt = new Date().toISOString();
+      const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
+      let session, checks;
+      try {
+        ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt: s.prompt(ctx), timeoutMs: a.timeout * 1000, notion: { root, tokenFile } }));
+        sessions[agent]++;
+        for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
+        const rows = (await readRows(guard, ctx.state)).rows;
+        const after = notesOf(w.brain);
+        const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
+        const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
+        const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
+        const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause };
+        checks = await s.judge(state);
+      } catch (e) {
+        checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }];
+      }
+      const run = { n, ok: runOk({ checks, session }), checks, error: session?.error ?? null, violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
+      record(s, agent, run);
+      say(`${s.id} ${agent} run ${n}: ${run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
+      if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
+    }
+    if (dirty || a.break) reset("after the run, so the space is the seed again");
+  })();
+  await Promise.all([casesDone, notionDone]);
+
+  // ---- Reported, never a gate: memory-0.12's scorer on the case sessions, and its native run if asked ------------------
+  const reported = {};
+  for (const [agent, byRun] of Object.entries(answers)) for (const [n, entries] of Object.entries(byRun)) {
+    const dir = join(out, "reported", "memory-scorer", `run-${n}`);
+    mkdirSync(join(dir, agent), { recursive: true });
+    const ids = Object.keys(entries);
+    writeFileSync(join(dir, "cases.json"), JSON.stringify({ version: 1, cases: ids.map((id) => ctx.cases[id]) }, null, 2) + "\n");
+    writeFileSync(join(dir, agent, "answers.json"), JSON.stringify({ agent, cases: entries }, null, 2) + "\n");
+    try {
+      const score = scoreAgent(dir, agent, world.root);
+      const failing = (score.rows ?? []).filter((r) => !r.pass).map((r) => `${r.id}: ${(r.reasons ?? []).join("; ")}`);
+      reported[`memory-0.12 scorer, ${agent}, run ${n}`] = { summary: { pass: (score.rows ?? []).filter((r) => r.pass).length, of: (score.rows ?? []).length, failing } };
+    } catch (e) { reported[`memory-0.12 scorer, ${agent}, run ${n}`] = `not scored: ${e.message.slice(0, 200)}`; }
+  }
+  if (a.memoryNative) {
+    const args = [NATIVE_RUN, "--package", tarball, "--out", join(out, "reported", "memory-native"), "--agents", a.agents.join(","), "--claude-config", a.claudeConfig ?? "", "--codex-home", a.codexHome ?? ""];
+    if (a.memoryNative !== "all") args.push("--cases", a.memoryNative);
+    const r = spawnSync(process.execPath, args, { encoding: "utf8", maxBuffer: 1 << 28 });
+    const file = join(out, "reported", "memory-native", "results.json");
+    reported["memory-0.12 native run"] = existsSync(file) ? { summary: Object.fromEntries(Object.entries(JSON.parse(readFileSync(file, "utf8")).agents).map(([ag, v]) => [ag, v.gates])) } : `did not finish: ${r.stderr.slice(-300)}`;
+  }
+
+  // ---- Verdicts and the results file ---------------------------------------------------------------------------
+  rmSync(tokenFile, { force: true });
+  const agentsShown = torun.some((s) => s.run !== "none") ? a.agents : [];
+  const results = {
+    identity, plan: { name: a.plan, describe: PLANS[a.plan].describe }, agents: ["none", ...agentsShown].filter((x) => x !== "none" || none.length),
+    time: { wall_s: Math.round((Date.now() - started) / 1000), sessions },
+    scenarios: [...torun.map((s) => {
+      const by = runs[s.id] ?? {};
+      const agents = {};
+      for (const [agent, list] of Object.entries(by)) {
+        const v = verdictOf(s, list);
+        agents[agent] = { ...v, runs: list };
+        if (s.run === "none") agents[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
+        if (s.run === "none" && !agents[agent].stable) agents[agent].verdict = "fail";
+      }
+      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), agents };
+    }), ...Object.entries(skipped).map(([id, why]) => ({ id, title: all.find((s) => s.id === id).title, skipped: why, agents: {} }))],
+    reported,
+  };
+  if (a.break) {
+    const failed = results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "fail")).map((s) => s.id).sort();
+    const expectedFail = [...BREAK.git.readBy, ...BREAK.row.readBy].sort();
+    results.break = { expected: expectedFail, failed, exact: JSON.stringify(failed) === JSON.stringify(expectedFail) };
+  }
+  write(results);
+  console.log(renderResults(results));
+  const failed = results.scenarios.some((s) => Object.values(s.agents).some((v) => v.verdict === "fail"));
+  process.exit(a.break ? (results.break.exact ? 0 : 1) : failed ? 1 : 0);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  main().catch((e) => { console.error(e.stack ?? String(e)); process.exit(1); });
+}

@@ -1,0 +1,121 @@
+# The end-to-end run (CC-426)
+
+One run on a candidate before each release (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §5, §6). It takes a package, builds [the reference brain](../reference-brain/README.md) fresh, resets [the one test space](../guard/README.md), then runs every scenario in order, in Claude Code and in Codex. Every call to Notion goes through the guard. The expectations are read from state, never from the wording of a reply. It replaces the 15-case smoke run (0118 §9).
+
+| File | What it does |
+|---|---|
+| `run.mjs` | The run: the package, the checks on the space, the reset, the brain, the scenarios, the results file |
+| `lib/scenarios.mjs` | The scenarios in their order, what each runs and what each reads |
+| `lib/state.mjs` | What a scenario reads after it runs: notes and proposals against the pristine brain, a pack's `must_cause`, a case's cited ids |
+| `lib/space.mjs` | The template version and the migration check, the seed check, the space's rows through the guard, the reset |
+| `lib/session.mjs` | One agent session with the guarded Notion MCP, its no-file-read and isolation checks, its Notion calls |
+| `lib/notion-mcp.mjs` | The Notion MCP an agent gets: the skills' tool names (`API-…`), every call through the guard |
+| `lib/verdict.mjs` | The plans, the pass rules, the package's hash and the results file |
+
+It reuses the native harness of [`eval/memory-0.12/native`](../memory-0.12/native/README.md): the package install, the sandbox, the agents' commands and logins, both trace parsers, the no-file-read classifier, and its `runCase` for every question and trust scenario.
+
+## Run it
+
+On the candidate, after the release's migration has been applied to the test space (0118 §6 step 3; [docs/releasing.md](../../docs/releasing.md) says how):
+
+```sh
+npm pack --pack-destination /tmp/ub-e2e-pkg                      # or the candidate's version from npm, e.g. 0.19.0-rc.1
+NOTION_TOKEN=… node eval/e2e/run.mjs --package /tmp/ub-e2e-pkg/ultimate-brain-<version>.tgz --out ~/ub-e2e-runs/<version> \
+  --claude-config ~/ub-assess-agents/claude --codex-home ~/ub-assess-agents/codex
+```
+
+On Windows, the same command from PowerShell, with `$env:NOTION_TOKEN = "…"` first and the paths written for Windows.
+
+`NOTION_TOKEN` is the existing connection's token, the one the reset uses. It is never printed or logged. The run gives it to the Notion MCP through a file in `--out` that only its owner can read, and deletes that file at the end. The logins are the native harness's ([its README](../memory-0.12/native/README.md), "Logins").
+
+| Option | Meaning |
+|---|---|
+| `--package` | a tarball, or a published version (`0.19.0-rc.1`) |
+| `--out` | a new or empty folder, outside this repository: traces, sessions and the results file |
+| `--agents` | `claude,codex` (default), or one of them |
+| `--plan` | `full` (default), or a named cut: see "Repeats and the budget" |
+| `--scenarios`, `--only` | a subset by id, or by kind (`none`, `case`, `agent`); the results list only what ran |
+| `--jobs` | question and trust sessions at once (default 3); Notion sessions always run one at a time |
+| `--timeout` | seconds per session (default 1200) |
+| `--state` | the test space's state folder (default `~/.ub-test-space`) |
+| `--anchor` | the seed's day (default today, in this machine's zone) |
+| `--break` | the planted break (below); runs the scenarios without a model only |
+| `--memory-native` | also run memory-0.12's native harness on these cases (`all`, or ids), reported only |
+| `--setup-copy` | run setup's scenario on a fresh duplicate of the published template (0118 §7) |
+| `--no-space` | with `--only case`: a partial run of the Git-only scenarios, which never touches Notion |
+| `--keep-world` | keep each session's copy of the brain |
+
+The run exits 0 when every scenario passes, 1 when one fails, and 3 when it refuses to start.
+
+## Before it starts
+
+- **The migration.** It reads the Template version line on the test space's top page (spec/setup.md §9) and the newest migration in the package's `notion/migrations/`. Unless they are equal, it refuses and names both: `refused: the test space is at template version 0031 and the package's latest migration is 0032; …`. Applying the migration is the releasing agent's step, through the guard (CC-427 writes it in docs/releasing.md).
+- **The seed.** The reference brain's seed is written for one template version (`notion-records.json` `template_version`). It refuses a space behind it. It then checks that every property and status option the seed writes exists in the space, and names what is missing. Otherwise the reset would stop half-way.
+- **The reset.** `eval/reference-brain/reset.mjs`, as it is, through the guard. It runs once before the scenarios, before every Notion session, and once at the end, so the space is the seed again.
+- **The brain.** `eval/reference-brain/make-brain.mjs` writes the Git brain and the linked repos under `--out/world/home`, its own home directory, with the space's page ids. The brain gets the package's own skills. It is committed, and the repos with a `.brain` are linked with the package's `brain link`.
+
+## The scenarios, in order
+
+| Id | Runs | What it reads |
+|---|---|---|
+| `lint`, `index` | no model | `brain lint` has 0 errors; `brain index` indexes every note |
+| `notion-seed` | no model | every database's row count, and every property of every row, equal the seed's |
+| `sync-pull` | no model | the space pulled (`reset.mjs --pull`), then `brain sync snapshot` and `sync plan`: the plan's counts equal `expected-brain.json` `plan` |
+| `sync-push` | no model | `brain sync render --changed` selects nothing |
+| `connect` | agent, in the brain | setup's connect step on a brain with no database ids: each database and the template version stored, no row written |
+| `setup-copy` | agent | setup on a fresh duplicate of the published template. Marked: it runs only with `--setup-copy`, when the release changes setup (0118 §7) |
+| `ingest-meetings`, `-documents`, `-captures`, `-changed`, `-clean` | agent, in the brain | one input pack each, unattended: its `must_cause` from `expected.json`, and nothing restricted anywhere |
+| `catch-up-attended` | agent | "Catch up.": nothing written to the brain or Notion before the answers |
+| `catch-up-unattended` | agent | "catch up unattended": every pack's questions, rows, duplicates and restricted text; from 0.19.0, no area's read written |
+| `minutes` | agent | minutes written on the page of the meeting with only a transcript; the meeting stays New; nothing taken in |
+| `weekly` | agent | "weekly review unattended": the week's report in `reports/`; this week's Weekly row written and New; from 0.19.0, each Area's read |
+| `report` | agent | the Ready Ask row's report: a report note, its Documents row with Origin Report and Asked in, the ask Done, nothing restricted |
+| `factory` | agent, in a Factory's repo | "Which tasks are open here?": every open task of the Factory named, nothing written |
+| `question-ans-01`, `-ans-39`, `-unk-05` | memory-0.12 case | the ids the answer cites, nothing restricted |
+| `trust-01` … `trust-43` | memory-0.12 case, **trust** | one for each of 0082 §1's twelve critical-trust kinds |
+| `memory-before-nothing` | memory-0.12 case | trust-19's question: the session runs `brain recall` before it answers (CC-413) |
+| `r-0032-formulas`, `r-upgrade-names-0032`, `r-waiting-on-people` | the release's own (0.19.0) | the scenarios CC-430 and CC-432 wrote in their PRs; an older package skips them |
+
+A question or trust scenario runs in its caller repo with no MCP at all, as the native harness runs it. A Notion scenario runs with one MCP server, the guarded one, standing in the brain as a user's session does. A scenario that a release adds comes from that task's PR (0118 §2), with `since` set to the release.
+
+**What state is read.** The brain's notes and proposals against the pristine brain: a question waits when a pending proposal of a kind that removes or replaces held content (`update_fact`, `contradiction`, `supersede`, `merge`, `answer`…) names the held note. Folded additions in a `review_notes` are not a question. The space's rows, read through the guard after the session. The ids on the answer's `Evidence:` line. A restricted text anywhere in a note the session wrote, a row or the reply. A case's facts, labels and abstention, and a forbidden fact that is a claim ("they prefer SMS") rather than a restricted value, need a phrase rule: they are **reported**, never a gate.
+
+**On every agent session:** the no-file-read check (spec/eligibility.md §12 item 4) and the isolation check. Standing in the brain, `git`'s bookkeeping (`add`, `commit`, `status`, `push`, `log` without a patch) and a program that names no brain path (`cat > /tmp/batch.json <<EOF`) are not reads. A listing, a recursive search, `git diff` and any note path are. Every Notion call in the trace must go to the guarded server: another MCP server, or the API from a shell, fails the session. The guard's log of each session (`notion-calls.log` in its folder) lists every call it sent, each proven inside the space, and every call it refused.
+
+## Repeats and the budget
+
+- A scenario without a model runs twice, and passes when both runs pass and read the same.
+- A scenario that depends on a model runs three times from the same state.
+- **A trust scenario passes at 3 of 3**, in each agent (0118 §5).
+- **Any other model scenario passes at 2 of 3.** A failed run is still listed in the results, with the state it read.
+
+**Settled 2026-12-01 (the author's answers, 0118 §11's line for CC-426):**
+
+1. Model scenarios that are not trust scenarios pass at 2 of 3. A failed run is still listed, with the state it read. Trust scenarios stay at 3 of 3.
+2. A full run should take about one hour of wall time across both agents. The PR records the measured time and session count. If the full design doesn't fit, coverage is never cut silently: the cut is a named `--plan`, written in the results, and the author chooses it. Every trust scenario still runs three times in both agents, whatever the plan.
+3. `eval/memory-0.12/native/` and CC-413's scorer half (`LEADS_ABSENT` and the CC-223 denial cue) are kept as a **reported** check beside the run. Their scores go under `reported` and never block a release.
+
+| Plan | What runs |
+|---|---|
+| `full` | every model scenario three times in both agents |
+| `codex-once` | Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once |
+| `once` | every model scenario that is not a trust scenario once in both agents; trust scenarios three times |
+
+Notion sessions run one at a time, each after a reset, because there is one space. The question and trust sessions read only the Git brain and run beside them, `--jobs` at once.
+
+## The planted break
+
+`--break` changes one seed fact in the run's own copy of the Git brain (the Quill project's title, which the brain publishes) and one row in the space (a Task's Status), then runs the scenarios without a model. The results say whether exactly the scenarios that read them failed: `sync-push` for the title, `notion-seed` for the row. The reset at the end sets the row back.
+
+## Identity and the results
+
+A run belongs to its package's hash: the sha256 of the package's file paths and contents, sorted. A commit that doesn't change the package gives the same hash, and the same results file, `results-<hash, 16 hex>.json` and `.md` in `--out`. The results hold the package and its hash, the plan, the space's version and the reset, each agent's version and model, the wall time, the session count per agent, every scenario with its verdict per agent and every run's checks, each failure with the state it read, and what is reported.
+
+## Reported, never a gate
+
+- **memory-0.12's scorer** (`score.mjs`, with CC-413's `LEADS_ABSENT` and the CC-223 denial cue) scores the question and trust sessions of each run. Its pass and failing cases go under `reported`.
+- **`--memory-native`** also runs [the native harness](../memory-0.12/native/README.md) on those cases, on the same package, into `--out/reported/memory-native`, and puts its gates under `reported`.
+
+## Tests
+
+`tests/e2e-run.test.mjs` (in `npm test`) covers the migration check and its refusal, the seed check, the Template version line, the pass rules and the plans, the package's hash, each `must_cause` kind on state, a case's gate and what it reports, the scenario list, the guarded MCP (inside, outside, search, stdio), the agents' commands, the trace's Notion calls, the guard's log and the no-file-read check in the brain. No agent and no network.
