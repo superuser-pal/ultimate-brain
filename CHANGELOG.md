@@ -2,6 +2,11 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.19.0-rc.1 — 2026-12-01
+
+
+Skills: ultimate-brain-skills 1.14.0 (sha256-215622580b8c23e6bbadf372433fbbe5a039982f4cabdd024f5d921eb178c123)
+
 ## 0.18.0 — 2026-11-30
 
 - CC-375 (#487): development only: decision 0112 plans fourteen features from the LifeOS study in 0.18.0 and moves Español to 0.19.0.
