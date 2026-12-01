@@ -196,7 +196,7 @@ A memory that turns out to be knowledge about the world is promoted by a reviewe
 | | Claude Code | Codex |
 |---|---|---|
 | Opening recall | The `brain link` instruction block tells the agent to run `brain recall --pack --json` before substantive work and read its `text` (cli.md §5.12) | The same block, the same rule |
-| Targeted recall | The block's `How:` paragraph names `brain recall --search` beside `brain query --candidates`, to run before the agent says the brain has nothing (cli.md §5.12, CC-444): Claude Code may answer from the block's commands without loading the `brain-query` skill | The same block; Codex also reads the skill, whose step 3 says the same |
+| Targeted recall | The block's `How:` paragraph names `brain recall --search` beside `brain query --candidates`, to run before the agent says the brain has nothing (cli.md §5.12, CC-444): Claude Code may answer from the block's commands without loading the `brain-query` skill. In the brain itself, trust rule 2 of the rules block says the same (`templates/brain/AGENTS.md`, which `brain upgrade` writes, cli.md §5.15 step 1) | The same block and rule; Codex also reads the skill, whose step 3 says the same |
 | Closing review | "Wrap up", plus the optional offer (§3.1) | "Wrap up" only |
 | Remember this | Both, any time | Both, any time |
 
