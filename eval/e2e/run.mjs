@@ -29,7 +29,10 @@ import { packageHash, PLANS, renderResults, resultsName, runOk, runsFor, verdict
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
 const NATIVE_RUN = resolve(here, "../memory-0.12/native/run.mjs");
-const GIT_ID = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@reference-brain.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@reference-brain.example", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+const GIT_ID = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@reference-brain.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@reference-brain.example", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+  // No background gc after a commit: a detached `git gc --auto` packs and deletes loose objects while copyWorld walks
+  // .git, and the copy crashes (seen in the probe runs).
+  GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "gc.auto", GIT_CONFIG_VALUE_0: "0", GIT_CONFIG_KEY_1: "maintenance.auto", GIT_CONFIG_VALUE_1: "false" };
 const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ID } }).trim();
 
 /** The planted break (--break): one seed fact changed in the run's copy of the Git brain, one row changed in the space. */
