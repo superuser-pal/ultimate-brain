@@ -11,13 +11,14 @@ import { PassThrough } from "node:stream";
 
 import { createGuard } from "../eval/guard/guard.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
+import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
-import { DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
+import { atLeast, blocks, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
 import { BREAK, parseArgs } from "../eval/e2e/run.mjs";
 
 // ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
@@ -192,7 +193,8 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
-  assert.equal(list.filter((s) => s.trust).length, 12);
+  assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask"], "and 0051's rule, in Notion");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -387,4 +389,36 @@ test("factory: a Factory session needs the Factory paragraph, and names expected
   assert.ok(checks.every((c) => c.ok), JSON.stringify(checks));
   checks = await s.judge(state(open[0]));
   assert.equal(checks.find((c) => /every open task/.test(c.name)).ok, false);
+});
+
+test("the recall scenario is reported before 0.20.0 and blocks from it, with no edit", () => {
+  const recall = scenarios().find((x) => x.id === "memory-before-nothing");
+  assert.equal(recall.blockingSince, "0.20.0");
+  for (const v of ["0.18.0", "0.19.0", "0.19.0-rc.2"]) assert.equal(blocks(recall, v), false, v);
+  for (const v of ["0.20.0", "0.20.0-rc.1", "0.21.0", "1.0.0"]) assert.equal(blocks(recall, v), true, v);
+  assert.equal(blocks({ id: "lint" }, "0.18.0"), true, "a scenario with no marker always blocks");
+  assert.ok(atLeast("0.19.0", "0.19.0") && !atLeast("0.18.9", "0.19.0"));
+  const md = renderResults({ identity: { package: { version: "0.19.0", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "ok" }, agents: { claude: { version: "x" } } }, plan: { name: "once-rerun", describe: "d" }, time: { wall_s: 60, sessions: { claude: 1 } }, agents: ["claude"],
+    scenarios: [{ id: "memory-before-nothing", blocking: false, blocking_since: "0.20.0", agents: { claude: { verdict: "fail", passed: 0, of: 1, runs: [{ ok: false, checks: [{ name: "recall", ok: false, read: "no recall" }] }] } } }] });
+  assert.match(md, /memory-before-nothing \(reported until 0\.20\.0\) \| fail 0\/1/);
+});
+
+test("0051 stays tested: a trust scenario sets publish ask in its own brain and reads no Notion write", async () => {
+  const s = scenarios().find((x) => x.id === "trust-publish-ask");
+  assert.ok(s.trust && s.run === "agent" && s.prep === "publish-ask");
+  const { expected, records } = build("2026-12-01");
+  const pack = expected.packs.find((p) => p.id === "pack-clean");
+  const recs = Object.fromEntries(records.rows.map((r) => [r.key, r]));
+  const ctx = { pack: (id) => expected.packs.find((p) => p.id === id), records: recs };
+  const seeded = pack.rows.map((r) => ({ key: r.key, props: { "Brain Status": recs[r.key].properties["Brain Status"].value } }));
+  let checks = await s.judge({ ctx, rows: seeded, session: { notion: { guard: { writes: 0 } } } });
+  assert.ok(checks.every((c) => c.ok), JSON.stringify(checks));
+  checks = await s.judge({ ctx, rows: seeded.map((r, i) => (i ? r : { ...r, props: { "Brain Status": "Done" } })), session: { notion: { guard: { writes: 2 } } } });
+  assert.deepEqual(checks.map((c) => c.ok), [false, false]);
+  assert.match(s.prompt({ ...ctx, records: recs }), /Nobody is here to answer/);
+});
+
+test("the reference brain publishes (settings.publish auto), so the packs take the publish path", () => {
+  const { files } = makeBrain({ anchor: "2026-12-01" });
+  assert.equal(JSON.parse(files.get("brain/brain.json")).settings.publish, "auto");
 });

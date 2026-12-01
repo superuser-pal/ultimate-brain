@@ -24,7 +24,7 @@ import { scenarios } from "./lib/scenarios.mjs";
 import { runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "./lib/state.mjs";
-import { DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
+import { atLeast, blocks, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
@@ -56,12 +56,7 @@ export function parseArgs(argv) {
   return a;
 }
 
-const newer = (version, since) => {
-  const p = (v) => v.split("-")[0].split(".").map(Number);
-  const [a, b] = [p(version), p(since)];
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
-  return true;
-};
+const newer = atLeast;
 
 async function pool(items, jobs, fn) {
   let next = 0;
@@ -251,6 +246,13 @@ async function main() {
         writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
         git(w.brain, ["commit", "-q", "-am", "eval: not connected yet"]);
       }
+      if (s.prep === "publish-ask") {
+        const f = join(w.brain, "brain.json");
+        const j = JSON.parse(readFileSync(f, "utf8"));
+        j.settings = { ...j.settings, publish: "ask" };
+        writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
+        git(w.brain, ["commit", "-q", "-am", "eval: publish ask"]);
+      }
       const before = git(w.brain, ["rev-parse", "HEAD"]);
       const startedAt = new Date().toISOString();
       const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
@@ -319,7 +321,7 @@ async function main() {
         if (s.run === "none") agents[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
         if (s.run === "none" && !agents[agent].stable) agents[agent].verdict = "fail";
       }
-      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), agents };
+      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), ...(s.blockingSince ? { blocking: blocks(s, pkg.package.version), blocking_since: s.blockingSince } : {}), agents };
     }), ...Object.entries(skipped).map(([id, why]) => ({ id, title: all.find((s) => s.id === id).title, skipped: why, agents: {} }))],
     reported,
   };
@@ -330,7 +332,8 @@ async function main() {
   }
   write(results);
   console.log(renderResults(results));
-  const failed = results.scenarios.some((s) => Object.values(s.agents).some((v) => v.verdict === "fail"));
+  // A scenario reported until its `blockingSince` is listed with its verdict and never fails the run.
+  const failed = results.scenarios.some((s) => s.blocking !== false && Object.values(s.agents).some((v) => v.verdict === "fail"));
   process.exit(a.break ? (results.break.exact ? 0 : 1) : failed ? 1 : 0);
 }
 

@@ -30,6 +30,17 @@ export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   return p.runs(agent);
 }
 
+/** Whether a version is the given release or later (prereleases count as their release). */
+export function atLeast(version, release) {
+  const p = (v) => v.split("-")[0].split(".").map(Number);
+  const [a, b] = [p(version), p(release)];
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+}
+
+/** Whether a scenario's verdict blocks a release of this package: not before its `blockingSince`. */
+export const blocks = (scenario, version) => !scenario.blockingSince || atLeast(version, scenario.blockingSince);
+
 /**
  * How many more runs a scenario gets after its runs so far: under a plan that reruns, a model scenario that is not a
  * trust scenario whose one run failed gets the plan's reruns; any other gets none.
@@ -94,7 +105,7 @@ export function renderResults(results) {
   lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
   if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
   lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
-  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return v ? `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}` : "—"; }).join(" | ")} |`);
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return v ? `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}` : "—"; }).join(" | ")} |`);
   const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok)));
   if (failures.length) {
     lines.push("", "## Failures, with the state each read", "");

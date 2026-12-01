@@ -390,6 +390,9 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   const brainJson = JSON.parse(files.get(brainJsonPath));
   const repoNames = new Set(brainJson.repos.map((x) => x.name));
   brainJson.modules = { domains: true, orgs: true, documents: true, reports: true, tasks: true, planning: true, factories: true };
+  // The brain publishes after each run (schema.md §12 `publish: auto`), so the packs' unattended runs take the publish
+  // path and their rows end Done; 0051's `ask` is tested by the e2e run's own scenario (coordinator, 2026-12-01).
+  brainJson.settings = { ...brainJson.settings, publish: "auto" };
   brainJson.notion.template_version = records.template_version;
   brainJson.notion.databases.factories = "";
   Object.assign(brainJson, setNotionDatabases(brainJson, databases));
