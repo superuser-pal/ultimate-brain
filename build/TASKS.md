@@ -147,7 +147,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-439 | The area brief's read: the contract | `spec/schema.md` §16.3, `spec/cli.md`, the weekly review's spec, `docs/notion-space-design.md`, `notion/views-guide.md` | after CC-438 | `todo` |
 | CC-440 | The area brief's read: the CLI | `src/`, `tests/` | after CC-439 | `todo` |
 | CC-441 | The Domain home tests follow 0120's layout | `tests/` | now | `done` (#529) |
-| CC-444 | Claude Code asks the brain's memory before saying it found nothing | `spec/`, `src/`, `templates/brain/AGENTS.md`, `tests/`, `eval/e2e/`, `docs/releasing.md` | after CC-426's runner; (3) after CC-427 | `review` |
+| CC-444 | Claude Code asks the brain's memory before saying it found nothing | `spec/`, `src/`, `templates/brain/AGENTS.md`, `tests/`, `eval/e2e/`, `docs/releasing.md` | after CC-426's runner; (3) after CC-427 | `done` (#540) |
 
 ### CC-423 · Record 0118: one release per planned set, the reference brain and one end-to-end run · `done` (#518)
 **Release:** 0.19.0
@@ -318,7 +318,7 @@ Settled 2026-12-01 (coordinator): no `brain status` change; a failed read shows 
 **Depends on:** U-54, 0.19.0 released.
 **Moved 2026-12-01 (coordinator):** runs after 0.19.0 is published (0122), and release.mjs refuses a version with an open row; its Changelog line ships in 0.20.0's notes.
 
-### CC-444 · Claude Code asks the brain's memory before saying it found nothing · `review`
+### CC-444 · Claude Code asks the brain's memory before saying it found nothing · `done` (#540)
 **Release:** 0.19.0
 **Changelog:** In Claude Code, the brain asks its memory before it tells you it found nothing, so a lesson it inferred is no longer missed.
 **Moved:** from CC-413 (0.20.0) by the author's answer of 2026-12-01, after CC-426's run showed trust-14 failing 0 of 3 in Claude Code.
