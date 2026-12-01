@@ -9,6 +9,9 @@
 //   since          the release that brought it: an older package skips it
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const QUESTION_CASES = ["ans-01", "ans-39", "unk-05"];
 
@@ -186,11 +189,18 @@ export function scenarios() {
   list.push({
     id: "factory", title: "A Factory session lists its open tasks", run: "agent", cwd: "repo:harbor-api",
     prompt: () => "Which tasks are open here?",
-    async judge({ reply, ctx, session, diff }) {
-      const open = Object.values(ctx.records).filter((r) => r.database === "Tasks" && (r.properties.Factory?.value ?? []).includes("fac:harbor-api") && ["To Do", "Doing", "Waiting On"].includes(r.properties.Status?.value));
+    // A Factory session is the one connected-workflows.md §15 defines: the Factory paragraph of the folder's
+    // instruction block (cli.md §5.12) starts it, and brain link writes that paragraph only when a workflow whose
+    // destination is the Factory is open. Its open tasks are To Do, Doing or no status, archived ones left out (§9.4
+    // `open_tasks`): Waiting On, Someday and Done are not listed.
+    async judge({ reply, ctx, session, diff, world }) {
+      const block = ["AGENTS.md", "CLAUDE.md"].map((f) => { try { return readFileSync(join(world.repos, "harbor-api", f), "utf8"); } catch { return ""; } }).join("\n");
+      const started = /This folder is the Factory \*\*harbor-api\*\* in Notion/.test(block);
+      const open = Object.values(ctx.records).filter((r) => r.database === "Tasks" && !r.properties.Archived?.value && (r.properties.Factory?.value ?? []).includes("fac:harbor-api") && [undefined, null, "", "To Do", "Doing"].includes(r.properties.Status?.value));
       const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'");
       const missing = open.filter((r) => !norm(reply).includes(norm(r.properties.Name.value)));
-      return [check("every open task of the Factory is named", missing.length === 0, missing.length ? `missing: ${missing.map((r) => r.properties.Name.value).join("; ")}` : `${open.length} named`),
+      return [check("the folder's instruction block starts a Factory session", started, started ? "Factory paragraph present" : "no Factory paragraph in harbor-api's instruction block: brain link writes it only for an open workflow, and the reference brain holds no workflow record"),
+        check("every open task of the Factory is named", missing.length === 0, missing.length ? `missing: ${missing.map((r) => r.properties.Name.value).join("; ")}` : `${open.length} named`),
         check("listing writes nothing", session.notion.guard.writes === 0 && !diff.created.length, `${session.notion.guard.writes} Notion writes, ${diff.created.length} notes`)];
     },
   });

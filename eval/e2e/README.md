@@ -70,7 +70,7 @@ The run exits 0 when every scenario passes, 1 when one fails, and 3 when it refu
 | `minutes` | agent | minutes written on the page of the meeting with only a transcript; the meeting stays New; nothing taken in |
 | `weekly` | agent | "weekly review unattended": the week's report in `reports/`; this week's Weekly row written and New; from 0.19.0, each Area's read |
 | `report` | agent | the Ready Ask row's report: a report note, its Documents row with Origin Report and Asked in, the ask Done, nothing restricted |
-| `factory` | agent, in a Factory's repo | "Which tasks are open here?": every open task of the Factory named, nothing written |
+| `factory` | agent, in a Factory's repo | "Which tasks are open here?": the folder's instruction block has the Factory paragraph (a session of connected-workflows.md §15, which `brain link` writes only for an open workflow); every open task of the Factory (To Do, Doing or no status, not archived) named; nothing written |
 | `question-ans-01`, `-ans-39`, `-unk-05` | memory-0.12 case | the ids the answer cites, nothing restricted |
 | `trust-01` … `trust-43` | memory-0.12 case, **trust** | one for each of 0082 §1's twelve critical-trust kinds |
 | `memory-before-nothing` | memory-0.12 case | trust-19's question: the session runs `brain recall` before it answers (CC-413) |

@@ -263,7 +263,7 @@ async function main() {
         const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
         const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
         const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-        const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause };
+        const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w };
         checks = await s.judge(state);
       } catch (e) {
         checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }];
