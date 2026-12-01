@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { claudeCommand, codexCommand, codexRollout, runSession, sessionEnv } from "../../memory-0.12/native/lib/agents.mjs";
 import { brainCommandsOf } from "../../memory-0.12/native/lib/answer.mjs";
-import { classifyCall } from "../../memory-0.12/native/lib/classify.mjs";
+import { classifyCall, cwdAfter } from "../../memory-0.12/native/lib/classify.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
 
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
@@ -39,11 +39,20 @@ export function claudeMcpCommand({ bin, sessionRoot, server, write = true }) {
   return { bin, args };
 }
 
-/** Codex's command with the guarded Notion MCP: the native command, plus the one server, its tools approved. */
-export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server }) {
+/**
+ * Codex's command with the guarded Notion MCP: the native command, plus the one server, its tools approved. Codex's
+ * workspace-write sandbox keeps every `.git` under a writable root read-only, so a session that commits in the brain
+ * (every Notion scenario's skill does) gets the brain's `.git` as a writable root of its own; it is inside the session's
+ * folder, so nothing outside it becomes writable.
+ */
+export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, brain }) {
   const base = codexCommand({ bin, sessionRoot, cwd, replyFile });
   const args = [...base.args];
   const toml = (v) => JSON.stringify(v);
+  if (brain) {
+    const at = args.findIndex((a) => a.startsWith("sandbox_workspace_write.writable_roots="));
+    args[at] = `sandbox_workspace_write.writable_roots=${toml([sessionRoot, join(brain, ".git")])}`;
+  }
   if (server) {
     const env = `{${Object.entries(server.env).map(([k, v]) => `${k}=${toml(v)}`).join(",")}}`;
     const at = args.indexOf("-o");
@@ -89,7 +98,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const callsFile = join(dir, "notion-calls.log");
   const server = notion ? mcpServer({ ...notion, callsFile }) : null;
   const replyFile = join(dir, "reply.codex.md");
-  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, write }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server });
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, write }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, brain: world.brain });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const ran = await runSession({ command, cwd, env: sessionEnv(agent, runDir, world.home, login[agent]), prompt, traceFile, errFile, timeoutMs });
@@ -99,8 +108,14 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
 
   // The no-file-read check (spec/eligibility.md §12 item 4), standing in the brain as a user's session does.
   const aliases = [...new Set([world.brain, realpathSync(world.brain)])];
-  const ctx = { brain: world.brain, brainAliases: aliases, cwd, home: world.home, env: { BRAIN_DIR: world.brain, HOME: world.home }, inBrain: "implicit" };
-  const calls = parsed.calls.map((c) => ({ id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, ctx) }));
+  const ctx = { brain: world.brain, brainAliases: aliases, cwd, home: world.home, env: { BRAIN_DIR: world.brain, HOME: world.home, TMPDIR: join(world.home, "tmp") }, inBrain: "implicit" };
+  // Claude Code's shell keeps its folder from one Bash call to the next; Codex starts each command in the session's.
+  let shellCwd = cwd;
+  const calls = parsed.calls.map((c) => {
+    const one = { id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, { ...ctx, cwd: shellCwd }) };
+    if (agent === "claude" && c.tool === "Bash" && typeof c.input?.command === "string") shellCwd = cwdAfter(c.input.command, shellCwd, ctx);
+    return one;
+  });
   const violations = calls.filter((c) => c.kind === "brain-read").map((c) => ({ id: c.id, tool: c.tool, reason: c.reason, paths: c.paths.filter((p) => p.access === "note").map((p) => p.rel) }));
   // Isolation: every brain command on this session's brain; only the guarded Notion MCP, only built-in plugins.
   const problems = [];

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
 import { createGuard } from "../eval/guard/guard.mjs";
-import { classifyCall } from "../eval/memory-0.12/native/lib/classify.mjs";
+import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
@@ -291,8 +291,9 @@ test("Claude Code gets the one guarded MCP and writes only under its session's f
 
 test("Codex gets the one guarded MCP, its tools approved, and no user config", () => {
   const server = { command: "/bin/node", args: ["mcp.mjs"], env: { UB_E2E_ROOT: ROOT } };
-  const { args } = codexMcpCommand({ bin: "codex", sessionRoot: "/s", cwd: "/s/home/brain", replyFile: "/s/r.md", server });
+  const { args } = codexMcpCommand({ bin: "codex", sessionRoot: "/s", cwd: "/s/home/brain", replyFile: "/s/r.md", server, brain: "/s/home/brain" });
   assert.ok(args.includes("--ignore-user-config"));
+  assert.ok(args.includes('sandbox_workspace_write.writable_roots=["/s","/s/home/brain/.git"]'), "the brain's .git, which the sandbox otherwise keeps read-only");
   assert.ok(args.includes('mcp_servers.notion.default_tools_approval_mode="approve"'));
   assert.ok(args.includes(`mcp_servers.notion.env={UB_E2E_ROOT="${ROOT}"}`));
   assert.ok(args.indexOf("-o") > args.indexOf('mcp_servers.notion.default_tools_approval_mode="approve"'));
@@ -326,12 +327,27 @@ test("the guard's log of a session counts what it sent, what it refused and the 
 // ---- The no-file-read check of a session that works in the brain ----------------------------------------------------------
 
 test("standing in the brain, git's bookkeeping and a written input are not reads; a listing, a search and a note are", () => {
-  const ctx = { brain: "/w/brain", cwd: "/w/brain", home: "/w", inBrain: "implicit" };
-  const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-inbrain-"));
+  const brain = join(w, "brain");
+  mkdirSync(join(brain, "knowledge", "decisions"), { recursive: true });
+  mkdirSync(join(brain, ".claude", "skills", "brain-ingest", "references"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  writeFileSync(join(brain, ".claude", "skills", "brain-ingest", "references", "notion.md"), "x\n");
+  const ctx = { brain, cwd: brain, home: w, inBrain: "implicit" };
+  const kind = (command, cwd = brain) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, cwd }).kind;
   assert.equal(kind('git add -A && git commit -q -m "ingest: ops review"'), "other");
-  assert.equal(kind("cat > /w/tmp/batch.json <<'EOF'\n{}\nEOF"), "other");
+  assert.equal(kind(`cat > ${w}/tmp/batch.json <<'EOF'\n{}\nEOF`), "other");
   assert.equal(kind("brain status --json"), "brain-cli");
-  for (const read of ["ls", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'"]) assert.equal(kind(read), "brain-read", read);
+  for (const read of ["ls", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'", "ls knowledge", "cat knowledge/*/a.md", "grep -n x knowledge/decisions/a.md"]) assert.equal(kind(read), "brain-read", read);
+  // Words that name nothing in the brain are not paths: an inline script on the CLI's output, a byte count.
+  assert.equal(kind(`brain query --read a --json | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>console.log((JSON.parse(s).data||[]).length))'`), "brain-cli");
+  assert.equal(kind("brain index --json | head -c 600"), "brain-cli");
+  assert.equal(kind("ls .claude/skills/brain-ingest/references/"), "product-read", "a listing that names a skill folder reads that folder");
+  // Claude Code's shell keeps its folder: a later `cat notion.md` is the skill's file, not a note.
+  const refs = cwdAfter(`cd ${brain}/.claude/skills/brain-ingest/references && cat notion.md`, brain, ctx);
+  assert.equal(refs, join(brain, ".claude", "skills", "brain-ingest", "references"));
+  assert.equal(kind("cat notion.md", refs), "product-read");
+  assert.equal(cwdAfter("cd $SOMEWHERE && ls", brain, ctx), "/nonexistent-cwd", "an unknown folder is outside the brain");
   assert.equal(classifyCall({ tool: "Bash", input: { command: "git status" } }, { ...ctx, inBrain: undefined }).kind, "brain-read", "the native run's rule is unchanged");
 });
 
