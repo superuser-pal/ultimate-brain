@@ -18,7 +18,7 @@ import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
-import { atLeast, blocks, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
+import { atLeast, blocks, byRun, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
 import { BREAK, parseArgs } from "../eval/e2e/run.mjs";
 
 // ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
@@ -218,6 +218,22 @@ test("the results name every scenario and each failure with the state it read", 
   assert.match(md, /\| minutes \| fail 1\/3 \|/);
   assert.match(md, /stays New: Brain Status Done/);
   assert.match(md, /session: timed out/);
+});
+
+test("the results' run N is the session folder run-N, whatever order the sessions finished in (CC-444)", () => {
+  // Recorded as they finished: run 2 first, then 3, then 1. Each session's folder is run-<n> (run.mjs).
+  const finished = [{ n: 2, ok: true, checks: [] }, { n: 3, ok: false, checks: [{ name: "cites mem-x", ok: false, read: "state of run-3" }] }, { n: 1, ok: false, checks: [{ name: "cites mem-x", ok: false, read: "state of run-1" }] }];
+  assert.deepEqual(byRun(finished).map((r) => r.n), [1, 2, 3]);
+  assert.deepEqual(finished.map((r) => r.n), [2, 3, 1], "byRun leaves the recorded list as it is");
+  assert.deepEqual(byRun([{ round: 2 }, { round: 1 }]).map((r) => r.round), [1, 2], "a scenario without a model is ordered by round");
+  const md = renderResults({
+    identity: { package: { version: "0.19.0", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: null, latest: "0032", reset: "not used" }, agents: { claude: { version: "1" } } },
+    plan: { name: "full", describe: "d" }, agents: ["claude"], time: { wall_s: 60, sessions: { claude: 3 } },
+    scenarios: [{ id: "trust-14", trust: true, agents: { claude: { verdict: "fail", passed: 1, of: 3, runs: finished } } }], reported: {},
+  });
+  assert.match(md, /\*\*trust-14\*\*, claude, run 3: cites mem-x: state of run-3/);
+  assert.match(md, /\*\*trust-14\*\*, claude, run 1: cites mem-x: state of run-1/);
+  assert.doesNotMatch(md, /run 2: /);
 });
 
 // ---- The guarded Notion MCP (0118 §4: every call through the guard) --------------------------------------------------

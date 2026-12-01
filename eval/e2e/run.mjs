@@ -24,7 +24,7 @@ import { scenarios } from "./lib/scenarios.mjs";
 import { runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "./lib/state.mjs";
-import { atLeast, blocks, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
+import { atLeast, blocks, byRun, DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
@@ -315,7 +315,8 @@ async function main() {
     scenarios: [...torun.map((s) => {
       const by = runs[s.id] ?? {};
       const agents = {};
-      for (const [agent, list] of Object.entries(by)) {
+      for (const [agent, recorded] of Object.entries(by)) {
+        const list = byRun(recorded);
         const v = verdictOf(s, list);
         agents[agent] = { ...v, runs: list };
         if (s.run === "none") agents[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
