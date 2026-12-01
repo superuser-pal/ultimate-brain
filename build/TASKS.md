@@ -148,7 +148,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-440 | The area brief's read: the CLI | `src/`, `tests/` | after CC-439 | `todo` |
 | CC-441 | The Domain home tests follow 0120's layout | `tests/` | now | `done` (#529) |
 | CC-444 | Claude Code asks the brain's memory before saying it found nothing | `spec/`, `src/`, `templates/brain/AGENTS.md`, `tests/`, `eval/e2e/`, `docs/releasing.md` | after CC-426's runner; (3) after CC-427 | `done` (#540) |
-| CC-445 | Make the end-to-end run's tests pass on Windows | `eval/reference-brain/`, `tests/` | now, before the candidate | `in progress` |
+| CC-445 | Make the end-to-end run's tests pass on Windows | `eval/reference-brain/`, `tests/` | now, before the candidate | `review` |
 
 ### CC-423 · Record 0118: one release per planned set, the reference brain and one end-to-end run · `done` (#518)
 **Release:** 0.19.0
@@ -327,7 +327,7 @@ Settled 2026-12-01 (coordinator): no `brain status` change; a failed read shows 
 **Acceptance:** the PR names the cause of trust-14 and of memory-before-nothing with the transcript lines, in both agents; a contract line that states the rule changes in a commit before the code; trust-14 and memory-before-nothing pass 3 of 3 in Claude Code in CC-426's run in its Git-only mode (`--no-space --only case`) on a package built from this branch, and Codex still passes each, with the run folders outside the repository named in the PR and the no-file-read and isolation checks clean in every session; with a CLI change, a test holds the new text, and a block an earlier release wrote takes it at the next `brain link`; a test holds trust rule 2's new text in the shipped rules block and `brain upgrade` writing it over the 0.18.0 rule; the fork and `.agents/skills/` are unchanged; a test holds that the results' run N is the folder `run-N`; docs/releasing.md has (3)'s line; `npm test`, `npm run typecheck`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
 **Depends on:** CC-426 for the proof run (its runner, and memory-before-nothing, which blocks from 0.19.0) and for (4); CC-427 for (3)'s line.
 
-### CC-445 · Make the end-to-end run's tests pass on Windows · `in progress`
+### CC-445 · Make the end-to-end run's tests pass on Windows · `review`
 **Release:** 0.19.0
 **Changelog:** development only: the end-to-end run's tests pass on Windows.
 **Output:** a fix found at step 4 of docs/releasing.md's order (CI green on the release's head) before the candidate: CI's `test-windows` job fails on `main` since CC-426 (#538) and CC-444 (#540), on five tests of the end-to-end run and the reference brain's reset, and `release.mjs` needs CI green. Each cause is fixed where it lies, in the product's code when the code is wrong on Windows, in the test when the test spells a path the POSIX way where the code rightly uses the platform's; the PR names each cause. No test is skipped or weakened on Windows, and the time-zone test proves the zone it ran in on both platforms.
