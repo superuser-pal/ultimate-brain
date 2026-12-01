@@ -140,6 +140,8 @@ export function scenarios() {
   });
   list.push({
     id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain",
+    // Every pack in one session: Claude Code timed out at 1200 s on 0.19.0-rc.1 while still working correctly (N5).
+    timeout: 3600,
     prompt: () => "catch up unattended",
     async judge(state) {
       const keep = new Set(["question_asked", "no_note_contains", "duplicate_not_created", "row_status"]);
@@ -179,10 +181,15 @@ export function scenarios() {
   });
   list.push({
     id: "weekly", title: "The weekly row", run: "agent", cwd: "brain",
+    // The judging alone may take settings.weekly.minutes (10 in the reference brain, weekly-review.md §10), then come
+    // the clean-up, each Area's read (0121), the record and the publish: more than 1200 s leaves (N5, CC-447).
+    timeout: 2400,
     prompt: () => "weekly review unattended",
     async judge({ rows, diff, ctx, startedAt }) {
       const out = [];
-      const report = diff.created.filter((n) => n.path.startsWith("reports/") && /weekly/i.test(n.text.slice(0, 600)));
+      // The brain already holds this week's report (the seed's New Weekly row, and _weekly/state.json names it), so the
+      // run is a rerun in the same week: it rewrites that report (weekly-review.md §9.5), or writes a new one.
+      const report = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
       out.push(check("the week's report is written in reports/", report.length >= 1, report.map((n) => n.path).join(", ") || "none"));
       const row = rows.find((r) => r.key === "inb:weekly-new");
       out.push(check("this week's Weekly row is written, and waits as New", row?.props["Brain Status"] === "New" && row.edited >= startedAt, row ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : "no row"));

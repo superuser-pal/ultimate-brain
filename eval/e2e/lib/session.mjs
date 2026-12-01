@@ -116,6 +116,25 @@ export function guardLogOf(file) {
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
 }
 
+// The words of an account's limit, as Claude Code and Codex print them ("You've hit your 5-hour limit · resets 11:10pm
+// · out of usage credits", "You've hit your usage limit. … try again in 2 days", a rate limit).
+const LIMIT = [/\byou(?:'|’)?ve hit your\b[^\n]{0,40}\blimit\b/i, /\bout of (?:usage )?credits\b/i, /\b(?:rate|usage) limit (?:reached|exceeded|hit)\b/i, /\brate[_ ]limit(?:ed|_error)\b/i, /\b429\b[^\n]{0,40}\btoo many requests\b/i];
+
+/**
+ * The account limit that stopped a session, or null (CC-447): a reply that is only the limit's message (short: an
+ * answer that talks about limits is an answer), or, with no reply, the limit in the session's error or its stderr. Such a session is
+ * an error that is neither a pass nor a fail: the scenario's verdict for that agent is "incomplete: agent unavailable"
+ * (verdict.mjs verdictOf).
+ */
+export function agentUnavailable({ reply = "", error = "", stderr = "" } = {}) {
+  const said = (text) => LIMIT.some((re) => re.test(text ?? ""));
+  const short = (reply ?? "").trim();
+  // A session that answered was available, whatever its stderr says of a retried request.
+  if (short) return short.length <= 400 && said(short) ? short.split("\n")[0].slice(0, 200) : null;
+  for (const text of [error, stderr]) if (said(text)) return String(text).split("\n").find((line) => said(line))?.trim().slice(0, 200) ?? "usage limit";
+  return null;
+}
+
 /**
  * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
  * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
@@ -157,9 +176,11 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const route = notionCallsOf(parsed);
   for (const o of route.others) problems.push(`Notion reached another way: ${o}`);
   const guard = guardLogOf(callsFile);
-  const error = ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : !parsed.reply ? `no reply (${parsed.error ?? `exit ${ran.exit}`})` : null;
+  // An account's usage limit is the agent unavailable, not the product failing a check (finding of 0.19.0-rc.1's run).
+  const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
+  const error = unavailable ? `agent unavailable: ${unavailable}` : ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : !parsed.reply ? `no reply (${parsed.error ?? `exit ${ran.exit}`})` : null;
   const session = {
-    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, reply: parsed.reply,
+    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
     violations, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
