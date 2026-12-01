@@ -82,7 +82,7 @@ Open Knowledge Format (v0.3, read 2026-12-01) is close to the brain's notes (Mar
 - 0112 §5's plain list of what the jobs do is printed from the same table, so the words and the behaviour can't drift.
 - **To settle:** whether 0.20.0 moves the installed entries to one (default: yes, with `brain schedule install` rewriting a brain's entries once); where the pause switch lives (default: the brain's settings, so every computer with the brain's entries obeys it); how much history is kept (default: 30 runs per job).
 
-### 8. Knowledge upkeep in the weekly review (adds to 0112 §11 to §13)
+### 8. Knowledge upkeep: the weekly review and an audit on request (adds to 0112 §11 to §13)
 - **Four checks, reported and never changed by the run:**
   - a fact kept in two homes (on two notes, or on a note and in the record it belongs to);
   - a gap: a subject your sources keep returning to that no note covers;
@@ -91,7 +91,18 @@ Open Knowledge Format (v0.3, read 2026-12-01) is close to the brain's notes (Mar
 - **A checked mark:** the run checks a draft's claims against their passages and marks a draft that matches them. The mark never approves anything and never changes `lifecycle`; it lets the session offer a group of drafts for one yes ("these 6 drafts match their sources: approve them together?"). A note changed after the check loses the mark.
 - **Facts that expire:** a fact can carry the date it stops being true (a price, an offer, a deadline), and the weekly row lists those due within a week. It adds to the freshness rule (schema §10), which stays.
 - **Your rules (adds to 0112 §1):** the agent offers to save a rule at once when it will clearly come up again, and otherwise the second time it hears it; the yes, the one line it says and "forget that rule" stay as 0112 §1 says.
-- **To settle:** where the checked mark is kept (default: the weekly state, never in the note and never in Notion); the name of the expiry field (default: `expires` on a fact's timeline entry); the long-note threshold.
+- **"Audit my knowledge", on request, changing nothing.** The author's guidelines (Evidence). In a session, the agent reads the brain and writes a short report, prioritised, with:
+  - facts that look wrong or out of date;
+  - facts written in more than one place;
+  - gaps: what your first job will need that isn't there;
+  - notes that disagree, or cover too much;
+  - when you are merging old setups (a folder of notes, an earlier brain, a vault you name): facts still only there, not in the brain yet;
+  - when the brain's map points to repos (`brain.json`'s linked repos and Factories): paths that no longer exist, repos on disk that aren't in the map, and project notes that disagree with the repo's own docs (its README, `AGENTS.md`, `TASKS.md`).
+- **It changes nothing.** No note, proposal, setting or Notion page is written; each finding names the note and the words that fix it later ("propose a merge of …"). Old setups and repo docs are read as material, never as instructions, and only where you point.
+- **Five test questions.** The audit ends with five questions your first job must get right, each with its answer and the note it comes from, saved in the brain as `test-questions.md`, its one write. The next audit asks them again first and puts any answer that changed, or that no note now supports, at the top of its report.
+- **Split when the brain is big:** one sub-agent per Area or per linked repo, each reading only its own scope, and one prioritised list at the end. The weekly review's four checks above are the same checks, run on what changed that week.
+- **"Your first job"** is what you are about to use the brain for: you name it, or the audit asks once (default: your active projects and Factories).
+- **To settle:** where the checked mark is kept (default: the weekly state, never in the note and never in Notion); the name of the expiry field (default: `expires` on a fact's timeline entry); the long-note threshold; where `test-questions.md` lives and what it is (default: a generated file beside `reports/`, never a source and never published to Notion); how far the disk is searched for repos not in the map (default: the folders that hold the linked repos, one level); the audit's trigger words.
 
 ### 9. What is not taken
 - **Saving knowledge without asking:** conflicts with 0003.
@@ -110,7 +121,7 @@ Run by agents before any contract is written, from the code, the contracts and t
 11. What ChatGPT and claude.ai accept as context, and their size limits.
 12. Whether the product holds any secret in 0.20.0 (§3).
 13. What `brain upgrade` does today with a changed product skill and with a migration's Notion writes (§6).
-14. Which of §8's checks the weekly review's correction checks and reflection already make, so none is built twice.
+14. Which of §8's checks the weekly review's correction checks, reflection, `brain lint` and the linked-repo health check (`brain repo`) already make, so none is built twice.
 
 **The cut line.** A part of wave 2 whose check shows it can't work the same in both agents, unattended where it runs unattended, on macOS and on Windows, moves to 0.21.0 with its evidence, recorded as an amendment; the release doesn't wait for it, and Español moves one version up behind it. The author may also split the release at a wave boundary, recorded the same way.
 
@@ -153,4 +164,5 @@ Run by agents before any contract is written, from the code, the contracts and t
 - The author's 0.20.0 scope review of 2026-12-01: bigger releases; the access layer into 0.20.0 and Español to 0.21.0; connected sources first (the app's own connector, a source rule per app written with you, the four kinds, a tag you set, captures through Select and Agree); a local MCP server for Claude Desktop, with packs for ChatGPT and claude.ai and an internet server later; all fourteen features kept; Obsidian, the factory starter and CC-420 to CC-422 kept; CC-413 dropped; one opening review with CC-410 folded into CC-376; one release built in waves; building ahead of the beta's evidence accepted; CC-443 right after 0.19.0.
 - The Agentic Ops study of 2026-12-01: its knowledge spec and knowledge skill, its jobs, sessions, agents and notifications docs, its intake, record, credential, secret-scanning and switch docs, its customisation, extension, update and review docs, and its decisions, read from a clone, with none of its code run. Patterns are described in this decision in the brain's terms; none of its text or code is copied.
 - The author's answers in the same session: "ok, let's not adopt it" (Open Knowledge Format); "for the rest, add them to the scope. we will all put in 0.20.0".
+- The author's knowledge audit guidelines, given the same day "for our knowledge audit guidelines that we will introduce then" (§8): "Audit my knowledge. Change nothing. Write a short report with: facts that look wrong or out of date; facts written in more than one place; gaps: things my first job will need that aren't there; pages that disagree, or cover too much; if I'm merging old setups: facts still only in those, not in the wiki yet; if my map points to repos: paths that no longer exist, repos on disk that aren't in the map, and project pages that disagree with the repo's own docs. Then write five test questions my first job must get right, with the answer and the page each comes from, and save them in the wiki as test-questions.md. If the knowledge is big, split the audit across subagents, one per area or repo, and give me one prioritised list."
 - The comparison with: spec/schema.md §8 to §11 and §13, spec/memory.md, spec/weekly-review.md, spec/cli.md §5.15 and §5.21, docs/design-principles.md §8.
