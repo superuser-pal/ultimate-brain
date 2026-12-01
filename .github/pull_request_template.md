@@ -14,6 +14,7 @@
 - [ ] Applicable design principles have evidence in the task, specs and PR; departures are recorded and reconciled with accepted decisions
 - [ ] Manual Windows acceptance coverage is recorded, or not applicable; any outstanding release testing has a Notion follow-up and a visible warning (completion is not a publication gate)
 - [ ] `npm test`, `npm run typecheck`, `npm run test:package` pass
+- [ ] End-to-end scenario: the one this task adds is named here and is in `eval/e2e/lib/scenarios.mjs` with `since` set to its release, or the PR says why it needs none; no live Notion check of its own, copy of the template or new connection (decision 0118 §2)
 - [ ] The task row has a non-empty `**Changelog:**` line
 - [ ] Leak check passes: no real names, client text, Notion ids or emails (fixtures are synthetic)
 - [ ] Spec questions, if any, are written under the task in build/TASKS.md
