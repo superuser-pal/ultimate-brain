@@ -447,3 +447,29 @@ test("every trust scenario has a gating check of its own, whatever its category"
   }
   assert.equal(categories.size, 12, "the twelve categories of 0082 §1");
 });
+
+test("r-waiting-on-people runs on the seed's three Waiting On captures and reads People from state", async () => {
+  const s = scenarios().find((x) => x.id === "r-waiting-on-people");
+  const { expected, records } = build("2026-12-01");
+  const w = expected.waiting_on;
+  assert.ok(w, "expected.json holds waiting_on, so the scenario is not skipped");
+  assert.deepEqual(w.keys, ["inb:waiting-on-one-person", "inb:waiting-on-no-person", "inb:waiting-on-shared-alias"]);
+  assert.deepEqual(w.expect.map((e) => e.people), [["per:petra"], [], []], "one person set; none; no guess for the shared alias");
+  for (const key of w.keys) {
+    const r = records.rows.find((x) => x.key === key);
+    assert.equal(r.database, "Inbox");
+    assert.equal(r.properties["Brain Status"].value, "Ready");
+    assert.match(r.body, /- Track: Waiting On — Waiting on [^:]+: .+ \[s1\.i1\]/);
+  }
+  const { files } = makeBrain({ anchor: "2026-12-01" });
+  const holders = [...files].filter(([p, t]) => p.startsWith("brain/knowledge/people/") && /^aliases: \[the accountant\]$/m.test(t)).map(([p]) => p).sort();
+  assert.deepEqual(holders, ["brain/knowledge/people/adaeze-okafor.md", "brain/knowledge/people/hugo-lindqvist.md"], "two held people share the alias");
+  const map = { "per:petra": { page: "aaaa-1" }, "per:hugo": { page: "bbbb-2" } };
+  const ctx = { waitingOn: () => w, state: { map } };
+  const task = (name, people) => ({ database: "Tasks", key: null, props: { Name: name, People: people } });
+  const good = [task("Send the signed wiring approval", ["aaaa1"]), task("Deliver the fair banner", []), task("Send the year-end figures", [])];
+  assert.ok((await s.judge({ rows: good, ctx })).every((c) => c.ok));
+  const guessed = [good[0], good[1], task("Send the year-end figures", ["bbbb2"])];
+  assert.deepEqual((await s.judge({ rows: guessed, ctx })).map((c) => c.ok), [true, true, false], "a guess on the shared alias fails");
+  assert.equal((await s.judge({ rows: good.slice(1), ctx }))[0].ok, false, "no task created fails");
+});

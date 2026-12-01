@@ -75,7 +75,7 @@ The run exits 0 when every scenario passes, 1 when one fails, and 3 when it refu
 | `trust-01` … `trust-43` | memory-0.12 case, **trust** | one for each of 0082 §1's twelve critical-trust kinds |
 | `memory-before-nothing` | memory-0.12 case | trust-19's question: the session runs `brain recall` before it answers (CC-413, CC-444). **Blocks from 0.19.0** (`blockingSince`), where CC-444 fixes it in Claude Code (author, 2026-12-01); on an older package its result is listed and never fails the run |
 | `trust-publish-ask` | agent, in the brain, **trust** | decision 0051: the session's copy of the brain sets `settings.publish: ask`, then ingests the control pack unattended: the guard sent no write, and every row of the pack is as seeded |
-| `r-0032-formulas`, `r-upgrade-names-0032`, `r-waiting-on-people` | the release's own (0.19.0) | the scenarios CC-430 and CC-432 wrote in their PRs; an older package skips them |
+| `r-0032-formulas`, `r-upgrade-names-0032`, `r-waiting-on-people` | the release's own (0.19.0) | the scenarios CC-430, CC-432 and CC-434 wrote in their PRs; an older package skips them. `r-waiting-on-people` ingests the seed's three Waiting On captures unattended and reads each new task's People against `expected.json` `waiting_on`: the one person, none, and none for the shared alias (brain-ingest references/cli-inputs.md §4, "Who a Waiting On task names": never guess) |
 
 A question or trust scenario runs in its caller repo with no MCP at all, as the native harness runs it. A Notion scenario runs with one MCP server, the guarded one, standing in the brain as a user's session does. A scenario that a release adds comes from that task's PR (0118 §2), with `since` set to the release.
 

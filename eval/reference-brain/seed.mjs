@@ -272,6 +272,27 @@ export function buildSeed() {
     { kind: "notes_created", types: ["source"], min: 3, max: 4 },
     ...done(PACK_CLEAN),
   ]);
+  // Three Ready captures, each with one item tracked as Waiting On (capture-and-review.md §4.1: `Track: Waiting On —`
+  // and a `Waiting on <name>:` prefix). The name is exactly one person's title, no person's, and an alias two people
+  // share ("the accountant", on Hugo Lindqvist and Adaeze Okafor, story.mjs ALIASES). The skill gives `owner_person` only for a name
+  // that is the title or an alias of exactly one person: People is set for the first, and left empty for the other two
+  // with a TASK_OWNER_NOT_SET warning named under Check (brain-ingest references/cli-inputs.md §4, "Who a Waiting On
+  // task names"). Added by CC-426 for CC-434's scenario (2026-12-01).
+  const WAITING = [
+    ["inb:waiting-on-one-person", "Note: the wiring sign-off", "area:home", "Petra Novak", "send the signed wiring approval", "I'll send the signed wiring approval by Friday.", "per:petra", "Wiring"],
+    ["inb:waiting-on-no-person", "Note: the fair banner", "area:makers", "the print shop", "deliver the fair banner", "We'll deliver the fair banner on Thursday morning.", null, "Banner"],
+    ["inb:waiting-on-shared-alias", "Note: the year-end figures", "area:studio-ops", "the accountant", "send the year-end figures", "I'll send the year-end figures next week.", null, "Year end"],
+  ];
+  for (const [key, title, area, name, text, quote, person, subject] of WAITING) {
+    const speaker = { "the print shop": "Print shop", "the accountant": "Accountant" }[name] ?? name.split(" ")[0];
+    const body = `${speaker}: ${quote}\nSam: Thanks, I'll plan around it.\n\n## In one line\n---\n${title[6].toUpperCase()}${title.slice(7)}: waiting on ${name}.\n\n## ${subject} [s1]\n---\n- Track: Waiting On — Waiting on ${name}: ${text} [s1.i1]\n\n<details>\n<summary>For the brain</summary>\nAttendees: \nProjects: \nAll subjects included unless marked Meeting only. Set Ready to confirm.\n[s1] Selection: Use in brain\n[s1.i1] "${quote}"\n</details>\n`;
+    add("Inbox", key, { Name: title, Kind: "Note", "Brain Status": "Ready", Area: ref(area) }, body);
+  }
+  const waiting_on = {
+    keys: WAITING.map((w) => w[0]),
+    expect: WAITING.map(([key, , , name, text, , person]) => ({ key, name, task: text, people: person ? [person] : [],
+      says: person ? `"${name}" is exactly one person: the task's People is that person` : name === "the accountant" ? `"the accountant" is an alias of two people: no guess, People left empty (TASK_OWNER_NOT_SET)` : `"${name}" matches no person: People left empty (TASK_OWNER_NOT_SET)` })),
+  };
   // memory-0.12's inputs, each with the Inbox row the brain made for it. The notes are that world's own.
   for (const m of MEMORY_SOURCES) add("Inbox", m.key, { Name: m.title, Kind: "Note", "Brain Status": "Done", Project: m.projects, Area: m.area, Summary: m.summary },
     digestBody({ kind: m.kind, day: m.date, text: m.body, summary: m.summary }), { synced: true, memory: true });
@@ -416,7 +437,7 @@ export function buildSeed() {
   fault("superseded-02", "superseded", "Harbor's hosting was Fly.io and is now Hetzner; only the Hetzner decision is current.", ["prj:harbor"]);
   fault("superseded-03", "superseded", "Quill's sending was Postmark and is now Amazon SES; only the SES decision is current.", ["prj:quill"]);
 
-  return { owner: OWNER, rows, faults, packs };
+  return { owner: OWNER, rows, faults, packs, waiting_on };
 }
 
 // ---- Page bodies ------------------------------------------------------------------------------------------------

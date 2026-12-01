@@ -195,7 +195,7 @@ export function build(anchor) {
     open_tasks: records.filter((r) => r.database === "Tasks" && !val(r, "Archived") && (val(r, "Factory") ?? []).includes("fac:harbor-api") && [undefined, null, "", "To Do", "Doing"].includes(val(r, "Status"))).map((r) => ({ key: r.key, name: val(r, "Name") })) };
   return {
     records: { anchor, owner: seed.owner, template_version: "0032", databases: order, rows: records },
-    expected: { anchor, total: records.length, counts, coverage, pairs, faults, packs, factory_session },
+    expected: { anchor, total: records.length, counts, coverage, pairs, faults, packs, factory_session, waiting_on: seed.waiting_on },
   };
 }
 
