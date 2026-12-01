@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { PassThrough } from "node:stream";
 
 import { createGuard } from "../eval/guard/guard.mjs";
@@ -329,7 +329,8 @@ test("Codex gets the one guarded MCP, its tools approved, and no user config", (
   const server = { command: "/bin/node", args: ["mcp.mjs"], env: { UB_E2E_ROOT: ROOT } };
   const { args } = codexMcpCommand({ bin: "codex", sessionRoot: "/s", cwd: "/s/home/brain", replyFile: "/s/r.md", server, brain: "/s/home/brain" });
   assert.ok(args.includes("--ignore-user-config"));
-  assert.ok(args.includes('sandbox_workspace_write.writable_roots=["/s","/s/home/brain/.git"]'), "the brain's .git, which the sandbox otherwise keeps read-only");
+  // The brain's .git as the platform spells a path, which is how Codex reads its writable roots.
+  assert.ok(args.includes(`sandbox_workspace_write.writable_roots=${JSON.stringify(["/s", join("/s/home/brain", ".git")])}`), "the brain's .git, which the sandbox otherwise keeps read-only");
   assert.ok(args.includes('mcp_servers.notion.default_tools_approval_mode="approve"'));
   assert.ok(args.includes(`mcp_servers.notion.env={UB_E2E_ROOT="${ROOT}"}`));
   assert.ok(args.indexOf("-o") > args.indexOf('mcp_servers.notion.default_tools_approval_mode="approve"'));
@@ -370,9 +371,11 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
   writeFileSync(join(brain, ".claude", "skills", "brain-ingest", "references", "notion.md"), "x\n");
   const ctx = { brain, cwd: brain, home: w, inBrain: "implicit" };
+  // A folder in a shell command, as the agent's shell takes it: forward slashes (Git Bash on Windows; a backslash escapes).
+  const sh = (p) => p.split(sep).join("/");
   const kind = (command, cwd = brain) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, cwd }).kind;
   assert.equal(kind('git add -A && git commit -q -m "ingest: ops review"'), "other");
-  assert.equal(kind(`cat > ${w}/tmp/batch.json <<'EOF'\n{}\nEOF`), "other");
+  assert.equal(kind(`cat > ${sh(w)}/tmp/batch.json <<'EOF'\n{}\nEOF`), "other");
   assert.equal(kind("brain status --json"), "brain-cli");
   for (const read of ["ls", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'", "ls knowledge", "cat knowledge/*/a.md", "grep -n x knowledge/decisions/a.md"]) assert.equal(kind(read), "brain-read", read);
   // Words that name nothing in the brain are not paths: an inline script on the CLI's output, a byte count.
@@ -380,7 +383,7 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   assert.equal(kind("brain index --json | head -c 600"), "brain-cli");
   assert.equal(kind("ls .claude/skills/brain-ingest/references/"), "product-read", "a listing that names a skill folder reads that folder");
   // Claude Code's shell keeps its folder: a later `cat notion.md` is the skill's file, not a note.
-  const refs = cwdAfter(`cd ${brain}/.claude/skills/brain-ingest/references && cat notion.md`, brain, ctx);
+  const refs = cwdAfter(`cd ${sh(brain)}/.claude/skills/brain-ingest/references && cat notion.md`, brain, ctx);
   assert.equal(refs, join(brain, ".claude", "skills", "brain-ingest", "references"));
   assert.equal(kind("cat notion.md", refs), "product-read");
   assert.equal(cwdAfter("cd $SOMEWHERE && ls", brain, ctx), "/nonexistent-cwd", "an unknown folder is outside the brain");
@@ -437,7 +440,7 @@ test("0051 stays tested: a trust scenario sets publish ask in its own brain and 
 
 test("the reference brain publishes (settings.publish auto), so the packs take the publish path", () => {
   const { files } = makeBrain({ anchor: "2026-12-01" });
-  assert.equal(JSON.parse(files.get("brain/brain.json")).settings.publish, "auto");
+  assert.equal(JSON.parse(files.get(join("brain", "brain.json"))).settings.publish, "auto");
 });
 
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
@@ -478,7 +481,7 @@ test("r-waiting-on-people runs on the seed's three Waiting On captures and reads
     assert.match(r.body, /- Track: Waiting On — Waiting on [^:]+: .+ \[s1\.i1\]/);
   }
   const { files } = makeBrain({ anchor: "2026-12-01" });
-  const holders = [...files].filter(([p, t]) => p.startsWith("brain/knowledge/people/") && /^aliases: \[the accountant\]$/m.test(t)).map(([p]) => p).sort();
+  const holders = [...files].map(([p, t]) => [p.split(sep).join("/"), t]).filter(([p, t]) => p.startsWith("brain/knowledge/people/") && /^aliases: \[the accountant\]$/m.test(t)).map(([p]) => p).sort();
   assert.deepEqual(holders, ["brain/knowledge/people/adaeze-okafor.md", "brain/knowledge/people/hugo-lindqvist.md"], "two held people share the alias");
   const map = { "per:petra": { page: "aaaa-1" }, "per:hugo": { page: "bbbb-2" } };
   const ctx = { waitingOn: () => w, state: { map } };
