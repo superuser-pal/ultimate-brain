@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { DATABASES } from "../eval/reference-brain/schema.mjs";
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -117,16 +117,25 @@ test("the reset seeds an empty space, leaves a seeded one alone, and sets back w
   } finally { notion.server.close(); }
 });
 
-// A seed date is a day, or a wall-clock time in the space's zone: the machine's own zone never moves it.
+// A seed date is a day, or a wall-clock time in the space's zone: the machine's own zone never moves it. The zone is
+// set by TZ, which Node reads at start on macOS, Linux and Windows alike; each child reports the zone it ran in, so the
+// test fails rather than passes quietly where TZ did not take.
 test("a seed date reaches the space unchanged whatever the machine's zone", async () => {
-  const seedDates = (tz) => new Promise((done) => {
-    const child = spawn(process.execPath, ["--input-type=module", "-e", `const { build } = await import(${JSON.stringify(join(ROOT_DIR, "eval/reference-brain/build.mjs"))}); const out = {}; for (const r of build("2026-12-01").records.rows) for (const [n, p] of Object.entries(r.properties)) if (p.type === "date") out[r.key + " " + n] = p.value; console.log(JSON.stringify(out));`], { env: { ...process.env, TZ: tz } });
-    let out = ""; child.stdout.on("data", (d) => { out += d; }); child.on("close", () => done(JSON.parse(out)));
+  const build = pathToFileURL(join(ROOT_DIR, "eval", "reference-brain", "build.mjs")).href; // import() takes a URL on Windows
+  const seedDates = (tz) => new Promise((done, fail) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", `const { build } = await import(${JSON.stringify(build)}); const out = {}; for (const r of build("2026-12-01").records.rows) for (const [n, p] of Object.entries(r.properties)) if (p.type === "date") out[r.key + " " + n] = p.value; console.log(JSON.stringify({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone, offset: new Date("2026-12-01T12:00:00Z").getTimezoneOffset(), out }));`], { env: { ...process.env, TZ: tz } });
+    let out = "", err = ""; child.stdout.on("data", (d) => { out += d; }); child.stderr.on("data", (d) => { err += d; });
+    child.on("close", (code) => (code === 0 ? done(JSON.parse(out)) : fail(new Error(`the seed's dates under TZ=${tz}: exit ${code}\n${err}`))));
   });
-  const utc = await seedDates("UTC");
+  const offsets = { UTC: 0, "America/Los_Angeles": 480, "Pacific/Auckland": -780 }; // on 2026-12-01: PST, NZDT
+  const ran = await seedDates("UTC");
+  assert.deepEqual([ran.zone, ran.offset], ["UTC", 0], "the child ran in UTC");
+  const utc = ran.out;
   assert.ok(Object.keys(utc).length > 50);
   for (const tz of ["America/Los_Angeles", "Pacific/Auckland"]) {
-    assert.deepEqual(await seedDates(tz), utc, `the seed's dates under TZ=${tz}`);
+    const there = await seedDates(tz);
+    assert.deepEqual([there.zone, there.offset], [tz, offsets[tz]], `the child ran in ${tz}`);
+    assert.deepEqual(there.out, utc, `the seed's dates under TZ=${tz}`);
     const notion = fakeNotion();
     await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
     const state = mkdtempSync(join(tmpdir(), "ub-reset-tz-"));
