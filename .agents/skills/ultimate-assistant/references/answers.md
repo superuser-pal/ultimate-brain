@@ -29,8 +29,11 @@ After each change, confirm it in one line, quoting values as written: `1: due da
 | `move_project` | the project's `area` | brain | `set_field`, `field: area` |
 | `set_area_domain` | the Area's `domain` | brain | `set_field`, `field: domain` |
 | `move_note` | the `area` of a decision, question, Document or source | brain | `set_field`, `field: area`, one per note ("Moving notes to another Area" below) |
+| `place_note` | the `area` of a meeting, Document or source that has none | brain | `set_field` ("A row with no Area" below) |
 | `merge_projects` | the duplicate folded into the survivor | brain | `merge`: `target` = `value.target` (the duplicate), `merge_into` = `value.merge_into` (the survivor) |
 | `add_task` | a new Task | Notion | none: placed like a ramble's task (ramble.md), with the project of `value.project` |
+
+**Cancelled** closes a project without finishing it, as Done closes a finished one. It is never the recommended change, and the brain never sets it on its own: only as the user's answer to a numbered finding, as `set_project_status` `Cancelled`, when the user picks it ("2d") or says it on that finding ("3: cancel it"). A ramble never sets it. A Projects database without the option (it isn't in the snapshot's `project_statuses`) can't take it: say so, and name the Notion migration 0032 that adds it (brain-notion-change).
 
 ## A yes: apply it now
 
@@ -62,6 +65,14 @@ A task move whose new page doesn't exist yet (a survivor or an Area never publis
 **A yes to a change already proposed.** When step 1 is skipped `DUPLICATE_PENDING` (the user said "propose 5" earlier, and now "yes 5"), use the `existing` proposal it names (read it with `brain proposal list --status pending,approved,edited`):
 - still `pending`: step 2 decides it, with `approve`, or with `fix`, `fixes: [ { "value": <the user's value> } ]` and `note` = the user's words when they gave another value;
 - already `approved` or `edited` (a `notion_change` waiting for its write): replay its recorded decision as session step 3 does; nothing is re-decided.
+
+## A row with no Area
+
+A `no_area` finding is an open task, meeting, Document or source that has no Area and that the brain can't place by itself. A task whose projects, or with no project its Factories, share one Area gets that Area at the next catch-up, with no question: it is never a finding, and you never mention it.
+
+- **The change** is `place_note` on a meeting, a Document or a source (`set_field`, `field: area`, `after` = the Area, `target` = `subject.id`; a source and its whole Documents move together, as for `move_note`), and `set_task_area` on a task (`notion_change`, `tasks`, `area`, `value_after` = `[<the Area's page>]`). The finding's `area` is `null`, so the proposal has none.
+- **With no Area suggested** ("put it in an Area (say which)"), "yes N" asks which. The value is an Area the brain has and that isn't archived, found by title and alias as any value. An Area that doesn't exist is never offered or made here: say there is none by that name; the user can ask for a new Area in their own words, which is a ramble item (ramble.md).
+- **"place them"** shows these findings alone (SKILL.md step 5) and they are answered like any other: "yes 1, 3b", "2: put it in Clients", "skip 4".
 
 ## Moving notes to another Area
 

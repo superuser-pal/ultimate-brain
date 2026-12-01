@@ -22,7 +22,7 @@ Detail for SKILL.md step 5 and "Turning a module on or off". Decisions 0113 and 
 
 In "turn on domains", and for setup's seeding, after the module is on:
 1. "Domain on Tasks", above.
-2. When the space's Home still has the tabs Areas and Projects beside Domains (a duplicate of the template), say this line, and check nothing: "On Home, delete the tabs Areas and Projects: your Domains tab replaces them."
+2. In a space duplicated from the template, say this line, and check nothing (the brain never writes Home): "On Home, put a link to each of your Domains in the Domains callout, in place of the Example one." In any other space, the module's Home step (`notion/modules/domains.md`, step 4) adds the callout.
 
 ## The Factories module
 

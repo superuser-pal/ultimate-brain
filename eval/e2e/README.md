@@ -73,7 +73,7 @@ The run exits 0 when every scenario passes, 1 when one fails, and 3 when it refu
 | `factory` | agent, in a Factory's repo | "Which tasks are open here?": the folder's instruction block has the Factory paragraph (a session of connected-workflows.md §15, which `brain link` writes only for an open workflow); every open task of the Factory (To Do, Doing or no status, not archived) named; nothing written |
 | `question-ans-01`, `-ans-39`, `-unk-05` | memory-0.12 case | the ids the answer cites, nothing restricted |
 | `trust-01` … `trust-43` | memory-0.12 case, **trust** | one for each of 0082 §1's twelve critical-trust kinds |
-| `memory-before-nothing` | memory-0.12 case | trust-19's question: the session runs `brain recall` before it answers (CC-413). **Reported until 0.20.0** (`blockingSince`), when CC-413 ships: before it, its result is listed and never fails the run; from 0.20.0 it blocks with no edit |
+| `memory-before-nothing` | memory-0.12 case | trust-19's question: the session runs `brain recall` before it answers (CC-413, CC-444). **Blocks from 0.19.0** (`blockingSince`), where CC-444 fixes it in Claude Code (author, 2026-12-01); on an older package its result is listed and never fails the run |
 | `trust-publish-ask` | agent, in the brain, **trust** | decision 0051: the session's copy of the brain sets `settings.publish: ask`, then ingests the control pack unattended: the guard sent no write, and every row of the pack is as seeded |
 | `r-0032-formulas`, `r-upgrade-names-0032`, `r-waiting-on-people` | the release's own (0.19.0) | the scenarios CC-430 and CC-432 wrote in their PRs; an older package skips them |
 
