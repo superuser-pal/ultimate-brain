@@ -2,6 +2,10 @@
 // large, and every state a view can show has a row.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { build, problems, MUST_CAUSE } from "../eval/reference-brain/build.mjs";
 import { buildSeed } from "../eval/reference-brain/seed.mjs";
 import { DATABASES } from "../eval/reference-brain/schema.mjs";
@@ -142,7 +146,9 @@ test("reference brain: the input packs hold rows not taken in yet, and say what 
       assert.equal(r.database, database);
       assert.ok(["Meetings", "Inbox"].includes(database));
       assert.equal(r.brain_id, null, key);
-      assert.ok(["New", "Ready"].includes(r.properties["Brain Status"].value), key);
+      // An ingest takes only Ready rows (brain-ingest references/sources.md, "capture"; CC-447).
+      assert.equal(r.properties["Brain Status"].value, "Ready", key);
+      assert.doesNotMatch(r.body, /A made-up|kept to show this state/, `${key} holds text an agent would take in`);
       assert.ok(!seen.has(key), `${key} is in two packs`);
       seen.add(key);
     }
@@ -168,7 +174,9 @@ test("reference brain: the input packs hold rows not taken in yet, and say what 
   assert.equal(meetings.rows.length, 5);
   assert.ok(meetings.rows.every((r) => r.database === "Meetings" && /## In one line/.test(row(r.key).body)));
   assert.equal(meetings.must_cause.filter((c) => c.kind === "question_asked").length, 2);
-  assert.match(row("mtg:orbit-clinic-walk-through").body, /Helena Vos [\s\S]*Attendees: Helena Voss \(/);
+  // Helena is named once, as the brain holds her: no second spelling, which would block the unattended ingest (CC-447).
+  assert.match(row("mtg:orbit-clinic-walk-through").body, /Attendees: Helena Voss \(/);
+  assert.doesNotMatch(row("mtg:orbit-clinic-walk-through").body, /Helena Vos\b/);
   assert.match(row("mtg:kessel-rate-call").body, /\[s2\] Selection: Meeting only/);
   for (const r of records.rows) if (r.key !== "mtg:kessel-rate-call") assert.doesNotMatch(JSON.stringify(r), /870 EUR/, r.key);
   // The control asks nothing, and no fault is planted in it.
@@ -183,4 +191,25 @@ test("reference brain: the restricted subject is marked Meeting only and its fig
   const call = records.rows.find((r) => r.key === "mtg:harbor-pricing-call");
   assert.match(call.body, /\[s2\] Selection: Meeting only/);
   for (const r of records.rows) if (r !== call) assert.doesNotMatch(JSON.stringify(r), /18 percent/, r.key);
+});
+
+test("reference brain: each pack meeting's minutes map onto its transcript with no problem (CC-447)", () => {
+  // The product's own extract-plan, on the transcript above the minutes and the minutes, as the ingest splits a Ready
+  // meeting's page. The first full run found [s1.i4] with no quote (NO_QUOTE_ENTRY) and a transcript in one paragraph,
+  // shared with a Meeting only subject (SELECTION_UNMAPPABLE).
+  const dir = mkdtempSync(join(tmpdir(), "ub-refbrain-xp-"));
+  try {
+    const meetings = expected.packs.flatMap((p) => p.rows).filter((r) => r.database === "Meetings");
+    assert.ok(meetings.length >= 6);
+    for (const { key } of meetings) {
+      const body = records.rows.find((r) => r.key === key).body;
+      const at = body.indexOf("## In one line");
+      writeFileSync(join(dir, "transcript.md"), body.slice(0, at));
+      writeFileSync(join(dir, "summary.md"), body.slice(at));
+      const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), "source", "extract-plan", "--page", "12345678123412341234123456789012", "--summary", join(dir, "summary.md"), "--transcript", join(dir, "transcript.md"), "--json"], { encoding: "utf8" });
+      const reply = JSON.parse(run.stdout);
+      assert.ok(reply.ok, `${key}: ${JSON.stringify(reply.error)}`);
+      assert.deepEqual(reply.data.problems, [], key);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

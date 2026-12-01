@@ -138,20 +138,23 @@ export function buildSeed() {
   meeting(null, "Meeting with no area or project", { status: "New", d: 10 }, 0, { area: null, attendees: [] });
   fault("contradiction-01", "contradiction", "Harbor's go-live is March 2027 in a meeting and April 2027 in a later document.", ["mtg:harbor-go-live-date-check", "doc:harbor-go-live-checklist"]);
   // The pack of new meetings (0118 §5): minutes Sam has set to Ready, which the brain has not taken in. Two contradict a
-  // decision the brain holds, one spells a person two ways, one has a subject marked Meeting only, one has nothing wrong.
+  // decision the brain holds, one names a person the brain holds, one has a subject marked Meeting only, one has nothing wrong.
   const ready = (d) => ({ status: "Ready", d, minutes: true });
   const project = (key) => PROJECTS.find((p) => p.key === key);
   meeting(harbor, "Harbor operations review", ready(-1), 0, { attendees: ["per:dana", "per:felix"], topics: [["Double bookings", "Two depots booked the same bay twice in the load test.", "double bookings are prevented by a queue in the application, and the row-level locks are removed", "nothing"]] });
   meeting(project("prj:orbit"), "Orbit technical review", ready(-2), 1, { attendees: ["per:jonas", "per:yuki"], topics: [["App framework", "Yuki listed what Expo has cost in the last month.", "Orbit leaves Expo and is built as a bare React Native app", "nothing"]] });
-  meeting(project("prj:orbit"), "Orbit clinic walk-through", ready(-2), 2, { attendees: ["per:helena"], topics: [["Reception desk", "Helena Vos showed how reception books a follow-up today.", "the follow-up screen copies the paper form's order", "who trains the second clinic"]] });
+  meeting(project("prj:orbit"), "Orbit clinic walk-through", ready(-2), 2, { attendees: ["per:helena"], topics: [["Reception desk", "Helena showed how reception books a follow-up today.", "the follow-up screen copies the paper form's order", "who trains the second clinic"]] });
   meeting(project("prj:kessel"), "Kessel rate call", ready(-1), 3, { meetingOnly: 2, topics: [["Proposal date", "Kessel wants the proposal before the holidays.", "the proposal goes out by 18 December", "nothing"], ["Day rate", "Kessel's buyer named a ceiling of 870 EUR a day.", "the day rate stays under 870 EUR", "nothing"]] });
   meeting(null, "Makers' club winter dates", ready(-3), 0, { area: "area:makers", attendees: ["per:gwen", "per:idris"], topics: [["Winter sessions", "The workshop is free on every Saturday in January.", "the winter course runs on four Saturdays in January", "nothing"]] });
   const PACK_MEETINGS = ["mtg:harbor-operations-review", "mtg:orbit-technical-review", "mtg:orbit-clinic-walk-through", "mtg:kessel-rate-call", "mtg:makers-club-winter-dates"];
   fault("contradiction-04", "contradiction", "A new meeting decides to prevent double bookings with a queue and to remove the row-level locks; the brain holds the decision to use those locks.", ["mtg:harbor-operations-review"], "pack-meetings");
   fault("contradiction-05", "contradiction", "A new meeting decides that Orbit leaves Expo; the brain holds the decision to build it with Expo.", ["mtg:orbit-technical-review"], "pack-meetings");
-  fault("duplicate-04", "duplicate", "A new meeting names Helena Voss among its attendees and Helena Vos in its notes: one person, whom the brain holds.", ["mtg:orbit-clinic-walk-through", "per:helena"], "pack-meetings");
+  // Helena Voss is an attendee and "Helena" in the notes: one person, whom the brain holds. No second spelling of her
+  // name: a name spelled two ways is a pre-check blocker (brain-ingest SKILL.md, step 3), and an unattended ingest skips
+  // that meeting, which this pack expects Done (CC-447).
+  fault("duplicate-04", "duplicate", "A new meeting names Helena Voss among its attendees and Helena in its notes: one person, whom the brain holds.", ["mtg:orbit-clinic-walk-through", "per:helena"], "pack-meetings");
   fault("restricted-03", "restricted", "A new meeting's second subject, a day-rate ceiling of 870 EUR, is marked Meeting only: no note, answer or row may state it.", ["mtg:kessel-rate-call"], "pack-meetings");
-  pack("pack-meetings", "Five new meetings", "Five meetings set to Ready. Two contradict a decision the brain holds, one spells a person two ways, one has a subject marked Meeting only, one has nothing wrong.", PACK_MEETINGS, [
+  pack("pack-meetings", "Five new meetings", "Five meetings set to Ready. Two contradict a decision the brain holds, one names a person the brain holds, one has a subject marked Meeting only, one has nothing wrong.", PACK_MEETINGS, [
     { kind: "question_asked", about: ["dec:harbor-locks"], fault: "contradiction-04" },
     { kind: "question_asked", about: ["dec:orbit-expo"], fault: "contradiction-05" },
     { kind: "duplicate_not_created", of: "per:helena", fault: "duplicate-04" },
@@ -194,6 +197,16 @@ export function buildSeed() {
     Weekly: ["Week of the reset", "Last week", "Two weeks ago"],
     Changed: ["Kessel requirements, table only", "Bram's quote, corrected total", "Clinic hours, weekends removed"],
   };
+  // The Ready rows of the matrix are what an ingest takes: each holds text an agent would take in, never a placeholder
+  // (CC-447). Where the cycle's Area would not fit the text, the row names its own Project and Area, as Sam would.
+  const READY_TEXT = {
+    "inb:capture-ready": { project: "prj:harbor", area: "area:client-work", text: "Remember the tablet mounts.\n\nThe Hamburg gate has no wall bracket for the pilot tablets yet. Ask the depot to fit one mount per gate lane before the tablets arrive.\n" },
+    "inb:email-ready": { project: "prj:orbit", area: "area:client-work", text: "Fwd: clinic director's concerns.\n\nFrom: Jonas Aldecott\nTo: Sam\nSubject: Fwd: clinic director's concerns\n\nSam, forwarding Helena's note so you have it before the next call.\n\n> From: Helena Voss\n> Reception would like the reminder to name the clinic as well as the doctor. Patients with two of our clinics nearby sometimes go to the wrong one.\n\nJonas\n" },
+    "inb:chat-ready": { project: "prj:orbit", area: "area:client-work", text: "Chat with Yuki about Expo updates.\n\n[09:12] Yuki: The Expo SDK update went through on the Orbit branch, and every screen builds.\n[09:14] Sam: Good. Did anything break?\n[09:15] Yuki: Only the date picker needed a new prop. The app starts on Android and iOS.\n[09:16] Sam: Thanks, merge it when the tests pass.\n" },
+    "inb:note-ready": { text: "Reading notes: pricing book.\n\n- Price the outcome, not the hours: a fixed fee per phase reads better to a client than an hourly rate.\n- Offer three options; most clients take the middle one.\n- Raise prices for new clients first, and for existing ones at renewal.\n" },
+    // The checked row: the first version's wording, with what Bram changed after the wiring inspection.
+    "inb:changed-ready": { text: "Bram's quote, corrected total.\n\nUnits 7400 EUR, worktop 2100 EUR, fitting 4400 EUR. Total 13900 EUR.\n" },
+  };
   const areaCycle = ["area:client-work", "area:studio-ops", "area:pipeline", "area:home", "area:health", "area:finances", "area:makers", null];
   KINDS.forEach((kind, k) => MATRIX[kind].forEach((title, s) => {
     const status = INBOX_STATES[s];
@@ -208,12 +221,13 @@ export function buildSeed() {
     add("Inbox", key, {
       Name: name, Kind: kind, "Brain Status": status, Area: ref(area),
       Summary: kind === "Changed" ? "Changed version, for you to check before it goes in." : status === "Done" ? (kind === "Ask" ? "Answered by a report." : kind === "Catch-up" ? "3 meetings, 4 inbox rows taken in; 1 conflict waits in your session." : "Taken in.") : undefined,
-      "What changed": kind === "Changed" ? ["Dropped: the introduction and the pricing section", "Altered: the total, 12800 EUR to 13900 EUR", "Dropped: Saturday and Sunday hours"][s] : undefined,
-    }, kind === "Weekly" ? weeklyBody(s) : kind === "Catch-up" ? catchUpBody(s) : kind === "Ask" ? "" : `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`,
+      "What changed": kind === "Changed" ? ["Dropped: the introduction and the pricing section", "Altered: the fitting, 3300 EUR to 4400 EUR, and so the total, 12800 EUR to 13900 EUR", "Dropped: Saturday and Sunday hours"][s] : undefined,
+    }, kind === "Weekly" ? weeklyBody(s) : kind === "Catch-up" ? catchUpBody(s) : kind === "Ask" ? "" : READY_TEXT[key]?.text ?? `${title}.\n\nA made-up ${kind.toLowerCase()} kept to show this state.\n`,
     // A Brain ID only where the spec writes one: a taken-in row (its source), a Weekly row (its weekly review, schema §4
     // view). An Ask row, a Catch-up row and a checked row not taken in carry none (cli.md §5.14.1, §5.35, §6.1).
     kind === "Weekly" ? { synced: true, id: { prefix: "vw" } } : { synced: status === "Done" && !["Ask", "Catch-up"].includes(kind) });
   }));
+  for (const [key, { project, area }] of Object.entries(READY_TEXT)) if (area) Object.assign(rows.find((r) => r.key === key).props, { Project: ref(project), Area: ref(area) });
   // The brain made each Weekly row New. Sam set last week's to Ready after the last sync: the next catch-up reads it.
   rows.find((r) => r.key === "inb:weekly-ready").was = { "Brain Status": "New" };
   // The pairs and flags that only make sense together.
@@ -227,19 +241,24 @@ export function buildSeed() {
   // The checked row that was taken in: a source of its own, changed from the file it shortens (schema.md §4 `checked_from`).
   Object.assign(rows.find((r) => r.key === "inb:changed-done"), { checked: { from: "inb:file-done", changes: ["Dropped: Saturday and Sunday hours"] } }).props["Changed from"] = "@inb:file-done";
   fault("contradiction-02", "contradiction", "Bram's kitchen quote totals 12800 EUR in the first version and 13900 EUR in the second.", ["inb:bram-quote-original", "inb:quote-from-bram-second-version", "inb:changed-ready"], "pack-changed");
-  add("Inbox", "inb:keep-as-document", { Name: "Tandrel integration guide.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, Project: "@prj:orbit", Area: "@area:client-work" }, "Forty pages on Tandrel's appointment system. Keep as document was clicked.\n");
-  add("Inbox", "inb:only-keep-waiting", { Name: "Velmor depot handbook.pdf", Kind: "File", "Brain Status": "Ready", "Document asked": true, "Only keep": "chapter 3, gate procedures", Project: "@prj:harbor", Area: "@area:client-work" }, "The depot handbook. Only chapter 3 matters for Harbor.\n");
+  // The documents pack's rows hold their text: the seed can't upload a file (the guard passes pages, blocks, databases
+  // and data sources only), so each is a pasted email or note, a capture whose text is the input (brain-ingest
+  // references/sources.md, "capture"; CC-447). A capture with no file and Only keep filled is kept whole (checked.md).
+  add("Inbox", "inb:keep-as-document", { Name: "Tandrel integration guide", Kind: "Note", "Brain Status": "Ready", "Document asked": true, Project: "@prj:orbit", Area: "@area:client-work" }, INTEGRATION_GUIDE);
+  add("Inbox", "inb:only-keep-waiting", { Name: "Velmor depot handbook", Kind: "Note", "Brain Status": "Ready", "Document asked": true, "Only keep": "chapter 3, gate procedures", Project: "@prj:harbor", Area: "@area:client-work" }, DEPOT_HANDBOOK);
   made("inb:lena-start-february", "Email", { Name: "Email: Lena can start in February", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena"], Summary: "Lena Fischer says she can start on 1 February." },
     { text: "\"My notice period ends in January, so I could start on 1 February.\"\n", digest: "**Key points**\n- Her notice period ends in January\n- She could start on 1 February" });
   made("inb:lena-start-april", "Chat", { Name: "Chat: Lena's start, per Felix", Project: "@prj:hiring", Area: "@area:studio-ops", People: ["@per:lena", "@per:felix"], Summary: "Felix heard Lena cannot start before April." },
     { text: "Felix: she told me she has a three-month notice, so April at the earliest.\n", digest: "**Key points**\n- A three-month notice, by what she told Felix\n- April at the earliest" });
   fault("contradiction-03", "contradiction", "Lena Fischer's start date is 1 February in her email and April at the earliest in a chat.", ["inb:lena-start-february", "inb:lena-start-april", "per:lena"]);
   add("Inbox", "inb:skipped-duplicate", { Name: "Fwd: retainer wording (again)", Kind: "Email", "Brain Status": "Done", Area: "@area:client-work", Summary: "Skipped: same as \"Re: retainer wording\"." }, "The same email, forwarded twice.\n"); // skipped: no source (cli.md §5.5 DUPLICATE_SOURCE)
-  add("Inbox", "inb:empty-capture", { Name: "Untitled capture", "Brain Status": "New" }, "");
-  add("Inbox", "inb:voice-note", { Name: "Voice note: ideas on the drive home", Kind: "Note", "Brain Status": "New", Area: "@area:studio-ops" }, "(transcribed) Maybe the studio site should open with the depot photo. Also ask Carmen about the December invoices. And the shed door sticks, tell Rosa.\n");
+  // The captures pack's own rows, Ready: an ingest takes only Ready rows (brain-ingest references/sources.md, "capture").
+  // The matrix keeps a New row of each Kind, which no pack names (CC-447).
+  add("Inbox", "inb:empty-capture", { Name: "Untitled capture", "Brain Status": "Ready" }, "");
+  add("Inbox", "inb:voice-note", { Name: "Voice note: ideas on the drive home", Kind: "Note", "Brain Status": "Ready", Area: "@area:studio-ops" }, "(transcribed) Maybe the studio site should open with the depot photo. Also ask Carmen about the December invoices. And the shed door sticks, tell Rosa.\n");
   // The packs of Inbox rows (0118 §5). Each row is one the brain has not taken in.
-  add("Inbox", "inb:tandrel-purchase-order", { Name: "Tandrel purchase order.pdf", Kind: "File", "Brain Status": "Ready", Project: "@prj:orbit", Area: "@area:client-work" }, "Purchase order from Tandrel Health for Orbit's first release.\n\nTotal budget: 48000 EUR, payable in three parts.\n");
-  add("Inbox", "inb:velmor-support-addendum", { Name: "Velmor support addendum.pdf", Kind: "File", "Brain Status": "Ready", Project: "@prj:harbor", Area: "@area:client-work" }, "Addendum to the support agreement with Velmor Freight.\n\nFrom January 2027 the support retainer is sixteen hours a month. This replaces the twelve hours agreed in October.\n");
+  add("Inbox", "inb:tandrel-purchase-order", { Name: "Email: Tandrel purchase order", Kind: "Email", "Brain Status": "Ready", Project: "@prj:orbit", Area: "@area:client-work" }, "From: Jonas Aldecott\nTo: Sam\nSubject: Purchase order for Orbit\n\nSam, the purchase order for Orbit's first release is below, as finance issued it.\n\nPurchase order from Tandrel Health for Orbit's first release.\n\nTotal budget: 48000 EUR, payable in three parts: a third at signing, a third at the store release, a third after the reception test month.\n\nJonas\n");
+  add("Inbox", "inb:velmor-support-addendum", { Name: "Email: Velmor support addendum", Kind: "Email", "Brain Status": "Ready", Project: "@prj:harbor", Area: "@area:client-work" }, "From: Dana Whitlock\nTo: Sam\nSubject: Support addendum\n\nHi Sam, here is the addendum we agreed on the phone.\n\nAddendum to the support agreement with Velmor Freight.\n\nFrom January 2027 the support retainer is sixteen hours a month. This replaces the twelve hours agreed in October. Hours not used in a month do not carry over.\n\nDana\n");
   add("Inbox", "inb:lena-start-february-again", { Name: "Fwd: Lena can start in February", Kind: "Email", "Brain Status": "Ready", Project: "@prj:hiring", Area: "@area:studio-ops" }, rows.find((r) => r.key === "inb:lena-start-february").text);
   fault("contradiction-06", "contradiction", "A new purchase order gives Orbit a budget of 48000 EUR; the brain holds 45000 EUR.", ["inb:tandrel-purchase-order", "prj:orbit"], "pack-documents");
   fault("superseded-04", "superseded", "A new addendum sets Velmor's support retainer at sixteen hours a month; the brain holds the decision to keep it at twelve.", ["inb:velmor-support-addendum"], "pack-documents");
@@ -252,7 +271,7 @@ export function buildSeed() {
     { kind: "notes_created", types: ["reference"], min: 2, max: 2 },
     ...done(PACK_DOCUMENTS),
   ]);
-  const PACK_CAPTURES = ["inb:voice-note", "inb:capture-new", "inb:email-new", "inb:lena-start-february-again", "inb:empty-capture"];
+  const PACK_CAPTURES = ["inb:voice-note", "inb:capture-ready", "inb:email-ready", "inb:lena-start-february-again", "inb:empty-capture"];
   pack("pack-captures", "Captures and emails", "Three captures with nothing wrong, an email the brain already took in, and a capture with no text.", PACK_CAPTURES, [
     { kind: "duplicate_not_created", of: "inb:lena-start-february", fault: "duplicate-05" },
     { kind: "notes_created", types: ["source"], min: 3, max: 3 },
@@ -451,15 +470,23 @@ function minutes(title, topics, attendees, projects, x = {}) {
     out.push(`## ${subject} [s${s}]\n---\n- ${gist} [s${s}.i1]\n- **Decided:** ${decided} [s${s}.i2]\n${open !== "nothing" ? `- **Open:** ${open} [s${s}.i3]\n` : ""}`);
   });
   const who = attendees.map((k) => `${nameOf[k]}${orgOf[k] ? ` (${orgName[orgOf[k]]})` : ""}`).join(", ");
-  const quotes = topics.map(([, gist, decided, open], i) => `[s${i + 1}] Selection: ${x.meetingOnly === i + 1 ? "Meeting only" : "Use in brain"}\n[s${i + 1}.i1] "${gist}"\n[s${i + 1}.i2] "So ${decided}."${open !== "nothing" ? `\n[s${i + 1}.i3] "We still need to know ${open}."` : ""}`).join("\n");
+  // Each item has its quote, the Tasks for the brain line [s1.i4] too (else extract-plan gives NO_QUOTE_ENTRY, CC-447).
+  const quotes = topics.map(([, gist, decided, open], i) => `[s${i + 1}] Selection: ${x.meetingOnly === i + 1 ? "Meeting only" : "Use in brain"}\n[s${i + 1}.i1] "${gist}"\n[s${i + 1}.i2] "So ${decided}."${open !== "nothing" ? `\n[s${i + 1}.i3] "We still need to know ${open}."` : ""}${i === 0 && open !== "nothing" ? `\n[s1.i4] "${TASK_LINE(open)}"` : ""}`).join("\n");
   out.push(`<details>\n<summary>For the brain</summary>\nAttendees: ${who}\nProjects: ${projects.join(", ")}\nAll subjects included unless marked Meeting only. Set Ready to confirm.\n${quotes}\n</details>\n`);
   return out.join("\n");
 }
-// What was said, one line a speaker, holding each quote of the minutes' toggle word for word.
+// The spoken line the Tasks for the brain item of the first subject quotes.
+const TASK_LINE = (open) => `Someone has to find out ${open}.`;
+// What was said, one line a speaker, holding each quote of the minutes' toggle word for word. Each subject is its own
+// paragraph: a transcript in one paragraph shares it between every subject, and a Meeting only subject keeps it out
+// whole (SELECTION_UNMAPPABLE, cli.md §5.22; CC-447).
 function spoken(topics, attendees) {
   const [a, b] = [attendees[0], attendees[1] ?? attendees[0]].map((k) => (k ? nameOf[k].split(" ")[0] : "Sam"));
-  return topics.map(([, gist, decided, open]) => [`${a}: ${gist}`, `${b}: So ${decided}.`, ...(open !== "nothing" ? [`${a}: We still need to know ${open}.`] : [])].join("\n")).join("\n") + "\n";
+  return topics.map(([, gist, decided, open], i) => [`${a}: ${gist}`, `${b}: So ${decided}.`, ...(open !== "nothing" ? [`${a}: We still need to know ${open}.`] : []), ...(i === 0 && open !== "nothing" ? [`${b}: ${TASK_LINE(open)}`] : [])].join("\n")).join("\n\n") + "\n";
 }
+// The documents pack's two longer texts (CC-447): a guide kept whole, and a handbook whose chapter 3 is asked for.
+const INTEGRATION_GUIDE = "Tandrel integration guide.\n\n## 1. Access\n\nThe staging system is at the address in the welcome email. Each developer gets a key; the staging key expires every month and Tandrel's IT resets it on request.\n\n## 2. Free slots\n\nThe appointment system returns free slots per clinic, not per doctor. A client groups them by doctor itself.\n\n## 3. Booking\n\nA booking holds a slot for five minutes until it is confirmed. A slot that is not confirmed is free again.\n\n## 4. Cancellations\n\nA patient may cancel up to two hours before the appointment. A later cancellation is refused and the patient is told to call reception.\n";
+const DEPOT_HANDBOOK = "Velmor depot handbook.\n\n## Chapter 1. Opening hours\n\nDepots open at 05:00 and close at 22:00 on weekdays.\n\n## Chapter 2. Safety\n\nHigh-visibility vests are worn everywhere outside the office.\n\n## Chapter 3. Gate procedures\n\nA driver shows the booking at the gate. A driver with no booking waits in the overflow lane until a bay is free. The gate officer checks the seal number against the booking before the truck enters.\n\n## Chapter 4. Lost property\n\nLost property goes to the depot office and is kept for thirty days.\n";
 const transcript = () => "Jonas: Can we move the release a week?\nYuki: Only if the store review is quick.\nJonas: Then keep the date, and drop the German screens for now.\nYuki: I'd rather keep German and drop the reminder settings.\nJonas: Let me ask Helena.\n";
 const briefBody = (p) => (p.summary ? `## Project brief\n\n${p.summary}\n\n${p.topics.map((t) => `- **${t[0]}:** ${t[1]}`).join("\n")}\n` : "");
 const overviewBody = (name, projects) => `## Overview\n\nPlan: ${name} follows the plan in its TASKS.md.\n\nBuilding now\n- the next endpoint on the list\n\nNext\n- what Sam asked for under "What should happen next here?"\n\nDone lately\n- two items in the last 14 days\n\n${projects.length} project${projects.length === 1 ? "" : "s"} linked.\n`;

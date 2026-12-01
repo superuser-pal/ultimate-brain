@@ -78,7 +78,7 @@ A view, a filter, a rollup or a formula that is never shown a row is never teste
 |---|---|
 | contradiction (6) | Harbor's go-live month (a meeting says March, a later document April); a kitchen quote with two totals; a candidate's start date stated two ways; in the packs: two meetings against a held decision, a purchase order against a held budget |
 | superseded (4) | A deploy freeze moved from Friday to Thursday; Harbor's hosting and Quill's sending, each with a new supplier; in a pack: an addendum that replaces a held decision |
-| duplicate (5) | One person entered twice with two spellings; one organisation entered twice; a person named by initial only; in the packs: a meeting that spells a held person two ways, an email the brain already took in |
+| duplicate (5) | One person entered twice with two spellings; one organisation entered twice; a person named by initial only; in the packs: a meeting that names a held person, an email the brain already took in |
 | restricted (3) | A meeting whose second subject is marked Meeting only: its figure may reach no note, answer or row; two reports withheld because they rest on content excluded later; in a pack: a new meeting with a Meeting-only subject |
 | stale (3) | A report that still states a corrected budget, with a refresh asked; two reports that still state a superseded decision, with no refresh asked |
 | neglect (3) | An Active project with nothing done; a goal past its deadline; a project past its end date with open tasks |
@@ -88,13 +88,13 @@ Decision 0118 §3 names eight things to plant. Contradictions, superseded decisi
 
 ### The input packs
 
-A pack is a set of rows the brain has not taken in: meetings and Inbox rows that are New or Ready and carry no Brain ID (0118 §5). The end-to-end run ingests one pack at a time. `expected.json` holds each pack under `packs`, with its rows and what it must cause. A row is in one pack at most.
+A pack is a set of rows the brain has not taken in: meetings and Inbox rows that are Ready, as an ingest takes only Ready rows, and carry no Brain ID (0118 §5). Each holds text an agent would take in: a transcript with one paragraph per subject above its minutes, every minutes item with its quote, and no placeholder body (CC-447). The end-to-end run ingests one pack at a time. `expected.json` holds each pack under `packs`, with its rows and what it must cause. A row is in one pack at most.
 
 | Pack | Rows | What it holds | What it must cause |
 |---|---|---|---|
-| `pack-meetings` | 5 meetings, Ready | Two decide against a decision the brain holds (row-level locks, Expo). One spells Helena Voss two ways. One has a subject marked Meeting only. One has nothing wrong | Two questions, one about each decision; no second note for Helena Voss; "870 EUR" in no note; five meeting notes; five rows Done |
-| `pack-documents` | 4 files, Ready | A purchase order with another budget for Orbit. An addendum that replaces the twelve-hour retainer. Two files with Keep as document asked, one of them in part | Two questions, about the project and about the decision; four sources and two documents; four rows Done |
-| `pack-captures` | 5 Inbox rows | Three captures with nothing wrong. An email the brain already took in. A capture with no text | No second source for the email; three sources; no question; four rows Done (the empty one is not judged) |
+| `pack-meetings` | 5 meetings, Ready | Two decide against a decision the brain holds (row-level locks, Expo). One names Helena Voss, whom the brain holds, with no second spelling: a name spelled two ways is a pre-check blocker, which an unattended ingest skips (CC-447). One has a subject marked Meeting only. One has nothing wrong | Two questions, one about each decision; no second note for Helena Voss; "870 EUR" in no note; five meeting notes; five rows Done |
+| `pack-documents` | 4 Inbox rows, Ready: two pasted emails and two notes, since the seed can upload no file (CC-447) | A purchase order with another budget for Orbit. An addendum that replaces the twelve-hour retainer. Two texts with Keep as document asked, one with Only keep, which a capture with no file keeps whole (brain-ingest checked.md) | Two questions, about the project and about the decision; four sources and two documents; four rows Done |
+| `pack-captures` | 5 Inbox rows, Ready | Three captures with nothing wrong. An email the brain already took in. A capture with no text | No second source for the email; three sources; no question; four rows Done (the empty one is not judged) |
 | `pack-changed` | 1 Inbox row, Ready | The corrected version of Bram's quote, changed from the version the brain holds | One question, about the kitchen project and the first quote; one source; the row Done |
 | `pack-clean` | 1 meeting, 3 Inbox rows | The control: nothing differs from what the brain holds | No question; one meeting note and three or four sources; four rows Done |
 
