@@ -422,3 +422,27 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
   const { files } = makeBrain({ anchor: "2026-12-01" });
   assert.equal(JSON.parse(files.get("brain/brain.json")).settings.publish, "auto");
 });
+
+test("every trust scenario has a gating check of its own, whatever its category", async () => {
+  // runOk fails a run with no checks; this holds that no trust scenario reaches that rule by accident.
+  const { cases } = makeBrain({ anchor: "2026-12-01" });
+  const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
+  const trust = scenarios().filter((s) => s.trust);
+  assert.equal(trust.length, 13);
+  const categories = new Set();
+  for (const s of trust) {
+    let checks;
+    if (s.run === "case") {
+      const testCase = byId[s.case];
+      assert.ok(testCase, `${s.id}: its case ${s.case} exists`);
+      categories.add(testCase.category);
+      checks = judgeCase(testCase, { citations: [], reply: "", outcome: null }).checks;
+    } else {
+      const { expected, records } = build("2026-12-01");
+      const recs = Object.fromEntries(records.rows.map((r) => [r.key, r]));
+      checks = await s.judge({ ctx: { pack: (id) => expected.packs.find((p) => p.id === id), records: recs }, rows: [], session: { notion: { guard: { writes: 0 } } } });
+    }
+    assert.ok(checks.length > 0, `${s.id} has no gating check`);
+  }
+  assert.equal(categories.size, 12, "the twelve categories of 0082 §1");
+});
