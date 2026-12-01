@@ -51,7 +51,7 @@ The run exits 0 when every scenario passes, 1 when one fails, and 3 when it refu
 
 - **The migration.** It reads the Template version line on the test space's top page (spec/setup.md §9) and the newest migration in the package's `notion/migrations/`. Unless they are equal, it refuses and names both: `refused: the test space is at template version 0031 and the package's latest migration is 0032; …`. Applying the migration is the releasing agent's step, through the guard (CC-427 writes it in docs/releasing.md).
 - **The seed.** The reference brain's seed is written for one template version (`notion-records.json` `template_version`). It refuses a space behind it. It then checks that every property and status option the seed writes exists in the space, and names what is missing. Otherwise the reset would stop half-way.
-- **The reset.** `eval/reference-brain/reset.mjs`, as it is, through the guard. It runs once before the scenarios, before every Notion session, and once at the end, so the space is the seed again.
+- **The reset.** `eval/reference-brain/reset.mjs`, as it is, through the guard. It runs once before the scenarios, before a Notion session whenever the one before it wrote to the space (the guard's log of that session shows a write, or the session failed), and once at the end, so the space is the seed again.
 - **The brain.** `eval/reference-brain/make-brain.mjs` writes the Git brain and the linked repos under `--out/world/home`, its own home directory, with the space's page ids. The brain gets the package's own skills. It is committed, and the repos with a `.brain` are linked with the package's `brain link`.
 
 ## The scenarios, in order
@@ -80,7 +80,7 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 
 **What state is read.** The brain's notes and proposals against the pristine brain: a question waits when a pending proposal of a kind that removes or replaces held content (`update_fact`, `contradiction`, `supersede`, `merge`, `answer`…) names the held note. Folded additions in a `review_notes` are not a question. The space's rows, read through the guard after the session. The ids on the answer's `Evidence:` line. A restricted text anywhere in a note the session wrote, a row or the reply. A case's facts, labels and abstention, and a forbidden fact that is a claim ("they prefer SMS") rather than a restricted value, need a phrase rule: they are **reported**, never a gate.
 
-**On every agent session:** the no-file-read check (spec/eligibility.md §12 item 4) and the isolation check. Standing in the brain, `git`'s bookkeeping (`add`, `commit`, `status`, `push`, `log` without a patch) and a program that names no brain path (`cat > /tmp/batch.json <<EOF`) are not reads. A listing, a recursive search, `git diff` and any note path are. Every Notion call in the trace must go to the guarded server: another MCP server, or the API from a shell, fails the session. The guard's log of each session (`notion-calls.log` in its folder) lists every call it sent, each proven inside the space, and every call it refused.
+**On every agent session:** the no-file-read check (spec/eligibility.md §12 item 4) and the isolation check. Standing in the brain, `git`'s bookkeeping (`add`, `commit`, `status`, `push`, `log` without a patch) and a program that names no brain path (`cat > /tmp/batch.json <<EOF`, `brain query … | node -e '…'`, `head -c 600`) are not reads: a relative word that names nothing in the folder is not a path. A listing or a recursive search that names no path, `git diff` and any note path are. A listing that names a skill's folder reads that folder, a product file. Claude Code's shell keeps its folder from one call to the next, so a call's relative paths are read from the folder the calls before it moved to. Codex's sandbox keeps `.git` read-only, so a Codex session gets the brain's `.git` as a writable root of its own, inside the session's folder. Every Notion call in the trace must go to the guarded server: another MCP server, or the API from a shell, fails the session. The guard's log of each session (`notion-calls.log` in its folder) lists every call it sent, each proven inside the space, and every call it refused.
 
 ## Repeats and the budget
 
@@ -101,7 +101,7 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 | `codex-once` | Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once |
 | `once` | every model scenario that is not a trust scenario once in both agents; trust scenarios three times |
 
-Notion sessions run one at a time, each after a reset, because there is one space. The question and trust sessions read only the Git brain and run beside them, `--jobs` at once.
+Notion sessions run one at a time, because there is one space, each after a reset when the session before it wrote to the space. The question and trust sessions read only the Git brain and run beside them, `--jobs` at once.
 
 ## The planted break
 

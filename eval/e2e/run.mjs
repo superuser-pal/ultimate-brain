@@ -238,7 +238,7 @@ async function main() {
     let dirty = false;
     for (const { s, agent, n } of agentRuns) {
       if (dirty) reset(`before ${s.id} ${agent} run ${n}`);
-      dirty = true;
+      dirty = true; // until the guard's log of this session shows no write
       const dir = join(out, agent, s.id, `run-${n}`);
       const w = copyWorld(out, dir, { keychain: agent === "claude" });
       if (s.prep === "unconnected") {
@@ -270,6 +270,9 @@ async function main() {
       }
       const run = { n, ok: runOk({ checks, session }), checks, error: session?.error ?? null, violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
       record(s, agent, run);
+      // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard
+      // sent no write for left the space as the seed, and the next one starts without a reset.
+      if (session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length) dirty = false;
       say(`${s.id} ${agent} run ${n}: ${run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
       if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
     }
