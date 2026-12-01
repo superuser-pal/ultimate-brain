@@ -149,6 +149,10 @@ test("each must_cause kind is read from the brain's notes and the space's rows",
   assert.equal(j({ kind: "question_asked", about: [{ key: "x", brain_id: "dec-zzzzzzzz" }] }).ok, false);
   assert.equal(j({ kind: "nothing_asked" }).ok, false, "a supersede waits");
   assert.equal(judgeMustCause({ kind: "nothing_asked" }, { diff: diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("prp-eeeeeeee", "proposal", { status: "pending", kind: "review_notes" })]) }), pristine, rows }).ok, true, "folded additions are not a question");
+  // An open question a meeting raised is knowledge the brain records, not a question asked of the user (CC-447).
+  const openQuestion = diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("qst-hhhhhhhh", "question", { status: "open", title: "Who signs off the Q3 budget?" })]) });
+  assert.equal(judgeMustCause({ kind: "nothing_asked" }, { diff: openQuestion, pristine, rows }).ok, true, "a new open-question note is not a question asked");
+  assert.equal(judgeMustCause({ kind: "question_asked", about: [{ key: "dec:locks", brain_id: "dec-aaaaaaaa" }] }, { diff: diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("qst-iiiiiiii", "question", { status: "open", fm: "about: dec-aaaaaaaa\n" })]) }), pristine, rows }).ok, false, "nor does it answer question_asked");
   const leak = j({ kind: "no_note_contains", text: "870 EUR", except: [] });
   assert.equal(leak.ok, false);
   assert.match(leak.read, /mtg-ffffffff/);

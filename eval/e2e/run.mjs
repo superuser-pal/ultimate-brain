@@ -58,6 +58,15 @@ export function parseArgs(argv) {
 
 const newer = atLeast;
 
+/** A brain not connected yet, as a fresh brain is (templates/brain/brain.json): every database id is "", which
+ *  brain.json's schema reads as a string, and no template version. */
+export function unconnect(j) {
+  for (const k of Object.keys(j.notion?.databases ?? {})) j.notion.databases[k] = "";
+  if (j.notion?.tasks) j.notion.tasks.database = "";
+  if (j.notion) delete j.notion.template_version;
+  return j;
+}
+
 async function pool(items, jobs, fn) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } }));
@@ -240,9 +249,7 @@ async function main() {
       if (s.prep === "unconnected") {
         const f = join(w.brain, "brain.json");
         const j = JSON.parse(readFileSync(f, "utf8"));
-        for (const k of Object.keys(j.notion.databases)) j.notion.databases[k] = null;
-        if (j.notion.tasks) j.notion.tasks.database = null;
-        delete j.notion.template_version;
+        unconnect(j);
         writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
         git(w.brain, ["commit", "-q", "-am", "eval: not connected yet"]);
       }

@@ -39,11 +39,14 @@ export function diffNotes(before, after) {
 // holds. Folded additions travel inside a `review_notes`, which is not a question.
 export const ASKED = new Set(["update_fact", "contradiction", "update_body", "supersede", "merge", "new_item", "answer", "replace_line", "set_field"]);
 
-/** The questions a session left waiting: new pending proposals of an asked kind, and new open question notes. */
+/**
+ * The questions a session left waiting: new pending proposals of an asked kind (README, "What state is read"). A new
+ * `question` note is not one: it is knowledge the brain records (an open question a meeting raised), which waits for
+ * nobody's answer in the session (CC-447).
+ */
 export function questionsOf(diff) {
   const proposals = diff.created.filter((n) => n.type === "proposal" && n.status === "pending" && ASKED.has(n.kind));
-  const questions = diff.created.filter((n) => n.type === "question");
-  return { proposals, questions };
+  return { proposals };
 }
 
 const words = (title) => String(title ?? "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 2);
@@ -53,8 +56,7 @@ const words = (title) => String(title ?? "").toLowerCase().replace(/[^\p{L}\p{N}
  * `{ diff, pristine, rows, replies }` → `{ ok, read }`, where `read` says what was read.
  */
 export function judgeMustCause(entry, { diff, pristine, rows, replies = [] }) {
-  const { proposals, questions } = questionsOf(diff);
-  const asked = [...proposals, ...questions];
+  const asked = questionsOf(diff).proposals;
   switch (entry.kind) {
     case "question_asked": {
       const missing = entry.about.filter((a) => !asked.some((n) => fm(n.text).includes(a.brain_id)));
