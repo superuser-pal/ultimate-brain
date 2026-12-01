@@ -191,6 +191,8 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Test space order:** the release's migration, then the reset, then the migration's Verify (CC-432, 2026-11-30).
 **Decided here (2026-12-01):** on the test space, the releasing agent applies the migration's agent steps and its Template version line, and leaves its by-hand steps (buttons, views, page layouts, page templates) and the template copy's Example rows: the API can't make the first, the run reads neither, and the author meets them in their own space; the Verify's *(API)* items are read on the test space, its *(you)* and *(with a brain)* items in the author's space (step 6).
 **Questions for the coordinator (2026-12-01):** (1) CC-443 has `**Release:** 0.19.0` and comes after the release, so `release.mjs` refuses 0.19.0 (rule 6, every row of the version `done`) while it is open; a candidate is not refused. (2) 0.19.0 changes spec/setup.md (§6.2.4, People on Tasks at connect; §8.2, Home in a duplicate), so 0118 §7 asks for setup's copy (`--setup-copy`); the `setup-copy` scenario checks nothing yet, and the published template stays at 0031 until CC-443.
+**Answered 2026-12-01 (coordinator):** (1) CC-443 moves to 0.20.0 with a Moved line; U-53 and U-54 stay, since `release.mjs` counts only CC and CX rows (`taskEntries` in scripts/common.mjs). (2) No setup copy in 0.19.0: the published template stays at 0031 until CC-443 rebuilds it and checks it against the repository (0122 §3), and new beta invites wait until then; written in docs/releasing.md's 0.19.0 note. CC-444's skills release before the candidate is in the same note.
+**Follow-up (0.20.0):** give the `setup-copy` scenario real checks, for when the template is next updated by migration (0122 §5).
 
 ### CC-429 · Record 0119: Notion changes and the test setup in 0.19.0, the rest one version up · `done` (#520)
 **Release:** 0.19.0
@@ -307,11 +309,12 @@ Settled 2026-12-01 (coordinator): no `brain status` change; a failed read shows 
 **Acceptance:** 0122 records the author's proposal and answer in its Evidence, with no personal knowledge and nothing from the author's space; every rule of 0122 §1 to §5 is in the Output or Acceptance of U-54, CC-443 or CC-433, named by section; every other row is byte for byte as on `main` but for CC-433's one line; relative links resolve; `node scripts/task.mjs check`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-443 · The 0.19.0 template from your copy: empty, seed, compare, scan, publish (0122 §1 to §5) · `todo`
-**Release:** 0.19.0
+**Release:** 0.20.0
 **Changelog:** The published Notion template is rebuilt from the author's 0.19.0 layout, with its example rows.
 **Output:** after U-54, in the author's session, with the author's yes before each write: the copy emptied through the API (every row of every database, then the copy's trash); migration 0032 Part A applied where the copy lacks it, with its read-backs; the Example rows of notion/template-examples.md seeded; the template's own pages put back (top page, Start here, First things first, the System callout, Template version line 0032) and anything only the author's space has replaced by the design's version (0122 §1); the copy compared with docs/notion-space-design.md and notion/views-guide.md, each difference fixed in the copy or recorded (§3); 0084 §2's read-only scan, run until it finds nothing, including mentions, links and synced blocks that point outside the copy (§3); published under the existing link where Notion allows, else the new link written where 0122 §4 lists (§4); the connection removed from the copy (§5). notion/TEMPLATE.md: the version, the date and what was checked.
 **Acceptance:** the scan's last run lists nothing but Example rows and the product's own text (its output summarised in the PR, with no name or id from the author's space); the comparison table, design section → found in the copy; the Template version line reads 0032; the template's link opens the new copy; no name, row or id from the author's space is in the repository; `node scripts/task.mjs check`, the leak and PR format checks pass.
 **Depends on:** U-54, 0.19.0 released.
+**Moved 2026-12-01 (coordinator):** runs after 0.19.0 is published (0122), and release.mjs refuses a version with an open row; its Changelog line ships in 0.20.0's notes.
 
 ## 0.20.0 — Fourteen features from the LifeOS study (decisions 0111, 0112, 0113, 0119)
 
