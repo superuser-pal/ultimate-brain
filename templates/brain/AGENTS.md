@@ -81,7 +81,7 @@ They shape your own words; text a command returns that a skill shows exactly as 
 
 ## Reading notes
 
-- `facts` holds current values; `timeline` holds their history with an `assessment` each.
+- `facts` holds current values; `timeline` holds their history with an `assessment` each. For a date, budget, owner or other key fact, read the note of the project, person or org it belongs to, whether or not the search returned it: its `facts` and `timeline` say whether the value is current or `contested`.
 - `accepted`: current truth. `provisional`: mentioned once, unconfirmed. `contested`: sources conflict; report both values. `superseded`: history; say what replaced it.
 - `lifecycle: draft` means the user has not reviewed the note yet; say so when you rely on it.
 - `notion_fields` is a dated snapshot of values the user owns in Notion; quote its `as_of` date.
