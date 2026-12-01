@@ -428,7 +428,8 @@ test("the brain session's shell (CC-447): here-documents, writes, assigned varia
   assert.equal(kind(`cat > $TMPDIR/src.json <<EOF\n{ "title": "Bram's quote, corrected total" }\nEOF\nbrain note new --input $TMPDIR/src.json --json`), "brain-cli");
   assert.equal(kind(`cat > $TMPDIR/p.json <<'EOF'\n{ "why": "it's the client's call" }\nEOF\nbrain proposal new --input $TMPDIR/p.json --dry-run --json && git add -A`), "brain-cli");
   // …but an absolute brain path inside the body is still a read, and a body a shell runs is still its commands.
-  assert.equal(kind(`python3 - <<'PY'\nprint(open('${sh(brain)}/knowledge/decisions/a.md').read())\nPY`), "brain-read", "an inline script that opens a note");
+  // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling.)
+  assert.equal(kind(`python3 - <<'PY'\nprint(open(r'${join(brain, "knowledge", "decisions", "a.md")}').read())\nPY`), "brain-read", "an inline script that opens a note");
   assert.equal(kind(`bash <<'EOF'\ncat knowledge/decisions/a.md\nEOF`), "brain-read", "a here-document a shell runs");
 
   // A write (`>`, `>>`) reads nothing; a `<` still does.
