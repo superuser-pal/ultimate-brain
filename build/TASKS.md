@@ -233,7 +233,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 **Added by 0120 (2026-11-30):** the same fork release carries the "no Area" signal's skill text: the review and the weekly clean-up propose an Area and ask, and say nothing when the brain filled it by itself ([0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §4, CC-436's contract); vendored after CC-437.
 **Added by 0121 (2026-11-30):** the same fork release carries the area read's skill text: the weekly review run writes every Area's read, a session refreshes one on request, and a recommendation is applied only after a yes ([0121](../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §3, §4, CC-439's contract); vendored after CC-440.
 **Added by CC-439 (2026-11-30):** the same fork release carries the toggle names in brain-sync's and brain-ingest's section rules ("Area brain brief", "Project brief", "Brief" still found on an older page; cli.md §5.14.4) and the weekly review skill's area reads (weekly-review.md §16: step 9a, the budget and cap, and "refresh this area's brief").
-**Spec question (2026-12-01):** a failed area read is named in the run's closing lines and not in the `weekly` log line (weekly-review §16.1). Naming it in `brain status`'s weekly line too needs a CLI change, since that line reads only the last `weekly` log line (cli.md §5.34): left to the coordinator and the author.
+Settled 2026-12-01 (coordinator): no `brain status` change; a failed read shows on the Failed line and by its date.
 
 ### CC-435 · Record 0120: every open row has an Area, and Domain homes in the author's layout · `done` (#525)
 **Release:** 0.19.0
