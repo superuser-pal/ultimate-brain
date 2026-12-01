@@ -84,6 +84,25 @@ test("rule 2 of the rules block names brain recall --search before claiming abse
   assert.equal(await readFile(agentsPath, "utf8"), shipped);
 });
 
+// CC-448: "Reading notes" in the rules block sends a fact question to the note of the project, person or org it belongs
+// to, as the linked folder's How: paragraph does (cli.md §5.12), and `brain upgrade` writes it over 0.19.0-rc.1's line.
+const FACTS_RC_1 = "- `facts` holds current values; `timeline` holds their history with an `assessment` each.\n";
+const FACTS = "- `facts` holds current values; `timeline` holds their history with an `assessment` each. For a date, budget, owner or other key fact, read the note of the project, person or org it belongs to, whether or not the search returned it: its `facts` and `timeline` say whether the value is current or `contested`.\n";
+
+test("Reading notes sends a fact question to its project, person or org note, and upgrade writes it over the rc.1 line", async (context) => {
+  const { root, target } = await freshBrain(context);
+  const agentsPath = join(target, "AGENTS.md");
+  const shipped = await readFile(agentsPath, "utf8");
+  const block = shipped.slice(shipped.search(START), shipped.indexOf(END) + END.length);
+  assert.ok(block.includes(FACTS), "the shipped rules block holds the new line");
+
+  await writeFile(agentsPath, shipped.replace(FACTS, FACTS_RC_1));
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.code, 0, run.stdout);
+  assert.deepEqual(run.json.data.files, [{ path: "AGENTS.md", action: "updated" }]);
+  assert.equal(await readFile(agentsPath, "utf8"), shipped);
+});
+
 test("upgrade leaves an AGENTS.md without its markers alone and warns", async (context) => {
   const { root, target } = await freshBrain(context);
   await writeFile(join(target, "AGENTS.md"), "My own rules only.\n");
