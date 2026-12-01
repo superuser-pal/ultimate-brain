@@ -138,7 +138,7 @@ A scheduled run needs its computer on and you logged in at that time (a Mac may 
 3. **Open a session in the folder.** It lists those tasks and asks which one; if you open with a request, it stops only when one of them might be it. It agrees with you how, then builds. At the close it sets the status, and offers a task for work that had none.
 4. **Read the Overview:** the plan, what is being built, what is next and what was done lately. It is as fresh as the last session or catch-up, and its first line says when. Don't edit it.
 
-**Domains.** With Domains on, Home opens with one card per Domain, and a card opens that Domain's home: what needs you, its areas, tasks, projects, goals, factories, meetings and documents. For example, a task in the Area *Clients* of your Domain *Studio* is on Studio's home. Today's tasks and meetings stay on Home, every Domain together. A task needs an Area to be on a Domain's home: **“Catch up”** fills an empty one from its Project, or with no Project from its Factory. In a duplicate of the template, delete Home's tabs Areas and Projects when Domains is on.
+**Domains.** With Domains on, Home's **Domains** callout links each Domain's home: its areas, then its projects, goals, tasks, meetings, factories and documents. What needs you stays on Home. For example, a task in the Area *Clients* of your Domain *Studio* is on Studio's home. Today's tasks and meetings stay on Home, every Domain together. A task needs an Area to be on a Domain's home: **“Catch up”** fills an empty one from its Project, or with no Project from its Factory. In a duplicate of the template, put a link to each of your Domains in Home's Domains callout, in place of the Example one; with Domains off, delete the callout.
 
 ## When something seems stuck
 
@@ -155,7 +155,7 @@ A scheduled run needs its computer on and you logged in at that time (a Mac may 
 | Tidy capture, Write up or Refresh report does nothing | In the button's settings, select your own Notion Brain Assistant in **Send message to** (First things first), then say **“Check Notion Brain Assistant again.”** |
 | A changed version sits as **New** | It waits for your check: say **“Go,”** or set it **Ready**. |
 
-Put your own project notes in **My notes**. The brain refreshes generated sections such as **Brief**, **Decision log** and a Factory's **Overview**.
+Put your own project notes anywhere on the project's page outside its toggles (in a page from before 0.19.0, in **My notes**). The brain refreshes generated sections such as the **Project brief**, the **Decision log** and a Factory's **Overview**.
 
 For more detail, open **How it works** in Notion, read the [full guide](guide.md), or ask **“How do I …?”**
 

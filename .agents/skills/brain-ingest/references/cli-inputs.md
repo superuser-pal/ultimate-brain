@@ -263,6 +263,10 @@ From a selected extract with a Scope (decision 0067; [selection.md](selection.md
 
 and the page is created with the body `Done when: Venue confirmed in writing`. A quick follow-up never appears here. Its backlink is the source's Inbox row: until that row is published, the item lists it in `pending_relations`, so publish the source first ([notion.md](notion.md), "Publish").
 
+### Who a Waiting On task names (0.19.0)
+
+A `waiting_on` item names the person you wait on: `"owner": "<their name as written>"`. Give it `"owner_person": "<per- id>"` too when that name is the title or an alias of exactly one person note that `brain query --candidates "<name>" --types person` returns; the brain then puts the person in the task's **People** (a relation, the default Tasks database). Never guess: a name that matches no person, or two, gets no `owner_person`, and `sync tasks` answers with a `TASK_OWNER_NOT_SET` warning; the task is created with People empty, and the report names it under Check: `"<title>": People left empty, "<name>" matches no person` (or `matches <n> people`). Only a task the brain creates gets People, only a Waiting On one (your own tasks keep it empty, which means yours), and the brain never changes People on a task afterwards. A database whose owner is a person or text property takes the name as before; `owner_person` is checked there and not sent.
+
 ## 5. Log line
 
 ```sh
