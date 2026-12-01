@@ -108,7 +108,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   };
   // An input of memory-0.12 is keyed by its Inbox row's page; the excluded one by its meeting's.
   const world = generate({ merge, pageIdFor: (key) => (key === "input:harbor-pricing-call" ? page("mtg:harbor-pricing-call") : byKey.has(key) ? page(key) : null) });
-  const files = world.files;
+  const files = world.files; // relative path → text; a path as the platform spells it (`join`), as memory-0.12's generator
   const where = new Map(); // note or entry id → its path in the brain, forward slashes (an entry: "brain.json#factories")
   for (const [path, text] of files) {
     const parts = path.split(/[\\/]/);
@@ -414,7 +414,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   const harborApi = brainJson.factories.find((f) => f.repo === "harbor-api");
   const workflowId = idFor("wf", "wf:harbor-api");
   const connectedAt = `${iso(-30)}T09:00:00Z`;
-  files.set(`brain/_workflows/${workflowId}/workflow.json`, JSON.stringify({
+  files.set(join("brain", "_workflows", workflowId, "workflow.json"), JSON.stringify({
     id: workflowId, rev: 1, state: "connected",
     opted_in: { at: connectedAt, statement: "Connect harbor-api as a Factory in the Area Client work" },
     folder: { name: "harbor-api", repo: "harbor-api" },
@@ -425,7 +425,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     modules_offered: [], outside: [], needs_you: [],
     summary: { written_at: null, sha256: null },
   }, null, 2) + "\n");
-  files.set("repos/harbor-api/.brain-workflow.json", JSON.stringify({ workflow: workflowId }, null, 2) + "\n");
+  files.set(join("repos", "harbor-api", ".brain-workflow.json"), JSON.stringify({ workflow: workflowId }, null, 2) + "\n");
 
   // ---- What the brain holds, by row, and the planted faults with the notes that carry them ----
   for (const r of rows.filter((r) => r.brain_id && !r.brain_id.startsWith("wi-")))
