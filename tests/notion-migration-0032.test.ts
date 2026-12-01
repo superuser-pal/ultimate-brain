@@ -201,6 +201,14 @@ test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant
   assert.match(cli, /else of a toggle heading named "Brief" \(its name before 0\.19\.0; migration 0032 renames it, and the skill never does\)/);
   const a9 = between(migration, "### A9 · ", "\n###");
   assert.match(a9, /\*\*Area brain brief\*\* on an Area page and \*\*Project brief\*\* on a Project page/);
+  // A9's step 3 puts each appended toggle where B6 and the design's §4 have it (CC-446): the Area brain brief last, the Project brief below the tabs.
+  const step3 = a9.split("\n").find((l) => l.startsWith("3. **No \"Brief\" toggle**"))!;
+  assert.doesNotMatch(step3, /drag it to the top/);
+  assert.match(step3, /the \*\*Area brain brief\*\* stays last, as B6 and the Areas template have it/);
+  assert.match(step3, /the \*\*Project brief\*\* belongs below the tabs block, outside it, followed by the \*\*Decision log\*\* \(docs\/notion-space-design\.md §4/);
+  const design = await read("docs/notion-space-design.md");
+  assert.match(design, /tabs block[^|]*Then the "Project brief" toggle heading/, "the design puts the Project brief below the Projects template's tabs");
+  assert.match(migration, /Drag the \*\*Area brain brief\*\* toggle heading below the tabs block, outside it, last/);
   // The Projects template's gray line is the design's, and Prompt 6 builds it.
   const gray = "The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo.";
   for (const path of [MIGRATION, "docs/notion-space-design.md", "notion/prompts/06-templates.md", "notion/templates.md"]) assert.ok((await read(path)).includes(gray), `${path}: the gray line`);
