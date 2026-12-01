@@ -11,6 +11,7 @@ import { lintWarnings } from "../lib/warnings.ts";
 import { applyQuestionStatus, buildQuestionsPlan, questionsSnapshotProblems, splitQuestionStatus } from "../lib/questions-transition.ts";
 import { trackedQuestions } from "../lib/tracked-tasks.ts";
 import { buildSnapshot, type SnapshotInput } from "../lib/sync-snapshot.ts";
+import { wordingCandidates } from "../lib/wording-candidates.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -22,6 +23,18 @@ export const syncTrackedCommand: Command = {
     if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
     const tracked = trackedQuestions(await Workspace.open(brain!));
     return { data: { tracked }, human: tracked.length === 0 ? "No tracked questions.\n" : tracked.map((item) => `${item.question} ${item.page_id} ${item.title}\n`).join("") };
+  },
+};
+
+/** `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates and their `since`, by id. Read-only, administrative. */
+export const syncWordingCommand: Command = {
+  name: "sync wording", usage: "brain sync wording [--json]", summary: "List the accepted-wording candidates and their since, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
+  async run({ brain }) {
+    const modules = modulesOf(brain!.config);
+    if (!modules.documents) throw new BrainError("MODULE_OFF", "The Documents module is off: brain modules on documents");
+    const data = wordingCandidates((await Workspace.open(brain!)).notes, modules.reports);
+    const head = data.since !== null ? `since ${data.since}\n` : data.candidates.length === 0 ? "no candidates\n" : `no since: ${data.no_since.length} candidates without a baseline\n`;
+    return { data, human: head + data.candidates.map((item) => `${item.id} ${item.kind} ${item.page_id ?? "-"}\n`).join("") };
   },
 };
 
