@@ -64,6 +64,26 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   assert.ok(again.json.data.unchanged > 0);
 });
 
+// CC-444: trust rule 2 in the rules block names `brain recall --search` beside `brain query --candidates` before the
+// brain is said to have nothing, and `brain upgrade` writes it into a brain whose block has the rule as before 0.19.0.
+const RULE_2_0_18 = "Search with `brain query --candidates`, then again in other words, before saying the brain has no note on something (it ranks titles, summaries and aliases, so there is no need to open `index.md`).";
+const RULE_2 = "Search with `brain query --candidates` (it ranks titles, summaries and aliases, so there is no need to open `index.md`) and `brain recall --search`, then again in other words, before saying the brain has nothing on something: `brain recall` searches the user's lessons (memories), which `--candidates` doesn't.";
+
+test("rule 2 of the rules block names brain recall --search before claiming absence, and upgrade writes it over the 0.18.0 rule", async (context) => {
+  const { root, target } = await freshBrain(context);
+  const agentsPath = join(target, "AGENTS.md");
+  const shipped = await readFile(agentsPath, "utf8");
+  const block = shipped.slice(shipped.search(START), shipped.indexOf(END) + END.length);
+  assert.ok(block.includes(`2. **Search before claiming absence or answering from memory.** ${RULE_2}`), "the shipped rules block holds the new rule 2");
+  assert.ok(!shipped.includes(RULE_2_0_18));
+
+  await writeFile(agentsPath, shipped.replace(RULE_2, RULE_2_0_18));
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.code, 0, run.stdout);
+  assert.deepEqual(run.json.data.files, [{ path: "AGENTS.md", action: "updated" }]);
+  assert.equal(await readFile(agentsPath, "utf8"), shipped);
+});
+
 test("upgrade leaves an AGENTS.md without its markers alone and warns", async (context) => {
   const { root, target } = await freshBrain(context);
   await writeFile(join(target, "AGENTS.md"), "My own rules only.\n");
