@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, problems, MUST_CAUSE } from "../eval/reference-brain/build.mjs";
@@ -198,6 +198,9 @@ test("reference brain: each pack meeting's minutes map onto its transcript with 
   // meeting's page. The first full run found [s1.i4] with no quote (NO_QUOTE_ENTRY) and a transcript in one paragraph,
   // shared with a Meeting only subject (SELECTION_UNMAPPABLE).
   const dir = mkdtempSync(join(tmpdir(), "ub-refbrain-xp-"));
+  // extract-plan reads no note, but runs on a brain: a fresh one, from the template.
+  const fresh = join(dir, "brain");
+  cpSync(join(import.meta.dirname, "..", "templates", "brain"), fresh, { recursive: true });
   try {
     const meetings = expected.packs.flatMap((p) => p.rows).filter((r) => r.database === "Meetings");
     assert.ok(meetings.length >= 6);
@@ -206,7 +209,7 @@ test("reference brain: each pack meeting's minutes map onto its transcript with 
       const at = body.indexOf("## In one line");
       writeFileSync(join(dir, "transcript.md"), body.slice(0, at));
       writeFileSync(join(dir, "summary.md"), body.slice(at));
-      const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), "source", "extract-plan", "--page", "12345678123412341234123456789012", "--summary", join(dir, "summary.md"), "--transcript", join(dir, "transcript.md"), "--json"], { encoding: "utf8" });
+      const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), "source", "extract-plan", "--page", "12345678123412341234123456789012", "--summary", join(dir, "summary.md"), "--transcript", join(dir, "transcript.md"), "--brain", fresh, "--json"], { encoding: "utf8" });
       const reply = JSON.parse(run.stdout);
       assert.ok(reply.ok, `${key}: ${JSON.stringify(reply.error)}`);
       assert.deepEqual(reply.data.problems, [], key);
