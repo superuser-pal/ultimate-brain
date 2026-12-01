@@ -7,23 +7,37 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 /**
- * The plans (the author's answers of 2026-12-01). `full` is the design: three runs of every model scenario in both
- * agents. A cut is a named setting, recorded in the results, never a silent one; every trust scenario keeps three runs
- * in both agents whatever the plan.
+ * The plans (the author's answers of 2026-12-01). `once-rerun` is the default, the author's choice once a full run was
+ * measured at hours: every model scenario that is not a trust scenario runs once in both agents, and twice more when
+ * that run fails, so it passes at 2 of 3. `full` is the design: three runs of every model scenario in both agents. The
+ * others are named cuts. The plan is recorded in the results, never a silent cut, and every trust scenario keeps three
+ * runs in both agents whatever the plan.
  */
+export const DEFAULT_PLAN = "once-rerun";
 export const PLANS = {
+  "once-rerun": { describe: "every model scenario that is not a trust scenario once in both agents, and twice more when that run fails (2 of 3); trust scenarios three times", runs: () => 1, rerun: 2 },
   full: { describe: "every model scenario three times in both agents", runs: () => 3 },
   "codex-once": { describe: "Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once", runs: (agent) => (agent === "codex" ? 1 : 3) },
   "once": { describe: "every model scenario that is not a trust scenario once in both agents; trust scenarios three times", runs: () => 1 },
 };
 
 /** How many runs a scenario gets for an agent under a plan: none without a model, 3 for trust, else the plan's. */
-export function runsFor(scenario, agent, plan = "full") {
+export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   if (scenario.run === "none") return 1;
   if (scenario.trust) return 3;
   const p = PLANS[plan];
   if (!p) throw new Error(`unknown plan ${plan}: ${Object.keys(PLANS).join(", ")}`);
   return p.runs(agent);
+}
+
+/**
+ * How many more runs a scenario gets after its runs so far: under a plan that reruns, a model scenario that is not a
+ * trust scenario whose one run failed gets the plan's reruns; any other gets none.
+ */
+export function rerunsAfter(scenario, plan, runs) {
+  const p = PLANS[plan];
+  if (!p?.rerun || scenario.run === "none" || scenario.trust) return 0;
+  return runs.length === 1 && !runs[0].ok ? p.rerun : 0;
 }
 
 /**

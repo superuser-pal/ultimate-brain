@@ -33,7 +33,7 @@ On Windows, the same command from PowerShell, with `$env:NOTION_TOKEN = "…"` f
 | `--package` | a tarball, or a published version (`0.19.0-rc.1`) |
 | `--out` | a new or empty folder, outside this repository: traces, sessions and the results file |
 | `--agents` | `claude,codex` (default), or one of them |
-| `--plan` | `full` (default), or a named cut: see "Repeats and the budget" |
+| `--plan` | `once-rerun` (default), `full`, or another named cut: see "Repeats and the budget" |
 | `--scenarios`, `--only` | a subset by id, or by kind (`none`, `case`, `agent`); the results list only what ran |
 | `--jobs` | question and trust sessions at once (default 3); Notion sessions always run one at a time |
 | `--timeout` | seconds per session (default 1200) |
@@ -85,18 +85,18 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 ## Repeats and the budget
 
 - A scenario without a model runs twice, and passes when both runs pass and read the same.
-- A scenario that depends on a model runs three times from the same state.
-- **A trust scenario passes at 3 of 3**, in each agent (0118 §5).
-- **Any other model scenario passes at 2 of 3.** A failed run is still listed in the results, with the state it read.
+- **A trust scenario runs three times and passes at 3 of 3**, in each agent (0118 §5).
+- **Any other model scenario runs once** (the default plan); when that run fails, it runs twice more from the same state and **passes at 2 of 3**. Every run is listed in the results, a failed one with the state it read.
 
 **Settled 2026-12-01 (the author's answers, 0118 §11's line for CC-426):**
 
 1. Model scenarios that are not trust scenarios pass at 2 of 3. A failed run is still listed, with the state it read. Trust scenarios stay at 3 of 3.
-2. A full run should take about one hour of wall time across both agents. The PR records the measured time and session count. If the full design doesn't fit, coverage is never cut silently: the cut is a named `--plan`, written in the results, and the author chooses it. Every trust scenario still runs three times in both agents, whatever the plan.
+2. The plan is **once, rerun failures** (`once-rerun`, the default): trust scenarios three times in both agents, at 3 of 3; every other model scenario once in both agents, and twice more when that run fails, at 2 of 3. Its measured estimate is about 1.5 hours of wall time across both agents, where the design's `full` plan is about 4.5 hours (CC-426's PR has the measurements). The other plans stay as named settings, written in the results; coverage is never cut silently, and every trust scenario runs three times in both agents whatever the plan.
 3. `eval/memory-0.12/native/` and CC-413's scorer half (`LEADS_ABSENT` and the CC-223 denial cue) are kept as a **reported** check beside the run. Their scores go under `reported` and never block a release.
 
 | Plan | What runs |
 |---|---|
+| `once-rerun` (default) | every model scenario that is not a trust scenario once in both agents, twice more when that run fails |
 | `full` | every model scenario three times in both agents |
 | `codex-once` | Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once |
 | `once` | every model scenario that is not a trust scenario once in both agents; trust scenarios three times |

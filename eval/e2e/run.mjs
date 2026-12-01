@@ -4,7 +4,7 @@
 // traces in --out (outside this repository) and writes one results file keyed by the package's hash.
 //
 //   NOTION_TOKEN=… node eval/e2e/run.mjs --package <file.tgz | version> --out <new folder>
-//        [--agents claude,codex] [--plan full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent]
+//        [--agents claude,codex] [--plan once-rerun|full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent]
 //        [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>]
 //        [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]
 // See eval/e2e/README.md.
@@ -24,7 +24,7 @@ import { scenarios } from "./lib/scenarios.mjs";
 import { runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "./lib/state.mjs";
-import { packageHash, PLANS, renderResults, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
+import { DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
@@ -45,14 +45,14 @@ export function parseArgs(argv) {
   const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
   const list = (v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : null);
   const a = {
-    package: opt("--package"), out: opt("--out"), agents: list(opt("--agents", "claude,codex")), plan: opt("--plan", "full"),
+    package: opt("--package"), out: opt("--out"), agents: list(opt("--agents", "claude,codex")), plan: opt("--plan", DEFAULT_PLAN),
     scenarios: list(opt("--scenarios")), only: list(opt("--only")), jobs: Number(opt("--jobs", "3")), timeout: Number(opt("--timeout", "1200")),
     claudeConfig: opt("--claude-config", process.env.NATIVE_CLAUDE_CONFIG_DIR), codexHome: opt("--codex-home", process.env.NATIVE_CODEX_HOME),
     state: opt("--state", defaultState()), anchor: opt("--anchor"), break: argv.includes("--break"), memoryNative: opt("--memory-native"),
     setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"),
   };
   const bad = !a.package || !a.out || a.agents.some((x) => !["claude", "codex"].includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
-  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]");
+  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]");
   return a;
 }
 
@@ -227,6 +227,7 @@ async function main() {
     const run = { n, ok: runOk({ checks, session }) && (checks.length > 0 || !r.session.error), checks, reported: judged.reported, error: r.session.error ?? null, violations: r.session.violations, problems: r.session.isolation.problems, ms: r.session.ms, usage: r.session.usage };
     if (!checks.length) run.ok = !r.session.error && !r.session.violations.length && !r.session.isolation.problems.length;
     record(s, agent, run);
+    for (let i = 1; i <= rerunsAfter(s, a.plan, runs[s.id][agent]); i++) caseJobs.push({ s, agent, n: n + i });
     for (const m of r.session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
     if (!s.extra) (((answers[agent] ??= {})[n] ??= {})[s.case] = r.entry);
     say(`${s.id} ${agent} run ${n}: ${run.ok ? "pass" : "fail"} in ${Math.round(r.session.ms / 1000)} s`);
@@ -270,6 +271,7 @@ async function main() {
       }
       const run = { n, ok: runOk({ checks, session }), checks, error: session?.error ?? null, violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
       record(s, agent, run);
+      for (let i = 1; i <= rerunsAfter(s, a.plan, runs[s.id][agent]); i++) agentRuns.push({ s, agent, n: n + i });
       // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard
       // sent no write for left the space as the seed, and the next one starts without a reset.
       if (session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length) dirty = false;

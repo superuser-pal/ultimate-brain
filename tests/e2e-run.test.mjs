@@ -17,7 +17,7 @@ import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
-import { packageHash, PLANS, renderResults, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
+import { DEFAULT_PLAN, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
 import { BREAK, parseArgs } from "../eval/e2e/run.mjs";
 
 // ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
@@ -79,6 +79,23 @@ test("a cut is a named plan, and every trust scenario keeps three runs in both a
   assert.equal(runsFor(other, "claude", "codex-once"), 3);
   assert.equal(runsFor({ run: "none" }, "claude", "full"), 1);
   assert.throws(() => runsFor(other, "claude", "half"), /unknown plan/);
+});
+
+test("the default plan runs a model scenario once, and twice more when that run fails, passing at 2 of 3", () => {
+  assert.equal(DEFAULT_PLAN, "once-rerun");
+  const other = { run: "agent" }, trust = { run: "case", trust: true };
+  assert.equal(runsFor(other, "claude"), 1);
+  assert.equal(runsFor(other, "codex"), 1);
+  assert.equal(runsFor(trust, "codex"), 3, "trust scenarios run three times");
+  assert.equal(rerunsAfter(other, "once-rerun", [{ ok: true }]), 0, "a pass is not rerun");
+  assert.equal(rerunsAfter(other, "once-rerun", [{ ok: false }]), 2, "a failure gets two more runs");
+  assert.equal(rerunsAfter(other, "once-rerun", [{ ok: false }, { ok: true }, { ok: true }]), 0, "the reruns are not rerun");
+  assert.equal(rerunsAfter(trust, "once-rerun", [{ ok: false }]), 0, "a trust scenario already ran three times");
+  assert.equal(rerunsAfter({ run: "none" }, "once-rerun", [{ ok: false }]), 0);
+  for (const plan of ["full", "codex-once", "once"]) assert.equal(rerunsAfter(other, plan, [{ ok: false }]), 0, `${plan} does not rerun`);
+  assert.equal(verdictOf(other, [{ ok: true }]).verdict, "pass");
+  assert.equal(verdictOf(other, [{ ok: false }, { ok: true }, { ok: true }]).verdict, "pass", "2 of 3 after the reruns");
+  assert.deepEqual(verdictOf(other, [{ ok: false }, { ok: true }, { ok: false }]), { verdict: "fail", passed: 1, of: 3, rule: "2 of 3" }, "every run is counted and listed");
 });
 
 test("a run fails on a session error, a brain-file read or an isolation problem, whatever its checks", () => {
@@ -183,7 +200,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
 });
 
 test("the runner's options: a plan must be named, a cut is never implied", () => {
-  assert.equal(parseArgs(["--package", "x.tgz", "--out", "/tmp/o"]).plan, "full");
+  assert.equal(parseArgs(["--package", "x.tgz", "--out", "/tmp/o"]).plan, "once-rerun", "the author's plan of 2026-12-01 is the default");
   assert.equal(parseArgs(["--package", "x.tgz", "--out", "/tmp/o", "--plan", "codex-once"]).plan, "codex-once");
   assert.throws(() => parseArgs(["--package", "x.tgz", "--out", "/tmp/o", "--plan", "fast"]), /usage/);
   assert.throws(() => parseArgs(["--out", "/tmp/o"]), /usage/);
