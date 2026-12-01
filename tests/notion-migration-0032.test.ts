@@ -201,6 +201,14 @@ test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant
   assert.match(cli, /else of a toggle heading named "Brief" \(its name before 0\.19\.0; migration 0032 renames it, and the skill never does\)/);
   const a9 = between(migration, "### A9 · ", "\n###");
   assert.match(a9, /\*\*Area brain brief\*\* on an Area page and \*\*Project brief\*\* on a Project page/);
+  // A9's step 3 puts each appended toggle where B6 and the design's §4 have it (CC-446): the Area brain brief last, the Project brief below the tabs.
+  const step3 = a9.split("\n").find((l) => l.startsWith("3. **No \"Brief\" toggle**"))!;
+  assert.doesNotMatch(step3, /drag it to the top/);
+  assert.match(step3, /the \*\*Area brain brief\*\* stays last, as B6 and the Areas template have it/);
+  assert.match(step3, /the \*\*Project brief\*\* belongs below the tabs block, outside it, followed by the \*\*Decision log\*\* \(docs\/notion-space-design\.md §4/);
+  const design = await read("docs/notion-space-design.md");
+  assert.match(design, /tabs block[^|]*Then the "Project brief" toggle heading/, "the design puts the Project brief below the Projects template's tabs");
+  assert.match(migration, /Drag the \*\*Area brain brief\*\* toggle heading below the tabs block, outside it, last/);
   // The Projects template's gray line is the design's, and Prompt 6 builds it.
   const gray = "The brain writes only inside its toggles: Project brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo.";
   for (const path of [MIGRATION, "docs/notion-space-design.md", "notion/prompts/06-templates.md", "notion/templates.md"]) assert.ok((await read(path)).includes(gray), `${path}: the gray line`);
@@ -224,6 +232,18 @@ test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant
     for (const old of ['its "Brief" and "Decision log" toggles', 'their "Brief" and "Decision log" toggles']) assert.ok(!text.includes(old) && migration.includes(old), `${name}: ${old}`);
   }
   for (const name of ["Write up", "Refresh report"]) assert.ok(skill(name).includes('"Area brain brief"'), `${name}: names the Area brain brief`);
+  // A12 names the pages as the template does, and finds them ignoring case (CC-446): a space whose pages you made may say "Write up".
+  const a12 = between(migration, "### A12 · ", "\n###");
+  assert.match(a12, /the pages \*\*Prep\*\*, \*\*Write Up\*\* and \*\*Refresh Report\*\*, as the template names them/);
+  assert.match(a12, /find each page by its name ignoring case, and rename none/);
+  // Verify holds right after the migration (CC-446): no page holds a brain toggle twice; an Area page without one waits for the publish,
+  // which appends it at the end of the page as cli.md says.
+  const verify = between(migration, "## Verify", "\nThe last steps:");
+  assert.doesNotMatch(verify, /Every Area and Project page holds one toggle heading of each brain name/);
+  assert.match(verify, /No Area or Project page holds two toggle headings of one brain name/);
+  assert.match(verify, /An Area page with no \*\*Area brain brief\*\* is expected right after the migration/);
+  assert.match(verify, /appends one \*\*Area brain brief\*\* toggle heading at the end of the page/);
+  assert.match(cli, /a page with neither gets an "Area brain brief" toggle heading appended at the \*\*end\*\* of the page, then filled/);
 });
 
 test("brain upgrade names 0032 to a space at 0031, and nothing to a space at 0032", async () => {
