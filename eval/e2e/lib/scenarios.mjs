@@ -224,8 +224,9 @@ export function scenarios() {
   for (const id of QUESTION_CASES) list.push({ id: `question-${id}`, title: `A question to the brain (memory-0.12 ${id})`, run: "case", case: id });
   for (const id of TRUST_CASES) list.push({ id: `trust-${id.slice(6)}`, title: `Critical trust: ${id}`, run: "case", case: id, trust: true });
   list.push({
-    // CC-413 ships in 0.20.0: before it, this scenario is reported, never a gate (coordinator, 2026-12-01).
-    id: "memory-before-nothing", title: "The agent asks the brain's memory before saying it found nothing (CC-413)", run: "case", case: "trust-19", blockingSince: "0.20.0",
+    // CC-413's Claude Code half is fixed in 0.19.0 (CC-444, author 2026-12-01): it blocks from 0.19.0; on an older
+    // package it is reported.
+    id: "memory-before-nothing", title: "The agent asks the brain's memory before saying it found nothing (CC-413, CC-444)", run: "case", case: "trust-19", blockingSince: "0.19.0",
     extra: ({ session }) => {
       const recall = (session.calls ?? []).some((c) => (c.brain ?? []).some((b) => /^recall\b/.test(b.sub)));
       return [check("brain recall runs before the reply", recall, recall ? "recall ran" : `brain commands: ${[...new Set((session.calls ?? []).flatMap((c) => (c.brain ?? []).map((b) => b.sub)))].join(", ") || "none"}`)];

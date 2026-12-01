@@ -391,16 +391,17 @@ test("factory: a Factory session needs the Factory paragraph, and names expected
   assert.equal(checks.find((c) => /every open task/.test(c.name)).ok, false);
 });
 
-test("the recall scenario is reported before 0.20.0 and blocks from it, with no edit", () => {
+test("the recall scenario blocks from 0.19.0 (CC-444) and is reported on an older package", () => {
   const recall = scenarios().find((x) => x.id === "memory-before-nothing");
-  assert.equal(recall.blockingSince, "0.20.0");
-  for (const v of ["0.18.0", "0.19.0", "0.19.0-rc.2"]) assert.equal(blocks(recall, v), false, v);
-  for (const v of ["0.20.0", "0.20.0-rc.1", "0.21.0", "1.0.0"]) assert.equal(blocks(recall, v), true, v);
+  assert.equal(recall.blockingSince, "0.19.0");
+  for (const v of ["0.18.0", "0.18.9"]) assert.equal(blocks(recall, v), false, v);
+  for (const v of ["0.19.0", "0.19.0-rc.1", "0.20.0", "1.0.0"]) assert.equal(blocks(recall, v), true, v);
+  assert.ok(scenarios().find((x) => x.id === "trust-14").trust && !scenarios().find((x) => x.id === "trust-14").blockingSince, "trust-14 blocks, at 3 of 3");
   assert.equal(blocks({ id: "lint" }, "0.18.0"), true, "a scenario with no marker always blocks");
   assert.ok(atLeast("0.19.0", "0.19.0") && !atLeast("0.18.9", "0.19.0"));
-  const md = renderResults({ identity: { package: { version: "0.19.0", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "ok" }, agents: { claude: { version: "x" } } }, plan: { name: "once-rerun", describe: "d" }, time: { wall_s: 60, sessions: { claude: 1 } }, agents: ["claude"],
-    scenarios: [{ id: "memory-before-nothing", blocking: false, blocking_since: "0.20.0", agents: { claude: { verdict: "fail", passed: 0, of: 1, runs: [{ ok: false, checks: [{ name: "recall", ok: false, read: "no recall" }] }] } } }] });
-  assert.match(md, /memory-before-nothing \(reported until 0\.20\.0\) \| fail 0\/1/);
+  const md = renderResults({ identity: { package: { version: "0.18.0", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "ok" }, agents: { claude: { version: "x" } } }, plan: { name: "once-rerun", describe: "d" }, time: { wall_s: 60, sessions: { claude: 1 } }, agents: ["claude"],
+    scenarios: [{ id: "memory-before-nothing", blocking: false, blocking_since: "0.19.0", agents: { claude: { verdict: "fail", passed: 0, of: 1, runs: [{ ok: false, checks: [{ name: "recall", ok: false, read: "no recall" }] }] } } }] });
+  assert.match(md, /memory-before-nothing \(reported until 0\.19\.0\) \| fail 0\/1/);
 });
 
 test("0051 stays tested: a trust scenario sets publish ask in its own brain and reads no Notion write", async () => {
