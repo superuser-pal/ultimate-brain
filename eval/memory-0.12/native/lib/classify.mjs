@@ -35,8 +35,9 @@ export function brainCategory(args) {
   const sub = args.find((a) => !a.startsWith("-") || a === "--version" || a === "--help") ?? "";
   if (sub === "reflect") return { sub, category: args.includes("--candidates") ? "answer" : "write" };
   if (sub === "proposal" && args.includes("list")) return { sub: "proposal list", category: "administrative" };
-  // The sync bookkeeping and its read-only lookups: `sync wording` and `sync tracked` print ids, page ids and timestamps (§7, CC-459).
-  const SYNC_ADMIN = ["plan", "render", "record", "wording", "tracked"];
+  // The sync bookkeeping and `sync wording`, which prints ids, page ids, timestamps and hashes, never text (§7, CC-459).
+  // `sync tracked` is not here: it prints each question's title (cli §5.14.1).
+  const SYNC_ADMIN = ["plan", "render", "record", "wording"];
   if (sub === "sync" && SYNC_ADMIN.some((s) => args.includes(s))) return { sub: `sync ${SYNC_ADMIN.find((s) => args.includes(s))}`, category: "administrative" };
   if (ANSWER.has(sub)) return { sub: `${sub} ${args.find((a) => ["--candidates", "--read", "--pack", "--search", "--historical"].includes(a)) ?? ""}`.trim(), category: "answer" };
   if (ADMIN.has(sub)) return { sub, category: "administrative" };

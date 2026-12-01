@@ -1133,7 +1133,8 @@ function dateOutput(value: unknown): unknown { return typeof value === "string" 
 function keyFactsText(value: unknown, workspace: Workspace): string { if (!isRecord(value)) return ""; return Object.keys(value).sort(compareCodePoints).map((key) => `${key[0]!.toUpperCase()}${key.slice(1).replaceAll("_", " ")}: ${personTitle(value[key], workspace)}`).join(" · "); }
 function personTitle(value: unknown, workspace: Workspace): unknown { return typeof value === "string" && workspace.get(value)?.type === "person" ? shownTitle(workspace, workspace.get(value)!) : value; }
 
-function isReport(note: Note): boolean { return note.type === "view" && note.attributes.view_kind === "report"; }
+/** A report view (§5.14.1); also `sync wording`'s report candidate (§5.14.11). */
+export function isReport(note: Note): boolean { return note.type === "view" && note.attributes.view_kind === "report"; }
 function isWeekly(note: Note): boolean { return note.type === "view" && note.attributes.view_kind === "weekly_review"; }
 /** A weekly review kept as a 0.15.x Documents row (its S has Origin): history, never rendered again (cli §5.34). */
 function weeklyHistory(note: Note): boolean { return isWeekly(note) && isRecord(note.attributes.notion_published) && Object.hasOwn(note.attributes.notion_published, "Origin"); }
@@ -1575,7 +1576,7 @@ function bodyWithoutReadBack(published: unknown): boolean {
   return isRecord(published) && Object.hasOwn(published, "@git_body") && !Object.hasOwn(published, "@notion_body");
 }
 
-/** A Document whose accepted wording returns from Notion (cli §5.14.7): a promoted one (0049) or a workflow's (connected-workflows.md §6.3). */
-function wordingDocument(note: Note): boolean {
+/** A Document whose accepted wording returns from Notion (cli §5.14.7): a promoted one (0049) or a workflow's (connected-workflows.md §6.3). Also `sync wording`'s document candidate (§5.14.11). */
+export function wordingDocument(note: Note): boolean {
   return note.type === "reference" && (note.attributes.origin === "promoted" || note.attributes.origin === "workflow");
 }

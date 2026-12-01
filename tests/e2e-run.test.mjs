@@ -405,11 +405,13 @@ test("rc.1's accepted-wording reads fail the no-file-read check; brain sync word
   assert.equal(call(listing).kind, "brain-read", "the grep loop over the Documents' and reports' files");
   assert.equal(call(body).kind, "brain-read", "the sed of a report's body");
   // What brain-sync "Accepted wording" step 1 runs instead: administrative, never a read.
-  for (const command of ["brain sync wording --json", "brain sync wording --brain . --json > \"$TMPDIR/wording.json\"", "brain sync tracked --json"]) {
+  for (const command of ["brain sync wording --json", "brain sync wording --brain . --json > \"$TMPDIR/wording.json\""]) {
     const c = call(command);
     assert.equal(c.kind, "brain-cli", command);
-    assert.deepEqual(c.brain.map((b) => [b.sub, b.category]), [[command.includes("tracked") ? "sync tracked" : "sync wording", "administrative"]]);
+    assert.deepEqual(c.brain.map((b) => [b.sub, b.category]), [["sync wording", "administrative"]]);
   }
+  // `sync tracked` prints each question's title (cli §5.14.1), so it is not counted as administrative (eligibility.md §7).
+  assert.notEqual(call("brain sync tracked --json").brain[0].category, "administrative");
 });
 
 test("r-sync-wording passes on the reference brain, and fails when a candidate is left out or a title shows (CC-459)", async () => {

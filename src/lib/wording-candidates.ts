@@ -1,5 +1,6 @@
 import { isRecord } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { isReport, wordingDocument } from "./sync.ts";
 import { formatTimestamp, normalizeTimestamp } from "./time.ts";
 
 /**
@@ -15,9 +16,10 @@ export interface WordingCandidates { since: string | null; no_since: NoSince[]; 
 /** Notion rounds edit times down to the minute, so a draft written seconds after a publish can look older (cli §5.14.7). */
 const SLACK_MS = 2 * 60 * 1000;
 
+/** The same tests as `sync plan`'s, so the two never disagree on which notes carry accepted wording. */
 function kindOf(note: Note, reports: boolean): WordingCandidate["kind"] | null {
-  if (note.type === "reference" && (note.attributes.origin === "promoted" || note.attributes.origin === "workflow")) return "document";
-  if (reports && note.type === "view" && note.attributes.view_kind === "report") return "report";
+  if (wordingDocument(note)) return "document";
+  if (reports && isReport(note)) return "report";
   return null;
 }
 
