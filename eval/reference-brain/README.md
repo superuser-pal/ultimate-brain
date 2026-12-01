@@ -151,7 +151,7 @@ What does not agree is the **remainder**: a property, a body, a note with no row
 | In the plan | Count | The planted rows |
 |---|---|---|
 | `create` | 16 | People who are only in Notion |
-| `updates` | 21 | The key results of the goals the brain holds (see below) |
+| `updates` | 8 | The goals the brain holds that have key results: one update each, holding all of that goal's 21 key results (see below) |
 | `task_areas` | 10 | Tasks with a Project or a Factory and no Area |
 | `tracked_tasks` | 1 | An open question whose task is Done |
 | `task_documents` | 1 | The task with Document asked |
@@ -169,7 +169,7 @@ Each rule keeps one thing out of the comparison. Nothing else is skipped.
 
 - **A page's sections.** A project's Project brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
 - **`@notion_body`.** The hash of a body as Notion returns it. Offline it is the hash of the record's body. A writer that reads the page back gives the real one in the map: `{ "<seed key>": { "page": "…", "notion_body": "sha256:…" } }`.
-- **Key results.** `sync plan` returns one update per key result, and `sync apply` refuses each. The linker skips them, so a goal's `notion_fields` hold no `key_results` and the first real plan returns the 21 updates.
+- **Key results.** The linker leaves them out of each goal's `notion_fields`, so a goal holds no `key_results` and the first real plan brings them in: one update per goal, holding all its key results (spec/cli.md §5.14.2), which `sync apply` takes. Up to 0.19.0-rc.1 the plan made an update per key result and `sync apply` refused each (CC-458).
 - **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.
 - **Tasks and Key Results rows** take no baseline: the brain publishes to neither database.
 - **`wi-` task ids.** The brain holds no item record, harbor-api's open workflow included, so the product reads such a task as taken elsewhere.

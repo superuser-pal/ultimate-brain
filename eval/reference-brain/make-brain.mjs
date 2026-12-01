@@ -469,8 +469,9 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     // A row made in Notion becomes a note, unless a required field is empty (a goal's Area and Why, a project's Area).
     const incomplete = [...news("Goals").filter((r) => !filled(r, "Area") || !v(r, "Why")), ...news("Projects").filter((r) => !filled(r, "Area"))];
     const create = ["Orgs", "Domains", "Areas", "Goals", "People", "Projects"].flatMap(news).filter((r) => !incomplete.includes(r));
-    // A key result goes into its goal's note; one with no goal the brain holds is left.
+    // A key result goes into its goal's note, one update per goal (cli.md §5.14.2, CC-458); one with no goal the brain holds is left.
     const ofHeldGoal = (r) => (v(r, "Goal") ?? []).some(held);
+    const goalsWithKeyResults = new Set(of("Key Results").filter(ofHeldGoal).map((r) => v(r, "Goal").find(held)));
     // A task with no Area takes the one Area of its Projects, else of its Factory (capture-and-review §6.5).
     const open = of("Tasks").filter((r) => !filled(r, "Area") && (filled(r, "Project") || filled(r, "Factory")) && !["Done", "Won't Do"].includes(v(r, "Status")));
     const areasOf = (r) => (filled(r, "Project") ? v(r, "Project") : v(r, "Factory")).map((k) => (held(k) ? one(v(byKey.get(k), "Area")) ?? null : null));
@@ -481,7 +482,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     // accepted, and memory-0.12's two withheld reports, whose notice sets no baseline (§5.14.4, "Restricted notes").
     const noBaseline = ["doc:studio-handbook", ...MEMORY_REPORTS.map((m) => m.key)];
     const counts = {
-      create: create.length, updates: of("Key Results").filter(ofHeldGoal).length, tracked_tasks: finishedTracked.length,
+      create: create.length, updates: goalsWithKeyResults.size, tracked_tasks: finishedTracked.length,
       document_requests: of("Inbox").filter((r) => r.brain_id && v(r, "Document asked")).length,
       task_documents: of("Tasks").filter((r) => v(r, "Document asked")).length,
       task_areas: open.filter(oneArea).length, task_areas_unset: open.filter((r) => !oneArea(r)).length,
