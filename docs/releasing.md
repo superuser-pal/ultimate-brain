@@ -108,7 +108,7 @@ It comes after the migration because the seed sets properties and options the mi
 
 *c. The migration's Verify,* on the test space: its *(API)* items, read back through the guard, now that the reset has filled the rows they read. Its *(you)* and *(with a brain)* items are checked in the author's own space and brain (step 6). An *(API)* item that fails is a failure for step 4.
 
-*d. The run itself:*
+*d. The run itself.* In a fresh clone, run `npm ci` at the root first: the run builds the reference brain with this repository's own CLI (`src/cli.ts`), which needs the root dependencies.
 
 ```sh
 NOTION_TOKEN=… node eval/e2e/run.mjs --package 0.19.0-rc.1 --out ~/ub-e2e-runs/0.19.0-rc.1 \

@@ -94,6 +94,14 @@ export function packageHash(tarball) {
 /** The one results file of a package. */
 export const resultsName = (hash) => `results-${hash.slice(0, 16)}`;
 
+/**
+ * A scenario's runs in their own order (CC-444): sessions run side by side and are recorded as they finish, so the list
+ * is sorted by each run's number (`n`, the session folder `run-<n>`; `round` for a scenario without a model).
+ */
+export function byRun(list) {
+  return [...list].sort((x, y) => (x.n ?? x.round ?? 0) - (y.n ?? y.round ?? 0));
+}
+
 /** The results as Markdown: identity, then each scenario with its verdict per agent and each failure with what it read. */
 export function renderResults(results) {
   const lines = [`# End-to-end run · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
@@ -111,7 +119,7 @@ export function renderResults(results) {
     lines.push("", "## Failures, with the state each read", "");
     for (const { s, a, r, i } of failures) {
       const why = [r.error && `session: ${r.error}`, ...(r.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(r.problems ?? []).map((p) => `isolation: ${p}`), ...(r.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`)].filter(Boolean);
-      lines.push(`- **${s.id}**, ${a}, run ${i + 1}: ${why.join(" · ") || "no check held"}`);
+      lines.push(`- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}: ${why.join(" · ") || "no check held"}`);
     }
   }
   if (results.reported && Object.keys(results.reported).length) {

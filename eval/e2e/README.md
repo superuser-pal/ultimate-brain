@@ -110,7 +110,7 @@ Notion sessions run one at a time, because there is one space, each after a rese
 
 ## Identity and the results
 
-A run belongs to its package's hash: the sha256 of the package's file paths and contents, sorted. A commit that doesn't change the package gives the same hash, and the same results file, `results-<hash, 16 hex>.json` and `.md` in `--out`. The results hold the package and its hash, the plan, the space's version and the reset, each agent's version and model, the wall time, the session count per agent, every scenario with its verdict per agent and every run's checks, each failure with the state it read, and what is reported.
+A run belongs to its package's hash: the sha256 of the package's file paths and contents, sorted. A commit that doesn't change the package gives the same hash, and the same results file, `results-<hash, 16 hex>.json` and `.md` in `--out`. The results hold the package and its hash, the plan, the space's version and the reset, each agent's version and model, the wall time, the session count per agent, every scenario with its verdict per agent and every run's checks (run N is the session folder `run-N`, listed in that order whatever order the sessions finished in), each failure with the state it read, and what is reported.
 
 ## Reported, never a gate
 

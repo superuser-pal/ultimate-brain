@@ -15,7 +15,7 @@ const BLOCK_START = "<!-- ultimate-brain:start -->\n## Ultimate Brain\n\nManaged
   + "The brain holds decisions, key facts, people and meeting history that this repo does not.\n\nConsult it before you:\n"
   + "- make or revisit a decision about scope, architecture, vendors or the client;\n- answer why something was decided, who someone is, or a date, budget or owner;\n"
   + "- rely on a fact about the client or project that this repo does not state.\n\n"
-  + "How: use the `brain-query` skill, or run `brain query --candidates \"<question>\" --json` and read the notes it returns with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.\n\n";
+  + "How: use the `brain-query` skill, or run `brain query --candidates \"<question>\" --json` and `brain recall --search \"<question>\" --json`, and read what they return with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. `brain recall` searches the user's lessons (memories), which `--candidates` doesn't: run both before you say the brain has nothing. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.\n\n";
 const READ_ONLY = "The brain is read-only from this repo. Never edit its files from here.";
 const END = "\n<!-- ultimate-brain:end -->\n";
 const WORKFLOW = "To track this repo's work, the standard way or connected to a Notion Project or Area, use the `brain-workflow` skill; to take over its existing plans and tasks, use `brain-workflow-adopt`.\n\n";
@@ -87,6 +87,24 @@ test("with settings.recall off or absent, the block has no recall paragraph", as
   await off.setRecall('"off"');
   await off.link();
   assert.equal(await off.agents(), `${BLOCK_START}${WORKFLOW}${WORKFLOW_READ_ONLY}${END}`, "off, with the workflow lines");
+});
+
+// CC-444: the How: paragraph names `brain recall --search` whatever settings.recall says, and a block an earlier
+// release wrote (its How: paragraph without it) gets the new paragraph at the next link, the rest unchanged.
+const HOW_0_18 = "How: use the `brain-query` skill, or run `brain query --candidates \"<question>\" --json` and read the notes it returns with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.";
+
+test("with recall off, the How: paragraph names brain recall --search before saying the brain has nothing, and a 0.18.0 block gets it at the next link", async (context) => {
+  const { repo, link, agents } = await setup(context);
+  const how = BLOCK_START.slice(BLOCK_START.indexOf("How: "), -2);
+  assert.match(how, /`brain query --candidates "<question>" --json` and `brain recall --search "<question>" --json`/);
+  assert.match(how, /run both before you say the brain has nothing/);
+
+  const old = `${BLOCK_START.replace(how, HOW_0_18)}${READ_ONLY}${END}`;
+  assert.notEqual(old, `${BLOCK_START}${READ_ONLY}${END}`);
+  await writeFile(join(repo, "AGENTS.md"), `# Local rules\n\n${old}`);
+  const relink = await link();
+  assert.equal(await agents(), `# Local rules\n\n${BLOCK_START}${READ_ONLY}${END}`);
+  assert.deepEqual(relink.json.data.files[0], { path: "AGENTS.md", action: "updated" });
 });
 
 test("turning recall off and linking again removes the paragraph from AGENTS.md and CLAUDE.md, leaving the rest as it was", async (context) => {
