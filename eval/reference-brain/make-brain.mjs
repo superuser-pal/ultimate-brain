@@ -200,6 +200,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
       after: "1 February", from: iso(offsetOf(from.key)), why: "Her email says she could start on 1 February.", source: from.brain_id, status: "pending", passages: [`${from.brain_id}#¶1:${passageHash(text)}`],
     }, "");
   }
+  const weeks = []; // each Weekly row's report, for the run state (weeklyState below)
   for (const r of rows.filter((r) => r.database === "Inbox" && r.brain_id)) {
     const s = raw.get(r.key);
     if (where.has(r.brain_id)) continue; // an input of memory-0.12: its note is that world's, merged above
@@ -221,6 +222,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
       summary: v(r, "Summary"), digest: made ? s.digest : undefined, notion: page(r.key),
     }), body);
   }
+  weeklyState();
   function weekly(r) {
     const age = { "inb:weekly-new": 0, "inb:weekly-ready": 1, "inb:weekly-done": 2 }[r.key];
     const monday = iso(mondayOf(-7 * age)), sunday = iso(mondayOf(-7 * age) + 6);
@@ -234,6 +236,27 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
       omitted: { clusters: 0, correction_targets: 0 }, counts: { actions: 2, doubtful: 2, cleaned: 1, targets: 0, queued: 0 },
       generated_from: [held("prj:harbor"), held("prj:kitchen"), held("prj:tax-2026")].sort(), generated_at: `${monday}T07:05:00Z`, notion: page(r.key),
     }, `\n${gitBody(raw.get(r.key).body)}`);
+    weeks.push({ age, week: isoWeek(monday), report: r.brain_id, path: `reports/${monday}-weekly-review.md`, from: `${iso(mondayOf(-7 * age) - 7)}T07:00:00Z`, to: `${monday}T07:00:00Z`, monday });
+  }
+  // The run state the weekly runs that wrote these reports left (weekly-review.md §9.5, weekly.schema.json $defs/state):
+  // without it `weekly plan` reads a first run (report null, a 7-day window) and a rerun this week would add a second
+  // row beside the New one. The newest report is this week's, so its run is the last success. No `row` map: no proposal
+  // stands behind the rows' labels, so `cleanup ticks` on the Ready row still finds no row (no scenario ticks it).
+  // Added by CC-447 (2026-12-01), finding N2 of 0.19.0-rc.1's run.
+  function weeklyState() {
+    if (weeks.length === 0) return;
+    const newest = weeks.reduce((a, b) => (a.age <= b.age ? a : b));
+    const state = {
+      version: 1,
+      last_success: { week: newest.week, report: newest.report, covered_to: newest.to, covered_on_to: [], coverage: "complete" },
+      weeks: Object.fromEntries(weeks.sort((a, b) => b.age - a.age).map((w) => [w.week, {
+        report: w.report, path: w.path, window_from: w.from, window_skip: [], input_hash: `sha256:${sha(`reference-brain-weekly:${w.week}`)}`,
+        counts: { actions: 2, doubtful: 2, cleaned: 1, targets: 0, queued: 0 }, items: [], carried_to: null,
+      }])),
+      shown: [], queued: [], carry: { clusters: [] },
+      corrections: { checked_on: newest.monday, done_on_date: [], open: [] },
+    };
+    files.set(join("brain", "_weekly", "state.json"), JSON.stringify(state, null, 2) + "\n");
   }
 
   // ---- Meetings taken in: the meeting note and its minutes (schema §4 meeting, source) ----

@@ -214,5 +214,19 @@ test("reference brain: each pack meeting's minutes map onto its transcript with 
       assert.ok(reply.ok, `${key}: ${JSON.stringify(reply.error)}`);
       assert.deepEqual(reply.data.problems, [], key);
     }
+    // A Waiting On capture's transcript is its Transcript toggle (brain-ingest references/selection.md §2 step 1); the
+    // first full run found the spoken lines above the minutes with no toggle, which the ingest reads as no transcript.
+    assert.equal(expected.waiting_on.keys.length, 3);
+    for (const key of expected.waiting_on.keys) {
+      const body = records.rows.find((r) => r.key === key).body;
+      const toggle = /^<details>\n<summary>Transcript<\/summary>\n([\s\S]*?)<\/details>\n/.exec(body);
+      assert.ok(toggle, `${key}: the body opens with a Transcript toggle`);
+      writeFileSync(join(dir, "transcript.md"), toggle[1]);
+      writeFileSync(join(dir, "summary.md"), body.slice(toggle[0].length).trimStart());
+      const run = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), "source", "extract-plan", "--page", "12345678123412341234123456789012", "--summary", join(dir, "summary.md"), "--transcript", join(dir, "transcript.md"), "--brain", fresh, "--json"], { encoding: "utf8" });
+      const reply = JSON.parse(run.stdout);
+      assert.ok(reply.ok, `${key}: ${JSON.stringify(reply.error)}`);
+      assert.deepEqual(reply.data.problems, [], key);
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

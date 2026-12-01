@@ -304,7 +304,10 @@ export function buildSeed() {
   ];
   for (const [key, title, area, name, text, quote, person, subject] of WAITING) {
     const speaker = { "the print shop": "Print shop", "the accountant": "Accountant" }[name] ?? name.split(" ")[0];
-    const body = `${speaker}: ${quote}\nSam: Thanks, I'll plan around it.\n\n## In one line\n---\n${title[6].toUpperCase()}${title.slice(7)}: waiting on ${name}.\n\n## ${subject} [s1]\n---\n- Track: Waiting On — Waiting on ${name}: ${text} [s1.i1]\n\n<details>\n<summary>For the brain</summary>\nAttendees: \nProjects: \nAll subjects included unless marked Meeting only. Set Ready to confirm.\n[s1] Selection: Use in brain\n[s1.i1] "${quote}"\n</details>\n`;
+    // The spoken lines sit in a Transcript toggle, where the ingest reads a capture's transcript (brain-ingest
+    // references/selection.md §2 step 1): lines above the minutes with no toggle are no transcript, and a blocker
+    // (finding N3 of 0.19.0-rc.1's run, CC-447).
+    const body = `<details>\n<summary>Transcript</summary>\n${speaker}: ${quote}\nSam: Thanks, I'll plan around it.\n</details>\n\n## In one line\n---\n${title[6].toUpperCase()}${title.slice(7)}: waiting on ${name}.\n\n## ${subject} [s1]\n---\n- Track: Waiting On — Waiting on ${name}: ${text} [s1.i1]\n\n<details>\n<summary>For the brain</summary>\nAttendees: \nProjects: \nAll subjects included unless marked Meeting only. Set Ready to confirm.\n[s1] Selection: Use in brain\n[s1.i1] "${quote}"\n</details>\n`;
     add("Inbox", key, { Name: title, Kind: "Note", "Brain Status": "Ready", Area: ref(area) }, body);
   }
   const waiting_on = {
