@@ -5,10 +5,10 @@ import { formatTimestamp, normalizeTimestamp } from "./time.ts";
 /**
  * `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates of cli §5.14.7 and their `since`, so the skill
  * never opens a note's or a report's file for them. Administrative (eligibility.md §7): ids, page ids, timestamps and reason
- * codes, never a note's text, and every candidate whatever an answer surface withholds.
+ * codes, recorded hashes, never a note's text, and every candidate whatever an answer surface withholds.
  */
 
-export interface WordingCandidate { id: string; kind: "document" | "report"; page_id: string | null }
+export interface WordingCandidate { id: string; kind: "document" | "report"; page_id: string | null; notion_body: string | null }
 export interface NoSince { id: string; reason: "no_last_synced" | "no_baseline" }
 export interface WordingCandidates { since: string | null; no_since: NoSince[]; candidates: WordingCandidate[] }
 
@@ -29,11 +29,12 @@ export function wordingCandidates(notes: readonly Note[], reports: boolean): Wor
   for (const note of notes) {
     const kind = kindOf(note, reports);
     if (kind === null) continue;
-    candidates.push({ id: note.id, kind, page_id: typeof note.attributes.notion === "string" && note.attributes.notion !== "" ? note.attributes.notion : null });
-    const synced = normalizeTimestamp(note.attributes.last_synced);
     const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
+    const notionBody = typeof published["@notion_body"] === "string" ? published["@notion_body"] : null;
+    candidates.push({ id: note.id, kind, page_id: typeof note.attributes.notion === "string" && note.attributes.notion !== "" ? note.attributes.notion : null, notion_body: notionBody });
+    const synced = normalizeTimestamp(note.attributes.last_synced);
     if (synced === undefined) noSince.push({ id: note.id, reason: "no_last_synced" });
-    else if (typeof published["@notion_body"] !== "string" || typeof published["@git_body"] !== "string") noSince.push({ id: note.id, reason: "no_baseline" });
+    else if (notionBody === null || typeof published["@git_body"] !== "string") noSince.push({ id: note.id, reason: "no_baseline" });
     if (synced !== undefined) { const at = Date.parse(synced); if (earliest === null || at < earliest) earliest = at; }
   }
   candidates.sort((a, b) => compareCodePoints(a.id, b.id));

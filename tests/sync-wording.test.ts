@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { serializeNewFile } from "../src/lib/frontmatter.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
-// `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates of cli §5.14.7 and their `since`, by id, so the
+// `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates of cli §5.14.7, their recorded @notion_body and `since`, by id, so the
 // skill never opens a note's or a report's file for them (eligibility.md §7, §10). Synthetic brain (tests/fixtures/brain-acme).
 
 const PAGE_A = "e2000000-0000-4000-8000-000000000001";
@@ -45,10 +45,10 @@ async function wording(dir: string) {
   return { data: run.json.data, stdout: run.stdout };
 }
 
-/** Only ids, page ids, timestamps and reason codes: the keys of cli §5.14.11, and none of a note's text. */
+/** Only ids, page ids, timestamps, recorded hashes and reason codes: the keys of cli §5.14.11, and none of a note's text. */
 function holdsNoText(data: Record<string, unknown>, stdout: string, texts: string[]): void {
   assert.deepEqual(Object.keys(data).sort(), ["candidates", "no_since", "since"]);
-  for (const item of data.candidates as Array<Record<string, unknown>>) assert.deepEqual(Object.keys(item).sort(), ["id", "kind", "page_id"]);
+  for (const item of data.candidates as Array<Record<string, unknown>>) assert.deepEqual(Object.keys(item).sort(), ["id", "kind", "notion_body", "page_id"]);
   for (const item of data.no_since as Array<Record<string, unknown>>) assert.deepEqual(Object.keys(item).sort(), ["id", "reason"]);
   for (const text of texts) assert.equal(stdout.includes(text), false, `the output holds "${text}"`);
 }
@@ -59,9 +59,9 @@ test("with Documents and Reports on: every candidate by id, and since is the ear
   await setModules(dir, { documents: true, reports: true });
   const { data, stdout } = await wording(dir);
   assert.deepEqual(data.candidates, [
-    { id: "ref-4k8m2p6q", kind: "document", page_id: PAGE_A },
-    { id: "ref-7t3w9x5z", kind: "document", page_id: PAGE_B },
-    { id: "vw-5c9e3g7j", kind: "report", page_id: PAGE_R },
+    { id: "ref-4k8m2p6q", kind: "document", page_id: PAGE_A, notion_body: "sha256:bb" },
+    { id: "ref-7t3w9x5z", kind: "document", page_id: PAGE_B, notion_body: "sha256:bb" },
+    { id: "vw-5c9e3g7j", kind: "report", page_id: PAGE_R, notion_body: "sha256:bb" },
   ]);
   assert.deepEqual(data.no_since, []);
   // 07:15:00 is the earliest; Notion rounds edit times down to the minute (cli §5.14.7).
@@ -101,7 +101,7 @@ test("a candidate with no last_synced leaves no since: a never-published Documen
   const { data, stdout } = await wording(dir);
   assert.equal(data.since, null);
   assert.deepEqual(data.no_since, [{ id: "ref-3a5b7c9d", reason: "no_last_synced" }, { id: "ref-9h2j4k6m", reason: "no_last_synced" }]);
-  assert.deepEqual(data.candidates.find((item: { id: string }) => item.id === "ref-3a5b7c9d"), { id: "ref-3a5b7c9d", kind: "document", page_id: null });
+  assert.deepEqual(data.candidates.find((item: { id: string }) => item.id === "ref-3a5b7c9d"), { id: "ref-3a5b7c9d", kind: "document", page_id: null, notion_body: null });
   holdsNoText(data, stdout, ["Studio handbook", "Doors open at nine", "Firing log", "Cone six"]);
   const human = await brain(["sync", "wording", "--brain", dir]);
   assert.match(human.stdout, /^no since: 2 candidates without a baseline\n/);
@@ -119,6 +119,9 @@ test("a candidate with no baseline leaves no since: a missing @notion_body, a nu
   assert.equal(data.since, null);
   assert.deepEqual(data.no_since, [{ id: "ref-5m7n9p2q", reason: "no_baseline" }, { id: "ref-6p8q2r4s", reason: "no_baseline" }, { id: "vw-7q9r3s5t", reason: "no_baseline" }]);
   assert.equal(data.candidates.length, 6);
+  // The recorded hash is given only when it is a string: the date-mention check compares with it (cli §5.14.7, "A page read before").
+  const body = (id: string) => data.candidates.find((item: { id: string }) => item.id === id).notion_body;
+  assert.deepEqual([body("ref-5m7n9p2q"), body("ref-6p8q2r4s"), body("vw-7q9r3s5t")], [null, null, null]);
 });
 
 test("a report that brain query --read withholds is still listed by id, with none of its text", async (context) => {
@@ -132,7 +135,7 @@ test("a report that brain query --read withholds is still listed by id, with non
   assert.equal(read.code, 0, read.stdout);
   assert.equal(read.json.data.notes[0].status, "withheld");
   const { data, stdout } = await wording(dir);
-  assert.deepEqual(data.candidates.find((item: { id: string }) => item.id === "vw-8r2s4t6v"), { id: "vw-8r2s4t6v", kind: "report", page_id: "e2000000-0000-4000-8000-000000000009" });
+  assert.deepEqual(data.candidates.find((item: { id: string }) => item.id === "vw-8r2s4t6v"), { id: "vw-8r2s4t6v", kind: "report", page_id: "e2000000-0000-4000-8000-000000000009", notion_body: "sha256:bb" });
   assert.equal(data.since, "2026-11-30T07:13:00Z");
   holdsNoText(data, stdout, ["Who waits on the kiln", "Three potters wait"]);
 });
