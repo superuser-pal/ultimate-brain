@@ -1152,11 +1152,13 @@ Consult it before you:
 - answer why something was decided, who someone is, or a date, budget or owner;
 - rely on a fact about the client or project that this repo does not state.
 
-How: use the `brain-query` skill, or run `brain query --candidates "<question>" --json` and read the notes it returns with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.
+How: use the `brain-query` skill, or run `brain query --candidates "<question>" --json` and `brain recall --search "<question>" --json`, and read what they return with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. `brain recall` searches the user's lessons (memories), which `--candidates` doesn't: run both before you say the brain has nothing. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.
 
 The brain is read-only from this repo. Never edit its files from here.
 <!-- ultimate-brain:end -->
 ```
+
+**The `How:` paragraph names `brain recall`** (CC-444, from 0.19.0; [memory.md](memory.md) §7). `brain query --candidates` leaves memories out by default (§5.13 step 2), so an agent that follows the two commands without the `brain-query` skill also runs `brain recall --search` before it says the brain has nothing. A block an earlier release wrote differs only in this paragraph; `brain link`, and `brain upgrade` for a registered linked project (§5.15 step 9), writes the new one. Where this section says a block is "exactly as" in an earlier release, it means everything but this paragraph.
 
 **Workflow lines** (skills-delivery §9.7). When the linked skills include `brain-workflow`:
 - a paragraph goes between the `How:` paragraph and the read-only line, with one blank line before and after it: ``To track this repo's work, the standard way or connected to a Notion Project or Area, use the `brain-workflow` skill.`` When the linked skills also include `brain-workflow-adopt`, its final `.` is replaced by ``; to take over its existing plans and tasks, use `brain-workflow-adopt`.``
