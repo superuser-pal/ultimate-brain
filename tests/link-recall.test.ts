@@ -15,7 +15,7 @@ const BLOCK_START = "<!-- ultimate-brain:start -->\n## Ultimate Brain\n\nManaged
   + "The brain holds decisions, key facts, people and meeting history that this repo does not.\n\nConsult it before you:\n"
   + "- make or revisit a decision about scope, architecture, vendors or the client;\n- answer why something was decided, who someone is, or a date, budget or owner;\n"
   + "- rely on a fact about the client or project that this repo does not state.\n\n"
-  + "How: use the `brain-query` skill, or run `brain query --candidates \"<question>\" --json` and `brain recall --search \"<question>\" --json`, and read what they return with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. `brain recall` searches the user's lessons (memories), which `--candidates` doesn't: run both before you say the brain has nothing. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.\n\n";
+  + "How: answer with the `brain-query` skill: it says how to search the brain and which notes to read. Without it, run `brain query --candidates \"<the question, in the user's words>\" --json` and `brain recall --search \"<the question>\" --json`, and read what they return with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. `brain recall` searches the user's lessons (memories), which `--candidates` doesn't: run both before you say the brain has nothing. For a date, budget, owner or other key fact, also read the note of the project, person or org it belongs to, whether or not the search returned it (find its id with `--types project`, `person` or `org`): its `facts` hold the current value, and its `timeline` marks a value `contested` when sources disagree. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.\n\n";
 const READ_ONLY = "The brain is read-only from this repo. Never edit its files from here.";
 const END = "\n<!-- ultimate-brain:end -->\n";
 const WORKFLOW = "To track this repo's work, the standard way or connected to a Notion Project or Area, use the `brain-workflow` skill; to take over its existing plans and tasks, use `brain-workflow-adopt`.\n\n";
@@ -96,10 +96,34 @@ const HOW_0_18 = "How: use the `brain-query` skill, or run `brain query --candid
 test("with recall off, the How: paragraph names brain recall --search before saying the brain has nothing, and a 0.18.0 block gets it at the next link", async (context) => {
   const { repo, link, agents } = await setup(context);
   const how = BLOCK_START.slice(BLOCK_START.indexOf("How: "), -2);
-  assert.match(how, /`brain query --candidates "<question>" --json` and `brain recall --search "<question>" --json`/);
+  assert.match(how, /`brain query --candidates "<the question, in the user's words>" --json` and `brain recall --search "<the question>" --json`/);
   assert.match(how, /run both before you say the brain has nothing/);
 
   const old = `${BLOCK_START.replace(how, HOW_0_18)}${READ_ONLY}${END}`;
+  assert.notEqual(old, `${BLOCK_START}${READ_ONLY}${END}`);
+  await writeFile(join(repo, "AGENTS.md"), `# Local rules\n\n${old}`);
+  const relink = await link();
+  assert.equal(await agents(), `# Local rules\n\n${BLOCK_START}${READ_ONLY}${END}`);
+  assert.deepEqual(relink.json.data.files[0], { path: "AGENTS.md", action: "updated" });
+});
+
+// CC-448: Claude Code answered trust-18 from the How: paragraph without loading the skill, searched a paraphrase that
+// left the project note below --limit, and never read the project's contested timeline. The paragraph sends the agent
+// to the skill first, and its commands carry the skill's steps 1 and 2; a block 0.19.0-rc.1 wrote (CC-444's paragraph)
+// gets the new one at the next link, the rest unchanged.
+const HOW_RC_1 = "How: use the `brain-query` skill, or run `brain query --candidates \"<question>\" --json` and `brain recall --search \"<question>\" --json`, and read what they return with `brain query --read <id> --json`, not by opening the brain's files: only these commands leave out what the user excluded or has not approved. `brain recall` searches the user's lessons (memories), which `--candidates` doesn't: run both before you say the brain has nothing. Cite each note by its path, or by its `cite` when it has none. Say when a fact is `contested` or `superseded`; read a replaced memory only with `--historical`, for a question about the past.";
+
+test("the How: paragraph sends to brain-query first, searches in the user's words and reads a fact's project, person or org note; an rc.1 block gets it at the next link", async (context) => {
+  const { repo, link, agents } = await setup(context);
+  const how = BLOCK_START.slice(BLOCK_START.indexOf("How: "), -2);
+  assert.ok(how.startsWith("How: answer with the `brain-query` skill: it says how to search the brain and which notes to read. Without it, run "), "the skill comes first, the commands after");
+  assert.ok(how.includes("`brain query --candidates \"<the question, in the user's words>\" --json`"));
+  assert.ok(how.includes("For a date, budget, owner or other key fact, also read the note of the project, person or org it belongs to, whether or not the search returned it (find its id with `--types project`, `person` or `org`): its `facts` hold the current value, and its `timeline` marks a value `contested` when sources disagree."));
+  assert.match(how, /run both before you say the brain has nothing/, "CC-444's recall rule stays");
+
+  await link();
+  assert.equal(await agents(), `${BLOCK_START}${READ_ONLY}${END}`);
+  const old = `${BLOCK_START.replace(how, HOW_RC_1)}${READ_ONLY}${END}`;
   assert.notEqual(old, `${BLOCK_START}${READ_ONLY}${END}`);
   await writeFile(join(repo, "AGENTS.md"), `# Local rules\n\n${old}`);
   const relink = await link();
