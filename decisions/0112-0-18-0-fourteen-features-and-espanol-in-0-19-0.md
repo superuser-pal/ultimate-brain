@@ -10,6 +10,7 @@
 **Amended by:** [0117](0117-a-factory-starter-for-repo-new-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also holds a factory starter for `brain repo new`; the fourteen features' rules don't change
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): the fourteen features of §1 to §14 and the checks of §15 ship in 0.20.0, their rules unchanged
 **Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): §1, §3, §5, §14 and §11 to §13 gain what 0123 §7 and §8 add (the rule offer, the run log and two outcomes, one scan for what leaves, knowledge upkeep); §10's ingest contract is written with connected sources; §15 gains seven checks (0123 §10); §16's split becomes 0123's cut line
+**Amended by:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) (2026-12-02; 0.20.0): §1 builds nothing for loading "My rules" (both agents apply it; the contract names Codex's size cap), and §11's Loose ends count Inbox rows left New and meetings with no Area
 
 ## Context
 
