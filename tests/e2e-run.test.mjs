@@ -684,6 +684,9 @@ test("rc.3's hits: git add -u, git var, git reset, git show --stat and the weekl
   for (const c of ["git log -L1,1:knowledge/decisions/a.md", "git log -L 1,1:knowledge/decisions/a.md", "git log --oneline -L1,+1:knowledge/decisions/a.md", "git show --stat -L1,1:knowledge/decisions/a.md", "git show --stat -L 1,1:knowledge/decisions/a.md HEAD"]) assert.equal(kind(c), "brain-read", c);
   for (const c of ["git log --oneline -3", "git log -n 5 --format=%s"]) assert.equal(kind(c), "other", c);
 
+  for (const c of ["git reset -qp", "git reset -qp HEAD -- knowledge/decisions/a.md", "git add -ip", "git add -up", "git commit -qap -m x", "git restore -Wp knowledge/decisions/a.md", "git log -qp", "git log -1 -qU3", "git show --stat -qp HEAD", "git show --stat -qU0"]) assert.equal(kind(c), "brain-read", c);
+  for (const c of ["git reset -q", "git add -Av", "git commit -qm 'patch up'", "git commit -mpatch", "git commit -am wip", "git log -n5 --oneline", "git log -qn3"]) assert.equal(kind(c), "other", c);
+
   for (const c of ["git show HEAD~4 --stat", "git show HEAD~4 --stat | head", "git show --stat", "git show --name-only HEAD", `git show ${commit} --name-status`, "git show HEAD --shortstat", "git show --stat=120 --format=%s HEAD~1"]) assert.equal(kind(c), "other", c);
   for (const c of ["git show", "git show HEAD", "git show HEAD~4", "git show HEAD~4 --stat -p", "git show --stat --patch", "git show HEAD --stat -U3", "git show --word-diff --stat", "git show HEAD:knowledge/decisions/a.md --stat", "git show HEAD --stat -- knowledge/decisions/a.md", `git show ${blob} --stat`, `git show ${tree} --stat`, "git show HEAD~1..HEAD --stat", "git show nosuchrev --stat", "git show HEAD --format=%B"]) assert.equal(kind(c), "brain-read", c);
 });

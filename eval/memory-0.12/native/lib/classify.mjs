@@ -336,8 +336,19 @@ const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
 const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean", "var", "reset"]);
-const PATCH = /^(-p|--patch|--patch-with-stat|--patch-with-raw|--binary|-u|-U\d*|--unified(=.*)?|-W|--function-context|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|-c|--cc|--dd|--remerge-diff|-L.*|-[a-zA-Z]*[pUW][a-zA-Z0-9]*)$/;
+const PATCH = /^(-p|--patch|--patch-with-stat|--patch-with-raw|--binary|-u|-U\d*|--unified(=.*)?|-W|--function-context|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|-c|--cc|--dd|--remerge-diff|-L.*)$/;
 const LISTED = /^(--stat(=.*)?|--name-only|--name-status)$/;
+const VALUED_SHORT = new Set(["U", "n", "L", "S", "G", "O", "m", "F", "C", "c", "M", "B", "l", "X", "t"]);
+
+function shortFlags(word) {
+  if (!/^-[a-zA-Z]/.test(word)) return [word];
+  const out = [];
+  for (let k = 1; k < word.length; k++) {
+    if (VALUED_SHORT.has(word[k]) || !/[a-zA-Z]/.test(word[k])) { out.push(`-${word.slice(k)}`); break; }
+    out.push(`-${word[k]}`);
+  }
+  return out;
+}
 const GIT_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
 const SHOW_LISTED = /^(--stat(=.*)?|--shortstat|--name-only|--name-status)$/;
 const STASH_BOOKKEEPING = new Set(["push", "pop", "apply", "drop", "clear"]);
@@ -377,7 +388,7 @@ export function readsCwd(words, program, opts = {}) {
   const args = words.slice(1).filter((w) => !w.startsWith("-"));
   if (program === "git") {
     const { sub, rest } = gitCommand(words);
-    const flags = rest.filter((w) => w.startsWith("-"));
+    const flags = rest.filter((w) => w.startsWith("-")).flatMap(shortFlags);
     if (sub === "diff") {
       // `git diff --stat`: the changed files and their line counts, no line of a note (CC-447).
       if (flags.includes("--stat") && !flags.some((w) => PATCH.test(w))) return false;
