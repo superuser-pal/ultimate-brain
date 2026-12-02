@@ -60,6 +60,9 @@ export function repeatable(method, path, body) {
   return false;
 }
 
+export const removes = (method, path, body) => (method === "DELETE" && /^\/blocks\/[^/?]+$/.test(path.split("?")[0])) || (method === "PATCH" && body?.in_trash === true && /^\/(pages|blocks)\/[^/?]+$/.test(path.split("?")[0]));
+const GONE = /archived|in_trash|in the trash|trashed/i;
+
 async function within(ms, work) {
   const control = new AbortController();
   const expired = Object.assign(new Error(`no reply in ${ms / 1000} s`), { code: "TIMEOUT" });
@@ -85,6 +88,7 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
   const causeOf = (e) => String(e?.cause?.code ?? e?.code ?? e?.cause?.name ?? e?.name ?? "error");
   async function send(method, path, body, recover) {
     const again = repeatable(method, path, body);
+    let sentBefore = false;
     for (let attempt = 0; ; attempt++) {
       if (pause) await sleep(pause);
       let res, reply, text, failure;
@@ -96,6 +100,11 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
       } catch (e) { failure = e; }
       if (res) calls++;
       if (!failure && res.ok) return reply;
+      if (!failure && sentBefore && removes(method, path, body) && [400, 404].includes(res.status) && GONE.test(text)) {
+        const id = path.split("?")[0].split("/")[2];
+        log(`RECOVERED ${method} ${path}: ${res.status}${codeOf(text) ? ` ${codeOf(text)}` : ""} on a retry, so the earlier try had removed it`);
+        return { id, archived: true };
+      }
       const said = failure ? `no reply (${causeOf(failure)})` : `${res.status}${codeOf(text) ? ` ${codeOf(text)}` : ""}`;
       const fail = () => failure ?? new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`);
       const transient = failure ? true : RETRIED.has(res.status);
@@ -104,6 +113,7 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
         throw fail();
       }
       const reached = failure ? !BEFORE_CONNECTION.has(causeOf(failure)) : res.status !== 429;
+      sentBefore ||= reached;
       const seconds = Number(res?.headers?.get?.("retry-after")) || 2 ** attempt;
       if (!again && reached && !recover) {
         log(`FAILED ${method} ${path}: ${said}, not retried: it may have reached Notion${attempt ? ` (after ${attempt} retries)` : ""}`);

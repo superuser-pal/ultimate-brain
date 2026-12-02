@@ -199,6 +199,7 @@ function scripted(steps, options = {}) {
     if (step === "network") return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }));
     if (step === "headers") return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { name: "HeadersTimeoutError", code: "UND_ERR_HEADERS_TIMEOUT" } }));
     if (step === "refused") return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }));
+    if (step?.status) return Promise.resolve({ ok: false, status: step.status, text: async () => JSON.stringify({ object: "error", status: step.status, code: step.code, message: step.message }), headers: new Map() });
     if (typeof step === "number") return Promise.resolve({ ok: false, status: step, text: async () => JSON.stringify({ object: "error", status: step, code: "service_unavailable" }), headers: new Map() });
     return Promise.resolve({ ok: true, status: 200, json: async () => ({ ...PAGE, id: id(500 + sent.length) }) });
   };
@@ -263,4 +264,25 @@ test("a create that may have reached Notion is never sent twice (CC-470)", { tim
   assert.equal(repeatable("PATCH", `/pages/${ROOT}/markdown`, { type: "replace_content" }), true);
   assert.equal(repeatable("POST", `/data_sources/${SOURCE}/query`, {}), true);
   assert.equal(repeatable("DELETE", `/blocks/${ROOT}`), true);
+});
+
+test("a removal retried after it reached Notion takes an archived reply as done; nothing else does (CC-470 review)", { timeout: 10_000 }, async () => {
+  const archived = { status: 400, code: "validation_error", message: "Can't edit block that is archived. You must unarchive the block before editing." };
+  const trashed = { status: 404, code: "object_not_found", message: "Could not find page. It may be in the trash." };
+  const w = scripted(["network", archived]);
+  assert.deepEqual(await w.guard.call("DELETE", `/blocks/${ROOT}`), { id: ROOT, archived: true });
+  assert.equal(w.sent.length, 2);
+  assert.match(w.marked().at(-1), new RegExp(`^RECOVERED DELETE /blocks/${ROOT}: 400 validation_error on a retry`));
+  const t = scripted([504, trashed]);
+  assert.equal((await t.guard.call("PATCH", `/pages/${ROOT}`, { in_trash: true })).archived, true);
+  for (const [steps, method, body, why] of [
+    [[archived], "DELETE", undefined, "on the first try an archived block is an error"],
+    [["refused", archived], "DELETE", undefined, "a try that never reached Notion removed nothing"],
+    [["network", { ...archived, message: "body failed validation" }], "DELETE", undefined, "another 400 stays an error"],
+    [["network", archived], "PATCH", { properties: {} }, "only a removal"],
+  ]) {
+    const v = scripted(steps);
+    await assert.rejects(v.guard.call(method, method === "DELETE" ? `/blocks/${ROOT}` : `/pages/${ROOT}`, body), /400/, why);
+    assert.match(v.marked().at(-1), /^FAILED /, why);
+  }
 });
