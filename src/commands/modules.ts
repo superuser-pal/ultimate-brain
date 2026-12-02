@@ -6,7 +6,6 @@ import { readFactories, withEveryRepo } from "../lib/factories.ts";
 import { factoriesAsked, isModuleName, missingFor, MODULE_DATABASES, MODULE_DEFAULTS, MODULES, modulesOf, RETIRED_MODULE, storedBlock, storedModules, withModules, type ModuleName } from "../lib/modules.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 
-/** `brain modules` (spec/cli.md §5.20). */
 export const modulesListCommand: Command = {
   name: "modules",
   usage: "brain modules [--json]",
@@ -42,15 +41,12 @@ function switchCommand(value: boolean): Command {
       const module: ModuleName = name;
       const config = brain!.config;
       const missing = missingFor(config, module);
-      // Factories (0113 §1): turning it on also gives each linked repo its Factory, and a first "no" is kept, though it was off already.
       const made = module === "factories" && value ? withEveryRepo(config, await readFactories(brain!, undefined, environment.homeDirectory), environment.homeDirectory) : null;
       const firstNo = module === "factories" && !value && !factoriesAsked(config);
       if (modulesOf(config)[module] === value && !firstNo && (made === null || made.ids.length === 0)) {
         return { data: { module, on: value, changed: false, missing, ...(made === null ? {} : { factories: [] }) }, human: `${module} is already ${word}\n` };
       }
 
-      // An absent block means every module but Domains and Factories is on (schema §12): write it out whole, then switch.
-      // Reports needs Documents (0071): on reports turns Documents on, off documents turns Reports off.
       const stored = storedModules(config);
       const block = { ...storedBlock(config), [module]: value };
       const linked: ModuleName | null = module === "reports" && value ? "documents" : module === "documents" && !value ? "reports" : null;

@@ -201,7 +201,7 @@ export function mergeReviewPath(root, review, task = "### CX-1 · One · `done` 
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"headRefName":"${branch}","headRefOid":"abcdef0","title":"${id}: One","body":"- [x] checked","mergeable":"MERGEABLE","state":"OPEN"}' ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'completed\\tsuccess\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n' ;;
       "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows(task)}' ;;
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '${review}' ;;
       "api repos/owner/repo/issues/12/comments") printf '%s' '[]' ;;
@@ -249,7 +249,7 @@ export function mergeabilityPath(root, states) {
       "pr view") n=$(cat '${count}' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '${count}'
         if [ $n -le ${states.length - 1} ]; then printf '%s' '${json(states[0])}'; else printf '%s' '${json(states.at(-1))}'; fi ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'completed\\tsuccess\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n' ;;
       "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows("### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n")}' ;;
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]' ;;
       "api repos/owner/repo/issues/12/comments") printf '%s' '[]' ;;
@@ -278,7 +278,7 @@ export function guardPath(root, after, review) {
   });
 }
 
-export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n", body = "- [x] checked", review = '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]', base = "main", history = "" } = {}) {
+export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n", body = "- [x] checked", review = '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]', base = "main", history = "", checks = "test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n" } = {}) {
   return fakeCommands(root, {
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"baseRefName":"${base}","headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"${body}"}' ;;
@@ -287,6 +287,7 @@ export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n
       "api repos/owner/repo/contents/build/HISTORY.md?ref=abcdef0") ${history === "" ? "echo 'gh: Not Found (HTTP 404)' >&2; exit 1" : `printf '%s' '${taskRows(history)}'`} ;;
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '${review}' ;;
       "api repos/owner/repo/issues/12/comments") printf '%s' '[]' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf '${checks}' ;;
       "api repos/owner/repo/statuses/abcdef0") printf '%s\n' "$@" > '${join(root, "status")}' ;;
     esac`,
   });

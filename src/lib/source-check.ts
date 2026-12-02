@@ -1,7 +1,3 @@
-/**
- * `brain source check` (spec/cli.md §5.35; decision 0098 §4; capture-and-review §12.3, §12.4): the Notion page of a checked row, the changed
- * text of a document written to the Inbox for the user to check before it goes in. It writes nothing: the skill creates the page.
- */
 import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { modulesOf } from "./modules.ts";
@@ -17,12 +13,10 @@ export interface CheckedRow {
 
 const NOTION_KEY = /^notion:(.+)$/;
 
-/** The Notion pages of these notes, those without a page left out. */
 function publishedPages(ids: readonly unknown[], workspace: Workspace): string[] {
   return ids.map((id) => workspace.get(String(id))?.attributes.notion).filter((page): page is string => typeof page === "string");
 }
 
-/** Render a checked row's page from its input (cli §5.35); every refusal is INPUT_INVALID with its pointer, but for the codes the contract names. */
 export function renderCheckedRow(workspace: Workspace, input: unknown): CheckedRow {
   if (!isRecord(input)) assertNoProblems([{ pointer: "", message: "must be an object" }]);
   const value = input as Record<string, unknown>;
@@ -46,7 +40,6 @@ export function renderCheckedRow(workspace: Workspace, input: unknown): CheckedR
   if (typeof kind !== "string" || !CHECKABLE_KINDS.has(kind)) invalid("original", `${original.id} is a ${String(kind ?? "minutes")} source: only a document, email, chat or note is checked as a row (capture-and-review §12.1, §12.9)`);
   if (value.document_asked === true && !modulesOf(workspace.config).documents) throw new BrainError("MODULE_OFF", "The Documents module is off, so the changed text can't be kept as a Document: brain modules on documents", [{ pointer: "/document_asked", message: "Documents is off" }]);
 
-  // The row links the original's Inbox row: for an attached file, its capture's row; otherwise the original's own page.
   const file = typeof value.file === "string" ? value.file : null;
   let page: string | undefined;
   const parentId = original.attributes.attached_to;

@@ -42,7 +42,6 @@ export type { CliIo, OutputWriter } from "./lib/command.ts";
 
 export type CommandHandler = (args: readonly string[], io: CliIo) => number | Promise<number>;
 
-/** Registered commands, in help order. */
 export const COMMANDS: readonly Command[] = [
   initCommand, statusCommand, configGetCommand, configSetCommand, configUnsetCommand, idNewCommand, indexCommand, lintCommand, logCommand, noteNewCommand, proposalNewCommand, proposalListCommand, proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, sourceFullTextCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceCheckCommand, sourceExtractCommand, minutesCheckCommand, minutesRowCommand, recoverCommand, reportNewCommand, reportFixCommand, repoAddCommand, repoChangesCommand, repoRecordCommand, repoKitCheckCommand, repoKitWriteCommand, repoRefreshCommand, repoShowCommand, repoHealthCommand, repoTasksCommand, repoUnlinkCommand, repoNewCommand, questionDropCommand, applyCommand,
   assistantFindingsCommand, assistantDismissCommand,
@@ -66,7 +65,6 @@ ${COMMANDS.map((command) => `  ${command.name.padEnd(16)}${command.summary.split
 `;
 
 export interface CliOptions extends RunEnvironment {
-  /** Extra or replacement handlers, keyed by command path (tests). */
   commands?: ReadonlyMap<string, CommandHandler>;
   io?: CliIo;
 }
@@ -85,7 +83,6 @@ export async function runCli(args: readonly string[], options: CliOptions = {}):
     return 0;
   }
 
-  // spec/cli.md §3.1: --version ignores any command and every other option but --json.
   if (args.includes("--version")) {
     const { version } = installedProduct();
     io.stdout.write(args.includes("--json")
@@ -98,11 +95,9 @@ export async function runCli(args: readonly string[], options: CliOptions = {}):
   for (const command of COMMANDS) {
     handlers.set(command.name, (rest, commandIo) => runCommand(command, rest, commandIo, options));
   }
-  // `modules list` is `modules` (§5.20): an alias, kept out of the help.
   handlers.set("modules list", (rest, commandIo) => runCommand(modulesListCommand, rest, commandIo, options));
   for (const [name, handler] of options.commands ?? []) handlers.set(name, handler);
 
-  // Longest command path first, so "note new" wins over "note" and "repo kit check" over "repo kit".
   for (const words of [3, 2, 1]) {
     const name = args.slice(0, words).join(" ");
     const handler = args.length >= words ? handlers.get(name) : undefined;

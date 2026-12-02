@@ -7,6 +7,9 @@ if ! git symbolic-ref -q HEAD >/dev/null && [ ! -d "$(git rev-parse --git-path r
 fi
 
 node scripts/leak-check.mjs --staged || exit 1
+if git diff --cached --name-only | grep -v '^\.agents/' | grep -qE '\.(ts|mts|cts|js|mjs|cjs)$'; then
+  node scripts/comments.mjs check || exit 1
+fi
 # .agents/skills/ is a vendored fork release, never edited here (spec/skills-delivery.md §9.3); the check reads the working tree.
 if git diff --cached --name-only | grep -q '^\.agents/skills/'; then
   node --experimental-strip-types scripts/vendor-skills.mjs --check || exit 1

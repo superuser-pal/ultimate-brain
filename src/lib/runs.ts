@@ -15,10 +15,6 @@ export interface UnattendedCatchUp {
   last: string;
 }
 
-/**
- * The unattended catch-up runs since the last attended one, read from the log (spec/cli.md §3.9, §5.2; decision 0051).
- * Counts that repeat from run to run (an input still skipped, a Fix still waiting) come from the latest run only.
- */
 export async function unattendedRuns(root: string): Promise<{ catch_up: UnattendedCatchUp | null; backlog: boolean }> {
   const lines = await logLinesOf(root, "catch-up");
   const unattended = (line: ParsedLogLine) => line.pairs.mode === "unattended";
@@ -54,7 +50,6 @@ function count(line: ParsedLogLine, key: string): number {
   return Number.isInteger(value) && value >= 0 ? value : 0;
 }
 
-/** Every log line of one op (`catch-up`, `setup`), oldest first, across the month files. An unreadable file is passed over: status is diagnostic. */
 export async function logLinesOf(root: string, op: string): Promise<ParsedLogLine[]> {
   let files: string[];
   try {
@@ -83,10 +78,6 @@ export interface UnattendedWeekly {
   unfinished: { week: string; started: string; mode: string } | null;
 }
 
-/**
- * The weekly review's last run and an unfinished one (spec/cli.md §5.34, weekly-review.md §9.3, §9.5): from the last `weekly` log line and the
- * gitignored attempt marker. null when there is neither.
- */
 export async function weeklyRun(root: string, now: Date, reportOf: (week: string) => string | null, attempt: { week: string; started: string; mode: string } | null): Promise<UnattendedWeekly | null> {
   const latest = (await logLinesOf(root, "weekly")).at(-1);
   const unfinished = attempt !== null && now.getTime() - Date.parse(attempt.started) > 2 * 3_600_000 ? attempt : null;
@@ -96,7 +87,6 @@ export async function weeklyRun(root: string, now: Date, reportOf: (week: string
     last: latest?.timestamp ?? null,
     week,
     coverage: latest?.pairs.coverage ?? null,
-    // From 0.17.0 the line has actions, doubtful and cleaned, and decisions is their sum; an earlier line has decisions (cli.md §5.34).
     decisions: latest === undefined ? 0 : latest.pairs.actions !== undefined ? count(latest, "actions") + count(latest, "doubtful") + count(latest, "cleaned") : count(latest, "decisions"),
     actions: latest === undefined ? 0 : count(latest, "actions"),
     doubtful: latest === undefined ? 0 : count(latest, "doubtful"),

@@ -151,6 +151,7 @@ A small release, by explicit roadmap change after the cutoff ([0119](../decision
 | CC-445 | Make the end-to-end run's tests pass on Windows | `eval/reference-brain/`, `tests/` | now, before the candidate | `done` (#541) |
 | CC-448 | Claude Code reads the brain's notes the way brain-query does in a linked repo | `spec/cli.md`, `src/`, `templates/brain/AGENTS.md`, `tests/` | now, before the next candidate | `done` (#543) |
 | CC-459 | An unattended catch-up finds accepted-wording baselines through the CLI | `spec/cli.md`, `spec/eligibility.md`, `src/`, `tests/`, `eval/`, the fork, then `.agents/skills/` | now, before rc.2 | `done` (#547) |
+| CC-464 | An ingest looks up earlier versions through the CLI, takes the clean rows unattended, and asks about a contradiction | the fork's brain-ingest, then `.agents/skills/` | now, before rc.3 | `done` (#552) |
 
 ### CC-423 · Record 0118: one release per planned set, the reference brain and one end-to-end run · `done` (#518)
 **Release:** 0.19.0
@@ -425,6 +426,11 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `todo` |
 | CC-417 | The factory starter: the skill text, in 0.20.0's fork release | the fork, then `.agents/skills/` | after CC-415, in CC-381's release; vendored after CC-416 | `todo` |
 | U-50 | The factory starter in your next repo | a new repo of yours | after 0.20.0 is released | author's task |
+| CC-465 | No code comments: the ratchet check, the skill, decision 0126, src/ cleared | `scripts/`, `src/`, `decisions/`, `.claude/skills/`, AGENTS.md | the author's request of 2026-12-02 | `done` (#559) |
+| CC-466 | No code comments in tests/ | `tests/` | after CC-465 | `todo` |
+| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | after CC-465 | `todo` |
+| CC-468 | No code comments in eval/ | `eval/` | after CC-465 | `todo` |
+| CC-469 | Every release lowers the comment baseline and never raises it | `scripts/`, `decisions/`, `docs/releasing.md`, AGENTS.md | the author's request of 2026-12-02; stacked on CC-465 | `done` (#560) |
 | CC-418 | Add the 0.18.0 smoke run's trust-34 and trust-14 to CC-413 | this plan | the author's yes of 2026-11-27; merged after the 0.18.0 release | `done` (#516) |
 | CC-419 | Close 0.18.0: its section to HISTORY.md, U-47 and U-48 noted, rows CC-420 to CC-422 | this plan, HISTORY.md, `.gitignore`, `scripts/common.mjs` and its test | after 0.18.0 is released | `done` (#517) |
 | CC-420 | The unattended catch-up's `skipped` count says what a conflicted row and a report fix count as | `spec/cli.md` §3.9, `src/`, `tests/`, the fork if a skill gives it | contract first; any skill text in CC-381's release | `todo` |
@@ -605,6 +611,45 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
 **Output:** found by CC-392 (#505): `scripts/skills-pages-check.mjs` is not in the npm package (`package.json` `files` lists no script), so a user's agent comparing their own Skills database, as the U rows' sentence and docs/releasing.md ask, needs a clone of this repo. The simplest sufficient way (0104): the script and what it reads (`notion/brain-assistant.md`, `notion/minutes-format.md`, already in `files`) run from the installed package, by a `files` entry or a `brain` command; a command is specified in `spec/cli.md` first. docs/releasing.md and notion/TEMPLATE.md say how a user runs it. Still offline, with no token and no new dependency.
 **Acceptance:** with only the installed package, the check runs on a synthetic `pages.json` (a test under `npm run test:package`); the existing tests of `scripts/skills-pages-check.mjs` pass; docs/releasing.md and TEMPLATE.md name the way it runs; a command, if one is added, follows its spec with a test per rule; `npm test`, `npm run test:package`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-460 · merge-ready waits for the test and test-windows jobs on the head commit · `done` (#549)
+**Release:** 0.20.0
+**Changelog:** development only: `merge-ready` stays red until CI's `test` and `test-windows` jobs have passed on the PR's head commit.
+**Added by the author's yes of 2026-12-02:** in 0.19.0, #528 (the doc-shape tests red) and #538 and #540 (`test-windows` red) merged with `merge-ready` green, and the release had to wait for fixes (CC-445).
+**Output:** (1) **Decision 0124**, amending 0040 ("CI … `merge-ready` leaves them out") and 0073 ("Keeps … what `merge-ready` checks"): `merge-ready` also requires CI's `test` and `test-windows` jobs to have passed on the PR's head commit; the ruleset is unchanged and still requires only `merge-ready`. 0040 and 0073 get an `**Amended by:**` line and their superseded sentences a pointer to 0124. (2) **The check:** `readinessProblems` (`scripts/common.mjs`, shared by `merge-ready.mjs` and `merge.mjs`) reads the head commit's check runs, as `merge.mjs` already does, and names each required job that has not run, is still running or ended other than `success`; a skipped, neutral or cancelled job counts as not passed, and every run of a job on the head (the `push` and the `pull_request` run) must pass. (3) **The trigger:** `.github/workflows/merge-ready.yml` also runs when the `CI` workflow completes (`workflow_run`), for the open PR whose head that run was on, so `merge-ready` turns green without a new comment once CI passes. (4) docs/releasing.md says what `merge-ready` now checks.
+**Acceptance:** decision 0124 exists with its evidence and source, and 0040 and 0073 point to it; a test holds `merge-ready` red while `test` or `test-windows` is missing, running, failed or skipped on the head, naming the job, and green once both passed in every run; `merge.mjs` refuses on the same grounds; the workflow runs on `workflow_run` of `CI` (completed) with `checks: read`, and computes the status for the head commit only; `npm test`, `npm run typecheck`, `npm run test:package`, the leak and PR format checks pass, and the PR's `test` and `test-windows` are green.
+
+### CC-465 · No code comments: a ratchet lint, src comments removed, and a delete-comment skill · `done` (#559)
+**Release:** 0.20.0
+**Changelog:** development only: code carries no comments; a ratchet check holds each file to its remaining count, and src/ is cleared.
+**Added by the author's request of 2026-12-02:** read every code comment, sort it (tautology, excuse, stale, decision record), delete it, file an issue for each excuse, move each decision into a decision record, ban comments with a ratchet, and add a skill to repeat it. The author chose (2026-12-02): the whole codebase under the check, spec-pointer comments deleted, unrecorded decisions grouped by topic in `decisions/`, and src/ cleared now with the other folders later.
+**Output:** (1) **Decision 0126**, code carries no comments: the scope, the allowed directives, the ratchet, the four categories and what each gets, and the order of CC-466 to CC-468. (2) **The check:** `scripts/comments.mjs` (`check`, `update`, `list`, `strip`), reading comments through the TypeScript compiler the repo already has; `scripts/comments-baseline.json`; `npm run lint:comments` in CI's `test` job and in the pre-commit hook when a staged file is TypeScript or JavaScript. (3) **The `/delete-comment` skill** in `.claude/skills/delete-comment/`. (4) **src/ sorted and cleared:** every comment block classified, the counts per category in the PR; one issue per excuse; one decision per topic for each reason recorded nowhere else; every comment in src/ removed with `strip` and the baseline lowered. (5) AGENTS.md's conventions name 0126.
+**Acceptance:** `tests/scripts-comments.test.mjs` holds that `strip` removes line, block and trailing comments and keeps directives, regular expressions, strings and template text; that `check` fails a file over its baseline (naming 0126) and a file under it until `update`; and that `update` never raises a count; `npm run lint:comments` passes with src/ at no comments in the baseline; the PR lists every excuse's issue and every new decision; `npm test`, `npm run typecheck`, `npm run test:package`, `node scripts/task.mjs check` and the leak check pass, and CI's `test` and `test-windows` are green.
+
+### CC-466 · No code comments in tests/ · `todo`
+**Release:** 0.20.0
+**Changelog:** development only: tests/ carries no comments.
+**Output:** `/delete-comment tests` (decision 0126 §3): each comment block in tests/ sorted, an issue per excuse, a decision per topic for a reason recorded nowhere else (a test's reason more often belongs in its name), the comments removed and the baseline lowered.
+**Acceptance:** the baseline holds no file under tests/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+
+### CC-467 · No code comments in scripts/ and bin/ · `todo`
+**Release:** 0.20.0
+**Changelog:** development only: the maintainers' scripts and the launcher carry no comments.
+**Output:** `/delete-comment scripts bin` (decision 0126 §3), as CC-466. A comment that explains a release or merge rule goes to docs/releasing.md when it is not there already.
+**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+
+### CC-468 · No code comments in eval/ · `todo`
+**Release:** 0.20.0
+**Changelog:** development only: the eval harnesses carry no comments.
+**Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR if the folder is too large to review in one; a harness that no release runs any more may be deleted instead, with the author's yes.
+**Acceptance:** the baseline holds no file under eval/; each PR gives the counts per category and links each issue and decision; `npm test`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+
+### CC-469 · Every release lowers the comment baseline and never raises it · `done` (#560)
+**Release:** 0.20.0
+**Changelog:** development only: each planned release must lower the comment baseline, and no release may raise a file's count.
+**Added by the author's request of 2026-12-02:** run the comment clean-up once every release, so comments never build up. Stacked on CC-465 (#559).
+**Output:** (1) **Decision 0132**, amending 0126 §2 and §4: each planned release's plan holds one `/delete-comment` task while comments remain; `release.mjs` refuses a planned release (and its candidates) whose baseline total is not lower than at the last stable release tag, and any release that raises a file's count; a patch only may not raise one. 0126 gets an `**Amended by:**` line. (2) **The check:** `releaseProblems` in `scripts/comments.mjs` (also `node scripts/comments.mjs release <version>`), called by `release.mjs` beside its other gates. (3) docs/releasing.md's rule 12, AGENTS.md's conventions line and the `/delete-comment` skill say so.
+**Acceptance:** tests hold that the check passes with no stable tag and with a tag holding no baseline; refuses a planned release, its candidate and a major one whose total did not go down, naming 0132, and passes a patch with the same total and a planned release with a lower one; refuses a raised count or a new file on a patch and a planned release alike; compares with the newest stable tag, never a candidate's, and passes an empty baseline; and that `release.mjs --dry-run` refuses with the check's message (a test that fails with the call removed); `npm test`, `npm run test:scripts`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
 ## 0.21.0 — The access layer (decisions 0116, 0119)
 

@@ -15,7 +15,6 @@ export interface FrontmatterDocument {
 
 const parsedDocuments = new WeakMap<FrontmatterDocument, Document>();
 
-/** Serialization options of spec/cli.md §3.6.5. */
 const TO_STRING = { lineWidth: 0, flowCollectionPadding: false } as const;
 
 const KNOWLEDGE_HEAD = ["id", "type", "title", "summary", "lifecycle"];
@@ -23,7 +22,6 @@ const KNOWLEDGE_TAIL = [
   "aliases", "tags", "area", "projects", "sources", "relations", "facts", "timeline",
   "created", "updated", "notion", "last_synced", "notion_fields", "notion_published",
 ];
-/** Each type's own fields, in the order of its table in spec/schema.md §4. */
 const TYPE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   goal: ["why", "area"],
   project: ["area", "goal", "client", "people"],
@@ -35,21 +33,17 @@ const TYPE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   view: ["view_kind", "project", "area", "as_of", "by", "inputs", "projects", "question", "asked_in", "week", "window", "coverage", "omitted", "counts", "generated_from", "generated_at"],
   memory: ["scope", "areas", "projects", "stacks", "confidence", "origin"],
 };
-/** A source's system fields, last and in this order (spec/cli.md §3.6.5). */
 const SOURCE_SYSTEM = ["notion_text", "notion_parts", "notion_text_requested", "notion", "last_synced", "notion_published", "tasks", "task_items"];
-/** Proposal key order: the spec/schema.md §11 example, then its table. */
 const PROPOSAL_ORDER = [
   "id", "type", "title", "created", "updated", "kind", "target", "field", "links", "notes", "answer", "answer_note", "before", "after", "from",
   "content", "note", "supersedes", "merge_into", "why", "source", "passages", "status", "decision", "closed_reason",
   "notion", "notion_published",
 ];
 
-/** Canonical rank of each key for a type (spec/cli.md §3.6.5); a key listed twice keeps its first position. */
 function keyOrder(type: unknown): ReadonlyMap<string, number> {
   const keys = type === "proposal"
     ? PROPOSAL_ORDER
     : type === "source"
-      // Sources: `digest` right after `summary`, and the system fields last (spec/cli.md §3.6.5).
       ? [...KNOWLEDGE_HEAD, "digest", ...TYPE_FIELDS.source!, ...KNOWLEDGE_TAIL.filter((key) => !SOURCE_SYSTEM.includes(key)), ...SOURCE_SYSTEM]
       : [...KNOWLEDGE_HEAD, ...(TYPE_FIELDS[String(type)] ?? []), ...KNOWLEDGE_TAIL];
   const ranks = new Map<string, number>();
@@ -57,7 +51,6 @@ function keyOrder(type: unknown): ReadonlyMap<string, number> {
   return ranks;
 }
 
-/** Parse a Markdown file with a YAML 1.2 core-schema frontmatter mapping. */
 export function parseFrontmatter(source: string): FrontmatterDocument {
   const opening = /^---(?:\r\n|\n)/.exec(source);
   if (opening === null) {
@@ -100,11 +93,6 @@ export function parseFrontmatter(source: string): FrontmatterDocument {
   return document;
 }
 
-/**
- * Serialize an edited file, preserving the original bytes when unchanged. Existing keys keep
- * their place and unknown keys are kept; a new key goes where the canonical order puts it among
- * the keys present (spec/cli.md §3.6.5).
- */
 export function serializeFrontmatter(document: FrontmatterDocument): string {
   if (
     document.originalSource !== undefined &&
@@ -120,11 +108,6 @@ export function serializeFrontmatter(document: FrontmatterDocument): string {
   return `---\n${yaml}---\n${document.body}`;
 }
 
-/**
- * Serialize a new file (spec/cli.md §3.6.5): keys in canonical order (unknown keys last, in
- * input order), one blank line before the body (none for a source), nothing after the closing
- * `---` when the body is empty.
- */
 export function serializeNewFile(attributes: Frontmatter, body: string): string {
   const ranks = keyOrder(attributes.type);
   const rank = (key: string) => ranks.get(key) ?? Number.MAX_SAFE_INTEGER;
@@ -163,7 +146,6 @@ function serializeAttributes(document: FrontmatterDocument): string {
       yamlDocument.set(key, node);
       continue;
     }
-    // Insert before the first present key that the canonical order puts after this one.
     const pair = yamlDocument.createPair(key, node);
     const rank = ranks.get(key);
     const index = rank === undefined
@@ -179,7 +161,6 @@ function serializeAttributes(document: FrontmatterDocument): string {
   return yamlDocument.toString(TO_STRING);
 }
 
-/** Lists of scalars in flow style (`[a, b]`, `[]`); mappings and lists of mappings in block style. */
 function applyCollectionStyle(node: unknown): void {
   if (isSeq(node)) node.flow = node.items.every((item) => isScalar(item));
   if (isMap(node)) node.flow = false;

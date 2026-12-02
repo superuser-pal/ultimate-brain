@@ -4,7 +4,6 @@ import { assertNoProblems, isRecord, readJsonInput, unknownKeys, type InputProbl
 import { formatDate } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
 
-/** `brain question drop --input <file|->` (spec/cli.md §5.30, capture-and-review §6.2, 0071). */
 export const questionDropCommand: Command = {
   name: "question drop",
   usage: "brain question drop --input <file|-> [--json]",
@@ -42,13 +41,11 @@ export const questionDropCommand: Command = {
       if (a.kind !== "question") assertNoProblems([{ pointer: `${pointer}/id`, message: `${id} is a risk: a risk is never dropped as a to-do` }]);
       if (a.answer !== undefined) assertNoProblems([{ pointer: `${pointer}/id`, message: `${id} has an answer: it is not a to-do` }]);
       if (a.dropped !== undefined) {
-        // A dropped question keeps its first record; the same drop again is a safe retry.
         if (a.task !== task) assertNoProblems([{ pointer, message: `${id} was dropped on ${String(a.dropped)} ${a.task === undefined ? "with no Task" : `with Task ${String(a.task)}`}` }]);
         checked.push({ id, ...(task === undefined ? {} : { task }), unchanged: true });
         return;
       }
       if (a.lifecycle === "archived") assertNoProblems([{ pointer: `${pointer}/id`, message: `${id} is archived: it is history, not a to-do` }]);
-      // A question you track is followed up, not a to-do (cli §5.30, schema §4; 0099): the tidy never lists one.
       if (a.task !== undefined) assertNoProblems([{ pointer: `${pointer}/id`, message: `${id} is tracked by Task ${String(a.task)}: it is followed up, not a to-do` }]);
       if (task !== undefined && !recordedTasks(workspace, a).has(task)) {
         assertNoProblems([{ pointer: `${pointer}/task`, message: `${task} is not in the tasks of ${id}'s meeting or sources: record the Task with sync record first` }]);
@@ -77,7 +74,6 @@ export const questionDropCommand: Command = {
   },
 };
 
-/** The Task page ids recorded on the question's meeting and sources (`tasks`, cli §5.14.6). */
 function recordedTasks(workspace: Workspace, attributes: Record<string, unknown>): Set<string> {
   const holders = [attributes.raised_in, ...(Array.isArray(attributes.sources) ? attributes.sources : [])];
   const tasks = new Set<string>();

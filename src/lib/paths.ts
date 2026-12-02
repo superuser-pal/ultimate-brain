@@ -1,6 +1,3 @@
-/** Slugs and paths for new files (spec/cli.md §3.8). */
-
-/** `"María López — PM"` → `maria-lopez-pm`; at most 60 characters, never cutting a word. */
 export function slugify(title: string): string {
   let slug = title
     .normalize("NFKD")
@@ -16,11 +13,6 @@ export function slugify(title: string): string {
   return slug === "" ? "note" : slug;
 }
 
-/**
- * The path of a new file of `type`, or for a project its folder's `project.md`. `date` is the
- * note's `date`, else the input `file_date`, else `created`. `taken` says whether a path (for
- * projects: the folder) already exists; `-2`, `-3`, … are appended until it is free.
- */
 export function newNotePath(type: string, title: string, date: string, taken: (path: string) => boolean, sourceKey?: unknown): string {
   const base = slugify(title);
   for (let n = 1; ; n += 1) {
@@ -30,7 +22,6 @@ export function newNotePath(type: string, title: string, date: string, taken: (p
   }
 }
 
-/** The folder for a source key (decision 0032). Unknown keys stay in the legacy notion folder for schema validation. */
 export function sourceFolder(sourceKey: unknown): "notion" | "files" | "text" {
   if (typeof sourceKey === "string") {
     if (sourceKey.startsWith("file:")) return "files";

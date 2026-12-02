@@ -15,11 +15,8 @@ import { scanNotes } from "../lib/notes.ts";
 import { loadSchemas } from "../lib/schemas.ts";
 import { formatTimestamp, normalizeTimestamp } from "../lib/time.ts";
 
-// `brain assistant findings` and `brain assistant dismiss` (spec/cli.md §5.31, spec/assistant.md §3, §4, §8).
-
 const ID = "[0-9abcdefghjkmnpqrstvwxyz]{8}";
 const PAGE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-// A `no_area` subject (0.19.0) is a meeting, a Document (`ref-`, or `con-` for a learned Document converted from a concept) or a source.
 const SUBJECT_KEY = new RegExp(`^(notion:${PAGE}|(prj|area|mtg|ref|con|src)-${ID})$`);
 
 function positiveInteger(value: unknown, name: string, fallback: number): number {
@@ -32,7 +29,6 @@ function unreadable(problems: readonly string[]): never {
   throw new BrainError("DISMISSALS_UNREADABLE", `${problems[0]}; run brain lint to see it`);
 }
 
-/** Validate the snapshot (schema, then the Tasks module, cli.md §5.31) and truncate its timestamps to seconds (§3.1). */
 export function readSnapshot(value: unknown, tasksOn: boolean): Snapshot {
   const validate = loadSchemas().assistant("snapshot");
   if (!validate(value)) assertNoProblems(schemaProblems(validate.errors));
@@ -73,7 +69,6 @@ async function readExclude(path: string | undefined): Promise<Set<string>> {
   return new Set(keys as string[]);
 }
 
-/** `brain assistant findings --input <file|-> [--scope <id>] [--signal <name>] [--limit <n>] [--exclude <file>] [--number-from <n>]` (cli.md §5.31). */
 export const assistantFindingsCommand: Command = {
   name: "assistant findings",
   usage: "brain assistant findings --input <file|-> [--scope <id>] [--signal <name>] [--limit <n>] [--exclude <file>] [--number-from <n>] [--json]",
@@ -117,7 +112,6 @@ export const assistantFindingsCommand: Command = {
   },
 };
 
-/** `brain assistant dismiss --input <file|->` (cli.md §5.31, assistant.md §8). */
 export const assistantDismissCommand: Command = {
   name: "assistant dismiss",
   usage: "brain assistant dismiss --input <file|-> [--json]",

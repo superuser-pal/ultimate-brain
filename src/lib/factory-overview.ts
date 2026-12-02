@@ -13,8 +13,6 @@ import { blameAtHead, expandPath, fileAtHead, fileDirty, linkedRepos, modeAtHead
 import { checkIssueInput, checklistMap, countItems, countsLine, dedupe, formatAsOf, formatDay, parseIssues, parseMarkdownLines, percentOf, sourceLabel, statusMap, type Counts, type IssueInput, type MarkdownSource, type TaskItem } from "./repo-tasks.ts";
 import { compare, Records, type Json } from "./workflow-store.ts";
 
-// What a Factory's overview rests on and its text (spec/connected-workflows.md §9.1; cli.md §5.39): read-only.
-
 const TEXT_LIMIT = 20_000;
 const CHECKLIST: MarkdownSource = { kind: "markdown", path: "", format: "checklist" };
 
@@ -23,7 +21,6 @@ export interface PlanItem { key: string; title: string; meaning: Meaning | null;
 export interface TakenItem { item: string; title: string; meaning: Meaning; done_at: string | null }
 
 export interface Plan {
-  /** The names the Plan line shows; empty means the plan wasn't found. */
   where: string[];
   not_found: string[];
   files: PlanFile[];
@@ -38,7 +35,6 @@ const hashJson = (value: unknown): string => `sha256:${createHash("sha256").upda
 const day = (date: Date): string => date.toISOString().slice(0, 10);
 const characters = (text: string): string[] => [...text];
 
-/** Text as it is parsed and hashed: UTF-8, CRLF as LF; null for bytes that aren't UTF-8. */
 function textOf(bytes: Uint8Array): string | null {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replaceAll("\r\n", "\n");
@@ -47,10 +43,9 @@ function textOf(bytes: Uint8Array): string | null {
   }
 }
 
-interface FoundFile { text: string; /** The committer dates of its lines, by 0-based line; null for a file on disk. */ dates: (() => Promise<Date[]>) | null }
+interface FoundFile { text: string; dates: (() => Promise<Date[]>) | null }
 type ReadPlanFile = (path: string) => Promise<FoundFile | null>;
 
-/** A linked repo's plan file at `HEAD`: a symbolic link is followed inside the repo only, and never into what `never_read` excludes. */
 function headReader(top: string, never: readonly string[]): ReadPlanFile {
   return async (path) => {
     let at = posix.normalize(path);
@@ -69,7 +64,6 @@ function headReader(top: string, never: readonly string[]): ReadPlanFile {
   };
 }
 
-/** A plain folder's plan file on disk: only a regular file whose real path stays in the folder. */
 function diskReader(root: string): ReadPlanFile {
   return async (path) => {
     try {
@@ -83,15 +77,14 @@ function diskReader(root: string): ReadPlanFile {
   };
 }
 
-interface Folder { top: string; read: ReadPlanFile; named: string[]; kit: Kit | null; /** A linked repo, whose uncommitted changes are not read. */ repo: boolean }
+interface Folder { top: string; read: ReadPlanFile; named: string[]; kit: Kit | null; repo: boolean }
 
-/** The folder and the plan files it names (§9.1's table), or null when it isn't on this machine. */
 async function openFolder(brain: Brain, entry: Factory, home?: string): Promise<Folder | null> {
   const stored = factoryPath(brain.config, entry);
   if (stored === undefined) return null;
   const path = expandPath(stored, home);
   let directory = false;
-  try { directory = (await stat(path)).isDirectory(); } catch { /* not on this machine */ }
+  try { directory = (await stat(path)).isDirectory(); } catch {}
   const repo: LinkedRepo | undefined = entry.repo === undefined ? undefined : linkedRepos(brain.config).find((candidate) => candidate.name === entry.repo);
   if (repo === undefined) {
     if (!directory) return null;
@@ -108,13 +101,11 @@ async function openFolder(brain: Brain, entry: Factory, home?: string): Promise<
   return { top, read: headReader(top, never), named, kit, repo: true };
 }
 
-/** The issue source of a `tracked-in-repo` kit, or null. */
 function issueSource(kit: Kit | null): Extract<TaskSource, { kind: "github" | "gitlab" }> | null {
   const source = kit?.tasks?.mode === "tracked-in-repo" ? kit.tasks.source : undefined;
   return source?.kind === "github" || source?.kind === "gitlab" ? source : null;
 }
 
-/** `factory read` with `repo tasks`' issue input, whose `closed_at` only this command reads (cli.md §5.29, §5.39). */
 function issueInput(value: unknown, kind: "github" | "gitlab"): IssueInput {
   const input = checkIssueInput(value, kind);
   const problems: InputProblem[] = [];
@@ -127,7 +118,6 @@ function issueInput(value: unknown, kind: "github" | "gitlab"): IssueInput {
 
 const isTimestamp = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(value) && !Number.isNaN(Date.parse(value));
 
-/** When a taken task was finished (§9.1): the user's acceptance, else the last criterion met, else its latest progress. */
 function finishedAt(item: Json): string | null {
   if (item.status !== "done") return null;
   const met = (item.acceptance as Json[]).map((criterion) => criterion.met_at as string | null).filter((at): at is string => at !== null).sort();
@@ -135,7 +125,6 @@ function finishedAt(item: Json): string | null {
   return at === undefined ? null : at.slice(0, 10);
 }
 
-/** The items of the Factory's workflow that isn't ended, in id order. */
 export function takenItems(root: string, id: string): TakenItem[] {
   const workflow = factoryWorkflow(root, id);
   if (workflow === null) return [];
@@ -143,7 +132,6 @@ export function takenItems(root: string, id: string): TakenItem[] {
     .map((item) => ({ item: item.id as string, title: item.title as string, meaning: item.status as Meaning, done_at: finishedAt(item) }));
 }
 
-/** Read a Factory's plan files and taken tasks (cli.md §5.39 `read`). `issues` is the parsed `--issues`, undefined without it. */
 export async function readFactory(brain: Brain, entry: Factory, issues: unknown, home?: string): Promise<FactoryReading> {
   const taken = takenItems(brain.root, entry.id);
   const tasks = hashJson(taken.map(({ item, title, meaning, done_at }) => [item, title, meaning, done_at]));
@@ -208,13 +196,10 @@ export async function readFactory(brain: Brain, entry: Factory, issues: unknown,
   return { found: true, plan, taken, folder: version, tasks, changed: before === undefined || before.folder !== version || before.tasks !== tasks, warnings };
 }
 
-// --- The text ------------------------------------------------------------------------------------------------------------
-
 export interface OverviewInput { by: "session" | "catch-up"; plan: string | null; building_now: string[]; done: Array<{ text: string; date: string }> }
 
 const realDay = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && day(new Date(`${value}T00:00:00Z`)) === value;
 
-/** The input of `factory overview` (cli.md §5.39), against what `read` found. */
 export function checkOverviewInput(value: unknown, reading: FactoryReading, now: Date): OverviewInput {
   if (!isRecord(value)) throw new BrainError("INPUT_INVALID", "1 problem in input:  must be an object", [{ pointer: "", message: "must be an object" }]);
   if (!reading.found) throw new BrainError("INPUT_INVALID", "1 problem in input:  the folder isn't on this machine", [{ pointer: "", message: "the folder isn't on this machine" }]);
@@ -246,11 +231,9 @@ export function checkOverviewInput(value: unknown, reading: FactoryReading, now:
   return { building_now: [], done: [], ...value } as unknown as OverviewInput;
 }
 
-/** A title as the overview shows it: plain text on one line, with no `;`, which separates the items. */
 const plain = (title: string): string => title.replace(/\s*[\r\n]+\s*/g, " ").replaceAll(";", ",").trim();
 const short = (title: string): string => { const text = characters(title); return text.length > 80 ? `${text.slice(0, 79).join("")}…` : title; };
 
-/** The overview's text (§9.1, normative) and its hash, without the date. */
 export function overviewText(reading: FactoryReading, input: OverviewInput, now: Date): { markdown: string; sha256: string } {
   const plan = reading.plan!;
   const listed = new Set<string>();
@@ -259,7 +242,6 @@ export function overviewText(reading: FactoryReading, input: OverviewInput, now:
     return title !== "" && !listed.has(key) && listed.add(key) !== undefined;
   });
   const five = (entries: Array<{ title: string }>): string => `${entries.slice(0, 5).map(({ title }) => short(title)).join("; ")}${entries.length > 5 ? `; and ${entries.length - 5} more` : ""}`;
-  // Taken tasks first, then the plan's: the order of every list.
   const all: Array<{ title: string; meaning: Meaning | null; done_at: string | null }> = [...reading.taken, ...plan.items];
   const of = (...meanings: Meaning[]) => all.filter((item) => item.meaning !== null && meanings.includes(item.meaning));
 

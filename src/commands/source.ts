@@ -11,7 +11,6 @@ import { readJsonInput } from "../lib/input.ts";
 import { renderCheckedRow } from "../lib/source-check.ts";
 import { readFile } from "node:fs/promises";
 
-/** `brain source full-text` (spec/cli.md §5.17): retired in 0.6.0 by decision 0049. Writes nothing. */
 export const sourceFullTextCommand: Command = {
   name: "source full-text",
   usage: "brain source full-text <src-id> [--parts <range>[,<range>…]] [--json]",
@@ -24,7 +23,6 @@ export const sourceFullTextCommand: Command = {
   },
 };
 
-/** `brain source diff <src-id>` (spec/cli.md §5.19, 0045): the lines that changed from the version it replaces. */
 export const sourceDiffCommand: Command = {
   name: "source diff",
   usage: "brain source diff <src-id> [--json]",
@@ -44,7 +42,6 @@ export const sourceDiffCommand: Command = {
     if (typeof replaces !== "string") invalid(`${id} has no replaces: it is the first version`);
     const earlier = workspace.get(replaces as string);
     if (earlier === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${String(replaces)}`);
-    // Excluded text is never shown, not even as a diff: a restricted source contributes only its passage markers, and restricted lines are removed.
     const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
     const visible = (source: typeof note): string => {
       const restriction = restrictionOf(source, context);
@@ -61,7 +58,6 @@ export const sourceDiffCommand: Command = {
   },
 };
 
-/** `brain source extract-plan` (spec/cli.md §5.22, 0055, 0062): what a selected extract would contain. Read-only. */
 export const sourceExtractPlanCommand: Command = {
   name: "source extract-plan",
   usage: "brain source extract-plan --page <notion-page-id> --summary <file> --transcript <file> [--previous <src-id>] [--json]",
@@ -83,7 +79,6 @@ export const sourceExtractPlanCommand: Command = {
   },
 };
 
-/** `brain source cleanup-plan` (spec/cli.md §5.25, capture-and-review §5.2): what an input's suppressions restrict and what stays. Read-only. */
 export const sourceCleanupPlanCommand: Command = {
   name: "source cleanup-plan",
   usage: "brain source cleanup-plan --page <notion-page-id> [--json]",
@@ -100,7 +95,6 @@ export const sourceCleanupPlanCommand: Command = {
   },
 };
 
-/** `brain source cleanup-propose` (spec/cli.md §5.26, capture-and-review §5.2): writes the exclusion cleanup row of an input as one pending proposal. */
 export const sourceCleanupProposeCommand: Command = {
   name: "source cleanup-propose",
   usage: "brain source cleanup-propose --page <notion-page-id> [--json]",
@@ -118,7 +112,6 @@ export const sourceCleanupProposeCommand: Command = {
   },
 };
 
-/** `brain source check` (spec/cli.md §5.35, 0098 §4): the Notion page of a checked row, for the skill to create. Writes nothing. */
 export const sourceCheckCommand: Command = {
   name: "source check",
   usage: "brain source check --input <file|-> [--json]",

@@ -13,7 +13,6 @@ import { Workspace } from "../lib/workspace.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** `brain source extract` (spec/cli.md §5.23, 0055, 0062): the only writer of a selected extract, one journaled operation. */
 export const sourceExtractCommand: Command = {
   name: "source extract",
   usage: "brain source extract --page <id> --title <text> --date <YYYY-MM-DD> --summary <file> --transcript <file> [--kind minutes|capture] [--previous <src-id>] [--dry-run] [--json]",
@@ -58,13 +57,11 @@ export const sourceExtractCommand: Command = {
     const staged = stageNotes(workspace, [item], () => "/notes/0", { now });
     const created = staged.created[0]!;
 
-    // The suppression record: appended exactly when something is suppressed or for a full-copy transition (cli §5.23).
     const suppressionPath = `_suppressions/${page}.json`;
     let suppression: string | null = null;
     let appended: Record<string, unknown> | undefined;
     if (plan.previous !== undefined && (plan.previous.suppressed.length > 0 || plan.previous.kind === "full")) {
       let existing: { input: string; records: unknown[] } = { input: page, records: [] };
-      // Only a missing file means "no record yet"; anything unreadable was refused above (requireSuppressions) and is never replaced.
       if (workspace.exists(suppressionPath)) existing = JSON.parse(await readFile(`${brain!.root}/${suppressionPath}`, "utf8"));
       const oldHash = previous?.attributes.transcript_hash;
       appended = {
@@ -76,7 +73,6 @@ export const sourceExtractCommand: Command = {
       suppression = `${JSON.stringify(existing, null, 2)}\n`;
     }
 
-    // The regenerated views render only eligible evidence, in the same operation (capture-and-review §5.1).
     const loaded = { ...state, suppressions: [...state.suppressions, ...(appended === undefined ? [] : [{ ...(appended as object), input: page } as never])] };
     const views = stageViews(workspace, viewTargets(workspace.notes.filter((note) => note.type === "project"), workspace.notes.filter((note) => note.type === "area")), now, false, loaded);
     if (views.errors.length > 0) throw new BrainError("INPUT_INVALID", `A view has invalid markers: ${views.errors.map((entry) => entry.path).join(", ")}`);
@@ -95,8 +91,7 @@ export const sourceExtractCommand: Command = {
       if (suppression !== null) { await ensureDirectory(brain!.root, "_suppressions"); await atomicWriteFile(brain!.root, suppressionPath, suppression); }
       await commitWithOp(brain!.root, op, entries.map((entry) => entry.path), `extract: ${title} v${version}`);
     } catch (error) {
-      // Roll back now; if that fails the journal stays and every command refuses until `brain recover` (fail closed).
-      try { await recoverAll(brain!.root); } catch { /* journal kept */ }
+      try { await recoverAll(brain!.root); } catch {}
       throw error instanceof BrainError ? error : new BrainError("INTERNAL", `The extract write failed and was rolled back: ${error instanceof Error ? error.message : String(error)}`);
     }
     await removeJournal(brain!.root, op);
@@ -104,7 +99,6 @@ export const sourceExtractCommand: Command = {
   },
 };
 
-/** `brain recover` (spec/cli.md §5.24, capture-and-review §7.11). */
 export const recoverCommand: Command = {
   name: "recover",
   usage: "brain recover [--json]",

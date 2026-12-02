@@ -1,16 +1,8 @@
-// Okapi BM25 over in-memory documents (spec/cli.md §5.13 step 3).
-// Adapted from claude-obsidian scripts/bm25-index.py (`build_index`, `query`: k1 = 1.5, b = 0.75,
-// idf = ln(1 + (N − df + 0.5) / (df + 0.5))) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License,
-// Copyright (c) 2026 AgriciDaniel. Written in TypeScript from reading the file, through eval/retrieval-0.12/bm25.ts;
-// none of its code is run. Left out: the JSON index on disk, its schema validation and the vault lock (the CLI keeps no index).
-// Added here: the prefix match, so a word matches as cli.md §5.13 says (`deci` matches `decision`); an exact term matches only itself.
+// Adapted from claude-obsidian scripts/bm25-index.py (`build_index`, `query`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 
 const K1 = 1.5;
 const B = 0.75;
 
-/** BM25 scores of every document for the query's terms, in document order (0 where none matches).
- *  A repeated query term counts each time; `exact(term)` says a term matches only itself, otherwise it matches every
- *  document term that starts with it: its frequency in a document is the sum over those terms, its df the documents with any. */
 export function bm25Scores(docs: readonly (readonly string[])[], query: readonly string[], exact: (term: string) => boolean): number[] {
   const tfs = docs.map((terms) => {
     const tf = new Map<string, number>();
@@ -21,7 +13,6 @@ export function bm25Scores(docs: readonly (readonly string[])[], query: readonly
   const avg = docs.reduce((sum, terms) => sum + terms.length, 0) / (n || 1) || 1;
   const vocab = new Set(tfs.flatMap((tf) => [...tf.keys()]));
 
-  // Per distinct query term: its frequency in each document and its idf.
   const perTerm = new Map<string, { freq: number[]; idf: number }>();
   for (const term of new Set(query)) {
     const matching = exact(term) ? (vocab.has(term) ? [term] : []) : [...vocab].filter((word) => word.startsWith(term));

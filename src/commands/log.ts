@@ -8,7 +8,6 @@ import { Workspace } from "../lib/workspace.ts";
 const OP = /^[a-z][a-z0-9-]*$/;
 const KEY = /^[a-z][a-z0-9_]*$/;
 
-/** `brain log <op> [<id>] [--title <title>] [<key>=<value>…]` (spec/cli.md §5.11). */
 export const logCommand: Command = {
   name: "log",
   usage: "brain log <op> [<id>|-] [--title <title>] [<key>=<value>…] [--json]",
@@ -44,7 +43,6 @@ export const logCommand: Command = {
       title ??= typeof note.attributes.title === "string" ? note.attributes.title : "";
     }
 
-    // An unattended catch-up never counts its own `waiting` (spec/cli.md §5.11, 0.18.0).
     if (op === "catch-up" && pairs.some(([key, value]) => key === "mode" && value === "unattended")) {
       const { waiting } = waitingProposals(await Workspace.open(brain!), undefined).counts;
       const others = pairs.filter(([key]) => key !== "waiting");

@@ -9,7 +9,6 @@ import { logLinesOf } from "../lib/runs.ts";
 
 const invalid = (message: string): never => { throw new BrainError("INPUT_INVALID", message, [{ pointer: "", message }]); };
 
-/** A text file read as `extract-plan` reads its files: `\r\n` as `\n`; unreadable or empty is INPUT_INVALID (cli §5.36). */
 async function readText(path: string, what: string): Promise<string> {
   let text: string;
   try { text = (await readFile(path, "utf8")).replace(/\r\n/g, "\n"); } catch { return invalid(`Cannot read the ${what} file ${path}`); }
@@ -17,7 +16,6 @@ async function readText(path: string, what: string): Promise<string> {
   return text;
 }
 
-/** `brain minutes check` (spec/cli.md §5.36, capture-and-review §3.4.2): proposed minutes checked against the transcript. Read-only. */
 export const minutesCheckCommand: Command = {
   name: "minutes check",
   usage: "brain minutes check --page <notion-page-id> --minutes <file> --transcript <file> [--again] [--json]",
@@ -37,7 +35,6 @@ export const minutesCheckCommand: Command = {
   },
 };
 
-/** `brain minutes row` (spec/cli.md §5.37, capture-and-review §3.4.3): the Meetings row of a transcript file in the drop folder. Writes nothing. */
 export const minutesRowCommand: Command = {
   name: "minutes row",
   usage: "brain minutes row --file <path> [--text <file>] [--json]",

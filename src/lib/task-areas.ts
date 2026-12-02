@@ -1,15 +1,9 @@
-/**
- * A task's Area follows its Project, or with no Project its Factory (0.18.0, decisions 0113 §9 and 0114; capture-and-review §6.5): the Area a new
- * task gets (cli §5.14.5) and the fill list `sync plan` gives for the unfinished tasks with no Area the agent's read passes in (cli §5.14.2).
- * Nothing of a task is stored, and nothing is read from Notion here.
- */
 import { factoriesOf, factoriesOn, factoryArea, type Factory } from "./factories.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { taskProperty } from "./notion-change.ts";
 import { taskState, type TaskRow } from "./tracked-tasks.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** A `task_areas` item of a sync plan: the skill writes it *if empty* in its publish step. */
 export interface TaskArea {
   page_id: string;
   title: string;
@@ -19,7 +13,6 @@ export interface TaskArea {
   payload: { type: "relation"; value: string[]; mode: "if_empty" };
 }
 
-/** A `task_areas_unset` item: no Area is set, and why. */
 export interface TaskAreaUnset {
   page_id: string;
   title: string;
@@ -28,23 +21,14 @@ export interface TaskAreaUnset {
 
 const distinct = (areas: ReadonlyArray<unknown>): string[] => [...new Set(areas.filter((area): area is string => typeof area === "string"))];
 
-/**
- * The Area of a task the brain creates: its projects' shared one; with no project `own` (the meeting's or the question's), else its Factories'
- * shared one. Never a choice between Areas: `differ` says the projects are in several.
- */
 export function newTaskArea(workspace: Workspace, projects: readonly string[], own?: unknown, factories: readonly Factory[] = []): { area?: string; differ: boolean } {
   const areas = projects.length > 0 ? distinct(projects.map((id) => workspace.get(id)?.attributes.area))
     : typeof own === "string" ? [own] : distinct(factories.map((factory) => factoryArea(workspace.config, factory)));
   return { ...(areas.length === 1 ? { area: areas[0]! } : {}), differ: projects.length > 0 && areas.length > 1 };
 }
 
-/** The notes this plan creates from Notion rows, as the fill reads them. */
 export interface PlannedCreate { type: string; id?: string; frontmatter: Record<string, unknown> }
 
-/**
- * One `tasks` row of the snapshot with the Tasks module on, read for its empty Area alone (cli §5.14.2): a `task_areas` or `task_areas_unset` item,
- * or nothing when the Area was not read as empty, the status was not read or is finished, or the task has neither a Project nor a Factory.
- */
 export function planTaskArea(workspace: Workspace, row: TaskRow, creates: readonly PlannedCreate[], out: { task_areas: TaskArea[]; task_areas_unset: TaskAreaUnset[] }): void {
   const property = taskProperty(workspace, "area");
   const value = row.properties[property];
@@ -52,12 +36,10 @@ export function planTaskArea(workspace: Workspace, row: TaskRow, creates: readon
   const statusName = taskProperty(workspace, "status");
   if (statusName !== "") {
     const status = row.properties[statusName];
-    // An empty status reads as open (assistant.md §3.1); one that was not read decides nothing.
     if (status === undefined || (typeof status === "string" && status.trim().toLowerCase() === "done")) return;
   }
   if (taskState(row, workspace.config) !== null) return;
 
-  // A relation with no mapping (or a Factory with the module off) is none; a mapped one the read left out may hold anything.
   const pages = (name: string): string[] | undefined => {
     if (name === "") return [];
     const read = row.properties[name];

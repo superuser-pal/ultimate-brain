@@ -5,24 +5,15 @@ import { isRecord } from "./input.ts";
 
 const MIGRATION = /^([0-9]{4})-.+\.md$/;
 
-/** 0.16.0's one Notion migration: it applies the Review decisions and archives Review, Decisions and Questions (spec/cli.md §5.15). */
 export const MIGRATION_0_16_0 = "0027-one-place-to-decide.md";
 
 export interface NotionMigrations {
-  /** `notion.template_version`, or null when absent (unknown, spec/setup.md §9). */
   template_version: string | null;
-  /** The package's migration file names with a higher number, sorted; null when the version is unknown. */
   newer: string[] | null;
-  /** Whether `brain.json` still names the Review database: the 0.16.0 migration has not run (spec/cli.md §5.15, 0096 §6). */
   review_database: boolean;
-  /** Whether `brain.json` still names the Decisions or Questions database: the 0.16.0 migration has not run (spec/cli.md §5.15, 0099 §8). */
   knowledge_databases: boolean;
 }
 
-/**
- * The Notion migrations of the installed package newer than the brain's template version (spec/cli.md §5.15,
- * spec/setup.md §9). Read only: upgrade never writes the version.
- */
 export async function notionMigrations(productRoot: string, config: Record<string, unknown>): Promise<NotionMigrations> {
   const notion = isRecord(config.notion) ? config.notion : {};
   const version = typeof notion.template_version === "string" ? notion.template_version : null;
@@ -43,7 +34,6 @@ export async function notionMigrations(productRoot: string, config: Record<strin
   return { template_version: version, newer: newer.sort(), review_database: review, knowledge_databases: knowledge };
 }
 
-/** Upgrade's human lines about them (spec/cli.md §5.15), with full paths under the installed package. */
 export function notionMigrationsLine(productRoot: string, migrations: NotionMigrations): string {
   const lines = [newerLine(productRoot, migrations)];
   const migration = join(productRoot, "notion", "migrations", MIGRATION_0_16_0);
