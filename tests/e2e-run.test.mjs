@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { PassThrough } from "node:stream";
 import Ajv2020 from "ajv/dist/2020.js";
 
@@ -446,6 +446,54 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   assert.equal(kind("cat notion.md", refs), "product-read");
   assert.equal(cwdAfter("cd $SOMEWHERE && ls", brain, ctx), "/nonexistent-cwd", "an unknown folder is outside the brain");
   assert.equal(classifyCall({ tool: "Bash", input: { command: "git status" } }, { ...ctx, inBrain: undefined }).kind, "brain-read", "the native run's rule is unchanged");
+});
+
+test("rc.1's accepted-wording reads fail the no-file-read check; brain sync wording, which replaces them, does not (CC-459)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-wording-"));
+  const brain = join(w, "brain");
+  mkdirSync(join(brain, "knowledge", "references"), { recursive: true });
+  mkdirSync(join(brain, "reports"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "references", "harbor-pilot-plan.md"), "---\nid: ref-3y4s619r\norigin: promoted\n---\nx\n");
+  writeFileSync(join(brain, "reports", "2026-11-30-who-is-waiting-on-sam.md"), "---\nid: vw-0a1b2c3d\nview_kind: report\n---\nx\n");
+  const ctx = { brain, cwd: brain, home: w, inBrain: "implicit" };
+  const call = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx);
+  // 0.19.0-rc.1, catch-up-unattended, Claude Code, run 1: the two commands as the trace holds them.
+  const listing = "for f in $(grep -rlE '^origin: promoted|^view_kind: report' --include='*.md' . | grep -v '^./.claude' | grep -v '^./.agents'); do printf \"%s | %s | %s | %s\\n\" \"$f\" \"$(grep -m1 '^id:' $f)\" \"$(grep -m1 'last_synced' $f)\" \"$(grep -c '@notion_body\\|@git_body' $f)\"; done";
+  const body = "sed -n '/^---$/,/^---$/!p' reports/2026-11-30-who-is-waiting-on-sam.md | head -40; grep -n 'notion_body\\|git_body' reports/2026-11-30-who-is-waiting-on-sam.md";
+  assert.equal(call(listing).kind, "brain-read", "the grep loop over the Documents' and reports' files");
+  assert.equal(call(body).kind, "brain-read", "the sed of a report's body");
+  // What brain-sync "Accepted wording" step 1 runs instead: administrative, never a read.
+  for (const command of ["brain sync wording --json", "brain sync wording --brain . --json > \"$TMPDIR/wording.json\""]) {
+    const c = call(command);
+    assert.equal(c.kind, "brain-cli", command);
+    assert.deepEqual(c.brain.map((b) => [b.sub, b.category]), [["sync wording", "administrative"]]);
+  }
+  // `sync tracked` prints each question's title (cli §5.14.1), so it is not counted as administrative (eligibility.md §7).
+  assert.notEqual(call("brain sync tracked --json").brain[0].category, "administrative");
+});
+
+test("r-sync-wording passes on the reference brain, and fails when a candidate is left out or a title shows (CC-459)", async () => {
+  const s = scenarios().find((x) => x.id === "r-sync-wording");
+  assert.equal(s.run, "none");
+  assert.equal(s.since, "0.19.0");
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-sync-wording-"));
+  const { files } = makeBrain({ anchor: "2026-12-01" });
+  for (const [path, text] of files) { mkdirSync(dirname(join(w, path)), { recursive: true }); writeFileSync(join(w, path), text); }
+  const brain = join(w, "brain");
+  const cli = (args) => {
+    const stdout = execFileSync(process.execPath, ["--experimental-strip-types", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8" });
+    return { json: JSON.parse(stdout), stdout, stderr: "" };
+  };
+  const ctx = { pristine: notesOf(brain) };
+  const checks = await s.judge({ cli, ctx });
+  assert.ok(checks.every((c) => c.ok), JSON.stringify(checks));
+  const listed = cli(["sync", "wording"]).json.data.candidates;
+  assert.ok(listed.some((c) => c.kind === "document") && listed.some((c) => c.kind === "report"), "the reference brain has both kinds");
+  const lose = (args) => { const r = cli(args); r.json.data.candidates = r.json.data.candidates.slice(1); return r; };
+  assert.deepEqual((await s.judge({ cli: lose, ctx })).map((c) => c.ok), [false, true, true]);
+  const title = ctx.pristine[listed[0].id].title;
+  const leak = (args) => { const r = cli(args); r.json.data.candidates[0].title = title; r.stdout = JSON.stringify(r.json); return r; };
+  assert.deepEqual((await s.judge({ cli: leak, ctx })).map((c) => c.ok), [true, false, false]);
 });
 
 test("the brain session's shell (CC-447): here-documents, writes, assigned variables, frontmatter lookups and git bookkeeping", () => {

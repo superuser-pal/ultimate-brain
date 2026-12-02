@@ -264,6 +264,7 @@ These amend the cli.md sections named. The task that implements a change rewrite
 | `unpinned` | the package snapshot, as today; an invalid package snapshot is today's broken-install case: one `product-file` error with message `installed package not found: <reason>` |
 
 - The cases are those of today: a pinned skill folder missing from a tree, a listed file missing or with different bytes, an entry in a pinned skill's folder that isn't listed.
+- **Claude Code's sandbox leftover** (0.19.0, CC-459) is not an unlisted entry: an empty folder `.cc-writes`, or a folder `.claude` holding nothing but an empty `.cc-writes`, which Claude Code's OS sandbox leaves wherever its shell stood. A `.cc-writes` that holds any file or folder is reported as before. The guard's `drift` (cli.md §5.28) follows lint.
 - One issue per case, `path` = the folder or the file, brain-relative. The message names the snapshot (`ultimate-brain-skills 1.2.0`) and says `run brain upgrade, or file a finding`.
 - The `AGENTS.md` rules block is still compared against the package; it is not part of a snapshot.
 

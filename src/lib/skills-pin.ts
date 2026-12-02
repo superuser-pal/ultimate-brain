@@ -1,5 +1,5 @@
-import { lstatSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { BrainError } from "./errors.ts";
 import { loadSchemas } from "./schemas.ts";
@@ -99,10 +99,28 @@ export function skillDrift(root: string, manifest: Manifest, planned?: ReadonlyM
         if (bytes === null || bytes.length !== file.bytes || sha256(bytes) !== file.sha256) out.push(path);
       }
       const absent = (relative: string) => planned?.get(`${folder}/${relative}`) === null;
-      for (const entry of unlistedEntries(join(root, folder), skill.files.map((file) => file.path), absent)) out.push(`${folder}/${entry}`);
+      for (const entry of unlistedEntries(join(root, folder), skill.files.map((file) => file.path), absent)) if (!sandboxLeftover(join(root, folder, entry))) out.push(`${folder}/${entry}`);
     }
   }
   return out.sort(byteOrder);
+}
+
+/** A real folder (not a link) and its entries, or null. */
+function folderEntries(path: string): string[] | null {
+  if (kind(path) !== "folder") return null;
+  try { return readdirSync(path); } catch { return null; }
+}
+
+/**
+ * Claude Code's sandbox leftover, which is not an unlisted entry (cli.md §5.10 `product-file`, skills-delivery §6.4; CC-459): an empty
+ * `.cc-writes` folder, or a `.claude` folder holding nothing but an empty `.cc-writes`. A `.cc-writes` with anything in it is reported.
+ */
+function sandboxLeftover(path: string): boolean {
+  const name = basename(path);
+  const entries = folderEntries(path);
+  if (entries === null) return false;
+  if (name === ".cc-writes") return entries.length === 0;
+  return name === ".claude" && entries.length === 1 && entries[0] === ".cc-writes" && folderEntries(join(path, ".cc-writes"))?.length === 0;
 }
 
 /** Commands that always run, so the user can see and repair the pin (cli.md §5.28). */

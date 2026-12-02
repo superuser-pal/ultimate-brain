@@ -114,3 +114,20 @@ test("while unpinned, a broken package is one product-file error", async (contex
     ["skills-unpinned", "skills.lock.json", "skills are not pinned; run brain upgrade to pin them"],
   ]);
 });
+
+test("Claude Code's empty .cc-writes leftover in a skill folder is no product-file error; one holding anything is (CC-459)", async (context) => {
+  const home = await temp(context);
+  const product = await productRoot(context, A, "0.9.0");
+  const brain = await initBrain(context, product, home);
+  const productFiles = async () => ((await run(["lint", "--brain", brain, "--json"], { product, home })).json.data.issues as Issue[]).filter((issue) => issue.rule === "product-file").map((issue) => issue.path);
+  // Where Claude Code's OS sandbox leaves it: `.claude/.cc-writes` under the folder its shell stood in, or `.cc-writes` itself.
+  await mkdir(join(brain, ".claude/skills/brain-query/references/.claude/.cc-writes"), { recursive: true });
+  await mkdir(join(brain, ".agents/skills/brain-apply/.claude/.cc-writes"), { recursive: true });
+  await mkdir(join(brain, ".claude/skills/brain-apply/.cc-writes"), { recursive: true });
+  assert.deepEqual(await productFiles(), []);
+  // A .cc-writes holding a file, a .claude holding something else, and any other empty folder are reported.
+  await writeFile(join(brain, ".claude/skills/brain-query/references/.claude/.cc-writes/note.md"), "x\n");
+  await mkdir(join(brain, ".agents/skills/brain-apply/.claude/other"));
+  await mkdir(join(brain, ".claude/skills/brain-apply/.cc-other"));
+  assert.deepEqual(await productFiles(), [".agents/skills/brain-apply/.claude", ".claude/skills/brain-apply/.cc-other", ".claude/skills/brain-query/references/.claude"]);
+});
