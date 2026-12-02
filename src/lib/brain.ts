@@ -5,16 +5,10 @@ import { resolveBrainDirectory, type ResolveBrainDirectoryOptions } from "./brai
 import { BrainError } from "./errors.ts";
 
 export interface Brain {
-  /** Absolute, symlink-resolved brain root. */
   root: string;
   config: Record<string, unknown>;
 }
 
-/**
- * Resolve the brain (spec/cli.md §4) and read its `brain.json`.
- * Full JSON Schema validation of `brain.json` arrives with the validator in CX-05;
- * until then only presence, JSON syntax and `schema_version` are checked.
- */
 export async function openBrain(options: ResolveBrainDirectoryOptions = {}, allowInvalidConfig = false): Promise<Brain> {
   const root = await resolveBrainDirectory(options);
   const configPath = join(root, "brain.json");

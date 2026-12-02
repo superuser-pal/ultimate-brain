@@ -6,25 +6,16 @@ import { PASSAGE } from "./suppressions.ts";
 import { normalizeTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 
-// Planning a Review row of the new layout (capture-and-review §7.3, §7.9, §7.10): deterministic, reads only the snapshot.
-
-/** What the skill reads off a Review page: the three properties of the Submit buttons, the page's edit time and its body as Markdown. */
 export interface ReviewPage { decided: boolean; decided_at: string | null; accept_all: boolean; page_edited_at: string; body_markdown: string | null }
 
 export interface ItemDecision {
   item_id: string; decision: "accept" | "reject" | "defer" | "stale";
-  /** `stale`: an Accept on an item that rests only on excluded evidence; `sync apply` closes it with the reason `source_excluded` (§5.1). */
-  /** The exact final wording to apply: the Proposed toggle as read (null for a rejection or deferral). */
   proposed: string | null; proposed_hash: string; rendered_proposed_hash: string | null; base_hash: string; snapshot_hash: string; edited: boolean;
-  /** Format 2: the item's `Agreed in review:` lines, stored with its decision and never hashed (capture-and-review §7.12.6). */
   agreed?: string;
-  /** Format 2, an accepted link item: the indexes into `links` still in its wording (capture-and-review §7.12.6). */
   values?: number[];
-  /** Set by the skill after it re-reads the page just before applying (capture-and-review §7.3): `sync apply` refuses an item whose hashes moved. */
   verified?: { snapshot_hash: string; proposed_hash: string };
 }
 export interface ReviewDecision { proposal: string; page_id: string; decided_at: string; decided_by: "notion"; page_edited_at: string; unattended_ok: boolean; accept_all: boolean; items: ItemDecision[];
-  /** Format 2: the page's format and the Your call that submitted it (capture-and-review §7.12.7). */
   format?: 2; call?: "approve" | "reject" }
 export interface ReviewHeld { proposal: string; page_id: string; item_id: string | null; reason: string; detail?: string }
 export interface ReviewRevision { proposal: string; page_id: string; item_id: string; instruction: string | null }
@@ -49,10 +40,6 @@ export function parseReviewPageInput(value: unknown, pointer: string, problems: 
 
 const minute = (iso: string): number => Math.floor(Date.parse(iso) / 60000);
 
-/**
- * One Review row of the new layout. Nothing is read until Decided is ticked (§7.3); a row-level Approve or Reject is the shortcut of §7.9.
- * `legacy` receives a row-level call for the old path (`out.decisions`); `conflict` records a conflict on the row.
- */
 export function planReviewRow(
   workspace: Workspace, row: { page_id: string; last_edited: string; properties: Record<string, unknown> }, review: ReviewPage | undefined, proposal: Note, asOf: string,
   out: ReviewPlanOut, legacy: (action: "approve" | "reject") => void, conflict: (code: string, message: string) => void,
@@ -62,7 +49,6 @@ export function planReviewRow(
   const sections = review?.body_markdown == null ? undefined : parseReviewPage(review.body_markdown);
   const hold = (item: string | null, reason: string) => out.review_held.push({ proposal: id, page_id: row.page_id, item_id: item, reason });
 
-  // What is waiting in Notion and must not be overwritten (§7.10): an edited Proposed, a decision token, or a requested revision.
   const itemStates = Array.isArray(proposal.attributes.items) ? (proposal.attributes.items as Array<{ item_id: string }>) : [];
   let pending = false;
   if (sections !== undefined) {
@@ -70,7 +56,6 @@ export function planReviewRow(
       const section = sections.get(entry.item_id);
       if (section === undefined) continue;
       const edited = section.proposed !== null && published[entry.item_id]?.proposed_hash !== undefined && textSha(section.proposed) !== published[entry.item_id]!.proposed_hash;
-      // A structure the parser cannot read (no toggle, an unconvertible block) is also something to keep: the render must not overwrite it.
       const broken = section.proposed === null && published[entry.item_id]?.proposed_hash !== undefined;
       if (edited || broken || (section.decision !== null && section.decision !== "pending") || section.decision === null || section.revision_request !== null) pending = true;
     }
@@ -78,14 +63,12 @@ export function planReviewRow(
   if (pending || review?.decided === true) out.review_pending.push({ proposal: id, page_id: row.page_id });
 
   const call = String(row.properties["Your call"] ?? "").toLowerCase();
-  // An untouched format-1 row is rebuilt once as a format-2 page (capture-and-review §7.12.1): read, every section there once, nothing typed or edited.
   const keepFormat1 = isRecord(workspace.config.notion) && workspace.config.notion.review_format === 1;
   const untouched = !keepFormat1 && sections !== undefined && !pending && review?.decided !== true && call === "" && !isRecord(proposal.attributes.cleanup)
     && !(Array.isArray(proposal.attributes.item_decisions) && proposal.attributes.item_decisions.length > 0) && !(Array.isArray(proposal.attributes.revisions) && proposal.attributes.revisions.length > 0)
     && itemStates.every((entry) => { const section = sections.get(entry.item_id); return section !== undefined && !section.duplicate && section.decision === "pending" && section.proposed !== null; });
   if (untouched) out.review_untouched.push({ proposal: id, page_id: row.page_id });
   if (review === undefined || !review.decided) {
-    // No Submit: only the row-level shortcut is read, with each item's stored proposal text; it is refused when any Proposed was edited.
     if (call === "") return;
     if (call === "fix" || call === "request revision") { conflict("ROW_REVISION_NOT_SUPPORTED", "Fix and Request revision are not read on a row of the new layout: use Request revision on an item"); return; }
     if (call !== "approve" && call !== "reject") return;
@@ -95,31 +78,26 @@ export function planReviewRow(
     return;
   }
 
-  // Submitted. The decision binds to Decided at; an edit in a later minute invalidates the row's unapplied decisions (the user submits again).
   if (review.decided_at === null) { hold(null, "DECIDED_WITHOUT_TIME"); return; }
   if (review.body_markdown === null || sections === undefined) { hold(null, "BODY_UNREADABLE"); return; }
   if (minute(review.page_edited_at) > minute(review.decided_at)) { hold(null, "EDITED_AFTER_DECIDED"); return; }
 
-  // Read lazily: a damaged suppression record must not stop the plan of rows that are not being read (it fails closed when one is).
   const current = new Map(transitionItems(proposal, workspace).map((item) => [item.item_id, item]));
   const done = new Set((Array.isArray(proposal.attributes.item_decisions) ? proposal.attributes.item_decisions : []).filter(isRecord).map((entry) => String(entry.item_id)));
   const decision: ReviewDecision = { proposal: id, page_id: row.page_id, decided_at: review.decided_at, decided_by: "notion", page_edited_at: review.page_edited_at, unattended_ok: Date.parse(asOf) - Date.parse(review.decided_at) >= 2 * 60000, accept_all: review.accept_all, items: [] };
   for (const entry of itemStates) {
     const item = current.get(entry.item_id);
     const section = sections.get(entry.item_id);
-    if (item === undefined || done.has(entry.item_id)) continue; // an item already decided is never decided again, and its missing section is not news
-    if (section === undefined) { hold(entry.item_id, "MISSING_SECTION"); continue; } // never an implicit decision
+    if (item === undefined || done.has(entry.item_id)) continue;
+    if (section === undefined) { hold(entry.item_id, "MISSING_SECTION"); continue; }
     if (section.duplicate) { hold(entry.item_id, "DUPLICATE_SECTION"); continue; }
     if (section.decision === null) { hold(entry.item_id, "UNREADABLE_DECISION"); continue; }
     let token: Token = section.decision;
-    // Submit and accept all, or a row-level Approve or Reject, decides the items still on Pending; explicit tokens win (§7.3, §7.6).
-    // An item with a typed revision request is not eligible: it waits.
     if (token === "pending" && section.revision_request !== null && (review.accept_all || call === "approve" || call === "reject")) { hold(entry.item_id, "REVISION_PENDING"); continue; }
     if (token === "pending" && review.accept_all) token = "accept";
     else if (token === "pending" && call === "approve") token = "accept";
     else if (token === "pending" && call === "reject") token = "reject";
     if (token === "pending") continue;
-    // A cleanup item has no new row to move to: it stays pending until it is decided (§5.2).
     if (token === "defer" && ["remove", "restore", "independence"].includes(String(proposal.attributes.items && (proposal.attributes.items as Array<Record<string, unknown>>).find((candidate) => candidate.item_id === entry.item_id)?.kind))) { hold(entry.item_id, "DEFER_NOT_SUPPORTED"); continue; }
     if (token === "request revision") { out.review_revisions.push({ proposal: id, page_id: row.page_id, item_id: entry.item_id, instruction: section.revision_request }); continue; }
     const stored = published[entry.item_id];
@@ -129,7 +107,6 @@ export function planReviewRow(
     }
     if (token === "accept") {
       if (item.held || stored?.held === true) { hold(entry.item_id, "HELD_SOURCE_EXCLUDED"); continue; }
-      // Empty, missing or unreadable wording is never applied and never read as a deletion (§7.11).
       if (section.proposed === null || section.proposed === "") { hold(entry.item_id, "UNREADABLE_PROPOSED"); continue; }
       if (stored?.base_hash === undefined) { hold(entry.item_id, "NO_BASELINE"); continue; }
       if (stored.base_hash !== item.current_base_hash) { hold(entry.item_id, "BASE_CHANGED"); continue; }
@@ -143,13 +120,6 @@ export function planReviewRow(
   if (decision.items.length > 0) out.review_decisions.push(decision);
 }
 
-// ── Format 2 (capture-and-review §7.12; decisions 0088 §2, 0090) ─────────────────────────────────
-
-/**
- * One Review row of format 2: Your call is the submission (§7.12.7). Approve reads every item's Decision line, a Pending item as Accept except a ⚠
- * fact change or a flagged item; Reject reads a Pending item as Reject; Request revision lists the row for the attended skill. Items are found by
- * their `ref` line (§7.12.6), headings are never read, and an accepted fact's value must be in a passage it cites.
- */
 export function planReviewRow2(
   workspace: Workspace, row: { page_id: string; last_edited: string; properties: Record<string, unknown> }, review: ReviewPage | undefined, proposal: Note, asOf: string,
   out: ReviewPlanOut, conflict: (code: string, message: string, property?: string) => void,
@@ -162,7 +132,6 @@ export function planReviewRow2(
   const current = new Map(transitionItems(proposal, workspace).map((item) => [item.item_id, item]));
   const call = String(row.properties["Your call"] ?? "").trim().toLowerCase();
 
-  // What waits in Notion and must not be overwritten (§7.10): an edited or unreadable wording, a typed token, a revision line, or a call.
   const wordingOf = (itemId: string): { text: string | null; problem?: string; cited: string[] } => {
     const section = sections?.get(itemId); const item = current.get(itemId);
     if (section === undefined || item === undefined || section.wording === null) return { text: null, problem: "UNREADABLE_PROPOSED", cited: [] };
@@ -205,7 +174,6 @@ export function planReviewRow2(
     let token = normalized as Token;
     if (token === "pending" && call === "approve") {
       if (section.revision_request !== null) { hold(entry.item_id, "REVISION_PENDING"); continue; }
-      // Approve never accepts a ⚠ fact change or a flagged item that is still Pending (0090 §5).
       if (!item.held && (item.warn || item.flags.length > 0)) { hold(entry.item_id, "NEEDS_EXPLICIT_ACCEPT"); continue; }
       token = "accept";
     } else if (token === "pending") token = "reject";
@@ -225,7 +193,6 @@ export function planReviewRow2(
       if (stored?.base_hash === undefined) { hold(entry.item_id, "NO_BASELINE"); continue; }
       if (stored.base_hash !== item.current_base_hash) { hold(entry.item_id, "BASE_CHANGED"); continue; }
       if (item.link_values !== undefined) {
-        // One line per value the item adds; a deleted one is not added, and editing never adds a name (0088 Q5).
         const names = wording.text.split("\n");
         const matched = names.map((name) => item.link_values!.find((value) => value.names.includes(name.toLowerCase())));
         if (matched.some((value) => value === undefined)) { hold(entry.item_id, "LINK_VALUE_UNKNOWN"); continue; }
@@ -242,14 +209,9 @@ export function planReviewRow2(
       ...agreed, ...(values === undefined ? {} : { values }),
     });
   }
-  // The call is consumed even when no item is decided, so the skill clears it and the row needs the user again (§7.12.7).
   out.review_decisions.push(decision);
 }
 
-/**
- * `VALUE_NOT_IN_PASSAGE` (0090 §4): an accepted fact change whose value is in none of the passages its wording cites (its item's when it cites
- * none). Returns null when the value is found or nothing can be checked, else a detail naming another passage of the page that holds it.
- */
 function factCheck(workspace: Workspace, proposal: Note, itemId: string, item: { labels: Labels; passages: string[] }, wording: string, cited: string[]): string | null | undefined {
   const entry = (Array.isArray(proposal.attributes.items) ? proposal.attributes.items : []).filter(isRecord).find((candidate) => candidate.item_id === itemId);
   if (entry?.kind !== "change") return null;
@@ -257,7 +219,7 @@ function factCheck(workspace: Workspace, proposal: Note, itemId: string, item: {
   if (change?.kind !== "update_fact") return null;
   const value = withoutMarkers(wording);
   const refs = (cited.length > 0 ? cited : item.passages).filter((passage) => PASSAGE.test(passage));
-  if (refs.length === 0) return null; // only passage references are checked (a stated limit)
+  if (refs.length === 0) return null;
   const named = workspace.notes.find((note) => String(note.attributes.title ?? "").toLowerCase() === value.toLowerCase());
   const forms = valueForms(value, named !== undefined && Array.isArray(named.attributes.aliases) ? named.attributes.aliases.map(String) : []);
   const text = (ref: string): string | undefined => { const [, src, n] = PASSAGE.exec(ref)!; const note = workspace.get(src!); return note === undefined ? undefined : extractPassages(note.body).find((passage) => passage.n === Number(n))?.text; };

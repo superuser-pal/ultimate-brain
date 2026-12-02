@@ -1,7 +1,4 @@
-// CJK n-grams for query terms (spec/cli.md §5.13 step 1, "Terms").
 // Adapted from claude-obsidian scripts/bm25-index.py (`_script_runs`, `_cjk_ngrams`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
-// This repo's adaptation: the CLI's own words for everything but CJK, and upstream's n-grams for the CJK runs the words drop.
-// CJK runs are cut out before the words' NFKD, so marks such as the dakuten in が are never stripped from them.
 
 const CJK: ReadonlyArray<readonly [number, number]> = [
   [0x1100, 0x11ff], [0x3040, 0x309f], [0x30a0, 0x30ff], [0x3100, 0x312f], [0x3130, 0x318f], [0x31a0, 0x31bf],
@@ -14,19 +11,16 @@ function isCjk(char: string): boolean {
   return CJK.some(([start, end]) => code >= start && code <= end);
 }
 
-/** A term that is a CJK n-gram (its first character is CJK); the CLI's words are `[a-z0-9]` only. */
 export function isCjkTerm(term: string): boolean {
   return term.length > 0 && isCjk(term);
 }
 
-/** 1-, 2- and 3-character n-grams of a CJK run, each size left to right. */
 function ngrams(chars: readonly string[]): string[] {
   const out: string[] = [];
   for (const size of [1, 2, 3]) for (let i = 0; i + size <= chars.length; i++) out.push(chars.slice(i, i + size).join(""));
   return out;
 }
 
-/** NFKC, then the words of the non-CJK runs (joined by one space), then each CJK run's n-grams in order. */
 export function withCjkNgrams(text: string, words: (text: string) => string[]): string[] {
   const other: string[] = [];
   const grams: string[] = [];

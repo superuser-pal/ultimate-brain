@@ -9,7 +9,6 @@ import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { hasReportShape, REPORT_SECTIONS as SECTIONS, reportLinks } from "../lib/report-body.ts";
 
-/** `brain report new --input <file|->` (spec/cli.md §5.18, 0043). */
 export const reportNewCommand: Command = {
   name: "report new",
   usage: "brain report new --input <file|-> [--json]",
@@ -24,7 +23,6 @@ export const reportNewCommand: Command = {
     const problems: InputProblem[] = unknownKeys(item, ["title", "question", "asked_in", "projects", "area", "body", "refresh"], "");
     const refresh = item.refresh;
     if (refresh !== undefined && typeof refresh !== "string") problems.push({ pointer: "/refresh", message: "must be a report id" });
-    // A refresh keeps the report's question and, unless given, its title (0045).
     for (const key of refresh === undefined ? ["title", "question", "body"] : ["body", ...["title", "question"].filter((key) => item[key] !== undefined)]) if (typeof item[key] !== "string" || (item[key] as string).trim() === "") problems.push({ pointer: `/${key}`, message: "must be a non-empty string" });
     if (item.asked_in !== undefined && (typeof item.asked_in !== "string" || item.asked_in === "")) problems.push({ pointer: "/asked_in", message: "must be the Ask row's page id" });
     if (item.projects !== undefined && (!Array.isArray(item.projects) || item.projects.some((id) => typeof id !== "string"))) problems.push({ pointer: "/projects", message: "must be a list of project ids" });
@@ -47,17 +45,14 @@ export const reportNewCommand: Command = {
     (item.projects as string[] | undefined)?.forEach((id, index) => known(`/projects/${index}`, id, "project"));
     if (typeof item.area === "string") known("/area", item.area, "area");
 
-    // Every relative link must name a note; generated_from lists them (spec/schema.md §16.4).
     const { linked: linkedIds, broken: brokenTargets } = reportLinks(workspace, body);
     const linked = new Set(linkedIds);
     const broken: InputProblem[] = brokenTargets.map((target) => ({ pointer: "/body", message: `link ${target} doesn't resolve to a note` }));
-    // A report has no caller to judge a memory's reach by, and memories never reach Notion (0008): it cites knowledge notes (§5.18, CC-345).
     for (const id of linkedIds) if (workspace.get(id)?.type === "memory") broken.push({ pointer: "/body", message: `link ${id} is a memory: a report cites knowledge notes, never a memory` });
     assertNoProblems(broken);
 
     const date = formatDate(now);
     if (report !== undefined) {
-      // Refresh (0045): the same file, id, question and notion; the new body and its sources.
       const document = workspace.edit(report);
       const a = document.attributes;
       if (item.title !== undefined) a.title = item.title;
@@ -99,8 +94,6 @@ export const reportNewCommand: Command = {
   },
 };
 
-/** The `##` headings outside fenced code, in order. */
-/** `brain report fix <vw-id> --text <text> --proposals <ids>` (spec/cli.md §5.18, 0045). */
 export const reportFixCommand: Command = {
   name: "report fix",
   usage: "brain report fix <vw-id> --text <text> --proposals <prp-id>[,<prp-id>…] [--json]",

@@ -9,7 +9,6 @@ import { scanNotes } from "../lib/notes.ts";
 import { planStructure, structureStale } from "../lib/structure.ts";
 import { indexNotes, requireSuppressions } from "../lib/suppressions.ts";
 
-/** `brain index [--check]` (spec/cli.md §5.8, spec/schema.md §13). */
 export const indexCommand: Command = {
   name: "index",
   usage: "brain index [--check] [--json]",
@@ -21,10 +20,8 @@ export const indexCommand: Command = {
     const root = brain!.root;
     const check = args.options.check === true;
     const { notes, problems } = await scanNotes(root);
-    // A view the derived-content rule withholds keeps no title in the JSON index (§5.8); index.md lists no views.
     const published = indexNotes(notes, requireSuppressions(root), { exists: (path) => existsSync(join(root, path)) });
     const built = buildIndex(published);
-    // The structure block of AGENTS.md (cli §5.8.1, decision 0089), from the same published notes.
     const structure = await planStructure(root, published, brain!.config);
 
     const warnings: Warning[] = [
@@ -51,7 +48,6 @@ export const indexCommand: Command = {
     if (structure.warn) {
       warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md is missing, a symbolic link, or its rules, style or structure markers are missing, out of order or duplicated; the structure block was not written. Run brain upgrade to restore it." });
     }
-    // `stale`: index.md or the structure block is out of date after this command (only possible with --check).
     const stale = check && (differs || structureDiffers);
 
     const human = (check

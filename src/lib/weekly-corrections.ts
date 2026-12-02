@@ -8,9 +8,6 @@ import { bodyHash } from "./proposals.ts";
 import { queryWords } from "./query.ts";
 import { holdsWholeText, prose, referencesOf, reflectTokens } from "./reflect.ts";
 
-// The correction queue (spec/weekly-review.md §8): the meaning changes new to the cursor, read from the Git record, and the current notes that
-// still restate an old value. Deterministic; the skill judges each target (§8.2) and `weekly select` groups the restatements (§8.4).
-
 const exec = promisify(execFile);
 
 export type Value = string | number;
@@ -21,11 +18,9 @@ export interface Claim {
 }
 export interface OpenClaim { claim: string; targets: string[]; old: Value[]; new: Value; date: string; source: string }
 export interface Cursor { checked_on: string | null; done_on_date: string[]; open: OpenClaim[] }
-/** A note whose title or aliases changed since the cursor's date, read from Git (§8.1). */
 export interface TitleChange { id: string; old: string[]; date: string }
 
 const KNOWLEDGE = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
-/** Never targets (§8.2): records (meetings, decisions), memories, and the user's or whole texts. Sources, views and proposals are no knowledge. */
 const NEVER = new Set(["meeting", "decision", "memory"]);
 const WAITING = new Set(["pending", "approved", "edited"]);
 const RULE_WORDS = 3;
@@ -36,7 +31,6 @@ const isValue = (value: unknown): value is Value => typeof value === "string" ||
 const archived = (note: Note) => note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
 const titleOf = (note: Note | undefined, fallback: string) => String(note?.attributes.title ?? fallback);
 
-/** The claim key's note and kind (§8.1): `<target>:<field>`, `<target>:title`, `<decision id>`, `<target>:rule:<proposal id>`. */
 export function claimParts(claim: string): { note: string; kind: Claim["kind"]; field: string | null } {
   const [note, second, third] = claim.split(":");
   if (second === undefined) return { note: note!, kind: "supersede", field: null };
@@ -45,10 +39,6 @@ export function claimParts(claim: string): { note: string; kind: Claim["kind"]; 
   return { note: note!, kind: "fact", field: second };
 }
 
-/**
- * The titles and aliases changed since `since` (a date), from Git (§8.1): for each knowledge note committed since then, its frontmatter before
- * the first such commit against its current one. The date is the newest such commit's. Not a Git repository, or no commit: none.
- */
 export async function titleChanges(root: string, since: string, notes: readonly Note[]): Promise<TitleChange[]> {
   let log: string;
   try {
@@ -57,7 +47,6 @@ export async function titleChanges(root: string, since: string, notes: readonly 
     return [];
   }
   const byPath = new Map(notes.filter((note) => KNOWLEDGE.has(note.type)).map((note) => [note.path, note]));
-  // Newest first: the first commit seen for a path is its newest, the last its oldest.
   const touched = new Map<string, { newest: string; oldest: string }>();
   for (const block of log.split("\u0001").slice(1)) {
     const [head, ...files] = block.split("\n").filter((line) => line !== "");
@@ -74,7 +63,7 @@ export async function titleChanges(root: string, since: string, notes: readonly 
     try {
       before = (await exec("git", ["-C", root, "show", `${oldest}^:${path}`], { maxBuffer: 16 * 1024 * 1024 })).stdout;
     } catch {
-      continue; // a new file, or the first commit: nothing was renamed
+      continue;
     }
     const note = byPath.get(path)!;
     let attributes: Record<string, unknown>;
@@ -90,19 +79,16 @@ export async function titleChanges(root: string, since: string, notes: readonly 
 
 interface Change { claim: string; kind: Claim["kind"]; note: string; title: string; old: Value[]; new: Value; date: string; source: string; why: string }
 
-/** Whether a meeting change is new to the cursor (§8.1); with no cursor, whether it is dated in the window. */
 export function newTo(cursor: Cursor, windowFrom: string): (date: string, claim: string) => boolean {
   return (date, claim) => cursor.checked_on === null ? date >= windowFrom : date > cursor.checked_on || (date === cursor.checked_on && !cursor.done_on_date.includes(claim));
 }
 
-/** The meaning changes new to the cursor (§8.1), one per claim, against its latest value. */
 export function meaningChanges(notes: readonly Note[], titles: readonly TitleChange[], isNew: (date: string, claim: string) => boolean): Change[] {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const proposals = notes.filter((note) => note.type === "proposal" && note.attributes.status === "applied");
   const out = new Map<string, Change>();
   const keep = (change: Change) => { const seen = out.get(change.claim); if (seen === undefined || compareCodePoints(seen.date, change.date) < 0) out.set(change.claim, change); };
 
-  // Facts: the accepted entry new to the cursor, and every earlier value it and the entries since the cursor replaced.
   for (const note of notes) {
     if (!KNOWLEDGE.has(note.type)) continue;
     const timeline = list(note.attributes.timeline).filter(isRecord);
@@ -123,7 +109,7 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
         const date = dateOf(earlier.learned);
         if (date === null || !isNew(date, claim)) break;
       }
-      if (old.length === 0) continue; // a first value is no change of meaning
+      if (old.length === 0) continue;
       const applied = proposals.filter((proposal) => ["update_fact", "contradiction"].includes(String(proposal.attributes.kind)) && proposal.attributes.target === note.id && proposal.attributes.field === field)
         .sort((a, b) => compareCodePoints(String(b.attributes.updated), String(a.attributes.updated)))[0];
       const title = titleOf(note, note.id);
@@ -131,7 +117,6 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
         why: typeof applied?.attributes.why === "string" ? applied.attributes.why : `${title}: ${field.replaceAll("_", " ")} is now ${String(entry.value)}, was ${String(old[0])}.` });
     }
   }
-  // Supersedes and approved rules: the applied proposal's own date, source and why.
   for (const proposal of proposals) {
     const a = proposal.attributes;
     const date = dateOf(a.updated);
@@ -150,7 +135,6 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
       keep({ claim, kind: "rule", note: target.id, title: titleOf(target, target.id), old: [], new: text, date, source: String(a.source), why: String(a.why) });
     }
   }
-  // Titles: the old title and the dropped aliases (§8.1).
   for (const change of titles) {
     const note = byId.get(change.id);
     const claim = `${change.id}:title`;
@@ -161,13 +145,8 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
   return [...out.values()];
 }
 
-/** The tokens of a line's prose, as a joined run for a contains test (§8.2). */
 const run = (tokens: readonly string[]) => ` ${tokens.join(" ")} `;
 
-/**
- * The claims of the queue with their candidate targets (§8.1, §8.2): the meaning changes new to the cursor, and the open claims of the cursor
- * with only their queued targets. `eligible` are the notes as retrieval sees them (restricted statements blanked); `all` the notes as written.
- */
 export function computeClaims(input: { eligible: readonly Note[]; all: readonly Note[]; cursor: Cursor; windowFrom: string; titles: readonly TitleChange[] }): Claim[] {
   const { eligible, all, cursor } = input;
   const written = new Map(all.map((note) => [note.id, note]));
@@ -187,7 +166,6 @@ export function computeClaims(input: { eligible: readonly Note[]; all: readonly 
     changes.set(entry.claim, { claim: entry.claim, kind: parts.kind, note: note.id, title, old: entry.old, new: entry.new, date: entry.date, source: entry.source, why: `${title}: ${String(entry.old[0] ?? "")} → ${String(entry.new)} (queued from an earlier week).` });
   }
 
-  // The correction groups for each claim: who already waits for a decision, and what the user rejected (§8.4).
   const waiting = new Map<string, Map<string, string>>();
   const rejected = new Map<string, Set<string>>();
   for (const proposal of all) {
@@ -258,7 +236,6 @@ export function computeClaims(input: { eligible: readonly Note[]; all: readonly 
   return claims.sort((a, b) => compareCodePoints(a.date, b.date) || compareCodePoints(a.claim, b.claim));
 }
 
-/** The line with the one old value written in it replaced by the new value (§8.2), or null: no such one-for-one replacement. */
 function lineAfter(line: string, change: Change, original: Note): string | null {
   if (change.kind === "rule") return null;
   const found = change.old.map(String).filter((value) => value !== "" && line.includes(value));
@@ -266,12 +243,10 @@ function lineAfter(line: string, change: Change, original: Note): string | null 
   const old = found[0]!;
   if (line.split(old).length !== 2) return null;
   const after = line.replace(old, () => String(change.new));
-  // The replace_line rule: the line is in the written body exactly once, and changes.
   if (after === line || original.body.split("\n").filter((candidate) => candidate === line).length !== 1) return null;
   return after;
 }
 
-/** The cursor after a run (§8.4): checked_on the run's local date, the claims finished that day, and the claims left with their queued targets. */
 export function nextCursor(before: Cursor, claims: readonly Claim[], outcomes: ReadonlyMap<string, string[]>, local: string): Cursor {
   const finished = claims.filter((claim) => (outcomes.get(claim.claim) ?? []).length === 0);
   const done = new Set([...(before.checked_on === local ? before.done_on_date : []), ...finished.filter((claim) => claim.date === local).map((claim) => claim.claim)]);

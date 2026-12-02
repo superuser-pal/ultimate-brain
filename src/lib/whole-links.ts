@@ -1,9 +1,7 @@
-/** A whole Document's links on its Notion page: read against the repo its file came from (spec/cli.md §5.14.4, decision 0091). */
 import { posix } from "node:path";
 import type { Note } from "./notes.ts";
 import { decodePath } from "./lint-links.ts";
 
-/** Where a whole Document's text came from: its source's linked repo and path, or null for a file from no repo. */
 function repoFile(document: Note, get: (id: string) => Note | undefined): { repo: string; path: string } | null {
   const sources = document.attributes.sources;
   const source = Array.isArray(sources) && typeof sources[0] === "string" ? get(sources[0]) : undefined;
@@ -11,11 +9,6 @@ function repoFile(document: Note, get: (id: string) => Note | undefined): { repo
   return typeof repo === "string" && typeof path === "string" ? { repo, path } : null;
 }
 
-/**
- * The body of a Document with `origin: whole` as its Notion page shows it: each `[[wikilink]]` (embeds too) shows its label or target and links
- * to the page of the one other whole Document kept from a file of the same repo with that name or path; a relative Markdown link is resolved
- * against the file's repo path the same way; anything that matches no file, or more than one, or a file not yet published, is plain text.
- */
 export function wholeDocumentMarkdown(document: Note, notes: readonly Note[], get: (id: string) => Note | undefined): string {
   const own = repoFile(document, get);
   const files = own === null ? [] : notes.flatMap((note) => {
@@ -38,7 +31,6 @@ export function wholeDocumentMarkdown(document: Note, notes: readonly Note[], ge
   const markdownLink = (all: string, text: string, target: string): string => {
     if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return all;
     const path = decodePath(target.split(/[?#]/)[0]!);
-    // A relative image is a file of the repo that Notion can't reach: its alt text, never a link.
     if (own === null || path === "" || all.startsWith("!")) return text;
     const resolved = posix.normalize(posix.join(posix.dirname(own.path), path));
     return linked(text, files.filter((file) => file.path === resolved));

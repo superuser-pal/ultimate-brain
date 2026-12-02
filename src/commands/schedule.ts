@@ -16,8 +16,6 @@ import {
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { weeklySettings } from "../lib/weekly-state.ts";
 
-/** spec/cli.md §5.21 `brain schedule` (decisions 0051, 0110 §7 to §9). */
-
 const SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 const NOT_SET = 'The schedule isn\'t in the brain yet: say "schedule my brain" to choose its times.';
 const NO_CEILING = "Codex has no spend ceiling for a run: the weekly review stops at its own time and judgment budget (settings.weekly).";
@@ -39,7 +37,6 @@ export const scheduleInstallCommand: Command = {
     const scheduler = schedulerFor(context, root);
 
     if (args.positionals[0] === undefined) {
-      // A reinstall, or the same schedule on another computer: every slot of the object, nothing else accepted but --dry-run.
       if (["at", "model", "agent", "days", "max-budget-usd"].some((option) => args.options[option] !== undefined)) {
         throw new BrainError("USAGE", "brain schedule install with no job installs the schedule kept in the brain and takes only --dry-run");
       }
@@ -86,7 +83,6 @@ export const scheduleInstallCommand: Command = {
       if (!(/^\d+(\.\d+)?$/.test(budgetOption) && Number(budgetOption) > 0)) throw new BrainError("USAGE", "--max-budget-usd needs a positive number, e.g. 3");
     }
 
-    // The slot: --at and --days, else the stored slot (from a string value, this computer's entry), else the job's default (§5.21).
     const entries = await localEntries(root, env, home(context));
     const stored = current === null ? entrySlot(entries, job) : slotOf(current, job);
     const base: Slot = stored !== null && stored !== "off" ? stored : { at: [...JOBS[job].fallback.at], days: JOBS[job].fallback.days === null ? null : [...JOBS[job].fallback.days] as Day[] };
@@ -98,7 +94,6 @@ export const scheduleInstallCommand: Command = {
     };
 
     const main = await plan(context, job, slot, agent, model!, budgetOption === undefined ? undefined : Number(budgetOption));
-    // The object written: runner, agent, model, this job's slot; the other job's slot kept, or from a string value this computer's entry, or off.
     const next: ScheduleObject = { runner: "system", agent, model: model! };
     const others: Plan[] = [];
     for (const other of JOB_NAMES) {
@@ -108,7 +103,6 @@ export const scheduleInstallCommand: Command = {
       }
       const otherSlot = current !== null ? slotOf(current, other) : entrySlot(entries, other) ?? "off";
       if (otherSlot !== null) next[JOBS[other].key] = otherSlot === "off" ? "off" : storedSlot(otherSlot);
-      // A changed agent or model reinstalls every other job's entry with it (§5.21).
       if (current !== null && (agent !== current.agent || model !== current.model) && otherSlot !== null && otherSlot !== "off") {
         others.push(await plan(context, other, otherSlot, agent, model!, undefined));
       }
@@ -166,7 +160,6 @@ export const scheduleRemoveCommand: Command = {
     const scheduler = schedulerFor(context, root);
 
     if (here) {
-      // A computer that should no longer run the brain: the setting stays as it is.
       const labels = JOB_NAMES.map((job) => labelFor(root, job));
       for (const label of labels) await scheduler.preflight(label);
       const removed: string[] = [];
@@ -183,7 +176,6 @@ export const scheduleRemoveCommand: Command = {
     await scheduler.preflight(label);
     let next = setting;
     if (setting !== null && typeof setting === "object") {
-      // The job's slot is written off; the object stays, with both off when nothing is left (the user declined, setup.md §7).
       const object: ScheduleObject = { ...setting, [JOBS[job].key]: "off" };
       next = orderObject(object);
       validate(context.brain!.config, next);
@@ -198,19 +190,15 @@ export const scheduleRemoveCommand: Command = {
   },
 };
 
-// --- one job's entry ---------------------------------------------------------------------------------
-
 interface Plan {
   job: Job;
   label: string;
   entry: Entry;
   command: string[];
-  /** The run's PATH folders, without the platform's own. */
   path: string[];
   warnings: Warning[];
 }
 
-/** Everything one job's entry needs, checked before anything is written: the skill, the agent on PATH, Git for Codex, the command. */
 async function plan(context: CommandContext, job: Job, slot: Slot, agent: Agent, model: string, budgetOption: number | undefined): Promise<Plan> {
   const root = context.brain!.root;
   const env = envOf(context);
@@ -218,7 +206,6 @@ async function plan(context: CommandContext, job: Job, slot: Slot, agent: Agent,
     throw new BrainError("SKILL_MISSING", `This brain has no ${JOBS[job].skill} skill for the ${job} job; run brain upgrade with a version that ships it`);
   }
   const windows = platformOf(env) === "win32";
-  // On Windows the .exe, else the .cmd shim an npm install writes, folder by folder (§5.21).
   const executable = await which(windows ? [`${agent}.exe`, `${agent}.cmd`] : [agent], env.PATH);
   if (executable === null) {
     throw new BrainError("AGENT_NOT_FOUND", `No ${agent === "claude" ? "claude" : "codex"} on PATH: install ${agent === "claude" ? "Claude Code" : "Codex"}, then schedule again`);
@@ -233,7 +220,6 @@ async function plan(context: CommandContext, job: Job, slot: Slot, agent: Agent,
   if (agent === "claude") {
     const budget = job === "weekly-review" ? budgetOption ?? weeklySettings(context.brain!.config).max_usd : undefined;
     command = [executable, "-p", prompt, "--model", model, ...(budget === undefined ? [] : ["--max-budget-usd", String(budget)])];
-    // claude -p ignores an untrusted folder's allow rules, for every job (§5.21 Folder trust).
     warnings.push({ code: "FOLDER_TRUST", message: `Open Claude Code in ${root} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` });
   } else {
     command = [executable, "exec", "--model", model, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", prompt];
@@ -260,8 +246,6 @@ function describe(result: { job: string; times: string[]; days: string[] | null 
   return `${dryRun ? "Would schedule" : "Scheduled"} ${result.job} at ${result.times.join(", ")}${result.days === null ? "" : ` on ${result.days.join(", ")}`}\n`;
 }
 
-// --- the schedulers ----------------------------------------------------------------------------------
-
 interface Installed {
   path: string | null;
   written: boolean;
@@ -273,7 +257,6 @@ interface Installed {
 
 interface Scheduler {
   platform: "darwin" | "win32" | "other";
-  /** Refuses an entry, copy or log path inside the brain or through a link, before anything is written (OUTSIDE_ROOT). */
   preflight(label: string): Promise<void>;
   install(plan: Plan, dryRun: boolean, now: Date): Promise<Installed>;
   find(label: string): Promise<boolean>;
@@ -290,7 +273,6 @@ function schedulerFor(context: CommandContext, root: string): Scheduler {
   }
 }
 
-/** macOS: a launchd agent; with UB_LAUNCH_AGENTS_DIR set (tests), launchctl is never called and no log folder is made. */
 function launchd(context: CommandContext, root: string): Scheduler {
   const env = envOf(context);
   const agents = launchAgentsDir(env, home(context));
@@ -340,10 +322,6 @@ function launchd(context: CommandContext, root: string): Scheduler {
   };
 }
 
-/**
- * Windows: a Task Scheduler task registered through PowerShell's ScheduledTasks module, and its local copy for `status`. With
- * UB_WINDOWS_TASKS_DIR set (tests), PowerShell is never called and the copy is the entry.
- */
 function taskScheduler(context: CommandContext, root: string): Scheduler {
   const env = envOf(context);
   const tasks = windowsTasksDir(env, home(context));
@@ -424,7 +402,6 @@ function taskScheduler(context: CommandContext, root: string): Scheduler {
   };
 }
 
-/** Elsewhere: no entry is written; `install` returns cron lines for the user (0051). */
 function cron(root: string): Scheduler {
   return {
     platform: "other",
@@ -444,8 +421,6 @@ function cron(root: string): Scheduler {
     list: async () => [],
   };
 }
-
-// --- the entries' files --------------------------------------------------------------------------------
 
 function plist(item: Plan, path: string, log: string): string {
   const { entry } = item;
@@ -472,7 +447,6 @@ function plist(item: Plan, path: string, log: string): string {
 
 const WINDOWS_DAYS: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
-/** The task XML of §5.21 "On Windows": logged on only, wake to run, start when available, on battery too, two hours at most. */
 function taskXml(item: Plan, env: NodeJS.ProcessEnv, log: string, now: Date): string {
   const { entry } = item;
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -519,15 +493,11 @@ function taskXml(item: Plan, env: NodeJS.ProcessEnv, log: string, now: Date): st
   ].join("\n");
 }
 
-/** `<USERDOMAIN>\<USERNAME>`, the user running `install`. */
 function userId(env: NodeJS.ProcessEnv): string {
   const name = env.USERNAME ?? userInfo().username;
   return env.USERDOMAIN === undefined || env.USERDOMAIN === "" ? name : `${env.USERDOMAIN}\\${name}`;
 }
 
-// --- brain.json ----------------------------------------------------------------------------------------
-
-/** The object in the contract's key order (schema §12). */
 function orderObject(value: ScheduleObject): ScheduleObject {
   const out: ScheduleObject = { runner: value.runner ?? "system", agent: value.agent, model: value.model };
   if (value.catch_up !== undefined) out.catch_up = value.catch_up;
@@ -540,7 +510,6 @@ function withSchedule(config: Record<string, unknown>, schedule: ScheduleObject)
   return { ...config, settings: { ...settings, schedule } };
 }
 
-/** The object written must pass brain.schema.json, as `config set` checks (BRAIN_CONFIG_INVALID). */
 function validate(config: Record<string, unknown>, schedule: ScheduleObject): void {
   const schemas = loadSchemas();
   if (!schemas.brain(withSchedule(config, schedule))) {
@@ -552,13 +521,10 @@ async function writeSchedule(root: string, config: Record<string, unknown>, sche
   await atomicWriteFile(root, "brain.json", `${JSON.stringify(withSchedule(config, schedule), null, 2)}\n`);
 }
 
-/** A job's slot read from this computer's entry (a string value's other job, schema §12); null without one. */
 function entrySlot(entries: ReadonlyArray<{ entry: Entry }>, job: Job): Slot | null {
   const found = entries.find((file) => file.entry.job === job)?.entry;
   return found === undefined ? null : { at: found.times, days: found.days };
 }
-
-// --- options ---------------------------------------------------------------------------------------------
 
 function readJob(value: string | undefined): Job {
   if (value === undefined || !Object.hasOwn(JOBS, value)) throw new BrainError("USAGE", `A job is needed: ${JOB_NAMES.join(" or ")}`);
@@ -588,8 +554,6 @@ function readDays(value: string): Day[] {
   return DAY_ORDER.filter((day) => days.includes(day));
 }
 
-// --- helpers ---------------------------------------------------------------------------------------------
-
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const psQuote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const unique = <T>(values: readonly T[]) => [...new Set(values)];
@@ -615,7 +579,6 @@ function home(context: CommandContext): string {
   return context.environment.homeDirectory ?? homedir();
 }
 
-/** The processes a schedule starts: launchctl and PowerShell, injected by tests through the run environment. */
 function processOf(environment: RunEnvironment): SchedulerProcess {
   if (environment.scheduler !== undefined) return environment.scheduler;
   const env = environment.env ?? process.env;
@@ -625,7 +588,6 @@ function processOf(environment: RunEnvironment): SchedulerProcess {
       await run((await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
     },
     async powershell(script) {
-      // -EncodedCommand (UTF-16LE, base64) keeps the task XML's quotes intact on Windows' command line.
       const encoded = Buffer.from(script, "utf16le").toString("base64");
       const exe = join(env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
       try {
@@ -638,7 +600,6 @@ function processOf(environment: RunEnvironment): SchedulerProcess {
   };
 }
 
-/** The first of `names` found in a folder of PATH, made absolute: a scheduler runs from elsewhere. */
 async function which(names: readonly string[], path: string | undefined): Promise<string | null> {
   for (const dir of (path ?? "").split(delimiter).filter(Boolean)) {
     for (const name of names) {
@@ -647,7 +608,6 @@ async function which(names: readonly string[], path: string | undefined): Promis
         await access(candidate, constants.X_OK);
         return candidate;
       } catch {
-        // Not here; try the next.
       }
     }
   }
@@ -671,7 +631,6 @@ async function refuseLink(file: string): Promise<void> {
   }
 }
 
-/** A schedule writes nothing in the brain but brain.json (spec/cli.md §5.21): refuse a folder that resolves inside it, links followed. */
 async function refuseInside(root: string, folder: string): Promise<void> {
   const brain = await realpath(root);
   let existing = resolve(folder);

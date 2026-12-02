@@ -3,12 +3,10 @@ import { readFile } from "node:fs/promises";
 import { BrainError } from "./errors.ts";
 
 export interface InputProblem {
-  /** JSON Pointer into the input. */
   pointer: string;
   message: string;
 }
 
-/** Read the JSON input of `--input <path|->` (spec/cli.md §3.2). */
 export async function readJsonInput(path: string | undefined, command: string): Promise<unknown> {
   if (path === undefined) throw new BrainError("USAGE", `brain ${command} needs --input <file|->`);
   let text: string;
@@ -24,14 +22,12 @@ export async function readJsonInput(path: string | undefined, command: string): 
   }
 }
 
-/** Throw INPUT_INVALID listing every problem, when there are any. */
 export function assertNoProblems(problems: readonly InputProblem[]): void {
   if (problems.length === 0) return;
   const count = problems.length === 1 ? "1 problem" : `${problems.length} problems`;
   throw new BrainError("INPUT_INVALID", `${count} in input: ${problems[0]!.pointer} ${problems[0]!.message}`, problems);
 }
 
-/** Problems for keys of `value` outside `allowed` (unknown keys are errors, §3.2). */
 export function unknownKeys(value: Record<string, unknown>, allowed: readonly string[], pointer: string): InputProblem[] {
   return Object.keys(value)
     .filter((key) => !allowed.includes(key))

@@ -4,12 +4,9 @@ import { loadSchemas } from "./schemas.ts";
 import { openOp, progress, ts } from "./workflow-model.ts";
 import type { Json, Records } from "./workflow-store.ts";
 
-// Adoption of an existing project (spec/connected-workflows.md §11): one preview, then one journaled apply; a rerun duplicates nothing.
-
 const originKey = (origin: Json): string => `${origin.kind}\u0000${origin.ref}\u0000${origin.key}`;
 const TREATMENTS: Record<string, readonly string[]> = { markdown: ["keep"], notion: ["keep"], other: ["keep"], github: ["keep", "mark_transferred", "close_transferred"], gitlab: ["keep", "mark_transferred", "close_transferred"] };
 
-/** Validate the adoption input (§11.2): its schema, and keys unique within it. */
 export function checkAdoptionInput(value: unknown): Json {
   const validate = loadSchemas().workflow("adoptionInput");
   if (!validate(value)) {
@@ -37,7 +34,6 @@ const isSelected = (input: Json, item: Json): boolean => (Array.isArray(input.se
 const isOptionKnown = (workflow: Json, option: string): boolean =>
   Object.values(workflow.status_map).some((value) => String(value).toLowerCase() === option.toLowerCase()) || Object.keys(workflow.status_read ?? {}).some((value) => value.toLowerCase() === option.toLowerCase());
 
-/** `adopt preview` (§11.2): what apply would do, without writing. */
 export function adoptPreview(records: Records, input: Json): Json {
   const workflow = records.workflow;
   const map = mapOf(records);
@@ -51,7 +47,6 @@ export function adoptPreview(records: Records, input: Json): Json {
       const changes: Json = {};
       if (current !== undefined && item.title !== current.title) changes.title = item.title;
       if (current !== undefined && item.body !== "" && item.body !== current.scope) changes.body = item.body;
-      // `selected` names the updates to make too; without it every change is made.
       if (Object.keys(changes).length === 0) untouched.push({ key: item.origin.key, item: entry.item, reason: "unchanged" });
       else if (Array.isArray(input.selected) && !(input.selected as string[]).includes(item.origin.key)) untouched.push({ key: item.origin.key, item: entry.item, reason: "not selected" });
       else update.push({ key: item.origin.key, item: entry.item, changes });
@@ -83,7 +78,6 @@ export function adoptPreview(records: Records, input: Json): Json {
   return { create, update, untouched, missing, dependencies, originals, status_options: options.map((option) => ({ option, meaning: null })), unsupported: input.unsupported, conventions: input.conventions, warnings };
 }
 
-/** `adopt apply` (§11.6): items, map entries, a run and the conventions, in one commit. Returns the created and updated item ids. */
 export function adoptApply(records: Records, input: Json, now: Date): { created: string[]; updated: string[]; ops: string[] } {
   const workflow = records.workflow;
   const preview = adoptPreview(records, input);
@@ -151,7 +145,6 @@ export function adoptApply(records: Records, input: Json, now: Date): { created:
   return { created, updated, ops };
 }
 
-/** STALE_RECORD unless `--rev` is the revision of adoption.json (0 before the first run). */
 export function assertAdoptionRev(records: Records, rev: number): void {
   const current = (records.adoption?.rev as number | undefined) ?? 0;
   if (current !== rev) throw new BrainError("STALE_RECORD", `adoption.json is at revision ${current}, not ${rev}: preview again and retry`);
@@ -159,7 +152,6 @@ export function assertAdoptionRev(records: Records, rev: number): void {
 
 const STATUS_WORDS: Readonly<Record<string, string>> = { todo: "to do", in_progress: "in progress", waiting: "waiting", review: "in review", done: "done", dropped: "dropped" };
 
-/** An adopted item's first progress line, in words a person reads (connected-workflows.md §11.6): no raw key, page id or checkbox marker. */
 function adoptedFrom(source: Json): string {
   const origin = source.origin as Json;
   const where = origin.kind === "github" || origin.kind === "gitlab" ? `${origin.ref} ${origin.key}` : origin.kind === "notion" ? "Notion" : String(origin.ref);

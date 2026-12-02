@@ -4,7 +4,6 @@ import { generateId, RECORD_PREFIX, TYPE_PREFIX } from "../lib/ids.ts";
 import { recordIds } from "../lib/workflow-store.ts";
 import { Workspace } from "../lib/workspace.ts";
 
-/** `brain id new <type> [--count <n>]` (spec/cli.md §5.4). */
 export const idNewCommand: Command = {
   name: "id new",
   usage: "brain id new <type> [--count <n>] [--json]",
