@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,7 +70,7 @@ test("reference brain (linked): the next catch-up plans exactly what was planted
   assert.deepEqual(counts, expected.plan);
   assert.deepEqual(counts, {
     create: 16, // the people who are only in Notion so far
-    updates: 21, // one per key result of a goal the brain holds (README: sync apply refuses each)
+    updates: 8, // one per goal the brain holds that has key results, all of them in it (CC-458)
     tracked_tasks: 1, // a question still open whose task is Done
     task_documents: 1, // the task with Document asked
     task_areas: 10, // tasks with a Project or a Factory and no Area
@@ -96,8 +96,22 @@ test("reference brain (linked): the next catch-up plans exactly what was planted
   assert.deepEqual(plan.wording_waiting.map((t) => t.page_id), [page("doc:report-waiting")]);
   assert.deepEqual(plan.wording_held.map((t) => t.page_id).sort(), ["doc:studio-handbook", "vw:harbor-support-old", "vw:harbor-pricing-overview"].map(page).sort());
   assert.deepEqual(plan.ignored.map((t) => t.page_id).sort(), [page("doc:bare"), page(records.rows.find((r) => r.database === "Key Results" && !r.properties.Goal).key)].sort());
-  // Every update is a key result's; no note is behind on what Notion owns or on a baseline.
+  // Every update is a goal's, holding all its key results; no note is behind on what Notion owns or on a baseline.
   assert.ok(plan.updates.every((u) => u.id.startsWith("gol-") && Array.isArray(u.notion_fields?.key_results) && Object.keys(u).length === 2));
+  assert.equal(new Set(plan.updates.map((u) => u.id)).size, plan.updates.length);
+  assert.equal(plan.updates.flatMap((u) => u.notion_fields.key_results).length, records.rows.filter((r) => r.database === "Key Results" && r.properties.Goal).length);
+});
+
+test("reference brain (linked): sync apply takes each goal's update with its key results, where rc.1 refused 21 (CC-458)", () => {
+  const copy = join(temp("apply"), "brain");
+  cpSync(brain, copy, { recursive: true });
+  const { plan } = planOf({ brain: copy, records, page: placeholderPage, now: today, edited: writtenAt(A) });
+  const empty = Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, Array.isArray(v) ? [] : v]));
+  const applied = brainCli(copy, today, ["sync", "apply", "--input", "-"], JSON.stringify({ ...empty, updates: plan.updates }));
+  assert.equal(applied.ok, true, JSON.stringify(applied.error));
+  assert.deepEqual(applied.data.updates.map((u) => [u.id, u.result]), plan.updates.map((u) => [u.id, "applied"]));
+  // Applied, the same rows plan no update.
+  assert.deepEqual(planOf({ brain: copy, records, page: placeholderPage, now: today, edited: writtenAt(A) }).plan.updates, []);
 });
 
 test("reference brain (linked): two runs on one anchor give the same bytes on disk", () => {

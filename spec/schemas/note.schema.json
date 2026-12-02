@@ -581,6 +581,9 @@
                   "kind"
                 ],
                 "properties": {
+                  "page_id": {
+                    "type": "string"
+                  },
                   "name": {
                     "type": "string"
                   },
