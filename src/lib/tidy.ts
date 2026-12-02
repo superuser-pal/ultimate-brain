@@ -12,9 +12,6 @@ import { KNOWLEDGE_TYPES, mergeFingerprint, referencesOf } from "./reflect.ts";
 import { contextFor, restrictionOf, type Loaded } from "./suppressions.ts";
 import { formatTimestamp } from "./time.ts";
 
-// The weekly clean-up's mechanical items (spec/weekly-review.md §15.2, cli.md §5.38 `cleanup plan`): a closed list of five kinds, found
-// deterministically. A rule that doesn't hold exactly makes the case no item.
-
 const exec = promisify(execFile);
 
 export type TidyKind = "pair_half" | "moved_link" | "repeated_value" | "exact_duplicate" | "stale_draft";
@@ -32,19 +29,15 @@ export interface TidyItem {
 
 export interface TidyPlan { items: TidyItem[]; held: number }
 
-/** Days a never-reviewed draft waits before it is archived alone (§15.2 `stale_draft`). */
 export const STALE_DRAFT_DAYS = 60;
 const DUPLICATE_TYPES = new Set(["project", "decision", "question", "reference"]);
 const WAITING = new Set(["pending", "approved", "edited"]);
 const TEXT_ORIGINS = new Set(["whole", "part", "workflow", "promoted"]);
 
-/** The source of every clean-up proposal: the weekly review's agent session at the run's instant (cli.md §5.38). */
 export function cleanupSource(now: Date): string {
   return `agent:brain-weekly-review/${formatTimestamp(now).replace(/[-:]/g, "")}`;
 }
 
-/** Never a target (§15.2): a source, a meeting, a memory, a view, a proposal, a whole text or the user's text. A meeting's pair sides and
- *  repeated values are the exception, `meetingSide`: they are structure the brain keeps, not the meeting's text. */
 function neverTarget(note: Note, meetingSide = false): boolean {
   if (note.type === "meeting") return !meetingSide;
   if (note.type === "source" || note.type === "memory" || note.type === "view" || note.type === "proposal") return true;
@@ -59,13 +52,6 @@ const quoted = (note: Note): string => `"${titleOf(note)}"`;
 const short = (title: string): string => (title.length > 120 ? `${title.slice(0, 119)}…` : title);
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/**
- * Find the mechanical items now (cli.md §5.38 `plan`). `held` counts those left out because their fingerprint was undone or declined before.
- * An item whose fingerprint lives in a Weekly row (`weekly` set; with `week`, a row of another week) or is being applied (`approved`, `edited`)
- * is left out too, uncounted: it is already somebody's question. A pending one with no row (queued, or written while `settings.cleanup.auto`
- * was off) is found again, and so is one of `week`'s own row, so a same-week rerun offers it with its label.
- * Declined means rejected: a proposal turned down ends `closed` with `decision.action: reject` (schema §11.2).
- */
 export async function findTidyItems(root: string, notes: readonly Note[], loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>, now: Date, localDate: string, week?: string): Promise<TidyPlan> {
   const context = contextFor(notes, loaded);
   const restricted = (note: Note): boolean => {
@@ -110,12 +96,10 @@ function structural(tidy: "pair_half" | "repeated_value", target: Note, field: s
   };
 }
 
-/** `pair_half`: a meeting pair or a supersession pair with one side, the other side empty for it (lint `meeting-backref`, `supersession-pair`). */
 function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, restricted: (note: Note) => boolean, source: string): TidyItem[] {
   const items: TidyItem[] = [];
   const usable = (note: Note | undefined, meetingSide: boolean): note is Note => note !== undefined && !neverTarget(note, meetingSide) && !restricted(note);
   for (const [field, listField, type, noun] of [["decided_in", "decisions", "decision", ["decision", "decisions"]], ["raised_in", "questions", "question", ["question", "questions"]]] as const) {
-    // A meeting's list lacks a note that names the meeting.
     const missing = new Map<string, Note[]>();
     for (const note of notes) {
       if (note.type !== type || typeof note.attributes[field] !== "string" || !usable(note, false)) continue;
@@ -130,7 +114,6 @@ function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, res
       const why = `${sorted.length === 1 ? `The ${type} names` : `These ${noun[1]} name`} this meeting in ${field}, but the meeting's ${listField} doesn't list ${sorted.length === 1 ? "it" : "them"}.`;
       items.push(structural("pair_half", meeting, listField, [...list(meeting.attributes[listField]), ...sorted.map((note) => note.id)], title, why, source));
     }
-    // A note a meeting lists, with no meeting of its own.
     const named = new Map<string, Set<string>>();
     for (const meeting of notes) {
       if (meeting.type !== "meeting" || !usable(meeting, true)) continue;
@@ -141,13 +124,12 @@ function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, res
       }
     }
     for (const [id, meetings] of named) {
-      if (meetings.size !== 1) continue; // two meetings list it: which one decided it is a question, not a fix
+      if (meetings.size !== 1) continue;
       const note = byId.get(id)!;
       const meeting = byId.get([...meetings][0]!)!;
       items.push(structural("pair_half", note, field, meeting.id, `Link ${quoted(note)} back to its meeting ${quoted(meeting)}`, `The meeting lists this ${type} in ${listField}, but its ${field} is empty.`, source));
     }
   }
-  // A supersession relation with nothing of the pair on the other note.
   const inverse: Record<string, string> = { supersedes: "superseded_by", superseded_by: "supersedes" };
   const relations = new Map<string, Array<{ type: string; target: string }>>();
   for (const note of notes) {
@@ -173,7 +155,6 @@ function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, res
   return items;
 }
 
-/** Git's renames on the working branch, old path → the paths it was renamed to, relative to the brain. */
 async function renames(root: string): Promise<Map<string, Set<string>>> {
   const map = new Map<string, Set<string>>();
   let out = "";
@@ -190,7 +171,6 @@ async function renames(root: string): Promise<Map<string, Set<string>>> {
   return map;
 }
 
-/** Where a missing path went: the existing files at the ends of its rename chains, through one or more renames. */
 function movedTo(path: string, map: ReadonlyMap<string, ReadonlySet<string>>, exists: (path: string) => boolean): string[] {
   const ends = new Set<string>();
   const seen = new Set<string>([path]);
@@ -207,7 +187,6 @@ function movedTo(path: string, map: ReadonlyMap<string, ReadonlySet<string>>, ex
   return [...ends];
 }
 
-/** `moved_link`: a relative link to a missing file that Git records renamed to exactly one file that exists now. One item per (note, line). */
 async function movedLinks(root: string, notes: readonly Note[], restricted: (note: Note) => boolean, source: string): Promise<TidyItem[]> {
   const exists = caseSensitiveExists(root);
   let map: Map<string, Set<string>> | undefined;
@@ -247,13 +226,11 @@ async function movedLinks(root: string, notes: readonly Note[], restricted: (not
   return items;
 }
 
-/** `repeated_value`: a frontmatter list of scalars holding a value more than once. One item per (note, field). */
 function repeatedValues(notes: readonly Note[], restricted: (note: Note) => boolean, source: string): TidyItem[] {
   const items: TidyItem[] = [];
   for (const note of notes) {
     if (neverTarget(note, true) || restricted(note)) continue;
     for (const field of Object.keys(note.attributes).sort(compareCodePoints)) {
-      // A meeting is a target only for its decisions and questions (weekly-review.md §15.2): its other lists are the meeting's record.
       if (note.type === "meeting" && field !== "decisions" && field !== "questions") continue;
       const value = note.attributes[field];
       if (!Array.isArray(value) || value.length < 2 || !value.every((entry) => ["string", "number", "boolean"].includes(typeof entry))) continue;
@@ -270,8 +247,6 @@ function repeatedValues(notes: readonly Note[], restricted: (note: Note) => bool
 const normalTitle = (value: unknown): string => String(value ?? "").normalize("NFC").toLocaleLowerCase("und").replace(/\s+/g, " ").trim();
 const normalBody = (value: string): string => value.replace(/\s+/g, " ").trim();
 
-/** `exact_duplicate`: two current notes of a type among project, decision, question and a learned Document, equal in title and non-empty
- *  body, with no fact key holding two values and no Notion page on either. The duplicate is merged into the survivor by reflection's rule. */
 function exactDuplicates(notes: readonly Note[], byId: ReadonlyMap<string, Note>, restricted: (note: Note) => boolean, source: string): TidyItem[] {
   const eligible = notes.filter((note) => DUPLICATE_TYPES.has(note.type) && (note.type !== "reference" || note.attributes.origin === "learned")
     && note.attributes.lifecycle !== "archived" && note.attributes.notion === undefined && normalBody(note.body) !== "" && !restricted(note));
@@ -317,7 +292,6 @@ function exactDuplicates(notes: readonly Note[], byId: ReadonlyMap<string, Note>
   return items;
 }
 
-/** Every string anywhere in a value. */
 function strings(value: unknown, out: string[] = []): string[] {
   if (typeof value === "string") out.push(value);
   else if (Array.isArray(value)) for (const entry of value) strings(entry, out);
@@ -325,7 +299,6 @@ function strings(value: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** `stale_draft`: a never-reviewed knowledge note, 60 days old or more, with no Notion page, no link to it and no waiting proposal naming it. */
 function staleDrafts(notes: readonly Note[], restricted: (note: Note) => boolean, source: string, localDate: string): TidyItem[] {
   const cutoff = new Date(Date.parse(`${localDate}T00:00:00Z`) - STALE_DRAFT_DAYS * 86_400_000).toISOString().slice(0, 10);
   const candidates = notes.filter((note) => !neverTarget(note) && note.attributes.lifecycle === "draft" && note.attributes.notion === undefined
@@ -336,7 +309,6 @@ function staleDrafts(notes: readonly Note[], restricted: (note: Note) => boolean
   for (const note of notes) {
     if (note.type === "view") continue;
     if (note.type === "proposal") {
-      // The draft's own archive_draft (offered in a row while settings.cleanup.auto is off) is not a question about it.
       if (WAITING.has(String(note.attributes.status)) && note.attributes.tidy !== "stale_draft") for (const text of strings(note.attributes)) named.add(text);
       continue;
     }
@@ -360,14 +332,12 @@ function staleDrafts(notes: readonly Note[], restricted: (note: Note) => boolean
   });
 }
 
-/** An Already cleaned line's verb in the past tense (weekly-review.md §3.3): the item's title with its first word changed. */
 export function pastTitle(title: string): string {
   const past: Record<string, string> = { Add: "Added", Link: "Linked", Point: "Pointed", Remove: "Removed", Merge: "Merged", Archive: "Archived" };
   const [first, ...rest] = title.split(" ");
   return past[first!] === undefined ? title : [past[first!], ...rest].join(" ");
 }
 
-/** settings.cleanup.auto (schema §12): absent means on. */
 export function cleanupAuto(config: Record<string, unknown>): boolean {
   const settings = config.settings !== null && typeof config.settings === "object" ? config.settings as Record<string, unknown> : {};
   const cleanup = settings.cleanup !== null && typeof settings.cleanup === "object" ? settings.cleanup as Record<string, unknown> : {};

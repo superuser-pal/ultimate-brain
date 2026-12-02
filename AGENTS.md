@@ -59,4 +59,5 @@ Orca may launch and watch the agents; the rules above still decide branches, rol
 - Standard relative Markdown links; no `[[wikilinks]]` (0002). Note IDs like `dec-7k2m9q4x` (0017).
 - Test fixtures are synthetic; never use real personal or client data.
 - Small, reviewable changes. Never bulk-rewrite existing files.
+- Code carries no comments (0126): a reason goes in a name, a test, the spec or a decision, and a shortcut in an issue. `npm run lint:comments` holds each file to `scripts/comments-baseline.json`, which only goes down; `/delete-comment` clears a folder, and each planned release's plan holds one such task while comments remain (0132; `release.mjs` refuses a planned release that lowers nothing).
 - Skills are written in the fork's `brain/` and reach this repo as a released snapshot (spec/skills-delivery.md §9.5).

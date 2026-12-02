@@ -1,7 +1,3 @@
-/**
- * The changed lines of `after` against `before`, as `- ` and `+ ` lines with no context, by the
- * longest common subsequence walk of spec/cli.md §5.19 (a tie removes first).
- */
 export function lineDiff(before: string, after: string): string[] {
   const o = before.replace(/\r\n/g, "\n").split("\n");
   const n = after.replace(/\r\n/g, "\n").split("\n");

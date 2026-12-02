@@ -28,15 +28,12 @@ import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, seri
 import { Workspace } from "../lib/workspace.ts";
 import { readSnapshot } from "./assistant.ts";
 
-// `brain weekly plan`, `select` and `record` (spec/cli.md §5.34; spec/weekly-review.md).
-
 function validated<T>(def: string, value: unknown): T {
   const validate = loadSchemas().weekly(def);
   if (!validate(value)) assertNoProblems(schemaProblems(validate.errors));
   return value as T;
 }
 
-// The hand-off files beside the snapshot (cli.md §5.34): written whole through a temporary file, so a reader never sees half of one.
 async function saveHandoff(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
@@ -44,7 +41,6 @@ async function saveHandoff(path: string, value: unknown): Promise<void> {
   await rename(temporary, path);
 }
 
-/** A saved hand-off file named by the plan's input_hash, checked against its schema and that hash (INPUT_INVALID otherwise). */
 async function readHandoff<T extends { input_hash: string }>(path: string, def: string, hash: string, what: string, again: string): Promise<T> {
   let value: unknown;
   try {
@@ -58,7 +54,6 @@ async function readHandoff<T extends { input_hash: string }>(path: string, def: 
   return value as T;
 }
 
-/** `brain weekly plan --snapshot <file|-> [--now <ts>]` (cli.md §5.34). */
 export const weeklyPlanCommand: Command = {
   name: "weekly plan",
   usage: "brain weekly plan --snapshot <file|-> [--json]",
@@ -74,16 +69,13 @@ export const weeklyPlanCommand: Command = {
     const store = readDismissals(brain!.root);
     if (store.problems.length > 0) throw new BrainError("DISMISSALS_UNREADABLE", `${store.problems[0]}; run brain lint to see it`);
     const scanned = await scanNotes(brain!.root);
-    // Titles keep no history in their notes: the renames since the correction cursor are read from Git (weekly-review.md §8.1).
     const titles = await titleChanges(brain!.root, titlesSince(state, now), scanned.notes);
     const loaded = requireSuppressions(brain!.root);
-    // The mechanical items (weekly-review.md §15.2), as `brain cleanup plan` finds them now, with this week's own row items kept for a rerun.
     const cleanup = await findTidyItems(brain!.root, scanned.notes, loaded, now, localDate(now), isoWeek(localDate(now)));
     const data = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup });
     const shown = data.findings.filter((finding) => finding.repetition.show).length;
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
     if (!data.quiet) {
-      // A non-quiet plan replaces the plan file and drops the selection of an earlier plan; a quiet one writes nothing (§5.34).
       await saveHandoff(files.plan, data);
       await rm(files.selection, { force: true });
     }
@@ -106,7 +98,6 @@ export const weeklyPlanCommand: Command = {
   },
 };
 
-/** `brain weekly select --input <file|->` (cli.md §5.34). */
 export const weeklySelectCommand: Command = {
   name: "weekly select",
   usage: "brain weekly select --input <file|-> [--json]",
@@ -129,7 +120,6 @@ export const weeklySelectCommand: Command = {
   },
 };
 
-/** `brain weekly record --input <file|->` (cli.md §5.34). */
 export const weeklyRecordCommand: Command = {
   name: "weekly record",
   usage: "brain weekly record --input <file|-> [--json]",
@@ -159,8 +149,6 @@ export const weeklyRecordCommand: Command = {
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
     const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, workspace.notes);
-    // The row's items leave the session's questions (§15.6): `weekly` names this week on each; a carried item queued, or an item of this
-    // week's earlier row no longer offered, goes back to the session.
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;
@@ -170,7 +158,6 @@ export const weeklyRecordCommand: Command = {
     };
     for (const line of [...row.A, ...row.C]) setWeekly(line.proposal, input.plan.week);
     for (const id of [...row.queuedCarried, ...row.dropped]) setWeekly(id, null);
-    // The base of each Action and doubtful item (§9.5): the hash of each Git file its change would write, read now.
     for (const line of [...row.A, ...row.C]) row.slots[line.label]!.base = baseOf(workspace, line.proposal);
     const waiting = waitingProposals(workspace, undefined).counts.waiting;
     const rendered = renderBody(input, row, waiting, byPath);
@@ -183,7 +170,6 @@ export const weeklyRecordCommand: Command = {
     if (plan.report !== null && (existing === undefined || existing.type !== "view" || existing.attributes.view_kind !== "weekly_review")) {
       assertNoProblems([{ pointer: "/plan/report", message: `${plan.report.id} is not this week's weekly review` }]);
     }
-    // generated_from: the notes the review rests on; the proposals it links are where items are decided, not sources (§3.4).
     const linked = reportLinks(workspace, rendered.body).linked.filter((linkedId) => byId.get(linkedId)?.type !== "proposal").sort(compareCodePoints);
     const coverage = input.selection.coverage;
     const omitted = { clusters: input.selection.omitted.clusters.length, correction_targets: input.selection.omitted.correction_targets };
@@ -196,7 +182,6 @@ export const weeklyRecordCommand: Command = {
     let id: string;
     let path: string;
     if (existing !== undefined) {
-      // A rerun in the same week: the same file, id, week, window.from and notion; new sections, generated_*, window.to, coverage (§2).
       const document = workspace.edit(existing);
       Object.assign(document.attributes, fields, { window: { from: (document.attributes.window as { from: string } | undefined)?.from ?? plan.window.from, to: plan.window.to }, updated: date });
       document.body = `\n${rendered.body}`;
@@ -209,7 +194,6 @@ export const weeklyRecordCommand: Command = {
       if (workspace.exists(path)) assertNoProblems([{ pointer: "/plan/report", message: `${path} exists but the state doesn't name it: plan again, or run brain lint` }]);
       workspace.write(path, serializeNewFile({ id, type: "view", title: weeklyTitle(monday), view_kind: "weekly_review", ...fields, created: date, updated: date }, rendered.body));
     }
-    // An earlier row whose items moved here (§15.6) says where they went, once; its row is then Done.
     const moved: Array<{ id: string; path: string; week: string }> = [];
     for (const [earlier, entries] of row.moved) {
       const reportId = current?.weeks[earlier]?.report;
@@ -220,7 +204,6 @@ export const weeklyRecordCommand: Command = {
       document.attributes.updated = date;
       workspace.save(earlierReport.path, document);
       moved.push({ id: earlierReport.id, path: earlierReport.path, week: earlier });
-      // The earlier row turns Done (§15.6): an item of it that didn't move (a dismissed finding's) goes back to the session.
       const movedIds = new Set(entries.map((entry) => entry.proposal));
       for (const [label, slot] of Object.entries(current?.weeks[earlier]?.row ?? {})) {
         if (!label.startsWith("U") && !movedIds.has(slot.proposal) && workspace.get(slot.proposal)?.attributes.weekly === earlier) setWeekly(slot.proposal, null);
@@ -238,7 +221,6 @@ export const weeklyRecordCommand: Command = {
       ["published", input.publish ? "yes" : "no"], ["notes_read", input.notes_read], ["seconds", input.seconds],
     ] as const;
     const result = await workspace.commit([{ op: "weekly", id: "-", title: "", pairs }], now);
-    // The hand-off is done: the report and the state are written (§5.34).
     await rm(files.plan, { force: true });
     await rm(files.selection, { force: true });
     return {
@@ -248,7 +230,6 @@ export const weeklyRecordCommand: Command = {
   },
 };
 
-/** The base of a row item (weekly-review.md §9.5): `{ path, hash }` of each Git file its change would write; none for a Notion write or a new note. */
 function baseOf(workspace: Workspace, proposal: string): Array<{ path: string; hash: string }> {
   const a = workspace.get(proposal)?.attributes ?? {};
   const ids = ["notion_change", "new_task", "new_item", "review_notes"].includes(String(a.kind)) ? [] : [a.target, a.merge_into, a.supersedes].filter((id): id is string => typeof id === "string");
@@ -258,14 +239,12 @@ function baseOf(workspace: Workspace, proposal: string): Array<{ path: string; h
   });
 }
 
-/** The queued claims as `plan` would list them now (weekly-review.md §8.1, §8.2), without a snapshot or any weekly limit. */
 async function queuedClaims(root: string, now: Date): Promise<{ claims: Claim[]; state: ReturnType<typeof readState> }> {
   const state = readState(root);
   const scanned = await scanNotes(root);
   const week = isoWeek(localDate(now));
   const titles = await titleChanges(root, titlesSince(state, now), scanned.notes);
   const eligible = reflectionNotes(scanned.notes, requireSuppressions(root));
-  // The on-demand path reads the cursor as it is now, not as the week's first report found it (that is a rerun's rule, §8.1).
   const cursor = state?.corrections ?? correctionCursor(null, week);
   const claims = computeClaims({ eligible, all: scanned.notes, cursor, windowFrom: windowOf(state, week, now).from.slice(0, 10), titles });
   return { claims, state };
@@ -278,7 +257,6 @@ function count(value: unknown, name: string, fallback: number, minimum: number):
   return parsed;
 }
 
-/** `brain weekly corrections list [--offset <n>] [--limit <n>]` (cli.md §5.34): the on-demand path's queue. Writes nothing. */
 export const weeklyCorrectionsListCommand: Command = {
   name: "weekly corrections list",
   usage: "brain weekly corrections list [--offset <n>] [--limit <n>] [--json]",
@@ -299,7 +277,6 @@ export const weeklyCorrectionsListCommand: Command = {
   },
 };
 
-/** `brain weekly corrections done --input <file|->` (cli.md §5.34): writes only the correction cursor of `_weekly/state.json`. */
 export const weeklyCorrectionsDoneCommand: Command = {
   name: "weekly corrections done",
   usage: "brain weekly corrections done --input <file|-> [--json]",
@@ -321,7 +298,6 @@ export const weeklyCorrectionsDoneCommand: Command = {
       entry.open.forEach((note, at) => { if (!claim.targets.some((target) => target.note === note)) problems.push({ pointer: `/claims/${index}/open/${at}`, message: `${note} is no candidate target of ${entry.claim}` }); });
     });
     assertNoProblems(problems);
-    // A claim the chat didn't reach stays queued with every target not yet proposed, so moving the cursor skips nothing (§8.4).
     const given = new Map(input.claims.map((entry) => [entry.claim, entry.open]));
     const outcomes = new Map(claims.map((claim) => [claim.claim, given.get(claim.claim) ?? claim.targets.filter((target) => target.pending === null).map((target) => target.note)]));
     const current = state ?? emptyState();

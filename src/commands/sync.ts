@@ -16,7 +16,6 @@ import { formatTimestamp } from "../lib/time.ts";
 import { readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-/** `brain sync tracked` (cli §5.14.1, 0101 §6): the tasks that track open questions, for the skill to read by page id. Read-only. */
 export const syncTrackedCommand: Command = {
   name: "sync tracked", usage: "brain sync tracked [--json]", summary: "List the tracked questions and their tasks' page ids, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
   async run({ brain }) {
@@ -26,7 +25,6 @@ export const syncTrackedCommand: Command = {
   },
 };
 
-/** `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates and their `since`, by id. Read-only, administrative. */
 export const syncWordingCommand: Command = {
   name: "sync wording", usage: "brain sync wording [--json]", summary: "List the accepted-wording candidates and their since, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
   async run({ brain }) {
@@ -38,7 +36,6 @@ export const syncWordingCommand: Command = {
   },
 };
 
-/** `brain sync snapshot` (cli §5.14.10, CC-269): the snapshot from the query replies the skill saved. Writes only --output. */
 export const syncSnapshotCommand: Command = {
   name: "sync snapshot", usage: "brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--json]", summary: "Write the sync snapshot from saved Notion query replies.", options: { input: "list", output: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now }) {
@@ -48,7 +45,6 @@ export const syncSnapshotCommand: Command = {
     for (const path of paths) {
       const info = await stat(path).catch((error: unknown) => { throw new BrainError("INPUT_UNREADABLE", `Cannot read input ${path}: ${error instanceof Error ? error.message : String(error)}`); });
       if (!info.isDirectory()) { files.push(path); continue; }
-      // A directory stands for every .json file directly in it, in name order.
       const names = (await readdir(path, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name).sort();
       files.push(...names.map((name) => join(path, name)));
     }
@@ -70,7 +66,6 @@ export const syncPlanCommand: Command = {
     const input = args.options.input as string | undefined; if (input === undefined) throw new BrainError("USAGE", "sync plan needs --input");
     const reviewTransition = args.options["review-transition"] === true;
     const notion = brain!.config.notion as { databases?: Record<string, unknown> } | undefined;
-    // The 0.16.0 migration reads Questions · Status once (cli §5.14.9); once it removed the database's key, the rows are not read again.
     if (args.options["questions-transition"] === true) {
       if (reviewTransition) throw new BrainError("USAGE", "--review-transition and --questions-transition are separate steps of the 0.16.0 migration: run them one at a time");
       if (notion?.databases === undefined || !Object.hasOwn(notion.databases, "questions")) throw new BrainError("QUESTIONS_RETIRED", "The Questions database was archived by the 0.16.0 migration, or this space never had one: its rows are not read again. Open questions are in your project and area Briefs.");
@@ -78,14 +73,12 @@ export const syncPlanCommand: Command = {
       const plan = buildQuestionsPlan(await Workspace.open(brain!), snapshot);
       return { data: plan, human: `${plan.question_status.length} question statuses to record\n` };
     }
-    // The 0.16.0 migration reads the Review rows once (cli §5.14.8); once it removed the database's key, they are never read again.
     if (reviewTransition && (notion?.databases === undefined || !Object.hasOwn(notion.databases, "review"))) throw new BrainError("REVIEW_RETIRED", "The Review database was archived by the 0.16.0 migration: its rows are not read again. Decide proposals in the session.");
     const workspace = await Workspace.open(brain!); const plan = buildPlan(workspace, parseSnapshot(await readJsonInput(input, "sync plan")), { reviewTransition });
     return { data: plan, human: `${plan.create.length} creates, ${plan.updates.length} updates, ${plan.corrections.length} corrections, ${plan.tracked_tasks.length} finished tracked tasks\n` };
   },
 };
 
-/** The results of the Question Status items join the apply's output, summary and log (cli §5.14.9). */
 function addQuestionStatus(data: Record<string, unknown>, applied: ReturnType<typeof applyQuestionStatus>): void {
   data.question_status = applied.results;
   const summary = data.summary as Record<string, number>;
@@ -93,20 +86,17 @@ function addQuestionStatus(data: Record<string, unknown>, applied: ReturnType<ty
   (data.log as unknown[]).push(...applied.log);
 }
 
-/** Whether a Review decision changed anything: those writes (the target and the proposal file) are one journaled operation (capture-and-review §7.11). */
 const writesReview = (data: Record<string, unknown>): boolean => (data.review_results as Array<{ result: string }>).some((entry) => ["applied", "closed", "deferred"].includes(entry.result)) || (data.revision_results as Array<{ result: string }>).some((entry) => entry.result === "recorded");
 
 export const syncApplyCommand: Command = {
   name: "sync apply", usage: "brain sync apply --input <plan|-> [--record-only] [--skip-conflicted] [--dry-run] [--json]", summary: "Apply a sync plan using atomic per-item writes.", options: { input: "string", "record-only": "boolean", "skip-conflicted": "boolean", "dry-run": "boolean" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now }) { const input = args.options.input as string | undefined; if (input === undefined) throw new BrainError("USAGE", "sync apply needs --input"); const workspace = await Workspace.open(brain!);
-    // The 0.16.0 migration's Question Status items are applied after every other item (cli §5.14.9).
     const split = splitQuestionStatus(await readJsonInput(input, "sync apply")); assertNoProblems(split.problems);
     const data = applyPlan(workspace, parsePlan(split.plan), now, args.options["record-only"] === true, args.options["skip-conflicted"] === true);
     if (split.questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, split.questionStatus, now));
     const warnings = lintWarnings(workspace.warnings()); const dryRun = args.options["dry-run"] === true; let op: string | undefined; if (!dryRun) { if (writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, data.log as [], now, "sync apply: review decisions"); else await workspace.commit(data.log as [], now); } const { log: _log, ...output } = data; const failed = Number((data.summary as Record<string, unknown>).failed ?? 0); return { data: { dry_run: dryRun, ...(op === undefined ? {} : { op }), ...output }, warnings, exitCode: failed > 0 ? 1 : 0, human: `${failed} failed items\n` }; },
 };
 
-/** `--row-state` (cli §5.34): one row's to-dos `{ page, items: [{ label, ticked, note }] }` as `cleanup ticks` takes them, or a list of such rows. */
 function parseRowStates(value: unknown): RowStates {
   const rows = Array.isArray(value) ? value : [value];
   const problems: InputProblem[] = [];
@@ -129,7 +119,6 @@ export const syncRenderCommand: Command = {
   name: "sync render", usage: "brain sync render (--changed | --ids <id>[,<id>…]) [--plan <plan.json> [--skip-conflicted]] [--row-state <file>] | --unpublish-drafts [--json]", summary: "Render Notion payloads without writing.", options: { changed: "boolean", ids: "string", plan: "string", "skip-conflicted": "boolean", "unpublish-drafts": "boolean", "row-state": "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now, environment }) {
     const changed = args.options.changed === true; const idsText = args.options.ids as string | undefined;
-    // The Draft pages from before 0.9.1, moved to the trash after a yes (cli §5.14.4, migration 0020).
     if (args.options["unpublish-drafts"] === true) {
       if (changed || idsText !== undefined || args.options.plan !== undefined || args.options["skip-conflicted"] === true || args.options["row-state"] !== undefined) throw new BrainError("USAGE", "--unpublish-drafts runs alone");
       const items = unpublishDrafts(await Workspace.open(brain!), now);
@@ -146,14 +135,11 @@ export const syncRenderCommand: Command = {
     const rowStatePath = args.options["row-state"] as string | undefined;
     const rowStates = rowStatePath === undefined ? undefined : parseRowStates(await readJsonInput(rowStatePath, "sync render"));
     const data = render(workspace, now, ids, held, rowStates);
-    // --skip-conflicted (cli §5.14.4, 0051): a conflicted row, and a report with a What to fix nobody has read, are held back whole.
     const withheld = new Map<string, string>(); const conflictedPages = new Set<string>();
     if (skipConflicted && plan !== undefined) {
       for (const item of plan.conflicts) { if (typeof item.brain_id === "string") withheld.set(item.brain_id, "ROW_CONFLICTED"); conflictedPages.add(String(item.page_id)); }
       for (const item of plan.report_fixes) if (!withheld.has(item.report)) withheld.set(item.report, "FIX_WAITING");
     }
-    // A note whose Notion text is unresolved is never overwritten (cli §5.14.7, 0054): a pending proposal, an unaccepted draft, or accepted wording not yet imported.
-    // Only its body waits when every row naming it says the page is not accepted (#221); an accepted page gets no write at all, since any write would make the acceptance look stale.
     const bodyOnly = new Set<string>();
     if (plan !== undefined) {
       const rows = [...plan.wording_waiting, ...plan.wording_held, ...plan.accepted_wording];
@@ -171,7 +157,6 @@ export const syncRenderCommand: Command = {
   },
 };
 
-/** A held note's update without its body (cli §5.14.7, #221): no body, no Refresh asked, and the body baselines in S left as they were. */
 function holdBody(item: RenderItem): void {
   item.body = null; item.sections = null;
   delete item.properties["Refresh asked"];
@@ -183,7 +168,6 @@ export const syncTasksCommand: Command = {
   async run({ args, brain }) {
     const meeting = args.options.meeting as string | undefined; const source = args.options.source as string | undefined; const direct = args.options.direct === true; const question = args.options.question as string | undefined; const input = args.options.input as string | undefined;
     if ([meeting !== undefined, source !== undefined, direct, question !== undefined].filter(Boolean).length !== 1 || input === undefined) throw new BrainError("USAGE", "sync tasks needs exactly one of --meeting, --source, --direct or --question, and --input");
-    // With Tasks off nothing is tracked, a question neither (capture-and-review §6.4).
     if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
     if (question !== undefined) {
       const { warnings, ...data } = renderQuestionTask(await Workspace.open(brain!), question, await readJsonInput(input, "sync tasks"));

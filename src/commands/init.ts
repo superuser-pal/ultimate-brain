@@ -25,7 +25,6 @@ interface TemplateFile {
   source: string;
 }
 
-/** `brain init <path>` (spec/cli.md §5.1). */
 export const initCommand: Command = {
   name: "init",
   usage: "brain init <path> [--owner <name>] [--force] [--no-git] [--set-default] [--json]",
@@ -41,8 +40,6 @@ export const initCommand: Command = {
     const target = resolve(expandHomePath(requested, home));
     const present = await inspectTarget(target);
     if (present.kind === "file") throw new BrainError("TARGET_NOT_EMPTY", `Brain target is not a directory: ${target}`);
-    // The package snapshot must be compatible before anything is written (spec/skills-delivery.md §6.1). A target that doesn't exist
-    // yet can't hit the other refusals, so it is refused before it is created.
     const product = installedProduct();
     const pkg = packageSnapshot(product.root, product.version);
     const problem = packageProblem(pkg);
@@ -80,8 +77,6 @@ export const initCommand: Command = {
       created.push(file.relative);
     }
 
-    // Product-owned skills: the package snapshot's listed files, in both trees (decisions 0029, 0038, 0059); like template files,
-    // existing ones are never overwritten.
     for (const skill of manifest.skills) {
       for (const file of skill.files) {
         const content = await readFile(join(pkg.folder, skill.name, file.path));
@@ -103,8 +98,6 @@ export const initCommand: Command = {
       created.push(LOCK);
     }
 
-    // The template includes an empty index, but build it rather than trusting that snapshot.
-    // With --force an existing index is left untouched along with every other existing template file.
     if (!skipped.includes("index.md")) {
       const { notes } = await scanNotes(root);
       const index = buildIndex(notes).markdown;
@@ -141,8 +134,6 @@ export const initCommand: Command = {
         default_config: defaultConfig,
         skills: { state: pin.state, name: pin.lock?.snapshot.name ?? null, version: pin.lock?.snapshot.version ?? null, competing },
       },
-      // The two next steps (§5.1, CC-156): build the space from the checklist the package ships, then connect.
-      // One next step (0078 §2): the setup skill gives the Notion template and every guide, so no path under product.path (spec/setup.md §1).
       human: `Initialized Ultimate Brain at ${root}\nNext: open Claude Code or Codex in ${root} and say "set up my brain"\n`,
     };
   },
@@ -202,7 +193,6 @@ async function defaultOwner(): Promise<string> {
   }
 }
 
-/** The two lines that give Git an identity; `brain upgrade` shows them too (spec/cli.md §5.15). */
 export const IDENTITY_COMMANDS = [
   '  git config --global user.name "Your Name"',
   '  git config --global user.email "you@example.com"',
@@ -214,18 +204,12 @@ const IDENTITY_MESSAGE = [
   "Then run the same brain init command again. Nothing was written.",
 ].join("\n");
 
-/** A leading `~`, `~/` or (on Windows) `~\` is the home folder, whatever the shell did with it (spec/cli.md §5.1); any other `~` is kept. */
 export function expandHomePath(path: string, home: string, platform: NodeJS.Platform = process.platform): string {
   if (path === "~") return home;
   if (path.startsWith("~/") || (platform === "win32" && path.startsWith("~\\"))) return join(home, path.slice(2));
   return path;
 }
 
-/**
- * Step 0 of spec/cli.md §5.1: Git must be able to commit in a new repository. `git var` runs in an empty temporary folder, so it
- * reads what a new repository reads (the environment, the global and the system configuration), and fails as `git commit` would.
- * Git not found is left to step 6's warning.
- */
 async function assertGitIdentity(): Promise<void> {
   try {
     await exec("git", ["--version"]);
@@ -265,7 +249,6 @@ async function writeDefaultConfig(
   brain: string,
   home: string,
 ): Promise<{ written: boolean; path_abs: string; previous: unknown }> {
-  // `home` is os.homedir(), or the folder tests inject: never the HOME variable, which Windows doesn't set (spec/cli.md §5.1).
   if (home === "") throw new BrainError("INTERNAL", "Cannot determine home directory for --set-default");
   const absoluteHome = resolve(home);
   const root = await realpath(absoluteHome);

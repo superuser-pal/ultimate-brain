@@ -48,7 +48,8 @@
     "test:scripts": "node --test tests/scripts-*.test.mjs",
     "pretest": "node --experimental-strip-types scripts/vendor-skills.mjs --check",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint:comments": "node scripts/comments.mjs check"
   },
   "engines": {
     "node": ">=22.6"

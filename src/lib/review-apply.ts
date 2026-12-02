@@ -12,8 +12,6 @@ import type { ReviewDecision } from "./review-plan.ts";
 import { formatDate } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 
-// Applying Review decisions item by item (capture-and-review §7.5 to §7.7): each item is atomic, nothing else is touched.
-
 export interface ReviewItemResult {
   proposal: string; item_id: string; decision: string; result: "applied" | "closed" | "deferred" | "skipped" | "failed"; reason?: string; message?: string; deferred_to?: string;
 }
@@ -26,13 +24,10 @@ export class Skip extends Error {
   constructor(code: string, message = code) { super(message); this.code = code; }
 }
 
-/** The value of an edited fact keeps the type of the source's value when it can (a number stays a number). */
 export function typed(proposed: string, original: unknown): unknown {
-  // Only a canonical number stays a number: `1e3`, `0x1F` and `0123` are text the user typed and are kept as typed.
   return typeof original === "number" && Number.isFinite(Number(proposed)) && String(Number(proposed)) === proposed ? Number(proposed) : proposed;
 }
 
-/** A link item names one value: a note id, or the exact title of one note (an edited link cannot be guessed). */
 export function linkValue(workspace: Workspace, proposed: string, original: unknown): unknown {
   const text = proposed.trim();
   if (text === "" || text.includes("\n")) throw new Skip("LINK_VALUE_UNKNOWN", "a link item takes one value");
@@ -50,7 +45,6 @@ export function applyReviewDecisions(workspace: Workspace, decisions: ReviewDeci
   const log: LogEntry[] = [];
   for (const decision of decisions) {
     const deferred: string[] = [];
-    // What each item's target held when the submission began: two accepted items on one note must not make the second see the first's write as a base change.
     const proposalNote = workspace.get(decision.proposal);
     const bases = new Map<string, { current_base_hash: string; held: boolean; source_excluded: boolean }>();
     if (proposalNote?.type === "proposal" && Array.isArray(proposalNote.attributes.items)) for (const view of transitionItems(proposalNote, workspace)) bases.set(view.item_id, { current_base_hash: view.current_base_hash, held: view.held, source_excluded: view.source_excluded });
@@ -75,15 +69,12 @@ export function applyReviewDecisions(workspace: Workspace, decisions: ReviewDeci
       }
       results.push(out);
     }
-    // A cleanup row whose items left no note restricted marks its suppression records reconciled, in the same unit (§5.3).
     const cleanupInput = record(workspace.get(decision.proposal)?.attributes.cleanup).input;
     if (typeof cleanupInput === "string" && results.some((entry) => entry.proposal === decision.proposal && entry.result === "applied")) {
       const checkpoint = workspace.checkpoint();
       try { reconcile(workspace, cleanupInput, `${today}T00:00:00Z`); } catch { workspace.restore(checkpoint); }
     }
-    // The deferred items of this submission move together to one new pending proposal, each under the id it had (§7.6).
     if (deferred.length > 0) {
-      // Creating the new proposal and recording the deferred items are one unit: if it fails, the items are still pending in the original.
       const checkpoint = workspace.checkpoint();
       try {
         const moved = deferItems(workspace, decision.proposal, deferred, today);
@@ -111,15 +102,13 @@ function applyItem(workspace: Workspace, decision: ReviewDecision, planned: Revi
   if (["applied", "closed"].includes(String(a.status))) throw new Skip("ALREADY_TERMINAL");
   const entry = list(a.items).map(record).find((candidate) => candidate.item_id === planned.item_id);
   if (entry === undefined) throw new Skip("UNKNOWN_ITEM");
-  if (list(a.item_decisions).map(record).some((done) => done.item_id === planned.item_id)) throw new Skip("ALREADY_DECIDED"); // applying again is a no-op
+  if (list(a.item_decisions).map(record).some((done) => done.item_id === planned.item_id)) throw new Skip("ALREADY_DECIDED");
 
-  // The skill re-read the page just before applying: the section and the wording must be the ones planned.
   if (planned.verified === undefined || planned.verified === null) throw new Skip("UNVERIFIED");
   if (planned.verified.snapshot_hash !== planned.snapshot_hash || planned.verified.proposed_hash !== planned.proposed_hash) throw new Skip("CHANGED_SINCE_PLAN");
   const view = bases.get(planned.item_id);
   if (view === undefined) throw new Skip("UNKNOWN_ITEM");
   const today_ = today;
-  // Checked before apply, even for an Accept: an item resting only on excluded evidence is closed stale and nothing is applied (§5.1).
   if (planned.decision === "stale" || (planned.decision === "accept" && view.source_excluded)) {
     if (!view.source_excluded) throw new Skip("NOT_EXCLUDED", "the item no longer rests on excluded evidence");
     rejectItem(workspace, proposal, entry, today_);
@@ -133,23 +122,19 @@ function applyItem(workspace: Workspace, decision: ReviewDecision, planned: Revi
     if (view.held) throw new Skip("HELD_SOURCE_EXCLUDED");
     const stored = record(record(record(a.notion_published)["@review"]).items)[planned.item_id] as { base_hash?: string } | undefined;
     if (stored?.base_hash === undefined) throw new Skip("NO_BASELINE");
-    // What the item was proposed against, what it was when planned, and what it is now must be one and the same.
     if (stored.base_hash !== view.current_base_hash || planned.base_hash !== view.current_base_hash) throw new Skip("BASE_CHANGED");
     if (planned.proposed === null || planned.proposed.trim() === "") throw new Skip("UNREADABLE_PROPOSED");
-    // The wording is bound to its hashes: what is applied is exactly the text that was hashed, planned and verified, never a text that merely travels with them.
     if ((decision.format === 2 ? wordingSha(planned.proposed) : textSha(planned.proposed)) !== planned.proposed_hash) throw new Skip("WORDING_NOT_BOUND");
     const rendered = record(record(record(a.notion_published)["@review"]).items)[planned.item_id] as { proposed_hash?: string } | undefined;
-    // Whether the user edited it is read from the hashes, not taken from the plan.
     acceptItem(workspace, proposal, entry, { ...planned, edited: rendered?.proposed_hash !== undefined && rendered.proposed_hash !== planned.proposed_hash }, today_);
   } else if (planned.decision === "reject") {
     rejectItem(workspace, proposal, entry, today_);
   }
   const state = planned.decision === "accept" ? "applied" : planned.decision === "reject" ? "closed" : "deferred";
-  if (state === "deferred") return state; // recorded with the new proposal it moves to, in one unit (see applyReviewDecisions)
+  if (state === "deferred") return state;
   record_(workspace, proposal.id, {
     item_id: planned.item_id, decision: planned.decision, decided_at: decision.decided_at, decided_by: "notion",
     proposed_hash: planned.proposed_hash, base_hash: planned.base_hash, snapshot_hash: planned.snapshot_hash, state, ...(planned.decision === "accept" && planned.edited ? { edited: true } : {}),
-    // Format 2: what was agreed in review stays in Git with the decision; a link item records the values it added when some were left out (§7.12.6).
     ...(typeof planned.agreed === "string" && planned.agreed.trim() !== "" ? { agreed: planned.agreed } : {}),
     ...(planned.decision === "accept" && planned.values !== undefined && planned.values.length < linkRefs(entry.ref).length ? { values: planned.values } : {}),
   }, decision, today_);
@@ -166,9 +151,7 @@ function acceptItem(workspace: Workspace, proposal: Note, entry: Record<string, 
   if (entry.kind === "note") {
     const note = workspace.get(String(entry.ref));
     if (note === undefined) throw new Skip("UNKNOWN_ID", `No note ${String(entry.ref)}`);
-    // Only a draft can be accepted: one that is already reviewed is simply recorded, any other state (archived, disputed) is not for this item to change.
     if (note.attributes.lifecycle === "reviewed") {
-      // Already reviewed: nothing to promote, but wording the user edited is still theirs to apply, never dropped.
       if (planned.edited) {
         const document = workspace.edit(note);
         document.body = bodyOf(proposed);
@@ -186,8 +169,6 @@ function acceptItem(workspace: Workspace, proposal: Note, entry: Record<string, 
     return;
   }
   if (entry.kind === "link" && (planned.values !== undefined || (Array.isArray(entry.ref) && entry.ref.length > 1))) {
-    // Format 2: the item adds the values still in its wording, each one of its own (capture-and-review §7.12.6). A grouped item on a format-1
-    // page adds all of them, and its edited wording can't name one value.
     const refs = linkRefs(entry.ref);
     if (planned.values === undefined && planned.edited) throw new Skip("LINK_VALUE_UNKNOWN", "a link item of several values is edited on a format-2 page only");
     const chosen = planned.values ?? refs;
@@ -217,7 +198,6 @@ function acceptItem(workspace: Workspace, proposal: Note, entry: Record<string, 
     return;
   }
   const change = record(list(a.changes)[Number(entry.ref)]);
-  // A fact's wording carries its markers on a format-2 page: the value is the wording without them, and a value equal to the source's is not a correction.
   const factValue = change.kind === "update_fact" ? withoutMarkers(proposed) : proposed;
   const edited = planned.edited && !(change.kind === "update_fact" && factValue === String(change.after));
   const value = !edited ? undefined : change.kind === "update_fact" ? typed(factValue, change.after) : proposed;
@@ -226,7 +206,7 @@ function acceptItem(workspace: Workspace, proposal: Note, entry: Record<string, 
 }
 
 function rejectItem(workspace: Workspace, _proposal: Note, entry: Record<string, unknown>, today: string): void {
-  if (entry.kind !== "note") return; // a link or a change simply is not applied
+  if (entry.kind !== "note") return;
   const note = workspace.get(String(entry.ref));
   if (note === undefined || note.attributes.lifecycle !== "draft") return;
   const document = workspace.edit(note);
@@ -235,7 +215,6 @@ function rejectItem(workspace: Workspace, _proposal: Note, entry: Record<string,
   workspace.save(note.path, document);
 }
 
-/** Record one item decision in the proposal file, and close the proposal when no item is pending (§7.6). */
 function record_(workspace: Workspace, id: string, entry: Record<string, unknown>, decision: ReviewDecision, today: string): void {
   const proposal = workspace.get(id)!;
   const document = workspace.edit(proposal);
@@ -252,12 +231,10 @@ function record_(workspace: Workspace, id: string, entry: Record<string, unknown
   workspace.save(proposal.path, document);
 }
 
-/** One item as it moves to the deferred proposal: its id, its new reference and its passages. */
 function carried(item: Record<string, unknown>, kind: string, ref: unknown): Record<string, unknown> {
   return { item_id: String(item.item_id), kind, ref, ...(item.passages === undefined ? {} : { passages: item.passages }) };
 }
 
-/** The deferred items of a proposal, written as one new pending proposal under their own ids (the references re-indexed). */
 function deferItems(workspace: Workspace, id: string, itemIds: string[], today: string): string {
   const proposal = workspace.get(id)!;
   const p = proposal.attributes;
@@ -273,7 +250,6 @@ function deferItems(workspace: Workspace, id: string, itemIds: string[], today: 
     kind: "review_notes",
     title: reviewTitle(workspace, source, changes.length, notes.length, links.length, "Deferred from"),
     notes, links, ...(changes.length === 0 ? {} : { changes }),
-    // A deferred item keeps its id and its passages (schema §11.5); a legacy one stays legacy.
     items: [
       ...changeRefs.map((ref, index) => carried(pick("change").find((item) => Number(item.ref) === ref)!, "change", index)),
       ...notes.map((note) => carried(pick("note").find((item) => item.ref === note)!, "note", note)),

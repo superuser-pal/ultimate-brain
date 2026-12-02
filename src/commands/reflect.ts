@@ -4,13 +4,11 @@ import { scanNotes } from "../lib/notes.ts";
 import { reflectCandidates } from "../lib/reflect.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 
-/** `brain reflect --candidates` (spec/cli.md §5.32). */
 export const reflectCommand: Command = {
   name: "reflect",
   usage: "brain reflect --candidates [--limit <n>] [--offset <n>] [--json]",
   summary: "Return clusters of notes that may disagree, be stale or duplicated, and recurring terms, for the brain-reflect skill.",
   options: { candidates: "boolean", limit: "string", offset: "string" },
-  // A bare `brain reflect` is refused below with the skill's name, before any extra argument (§5.32).
   needsBrain: true,
   async run({ args, brain, now }) {
     if (args.options.candidates !== true) throw new BrainError("USAGE", "brain reflect requires --candidates; use the brain-reflect skill to tidy the brain");

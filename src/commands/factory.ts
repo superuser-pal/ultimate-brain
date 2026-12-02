@@ -19,9 +19,6 @@ import { formatTimestamp } from "../lib/time.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { Workspace } from "../lib/workspace.ts";
 
-// `brain factory` (spec/cli.md §5.39; decision 0113 §1, §4, §6). Nothing here writes in a Factory's folder or calls Notion.
-
-/** brain.json with one entry replaced, or added at the end, checked against its schema. */
 function withEntry(brain: Brain, factories: readonly Factory[], entry: Factory): string {
   const list = factories.some((other) => other.id === entry.id) ? factories.map((other) => (other.id === entry.id ? entry : other)) : [...factories, entry];
   const next = { ...structuredClone(brain.config), factories: list };
@@ -39,7 +36,6 @@ function assertOn(brain: Brain): void {
   if (!factoriesOn(brain.config)) throw new BrainError("MODULE_OFF", "The Factories module is off: brain modules on factories");
 }
 
-/** The entries and the one a command names, with the module on. */
 async function named({ args, brain, environment }: CommandContext, usage: string): Promise<{ notes: Note[]; factories: Factory[]; entry: Factory }> {
   const [reference] = args.positionals;
   if (reference === undefined) throw new BrainError("USAGE", `Name the Factory: ${usage}`);
@@ -49,7 +45,6 @@ async function named({ args, brain, environment }: CommandContext, usage: string
   return { notes, factories, entry: findFactory(factories, reference) };
 }
 
-/** One Factory as `list` and `read` show it: its Area and Projects filled in from the link. */
 function shown(brain: Brain, entry: Factory): Record<string, unknown> {
   return {
     id: entry.id, name: entry.name, ...(entry.repo === undefined ? { path: entry.path } : { repo: entry.repo }),
@@ -61,7 +56,6 @@ function shown(brain: Brain, entry: Factory): Record<string, unknown> {
 
 const list = (value: unknown): string[] | undefined => (Array.isArray(value) ? [...new Set(value as string[])] : undefined);
 
-/** The name as it is kept, checked against the other entries (FACTORY_EXISTS). */
 function checkName(factories: readonly Factory[], name: string, except?: string): string {
   const trimmed = name.trim();
   if (trimmed === "") throw new BrainError("INPUT_INVALID", "--name must not be empty");
@@ -70,12 +64,11 @@ function checkName(factories: readonly Factory[], name: string, except?: string)
   return trimmed;
 }
 
-/** The refusals for the folder of a Factory (§5.39 `add`), and the archived entry of that folder, if any. */
 async function checkFolder(brain: Brain, factories: readonly Factory[], path: string, home: string | undefined, except?: string): Promise<Factory | undefined> {
   if (!isAbsoluteOrHome(path)) throw new BrainError("INPUT_INVALID", `--path ${path} must be absolute or start with ~/`);
   const folder = resolve(expandPath(path, home));
   let directory = false;
-  try { directory = (await stat(folder)).isDirectory(); } catch { /* missing */ }
+  try { directory = (await stat(folder)).isDirectory(); } catch {}
   if (!directory) throw new BrainError("INPUT_INVALID", `--path ${path} isn't an existing folder`);
   const key = folderKey(folder);
   const root = folderKey(brain.root);
@@ -94,7 +87,6 @@ function checkPlace(notes: readonly Note[], area: string | undefined, projects: 
   for (const id of projects) if (typeOf(id) !== "project") throw new BrainError("UNKNOWN_ID", `No Project with id ${id}`);
 }
 
-/** Plan files relative to the folder, written with `/` on Windows too; they needn't exist yet. */
 function checkPlan(files: readonly string[]): string[] {
   return [...new Set(files.map((file) => {
     const path = process.platform === "win32" ? file.replaceAll("\\", "/") : file;
@@ -103,7 +95,6 @@ function checkPlan(files: readonly string[]): string[] {
   }))];
 }
 
-/** `brain factory list` (spec/cli.md §5.39). */
 export const factoryListCommand: Command = {
   name: "factory list",
   usage: "brain factory list [--json]",
@@ -122,7 +113,6 @@ export const factoryListCommand: Command = {
   },
 };
 
-/** `brain factory add` (spec/cli.md §5.39): a folder that isn't a linked repo. */
 export const factoryAddCommand: Command = {
   name: "factory add",
   usage: "brain factory add --path <path> --name <name> --area <area-id> [--project <prj-id>]… [--plan <file>]… [--json]",
@@ -147,7 +137,6 @@ export const factoryAddCommand: Command = {
   },
 };
 
-/** `brain factory set <factory>` (spec/cli.md §5.39). */
 export const factorySetCommand: Command = {
   name: "factory set",
   usage: "brain factory set <factory> [--name <name>] [--path <path>] [--area <area-id>] [--project <prj-id>…|--no-projects] [--plan <file>…|--no-plan] [--json]",
@@ -182,7 +171,6 @@ export const factorySetCommand: Command = {
   },
 };
 
-/** `brain factory archive <factory>` (spec/cli.md §5.39): a plain folder's Factory left by a setup that stopped. */
 export const factoryArchiveCommand: Command = {
   name: "factory archive",
   usage: "brain factory archive <factory> [--json]",
@@ -207,7 +195,6 @@ async function reading(context: CommandContext, entry: Factory): Promise<Factory
   return readFactory(context.brain!, entry, issues === undefined ? undefined : await readJsonInput(issues, "factory"), context.environment.homeDirectory);
 }
 
-/** `brain factory read <factory>` (spec/cli.md §5.39). */
 export const factoryReadCommand: Command = {
   name: "factory read",
   usage: "brain factory read <factory> [--issues <file|->] [--json]",
@@ -222,7 +209,6 @@ export const factoryReadCommand: Command = {
   },
 };
 
-/** `brain factory overview <factory>` (spec/cli.md §5.39, connected-workflows.md §9.1). */
 export const factoryOverviewCommand: Command = {
   name: "factory overview",
   usage: "brain factory overview <factory> --input <file|-> [--issues <file>] [--written <sha256>] [--json]",
@@ -244,7 +230,6 @@ export const factoryOverviewCommand: Command = {
 
     if (written !== sha256) throw new BrainError("STALE_RECORD", `The folder or the tasks of ${entry.name} changed since this overview was built: build it and write it again`);
     const overview: OverviewRecord = unchanged ? { ...entry.overview!, folder: read.folder!, tasks: read.tasks } : { as_of: asOf, by: input.by, sha256, folder: read.folder!, tasks: read.tasks };
-    // The skill set Overview as of on the row itself, so the next render must not send it again.
     const next = orderedFactory({ ...entry, overview, ...(!unchanged && entry.published !== undefined ? { published: { ...entry.published, "Overview as of": { start: asOf, end: null } } } : {}) });
     if (!isDeepStrictEqual(next, orderedFactory(entry))) {
       const workspace = await Workspace.open(brain!);
