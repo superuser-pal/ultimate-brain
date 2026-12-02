@@ -39,7 +39,10 @@ export function atLeast(version, release) {
 }
 
 /** Whether a scenario's verdict blocks a release of this package: not before its `blockingSince`. */
-export const blocks = (scenario, version) => !scenario.blockingSince || atLeast(version, scenario.blockingSince);
+export const blocks = (scenario, version, agent) => {
+  const since = scenario.blockingSince && typeof scenario.blockingSince === "object" ? scenario.blockingSince[agent] : scenario.blockingSince;
+  return !since || atLeast(version, since);
+};
 
 /**
  * How many more runs a scenario gets after its runs so far: under a plan that reruns, a model scenario that is not a
@@ -123,7 +126,7 @@ export function renderResults(results) {
   for (const e of results.environment ?? []) lines.push(`- environment: ${e}`);
   if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
   lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
-  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return s.not_run ? "not run" : !v ? "—" : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}`; }).join(" | ")} |`);
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; const until = v?.blocking === false ? ` (reported until ${s.blocking_since?.[a]})` : ""; return s.not_run ? "not run" : !v ? "—" : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)${until}` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}${until}`; }).join(" | ")} |`);
   const unavailable = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => r.unavailable || r.environment)));
   if (unavailable.length) {
     lines.push("", "## Incomplete: agent unavailable or environment (neither a pass nor a fail)", "");
