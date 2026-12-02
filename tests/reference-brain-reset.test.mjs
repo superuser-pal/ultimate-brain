@@ -7,20 +7,32 @@ import { mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 import { DATABASES } from "../eval/reference-brain/schema.mjs";
+import { build } from "../eval/reference-brain/build.mjs";
+import { bodyOf, planCounts, planOf, writtenAt } from "../eval/reference-brain/link.mjs";
+import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { convertMarkdown } from "../eval/e2e/lib/pull.mjs";
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const id = (n) => n.toString(16).padStart(32, "0");
 const SPACE = id(1), DATA = id(2);
 
-// A space with the twelve databases, empty, and a counter of every write it is sent.
-function fakeNotion() {
+// How 0.19.0-rc.2's space gave a body back (CC-463): a link to a page as `https://app.notion.com/p/<id>`, where the
+// reset sent `https://www.notion.so/<id>`, and a bare domain as a link to it.
+const rc2ReadBack = (markdown) => markdown
+  .replace(/https:\/\/www\.notion\.so\/([0-9a-f]{32})/g, "https://app.notion.com/p/$1")
+  .replace(/(?<![\w[(/.])(Fly\.io)(?![\w\]])/g, "[$1](http://$1)");
+
+// A space with the twelve databases, empty, and a counter of every write it is sent. A page keeps the Markdown it was
+// given and gives it back through `readBack` (as sent, unless a test says otherwise).
+function fakeNotion({ readBack = (markdown) => markdown } = {}) {
   const names = Object.keys(DATABASES);
   const dbs = Object.fromEntries(names.map((name, i) => [id(100 + i), { name, source: id(200 + i) }]));
   const sources = Object.fromEntries(Object.entries(dbs).map(([db, v]) => [v.source, db]));
   const pages = new Map(); // id → { parent, in_trash, properties, edited }
   const blocks = { [SPACE]: [{ id: DATA, type: "child_page", child_page: { title: "Brain Data" }, parent: { type: "page_id", page_id: SPACE } }], [DATA]: Object.keys(dbs).map((db) => ({ id: db, type: "child_database", parent: { type: "page_id", page_id: DATA } })) };
-  const writes = [];
+  const writes = [], bodyReads = [];
   let n = 1000, clock = 0;
   const page = (k) => ({ object: "page", id: k, parent: pages.get(k).parent, in_trash: pages.get(k).in_trash, properties: pages.get(k).properties, last_edited_time: pages.get(k).edited });
   const server = createServer((req, res) => {
@@ -32,11 +44,17 @@ function fakeNotion() {
       if (req.method !== "GET" && tail !== "query") writes.push(`${req.method} /${kind}${key ? "/…" : ""}${tail ? `/${tail}` : ""}`);
       if (kind === "pages" && req.method === "POST") {
         const made = id(n++);
-        pages.set(made, { parent: body.parent, in_trash: false, properties: body.properties, edited: `t${clock++}` });
+        pages.set(made, { parent: body.parent, in_trash: false, properties: body.properties, markdown: body.markdown ?? "", edited: `t${clock++}` });
         if (body.parent.page_id) (blocks[body.parent.page_id] ||= []).push({ id: made, type: "child_page", child_page: { title: body.properties.title.title[0].text.content }, parent: body.parent });
         return send(200, page(made));
       }
       if (kind === "pages" && key === SPACE) return send(200, { object: "page", id: SPACE, parent: { type: "workspace", workspace: true }, properties: { title: { title: [{ plain_text: "A test space" }] } } });
+      if (kind === "pages" && pages.has(key) && tail === "markdown") {
+        const p = pages.get(key);
+        if (req.method === "PATCH") { p.markdown = body.replace_content.new_str; p.edited = `t${clock++}`; }
+        else bodyReads.push(key);
+        return send(200, { object: "page_markdown", id: key, markdown: readBack(p.markdown), truncated: false, unknown_block_ids: [] });
+      }
       if (kind === "pages" && pages.has(key)) {
         if (req.method === "PATCH") { const p = pages.get(key); if (body.in_trash) p.in_trash = true; if (body.properties) Object.assign(p.properties, body.properties); p.edited = `t${clock++}`; }
         return send(200, page(key));
@@ -47,7 +65,7 @@ function fakeNotion() {
       send(404, { message: `no ${req.method} ${req.url}` });
     });
   });
-  return { server, writes, pages, sources: Object.fromEntries(Object.entries(dbs).map(([, v]) => [v.name, v.source])) };
+  return { server, writes, bodyReads, pages, sources: Object.fromEntries(Object.entries(dbs).map(([, v]) => [v.name, v.source])) };
 }
 
 const run = (port, state, ...args) => runIn({}, port, state, "--zone", "UTC", ...args);
@@ -152,4 +170,54 @@ test("a seed date reaches the space unchanged whatever the machine's zone", asyn
       }
     } finally { notion.server.close(); }
   }
+});
+
+// 0.19.0-rc.2's sync-pull, offline (CC-463): the reference brain recorded each report's and Document's `@notion_body` as
+// the hash of the body it planned to write, Notion gave ten of those bodies back otherwise, and the next plan held them
+// as UNACCEPTED_DRAFT (wording_held 13, where the seed plants 3). The reset now reads each one back.
+test("the reset keeps each compared body as Notion gives it back, and the next plan holds only what was planted (CC-463)", async () => {
+  const notion = fakeNotion({ readBack: rc2ReadBack });
+  await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
+  const port = notion.server.address().port;
+  const state = mkdtempSync(join(tmpdir(), "ub-reset-readback-"));
+  const A = "2026-12-01";
+  const sha = (text) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+  try {
+    const first = await run(port, state, "--root", SPACE);
+    assert.equal(first.code, 0, first.out);
+    const map = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+    const { records } = build(A);
+    const page = (key) => map[key].page;
+    // Notion's read-back of a page, converted as the pull converts it (eval/e2e/lib/pull.mjs).
+    const back = (key) => convertMarkdown(rc2ReadBack(notion.pages.get(page(key)).markdown)).body_markdown;
+    const compared = records.rows.filter((r) => r.database === "Documents" && r.brain_id && ["Promoted", "Workflow", "Report"].includes(r.properties.Origin?.value));
+    assert.equal(compared.length, 23);
+    assert.match(first.out, /· 23 bodies read back ·/);
+    for (const r of compared) assert.equal(map[r.key].notion_body, sha(back(r.key)), r.key);
+    // rc.2's eleven bodies that Notion gave back otherwise (ten held as drafts, and the accepted report); the map holds Notion's, not the planned text.
+    const changed = compared.filter((r) => back(r.key) !== bodyOf(r, page)).map((r) => r.key);
+    assert.equal(changed.length, 11, changed.join(", "));
+    for (const key of changed) assert.notEqual(map[key].notion_body, sha(bodyOf(records.rows.find((r) => r.key === key), page)), key);
+    // A row of any other database is not read back.
+    assert.ok(Object.entries(map).every(([key, v]) => key === "__root" || (v.notion_body === undefined) === !compared.some((r) => r.key === key)));
+
+    // The brain linked to this space, then a pull of it: only the planted wording items.
+    const out = mkdtempSync(join(tmpdir(), "ub-reset-readback-brain-"));
+    const { linked, expected } = writeBrain({ out, anchor: A, map, databases: JSON.parse(readFileSync(join(state, "databases.json"), "utf8")) });
+    assert.deepEqual(linked.remainder, []);
+    const { plan } = planOf({ brain: join(out, "brain"), records, page, now: `${A}T09:00:00Z`, edited: writtenAt(A), read: (r) => back(r.key) });
+    assert.deepEqual(planCounts(plan).wording_by_reason, { EDITED_AFTER_ACCEPTANCE: 1, NO_BASELINE: 3 });
+    assert.deepEqual(planCounts(plan), expected.plan);
+
+    // A reset of the same space reads nothing back again; a body it writes again, it reads back again.
+    notion.bodyReads.length = 0;
+    const second = await run(port, state);
+    assert.match(second.out, /unchanged \d+ · trashed 0 · 0 bodies read back/, second.out);
+    assert.deepEqual(notion.bodyReads, []);
+    const report = page("doc:report-orbit-budget");
+    await fetch(`http://127.0.0.1:${port}/v1/pages/${report}/markdown`, { method: "PATCH", body: JSON.stringify({ type: "replace_content", replace_content: { new_str: "Changed by hand.\n" } }) });
+    const third = await run(port, state);
+    assert.match(third.out, /updated 1 · .* · 1 bodies read back/, third.out);
+    assert.deepEqual(notion.bodyReads, [report]);
+  } finally { notion.server.close(); }
 });
