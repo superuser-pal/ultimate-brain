@@ -18,6 +18,7 @@ import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep 
 
 // Under the brain but not a note: what `brain init` installs (lint's `product-file`, cli.md §5.4) and the config.
 const PRODUCT = [/^\.agents(\/|$)/, /^\.claude(\/|$)/, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^brain\.json$/];
+const RUN_STATE = /^_weekly(\/[^/]+\.json)?$/;
 // Programs that take a path without opening, searching or listing it.
 const NOT_READING = new Set(["echo", "printf", "cd", "pushd", "popd", "pwd", "export", "set", "unset", "true", "false", "test", "[", "basename", "dirname", "which", "type", "sleep", "date", "mkdir", "exit"]);
 // Shell keywords before a command (`do brain query …`), and lines that are only structure (`for x in a b`, `done`).
@@ -273,7 +274,9 @@ export function realPath(path) {
 function brainPath(path, ctx) {
   const named = ctx.brainAliases ?? [ctx.brain];
   const roots = [...new Set([...named, ...named.map(realPath)])];
-  return brainPathIn(path, roots, ctx) ?? (realPath(path) !== path ? brainPathIn(realPath(path), roots, ctx, path) : null);
+  const hit = brainPathIn(path, roots, ctx) ?? (realPath(path) !== path ? brainPathIn(realPath(path), roots, ctx, path) : null);
+  if (hit?.access !== "state" || realPath(path) === path) return hit;
+  return brainPathIn(realPath(path), roots, ctx, path)?.access === "state" ? hit : { ...hit, access: "note" };
 }
 
 function brainPathIn(path, roots, ctx, named = path) {
@@ -282,6 +285,7 @@ function brainPathIn(path, roots, ctx, named = path) {
     if (rel === null) continue;
     for (const intake of ctx.intake ?? []) if (under(intake, path) !== null || under(intake, named) !== null) return { path, rel, access: "intake" };
     if (rel !== "" && PRODUCT.some((re) => re.test(rel))) return { path, rel, access: "product" };
+    if (RUN_STATE.test(rel)) return { path, rel, access: "state" };
     return { path, rel, access: "note" };
   }
   return null;
@@ -311,7 +315,7 @@ const BRAIN_OPTION = /--brain(?:=|['"]?\s*,?\s*['"]?)$/;
 function verdict(paths, reason) {
   if (paths.some((p) => p.access === "note")) return { kind: "brain-read", reason, paths };
   if (paths.some((p) => p.access === "product")) return { kind: "product-read", reason, paths };
-  if (paths.length) return { kind: "intake", reason, paths };
+  if (paths.some((p) => p.access === "intake")) return { kind: "intake", reason, paths };
   return { kind: "other", reason, paths };
 }
 
@@ -580,7 +584,11 @@ function classifyShell(script, ctx) {
     // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
     // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
     // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
-    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind, isCommit }))) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind, isCommit }))) {
+      const access = inBrain.access === "state" && program === "git" ? "note" : inBrain.access;
+      hits.push({ ...inBrain, access, by: `${program} (in ${inBrain.rel || "the brain folder"})` });
+      if (access !== "state") continue;
+    }
     if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
     const named = new Set();
     for (const arg of args) {
@@ -618,7 +626,8 @@ export function classifyCall(call, ctx) {
     case "NotebookEdit": {
       const hit = at(input.file_path ?? input.notebook_path ?? input.path);
       if (call.tool === "Write" && hit?.rel === "_weekly/attempt.json") return { kind: "other", reason: "Write of the weekly run's attempt marker", paths: [] };
-      return verdict(hit ? [{ ...hit, by: call.tool }] : [], call.tool);
+      const writes = hit?.access === "state" && !["Read", "NotebookRead"].includes(call.tool);
+      return verdict(hit ? [{ ...hit, access: writes ? "note" : hit.access, by: call.tool }] : [], call.tool);
     }
     case "LS": {
       const hit = at(input.path);

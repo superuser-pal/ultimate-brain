@@ -631,7 +631,7 @@ test("rc.2's other hits: git rev-list and clean, jq's filter, the weekly attempt
 
   assert.equal(call("Write", { file_path: join(brain, "_weekly", "attempt.json"), content: "{}" }), "other");
   assert.equal(call("Write", { file_path: join(brain, "_weekly", "state.json"), content: "{}" }), "brain-read", "the CLI writes state.json, not the skill");
-  assert.equal(call("Read", { file_path: join(brain, "_weekly", "attempt.json") }), "brain-read");
+  assert.equal(call("Read", { file_path: join(brain, "_weekly", "attempt.json") }), "other", "run state, from CC-478");
   assert.equal(call("Write", { file_path: join(brain, "knowledge", "decisions", "a.md"), content: "x" }), "brain-read");
 
   const broken = `cd $TMPDIR/ing && node -e '\nconst b={body:"Three ideas from the owner's notes; most clients take the middle one."};\nrequire("fs").writeFileSync("x.json",JSON.stringify(b));'\ncd ${brain} && cat knowledge/decisions/a.md`;
@@ -642,7 +642,7 @@ test("rc.2's other hits: git rev-list and clean, jq's filter, the weekly attempt
   for (const c of ["ls sources/", `grep -o "notion:42849566[0-9a-f-]*\\|extract_of: [0-9a-f-]*" sources/2026/s.md`, "grep -h 'Kessel' log/*.md 2>/dev/null"]) assert.equal(kind(c), "brain-read", c);
 });
 
-test("rc.3's git hits: git add -u, git var, git reset and git show --stat are no read; a read of the same shape still is (CC-478)", () => {
+test("rc.3's hits: git add -u, git var, git reset, git show --stat and the weekly run state are no read; a read of the same shape still is (CC-478)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc3-"));
   const brain = join(w, "brain");
   for (const d of [["knowledge", "decisions"], ["_weekly"]]) mkdirSync(join(brain, ...d), { recursive: true });
@@ -666,6 +666,17 @@ test("rc.3's git hits: git add -u, git var, git reset and git show --stat are no
 
   for (const c of ["git add -u", "git add -u && git commit -q -m x", "git add --update", "git commit -u -m x", "git status -u --porcelain", "git push -u origin main", "git ls-files -u"]) assert.equal(kind(c), "other", c);
   for (const c of ["git log -u", "git log -U3", "git log --unified=5", "git log -1 -pU1", "git diff --stat -U3", "git diff --stat --unified=1", "git diff --stat -W", "git stash show -u", "git add -p", "git add --patch"]) assert.equal(kind(c), "brain-read", c);
+
+  for (const c of ["ls _weekly", "ls _weekly 2>/dev/null", "ls -la _weekly/", "ls _weekly/*.json", "cd _weekly && ls", "cat _weekly/state.json", "jq '.weeks' _weekly/state.json", "rm -f _weekly/attempt.json"]) assert.equal(kind(c), "other", c);
+  for (const [tool, input] of [["Read", { file_path: join(brain, "_weekly", "state.json") }], ["Read", { file_path: join(brain, "_weekly", "attempt.json") }], ["LS", { path: join(brain, "_weekly") }], ["Glob", { path: join(brain, "_weekly"), pattern: "*.json" }], ["Grep", { path: join(brain, "_weekly"), pattern: "W48" }]]) assert.equal(call(tool, input), "other", `${tool} ${JSON.stringify(input)}`);
+  for (const c of ["cat _weekly/notes.md", "ls _weekly knowledge", "cat knowledge/decisions/a.md", "cd _weekly && git diff", "cd _weekly && git show HEAD", "cd _weekly && cat ../knowledge/decisions/a.md", "cd _weekly && ls ..", "git diff _weekly/state.json"]) assert.equal(kind(c), "brain-read", c);
+  for (const [tool, input] of [["Read", { file_path: join(brain, "_weekly", "notes.md") }], ["Write", { file_path: join(brain, "_weekly", "state.json"), content: "{}" }], ["Edit", { file_path: join(brain, "_weekly", "state.json"), old_string: "{}", new_string: "[]" }], ["Glob", { path: brain, pattern: "_weekly/../knowledge/*" }]]) assert.equal(call(tool, input), "brain-read", `${tool} ${JSON.stringify(input)}`);
+  assert.equal(kind("cd _weekly && cat ../knowledge/decisions/a.md", { inBrain: undefined }), "brain-read", "the native run's rule: a note named from the run state's folder");
+  if (process.platform !== "win32") {
+    symlinkSync(join("..", "knowledge", "decisions", "a.md"), join(brain, "_weekly", "link.json"));
+    assert.equal(kind("cat _weekly/link.json"), "brain-read", "a link from the run state to a note");
+    assert.equal(call("Read", { file_path: join(brain, "_weekly", "link.json") }), "brain-read");
+  }
 
   for (const c of ["git var GIT_AUTHOR_IDENT", "git var -l", "git reset", "git reset -q HEAD -- knowledge/decisions/a.md", "git reset -q --soft HEAD~1; git reset -q", "git reset --hard HEAD"]) assert.equal(kind(c), "other", c);
   for (const c of ["git reset -p", "git reset --patch HEAD"]) assert.equal(kind(c), "brain-read", c);
