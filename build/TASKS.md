@@ -422,7 +422,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-466 | No code comments in tests/ | `tests/` | after CC-465 | `todo` |
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | after CC-465 | `todo` |
 | CC-468 | No code comments in eval/ | `eval/` | after CC-465 | `todo` |
-| CC-469 | Every release lowers the comment baseline and never raises it | `scripts/`, `decisions/`, `docs/releasing.md`, AGENTS.md | the author's request of 2026-12-02; stacked on CC-465 | `in progress` |
+| CC-469 | Every release lowers the comment baseline and never raises it | `scripts/`, `decisions/`, `docs/releasing.md`, AGENTS.md | the author's request of 2026-12-02; stacked on CC-465 | `review` |
 | CC-418 | Add the 0.18.0 smoke run's trust-34 and trust-14 to CC-413 | this plan | the author's yes of 2026-11-27; merged after the 0.18.0 release | `done` (#516) |
 | CC-419 | Close 0.18.0: its section to HISTORY.md, U-47 and U-48 noted, rows CC-420 to CC-422 | this plan, HISTORY.md, `.gitignore`, `scripts/common.mjs` and its test | after 0.18.0 is released | `done` (#517) |
 | CC-420 | The unattended catch-up's `skipped` count says what a conflicted row and a report fix count as | `spec/cli.md` §3.9, `src/`, `tests/`, the fork if a skill gives it | contract first; any skill text in CC-381's release | `todo` |
@@ -636,7 +636,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR if the folder is too large to review in one; a harness that no release runs any more may be deleted instead, with the author's yes.
 **Acceptance:** the baseline holds no file under eval/; each PR gives the counts per category and links each issue and decision; `npm test`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
-### CC-469 · Every release lowers the comment baseline and never raises it · `in progress`
+### CC-469 · Every release lowers the comment baseline and never raises it · `review`
 **Release:** 0.20.0
 **Changelog:** development only: each planned release must lower the comment baseline, and no release may raise a file's count.
 **Added by the author's request of 2026-12-02:** run the comment clean-up once every release, so comments never build up. Stacked on CC-465 (#559).
