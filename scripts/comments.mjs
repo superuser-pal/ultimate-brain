@@ -10,13 +10,14 @@ export const BASELINE = "scripts/comments-baseline.json";
 const SOURCE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
 const EXCLUDED = /^(?:\.agents|sources|dist|node_modules)\//;
 const DIRECTIVE = /^(?:#!|\/\/\/\s*<reference\b|\/\/\s*@ts-|\/\*\s*@ts-)/;
+const NOTICE = /\b(?:Copyright|SPDX-License-Identifier)\b/;
 const MARK = "\u0000";
 
 const USAGE = `Usage: node scripts/comments.mjs <command>
   check             fail when a file has more or fewer comments than ${BASELINE} allows
   update            lower ${BASELINE} to the current counts (writes it when missing); refuses to raise one
   list <path...>    print each comment block as JSON, for classification
-  strip <path...>   remove every comment from the files (directives stay)`;
+  strip <path...>   remove every comment from the files (directives and license notices stay)`;
 
 export function commentRanges(path, text) {
   const kind = /\.[mc]?ts$/.test(path) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
@@ -32,7 +33,7 @@ export function commentRanges(path, text) {
   return [...ranges.values()]
     .sort((a, b) => a.pos - b.pos)
     .map(({ pos, end }) => ({ pos, end, text: text.slice(pos, end) }))
-    .filter((range) => !DIRECTIVE.test(range.text));
+    .filter((range) => !DIRECTIVE.test(range.text) && !NOTICE.test(range.text));
 }
 
 export function commentBlocks(path, text) {

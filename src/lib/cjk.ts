@@ -1,7 +1,5 @@
 // CJK n-grams for query terms (spec/cli.md §5.13 step 1, "Terms").
-// Adapted from claude-obsidian scripts/bm25-index.py (`_script_runs`, `_cjk_ngrams`) at commit
-// 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel. Written in TypeScript from
-// reading the file, through eval/retrieval-0.12/tokenize.ts (`brainWithCjk`); none of its code is run.
+// Adapted from claude-obsidian scripts/bm25-index.py (`_script_runs`, `_cjk_ngrams`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 // This repo's adaptation: the CLI's own words for everything but CJK, and upstream's n-grams for the CJK runs the words drop.
 // CJK runs are cut out before the words' NFKD, so marks such as the dakuten in が are never stripped from them.
 

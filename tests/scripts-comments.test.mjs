@@ -65,6 +65,12 @@ test("strip keeps directives and text that only looks like a comment", () => {
   assert.equal(stripComments("x.ts", input), "// @ts-expect-error reason\nconst z: string = 1;\n/// <reference types=\"node\" />\nconst t = `// not ${1}`;\n");
 });
 
+test("strip keeps a license notice and the check does not count it", () => {
+  const input = "// Adapted from upstream x.py at commit abc, MIT License, Copyright (c) 2026 Someone.\n// why\nexport const a = 1;\n";
+  assert.equal(stripComments("x.ts", input), "// Adapted from upstream x.py at commit abc, MIT License, Copyright (c) 2026 Someone.\nexport const a = 1;\n");
+  assert.equal(commentBlocks("x.ts", input).length, 1);
+});
+
 test("strip leaves no blank line where a removed comment closed a block", () => {
   assert.equal(stripComments("x.mjs", "if (x) {\n  y();\n\n  // gone\n}\n"), "if (x) {\n  y();\n}\n");
   assert.equal(stripComments("x.mjs", "a();\n\n// one\n\nb();\n"), "a();\n\nb();\n");

@@ -19,7 +19,7 @@ Comments here drift in three ways:
 
 ### 1. No comments in code
 - Tracked `.ts`, `.mts`, `.cts`, `.js`, `.mjs` and `.cjs` files carry no comments, in every folder but `.agents/` (a vendored fork release), `sources/`, `dist/` and `node_modules/`.
-- Allowed: a shebang, `// @ts-…` directives and `/// <reference …>`. They are instructions to a tool, not prose.
+- Allowed: a shebang, `// @ts-…` directives and `/// <reference …>`, which are instructions to a tool, not prose; and a license notice for adapted code (a comment holding `Copyright` or `SPDX-License-Identifier`), which the upstream license requires in the file. A notice is one comment holding only the attribution.
 - A reason goes where it can be checked or found: a name, a test, the spec section the code implements, or a decision. A shortcut is an issue.
 
 ### 2. A ratchet
