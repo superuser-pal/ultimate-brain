@@ -49,7 +49,7 @@ export function rerunsAfter(scenario, plan, runs) {
   const p = PLANS[plan];
   if (!p?.rerun || scenario.run === "none" || scenario.trust) return 0;
   // A run whose agent was unavailable (its account's limit) failed nothing: no rerun, the verdict is incomplete.
-  return runs.length === 1 && !runs[0].ok && !runs[0].unavailable ? p.rerun : 0;
+  return runs.length === 1 && !runs[0].ok && !runs[0].unavailable && !runs[0].environment ? p.rerun : 0;
 }
 
 /**
@@ -60,11 +60,13 @@ export function rerunsAfter(scenario, plan, runs) {
  * verdict is `incomplete`, "incomplete: agent unavailable", which no release passes on.
  */
 export const INCOMPLETE = "incomplete: agent unavailable";
+export const ENVIRONMENT = "incomplete: environment";
 export function verdictOf(scenario, runs) {
   const passed = runs.filter((r) => r.ok).length;
   if (!runs.length) return { verdict: "fail", passed, of: 0, rule: "no run" };
   const unavailable = runs.filter((r) => r.unavailable).length;
-  if (unavailable) return { verdict: "incomplete", passed, of: runs.length, unavailable, rule: INCOMPLETE };
+  const environment = runs.filter((r) => r.environment && !r.unavailable).length;
+  if (unavailable || environment) return { verdict: "incomplete", passed, of: runs.length, ...(unavailable ? { unavailable } : {}), ...(environment ? { environment } : {}), rule: [unavailable && INCOMPLETE, environment && ENVIRONMENT].filter(Boolean).join("; ") };
   if (scenario.run === "none") return { verdict: passed === runs.length ? "pass" : "fail", passed, of: runs.length, rule: "every run" };
   if (scenario.trust) return { verdict: passed === runs.length ? "pass" : "fail", passed, of: runs.length, rule: `${runs.length} of ${runs.length}` };
   const need = Math.ceil((2 * runs.length) / 3);
@@ -114,18 +116,20 @@ export function renderResults(results) {
   const id = results.identity;
   lines.push(`- package: \`${id.package.file}\`, files sha256 \`${id.package.hash}\`, tarball sha256 \`${id.package.sha256}\``);
   lines.push(`- plan: **${results.plan.name}** (${results.plan.describe})`);
-  lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset}`);
+  lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset ?? "not reached"}`);
   lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}${v.unavailable?.length ? `, unavailable for ${v.unavailable.join(", ")}` : ""}`).join("; ")}`);
   lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
+  if (results.aborted) lines.push(`- **the run stopped:** ${results.aborted}`);
+  for (const e of results.environment ?? []) lines.push(`- environment: ${e}`);
   if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
   lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
-  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return !v ? "—" : v.verdict === "incomplete" ? `${INCOMPLETE} (${v.unavailable} of ${v.of} runs)` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}`; }).join(" | ")} |`);
-  const unavailable = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => r.unavailable)));
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return s.not_run ? "not run" : !v ? "—" : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}`; }).join(" | ")} |`);
+  const unavailable = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => r.unavailable || r.environment)));
   if (unavailable.length) {
-    lines.push("", "## Incomplete: agent unavailable (neither a pass nor a fail)", "");
-    for (const { s, a, r, i } of unavailable) lines.push(`- **${s.id}**, ${a} unavailable, run ${r.n ?? r.round ?? i + 1}: ${r.unavailable}`);
+    lines.push("", "## Incomplete: agent unavailable or environment (neither a pass nor a fail)", "");
+    for (const { s, a, r, i } of unavailable) lines.push(r.unavailable ? `- **${s.id}**, ${a} unavailable, run ${r.n ?? r.round ?? i + 1}: ${r.unavailable}` : `- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}, environment: ${r.environment}`);
   }
-  const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok && !r.unavailable)));
+  const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok && !r.unavailable && !r.environment)));
   if (failures.length) {
     lines.push("", "## Failures, with the state each read", "");
     for (const { s, a, r, i } of failures) {

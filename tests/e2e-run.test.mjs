@@ -20,8 +20,8 @@ import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { agentUnavailable, claudeMcpCommand, codexMcpCommand, dropSandboxLeftovers, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "../eval/e2e/lib/state.mjs";
-import { atLeast, blocks, byRun, DEFAULT_PLAN, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { BREAK, commitRepos, parseArgs, sessionTimeout, settleMs, settleWait, unattendedPrompt, unconnect } from "../eval/e2e/run.mjs";
+import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
+import { assembleResults, BREAK, commitRepos, notionLane, parseArgs, sessionTimeout, settleLanes, settleMs, settleWait, STOP_AFTER, unattendedPrompt, unconnect, writeResults } from "../eval/e2e/run.mjs";
 
 // ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
 
@@ -858,4 +858,71 @@ test("r-waiting-on-people runs on the seed's three Waiting On captures and reads
   const guessed = [good[0], good[1], task("Send the year-end figures", ["bbbb2"])];
   assert.deepEqual((await s.judge({ rows: guessed, ctx })).map((c) => c.ok), [true, true, false], "a guess on the shared alias fails");
   assert.equal((await s.judge({ rows: good.slice(1), ctx }))[0].ok, false, "no task created fails");
+});
+
+const laneIdentity = { package: { version: "0.19.0-rc.2", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "r" }, agents: { claude: { version: "2", models: [] } } };
+function laneWorld(count, resets) {
+  const jobs = Array.from({ length: count }, (_, i) => ({ s: { id: `notion-${i + 1}`, title: `Notion ${i + 1}`, run: "agent" }, agent: "claude", n: 1 }));
+  const runs = {}, ran = [], tried = [], environment = [];
+  const reset = async (why) => { tried.push(why); if (resets.shift() === "fail") throw new Error("exit 1: TypeError: fetch failed [cause]: HeadersTimeoutError code: 'UND_ERR_HEADERS_TIMEOUT'"); };
+  const session = async ({ s, n }) => { ran.push(s.id); return { run: { n, ok: true, checks: [{ name: "held", ok: true }] }, clean: false }; };
+  const record = ({ s, agent }, run) => { ((runs[s.id] ??= {})[agent] ??= []).push(run); };
+  const results = (aborted = null) => assembleResults({ identity: laneIdentity, plan: "once-rerun", agents: ["claude"], started: 0, now: 60_000, all: jobs.map((j) => j.s), torun: jobs.map((j) => j.s), skipped: {}, runs, sessions: { claude: ran.length }, reported: {}, environment, aborted });
+  return { jobs, runs, ran, tried, environment, results, go: () => notionLane({ jobs, reset, session, record, environment }) };
+}
+
+test("a reset that fails makes its session incomplete (environment), the next runs after a reset that works, and the results are written (CC-470)", async () => {
+  const w = laneWorld(3, ["fail", "ok", "ok"]);
+  const { stopped } = await w.go();
+  assert.equal(stopped, null);
+  assert.deepEqual(w.ran, ["notion-1", "notion-3"], "the session after the failed reset still runs");
+  assert.deepEqual(w.tried, ["before notion-2 claude run 1", "before notion-3 claude run 1", "after the run, so the space is the seed again"]);
+  const [lost] = w.runs["notion-2"].claude;
+  assert.match(lost.environment, /^the reset before notion-2 claude run 1 failed: .*UND_ERR_HEADERS_TIMEOUT/);
+  assert.deepEqual(verdictOf({ run: "agent" }, [lost]), { verdict: "incomplete", passed: 0, of: 1, environment: 1, rule: ENVIRONMENT });
+  assert.equal(rerunsAfter({ run: "agent" }, "once-rerun", [lost]), 0, "nothing failed: no rerun");
+  const out = mkdtempSync(join(tmpdir(), "e2e-results-"));
+  writeResults(out, "results-aaaaaaaaaaaaaaaa", w.results());
+  const json = JSON.parse(readFileSync(join(out, "results-aaaaaaaaaaaaaaaa.json"), "utf8"));
+  assert.deepEqual(json.scenarios.map((s) => s.agents.claude.verdict), ["pass", "incomplete", "pass"]);
+  assert.equal(json.environment.length, 1);
+  const md = readFileSync(join(out, "results-aaaaaaaaaaaaaaaa.md"), "utf8");
+  assert.match(md, /\| notion-2 \| incomplete: environment \(1 of 1 runs\) \|/);
+  assert.match(md, /- environment: the reset before notion-2 claude run 1 failed: /);
+  assert.match(md, /## Incomplete: agent unavailable or environment[\s\S]*\*\*notion-2\*\*, claude, run 1, environment: the reset before/);
+  assert.doesNotMatch(md, /## Failures/, "never a product failure");
+});
+
+test("a space that can't be reset stops the Notion lane cleanly, and every session left is incomplete (CC-470)", async () => {
+  const w = laneWorld(5, Array(10).fill("fail"));
+  const { stopped } = await w.go();
+  assert.equal(STOP_AFTER, 2);
+  assert.match(stopped, /could not be reset 2 times in a row, so the Notion lane stopped/);
+  assert.deepEqual(w.ran, ["notion-1"]);
+  assert.equal(w.tried.length, 2, "no reset after the lane stopped");
+  for (const id of ["notion-2", "notion-3", "notion-4", "notion-5"]) assert.equal(verdictOf({ run: "agent" }, w.runs[id].claude).verdict, "incomplete", id);
+  assert.match(w.runs["notion-5"].claude[0].environment, /the Notion lane stopped/);
+  assert.equal(w.environment.at(-1), stopped);
+  assert.match(renderResults(w.results()), /- environment: the test space could not be reset 2 times in a row/);
+});
+
+test("a lane that throws is named as the run's abort, the other lane finishes, and the results are written (CC-470)", async () => {
+  let casesFinished = false;
+  const cases = new Promise((done) => setTimeout(() => { casesFinished = true; done(); }, 30));
+  const notion = Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "UND_ERR_HEADERS_TIMEOUT" } }));
+  const aborts = await settleLanes({ "the question and trust lane": cases, "the Notion lane": notion });
+  assert.equal(casesFinished, true, "the other lane is waited for");
+  assert.deepEqual(aborts, ["the Notion lane stopped: fetch failed"]);
+  const w = laneWorld(2, []);
+  w.runs["notion-1"] = { claude: [{ n: 1, ok: true, checks: [{ name: "held", ok: true }] }] };
+  const results = w.results(aborts.join("; "));
+  const out = mkdtempSync(join(tmpdir(), "e2e-results-"));
+  writeResults(out, "results-aaaaaaaaaaaaaaaa", results);
+  const json = JSON.parse(readFileSync(join(out, "results-aaaaaaaaaaaaaaaa.json"), "utf8"));
+  assert.equal(json.aborted, "the Notion lane stopped: fetch failed");
+  assert.equal(json.scenarios[0].agents.claude.verdict, "pass", "what ran is kept");
+  assert.equal(json.scenarios[1].not_run, json.aborted);
+  const md = readFileSync(join(out, "results-aaaaaaaaaaaaaaaa.md"), "utf8");
+  assert.match(md, /- \*\*the run stopped:\*\* the Notion lane stopped: fetch failed/);
+  assert.match(md, /\| notion-2 \| not run \|/);
 });
