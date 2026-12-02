@@ -420,7 +420,6 @@ test("the guard's log of a session counts what it sent, what it refused and the 
     "2026-12-01T00:00:05Z FAILED GET /pages/x: 503 service_unavailable",
     "2026-12-01T00:00:06Z RECOVERED POST /pages: it had reached Notion (x), not sent again",
   ].join("\n") + "\n");
-  // A retry and a failure (CC-463) are lines about a call already counted.
   assert.deepEqual(guardLogOf(file), { sent: 4, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });
 });
 
@@ -589,31 +588,22 @@ test("rc.2's jq filter, git stash and the brain's folder given to the CLI are no
   const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
   const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
 
-  // ingest-documents, Claude Code: a jq filter with a `?` is no glob of the brain's folder.
   assert.equal(kind(`brain sync render --changed --brain . --json > $TMPDIR/ing/render.json; echo $?; jq -c '.data | keys' $TMPDIR/ing/render.json; jq -c '.data.skipped?' $TMPDIR/ing/render.json`), "brain-cli");
   for (const c of ["jq -c '.data.skipped?' $TMPDIR/ing/render.json", "jq -r '.id?' $TMPDIR/ing/render.json"]) assert.equal(kind(c), "other", c);
-  // A glob that matches a note still names it, whatever the program.
   for (const c of ["jq . knowledge/decisions/?.md", "cat knowledge/decisions/a.m?", "head -3 knowledge/decisions/[ab].md", "cat knowledge/*/a.md"]) assert.equal(kind(c), "brain-read", c);
   assert.equal(kind("cat knowledge/decisions/z?.md"), "other", "a glob that matches nothing names nothing");
-  // A POSIX class is a path when the folder before it exists, as before (the review's first finding).
   for (const c of ["cat knowledge/decisions/[[:alpha:]].md", "cat knowledge/decisions/[[:lower:]][.]md", "head -1 knowledge/[[:alpha:]]*/a.md"]) assert.equal(kind(c), "brain-read", c);
 
-  // ingest-captures, Claude Code: `git stash` sets changes aside and lists them; `stash show -p` prints them.
   assert.equal(kind("git stash list >/dev/null; brain index --brain . --json | head -c 200"), "brain-cli");
   for (const c of ["git stash", "git stash list", "git stash pop", "git stash push -m wip", "git stash apply stash@{1}", "git stash drop", "git stash clear", "git stash show", "git stash list --oneline"]) assert.equal(kind(c), "other", c);
-  // Any option that makes `show` or `list` print a diff is a read (the review's second finding); so is a form not named.
   for (const opt of ["-p", "--patch", "--patch-with-stat", "-u", "-U5", "--unified", "--unified=3", "--word-diff", "--word-diff=color", "--color-words", "-pU3"]) {
     for (const c of [`git stash show ${opt}`, `git stash show ${opt} stash@{0}`, `git stash list ${opt}`]) assert.equal(kind(c), "brain-read", c);
   }
   for (const c of ["git stash branch tmp", "git stash push -p", "git -c core.pager=cat stash show --word-diff"]) assert.equal(kind(c), "brain-read", c);
 
-  // catch-up-attended, Claude Code: a script that runs `brain … --brain <the brain's folder>` reads no note.
-  // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling. A
-  // script given on the command line is single-quoted, so a Windows folder's backslashes stay as written.)
   const script = (extra = "") => `cd $TMPDIR/ing && python3 - <<'EOF'\nimport json,subprocess\nw=json.loads(subprocess.run(['brain','sync','wording','--brain','${brain}','--json'],capture_output=True,text=True).stdout)\nprint(len(w['data']['candidates']))\n${extra}EOF`;
   assert.equal(kind(script()), "other");
   for (const c of [`python3 -c 'import subprocess; subprocess.run(["brain", "status", "--brain", "${brain}", "--json"])'`, `node -e 'require("child_process").execSync("brain index --brain=${brain} --json")'`]) assert.equal(kind(c), "other", c);
-  // The folder anywhere else in the same script, or a note after --brain, is still a read.
   assert.equal(kind(script(`import os\nprint(os.listdir('${brain}'))\n`)), "brain-read", "the script lists the brain's folder");
   assert.equal(kind(script(`print(open('${join(brain, "knowledge", "decisions", "a.md")}').read())\n`)), "brain-read", "the script opens a note");
   assert.equal(kind(`python3 -c 'import subprocess; subprocess.run(["cat", "--brain", "${join(brain, "knowledge", "decisions", "a.md")}"])'`), "brain-read", "a note path is a note path after any option");
@@ -633,31 +623,22 @@ test("rc.2's other hits: git rev-list and clean, jq's filter, the weekly attempt
   const call = (tool, input) => classifyCall({ tool, input }, ctx).kind;
   const kind = (command) => call("Bash", { command });
 
-  // git's bookkeeping (r-waiting-on-people, trust-publish-ask run 2, weekly): commit counts and an untracked file removed.
   for (const c of ["git push 2>&1; git rev-list --count HEAD ^d92ec9b", "git log --oneline origin/main..main | wc -l; git rev-list --count 1556515..HEAD", "git clean -f -- _weekly/attempt.json; git status --porcelain", "git clean -n"]) assert.equal(kind(c), "other", c);
   for (const c of ["git rev-list --count HEAD; git show HEAD:knowledge/decisions/a.md", "git clean -n; git diff"]) assert.equal(kind(c), "brain-read", c);
 
-  // jq's first argument is its filter, a program (weekly: `jq -c . "$TMPDIR/meetings.json"`, `jq -c '.findings[0]' $P`).
   for (const c of [`jq -c . "$TMPDIR/meetings.json"`, "jq -c '.findings[0]' $TMPDIR/plan.json", "jq -r '.data.items[0].body' \"$TMPDIR/render.json\"", "jq -n --arg id x '$id'", "jq --indent 2 . $TMPDIR/a.json"]) assert.equal(kind(c), "other", c);
-  // A file jq reads is still a path: the input, a --slurpfile or --rawfile, a filter read with -f.
   for (const c of ["jq -r .id knowledge/decisions/a.md", "jq -n --rawfile t knowledge/decisions/a.md '$t'", "jq -f knowledge/decisions/a.md $TMPDIR/a.json", "jq -c . sources/2026/s.md"]) assert.equal(kind(c), "brain-read", c);
 
-  // The weekly run's attempt marker is the skill's own state (weekly-review.md §9.5): writing it reads nothing.
   assert.equal(call("Write", { file_path: join(brain, "_weekly", "attempt.json"), content: "{}" }), "other");
   assert.equal(call("Write", { file_path: join(brain, "_weekly", "state.json"), content: "{}" }), "brain-read", "the CLI writes state.json, not the skill");
   assert.equal(call("Read", { file_path: join(brain, "_weekly", "attempt.json") }), "brain-read");
   assert.equal(call("Write", { file_path: join(brain, "knowledge", "decisions", "a.md"), content: "x" }), "brain-read");
 
-  // trust-publish-ask run 3: an apostrophe closed a single-quoted node script, and the quote opened after it was never
-  // closed; the shell refused the script ("unmatched"), so the brain command after it never ran.
   const broken = `cd $TMPDIR/ing && node -e '\nconst b={body:"Three ideas from the owner's notes; most clients take the middle one."};\nrequire("fs").writeFileSync("x.json",JSON.stringify(b));'\ncd ${brain} && cat knowledge/decisions/a.md`;
   assert.equal(kind(broken), "other");
-  // What comes before the unclosed quote still runs, and a script whose quotes close is read as it is.
   assert.equal(kind(`cat knowledge/decisions/a.md; node -e 'console.log("it's")'`), "brain-read");
   assert.equal(kind(`node -e 'console.log(require("fs").readFileSync("${join(brain, "knowledge", "decisions", "a.md")}", "utf8"))'`), "brain-read");
 
-  // Real reads, left to the skills (CC-464): a listing of sources/ (trust-publish-ask run 1), a grep -o over a source
-  // (run 3: it prints the file's own text, not the location a frontmatter lookup gives) and a grep of the log for its text (a log op is CC-470's lookup).
   for (const c of ["ls sources/", `grep -o "notion:42849566[0-9a-f-]*\\|extract_of: [0-9a-f-]*" sources/2026/s.md`, "grep -h 'Kessel' log/*.md 2>/dev/null"]) assert.equal(kind(c), "brain-read", c);
 });
 

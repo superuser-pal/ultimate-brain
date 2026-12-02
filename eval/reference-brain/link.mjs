@@ -112,8 +112,7 @@ const WORDING_ORIGINS = new Set(["Promoted", "Workflow", "Report"]);
  * The files a sync skill would save from the space the records describe, for `brain sync snapshot`: one query reply per
  * snapshot database (Meetings and Factories are none, cli.md §5.14.1) and one rows file with the tracked tasks, read by
  * page id, and the `wording` of each Document whose body may be written in Notion (§5.14.7). `tracked` is `sync tracked`'s
- * list. `edited` is every page's last edit. `read(record, page)` is a Document's body as the pull converts Notion's
- * read-back: the record's own body unless a test gives Notion's.
+ * list. `edited` is every page's last edit.
  */
 export function snapshotFiles({ records, page, databases, tracked = [], edited, read = bodyOf }) {
   const files = new Map();
@@ -185,9 +184,7 @@ const fold = (name, v) => (Array.isArray(v) ? [...v].sort() : name === "Lifecycl
  * - an *if empty* property agrees too when the row already holds something: the skill would have written nothing;
  * - an *add* relation agrees when the row holds every page the brain names;
  * - `@content` of a `body` agrees when the row's page body is that text; with it go `@git_body` and `@notion_body`, the
- *   hash of that text as Notion gives it back (§5.14.7): with the map of a written space, the map's `notion_body`, which
- *   the reset read back (reset.mjs); with no map, the text itself. A map with no read-back for the page leaves its body
- *   in the remainder (`no_read_back`): the planned text is not what Notion gives back (0.19.0-rc.2);
+ *   hash of that text as Notion gives it back (§5.14.7);
  * - `@content` of `sections` (a project's Project brief and Decision log toggles, an area's Area brain brief; each "Brief" before 0.19.0) is taken as rendered: a record has
  *   no toggle, and the text inside one is `brain views`' to write (README, "What the linking can't compare");
  * - any other `@` key (`@fixes`) is the brain's own count, taken as rendered.
@@ -241,9 +238,6 @@ export function link({ out, anchor, map = null }) {
   const { plan } = planOf({ brain, records, page, now, edited: now });
   // A goal's Key Results are left out of its notion_fields: the next plan brings them in, one update per goal (README).
   const fieldsOf = ({ key_results: _keyResults, ...rest }) => rest;
-  // The body baselines of a page whose text is Git's (§5.14.7, rule 8): with the map of a written space, `@notion_body`
-  // is that text as Notion gave it back, which the reset read (reset.mjs), not the text the plan was given. A page the
-  // map has no read-back for takes no body baseline and is left over (`no_read_back`).
   const byId = new Map(records.rows.filter((r) => r.brain_id).map((r) => [r.brain_id, r.key]));
   const readBack = (u) => {
     if (!map || !u.published || !Object.hasOwn(u.published, "@notion_body")) return u.published;

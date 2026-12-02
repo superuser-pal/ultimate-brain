@@ -156,13 +156,10 @@ test("the space's id is kept in a local file, and a state folder belongs to one 
   assert.throws(() => loadSpace(mkdtempSync(join(tmpdir(), "ub-guard-")), "not-an-id"), /not a page id/);
 });
 
-// 0.19.0-rc.2's sync-pull round 2 (CC-463): the pull's log showed six calls and then nothing, so a call that was
-// retried and then failed could not be told from a hang. Each retry and each failure is now a line of the log.
 test("a retried call and a failed call are written to the log, by status and code only", async () => {
   const log = [];
   const replies = [];
   const CODE = { 400: "validation_error", 429: "rate_limited", 503: "service_unavailable", 504: "gateway_timeout" };
-  // The root is proven from the start, so every call below is one request (no walk).
   const flaky = createGuard({ root: ROOT, token: "secret-token", base: "https://notion.test/v1", pause: 0, log: (l) => log.push(l), fetchImpl: async () => {
     const next = replies.shift();
     if (next === "network") throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
@@ -170,14 +167,14 @@ test("a retried call and a failed call are written to the log, by status and cod
     return { ok: true, status: 200, json: async () => ({ object: "page", id: ROW, parent: { type: "data_source_id", data_source_id: SOURCE } }) };
   } });
   log.length = 0;
-  replies.push(429, 504); // two retries, then the reply
+  replies.push(429, 504);
   assert.equal((await flaky.call("GET", `/blocks/${ROOT}/children`)).id, ROW);
   assert.deepEqual(log.filter((l) => /^(RETRY|FAILED)/.test(l)), [
     `RETRY GET /blocks/${ROOT}/children: 429 rate_limited, again in 3 s (retry 1 of 6)`,
     `RETRY GET /blocks/${ROOT}/children: 504 gateway_timeout, again in 2 s (retry 2 of 6)`,
   ]);
   log.length = 0;
-  replies.push(429, 429, 429, 429, 429, 429, 429); // the seventh refusal is the last
+  replies.push(429, 429, 429, 429, 429, 429, 429);
   await assert.rejects(flaky.call("GET", `/blocks/${ROOT}/children`), /429/);
   assert.equal(log.filter((l) => l.startsWith("RETRY")).length, 6);
   assert.equal(log.at(-1), `FAILED GET /blocks/${ROOT}/children: 429 rate_limited after 6 retries`);

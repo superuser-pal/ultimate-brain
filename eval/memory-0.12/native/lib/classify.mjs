@@ -56,9 +56,6 @@ export function brainCategory(args) {
  *   heredoc  a here-document's body is not split as commands (an apostrophe in it opens no quote): it is kept whole on
  *            its redirect, `{ op: "<<", target: <delimiter>, body }`; `<<<` is a here-string, `{ op: "<<<" }`
  *   track    a variable the script assigns (`W=…`, `export W=…`) expands to its value in the commands after it
- *            (with `heredoc`, too) a quote that is never closed ends the script: the shell refuses to parse the command
- *            it opens in and everything after it, so none of that runs (CC-463, 0.19.0-rc.2: an apostrophe inside a
- *            single-quoted `node -e` script)
  */
 export function splitShell(text, vars = {}, opts = {}) {
   const commands = [];
@@ -70,7 +67,7 @@ export function splitShell(text, vars = {}, opts = {}) {
   let piped = false; // the current command reads the one before it through a pipe (`a | b`)
   const local = {}; // variables the script assigns (opts.track)
   const subs = [];
-  let commandSubs = 0; // where the current command's substitutions start in `subs`
+  let commandSubs = 0;
   const finishWord = () => {
     if (word === null) return;
     if (pendingRedirect) { redirects.push({ op: pendingRedirect, target: word }); pendingRedirect = null; }
@@ -88,7 +85,6 @@ export function splitShell(text, vars = {}, opts = {}) {
     redirects = [];
     commandSubs = subs.length;
   };
-  // opts.heredoc: an unclosed quote. The command it opens in, its substitutions and the rest of the script never run.
   const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; subs.length = commandSubs; return text.length; };
   const expand = (i, quoted) => {
     // $NAME, ${NAME}; returns [value, next index] or null
@@ -289,9 +285,6 @@ function embeddedBrainPaths(word, ctx) {
     const re = new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/[^\\s'"\`)\\];,]*)?(?![\\w.-])`, "g");
     for (const m of word.matchAll(re)) {
       const hit = brainPath(normalize(m[0]), ctx);
-      // The brain's own folder as `--brain`'s value (a script that runs `brain … --brain <folder>`) reads nothing: the
-      // CLI is given its brain (CC-463, 0.19.0-rc.2). The folder anywhere else, or a path in it, still counts.
-      // A backslash after it is a Windows path into the folder (the search spells a path in it with `/` only).
       if (hit && hit.rel === "" && BRAIN_OPTION.test(word.slice(0, m.index)) && !/^[\\/]/.test(word.slice(m.index + m[0].length))) continue;
       if (hit && !found.some((f) => f.path === hit.path)) found.push(hit);
     }
@@ -299,7 +292,6 @@ function embeddedBrainPaths(word, ctx) {
   return found;
 }
 
-// What comes before a value given to `--brain` inside a script: `--brain /x`, `--brain=/x`, `'--brain','/x'`, `"--brain", "/x"`.
 const BRAIN_OPTION = /--brain(?:=|['"]?\s*,?\s*['"]?)$/;
 
 /** The outcome for a set of brain paths a call touches. */
@@ -326,21 +318,13 @@ const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-// `rev-list` prints commit ids and counts, and `clean` removes untracked files, naming only their paths (CC-463).
-// `stash` is its own rule (stashReads).
 const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean"]);
-// `git stash` that sets changes aside, brings them back or drops them prints no line of a note (CC-463).
 const STASH_BOOKKEEPING = new Set(["push", "pop", "apply", "drop", "clear"]);
-// An option that makes `git stash show` or `list` print a diff: a patch, its context, a word diff (CC-463 review).
 const STASH_DIFF = /^(-p|--patch|--patch-with-stat|--patch-with-raw|-u|-U\d*|--unified(=.*)?|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|--stat(=.*)?|--name-only|--name-status|-[a-zA-Z]*[pU][a-zA-Z0-9]*)$/;
 
-/**
- * Whether `git stash …` reads the brain: a bare `stash`, or `push`, `pop`, `apply`, `drop` or `clear`, doesn't;
- * `list` and `show` don't unless an option makes them print a diff; any other form (`branch`, `create`, `save` …) does.
- */
 function stashReads(rest) {
   const action = rest.find((w) => !w.startsWith("-"));
-  if (action === undefined || STASH_BOOKKEEPING.has(action)) return rest.some((w) => w === "-p" || w === "--patch"); // `stash push -p` shows each hunk
+  if (action === undefined || STASH_BOOKKEEPING.has(action)) return rest.some((w) => w === "-p" || w === "--patch");
   if (action === "list" || action === "show") return rest.some((w) => STASH_DIFF.test(w));
   return true;
 }
@@ -446,9 +430,7 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 
 /**
  * In the brain session: a relative word that names nothing in its folder is not a path (`head -c 600`, an inline
- * script `node -e '…'`). A glob counts when its first wildcard segment matches an entry of the folder before it
- * (`knowledge/*.md`); a word that only has a wildcard's character, as a jq filter has
- * (`jq '.data.skipped?' file`), matches nothing and names no path (CC-463, 0.19.0-rc.2).
+ * script `node -e '…'`). A glob counts when its first wildcard segment matches an entry of the folder before it.
  */
 function notAPath(arg, cwd) {
   if (/[\s(){};=<>|&"'`]/.test(arg)) return true;
@@ -458,13 +440,11 @@ function notAPath(arg, cwd) {
   const folder = absolute(prefix || ".", cwd);
   if (!existsSync(folder)) return true;
   const first = arg.slice(prefix.length).split("/")[0];
-  // A POSIX class (`[[:alpha:]]`) is left to the folder test, as before CC-463: the word counts (CC-463 review).
   if (first.includes("[:")) return false;
   const segment = new RegExp(`^${globSource(first)}$`);
   try { return !readdirSync(folder).some((name) => segment.test(name)); } catch { return true; }
 }
 
-/** One path segment of a shell glob as a regular expression's source: `*`, `?` and `[…]` (`[!…]` too). */
 function globSource(segment) {
   let out = "";
   for (let k = 0; k < segment.length; k++) {
@@ -493,14 +473,8 @@ export function cwdAfter(script, cwd, ctx) {
   return cwd;
 }
 
-// jq's options that take values: their words are no filter (`--slurpfile name file`: the file is still a path).
 const JQ_VALUED = { "--arg": 2, "--argjson": 2, "--slurpfile": 2, "--rawfile": 2, "--indent": 1, "-L": 1 };
 
-/**
- * The index in `words` of jq's filter, its first argument that is not an option (`jq -c '.data.skipped?' file`,
- * `jq -c . file`): a program, never a path (CC-463, 0.19.0-rc.2). -1 when `-f` / `--from-file` reads it from a file,
- * which is then a path, or when there is none.
- */
 function jqFilterAt(words) {
   for (let k = 1; k < words.length; k++) {
     const w = words[k];
@@ -617,8 +591,6 @@ export function classifyCall(call, ctx) {
     case "MultiEdit":
     case "NotebookEdit": {
       const hit = at(input.file_path ?? input.notebook_path ?? input.path);
-      // The weekly run's attempt marker is the skill's own state, JSON and not a note, which it writes at step 5
-      // (weekly-review.md §9.5): writing it reads nothing (CC-463). Reading it, or writing anything else, still counts.
       if (call.tool === "Write" && hit?.rel === "_weekly/attempt.json") return { kind: "other", reason: "Write of the weekly run's attempt marker", paths: [] };
       return verdict(hit ? [{ ...hit, by: call.tool }] : [], call.tool);
     }

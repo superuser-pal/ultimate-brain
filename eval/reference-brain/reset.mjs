@@ -126,10 +126,6 @@ export const markdown = (body) => body.replace(/<details>\n<summary>(.*?)<\/summ
 const withPages = (body, map) => body.replace(/\{\{page:([^}]+)\}\}/g, (_, key) => { if (!map[key]?.page) throw new Error(`a body names ${key}, which has no page yet`); return `https://www.notion.so/${map[key].page.replace(/-/g, "")}`; });
 const TEMPLATED = new Set(["Domains", "Areas", "Goals", "Projects", "People", "Orgs", "Factories"]);
 const hash = (record) => createHash("sha256").update(JSON.stringify(["2", record.properties, record.body])).digest("hex").slice(0, 16);
-// A Document whose text Notion may hold (spec/cli.md §5.14.7): a promoted or workflow Document, or a report, that the
-// brain holds. Its body is read back once written: Notion gives a body back otherwise than it was sent (a
-// `https://www.notion.so/<id>` link as `https://app.notion.com/p/<id>`, a bare domain as a link, 0.19.0-rc.2), and
-// the brain's `@notion_body` is the hash of the body as it reads it (brain-sync accepted-wording.md step 3).
 const WORDING_ORIGINS = new Set(["Promoted", "Workflow", "Report"]);
 const readsBack = (record) => record.database === "Documents" && Boolean(record.brain_id) && WORDING_ORIGINS.has(record.properties.Origin?.value);
 const bodyHash = (text) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
@@ -190,7 +186,7 @@ if (map.__root && !same(map.__root, ROOT)) throw new Error(`the state folder ${S
 map.__root = ROOT;
 const save = () => { if (!DRY) writeFileSync(MAP, JSON.stringify(map, null, 1) + "\n"); };
 const stats = { created: 0, updated: 0, unchanged: 0, trashed: 0, read_back: 0 };
-const written = new Set(); // the keys of the rows this run created or updated
+const createdOrUpdatedKeys = new Set();
 
 // What is there now. A page the map does not know is not in the seed: it goes to the trash. So does a page the map
 // knows under a key the seed no longer has (a row an earlier seed wrote), and its key leaves the map.
@@ -259,11 +255,11 @@ for (const record of records.rows) {
   if (entry) {
     await api("PATCH", `/pages/${entry.page}`, { properties: { ...cleared(record), ...properties(record, map, true) } }, `${record.database} ${record.key}`);
     if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(withPages(record.body, map)) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
-    entry.hash = h; entry.brain_id = record.brain_id; stats.updated++; written.add(record.key);
+    entry.hash = h; entry.brain_id = record.brain_id; stats.updated++; createdOrUpdatedKeys.add(record.key);
   } else {
     const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(withPages(record.body, map)), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`, { recover: madeRow(record, f) });
     map[record.key] = { page: page.id, database: record.database, brain_id: record.brain_id, hash: h };
-    stats.created++; written.add(record.key);
+    stats.created++; createdOrUpdatedKeys.add(record.key);
     if (selfRelation) later.push(record);
   }
   if ((stats.created + stats.updated) % 20 === 0) { save(); console.log(`  ${stats.created} created, ${stats.updated} updated…`); }
@@ -274,13 +270,9 @@ if (!DRY && stats.created + stats.updated + stats.trashed > 0) {
   const pages = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => [v.page.replace(/-/g, ""), v]));
   for (const f of Object.values(found)) for (const page of await rowsOf(f.source)) { const v = pages.get(page.id.replace(/-/g, "")); if (v) v.edited = page.last_edited_time; }
 }
-// Each body the brain compares with Notion, as Notion gives it back, converted as the brain-sync skill converts it
-// (eval/e2e/lib/pull.mjs, the same conversion the sync-pull scenario uses): its hash is the map's `notion_body`, which
-// the linking records as the brain's `@notion_body` (link.mjs). A page written this run is read again; an unchanged
-// one only when the map has no read-back for it yet. A body the conversion can't take is `null`: no baseline.
 if (!DRY) for (const record of records.rows.filter(readsBack)) {
   const entry = map[record.key];
-  if (!entry || (entry.notion_body !== undefined && !written.has(record.key))) continue;
+  if (!entry || (entry.notion_body !== undefined && !createdOrUpdatedKeys.has(record.key))) continue;
   const md = await api("GET", `/pages/${entry.page}/markdown`, undefined, `${record.database} ${record.key} body, read back`);
   const back = convertMarkdown(md.markdown);
   entry.notion_body = back.unconvertible || md.truncated || (md.unknown_block_ids?.length ?? 0) > 0 ? null : bodyHash(back.body_markdown);

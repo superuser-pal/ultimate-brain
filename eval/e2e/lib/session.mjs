@@ -120,7 +120,6 @@ export function guardLogOf(file) {
   const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
   const refused = lines.filter((l) => / REFUSED /.test(l));
   const walks = lines.filter((l) => /\(the guard walks up from /.test(l));
-  // A retry or a failure (guard.mjs, CC-463) is a line about a call already counted, not a call of its own.
   const sent = lines.filter((l) => !/ (REFUSED|RETRY|FAILED|RECOVERED) /.test(l) && !/\(the guard walks up from /.test(l));
   const writes = sent.filter((l) => / (POST|PATCH|DELETE) /.test(l) && !/\/query /.test(l) && !/search, inside the space|read state/.test(l));
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
