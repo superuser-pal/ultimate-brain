@@ -16,7 +16,17 @@ The rules in the brain's AGENTS.md apply throughout (if the brain has none, they
 Three kinds of reading, kept apart (spec/eligibility.md §7, §10):
 - **The new input** (the minutes, a file, a URL, pasted text, a capture, an attachment, a linked repo's changed files, and `source extract-plan` and `source diff` on it) is read directly: it is not in the brain yet.
 - **What the brain already holds** (notes, meetings, sources, Documents) is read only through the CLI: find notes with `brain query --candidates "<words>" --json`, read them with `brain query --read <id>,<id> --json` (up to 20 ids a call). The brain's files also hold statements the user excluded, and only these commands leave them out. Never open, grep, list or `cat` a note file under the brain to match, compare, check a duplicate or write a proposal, and never use what a file read that way says.
-- **Administrative lookups** find where something is, never what it says: a source by its `source_key`, `extract_of`, `replaces` or file hash, a meeting by its Notion page id in `brain index --json`. They give an id or a path. What that note says is read with `brain query --read`.
+- **Administrative lookups** find where something is, never what it says, and they go through the CLI too: never `grep`, `rg`, `ls`, `find`, `head`, `sed` or `cat` a note's or a source's file, or the folders that hold them (`sources/`, `knowledge/`, `meetings/`, `projects/` and the rest), not even for an id, a page id or a `¶`. They give ids and fields. What that note says is read with `brain query --read`.
+
+  | You need | Run |
+  |---|---|
+  | The note or source of a Notion page: a meeting already ingested, an Inbox row taken in before, a checked row's original, the first read of a selected page | `brain index --json`: the `notes` whose `notion` is the page id, and the sources whose `fields.source_key` is `notion:<page id>` (an extract's key is that too). Compare ids without dashes and case |
+  | A file the brain already has | the same listing: a source whose `fields.source_key` is `file:sha256:<hash>`. `brain note new --dry-run` skips it too (`DUPLICATE_SOURCE`) |
+  | The latest version of an input, for `replaces` or `--previous` | its sources from the rows above (every version keeps its first version's key), read with one `brain query --read <id>,<id>`: each one's `frontmatter.replaces`. The latest is the one no other names; a version the read withholds is an older one. The CLI refuses a wrong pick (`NOT_LATEST`; `INPUT_INVALID` when another source already replaces it) |
+  | A source's `kind`, `file_name`, `attached_to`, `checked_from` or `task_items` | `brain query --read <src-id>`: its `frontmatter` |
+  | The passage ids a change cites | for an extract, `extract-plan`'s `passages` before it is written, then `frontmatter.passages` from `brain query --read <src-id>` (`<src-id>#¶<n>:<hash>`). A source `brain note new` writes (a document, a capture, a checked row, minutes stored whole) has no paragraph ids: cite its `src-` id ([references/cli-inputs.md](references/cli-inputs.md) §3) |
+
+  When none of these gives what you need, never look in the files: leave it out and name it under Check.
 
 What `--read` returns is all there is. A note with `status: "withheld"` is not loaded, compared or matched against, and nothing stands in for it (no file, listing, view or Notion page). A note in its **awaiting-cleanup form** (`title` and `path` `null`, a `cite` label; part of it is excluded) is compared only on the lines and facts it returns. A summary or listing (`brain index --json`, `brain status`) is never a note's content.
 
@@ -30,6 +40,12 @@ What `--read` returns is all there is. A note with `status: "withheld"` is not l
 - **Markdown-only mode:** the user gives a minutes file (or pastes the text) plus the meeting's title, date and, if known, project. Skip every step marked *(Notion)*. Use this mode when Notion is not configured or the user asks for it.
 - **Other sources:** a document file, the drop folder, a pasted email, chat thread or note, the Inbox, a file attached in Notion, or a linked repo's changed files. Follow [references/sources.md](references/sources.md) instead of the procedure below; it says which of these steps still apply. To link a repo ("link the repo at <path>"), use the brain-repos skill.
 
+## Without the user: one blocked input never holds back the others (spec/cli.md §6.1)
+
+A run nobody answers (the user says "ask me nothing" or "unattended", or brain-catch-up's unattended run) takes each input on its own, start to finish (source, notes, proposals, its commit), before the next one. An input that would need the user is **skipped**: it stays Ready (a file stays in the queue), and the report names it under Needs you with its reason in one line ("*Kessel rate call*: s1.i1 shares a transcript paragraph with a Meeting only subject"). It needs the user when it has a pre-check blocker (spec/cli.md §6.1's first table: a pre-check item of step 3 or references/sources.md §2 that has no stated default), a stop condition (end of this file), a selection blocker ([references/selection.md](references/selection.md) §3), a likely new version, a checked row whose original can't be found, or a page edited less than 2 minutes ago (`TOO_FRESH`). **Every other input is ingested** as attended, except that nothing is asked: its notes `draft`, its parts and questions pending for the next session ([references/parts.md](references/parts.md), "Unattended"). A blocker in one input is never a reason to stop, to ingest nothing, or to leave a clean input for "the next run". The run ends only when each input it was given is ingested or named as skipped, then publishes, commits and reports once.
+
+These are not blockers: a row with its Project or Area set, even when its text covers several subjects (each subject is its own part); a capture with no file and Only keep filled (it is kept whole, [references/checked.md](references/checked.md), "What it applies to"); a Keep as document row with Only keep filled on a file under `settings.publish: auto` (its checked row is written, checked.md "Unattended"); a capture that repeats a source (its row is set Done, references/sources.md step 3); a pre-check item with a stated default, such as a title or date that isn't clear (it takes the default references/sources.md §2 gives, today for a document with no date of its own, and the report says so).
+
 ## Selected input (decision 0055)
 
 When a meeting's summary or a capture has subjects and item ids (escaped or not, references/selection.md), or a **For the brain** toggle (lean minutes, decision 0079), the user decides what enters the brain: read [references/selection.md](references/selection.md) before step 2. It replaces the source snapshot of step 3 with an **extract** (only the selected paragraphs, written by `brain source extract`), gates every input on its confirmation, and sets the rules for Tasks (yours by default, Waiting On only when the item says `Track: Waiting On —`, and in lean minutes one Task for each quick follow-up left unticked). A summary with no ids and no For the brain toggle is ingested whole by the procedure below, unchanged.
@@ -41,7 +57,7 @@ When a meeting's summary or a capture has subjects and item ids (escaped or not,
 
 ## A changed document, checked before it goes in (decision 0098 §4 to §7)
 
-When the user wants a document changed before it goes in, or Keep as document has Only keep filled, take nothing in: follow [references/checked.md](references/checked.md).
+When the user wants a document changed before it goes in, or Keep as document has Only keep filled on a file, take nothing in: follow [references/checked.md](references/checked.md). A capture with no file and Only keep filled is not one: it is kept whole. A checked row set Ready is taken in by checked.md too, and each value it changes that the brain holds is a question (checked.md, "A value the row changes is asked").
 
 ## Keep a task as a document (decision 0100)
 
@@ -145,7 +161,7 @@ A meeting's Tasks are created once, by its ingest, from the meeting's own items 
 
 ## Stop conditions
 
-Stop and ask the user instead of guessing when:
+Without the user, a stop below stops that input alone: skip it, name it with its reason, and go on with the next ("Without the user" above). Stop and ask the user instead of guessing when:
 - **an attendee matches two people;**
 - **an attendee has the same name as a known person but a different organization or role** ("Carlos Ruiz (Northwind, CTO)" when the brain's Carlos Ruiz is at Acme). It may be a new person or a job change; ask which;
 - **the project is ambiguous:** the minutes could belong to two known projects and the meeting has no Project set. When the meeting simply has no project, link it to its area only and go on; if the Area is empty too, ask which area. Never invent a project: if one seems missing, ask, and on a yes write its note so the publish creates its page from the Projects template (decision 0068), as in references/sources.md "Pre-check";
