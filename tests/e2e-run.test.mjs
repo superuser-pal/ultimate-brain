@@ -414,9 +414,13 @@ test("the guard's log of a session counts what it sent, what it refused and the 
     "2026-12-01T00:00:01Z GET /pages/x API-retrieve-a-page",
     "2026-12-01T00:00:02Z POST /data_sources/y/query API-query-data-source",
     "2026-12-01T00:00:03Z PATCH /pages/x API-patch-page",
+    "2026-12-01T00:00:03Z RETRY PATCH /pages/x: 429 rate_limited, again in 1 s (retry 1 of 6)",
     "2026-12-01T00:00:04Z REFUSED GET /pages/z refused: z is not inside the test space",
+    "2026-12-01T00:00:05Z GET /pages/x API-retrieve-a-page",
+    "2026-12-01T00:00:05Z FAILED GET /pages/x: 503 service_unavailable",
   ].join("\n") + "\n");
-  assert.deepEqual(guardLogOf(file), { sent: 3, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });
+  // A retry and a failure (CC-463) are lines about a call already counted.
+  assert.deepEqual(guardLogOf(file), { sent: 4, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });
 });
 
 // ---- The no-file-read check of a session that works in the brain ----------------------------------------------------------

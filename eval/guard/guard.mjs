@@ -58,14 +58,26 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
   let calls = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  // Each retry and each failed call goes to the log, by status and Notion's error code only (CC-463): a call that is
+  // retried and then fails showed as one line and a silence (0.19.0-rc.2's stalled pull).
+  const codeOf = (text) => { try { return JSON.parse(text)?.code ?? null; } catch { return null; } };
   async function send(method, path, body) {
     for (let attempt = 0; ; attempt++) {
       if (pause) await sleep(pause);
-      const res = await fetchImpl(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Notion-Version": version, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      let res;
+      try { res = await fetchImpl(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Notion-Version": version, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); }
+      catch (e) { log(`FAILED ${method} ${path}: no reply (${String(e?.cause?.code ?? e?.name ?? "error")})`); throw e; }
       calls++;
       if (res.ok) return res.json();
       const text = await res.text();
-      if ([429, 502, 504, 529].includes(res.status) && attempt < 6) { await sleep((Number(res.headers?.get?.("retry-after")) || 2 ** attempt) * (pause ? 1000 : 0)); continue; }
+      const said = `${res.status}${codeOf(text) ? ` ${codeOf(text)}` : ""}`;
+      if ([429, 502, 504, 529].includes(res.status) && attempt < 6) {
+        const seconds = Number(res.headers?.get?.("retry-after")) || 2 ** attempt;
+        log(`RETRY ${method} ${path}: ${said}, again in ${seconds} s (retry ${attempt + 1} of 6)`);
+        await sleep(seconds * (pause ? 1000 : 0));
+        continue;
+      }
+      log(`FAILED ${method} ${path}: ${said}${attempt ? ` after ${attempt} retries` : ""}`);
       throw new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`);
     }
   }

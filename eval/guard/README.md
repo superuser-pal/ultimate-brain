@@ -7,7 +7,7 @@ The one way a test script or a test session reaches Notion (decision [0118](../.
 - **It proves a call is inside the space before it sends it.** It takes the page, block, database or data source a call names and walks its parents up to the space's root page. A create or a move must also name a parent inside the space. A parent with no `type` that names one id key (`{ "data_source_id": … }`), as Notion's API accepts, is taken as that type and proven the same way; one with no key, or two, is refused.
 - **It refuses** a search, a path it doesn't know (users, comments, file uploads), a page it can't read, and a page that was moved out of the space. A refused call is never sent.
 - **It remembers what it has proven for one run.** A page it has seen inside the space stays proven until the process ends, or until the guard itself moves or trashes it. A page that someone else moves out of the space in the middle of a run is caught by the next run, not this one.
-- **It logs every call** with what it touched, in `calls.log` in the state folder.
+- **It logs every call** with what it touched, in `calls.log` in the state folder. A call Notion answers with 429, 502, 504 or 529 is sent again up to six times, waiting Notion's `Retry-After` or 1, 2, 4 … 32 seconds; each retry is a `RETRY` line, and a call that fails for good is a `FAILED` line with its status and Notion's error code (never the reply's text). A 500, a 503 or no reply at all is not retried.
 
 The root's id is in `space.json` in the state folder, `~/.ub-test-space` by default. That folder is outside this repository, so no Notion id is ever committed. The token is read from `NOTION_TOKEN` and is never printed or logged.
 
