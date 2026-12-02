@@ -35,7 +35,17 @@ export function loadSpace(state = defaultState(), root = null) {
 
 const KINDS = { pages: "pages", blocks: "blocks", databases: "databases", data_sources: "data_sources" };
 const PARENT = { page_id: "pages", block_id: "blocks", database_id: "databases", data_source_id: "data_sources" };
-const parentOf = (parent) => { const kind = PARENT[parent?.type]; return kind ? { kind, id: bare(parent[parent.type]) } : null; };
+/**
+ * A parent as `{ kind, id }`. Notion's API takes a parent with no `type` when it names one id key (`{ database_id }`,
+ * `{ data_source_id }`), so the type is taken from that key; a parent with no type and no key, or two, is no parent
+ * (CC-447). The parent must still be proven inside the space, as any other.
+ */
+const parentOf = (parent) => {
+  if (!parent || typeof parent !== "object") return null;
+  const type = parent.type ?? (() => { const keys = Object.keys(PARENT).filter((k) => Object.hasOwn(parent, k)); return keys.length === 1 ? keys[0] : null; })();
+  const kind = PARENT[type];
+  return kind ? { kind, id: bare(parent[type]) } : null;
+};
 
 /**
  * A guarded Notion client for one space. `call(method, path, body, note)` returns the reply's JSON or throws
