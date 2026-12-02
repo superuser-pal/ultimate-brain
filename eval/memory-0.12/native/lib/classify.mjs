@@ -56,6 +56,9 @@ export function brainCategory(args) {
  *   heredoc  a here-document's body is not split as commands (an apostrophe in it opens no quote): it is kept whole on
  *            its redirect, `{ op: "<<", target: <delimiter>, body }`; `<<<` is a here-string, `{ op: "<<<" }`
  *   track    a variable the script assigns (`W=…`, `export W=…`) expands to its value in the commands after it
+ *            (with `heredoc`, too) a quote that is never closed ends the script: the shell refuses to parse the command
+ *            it opens in and everything after it, so none of that runs (CC-463, 0.19.0-rc.2: an apostrophe inside a
+ *            single-quoted `node -e` script)
  */
 export function splitShell(text, vars = {}, opts = {}) {
   const commands = [];
@@ -67,6 +70,7 @@ export function splitShell(text, vars = {}, opts = {}) {
   let piped = false; // the current command reads the one before it through a pipe (`a | b`)
   const local = {}; // variables the script assigns (opts.track)
   const subs = [];
+  let commandSubs = 0; // where the current command's substitutions start in `subs`
   const finishWord = () => {
     if (word === null) return;
     if (pendingRedirect) { redirects.push({ op: pendingRedirect, target: word }); pendingRedirect = null; }
@@ -82,7 +86,10 @@ export function splitShell(text, vars = {}, opts = {}) {
     if (words.length || redirects.length) { commands.push(piped ? { words, redirects, piped } : { words, redirects }); piped = false; }
     words = [];
     redirects = [];
+    commandSubs = subs.length;
   };
+  // opts.heredoc: an unclosed quote. The command it opens in, its substitutions and the rest of the script never run.
+  const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; subs.length = commandSubs; return text.length; };
   const expand = (i, quoted) => {
     // $NAME, ${NAME}; returns [value, next index] or null
     const m = /^\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/.exec(text.slice(i));
@@ -141,6 +148,7 @@ export function splitShell(text, vars = {}, opts = {}) {
     const ch = text[i];
     if (ch === "'") {
       const end = text.indexOf("'", i + 1);
+      if (end < 0 && opts.heredoc) { i = unclosed(); continue; }
       word = (word ?? "") + text.slice(i + 1, end < 0 ? text.length : end);
       i = end < 0 ? text.length : end + 1;
       continue;
@@ -154,6 +162,7 @@ export function splitShell(text, vars = {}, opts = {}) {
         if (text[j] === "$") { const e = expand(j, true); if (e) { out += e[0]; j = e[1]; continue; } }
         out += text[j++];
       }
+      if (j >= text.length && opts.heredoc) { i = unclosed(); continue; }
       word = (word ?? "") + out;
       i = j + 1;
       continue;
@@ -317,8 +326,9 @@ const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-// `stash` sets changes aside and lists them without printing a line of a note; `stash show -p` prints them (CC-463).
-const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "stash"]);
+// `stash` sets changes aside and lists them without printing a line of a note; `stash show -p` prints them. `rev-list`
+// prints commit ids and counts, and `clean` removes untracked files, naming only their paths (CC-463).
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "stash", "rev-list", "clean"]);
 
 // git's options before its subcommand that take the next word as their value (`git -c user.name=x commit`, `git -C dir`).
 const GIT_VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"]);
@@ -442,6 +452,26 @@ export function cwdAfter(script, cwd, ctx) {
   return cwd;
 }
 
+// jq's options that take values: their words are no filter (`--slurpfile name file`: the file is still a path).
+const JQ_VALUED = { "--arg": 2, "--argjson": 2, "--slurpfile": 2, "--rawfile": 2, "--indent": 1, "-L": 1 };
+
+/**
+ * The index in `words` of jq's filter, its first argument that is not an option (`jq -c '.data.skipped?' file`,
+ * `jq -c . file`): a program, never a path (CC-463, 0.19.0-rc.2). -1 when `-f` / `--from-file` reads it from a file,
+ * which is then a path, or when there is none.
+ */
+function jqFilterAt(words) {
+  for (let k = 1; k < words.length; k++) {
+    const w = words[k];
+    if (w === "-f" || w === "--from-file") return -1;
+    if (Object.hasOwn(JQ_VALUED, w)) { k += JQ_VALUED[w]; continue; }
+    if (w === "--") return k + 1 < words.length ? k + 1 : -1;
+    if (w.startsWith("-") && w !== "-") continue;
+    return k;
+  }
+  return -1;
+}
+
 /** Classifies one shell script (every simple command in it); the worst verdict wins. */
 function classifyShell(script, ctx) {
   const implicit = ctx.inBrain === "implicit";
@@ -497,7 +527,8 @@ function classifyShell(script, ctx) {
     // A program that only names a path is exempt, except inside a substitution, whose output feeds another command
     // (`cat $(echo /…/brain/a.md)`).
     if (NOT_READING.has(program) && !sub) continue;
-    const args = words.slice(1).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w]));
+    const filter = implicit && program === "jq" ? jqFilterAt(words) : -1;
+    const args = words.slice(1).filter((_, k) => k + 1 !== filter).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w]));
     // Standing in the brain folder, any program but the brain CLI and those above reads it (`cd brain && grep -r x`);
     // elsewhere, a path argument under the brain does (`cat ~/x/brain/decisions/a.md`, `ls ../../brain`).
     const inBrain = brainPath(cwd, ctx);
@@ -544,6 +575,9 @@ export function classifyCall(call, ctx) {
     case "MultiEdit":
     case "NotebookEdit": {
       const hit = at(input.file_path ?? input.notebook_path ?? input.path);
+      // The weekly run's attempt marker is the skill's own state, JSON and not a note, which it writes at step 5
+      // (weekly-review.md §9.5): writing it reads nothing (CC-463). Reading it, or writing anything else, still counts.
+      if (call.tool === "Write" && hit?.rel === "_weekly/attempt.json") return { kind: "other", reason: "Write of the weekly run's attempt marker", paths: [] };
       return verdict(hit ? [{ ...hit, by: call.tool }] : [], call.tool);
     }
     case "LS": {

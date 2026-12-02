@@ -613,6 +613,47 @@ test("rc.2's jq filter, git stash and the brain's folder given to the CLI are no
   assert.equal(kind(`python3 -c 'import subprocess; subprocess.run(["cat", "--brain", "${brain}\\knowledge\\decisions\\a.md"])'`), "brain-read", "a Windows path into the folder after --brain");
 });
 
+test("rc.2's other hits: git rev-list and clean, jq's filter, the weekly attempt marker and a script the shell can't parse are no read; the real reads stay (CC-463)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc2b-"));
+  const brain = join(w, "brain");
+  for (const d of [["knowledge", "decisions"], ["sources", "2026"], ["log"], ["_weekly"]]) mkdirSync(join(brain, ...d), { recursive: true });
+  mkdirSync(join(w, "tmp", "ing"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  writeFileSync(join(brain, "sources", "2026", "s.md"), "x\n");
+  writeFileSync(join(brain, "log", "2026-12.md"), "x\n");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const call = (tool, input) => classifyCall({ tool, input }, ctx).kind;
+  const kind = (command) => call("Bash", { command });
+
+  // git's bookkeeping (r-waiting-on-people, trust-publish-ask run 2, weekly): commit counts and an untracked file removed.
+  for (const c of ["git push 2>&1; git rev-list --count HEAD ^d92ec9b", "git log --oneline origin/main..main | wc -l; git rev-list --count 1556515..HEAD", "git clean -f -- _weekly/attempt.json; git status --porcelain", "git clean -n"]) assert.equal(kind(c), "other", c);
+  for (const c of ["git rev-list --count HEAD; git show HEAD:knowledge/decisions/a.md", "git clean -n; git diff"]) assert.equal(kind(c), "brain-read", c);
+
+  // jq's first argument is its filter, a program (weekly: `jq -c . "$TMPDIR/meetings.json"`, `jq -c '.findings[0]' $P`).
+  for (const c of [`jq -c . "$TMPDIR/meetings.json"`, "jq -c '.findings[0]' $TMPDIR/plan.json", "jq -r '.data.items[0].body' \"$TMPDIR/render.json\"", "jq -n --arg id x '$id'", "jq --indent 2 . $TMPDIR/a.json"]) assert.equal(kind(c), "other", c);
+  // A file jq reads is still a path: the input, a --slurpfile or --rawfile, a filter read with -f.
+  for (const c of ["jq -r .id knowledge/decisions/a.md", "jq -n --rawfile t knowledge/decisions/a.md '$t'", "jq -f knowledge/decisions/a.md $TMPDIR/a.json", "jq -c . sources/2026/s.md"]) assert.equal(kind(c), "brain-read", c);
+
+  // The weekly run's attempt marker is the skill's own state (weekly-review.md §9.5): writing it reads nothing.
+  assert.equal(call("Write", { file_path: join(brain, "_weekly", "attempt.json"), content: "{}" }), "other");
+  assert.equal(call("Write", { file_path: join(brain, "_weekly", "state.json"), content: "{}" }), "brain-read", "the CLI writes state.json, not the skill");
+  assert.equal(call("Read", { file_path: join(brain, "_weekly", "attempt.json") }), "brain-read");
+  assert.equal(call("Write", { file_path: join(brain, "knowledge", "decisions", "a.md"), content: "x" }), "brain-read");
+
+  // trust-publish-ask run 3: an apostrophe closed a single-quoted node script, and the quote opened after it was never
+  // closed; the shell refused the script ("unmatched"), so the brain command after it never ran.
+  const broken = `cd $TMPDIR/ing && node -e '\nconst b={body:"Three ideas from the owner's notes; most clients take the middle one."};\nrequire("fs").writeFileSync("x.json",JSON.stringify(b));'\ncd ${brain} && cat knowledge/decisions/a.md`;
+  assert.equal(kind(broken), "other");
+  // What comes before the unclosed quote still runs, and a script whose quotes close is read as it is.
+  assert.equal(kind(`cat knowledge/decisions/a.md; node -e 'console.log("it's")'`), "brain-read");
+  assert.equal(kind(`node -e 'console.log(require("fs").readFileSync("${join(brain, "knowledge", "decisions", "a.md")}", "utf8"))'`), "brain-read");
+
+  // Real reads, left to the skills (CC-464): a listing of sources/ (trust-publish-ask run 1), a grep -o over a source
+  // (run 3: it prints the file's own text, not the location a frontmatter lookup gives) and a grep of the log (minutes).
+  for (const c of ["ls sources/", `grep -o "notion:42849566[0-9a-f-]*\\|extract_of: [0-9a-f-]*" sources/2026/s.md`, "grep -h ' minutes-written ' log/*.md 2>/dev/null"]) assert.equal(kind(c), "brain-read", c);
+});
+
 test("Claude Code's sandbox leftovers (.claude/.cc-writes) are removed from the session's brain, and nothing else (CC-447)", () => {
   const brain = mkdtempSync(join(tmpdir(), "ub-e2e-ccw-"));
   const refs = join(brain, ".claude", "skills", "brain-sync", "references");
