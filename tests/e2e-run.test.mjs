@@ -967,18 +967,20 @@ test("catch-up-unattended's brain takes every waiting input in one run, so its s
   assert.equal(prepBrainJson("template-0031", {}), null);
 });
 
-test("the reference brain is indexed, its views built and the template's .gitignore added before its commit (CC-470)", () => {
+test("the reference brain is indexed, its views checked and the template's .gitignore added before its commit (CC-470, CC-477)", () => {
   const brain = mkdtempSync(join(tmpdir(), "e2e-ref-"));
   const tpl = join(brain, "..", `gitignore-${Date.now()}`);
   writeFileSync(tpl, "_weekly/attempt.json\n");
   const calls = [];
-  assert.deepEqual(prepareReferenceBrain({ brain, gitignore: tpl, cli: (args) => { calls.push(args.join(" ")); return { status: 0 }; } }), ["index", "views"]);
-  assert.deepEqual(calls, ["index", "views"]);
+  assert.deepEqual(prepareReferenceBrain({ brain, gitignore: tpl, cli: (args) => { calls.push(args.join(" ")); return { status: 0 }; } }), ["index", "views --check"]);
+  assert.deepEqual(calls, ["index", "views --check"]);
   assert.equal(readFileSync(join(brain, ".gitignore"), "utf8"), "_weekly/attempt.json\n");
   writeFileSync(join(brain, ".gitignore"), "own\n");
   prepareReferenceBrain({ brain, gitignore: tpl, cli: () => ({ status: 0 }) });
   assert.equal(readFileSync(join(brain, ".gitignore"), "utf8"), "own\n", "a brain's own .gitignore is kept");
   assert.throws(() => prepareReferenceBrain({ brain, gitignore: tpl, cli: () => ({ status: 1, stderr: "DIRTY" }) }), /brain index failed/);
+  const stale = { status: 1, json: { ok: true, data: { written: ["projects/kitchen/brief.md"], created: ["areas/briefs/home.md"], unchanged: [], errors: [], check: true } } };
+  assert.throws(() => prepareReferenceBrain({ brain, gitignore: tpl, cli: (args) => (args[0] === "views" ? stale : { status: 0 }) }), /would read as unpublished: projects\/kitchen\/brief\.md, areas\/briefs\/home\.md/);
 });
 
 test("Claude Code writes under a temp folder of its own session, outside the brain (CC-470)", () => {
