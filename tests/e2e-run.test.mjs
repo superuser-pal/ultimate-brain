@@ -681,6 +681,9 @@ test("rc.3's hits: git add -u, git var, git reset, git show --stat and the weekl
   for (const c of ["git var GIT_AUTHOR_IDENT", "git var -l", "git reset", "git reset -q HEAD -- knowledge/decisions/a.md", "git reset -q --soft HEAD~1; git reset -q", "git reset --hard HEAD"]) assert.equal(kind(c), "other", c);
   for (const c of ["git reset -p", "git reset --patch HEAD"]) assert.equal(kind(c), "brain-read", c);
 
+  for (const c of ["git log -L1,1:knowledge/decisions/a.md", "git log -L 1,1:knowledge/decisions/a.md", "git log --oneline -L1,+1:knowledge/decisions/a.md", "git show --stat -L1,1:knowledge/decisions/a.md", "git show --stat -L 1,1:knowledge/decisions/a.md HEAD"]) assert.equal(kind(c), "brain-read", c);
+  for (const c of ["git log --oneline -3", "git log -n 5 --format=%s"]) assert.equal(kind(c), "other", c);
+
   for (const c of ["git show HEAD~4 --stat", "git show HEAD~4 --stat | head", "git show --stat", "git show --name-only HEAD", `git show ${commit} --name-status`, "git show HEAD --shortstat", "git show --stat=120 --format=%s HEAD~1"]) assert.equal(kind(c), "other", c);
   for (const c of ["git show", "git show HEAD", "git show HEAD~4", "git show HEAD~4 --stat -p", "git show --stat --patch", "git show HEAD --stat -U3", "git show --word-diff --stat", "git show HEAD:knowledge/decisions/a.md --stat", "git show HEAD --stat -- knowledge/decisions/a.md", `git show ${blob} --stat`, `git show ${tree} --stat`, "git show HEAD~1..HEAD --stat", "git show nosuchrev --stat", "git show HEAD --format=%B"]) assert.equal(kind(c), "brain-read", c);
 });
