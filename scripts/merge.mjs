@@ -1,4 +1,4 @@
-import { checksPassed, command, fail, readinessProblems, REVIEW_OVERRIDE_NOTE, sleep, tryCommand } from "./common.mjs";
+import { checkRunsAt, checksPassed, command, fail, readinessProblems, REVIEW_OVERRIDE_NOTE, sleep, tryCommand } from "./common.mjs";
 
 // GitHub computes mergeability lazily: ask again every 2 s for up to 20 s while it says UNKNOWN. Tests shorten the interval.
 const POLL_MS = Number(process.env.UB_MERGEABLE_POLL_MS ?? 2000);
@@ -25,7 +25,7 @@ else {
     if (details.mergeable === "UNKNOWN") failures.push("GitHub has not computed mergeability; retry");
     else if (details.mergeable !== "MERGEABLE") failures.push(`PR is not mergeable (${details.mergeable ?? "unknown"})`);
     const repo = tryCommand("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
-    const checks = repo.ok ? tryCommand("gh", ["api", `repos/${repo.stdout}/commits/${details.headRefOid}/check-runs`, "--paginate", "--jq", ".check_runs[] | [.status,.conclusion] | @tsv"]) : repo;
+    const checks = repo.ok ? checkRunsAt(repo.stdout, details.headRefOid) : repo;
     if (!checks.ok || !checksPassed(checks.stdout)) failures.push("CI has not passed on the PR head commit");
     if (repo.ok) failures.push(...readinessProblems(repo.stdout, pr, details, { skipPass: reviewedByUser }));
     else failures.push(`cannot read the repository: ${repo.message}`);

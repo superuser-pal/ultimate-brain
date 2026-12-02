@@ -12,7 +12,7 @@ test("merge dry-run requires a green, mergeable PR and does not merge it", (t) =
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"- [x] checked","mergeable":"MERGEABLE","state":"OPEN"}' ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'completed\\tsuccess\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n' ;;
       "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows("### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n")}' ;;
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]' ;;
       "pr merge") exit 99 ;;
@@ -30,7 +30,7 @@ test("merge refuses an unchecked PR checklist", (t) => {
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"- [ ] review","mergeable":"MERGEABLE","state":"OPEN"}' ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'completed\\tsuccess\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n' ;;
     esac`,
   });
   const result = run("merge.mjs", ["12", "--dry-run"], { root, env: { PATH: path } });
@@ -284,6 +284,45 @@ test("merge-ready stays red on a stacked PR until its base is main (decision 004
   const status = readFileSync(join(root, "status"), "utf8");
   assert.match(status, /^state=failure$/m);
   assert.match(status, /base is claude\/CC-1-below: merge the PR below first, then retarget this one to main/);
+});
+
+test("merge-ready stays red until test and test-windows passed on the head commit, naming the job (decision 0124)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const result = run("merge-ready.mjs", ["12"], { root, env: { PATH: mergeReadyPath(root, { checks: "test\\tcompleted\\tsuccess\\ntest-windows\\tin_progress\\t\\n" }) } });
+  assert.equal(result.status, 0, result.stderr);
+  const status = readFileSync(join(root, "status"), "utf8");
+  assert.match(status, /^state=failure$/m);
+  assert.match(status, /^description=CI at abcdef0: test-windows is running$/m);
+});
+
+test("the merge-ready workflow recomputes when CI completes and may read check runs (decision 0124)", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/merge-ready.yml", import.meta.url), "utf8");
+  assert.match(workflow, /^  workflow_run:\n    workflows: \[CI\]\n    types: \[completed\]$/m);
+  assert.match(workflow, /^      checks: read$/m);
+  assert.match(workflow, /github\.event\.workflow_run\.pull_requests\[0\]\.number/);
+  // The CI workflow's job ids are the check-run names the status waits for.
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.match(ci, /^name: CI$/m);
+  for (const job of ["test", "test-windows"]) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
+});
+
+test("merge refuses while test-windows failed on the head commit (decision 0124)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = fakeCommands(root, {
+    gh: `case "$1 $2" in
+      "pr view") printf '%s' '{"baseRefName":"main","headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"- [x] checked","mergeable":"MERGEABLE","state":"OPEN"}' ;;
+      "repo view") printf owner/repo ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tfailure\\n' ;;
+      "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows("### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n")}' ;;
+      "api repos/owner/repo/pulls/12/reviews") printf '%s' '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]' ;;
+      "pr merge") exit 99 ;;
+    esac`,
+  });
+  const result = run("merge.mjs", ["12", "--dry-run"], { root, env: { PATH: path } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /CI at abcdef0: test-windows ended failure/);
 });
 
 test("PR format names a head that has no row for its own task (CC-116)", (t) => {
