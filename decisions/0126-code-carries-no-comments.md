@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-02
 **Release:** 0.20.0
+**Amended by:** [0132](0132-every-release-lowers-the-comment-baseline.md) (2026-12-02; 0.20.0): §2 is also checked at release, and §4's order is one folder per planned release until none is left
 **Keeps:** AGENTS.md "Specs are contracts" and every decision's text; [0016](0016-typescript-on-node.md) (no new dependency: the check uses the TypeScript compiler the repo already has)
 
 ## Context
