@@ -446,7 +446,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-457 | Switches, the secure-store rule and the brain's secret scan: contract and CLI | `spec/cli.md`, `spec/schema.md`, `spec/setup.md`, `src/`, `tests/`, `templates/brain/` | after CC-376 (wave 1) | `todo` |
 | U-55 | The access layer in your brain and apps | your brain, your apps, Claude Desktop | after 0.20.0 is released | author's task |
 
-### CC-376 · The seven checks that open 0.20.0, then its scope review (0112 §15) · `in progress`
+### CC-376 · The seven checks that open 0.20.0, then its scope review (0112 §15) · `review`
 **Release:** 0.20.0
 **Changelog:** development only: the checks that open 0.20.0 and the answers of its scope review.
 **Moved:** from 0.18.0 by [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §C (2026-11-23): the fourteen features ship in 0.19.0. This row's release numbers changed with the move (0.18.0 became 0.19.0, and Español's 0.19.0 became 0.20.0); the rest is as recorded. Its scope review also settles what Factories change for 0112 §1, §8 and §11 to §13 (0113 §C).
