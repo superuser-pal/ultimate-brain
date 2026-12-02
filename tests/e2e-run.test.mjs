@@ -642,6 +642,38 @@ test("rc.2's other hits: git rev-list and clean, jq's filter, the weekly attempt
   for (const c of ["ls sources/", `grep -o "notion:42849566[0-9a-f-]*\\|extract_of: [0-9a-f-]*" sources/2026/s.md`, "grep -h 'Kessel' log/*.md 2>/dev/null"]) assert.equal(kind(c), "brain-read", c);
 });
 
+test("rc.3's git hits: git add -u, git var, git reset and git show --stat are no read; a read of the same shape still is (CC-478)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc3-"));
+  const brain = join(w, "brain");
+  for (const d of [["knowledge", "decisions"], ["_weekly"]]) mkdirSync(join(brain, ...d), { recursive: true });
+  writeFileSync(join(brain, "_weekly", "state.json"), "{}\n");
+  writeFileSync(join(brain, "_weekly", "attempt.json"), "{}\n");
+  writeFileSync(join(brain, "_weekly", "notes.md"), "x\n");
+  const git = (...args) => execFileSync("git", ["-c", "user.name=eval", "-c", "user.email=eval@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: brain, encoding: "utf8", env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))) }).trim();
+  git("init", "-q");
+  for (let n = 0; n < 5; n++) {
+    writeFileSync(join(brain, "knowledge", "decisions", "a.md"), `${n}\n`);
+    git("add", "-A");
+    git("commit", "-qm", `ingest: ${n}`);
+  }
+  const blob = git("rev-parse", "HEAD:knowledge/decisions/a.md");
+  const tree = git("rev-parse", "HEAD^{tree}");
+  const commit = git("rev-parse", "--short", "HEAD~1");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const call = (tool, input, extra = {}) => classifyCall({ tool, input }, { ...ctx, ...extra }).kind;
+  const kind = (command, extra) => call("Bash", { command }, extra);
+
+  for (const c of ["git add -u", "git add -u && git commit -q -m x", "git add --update", "git commit -u -m x", "git status -u --porcelain", "git push -u origin main", "git ls-files -u"]) assert.equal(kind(c), "other", c);
+  for (const c of ["git log -u", "git log -U3", "git log --unified=5", "git log -1 -pU1", "git diff --stat -U3", "git diff --stat --unified=1", "git diff --stat -W", "git stash show -u", "git add -p", "git add --patch"]) assert.equal(kind(c), "brain-read", c);
+
+  for (const c of ["git var GIT_AUTHOR_IDENT", "git var -l", "git reset", "git reset -q HEAD -- knowledge/decisions/a.md", "git reset -q --soft HEAD~1; git reset -q", "git reset --hard HEAD"]) assert.equal(kind(c), "other", c);
+  for (const c of ["git reset -p", "git reset --patch HEAD"]) assert.equal(kind(c), "brain-read", c);
+
+  for (const c of ["git show HEAD~4 --stat", "git show HEAD~4 --stat | head", "git show --stat", "git show --name-only HEAD", `git show ${commit} --name-status`, "git show HEAD --shortstat", "git show --stat=120 --format=%s HEAD~1"]) assert.equal(kind(c), "other", c);
+  for (const c of ["git show", "git show HEAD", "git show HEAD~4", "git show HEAD~4 --stat -p", "git show --stat --patch", "git show HEAD --stat -U3", "git show --word-diff --stat", "git show HEAD:knowledge/decisions/a.md --stat", "git show HEAD --stat -- knowledge/decisions/a.md", `git show ${blob} --stat`, `git show ${tree} --stat`, "git show HEAD~1..HEAD --stat", "git show nosuchrev --stat", "git show HEAD --format=%B"]) assert.equal(kind(c), "brain-read", c);
+});
+
 test("Claude Code's sandbox leftovers (.claude/.cc-writes) are removed from the session's brain, and nothing else (CC-447)", () => {
   const brain = mkdtempSync(join(tmpdir(), "ub-e2e-ccw-"));
   const refs = join(brain, ".claude", "skills", "brain-sync", "references");

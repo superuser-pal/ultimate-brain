@@ -12,6 +12,7 @@
 //         "product-read"  a brain path that holds product files (.agents/, .claude/, AGENTS.md, CLAUDE.md) or brain.json
 //         "intake"        a brain path listed in ctx.intake (a new input being ingested, §10)
 //         "other"         anything else (the caller repo's files, a tool with no path)
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
@@ -330,9 +331,18 @@ const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean"]);
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean", "var", "reset"]);
+const PATCH = /^(-p|--patch|--patch-with-stat|--patch-with-raw|--binary|-u|-U\d*|--unified(=.*)?|-W|--function-context|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|-c|--cc|--dd|--remerge-diff|-[a-zA-Z]*[pUW][a-zA-Z0-9]*)$/;
+const LISTED = /^(--stat(=.*)?|--name-only|--name-status)$/;
+const GIT_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+const SHOW_LISTED = /^(--stat(=.*)?|--shortstat|--name-only|--name-status)$/;
 const STASH_BOOKKEEPING = new Set(["push", "pop", "apply", "drop", "clear"]);
 const STASH_DIFF = /^(-p|--patch|--patch-with-stat|--patch-with-raw|-u|-U\d*|--unified(=.*)?|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|--stat(=.*)?|--name-only|--name-status|-[a-zA-Z]*[pU][a-zA-Z0-9]*)$/;
+
+function showReads(rest, flags, isCommit) {
+  if (!flags.some((w) => SHOW_LISTED.test(w)) || flags.some((w) => PATCH.test(w)) || rest.includes("--")) return true;
+  return rest.some((w) => !w.startsWith("-") && !(isCommit?.(w) ?? false));
+}
 
 function stashReads(rest) {
   const action = rest.find((w) => !w.startsWith("-"));
@@ -366,7 +376,7 @@ export function readsCwd(words, program, opts = {}) {
     const flags = rest.filter((w) => w.startsWith("-"));
     if (sub === "diff") {
       // `git diff --stat`: the changed files and their line counts, no line of a note (CC-447).
-      if (flags.includes("--stat") && !flags.some((w) => /^(-p|--patch|-u|--word-diff.*)$/.test(w))) return false;
+      if (flags.includes("--stat") && !flags.some((w) => PATCH.test(w))) return false;
       // `git diff` of product-managed files only (AGENTS.md, CLAUDE.md, brain.json, .agents/, .claude/: the managed
       // blocks and settings) shows no note: no read of knowledge. Of a note, or of the whole tree, it is (CC-447).
       const dash = rest.indexOf("--");
@@ -374,7 +384,9 @@ export function readsCwd(words, program, opts = {}) {
       return !(named.length > 0 && named.every((kind) => kind === "product"));
     }
     if (sub === "stash") return stashReads(rest);
-    return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status|-u)$/.test(w)));
+    if (sub === "show") return showReads(rest, flags, opts.isCommit);
+    if (sub === "log") return flags.some((w) => PATCH.test(w) || LISTED.test(w));
+    return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status)$/.test(w)));
   }
   if (LISTERS.has(program)) return args.length === 0;
   if (SEARCHERS.has(program)) {
@@ -521,6 +533,7 @@ function classifyShell(script, ctx) {
     const hit = brainPath(absolute(w, cwd), ctx);
     return hit ? (hit.access === "product" ? "product" : "note") : null;
   };
+  const isCommit = (rev) => !rev.includes("\u0000") && !rev.includes(":") && spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`], { cwd, stdio: "ignore", env: GIT_ENV }).status === 0;
   const brainCalls = [];
   const hits = [];
   for (const { words: raw, redirects, sub, piped } of splitShell(script, vars, implicit ? { heredoc: true, track: true } : {})) {
@@ -567,7 +580,7 @@ function classifyShell(script, ctx) {
     // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
     // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
     // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
-    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind }))) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind, isCommit }))) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
     if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
     const named = new Set();
     for (const arg of args) {
