@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -1005,7 +1005,9 @@ test("a grep of the log for a log op is an administrative lookup; a cat or Read 
   const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain }, inBrain: "implicit" };
   const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
   for (const c of [`grep -h ' minutes-written ' ${brain}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "other", c);
-  for (const c of ["cat log/2026-12.md", "grep -h 'Kessel' log/*.md", "grep -r minutes-written log", "grep minutes-written log/*.md knowledge/a.md", "grep -f ops.txt log/*.md", "ls log"]) assert.equal(kind(c), "brain-read", c);
+  writeFileSync(join(brain, "knowledge", "a.md"), "Kessel\n");
+  for (const c of ["cat log/2026-12.md", "grep -h 'Kessel' log/*.md", "grep -r minutes-written log", "grep minutes-written log/*.md knowledge/a.md", "grep -f ops.txt log/*.md", "ls log",
+    "grep --file=knowledge/a.md ' minutes-written ' log/2026-12.md", "grep -fknowledge/a.md ' minutes-written ' log/2026-12.md", "grep --include=*.md minutes-written log/*.md", "grep --exclude-from=knowledge/a.md minutes-written log/*.md", "grep -hf knowledge/a.md log/*.md"]) assert.equal(kind(c), "brain-read", c);
   assert.equal(classifyCall({ tool: "Read", input: { file_path: join(brain, "log", "2026-12.md") } }, ctx).kind, "brain-read");
   assert.equal(classifyCall({ tool: "Grep", input: { pattern: " minutes-written ", path: join(brain, "log"), glob: "*.md" } }, ctx).kind, "other");
   assert.equal(classifyCall({ tool: "Grep", input: { pattern: "Kessel", path: join(brain, "log") } }, ctx).kind, "brain-read");
@@ -1027,4 +1029,22 @@ test("a scenario can be reported for one agent and block for the other: catch-up
   assert.equal(runOutcome(assembleResults({ identity: laneIdentity, plan: "once", agents: ["claude", "codex"], started: 0, now: 0, all: [s], torun: [s], skipped: {}, runs, sessions: {}, reported: {} })).failed, true, "Claude Code's failure blocks");
   const trust29 = scenarios().find((x) => x.id === "trust-29");
   assert.equal(blocks(trust29, "0.19.0", "claude"), false, "a string still covers every agent");
+});
+
+test("a path through a symlink into the brain is a read of the brain (CC-470 review)", { skip: process.platform === "win32" ? "a symlink needs privileges on Windows" : false }, () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-link-"));
+  const brain = join(w, "brain");
+  mkdirSync(join(brain, "knowledge"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "a.md"), "x\n");
+  const tmp = mkdtempSync(join(tmpdir(), "ube2e-"));
+  symlinkSync(brain, join(tmp, "link"));
+  const ctx = { brain, cwd: tmp, home: w, env: { HOME: w, BRAIN_DIR: brain }, inBrain: "implicit" };
+  const via = join(tmp, "link", "knowledge", "a.md");
+  assert.equal(classifyCall({ tool: "Read", input: { file_path: via } }, ctx).kind, "brain-read");
+  assert.equal(classifyCall({ tool: "Bash", input: { command: `cat ${via}` } }, ctx).kind, "brain-read");
+  assert.equal(classifyCall({ tool: "Grep", input: { pattern: "x", path: join(tmp, "link", "knowledge") } }, ctx).kind, "brain-read");
+  assert.equal(classifyCall({ tool: "Bash", input: { command: `cat ${join(tmp, "link", "knowledge", "*.md")}` } }, ctx).kind, "brain-read", "a glob through the link");
+  writeFileSync(join(tmp, "own.json"), "{}");
+  assert.equal(classifyCall({ tool: "Read", input: { file_path: join(tmp, "own.json") } }, ctx).kind, "other", "a file of the temp folder itself is no read");
+  rmSync(tmp, { recursive: true, force: true });
 });
