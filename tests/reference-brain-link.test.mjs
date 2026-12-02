@@ -4,9 +4,9 @@
 // run the product's `sync render` and `sync plan` on the result. Offline: no Notion, no clock, no randomness.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import { build } from "../eval/reference-brain/build.mjs";
 import { placeholderPage } from "../eval/reference-brain/ids.mjs";
 import { atLastSync, bodyOf, brainCli, compare, planCounts, planOf, syncedAt, writtenAt } from "../eval/reference-brain/link.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { prepareReferenceBrain } from "../eval/e2e/run.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const A = "2026-12-01";
@@ -114,6 +115,23 @@ test("reference brain (linked): sync apply takes each goal's update with its key
   assert.deepEqual(applied.data.updates.map((u) => [u.id, u.result]), plan.updates.map((u) => [u.id, "applied"]));
   // Applied, the same rows plan no update.
   assert.deepEqual(planOf({ brain: copy, records, page: placeholderPage, now: today, edited: writtenAt(A) }).plan.updates, []);
+});
+
+test("reference brain (linked): prepared and committed as the end-to-end run does, it has nothing to publish and an agent's index and views leave it clean (CC-477)", () => {
+  const copy = join(temp("prepared"), "brain");
+  cpSync(brain, copy, { recursive: true });
+  const cli = (args) => { const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(ROOT, "src/cli.ts"), ...args, "--brain", copy, "--json"], { encoding: "utf8", maxBuffer: 1 << 28 }); return { ...r, json: JSON.parse(r.stdout) }; };
+  const env = { ...process.env, GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@reference-brain.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@reference-brain.example", GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (...args) => execFileSync("git", args, { cwd: copy, encoding: "utf8", env });
+  git("init", "-q", "-b", "main");
+  prepareReferenceBrain({ brain: copy, gitignore: join(ROOT, "templates", "brain", "gitignore"), cli });
+  git("add", "-A");
+  git("commit", "-q", "-m", "reference brain (eval/reference-brain)");
+  const render = cli(["sync", "render", "--changed"]).json;
+  assert.equal(render.ok, true);
+  assert.deepEqual(render.data.items.map((i) => `${i.id} ${Object.keys(i.sections ?? {}).join(",")}`), []);
+  for (const args of [["index"], ["views"]]) assert.equal(cli(args).status, 0, args[0]);
+  assert.equal(git("status", "--porcelain"), "");
 });
 
 test("reference brain (linked): two runs on one anchor give the same bytes on disk", () => {
