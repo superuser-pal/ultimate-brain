@@ -8,6 +8,7 @@
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30; 0.19.0): §1's planned sets are 0.19.0, 0.20.0, 0.21.0, 0.22.0 and 1.0.0; 0.19.0 holds 0119's Notion changes beside this decision's test setup, which stays in 0.19.0
 **Amended by:** [0122](0122-the-0-19-0-template-is-made-from-the-author-s-space.md) (2026-11-30; 0.19.0): §6 step 6 and §7, for 0.19.0: the published template is made again from one copy of the author's space (0084), and migration 0032 still reaches every other space
 **Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): §1's planned sets are 0.19.0, 0.20.0, 0.21.0 and 1.0.0
+**Amended by:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) (2026-12-02): §1's planned sets are 0.20.0, 0.21.0, 0.22.0 and 1.0.0
 
 ## Context
 
