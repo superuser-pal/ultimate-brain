@@ -601,14 +601,15 @@ test("rc.2's jq filter, git stash and the brain's folder given to the CLI are no
   for (const c of ["git stash show -p", "git stash show --patch stash@{0}"]) assert.equal(kind(c), "brain-read", c);
 
   // catch-up-attended, Claude Code: a script that runs `brain … --brain <the brain's folder>` reads no note.
-  // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling.)
+  // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling. A
+  // script given on the command line is single-quoted, so a Windows folder's backslashes stay as written.)
   const script = (extra = "") => `cd $TMPDIR/ing && python3 - <<'EOF'\nimport json,subprocess\nw=json.loads(subprocess.run(['brain','sync','wording','--brain','${brain}','--json'],capture_output=True,text=True).stdout)\nprint(len(w['data']['candidates']))\n${extra}EOF`;
   assert.equal(kind(script()), "other");
-  for (const c of [`python3 -c "import subprocess; subprocess.run(['brain', 'status', '--brain', '${brain}', '--json'])"`, `node -e 'require("child_process").execSync("brain index --brain=${brain} --json")'`]) assert.equal(kind(c), "other", c);
+  for (const c of [`python3 -c 'import subprocess; subprocess.run(["brain", "status", "--brain", "${brain}", "--json"])'`, `node -e 'require("child_process").execSync("brain index --brain=${brain} --json")'`]) assert.equal(kind(c), "other", c);
   // The folder anywhere else in the same script, or a note after --brain, is still a read.
   assert.equal(kind(script(`import os\nprint(os.listdir('${brain}'))\n`)), "brain-read", "the script lists the brain's folder");
   assert.equal(kind(script(`print(open('${join(brain, "knowledge", "decisions", "a.md")}').read())\n`)), "brain-read", "the script opens a note");
-  assert.equal(kind(`python3 -c "import subprocess; subprocess.run(['cat', '--brain', '${join(brain, "knowledge", "decisions", "a.md")}'])"`), "brain-read", "a note path is a note path after any option");
+  assert.equal(kind(`python3 -c 'import subprocess; subprocess.run(["cat", "--brain", "${join(brain, "knowledge", "decisions", "a.md")}"])'`), "brain-read", "a note path is a note path after any option");
 });
 
 test("Claude Code's sandbox leftovers (.claude/.cc-writes) are removed from the session's brain, and nothing else (CC-447)", () => {
