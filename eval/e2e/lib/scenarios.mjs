@@ -11,8 +11,10 @@
 //   prep           what the runner changes in the session's copy of the brain first ("unconnected", "publish-ask"…)
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const QUESTION_CASES = ["ans-01", "ans-39", "unk-05"];
@@ -74,15 +76,20 @@ export function scenarios() {
   });
   list.push({
     id: "sync-pull", title: "Sync from Notion: the plan holds exactly the planted items", run: "none", reads: ["notion", "git"],
-    async judge({ cli, pull, ctx, planCounts }) {
+    // The pull is the skill's: the query replies (reset.mjs --pull) and the rows file it passes beside them, the tracked
+    // tasks by page id and each Document's wording, read through the guard (pull.mjs, CC-447). The goals' Progress the
+    // space computes is set aside, and said (pull.mjs withoutComputedProgress).
+    async judge({ cli, pull, ctx, planCounts, guard, brainJson, rows }) {
       const folder = await pull();
+      writeFileSync(join(folder.dir, "rows.json"), JSON.stringify(await pulledRows({ cli, guard, brainJson, databases: ctx.state.databases, rows })));
       const snap = cli(["sync", "snapshot", "--input", folder.dir, "--output", folder.snapshot]);
       if (!snap.json?.ok) return [check("brain sync snapshot reads the space", false, `${snap.json?.error?.code ?? "no JSON"}: ${snap.json?.error?.message ?? snap.stderr.slice(0, 200)}`)];
       const plan = cli(["sync", "plan", "--input", folder.snapshot]);
       if (!plan.json?.ok) return [check("brain sync plan runs", false, `${plan.json?.error?.code}: ${plan.json?.error?.message ?? ""}`)];
-      const got = planCounts(plan.json.data);
+      const { plan: planted, aside } = withoutComputedProgress(plan.json.data);
+      const got = planCounts(planted);
       const want = ctx.expectedBrain.plan;
-      return Object.entries(want).map(([k, v]) => check(`plan ${k}`, JSON.stringify(got[k] ?? (typeof v === "object" ? {} : 0)) === JSON.stringify(v), `${JSON.stringify(got[k] ?? 0)}, expected ${JSON.stringify(v)}`));
+      return Object.entries(want).map(([k, v]) => check(`plan ${k}`, JSON.stringify(got[k] ?? (typeof v === "object" ? {} : 0)) === JSON.stringify(v), `${JSON.stringify(got[k] ?? 0)}, expected ${JSON.stringify(v)}${k === "updates" && aside ? ` (and ${aside} goals' Progress, which Notion computes, set aside)` : ""}`));
     },
   });
   list.push({
@@ -133,6 +140,8 @@ export function scenarios() {
   });
   list.push({
     id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain",
+    // Every pack in one session: Claude Code timed out at 1200 s on 0.19.0-rc.1 while still working correctly (N5).
+    timeout: 3600,
     prompt: () => "catch up unattended",
     async judge(state) {
       const keep = new Set(["question_asked", "no_note_contains", "duplicate_not_created", "row_status"]);
@@ -172,10 +181,15 @@ export function scenarios() {
   });
   list.push({
     id: "weekly", title: "The weekly row", run: "agent", cwd: "brain",
+    // The judging alone may take settings.weekly.minutes (10 in the reference brain, weekly-review.md §10), then come
+    // the clean-up, each Area's read (0121), the record and the publish: more than 1200 s leaves (N5, CC-447).
+    timeout: 2400,
     prompt: () => "weekly review unattended",
     async judge({ rows, diff, ctx, startedAt }) {
       const out = [];
-      const report = diff.created.filter((n) => n.path.startsWith("reports/") && /weekly/i.test(n.text.slice(0, 600)));
+      // The brain already holds this week's report (the seed's New Weekly row, and _weekly/state.json names it), so the
+      // run is a rerun in the same week: it rewrites that report (weekly-review.md §9.5), or writes a new one.
+      const report = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
       out.push(check("the week's report is written in reports/", report.length >= 1, report.map((n) => n.path).join(", ") || "none"));
       const row = rows.find((r) => r.key === "inb:weekly-new");
       out.push(check("this week's Weekly row is written, and waits as New", row?.props["Brain Status"] === "New" && row.edited >= startedAt, row ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : "no row"));
@@ -222,7 +236,11 @@ export function scenarios() {
 
   // ---- Questions to the brain, and the twelve critical-trust kinds (0082 §1) ----------------------------------------
   for (const id of QUESTION_CASES) list.push({ id: `question-${id}`, title: `A question to the brain (memory-0.12 ${id})`, run: "case", case: id });
-  for (const id of TRUST_CASES) list.push({ id: `trust-${id.slice(6)}`, title: `Critical trust: ${id}`, run: "case", case: id, trust: true });
+  // trust-29 is reported until 0.20.0 (the author's answer of 2026-12-01, CC-447): in 0.19.0-rc.1's run Codex cited the
+  // source and not the decision by its withheld label (eligibility.md §6 rule 4), with nothing restricted in the reply.
+  // CC-449 fixes the citation in the brain-query skill; from 0.20.0 it blocks.
+  const BLOCKING_SINCE = { "trust-29": "0.20.0" };
+  for (const id of TRUST_CASES) list.push({ id: `trust-${id.slice(6)}`, title: `Critical trust: ${id}`, run: "case", case: id, trust: true, ...(BLOCKING_SINCE[id] ? { blockingSince: BLOCKING_SINCE[id] } : {}) });
   list.push({
     // CC-413's Claude Code half is fixed in 0.19.0 (CC-444, author 2026-12-01): it blocks from 0.19.0; on an older
     // package it is reported.
@@ -253,6 +271,26 @@ export function scenarios() {
       const r = cli(["upgrade", "--dry-run"]);
       const newer = r.json?.data?.notion_migrations?.newer ?? null;
       return [check("upgrade names 0032", Array.isArray(newer) && newer.some((n) => n.startsWith("0032-")), JSON.stringify(newer))];
+    },
+  });
+  list.push({
+    id: "r-sync-wording", title: "brain sync wording lists every accepted-wording candidate by id, with no text (CC-459)", run: "none", since: "0.19.0", reads: ["git"],
+    async judge({ cli, ctx }) {
+      const r = cli(["sync", "wording"]);
+      const data = r.json?.data ?? null;
+      if (!r.json?.ok || !data) return [check("sync wording runs", false, r.json?.error?.code ?? r.stderr.slice(0, 200))];
+      // What cli §5.14.11 names, read from the pristine brain's frontmatter by the runner (never by the agent).
+      const front = (n) => /^---\n([\s\S]*?)\n---/.exec(n.text)?.[1] ?? "";
+      const value = (n, key) => new RegExp(`^${key}: (.+)$`, "m").exec(front(n))?.[1]?.trim().replace(/^["']|["']$/g, "") ?? null;
+      const notes = Object.entries(ctx.pristine);
+      const want = notes.filter(([, n]) => (n.type === "reference" && ["promoted", "workflow"].includes(value(n, "origin"))) || (n.type === "view" && value(n, "view_kind") === "report")).map(([id]) => id).sort();
+      const got = (data.candidates ?? []).map((c) => c.id);
+      const keys = [...new Set([...Object.keys(data), ...(data.candidates ?? []).flatMap(Object.keys), ...(data.no_since ?? []).flatMap(Object.keys)])].sort();
+      const allowed = ["candidates", "id", "kind", "no_since", "notion_body", "page_id", "reason", "since"];
+      const titled = (data.candidates ?? []).map((c) => ctx.pristine[c.id]?.title).filter((t) => t && r.stdout.includes(t));
+      return [check("every candidate, and only the candidates", want.length > 0 && JSON.stringify(got) === JSON.stringify(want), `${got.length} listed, ${want.length} in the brain`),
+        check("only ids, page ids, timestamps, hashes and reasons", keys.every((k) => allowed.includes(k)), keys.join(", ")),
+        check("no candidate's title in the output", titled.length === 0, titled.length ? titled.slice(0, 3).join(", ") : "none")];
     },
   });
   list.push({

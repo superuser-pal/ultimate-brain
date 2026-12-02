@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "cli": ">=0.19.0-0 <0.20.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "8c0857912fed82f3381a5e0bc0d8389a2ac33baf"
+    "commit": "b2c28b68e639d3fb205e4f8271e5b3657aeb7724"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "5863806dd4e15c63174bee4e7515a4256792ecfa"
   },
-  "integrity": "sha256-215622580b8c23e6bbadf372433fbbe5a039982f4cabdd024f5d921eb178c123",
+  "integrity": "sha256-e42aa5bd8e43efe9b168b2e874cbafa965575fdbefab4627d824e91fe9ee60bc",
   "skills": [
     {
       "name": "brain-apply",
@@ -337,8 +337,8 @@
         },
         {
           "path": "references/accepted-wording.md",
-          "sha256": "75e0094e94f802b0fdc96cf55536f94ab6457a5d0e89f0c39faefadb1877938c",
-          "bytes": 10841
+          "sha256": "a7783363cfdff8b8c64ec72460930462f3c3662125b9860c9a6ba4e7f3cf8edc",
+          "bytes": 11995
         },
         {
           "path": "references/formats.md",

@@ -2,8 +2,8 @@
 // reaches Notion: the native harness's agents, traces and no-file-read check (eval/memory-0.12/native), with one Notion
 // MCP, the guarded one (notion-mcp.mjs), and nothing else. A session that reads only the Git brain (a trust case, a
 // question) runs through the native harness's own runCase instead, with no MCP at all.
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { claudeCommand, codexCommand, codexRollout, runSession, sessionEnv } from "../../memory-0.12/native/lib/agents.mjs";
@@ -62,6 +62,33 @@ export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, brai
   return { bin, args };
 }
 
+/**
+ * What Claude Code's OS sandbox leaves in the folders its Bash stood in (CC-447): an empty `.claude/.cc-writes`, in the
+ * brain and in a skill's folder the shell moved to. It is the runner's sandbox setting (agents.mjs claudeCommand), not
+ * the session's work, and `brain lint` reads one under `.claude/skills` as a product file that isn't the product's. It
+ * is removed from the session's copy of the brain after the session, before its state is read: an empty `.cc-writes`,
+ * then a `.claude` it leaves empty. Anything with content is left as it is. Returns the paths removed, brain-relative.
+ */
+export function dropSandboxLeftovers(root) {
+  const removed = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (!e.isDirectory() || e.name === ".git" || e.name === "node_modules") continue;
+      const p = join(dir, e.name);
+      if (e.name === ".cc-writes" && readdirSync(p).length === 0) {
+        rmdirSync(p);
+        removed.push(relative(root, p).split("\\").join("/"));
+        const parent = dirname(p);
+        if (parent !== join(root, ".claude") && readdirSync(parent).length === 0) { rmdirSync(parent); removed.push(relative(root, parent).split("\\").join("/")); }
+        continue;
+      }
+      walk(p);
+    }
+  };
+  if (existsSync(root)) walk(root);
+  return removed;
+}
+
 /** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
 export function notionCallsOf(parsed) {
   const calls = [];
@@ -89,6 +116,25 @@ export function guardLogOf(file) {
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
 }
 
+// The words of an account's limit, as Claude Code and Codex print them ("You've hit your 5-hour limit · resets 11:10pm
+// · out of usage credits", "You've hit your usage limit. … try again in 2 days", a rate limit).
+const LIMIT = [/\byou(?:'|’)?ve hit your\b[^\n]{0,40}\blimit\b/i, /\bout of (?:usage )?credits\b/i, /\b(?:rate|usage) limit (?:reached|exceeded|hit)\b/i, /\brate[_ ]limit(?:ed|_error)\b/i, /\b429\b[^\n]{0,40}\btoo many requests\b/i];
+
+/**
+ * The account limit that stopped a session, or null (CC-447): a reply that is only the limit's message (short: an
+ * answer that talks about limits is an answer), or, with no reply, the limit in the session's error or its stderr. Such a session is
+ * an error that is neither a pass nor a fail: the scenario's verdict for that agent is "incomplete: agent unavailable"
+ * (verdict.mjs verdictOf).
+ */
+export function agentUnavailable({ reply = "", error = "", stderr = "" } = {}) {
+  const said = (text) => LIMIT.some((re) => re.test(text ?? ""));
+  const short = (reply ?? "").trim();
+  // A session that answered was available, whatever its stderr says of a retried request.
+  if (short) return short.length <= 400 && said(short) ? short.split("\n")[0].slice(0, 200) : null;
+  for (const text of [error, stderr]) if (said(text)) return String(text).split("\n").find((line) => said(line))?.trim().slice(0, 200) ?? "usage limit";
+  return null;
+}
+
 /**
  * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
  * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
@@ -102,6 +148,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const ran = await runSession({ command, cwd, env: sessionEnv(agent, runDir, world.home, login[agent]), prompt, traceFile, errFile, timeoutMs });
+  const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];
   const raw = readFileSync(traceFile, "utf8");
   const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
   if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
@@ -129,12 +176,14 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const route = notionCallsOf(parsed);
   for (const o of route.others) problems.push(`Notion reached another way: ${o}`);
   const guard = guardLogOf(callsFile);
-  const error = ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : !parsed.reply ? `no reply (${parsed.error ?? `exit ${ran.exit}`})` : null;
+  // An account's usage limit is the agent unavailable, not the product failing a check (finding of 0.19.0-rc.1's run).
+  const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
+  const error = unavailable ? `agent unavailable: ${unavailable}` : ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : !parsed.reply ? `no reply (${parsed.error ?? `exit ${ran.exit}`})` : null;
   const session = {
-    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, reply: parsed.reply,
+    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
-    violations, usage: parsed.usage,
+    violations, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };
   writeFileSync(join(dir, "reply.md"), parsed.reply ?? "");

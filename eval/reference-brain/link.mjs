@@ -233,7 +233,9 @@ export function link({ out, anchor, map = null }) {
 
   // 1. What Notion owns, and the body baselines of the pages already in step, from the product's own plan.
   const { plan } = planOf({ brain, records, page, now, edited: now });
-  const updates = plan.updates.map((u) => ({ id: u.id, ...(u.notion_fields ? { notion_fields: u.notion_fields } : {}), ...(u.published ? { published: u.published } : {}) })).filter((u) => Object.keys(u).length > 1 && !u.notion_fields?.key_results);
+  // A goal's Key Results are left out of its notion_fields: the next plan brings them in, one update per goal (README).
+  const fieldsOf = ({ key_results: _keyResults, ...rest }) => rest;
+  const updates = plan.updates.map((u) => ({ id: u.id, ...(u.notion_fields ? { notion_fields: fieldsOf(u.notion_fields) } : {}), ...(u.published ? { published: u.published } : {}) })).filter((u) => Object.keys(u).length > 1);
   for (const u of plan.updates) for (const key of Object.keys(u)) if (!["id", "notion_fields", "published"].includes(key)) remainder.push({ kind: "plan_update", id: u.id, property: key, notion: u[key] });
   const applied = brainCli(brain, now, ["sync", "apply", "--input", "-"], JSON.stringify({ ...Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, Array.isArray(v) ? [] : v])), updates }));
   if (!applied.ok || applied.data.updates.some((u) => u.result === "failed")) throw new Error(`sync apply: ${JSON.stringify(applied.error ?? applied.data.updates.filter((u) => u.result === "failed"))}`);

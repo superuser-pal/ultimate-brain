@@ -100,6 +100,20 @@ test("a create is allowed under the space and refused outside it, or with no par
   assert.equal(w.writes().length, 2);
 });
 
+test("a create whose parent names its id key with no type is taken as that type, and still proven (CC-447)", async () => {
+  const w = world();
+  await w.guard.call("POST", "/pages", { parent: { data_source_id: SOURCE }, properties: {} });
+  await w.guard.call("POST", "/pages", { parent: { database_id: DB }, properties: {} });
+  await w.guard.call("POST", "/pages", { parent: { page_id: DATA }, properties: {} });
+  assert.equal(w.writes().length, 3);
+  await refused(w.guard.call("POST", "/pages", { parent: { data_source_id: OTHER_SOURCE }, properties: {} }));
+  await refused(w.guard.call("POST", "/pages", { parent: { database_id: OTHER_DB }, properties: {} }));
+  await refused(w.guard.call("POST", "/pages", { parent: { database_id: DB, page_id: DATA }, properties: {} }), "two keys and no type name no parent");
+  await refused(w.guard.call("POST", "/pages", { parent: { workspace: true }, properties: {} }));
+  await refused(w.guard.call("POST", "/pages", { parent: {}, properties: {} }));
+  assert.equal(w.writes().length, 3, "nothing refused was sent");
+});
+
 test("a move to a parent outside the space is refused", async () => {
   const w = world();
   await refused(w.guard.call("POST", `/pages/${ROW}/move`, { parent: { type: "page_id", page_id: OTHER } }));

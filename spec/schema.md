@@ -149,7 +149,7 @@ A work or life context that groups Areas; distinct from an Org.
 | `why` | string ≤300 | ✔ | brain |
 | `area` | ID | ✔ | brain |
 | `facts.deadline` | date or month | | brain (history in `timeline`) |
-- `notion_fields`: `status` (`Not Started`·`Active`·`Achieved`·`Dropped`), `progress` (0–1), `archived`, `key_results` (list of `{name, kind, start, current, target, unit, done, due}`) — a dated snapshot, never written back.
+- `notion_fields`: `status` (`Not Started`·`Active`·`Achieved`·`Dropped`), `progress` (0–1), `archived`, `key_results` (list of `{page_id, name, kind, start, current, target, unit, done, due}`, one per Key Results row of the goal, by cli.md §5.14.2: `name` and `kind` always, the rest when Notion has a value; `page_id` the row's page) — a dated snapshot, never written back. `progress` is the Goals · Progress rollup, Notion's; a Key Result's own Progress formula is not kept.
 
 ### project · `projects/<slug>/project.md` · Notion: Projects
 | Field | Type | Req | Owner |

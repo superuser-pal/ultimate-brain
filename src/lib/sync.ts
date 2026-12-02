@@ -163,6 +163,8 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { r
 
   const modules = modulesOf(workspace.config);
   const waiting = pendingCorrections(workspace);
+  // Key Results first: a goal gets one update holding all of them, beside its own row's fields (cli §5.14.2, CC-458).
+  const keyResults = modules.planning ? groupKeyResults(workspace, snapshot.rows, result) : undefined;
   for (const row of snapshot.rows) {
     // Decisions and Questions rows are not read since 0.16.0, except by the migration's one read (cli §5.14.2, §5.14.9; 0099).
     if (RETIRED_DATABASES.has(row.database)) { result.ignored.push(ignoredRow(row, "RETIRED_DATABASE")); continue; }
@@ -175,7 +177,7 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { r
       if (!modules.domains) result.ignored.push(ignoredRow(row, "MODULE_OFF", "Domain"));
       else if (Array.isArray(row.properties.Domain) && row.properties.Domain.length > 1) { result.conflicts.push(conflict(row, "MULTIPLE_DOMAINS", "Area has more than one Domain", "Domain", row.properties.Domain)); continue; }
     }
-    if (row.database === "key_results") { planKeyResult(workspace, snapshot.as_of, row, result); continue; }
+    if (row.database === "key_results") continue; // grouped above
     if (row.database === "inbox") { planInbox(workspace, row, result); continue; }
     const brainId = property(row.properties, "Brain ID");
     let note = typeof brainId === "string" && brainId !== "" ? workspace.get(brainId) : noteByNotion(workspace, row.page_id);
@@ -195,9 +197,10 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { r
     if (row.database === "review") { planReview(workspace, snapshot.as_of, row, note, result); continue; }
     // A create whose publish failed has no Brain ID in Notion yet; treat the row as if it had it (cli §5.14.2).
     const known = typeof brainId === "string" && brainId !== "" ? row : { ...row, properties: { ...row.properties, "Brain ID": note.id } };
-    planExisting(workspace, snapshot.as_of, known, note, result, waiting);
+    planExisting(workspace, snapshot.as_of, known, note, result, waiting, keyResults);
     if (row.database === "documents" && row.wording !== undefined && wordingDocument(note)) planWording(workspace, snapshot.as_of, row.page_id, note, row.wording, result);
   }
+  if (keyResults !== undefined) planGoalsWithoutRow(workspace, snapshot.as_of, keyResults, result);
   // A queued full refresh waits while Notion text for that report is unresolved (cli §5.14.7).
   const wordingNotes = new Set([...result.accepted_wording, ...result.wording_waiting, ...result.wording_held].map((item) => item.note));
   for (const request of result.refresh_requests) if (wordingNotes.has(request.report)) request.wording_blocked = true;
@@ -279,10 +282,11 @@ function publishState(workspace: Workspace): { forms: Map<string, Note>; context
 function publishable(workspace: Workspace, note: Note): Note { return publishState(workspace).forms.get(note.id) ?? note; }
 /** How Notion names a note as text: its title, or, in the awaiting-cleanup form, `<type> <id>, title withheld: awaiting cleanup` (cli §5.14.4). */
 function shownTitle(workspace: Workspace, note: Note): unknown { const form = publishable(workspace, note); return titleWithheld(form) ? citeLabel(form) : form.attributes.title; }
-function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note: Note, out: SyncPlan, waiting: ReadonlyMap<string, Note>): void {
+function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note: Note, out: SyncPlan, waiting: ReadonlyMap<string, Note>, keyResults?: KeyResultGroups): void {
   const updates: Record<string, unknown> = { id: note.id };
   if (note.attributes.notion === undefined) updates.notion = row.page_id;
-  const fields = notionFields(row.database, row.properties, asOf);
+  let fields = notionFields(row.database, row.properties, asOf);
+  if (row.database === "goals" && note.type === "goal" && keyResults !== undefined) fields = withKeyResults(note, Object.keys(fields).length > 1 ? fields : { ...storedFields(note), as_of: asOf }, keyResults);
   if (Object.keys(fields).length > 1 && !isDeepStrictEqual(withoutAsOf(note.attributes.notion_fields), withoutAsOf(fields))) updates.notion_fields = fields;
   const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : undefined;
   const rendered = renderedBrainValues(publishable(workspace, note), workspace);
@@ -476,18 +480,73 @@ export function hasInboxBody(note: Note): boolean {
   return note.type === "source" && kind !== undefined && kind !== "minutes" && kind !== "capture" && kind !== "task" && note.attributes.checked_from === undefined && note.attributes.attached_to === undefined;
 }
 
-function planKeyResult(workspace: Workspace, asOf: string, row: SnapshotRow, out: SyncPlan): void {
-  const goals = relationIds(workspace, property(row.properties, "Goal"), out.conflicts, row, "Goal");
-  const goal = goals?.[0];
-  if (goal === undefined) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: null, reason: "UNKNOWN_GOAL" }); return; }
-  const note = workspace.get(goal); if (note === undefined) return;
-  const values = isRecord(note.attributes.notion_fields) ? { ...note.attributes.notion_fields } : {};
-  const existing = Array.isArray(values.key_results) ? values.key_results.filter(isRecord) : [];
-  const current = { page_id: row.page_id, name: property(row.properties, "Name") ?? null, ...row.properties };
-  const keyResults: Array<Record<string, unknown>> = [...existing.filter((item) => item.page_id !== row.page_id), current as Record<string, unknown>];
-  values.key_results = keyResults.sort((a, b) => String(a["Name"] ?? a.name).localeCompare(String(b["Name"] ?? b.name)) || String(a.page_id).localeCompare(String(b.page_id)));
-  values.as_of = asOf;
-  if (!isDeepStrictEqual(withoutAsOf(note.attributes.notion_fields), withoutAsOf(values))) out.updates.push({ id: goal, notion_fields: values });
+/** A goal's Key Results as the snapshot shows them (cli §5.14.2, CC-458): an entry per row, and the rows left out of the list. */
+type KeyResultGroups = { read: boolean; lists: Map<string, Array<Record<string, unknown>>>; held: Map<string, Set<string>>; goalsWithRow: Set<string> };
+
+const KEY_RESULT_KINDS = new Set(["Number", "Milestone"]);
+
+/**
+ * Groups the snapshot's Key Results rows by their goal, each in the goal note's shape (schema §4 goal): `{page_id, name, kind, start,
+ * current, target, unit, done, due}`, empty values left out, no Goal relation and no Progress formula (the goal's Progress is its own).
+ * A row with no Name or Kind, or a Kind the brain doesn't know, is left out and held: the goal keeps its stored entry.
+ */
+function groupKeyResults(workspace: Workspace, rows: readonly SnapshotRow[], out: SyncPlan): KeyResultGroups {
+  const groups: KeyResultGroups = { read: false, lists: new Map(), held: new Map(), goalsWithRow: new Set() };
+  for (const row of rows) {
+    if (row.database === "goals") {
+      const brainId = property(row.properties, "Brain ID");
+      const note = typeof brainId === "string" && brainId !== "" ? workspace.get(brainId) : noteByNotion(workspace, row.page_id);
+      if (note !== undefined) groups.goalsWithRow.add(note.id);
+    }
+    if (row.database !== "key_results") continue;
+    groups.read = true;
+    const goal = relationIds(workspace, property(row.properties, "Goal"), out.conflicts, row, "Goal")?.[0];
+    const note = goal === undefined ? undefined : workspace.get(goal);
+    if (note === undefined || note.type !== "goal") { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: null, reason: "UNKNOWN_GOAL" }); continue; }
+    const name = property(row.properties, "Name");
+    const kind = property(row.properties, "Kind");
+    const hold = () => { const held = groups.held.get(note.id) ?? new Set<string>(); held.add(row.page_id); groups.held.set(note.id, held); };
+    if (typeof name !== "string" || name.trim() === "") { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", "A Key Result needs a Name", "Name", name ?? null)); hold(); continue; }
+    if (typeof kind !== "string" || kind.trim() === "") { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", `Key Result "${name}" needs a Kind`, "Kind", kind ?? null)); hold(); continue; }
+    if (!KEY_RESULT_KINDS.has(kind)) { out.ignored.push(ignoredRow(row, "UNKNOWN_OPTION", "Kind")); hold(); continue; }
+    const entry: Record<string, unknown> = { page_id: row.page_id, name, kind };
+    for (const [from, to] of [["Start", "start"], ["Current", "current"], ["Target", "target"]] as const) {
+      const value = property(row.properties, from);
+      if (typeof value === "number" && Number.isFinite(value)) entry[to] = value;
+    }
+    const unit = property(row.properties, "Unit");
+    if (typeof unit === "string" && unit !== "") entry.unit = unit;
+    const done = property(row.properties, "Done");
+    if (typeof done === "boolean") entry.done = done;
+    const due = dateValue(property(row.properties, "Due"));
+    if (typeof due === "string" && due !== "") entry.due = due;
+    groups.lists.set(note.id, [...(groups.lists.get(note.id) ?? []), entry]);
+  }
+  return groups;
+}
+
+function storedFields(note: Note): Record<string, unknown> { return isRecord(note.attributes.notion_fields) ? { ...note.attributes.notion_fields } : {}; }
+
+/** `fields` with the goal's Key Results: the snapshot's, plus the stored entries of rows held back; the stored list when none was read. */
+function withKeyResults(note: Note, fields: Record<string, unknown>, groups: KeyResultGroups): Record<string, unknown> {
+  const stored = note.attributes.notion_fields;
+  const storedList = isRecord(stored) ? stored.key_results : undefined;
+  const { key_results: _old, ...rest } = fields;
+  if (!groups.read) return storedList === undefined ? rest : { ...rest, key_results: storedList };
+  const held = groups.held.get(note.id) ?? new Set<string>();
+  const kept = (Array.isArray(storedList) ? storedList : []).filter((item) => isRecord(item) && typeof item.page_id === "string" && held.has(item.page_id)) as Array<Record<string, unknown>>;
+  const list = [...(groups.lists.get(note.id) ?? []), ...kept].sort((a, b) => compareCodePoints(String(a.name), String(b.name)) || compareCodePoints(String(a.page_id), String(b.page_id)));
+  return list.length > 0 ? { ...rest, key_results: list } : rest;
+}
+
+/** A goal whose Key Results were read but whose own row wasn't: its new list on its stored fields (cli §5.14.2). */
+function planGoalsWithoutRow(workspace: Workspace, asOf: string, groups: KeyResultGroups, out: SyncPlan): void {
+  for (const id of new Set([...groups.lists.keys(), ...groups.held.keys()])) {
+    const note = workspace.get(id);
+    if (note === undefined || groups.goalsWithRow.has(id)) continue;
+    const fields = withKeyResults(note, { ...storedFields(note), as_of: asOf }, groups);
+    if (!isDeepStrictEqual(withoutAsOf(note.attributes.notion_fields), withoutAsOf(fields))) out.updates.push({ id, notion_fields: fields });
+  }
 }
 
 function sortPlan(plan: SyncPlan): void {
@@ -1133,7 +1192,8 @@ function dateOutput(value: unknown): unknown { return typeof value === "string" 
 function keyFactsText(value: unknown, workspace: Workspace): string { if (!isRecord(value)) return ""; return Object.keys(value).sort(compareCodePoints).map((key) => `${key[0]!.toUpperCase()}${key.slice(1).replaceAll("_", " ")}: ${personTitle(value[key], workspace)}`).join(" · "); }
 function personTitle(value: unknown, workspace: Workspace): unknown { return typeof value === "string" && workspace.get(value)?.type === "person" ? shownTitle(workspace, workspace.get(value)!) : value; }
 
-function isReport(note: Note): boolean { return note.type === "view" && note.attributes.view_kind === "report"; }
+/** A report view (§5.14.1); also `sync wording`'s report candidate (§5.14.11). */
+export function isReport(note: Note): boolean { return note.type === "view" && note.attributes.view_kind === "report"; }
 function isWeekly(note: Note): boolean { return note.type === "view" && note.attributes.view_kind === "weekly_review"; }
 /** A weekly review kept as a 0.15.x Documents row (its S has Origin): history, never rendered again (cli §5.34). */
 function weeklyHistory(note: Note): boolean { return isWeekly(note) && isRecord(note.attributes.notion_published) && Object.hasOwn(note.attributes.notion_published, "Origin"); }
@@ -1575,7 +1635,7 @@ function bodyWithoutReadBack(published: unknown): boolean {
   return isRecord(published) && Object.hasOwn(published, "@git_body") && !Object.hasOwn(published, "@notion_body");
 }
 
-/** A Document whose accepted wording returns from Notion (cli §5.14.7): a promoted one (0049) or a workflow's (connected-workflows.md §6.3). */
-function wordingDocument(note: Note): boolean {
+/** A Document whose accepted wording returns from Notion (cli §5.14.7): a promoted one (0049) or a workflow's (connected-workflows.md §6.3). Also `sync wording`'s document candidate (§5.14.11). */
+export function wordingDocument(note: Note): boolean {
   return note.type === "reference" && (note.attributes.origin === "promoted" || note.attributes.origin === "workflow");
 }
