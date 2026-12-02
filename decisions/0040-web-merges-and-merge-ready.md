@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-10-20
 **Amended by:** [0073](0073-main-requires-merge-ready.md) (a ruleset on `main` requires `merge-ready`; the repo admin bypasses it for the release commit and, with a PR comment, when no reviewer can run)
+**Amended by:** [0124](0124-merge-ready-waits-for-test-and-test-windows.md) (2026-12-02; 0.20.0): `merge-ready` also requires CI's `test` and `test-windows` jobs to have passed on the head commit, and is recomputed when the `CI` workflow completes
 
 Amends 0038 ("Merge, without paid branch protection").
 
@@ -15,7 +16,7 @@ The user merges on GitHub's PR page, and prefers to keep doing so. The first fou
 ## Decision
 
 - **The user merges on the GitHub PR page.** `merge.mjs` stays as an optional path from the terminal; nothing requires it.
-- **A `merge-ready` status on every PR** shows what `merge.mjs` used to check, before the user clicks Merge: branch and title format, every box ticked, the PR's task `done` with its number, and the other agent's `Review (<agent>): pass at <sha>` naming the head commit. It is a commit status on the PR's head, green or red with the first problems in its description (e.g. "CX-36 is `review`, not `done` (#107); no pass from Codex at a1b2c3d"). It is recomputed when the PR is opened, edited or pushed to, and when a review or comment is posted. CI and mergeability are shown by GitHub itself, so `merge-ready` leaves them out.
+- **A `merge-ready` status on every PR** shows what `merge.mjs` used to check, before the user clicks Merge: branch and title format, every box ticked, the PR's task `done` with its number, and the other agent's `Review (<agent>): pass at <sha>` naming the head commit. It is a commit status on the PR's head, green or red with the first problems in its description (e.g. "CX-36 is `review`, not `done` (#107); no pass from Codex at a1b2c3d"). It is recomputed when the PR is opened, edited or pushed to, and when a review or comment is posted. CI and mergeability are shown by GitHub itself, so `merge-ready` leaves them out. (Amended by [0124](0124-merge-ready-waits-for-test-and-test-windows.md): it also waits for `test` and `test-windows` on the head commit, and is recomputed when `CI` completes; mergeability is still left out.)
 - **It informs, it doesn't block.** On a private repository on the free plan GitHub enforces no required check; GitHub Pro stays deferred (0038). The user decides, with `merge-ready` in view.
 - **`main-guard` checks only where a commit came from:** every new commit on `main` came from a merged PR or is a tagged release commit. It no longer checks how a PR was merged, so a merge on the web page never turns `main` red. A commit pushed to `main` outside a PR still fails it and opens a `main-guard` issue.
 - **Agents still never merge.** The `pre-push` hook and Claude Code's deny rules are unchanged; AGENTS.md says so for both agents.
