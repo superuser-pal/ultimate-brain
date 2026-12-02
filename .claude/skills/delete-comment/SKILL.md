@@ -7,13 +7,13 @@ argument-hint: "<path...>"
 
 # Delete comments
 
-Code in this repo carries no comments (decision 0126). `scripts/comments-baseline.json` holds the comments still allowed, file by file, and `node scripts/comments.mjs check` (CI, pre-commit) fails a file above or below its count. This skill clears one scope and lowers the baseline: a **ratchet** that only turns one way.
+Code in this repo carries no comments (decision 0126). `scripts/comments-baseline.json` holds the comments still allowed, file by file, and `node scripts/comments.mjs check` (CI, pre-commit) fails a file above or below its count. This skill clears one scope and lowers the baseline: a **ratchet** that only turns one way. Each planned release runs it once while comments remain: `release.mjs` refuses a planned release that lowers nothing (decision 0132).
 
 Every comment is deleted. The classification decides what is kept elsewhere first, so nothing true is lost.
 
 ## Steps
 
-1. **Pick the scope.** The paths given; with none, list the ten files with the most comments in the baseline and ask which to take. One scope per task, so the PR stays reviewable and conflicts with open PRs stay small (`gh pr list` shows which files they touch; leave those for later).
+1. **Pick the scope.** The paths given. With none, propose the folder with the most comments in the baseline, or the part of it one PR can review, and confirm it with the user. One scope per task keeps the PR reviewable and conflicts with open PRs small (`gh pr list` shows which files they touch; leave those for later).
 2. **Open a task** as AGENTS.md says: `node scripts/task.mjs next-id`, then `start <id> --new "<title>" --release <next planned release>`; work in its worktree.
 3. **List the comments:** `node scripts/comments.mjs list <paths...> > <scratchpad>/blocks.json`. Each block is one comment or a run of `//` lines.
 4. **Classify every block**, opening the code around it when the block alone does not decide:

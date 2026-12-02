@@ -422,6 +422,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-466 | No code comments in tests/ | `tests/` | after CC-465 | `todo` |
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | after CC-465 | `todo` |
 | CC-468 | No code comments in eval/ | `eval/` | after CC-465 | `todo` |
+| CC-469 | Every release lowers the comment baseline and never raises it | `scripts/`, `decisions/`, `docs/releasing.md`, AGENTS.md | the author's request of 2026-12-02; stacked on CC-465 | `done` (#560) |
 | CC-418 | Add the 0.18.0 smoke run's trust-34 and trust-14 to CC-413 | this plan | the author's yes of 2026-11-27; merged after the 0.18.0 release | `done` (#516) |
 | CC-419 | Close 0.18.0: its section to HISTORY.md, U-47 and U-48 noted, rows CC-420 to CC-422 | this plan, HISTORY.md, `.gitignore`, `scripts/common.mjs` and its test | after 0.18.0 is released | `done` (#517) |
 | CC-420 | The unattended catch-up's `skipped` count says what a conflicted row and a report fix count as | `spec/cli.md` §3.9, `src/`, `tests/`, the fork if a skill gives it | contract first; any skill text in CC-381's release | `todo` |
@@ -634,6 +635,13 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Changelog:** development only: the eval harnesses carry no comments.
 **Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR if the folder is too large to review in one; a harness that no release runs any more may be deleted instead, with the author's yes.
 **Acceptance:** the baseline holds no file under eval/; each PR gives the counts per category and links each issue and decision; `npm test`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+
+### CC-469 · Every release lowers the comment baseline and never raises it · `done` (#560)
+**Release:** 0.20.0
+**Changelog:** development only: each planned release must lower the comment baseline, and no release may raise a file's count.
+**Added by the author's request of 2026-12-02:** run the comment clean-up once every release, so comments never build up. Stacked on CC-465 (#559).
+**Output:** (1) **Decision 0132**, amending 0126 §2 and §4: each planned release's plan holds one `/delete-comment` task while comments remain; `release.mjs` refuses a planned release (and its candidates) whose baseline total is not lower than at the last stable release tag, and any release that raises a file's count; a patch only may not raise one. 0126 gets an `**Amended by:**` line. (2) **The check:** `releaseProblems` in `scripts/comments.mjs` (also `node scripts/comments.mjs release <version>`), called by `release.mjs` beside its other gates. (3) docs/releasing.md's rule 12, AGENTS.md's conventions line and the `/delete-comment` skill say so.
+**Acceptance:** tests hold that the check passes with no stable tag and with a tag holding no baseline; refuses a planned release, its candidate and a major one whose total did not go down, naming 0132, and passes a patch with the same total and a planned release with a lower one; refuses a raised count or a new file on a patch and a planned release alike; compares with the newest stable tag, never a candidate's, and passes an empty baseline; and that `release.mjs --dry-run` refuses with the check's message (a test that fails with the call removed); `npm test`, `npm run test:scripts`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
 ## 0.21.0 — The access layer (decisions 0116, 0119)
 
