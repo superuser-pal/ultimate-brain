@@ -12,8 +12,8 @@
 //         "product-read"  a brain path that holds product files (.agents/, .claude/, AGENTS.md, CLAUDE.md) or brain.json
 //         "intake"        a brain path listed in ctx.intake (a new input being ingested, §10)
 //         "other"         anything else (the caller repo's files, a tool with no path)
-import { existsSync, readdirSync } from "node:fs";
-import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 // Under the brain but not a note: what `brain init` installs (lint's `product-file`, cli.md §5.4) and the config.
 const PRODUCT = [/^\.agents(\/|$)/, /^\.claude(\/|$)/, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^brain\.json$/];
@@ -262,12 +262,24 @@ function absolute(path, cwd) {
 }
 
 /** Where a path falls: { rel, access } when under the brain, else null. */
+export function realPath(path) {
+  const rest = [];
+  let head = path;
+  while (!existsSync(head)) { const up = dirname(head); if (up === head) return path; rest.unshift(basename(head)); head = up; }
+  try { return join(realpathSync(head), ...rest); } catch { return path; }
+}
+
 function brainPath(path, ctx) {
-  const roots = ctx.brainAliases ?? [ctx.brain];
+  const named = ctx.brainAliases ?? [ctx.brain];
+  const roots = [...new Set([...named, ...named.map(realPath)])];
+  return brainPathIn(path, roots, ctx) ?? (realPath(path) !== path ? brainPathIn(realPath(path), roots, ctx, path) : null);
+}
+
+function brainPathIn(path, roots, ctx, named = path) {
   for (const root of roots) {
     const rel = under(root, path);
     if (rel === null) continue;
-    for (const intake of ctx.intake ?? []) if (under(intake, path) !== null) return { path, rel, access: "intake" };
+    for (const intake of ctx.intake ?? []) if (under(intake, path) !== null || under(intake, named) !== null) return { path, rel, access: "intake" };
     if (rel !== "" && PRODUCT.some((re) => re.test(rel))) return { path, rel, access: "product" };
     return { path, rel, access: "note" };
   }
@@ -406,12 +418,13 @@ export function frontmatterLookup(words, program, cwd, ctx) {
 
 export const LOG_OPS = new Set(["init", "note-new", "proposal-new", "apply", "sync-create", "sync-update", "upgrade", "repo-add", "repo-record", "full-text", "modules", "report-new", "report-refresh", "report-fix", "question-drop", "sync-question", "assistant-dismiss", "weekly-corrections", "correct", "ingest", "publish", "catch-up", "query", "assistant", "reflect", "setup", "minutes-written", "meeting-file", "weekly"]);
 const LOG_FILE = /^log\/[^/]+\.md$/;
+const LOG_LOOKUP_LONG = new Set(["--no-filename", "--with-filename", "--count", "--line-number", "--no-line-number", "--fixed-strings", "--ignore-case", "--word-regexp", "--only-matching", "--files-with-matches", "--files-without-match", "--quiet", "--silent", "--no-messages", "--extended-regexp", "--no-heading"]);
 const isLogOp = (pattern) => LOG_OPS.has(String(pattern).trim());
 
 export function logLookup(words, program, cwd, ctx) {
   if (!["grep", "egrep", "fgrep", "rg"].includes(program)) return false;
   const rest = words.slice(1);
-  if (rest.some((w) => w === "-r" || w === "-R" || w === "--recursive" || w === "-f" || w === "--file" || /^-[a-zA-Z]*[rRf][a-zA-Z]*$/.test(w) && !w.startsWith("--"))) return false;
+  if (rest.some((w) => w.startsWith("-") && w !== "-e" && w !== "--regexp" && !LOG_LOOKUP_LONG.has(w) && !/^-[hHcnNFiwlLoqsE]+$/.test(w))) return false;
   const patterns = [];
   const plain = [];
   for (let k = 0; k < rest.length; k++) {
