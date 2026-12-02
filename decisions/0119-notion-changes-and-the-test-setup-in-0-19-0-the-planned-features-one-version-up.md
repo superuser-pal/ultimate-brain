@@ -8,6 +8,7 @@
 **Amended by:** [0120](0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) (2026-11-30; 0.19.0): §1's Alert asks for an Area on Tasks and Documents and is added to Meetings, Inbox and Goals; §6 records the author's Domain home as the template's.
 **Amended by:** [0121](0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) (2026-11-30; 0.19.0): 0.19.0 also holds the brain's weekly read in each area's Brief
 **Amended by:** [0122](0122-the-0-19-0-template-is-made-from-the-author-s-space.md) (2026-11-30; 0.19.0): §6's views reach the published template through a copy of the author's space, emptied; the Favorite checkbox on Documents and Home's Recents and Favorites are recorded by CC-433
+**Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): §8's 0.21.0 (the access layer) joins 0.20.0, Español ships in 0.21.0, and 1.0.0 follows it
 
 ## Context
 

@@ -20,6 +20,7 @@
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30; 0.19.0): 0.19.0 holds five Notion changes from a beta tester's copy of the template, the author's views and 0118's test setup, by explicit roadmap change after the cutoff; the planned features move one version up, and 1.0.0 follows 0.22.0
 **Amended by:** [0120](0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) (2026-11-30; 0.19.0): 0.19.0 also holds "Needs a place", the Alert asking for an Area on six databases, a "no Area" signal and the author's Domain home layout.
 **Amended by:** [0121](0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) (2026-11-30; 0.19.0): 0.19.0 also gives each area's Brief the brain's weekly read, by explicit roadmap change after the cutoff
+**Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): by explicit roadmap change, the access layer joins 0.20.0, led by connected sources (email, chat, files and calendar pulled through each app's connector by a tag you set), with what the Agentic Ops study adds; Español moves to 0.21.0 and 1.0.0 follows it
 
 ## Context
 
