@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import ts from "typescript";
 
-import { ROOT, command, fail } from "./common.mjs";
+import { ROOT, command, fail, tryCommand } from "./common.mjs";
 
 export const BASELINE = "scripts/comments-baseline.json";
 const SOURCE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
@@ -12,12 +12,14 @@ const EXCLUDED = /^(?:\.agents|sources|dist|node_modules)\//;
 const DIRECTIVE = /^(?:#!|\/\/\/\s*<reference\b|\/\/\s*@ts-|\/\*\s*@ts-)/;
 const NOTICE = /\b(?:Copyright|SPDX-License-Identifier)\b/;
 const MARK = "\u0000";
+const STABLE_TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 
 const USAGE = `Usage: node scripts/comments.mjs <command>
   check             fail when a file has more or fewer comments than ${BASELINE} allows
   update            lower ${BASELINE} to the current counts (writes it when missing); refuses to raise one
   list <path...>    print each comment block as JSON, for classification
-  strip <path...>   remove every comment from the files (directives and license notices stay)`;
+  strip <path...>   remove every comment from the files (directives and license notices stay)
+  release <version> fail when the baseline rose since the last release, or a planned release lowers nothing`;
 
 export function commentRanges(path, text) {
   const kind = /\.[mc]?ts$/.test(path) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
@@ -129,6 +131,51 @@ export function compare(baseline, current, listed = Object.keys(current)) {
   return problems.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+export function previousRelease() {
+  const listed = tryCommand("git", ["tag", "--merged", "HEAD", "--list", "v*"]);
+  if (!listed.ok) return null;
+  const parts = (tag) => STABLE_TAG.exec(tag).slice(1).map(Number);
+  const stable = listed.stdout.split("\n").map((tag) => tag.trim()).filter((tag) => STABLE_TAG.test(tag));
+  stable.sort((a, b) => {
+    const [left, right] = [parts(a), parts(b)];
+    return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
+  });
+  return stable.at(-1) ?? null;
+}
+
+export function baselineAt(ref) {
+  const shown = tryCommand("git", ["show", `${ref}:${BASELINE}`]);
+  if (!shown.ok || shown.stdout === "") return null;
+  try {
+    return JSON.parse(shown.stdout);
+  } catch {
+    return null;
+  }
+}
+
+const total = (baseline) => Object.values(baseline).reduce((sum, count) => sum + count, 0);
+
+export function releaseProblems(version, current = readBaseline() ?? {}) {
+  const tag = previousRelease();
+  const before = tag === null ? null : baselineAt(tag);
+  if (before === null) return [];
+  const problems = [];
+  for (const [path, count] of Object.entries(current).sort(([a], [b]) => a.localeCompare(b))) {
+    if (count > (before[path] ?? 0)) problems.push(`${path} has ${count} comments in ${BASELINE}, ${before[path] ?? 0} at ${tag}: the baseline only goes down (decision 0126)`);
+  }
+  const planned = /^\d+\.\d+\.0(?:-|$)/.test(version);
+  if (planned && total(current) > 0 && total(current) >= total(before)) {
+    problems.push(`${BASELINE} holds ${total(current)} comments, ${total(before)} at ${tag}: a planned release lowers it (decision 0132); clear a folder with /delete-comment`);
+  }
+  return problems;
+}
+
+function release(version) {
+  const problems = releaseProblems(version);
+  for (const problem of problems) process.stderr.write(`${problem}\n`);
+  if (problems.length > 0) process.exitCode = 1;
+}
+
 function check() {
   const listed = sourceFiles();
   const problems = compare(readBaseline() ?? {}, counts(listed), listed);
@@ -178,5 +225,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   else if (name === "update" && rest.length === 0) update();
   else if (name === "list" && rest.length > 0) list(rest);
   else if (name === "strip" && rest.length > 0) strip(rest);
+  else if (name === "release" && rest.length === 1) release(rest[0]);
   else fail(USAGE);
 }

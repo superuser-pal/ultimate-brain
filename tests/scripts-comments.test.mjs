@@ -128,3 +128,65 @@ test("strip on the command line rewrites the files and reports each count", (t) 
   assert.equal(result.stdout, "src/a.ts: 2 removed\n");
   assert.equal(readFileSync(join(root, "src/a.ts"), "utf8"), "export const a = 1;\n");
 });
+
+function commit(root, message, files) {
+  for (const [path, content] of Object.entries(files)) write(root, path, content);
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", message], { cwd: root });
+}
+
+function tag(root, name) {
+  execFileSync("git", ["tag", name], { cwd: root });
+}
+
+const baseline = (counts) => `${JSON.stringify(counts)}\n`;
+
+test("release passes with no stable tag before it, or a tag with no baseline", (t) => {
+  const root = fixture(t, {});
+  commit(root, "one", { "src/a.ts": "export const a = 1;\n" });
+  assert.equal(run(root, "release", "0.2.0").status, 0);
+  tag(root, "v0.1.0");
+  commit(root, "two", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 3 }) });
+  const result = run(root, "release", "0.2.0");
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("a planned release, or its candidate, that lowers no comment is refused, naming 0132", (t) => {
+  const root = fixture(t, {});
+  commit(root, "one", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 3 }) });
+  tag(root, "v0.1.0");
+  for (const version of ["0.2.0", "0.2.0-rc.1", "1.0.0"]) {
+    const result = run(root, "release", version);
+    assert.equal(result.status, 1, version);
+    assert.match(result.stderr, /^scripts\/comments-baseline\.json holds 3 comments, 3 at v0\.1\.0: a planned release lowers it \(decision 0132\)/);
+  }
+  assert.equal(run(root, "release", "0.1.1").status, 0, "a patch only may not raise it");
+  commit(root, "two", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 2 }) });
+  assert.equal(run(root, "release", "0.2.0").status, 0);
+});
+
+test("release refuses a count raised by hand since the last stable release, on a patch too", (t) => {
+  const root = fixture(t, {});
+  commit(root, "one", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 3, "src/b.ts": 5 }) });
+  tag(root, "v0.1.0");
+  commit(root, "two", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 4, "src/c.ts": 1 }) });
+  for (const version of ["0.1.1", "0.2.0"]) {
+    const result = run(root, "release", version);
+    assert.equal(result.status, 1, version);
+    assert.match(result.stderr, /^src\/a\.ts has 4 comments in scripts\/comments-baseline\.json, 3 at v0\.1\.0: the baseline only goes down/m);
+    assert.match(result.stderr, /^src\/c\.ts has 1 comments in scripts\/comments-baseline\.json, 0 at v0\.1\.0/m);
+  }
+});
+
+test("release compares with the newest stable tag, never a candidate's, and passes once the baseline is empty", (t) => {
+  const root = fixture(t, {});
+  commit(root, "one", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 9 }) });
+  tag(root, "v0.9.0");
+  commit(root, "two", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 2 }) });
+  tag(root, "v0.10.0");
+  commit(root, "three", { "scripts/comments-baseline.json": baseline({ "src/a.ts": 1 }) });
+  tag(root, "v0.11.0-rc.1");
+  assert.equal(run(root, "release", "0.11.0").status, 0, "1 is below v0.10.0's 2, though not below the candidate's 1");
+  commit(root, "four", { "scripts/comments-baseline.json": baseline({}) });
+  tag(root, "v0.11.0");
+  assert.equal(run(root, "release", "0.12.0").status, 0);
+});
