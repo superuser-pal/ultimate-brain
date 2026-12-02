@@ -6,6 +6,7 @@
 **Amended by:** [0098](0098-agree-by-subject-and-check-a-changed-document.md) (2026-11-16; 0.17.0): a Documents part chosen by Only keep is checked as an Inbox row before ingest, not approved as an item
 **Amended by:** [0099](0099-notion-without-decisions-and-questions.md) (2026-11-16; 0.16.0): the Decisions and Questions databases are removed; a question or risk you follow up is a task (§3, §4)
 **Amended by:** [0115](0115-obsidian-as-a-reading-room-in-0-19-0.md) (2026-11-27; 0.19.0): a report may carry a diagram, kept in `diagrams/` and shown by a standard image link
+**Amended by:** [0133](0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) (2026-12-02; 0.20.0): Documents gain the Origin Session, a plan or brief the agent wrote and the user saved, never ingested or cited (§3)
 
 ## Context
 The brain in Git holds everything it captures; Notion is where you see what it has and where you decide, correct and set your own fields. In the user's 2026-11-04 scope review of Review, Inbox, Decisions, Questions, Concepts, Documents and Orgs:
