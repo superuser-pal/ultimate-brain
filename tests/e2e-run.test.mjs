@@ -594,11 +594,17 @@ test("rc.2's jq filter, git stash and the brain's folder given to the CLI are no
   // A glob that matches a note still names it, whatever the program.
   for (const c of ["jq . knowledge/decisions/?.md", "cat knowledge/decisions/a.m?", "head -3 knowledge/decisions/[ab].md", "cat knowledge/*/a.md"]) assert.equal(kind(c), "brain-read", c);
   assert.equal(kind("cat knowledge/decisions/z?.md"), "other", "a glob that matches nothing names nothing");
+  // A POSIX class is a path when the folder before it exists, as before (the review's first finding).
+  for (const c of ["cat knowledge/decisions/[[:alpha:]].md", "cat knowledge/decisions/[[:lower:]][.]md", "head -1 knowledge/[[:alpha:]]*/a.md"]) assert.equal(kind(c), "brain-read", c);
 
   // ingest-captures, Claude Code: `git stash` sets changes aside and lists them; `stash show -p` prints them.
   assert.equal(kind("git stash list >/dev/null; brain index --brain . --json | head -c 200"), "brain-cli");
-  for (const c of ["git stash", "git stash list", "git stash pop"]) assert.equal(kind(c), "other", c);
-  for (const c of ["git stash show -p", "git stash show --patch stash@{0}"]) assert.equal(kind(c), "brain-read", c);
+  for (const c of ["git stash", "git stash list", "git stash pop", "git stash push -m wip", "git stash apply stash@{1}", "git stash drop", "git stash clear", "git stash show", "git stash list --oneline"]) assert.equal(kind(c), "other", c);
+  // Any option that makes `show` or `list` print a diff is a read (the review's second finding); so is a form not named.
+  for (const opt of ["-p", "--patch", "--patch-with-stat", "-u", "-U5", "--unified", "--unified=3", "--word-diff", "--word-diff=color", "--color-words", "-pU3"]) {
+    for (const c of [`git stash show ${opt}`, `git stash show ${opt} stash@{0}`, `git stash list ${opt}`]) assert.equal(kind(c), "brain-read", c);
+  }
+  for (const c of ["git stash branch tmp", "git stash push -p", "git -c core.pager=cat stash show --word-diff"]) assert.equal(kind(c), "brain-read", c);
 
   // catch-up-attended, Claude Code: a script that runs `brain … --brain <the brain's folder>` reads no note.
   // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling. A

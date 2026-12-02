@@ -326,9 +326,24 @@ const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-// `stash` sets changes aside and lists them without printing a line of a note; `stash show -p` prints them. `rev-list`
-// prints commit ids and counts, and `clean` removes untracked files, naming only their paths (CC-463).
-const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "stash", "rev-list", "clean"]);
+// `rev-list` prints commit ids and counts, and `clean` removes untracked files, naming only their paths (CC-463).
+// `stash` is its own rule (stashReads).
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean"]);
+// `git stash` that sets changes aside, brings them back or drops them prints no line of a note (CC-463).
+const STASH_BOOKKEEPING = new Set(["push", "pop", "apply", "drop", "clear"]);
+// An option that makes `git stash show` or `list` print a diff: a patch, its context, a word diff (CC-463 review).
+const STASH_DIFF = /^(-p|--patch|--patch-with-stat|--patch-with-raw|-u|-U\d*|--unified(=.*)?|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|--stat(=.*)?|--name-only|--name-status|-[a-zA-Z]*[pU][a-zA-Z0-9]*)$/;
+
+/**
+ * Whether `git stash …` reads the brain: a bare `stash`, or `push`, `pop`, `apply`, `drop` or `clear`, doesn't;
+ * `list` and `show` don't unless an option makes them print a diff; any other form (`branch`, `create`, `save` …) does.
+ */
+function stashReads(rest) {
+  const action = rest.find((w) => !w.startsWith("-"));
+  if (action === undefined || STASH_BOOKKEEPING.has(action)) return rest.some((w) => w === "-p" || w === "--patch"); // `stash push -p` shows each hunk
+  if (action === "list" || action === "show") return rest.some((w) => STASH_DIFF.test(w));
+  return true;
+}
 
 // git's options before its subcommand that take the next word as their value (`git -c user.name=x commit`, `git -C dir`).
 const GIT_VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"]);
@@ -362,6 +377,7 @@ export function readsCwd(words, program, opts = {}) {
       const named = (dash < 0 ? rest.filter((w) => !w.startsWith("-")) : rest.slice(dash + 1)).map((w) => opts.pathKind?.(w, { sure: dash >= 0 }) ?? null).filter(Boolean);
       return !(named.length > 0 && named.every((kind) => kind === "product"));
     }
+    if (sub === "stash") return stashReads(rest);
     return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status|-u)$/.test(w)));
   }
   if (LISTERS.has(program)) return args.length === 0;
@@ -419,7 +435,10 @@ function notAPath(arg, cwd) {
   const prefix = arg.slice(0, magic).replace(/[^/]*$/, "");
   const folder = absolute(prefix || ".", cwd);
   if (!existsSync(folder)) return true;
-  const segment = new RegExp(`^${globSource(arg.slice(prefix.length).split("/")[0])}$`);
+  const first = arg.slice(prefix.length).split("/")[0];
+  // A POSIX class (`[[:alpha:]]`) is left to the folder test, as before CC-463: the word counts (CC-463 review).
+  if (first.includes("[:")) return false;
+  const segment = new RegExp(`^${globSource(first)}$`);
   try { return !readdirSync(folder).some((name) => segment.test(name)); } catch { return true; }
 }
 
