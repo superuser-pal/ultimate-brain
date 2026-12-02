@@ -15,7 +15,6 @@ interface GlobalConfig {
   brain?: unknown;
 }
 
-/** Resolve and validate the brain directory using the documented precedence. */
 export async function resolveBrainDirectory(
   options: ResolveBrainDirectoryOptions = {},
 ): Promise<string> {
@@ -33,7 +32,6 @@ export async function resolveBrainDirectory(
   }
 
   const expanded = expandHome(candidate, homeDirectory);
-  // A relative path in the config file is relative to that file's folder (spec/cli.md §4).
   const absolute = configured === undefined ? resolve(expanded) : resolve(configured.folder, expanded);
 
   let directory: string;

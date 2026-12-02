@@ -4,7 +4,6 @@ import { compareCodePoints } from "../lib/notes.ts";
 import { stageViews, viewTargets } from "../lib/views-write.ts";
 import { Workspace } from "../lib/workspace.ts";
 
-/** `brain views [--project <id> | --area <id>] [--check]` (spec/cli.md §5.9). */
 export const viewsCommand: Command = {
   name: "views",
   usage: "brain views [--project <id> | --area <id>] [--check] [--json]",

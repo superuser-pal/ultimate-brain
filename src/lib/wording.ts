@@ -7,7 +7,6 @@ import { hasReportShape, reportLinks } from "./report-body.ts";
 import { normalizeTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** What the skill reads off a Document or report page (cli §5.14.7, 0054). */
 export interface Wording {
   accepted: boolean;
   accepted_at: string | null;
@@ -21,7 +20,6 @@ export interface Wording {
 export interface AcceptedWording {
   page_id: string; kind: "document" | "report"; note: string; accepted_at: string; page_edited_at: string;
   fingerprint: string; markdown: string; base: string; unattended_ok: boolean; diff: { added: number; removed: number };
-  /** Written by the skill after it re-reads the page just before apply (cli §5.14.7, "Verify before apply"). */
   verified?: { fingerprint: string; page_edited_at: string };
 }
 export type HeldReason = "UNACCEPTED_DRAFT" | "UNCONVERTIBLE_BLOCK" | "NO_BASELINE";
@@ -29,10 +27,8 @@ export type WaitingReason = "EMPTY_BODY" | "REVISION_PENDING" | "REFRESH_PENDING
 
 export interface WordingPlan {
   accepted_wording: AcceptedWording[];
-  /** `accepted` is the page's Accepted box: render sends a held note's properties only when it is false (cli §5.14.7). It is optional on input, where a row without it fails closed. */
   wording_waiting: Array<{ page_id: string; note: string; reason: WaitingReason; accepted?: boolean }>;
   wording_held: Array<{ page_id: string; note: string; reason: HeldReason; accepted?: boolean }>;
-  /** `accepted_at` is the acceptance being consumed: the skill clears Accepted only if the page still shows it (cli §5.14.7). */
   clear_accepted: Array<{ page_id: string; note: string; accepted_at: string; page_edited_at: string; fingerprint: string }>;
   updates: Array<Record<string, unknown>>;
 }
@@ -41,7 +37,6 @@ const UNATTENDED_AGE_MS = 2 * 60 * 1000;
 
 export function textHash(text: string): string { return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`; }
 
-/** The Git body as the wording rules see it: without the one newline the file format puts before it (content that starts with blank lines keeps them). */
 export function gitBodyOf(note: Note): string { return note.body.startsWith("\n") ? note.body.slice(1) : note.body; }
 
 export function parseWording(value: unknown, pointer: string, problems: InputProblem[]): Wording | undefined {
@@ -59,23 +54,17 @@ export function parseWording(value: unknown, pointer: string, problems: InputPro
 
 const minute = (timestamp: string): string => timestamp.slice(0, 16);
 
-/** One row of cli §5.14.7's outcome table; the first matching row wins. */
 export function planWording(workspace: Workspace, asOf: string, pageId: string, note: Note, w: Wording, out: WordingPlan): void {
   const kind = note.type === "view" ? "report" : "document";
   const ref = { page_id: pageId, note: note.id };
   const waiting = (reason: WaitingReason) => out.wording_waiting.push({ ...ref, reason, accepted: w.accepted });
   const held = (reason: HeldReason) => out.wording_held.push({ ...ref, reason, accepted: false });
   const pending = w.pending_revision ? "REVISION_PENDING" as const : w.pending_refresh ? "REFRESH_PENDING" as const : undefined;
-  // 2: the body cannot be converted, so N is unknown: fail closed.
   if (w.unconvertible || w.body_markdown === null) { if (w.accepted) waiting("UNCONVERTIBLE_BLOCK"); else held("UNCONVERTIBLE_BLOCK"); return; }
-  // An emptied page is not wording to import; text the converter did not end with one newline is not its output (cli §5.14.7): fail closed.
   if (w.accepted && w.body_markdown.trim() === "") { waiting("EMPTY_BODY"); return; }
   if (w.body_markdown !== "" && !w.body_markdown.endsWith("\n")) { if (w.accepted) waiting("UNCONVERTIBLE_BLOCK"); else held("UNCONVERTIBLE_BLOCK"); return; }
-  // 3: an acceptance with no time has no order against the edits.
   if (w.accepted && w.accepted_at === null) { waiting("ACCEPTANCE_UNDATED"); return; }
-  // 4, 5: a pending proposal; an unresolved one blocks acceptance.
   if (pending !== undefined) { waiting(pending); return; }
-  // 6, 7: every validation of an acceptance comes before any shortcut that consumes it.
   if (w.accepted && minute(w.page_edited_at) > minute(w.accepted_at!)) { waiting("EDITED_AFTER_ACCEPTANCE"); return; }
   if (w.accepted && kind === "report") {
     const links = reportLinks(workspace, w.body_markdown, true);
@@ -86,17 +75,15 @@ export function planWording(workspace: Workspace, asOf: string, pageId: string, 
   const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
   const sn = typeof published["@notion_body"] === "string" ? published["@notion_body"] : undefined;
   const sg = typeof published["@git_body"] === "string" ? published["@git_body"] : undefined;
-  // 8: Notion equals Git: already in step.
   if (n === g) {
     if (sn !== n || sg !== g) out.updates.push({ id: note.id, published: { "@notion_body": n, "@git_body": g } });
     if (w.accepted) out.clear_accepted.push({ ...ref, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n });
     return;
   }
-  // 9: no common baseline: no comparison is made.
   if (sn === undefined || sg === undefined) { if (w.accepted) waiting("NO_BASELINE"); else held("NO_BASELINE"); return; }
-  if (!w.accepted) { if (n !== sn) held("UNACCEPTED_DRAFT"); return; } // 10, 11
-  if (n === sn) { out.clear_accepted.push({ ...ref, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n }); return; } // 12: nothing to import
-  if (g !== sg) { waiting("GIT_CHANGED"); return; } // 14
+  if (!w.accepted) { if (n !== sn) held("UNACCEPTED_DRAFT"); return; }
+  if (n === sn) { out.clear_accepted.push({ ...ref, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n }); return; }
+  if (g !== sg) { waiting("GIT_CHANGED"); return; }
   const added = lineDiff(git, markdown);
   out.accepted_wording.push({ ...ref, kind, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n, markdown, base: sg, unattended_ok: Date.parse(asOf) - Date.parse(w.accepted_at!) >= UNATTENDED_AGE_MS, diff: { added: added.filter((line) => line.startsWith("+ ")).length, removed: added.filter((line) => line.startsWith("- ")).length } });
 }

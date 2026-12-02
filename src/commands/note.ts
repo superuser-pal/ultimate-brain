@@ -4,7 +4,6 @@ import { assertStagedValid, checkNoteInput, stageNotes, type NoteInput, type Ski
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 
-/** `brain note new --input <file|-> [--dry-run]` (spec/cli.md §5.5). */
 export const noteNewCommand: Command = {
   name: "note new",
   usage: "brain note new --input <file|-> [--dry-run] [--json]",
@@ -36,7 +35,6 @@ export const noteNewCommand: Command = {
   },
 };
 
-/** The human line of a skip: a withheld match names the note by type and id only (spec/cli.md §5.5, CC-207). */
 function skipReason(skip: SkippedNote): string {
   if (skip.reason !== "WITHHELD_MATCH") return `same content as ${skip.existing}`;
   const type = skip.existing.startsWith("org-") ? "org" : "person";

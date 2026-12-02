@@ -9,8 +9,6 @@ import { formatTimestamp } from "../lib/time.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { Workspace } from "../lib/workspace.ts";
 
-// `brain area read` and `brain area brief` (spec/cli.md §5.40; schema §16.3.1; decision 0121 §1 to §5). Neither calls Notion or the model.
-
 async function gather({ args, brain, now }: CommandContext, usage: string) {
   const [reference] = args.positionals;
   if (reference === undefined) throw new BrainError("USAGE", `Name the Area: ${usage}`);
@@ -22,7 +20,6 @@ async function gather({ args, brain, now }: CommandContext, usage: string) {
   return { workspace, area, ...readArea(workspace, area, { snapshot, week, now }) };
 }
 
-/** `brain area read <area> [--snapshot <file>] [--week <report>]` (spec/cli.md §5.40): what the area's read rests on. Writes nothing. */
 export const areaReadCommand: Command = {
   name: "area read",
   usage: "brain area read <area> [--snapshot <file>] [--week <report>] [--json]",
@@ -38,7 +35,6 @@ export const areaReadCommand: Command = {
   },
 };
 
-/** `brain area brief <area> --input <file|-> [--snapshot <file>] [--week <report>] --by weekly|session` (spec/cli.md §5.40): build and write the read. */
 export const areaBriefCommand: Command = {
   name: "area brief",
   usage: "brain area brief <area> --input <file|-> [--snapshot <file>] [--week <report>] --by weekly|session [--json]",
@@ -55,7 +51,6 @@ export const areaBriefCommand: Command = {
     const { workspace, area, reading, named, warnings } = await gather(context, "brain area brief <area> --input <file|-> --by weekly|session");
     const path = areaReadPath(area);
     const body = readBody(input, reading.lines, formatTimestamp(now), by as ReadBy);
-    // 0121 §3: an Area with no changes and the same inputs keeps its read and its date (cli §5.40).
     if (!reading.changed) {
       const current = workspace.notes.find((note) => note.path === path)!;
       return { data: { path, markdown: current.body.trim(), as_of: reading.previous!.as_of, inputs: reading.inputs, unchanged: true }, warnings, human: `${reading.area.title}: unchanged, the read of ${reading.previous!.as_of} stays\n` };

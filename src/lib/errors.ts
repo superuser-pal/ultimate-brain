@@ -1,4 +1,3 @@
-/** Error codes and exit codes from spec/cli.md §3.4–3.5. */
 export const EXIT_CODES = {
   USAGE: 2,
   RETIRED: 2,
@@ -74,11 +73,9 @@ export const EXIT_CODES = {
 
 export type ErrorCode = keyof typeof EXIT_CODES;
 
-/** An expected failure with a contract error code; anything else is INTERNAL. */
 export class BrainError extends Error {
   readonly code: ErrorCode;
   readonly details: unknown;
-  /** The human output, when it says more than `message` (its first line): `brain upgrade`'s list of conflicts (spec/cli.md §5.15). */
   readonly human: string | undefined;
 
   constructor(code: ErrorCode, message: string, details?: unknown, human?: string) {

@@ -19,14 +19,11 @@ import { newTaskArea } from "../lib/task-areas.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { compare, isOpen, listWorkflows, recordIds, Records, serialize, taskHolder, type Json } from "../lib/workflow-store.ts";
 
-// `brain workflow …` (spec/connected-workflows.md §12): the durable records of connected workflows, in the brain.
-
 const POINTER = ".brain-workflow.json";
 const PAGE_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/;
 
 const notesById = async (brain: Brain): Promise<Map<string, Note>> => new Map((await scanNotes(brain.root)).notes.map((note) => [note.id, note]));
 
-/** The Factory a workflow may take as its destination (§2, §3.5): MODULE_OFF, BRAIN_CONFIG_INVALID, UNKNOWN_ID or DESTINATION_TAKEN. */
 async function destinationFactory(brain: Brain, id: unknown, home: string | undefined): Promise<Factory> {
   if (!factoriesOn(brain.config)) throw new BrainError("MODULE_OFF", "A Factory as a destination needs the Factories module: brain modules on factories");
   if (taskFactoryProperty(brain.config) === "") throw new BrainError("BRAIN_CONFIG_INVALID", "A Factory as a destination needs notion.tasks.properties.factory mapped: a task says with it where it is to be done (§2)");
@@ -41,7 +38,6 @@ const isFactory = (records: Records): boolean => records.workflow.destination.fa
 
 const invalid = (pointer: string, message: string): BrainError => new BrainError("INPUT_INVALID", `1 problem in input: ${pointer} ${message}`, [{ pointer, message }]);
 
-/** The workflow's records; WORKFLOW_ENDED unless the command may run on an ended one (§12 state rules). */
 function open(brain: Brain, wf: string | undefined, command: string, allowEnded = false): Records {
   if (wf === undefined) throw new BrainError("USAGE", `Name the workflow: brain workflow ${command} <wf>`);
   const records = Records.load(brain.root, wf);
@@ -49,7 +45,6 @@ function open(brain: Brain, wf: string | undefined, command: string, allowEnded 
   return records;
 }
 
-/** `--rev <n>`: USAGE when an update has none. */
 function revOf(args: CommandContext["args"], command: string): number {
   const text = args.options.rev as string | undefined;
   if (text === undefined) throw new BrainError("USAGE", `brain workflow ${command} updates a record: pass --rev <n>, the revision you read`);
@@ -67,7 +62,6 @@ async function inputObject(args: CommandContext["args"], command: string): Promi
   return value;
 }
 
-/** Problems for fields a command manages (§12: refused in an update's input). */
 function managed(input: Json, keys: readonly string[]): InputProblem[] {
   return keys.filter((key) => Object.hasOwn(input, key)).map((key) => ({ pointer: `/${key}`, message: "is managed by the command" }));
 }
@@ -76,7 +70,6 @@ const done = (records: Records, data: unknown, human: string) => ({ data, human 
 
 const commandBase = { needsBrain: true } as const;
 
-/** `brain workflow new --input <file|->` (§3.1, §12). */
 export const workflowNewCommand: Command = {
   ...commandBase,
   name: "workflow new",
@@ -128,7 +121,6 @@ export const workflowNewCommand: Command = {
     if (record.folder.repo !== undefined && !linkedRepos(config).some((repo) => repo.name === record.folder.repo)) missing.push({ pointer: "/folder/repo", message: `${record.folder.repo} is not a linked repo in brain.json` });
     if (missing.length > 0) throw new BrainError("UNKNOWN_ID", `${missing[0]!.pointer}: ${missing[0]!.message}`, missing);
 
-    // One workflow per destination and per folder (§3.1).
     const others = listWorkflows(brain!.root).filter(isOpen);
     const dest = JSON.stringify(record.destination);
     const taken = others.find((other) => JSON.stringify(other.destination) === dest);
@@ -140,7 +132,6 @@ export const workflowNewCommand: Command = {
     if (repoTaken !== undefined) throw new BrainError("DESTINATION_TAKEN", `${repoTaken.id} already runs in the linked repo ${record.folder.repo}`);
 
     await records.commit(now, "new");
-    // The pointer is the command's one write outside the brain, and isn't committed (§12).
     await writeFile(pointerPath, serialize({ workflow: record.id }));
     return done(records, record, `connected ${record.folder.name} to ${record.destination.project ?? record.destination.area ?? record.destination.factory} as ${record.id}\n`);
   },
@@ -155,7 +146,6 @@ async function readPointer(path: string): Promise<string | null> {
   }
 }
 
-/** `brain workflow find (--repo <name> | --folder-name <name> | --destination <id>)` (§12). */
 export const workflowFindCommand: Command = {
   ...commandBase,
   name: "workflow find",
@@ -176,7 +166,6 @@ export const workflowFindCommand: Command = {
 
 const OPEN_OP = new Set(["pending", "in_flight", "failed", "uncertain"]);
 
-/** `brain workflow show <wf>` (§12). */
 export const workflowShowCommand: Command = {
   ...commandBase,
   name: "workflow show",
@@ -211,7 +200,6 @@ export const workflowShowCommand: Command = {
 
 const STATE_MOVES: Record<string, readonly string[]> = { connected: ["connected", "paused", "ended"], paused: ["paused", "connected", "ended"] };
 
-/** `brain workflow set <wf> (--rev <n> --input <file|-> | --pointer <folder_path>)` (§3.4, §12). */
 export const workflowSetCommand: Command = {
   ...commandBase,
   name: "workflow set",
@@ -242,7 +230,6 @@ export const workflowSetCommand: Command = {
     assertRev(workflow, rev, records.id);
     if (input.destination !== undefined) await moveToFactory(brain!, records, input.destination, environment.homeDirectory);
     if (input.state !== undefined) workflow.state = input.state;
-    // The connection is what made a plain folder a Factory, so ending it archives the row, in this commit (§3.5).
     const ended = workflow.state === "ended" && isFactory(records) ? factoryById(brain!.config, workflow.destination.factory) : undefined;
     if (ended?.path !== undefined && ended.archived !== true) {
       const factories = factoriesOf(brain!.config).map((entry) => (entry.id === ended.id ? orderedFactory({ ...entry, archived: true }) : entry));
@@ -255,7 +242,6 @@ export const workflowSetCommand: Command = {
   },
 };
 
-/** Move a workflow from a Project or an Area to its folder's own Factory (§3.5): its records and their ids stay; nothing moves back. */
 async function moveToFactory(brain: Brain, records: Records, destination: unknown, home: string | undefined): Promise<void> {
   const { workflow } = records;
   if (isFactory(records)) throw invalid("/destination", "a workflow of a Factory doesn't move");
@@ -263,13 +249,11 @@ async function moveToFactory(brain: Brain, records: Records, destination: unknow
   const factory = await destinationFactory(brain, destination.factory, home);
   const path = factoryPath(brain.config, factory);
   const pointed = path === undefined ? null : await readPointer(join(expandPath(path, home), POINTER));
-  // The record doesn't keep the folder's path: the link's name, or the pointer in the Factory's folder, says it is this workflow's.
   if (pointed !== records.id && (factory.repo === undefined || workflow.folder.repo !== factory.repo)) throw invalid("/destination", `${factory.name} isn't the Factory of this workflow's folder`);
   workflow.destination = { factory: factory.id };
   if (factory.repo !== undefined) workflow.folder = { ...workflow.folder, repo: factory.repo };
 }
 
-/** `brain workflow resolve <wf> --rev <n> --input <file|->` (§8.2, §12). */
 export const workflowResolveCommand: Command = {
   ...commandBase,
   name: "workflow resolve",
@@ -302,7 +286,6 @@ function criteria(value: unknown, pointer: string, problems: InputProblem[]): Js
   });
 }
 
-/** `task` (§8.4): the Notion task as the session just read it. */
 function taskProblems(value: unknown): InputProblem[] {
   if (!isRecord(value)) return [{ pointer: "/task", message: "must be { page, title, status, brain_id }" }];
   const problems = unknownKeys(value, ["page", "title", "status", "brain_id"], "/task");
@@ -312,14 +295,12 @@ function taskProblems(value: unknown): InputProblem[] {
   return problems;
 }
 
-/** TASK_TAKEN when an item of an open workflow has the task, or its Brain ID is a `wi-` id (§8.4). */
 function assertTaskFree(root: string, task: Json): void {
   const held = taskHolder(root, task.page, task.brain_id);
   if (held === null) return;
   throw new BrainError("TASK_TAKEN", held.item === null ? "The task was taken from another clone of the brain, or by a workflow since removed" : `The task is taken: ${held.item} in ${held.workflow}${held.holder === null ? "" : `, claimed by ${String(held.holder.by)}`}`, { ...held });
 }
 
-/** `accepted: { statement }`: the user's words; the command sets `at`. */
 function acceptedProblems(input: Json): InputProblem[] {
   if (input.accepted === undefined) return [];
   const value = input.accepted;
@@ -330,7 +311,6 @@ function assertDepsExist(records: Records, depends: unknown): void {
   for (const id of Array.isArray(depends) ? depends : []) if (!records.items.has(id)) throw new BrainError("UNKNOWN_ID", `depends_on names ${String(id)}, which isn't an item of ${records.id}`);
 }
 
-/** `brain workflow item put <wf> --input <file|-> [--rev <n>]` (§5.2, §7.1, §12). */
 export const workflowItemPutCommand: Command = {
   ...commandBase,
   name: "workflow item put",
@@ -379,7 +359,6 @@ export const workflowItemPutCommand: Command = {
       assertNoProblems(problems);
       assertRev(item, rev, item.id);
       assertDepsExist(records, input.depends_on);
-      // The user approves again when the scope or a criterion's text changes, or a criterion comes or goes (§7.1).
       const texts = (list: Json[]) => JSON.stringify(list.map((criterion) => criterion.text));
       if ((input.scope !== undefined && input.scope !== item.scope) || (acceptance !== undefined && texts(acceptance) !== texts(item.acceptance))) item.approved_at = null;
       for (const key of ["title", "scope", "logging", "depends_on", "links"]) if (input[key] !== undefined) item[key] = input[key];
@@ -394,13 +373,11 @@ export const workflowItemPutCommand: Command = {
     if (!MEANINGS.includes(item.status)) throw new BrainError("INPUT_INVALID", "1 problem in input: /status is not a status meaning", [{ pointer: "/status", message: `must be one of ${MEANINGS.join(", ")}` }]);
     assertDoneAllowed(records, item);
     if (item.status === "done" || item.status === "dropped") item.claim = null;
-    // Checked again right before the write: two sessions can't take the same task (§8.4).
     await records.commit(now, "item put", free);
     return done(records, item, `${item.id} ${item.status}\n`);
   },
 };
 
-/** `brain workflow item claim <wf> <wi> --by <label> [--take | --release]` (§10.1). */
 export const workflowItemClaimCommand: Command = {
   ...commandBase,
   name: "workflow item claim",
@@ -438,7 +415,6 @@ export const workflowItemClaimCommand: Command = {
 
 const ARTIFACT_MANAGED = ["rev", "approved_at", "publish", "published_sha256", "publication", "local_reason", "declined"];
 
-/** `brain workflow artifact put <wf> --input <file|-> [--rev <n>]` (§5.3, §7.2, §12). */
 export const workflowArtifactPutCommand: Command = {
   ...commandBase,
   name: "workflow artifact put",
@@ -491,7 +467,6 @@ export const workflowArtifactPutCommand: Command = {
   },
 };
 
-/** `brain workflow render <wf> --item <wi>` (§6.1): the Task payload and the Work record. Writes nothing. */
 export const workflowRenderCommand: Command = {
   ...commandBase,
   name: "workflow render",
@@ -514,17 +489,14 @@ export const workflowRenderCommand: Command = {
     const put = (key: string, type: string, value: unknown, mode?: "if_empty") => { const name = names[key]; if (typeof name === "string" && name !== "") properties[name] = { type, value, ...(mode === undefined ? {} : { mode }) }; };
     put("title", "title", item.title);
     put("status", tasks?.status_type === "status" ? "status" : "select", records.workflow.status_map[item.status]);
-    // The destination, and the area of a Project destination, each when mapped; one not yet in Notion is held back as in sync tasks.
     const relate = (key: string, id: string | undefined, page: unknown, mode?: "if_empty") => {
       if (id === undefined || typeof names[key] !== "string" || names[key] === "") return;
       if (typeof page === "string") put(key, "relation", [page], mode); else pending.push({ property: names[key], ids: [id] });
     };
     const pageOf = (id: string | undefined) => (id === undefined ? undefined : notes.get(id)?.attributes.notion);
     const destination = records.workflow.destination as Json;
-    // A task the user wrote keeps every property but these three (§6.1, §8.4); its Brain ID is sent when empty.
     const taken = isFactory(records) && item.origin?.kind === "notion" && item.origin.ref === "tasks";
     if (isFactory(records) && !taken) {
-      // A task the brain creates for a Factory has no Project: its Area is the Factory's, never over one the page has (0113 §9, 0114).
       const factory = factoryById(brain!.config, destination.factory);
       relate("factory", destination.factory, factory?.notion);
       const { area } = newTaskArea(workspace, [], undefined, factory === undefined ? [] : [factory]);
@@ -545,7 +517,6 @@ export const workflowRenderCommand: Command = {
 const OP_STATES = new Set(["pending", "in_flight", "done", "failed", "uncertain", "dropped"]);
 const ERROR_CODES = new Set(["network", "rate_limited", "server", "validation", "permission", "missing_property", "upload_unsupported", "other"]);
 
-/** `brain workflow op state <wf> <op> --state <state> [--page <id>] [--error <json>]` (§10.2, §10.3, §12). */
 export const workflowOpStateCommand: Command = {
   ...commandBase,
   name: "workflow op state",
@@ -576,7 +547,6 @@ export const workflowOpStateCommand: Command = {
   },
 };
 
-/** The Factory whose workflow is reconciled: MODULE_OFF while Factories is off (§3.5), BRAIN_CONFIG_INVALID when it is no entry (schema §12). */
 async function reconciledFactory(brain: Brain, id: string, home: string | undefined): Promise<{ archived: boolean }> {
   if (!factoriesOn(brain.config)) throw new BrainError("MODULE_OFF", "The Factories module is off, so this workflow works locally: brain modules on factories resumes it");
   const entry = (await readFactories(brain, undefined, home)).find((factory) => factory.id === id);
@@ -584,7 +554,6 @@ async function reconciledFactory(brain: Brain, id: string, home: string | undefi
   return { archived: entry.archived === true };
 }
 
-/** `brain workflow reconcile <wf> --input <snapshot> [--start]` (§8, §10.2, §10.3). */
 export const workflowReconcileCommand: Command = {
   ...commandBase,
   name: "workflow reconcile",
@@ -597,7 +566,6 @@ export const workflowReconcileCommand: Command = {
     const snapshot = await inputObject(args, "reconcile");
     const validate = loadSchemas().workflow("snapshot");
     if (!validate(snapshot)) assertNoProblems((validate.errors ?? []).filter((error) => !["if", "anyOf", "allOf", "oneOf"].includes(error.keyword)).map((error) => ({ pointer: error.instancePath || "/", message: error.keyword === "additionalProperties" ? `unknown key ${String(error.params.additionalProperty)}` : error.message ?? error.keyword })));
-    // The form of `destination` is this workflow's (§8.4): the row's page and label alone for a Factory, all five keys for a Project or an Area.
     const toFactory = isFactory(records);
     if (Object.hasOwn(snapshot.destination, "work_type") === toFactory) throw invalid("/destination", toFactory ? "is { page, workflow } for a Factory" : "needs all five keys for a Project or an Area");
     const factory = toFactory ? await reconciledFactory(brain!, records.workflow.destination.factory, environment.homeDirectory) : undefined;
@@ -608,7 +576,6 @@ export const workflowReconcileCommand: Command = {
   },
 };
 
-/** `brain workflow summary <wf> [--written <sha256>]` (§9). */
 export const workflowSummaryCommand: Command = {
   ...commandBase,
   name: "workflow summary",
@@ -629,13 +596,11 @@ export const workflowSummaryCommand: Command = {
   },
 };
 
-/** On a Factory's workflow only Notion's own tasks are adopted: no plan item becomes a row (§8.4, 0113 §7). */
 function adoptable(records: Records, input: ReturnType<typeof checkAdoptionInput>): ReturnType<typeof checkAdoptionInput> {
   if (isFactory(records)) assertNoProblems((input.items as Json[]).flatMap((item, index) => (item.origin.kind === "notion" ? [] : [{ pointer: `/items/${index}/origin/kind`, message: "a Factory's plan stays in its folder" }])));
   return input;
 }
 
-/** `brain workflow adopt preview <wf> --input <file|->` (§11.2). */
 export const workflowAdoptPreviewCommand: Command = {
   ...commandBase,
   name: "workflow adopt preview",
@@ -650,7 +615,6 @@ export const workflowAdoptPreviewCommand: Command = {
   },
 };
 
-/** `brain workflow adopt apply <wf> --rev <n> --input <file|->` (§11.6). */
 export const workflowAdoptApplyCommand: Command = {
   ...commandBase,
   name: "workflow adopt apply",
@@ -669,7 +633,6 @@ export const workflowAdoptApplyCommand: Command = {
   },
 };
 
-/** `brain workflow publish-history <wf>` (§4): older artifacts the current level would publish. Writes nothing. */
 export const workflowPublishHistoryCommand: Command = {
   ...commandBase,
   name: "workflow publish-history",

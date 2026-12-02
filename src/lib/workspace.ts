@@ -12,7 +12,6 @@ import { compareCodePoints, parseNote, scanNotes, type Note, type ScanProblem } 
 
 interface Staged {
   content: string;
-  /** Bytes on disk before this command, or null for a new file. */
   original: string | null;
 }
 
@@ -26,11 +25,6 @@ export interface CommitResult {
   changed: string[];
 }
 
-/**
- * The brain as one command sees it: notes read from disk plus the writes the command has
- * staged. Writes are validated in memory (spec/cli.md §3.6.1) and land together on `commit`,
- * which restores every file it had touched if a write fails (§3.6.3).
- */
 export class Workspace {
   readonly root: string;
   readonly config: Record<string, unknown>;
@@ -51,12 +45,10 @@ export class Workspace {
     return new Workspace(brain, notes, problems);
   }
 
-  /** Every note, staged writes included, sorted by path. */
   get notes(): Note[] {
     return [...this.notesByPath.values()].sort((a, b) => compareCodePoints(a.path, b.path));
   }
 
-  /** The note with this id (the first by path if duplicated). */
   get(id: string): Note | undefined {
     return this.notes.find((note) => note.id === id);
   }
@@ -65,14 +57,12 @@ export class Workspace {
     return new Set(this.notes.map((note) => note.id));
   }
 
-  /** Whether a file or folder exists at this brain-relative path, on disk or staged. */
   exists(path: string): boolean {
     if (this.staged.has(path)) return true;
     for (const staged of this.staged.keys()) if (staged.startsWith(`${path}/`)) return true;
     return existsSync(join(this.root, path));
   }
 
-  /** A parsed, editable copy of a note; pass it to `save` after changing it. */
   edit(note: Note): FrontmatterDocument {
     return parseFrontmatter(note.raw);
   }
@@ -81,7 +71,6 @@ export class Workspace {
     this.write(path, serializeFrontmatter(document));
   }
 
-  /** Stage a file. Its content must parse as a note. */
   write(path: string, content: string): void {
     const parsed = parseNote(path, content);
     if ("code" in parsed) throw new Error(`Refusing to stage ${path}: ${parsed.message}`);
@@ -92,7 +81,6 @@ export class Workspace {
     this.notesByPath.set(path, parsed);
   }
 
-  /** Stage a file that is not a note (a suppression record). Its content is written on `commit`, journaled with the rest. */
   writeText(path: string, content: string): void {
     const previous = this.staged.get(path);
     let original: string | null | undefined = previous?.original;
@@ -110,7 +98,6 @@ export class Workspace {
     this.notesByPath = new Map(checkpoint.notes);
   }
 
-  /** Paths whose content changed since the checkpoint, sorted. */
   changedSince(checkpoint: Checkpoint): string[] {
     return [...this.notesByPath.entries()]
       .filter(([path, note]) => checkpoint.notes.get(path)?.raw !== note.raw)
@@ -118,12 +105,10 @@ export class Workspace {
       .sort(compareCodePoints);
   }
 
-  /** The staged content of a path (what `commit` will write), or undefined when nothing is staged there. */
   stagedContent(path: string): string | undefined {
     return this.staged.get(path)?.content;
   }
 
-  /** Paths with staged writes, sorted. */
   get changedPaths(): string[] {
     return [...this.staged.keys()].sort(compareCodePoints);
   }
@@ -132,11 +117,6 @@ export class Workspace {
     return this.staged.get(path)?.original === null;
   }
 
-  /**
-   * Lint errors that the staged writes introduce, anywhere in the brain (or only in `paths`):
-   * errors that were there before the command are not counted, so an old problem never blocks
-   * an unrelated change.
-   */
   newErrors(paths?: Iterable<string>): Issue[] {
     this.baseline ??= new Set(this.issues(this.initialNotes(), new Set()).filter((issue) => issue.severity === "error").map(issueKey));
     const wanted = paths === undefined ? undefined : new Set(paths);
@@ -145,18 +125,12 @@ export class Workspace {
       .filter((issue) => (wanted === undefined || wanted.has(issue.path)) && !this.baseline!.has(issueKey(issue)));
   }
 
-  /** Lint warnings for staged files, reported by commands that write those files. */
   warnings(paths: Iterable<string> = this.staged.keys()): Issue[] {
     const wanted = new Set(paths);
     return this.issues(this.notes, new Set(this.staged.keys()))
       .filter((issue) => issue.severity === "warning" && wanted.has(issue.path));
   }
 
-  /**
-   * Write every staged file, then append `log` lines (spec/cli.md §3.9). If anything fails,
-   * restore the files and remove the folders this commit created. Refusal BrainErrors such as
-   * WRITE_CONFLICT pass through after rollback; unexpected failures become INTERNAL.
-   */
   async commit(log: readonly LogEntry[] = [], now: Date = new Date()): Promise<CommitResult> {
     const done: Array<[string, Staged]> = [];
     const folders: string[] = [];
@@ -207,7 +181,6 @@ export class Workspace {
   }
 }
 
-/** Folders on the way to `folder` that do not exist yet, outermost first. */
 function missingFolders(root: string, folder: string): string[] {
   const missing: string[] = [];
   for (let current = folder; current !== "." && current !== "" && !existsSync(join(root, current)); current = posix.dirname(current)) {

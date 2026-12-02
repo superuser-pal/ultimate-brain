@@ -12,11 +12,6 @@ export interface WritableTarget {
   parent: string;
 }
 
-/**
- * Resolve a write target inside a root: the target and its real parent must be contained,
- * the parent must exist, and an existing target must not be a symbolic link.
- * Every refusal is an OUTSIDE_ROOT BrainError (spec/cli.md §3.6.4).
- */
 export async function resolveWritableTarget(rootDirectory: string, targetPath: string): Promise<WritableTarget> {
   const root = await realpath(resolve(rootDirectory));
   const target = isAbsolute(targetPath) ? resolve(targetPath) : resolve(root, targetPath);
@@ -38,12 +33,6 @@ export async function resolveWritableTarget(rootDirectory: string, targetPath: s
   return { root, target, parent };
 }
 
-/**
- * Atomically replace a file inside a brain directory.
- *
- * The parent directory must already exist. Existing symlink targets are rejected,
- * and the real parent path is checked to prevent writes through escaping symlinks.
- */
 export async function atomicWriteFile(
   brainDirectory: string,
   targetPath: string,
@@ -72,11 +61,6 @@ export async function atomicWriteFile(
   }
 }
 
-/**
- * Atomically create a file, refusing to replace anything that appeared after the caller scanned
- * the directory. Linking the completed temporary file is exclusive: unlike rename, it fails with
- * EEXIST rather than overwriting a concurrent writer's file.
- */
 export async function atomicCreateFile(
   brainDirectory: string,
   targetPath: string,
@@ -126,10 +110,6 @@ export async function atomicCreateFile(
   }
 }
 
-/**
- * Create a directory (and parents) inside a root, refusing anything that resolves outside it.
- * The nearest existing ancestor is checked with realpath so a symlinked folder cannot escape.
- */
 export async function ensureDirectory(rootDirectory: string, targetPath: string): Promise<void> {
   const root = await realpath(resolve(rootDirectory));
   const target = isAbsolute(targetPath) ? resolve(targetPath) : resolve(root, targetPath);
@@ -148,7 +128,6 @@ export async function ensureDirectory(rootDirectory: string, targetPath: string)
   await mkdir(target, { recursive: true });
 }
 
-/** Throw unless target is the brain root or one of its descendants. */
 export function assertPathInsideBrain(brainRoot: string, target: string): void {
   assertContained(resolve(brainRoot), resolve(target));
 }

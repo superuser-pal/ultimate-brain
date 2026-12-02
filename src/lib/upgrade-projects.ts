@@ -12,11 +12,6 @@ import { expandPath, linkedRepos } from "./repos.ts";
 import { competingCopies, competingMessage } from "./skills-competing.ts";
 import { sha256, TREES, type Manifest } from "./skills-snapshot.ts";
 
-/**
- * The linked projects one `brain upgrade` reaches (spec/cli.md §5.15 step 9; eligibility.md §11; decision 0077 §4): every `repos` entry of
- * brain.json, then every plain folder's Factory that isn't archived, refreshed as `brain link` writes it, or reported unfinished with its reason and left exactly as it was.
- */
-
 export type ProjectState = "upgraded" | "unchanged" | "unfinished" | "not_linked";
 export type UnfinishedReason = "path_missing" | "refused" | "block_missing" | "block_damaged" | "conflicting_copies" | "write_failed" | "definitions_differ";
 
@@ -40,12 +35,9 @@ export interface ProjectsInput {
   brainRoot: string;
   config: Record<string, unknown>;
   notes: readonly Note[];
-  /** The package snapshot this upgrade pins: the projects' skills come from it, as `brain link` takes them from the pinned brain. */
   manifest: Manifest;
   folder: string;
-  /** For `~/` in a stored path (as the `repo` commands expand it). */
   homeDirectory: string | undefined;
-  /** `HOME`, for the global competing copies (skills-delivery §5.2); undefined skips them. */
   home: string | undefined;
 }
 
@@ -54,7 +46,6 @@ class Unfinished extends Error {
   constructor(reason: UnfinishedReason, message: string) { super(message); this.reason = reason; }
 }
 
-/** Judge and plan every registered project, writing nothing (step 9, "Judged before any write in that project"). */
 export async function planProjects(input: ProjectsInput): Promise<ProjectPlan[]> {
   const skills = input.manifest.skills.filter((skill) => skill.targets.includes("linked_repo"));
   const source: LinkSource = { source: "brain", manifest: input.manifest, folder: input.folder, skills };
@@ -109,7 +100,6 @@ async function planProject(report: ProjectReport, stored: string, source: LinkSo
 
   let plan: Awaited<ReturnType<typeof planLinkedRepo>>;
   try {
-    // No options, so the project keeps its placement; its `repo` name is passed back, since `link` would reset it to the folder's name.
     plan = await planLinkedRepo(root, { notes: input.notes, config: input.config, brainRoot: input.brainRoot, home: input.homeDirectory, source, options: parsed.repo === undefined ? {} : { "repo-name": parsed.repo } });
   } catch (error) {
     if (error instanceof BrainError) throw new Unfinished("refused", error.message);
@@ -119,7 +109,6 @@ async function planProject(report: ProjectReport, stored: string, source: LinkSo
   return { report: { ...report, state: files.length > 0 ? "upgraded" : "unchanged", files }, root, planned: plan.planned, retired: plan.retired };
 }
 
-/** The file's text, null when missing; a symbolic link to `AGENTS.md` (CLAUDE.md) is read through, any other is a refusal. */
 async function readFileIn(root: string, path: string): Promise<string | null> {
   const target = join(root, path);
   try {
@@ -162,7 +151,6 @@ function hasMarker(text: string | null): boolean {
   return text !== null && (lines(text, START).length > 0 || lines(text, END).length > 0);
 }
 
-/** The one managed block of an instruction file, or the reason it can't be refreshed (step 9's table). */
 function judgeBlock(text: string | null, file: string): string {
   if (text === null) throw new Unfinished("block_missing", `${file} is missing`);
   const starts = lines(text, START);
@@ -174,7 +162,6 @@ function judgeBlock(text: string | null, file: string): string {
   return text.slice(starts[0]!, ends[0]! + END.length);
 }
 
-/** Write each planned project, then check both agents' definitions there (eligibility.md §11 step 2). */
 export async function writeProjects(plans: readonly ProjectPlan[], manifest: Manifest): Promise<void> {
   const skills = manifest.skills.filter((skill) => skill.targets.includes("linked_repo"));
   for (const plan of plans) {
@@ -213,14 +200,13 @@ async function projectDefinitionsDiffer(root: string, planned: readonly PlannedF
   return null;
 }
 
-/** The first file of `skills` whose bytes in either tree aren't the snapshot's, or null (spec/cli.md §5.15 step 9, "Both agents"). */
 export async function skillsDiffer(root: string, skills: Manifest["skills"]): Promise<string | null> {
   for (const tree of TREES) {
     for (const skill of skills) {
       for (const file of skill.files) {
         const path = `${tree}/${skill.name}/${file.path}`;
         let bytes: Buffer | null = null;
-        try { if ((await lstat(join(root, path))).isFile()) bytes = await readFile(join(root, path)); } catch { /* missing */ }
+        try { if ((await lstat(join(root, path))).isFile()) bytes = await readFile(join(root, path)); } catch {}
         if (bytes === null || bytes.length !== file.bytes || sha256(bytes) !== file.sha256) return `${path} doesn't hold the snapshot's bytes`;
       }
     }
@@ -232,7 +218,6 @@ async function readOptionalText(path: string): Promise<string | null> {
   try { return await readFile(path, "utf8"); } catch { return null; }
 }
 
-/** One `PROJECT_UNFINISHED` warning per unfinished project. */
 export function projectWarnings(reports: readonly ProjectReport[]): Warning[] {
   return reports.filter((report) => report.state === "unfinished").map((report) => ({ code: "PROJECT_UNFINISHED", message: `${report.name}: ${report.message}` }));
 }
@@ -240,7 +225,6 @@ export function projectWarnings(reports: readonly ProjectReport[]): Warning[] {
 export const UNTRACKED_LINE = "Folders linked with brain link alone aren't tracked by the upgrade: register them with brain repo add, or run brain link there again.";
 export const FRESH_SESSIONS_LINE = "Start fresh agent sessions in the brain and in every project: a session opened before the upgrade keeps the old instructions.";
 
-/** `data.next`: the closing lines, in order (step 9, "Human output"). */
 export function nextLines(reports: readonly ProjectReport[]): string[] {
   return [
     ...(reports.some((report) => report.state === "upgraded") ? ["Commit what changed in each upgraded project."] : []),
@@ -249,7 +233,6 @@ export function nextLines(reports: readonly ProjectReport[]): string[] {
   ];
 }
 
-/** The human output's closing lines: the counts, each unfinished project, then `data.next`. */
 export function projectsHuman(reports: readonly ProjectReport[]): string {
   const count = (state: ProjectState) => reports.filter((report) => report.state === state).length;
   const notLinked = count("not_linked");

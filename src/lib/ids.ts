@@ -18,7 +18,6 @@ export const ID_PREFIXES = [
   "mem",
   "prp",
   "vw",
-  // Workflow record ids (spec/connected-workflows.md §1): not note ids.
   "wf",
   "wi",
   "art",
@@ -30,7 +29,6 @@ export type RandomBytes = (size: number) => Uint8Array;
 
 const ID_LENGTH = 8;
 
-/** Generate a stable-format note ID, retrying when the candidate already exists. */
 export function generateId(
   prefix: IdPrefix,
   existingIds: ReadonlySet<string>,
@@ -54,12 +52,10 @@ export function generateId(
   }
 }
 
-/** A Review item id, `it-` and 8 characters of the id alphabet, unique in its proposal and never recomputed (capture-and-review §7.2). */
 export function generateItemId(existing: ReadonlySet<string>, randomBytes: RandomBytes = nodeRandomBytes): string {
   return generateId("it" as IdPrefix, existing, randomBytes);
 }
 
-/** ID prefix of each note type (spec/schema.md §1). */
 export const TYPE_PREFIX: Readonly<Record<string, IdPrefix>> = {
   area: "area",
   domain: "dom",
@@ -78,5 +74,4 @@ export const TYPE_PREFIX: Readonly<Record<string, IdPrefix>> = {
   view: "vw",
 };
 
-/** Workflow record prefixes that `brain id new` also takes (spec/connected-workflows.md §1). */
 export const RECORD_PREFIX: Readonly<Record<string, IdPrefix>> = { wf: "wf", wi: "wi", art: "art", op: "op" };

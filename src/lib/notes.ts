@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { parseFrontmatter, type Frontmatter } from "./frontmatter.ts";
 
-/** Folders whose `.md` files must all be notes (spec/cli.md §3.7). */
 export const NOTE_FOLDERS = [
   "areas",
   "domains",
@@ -18,13 +17,11 @@ export const NOTE_FOLDERS = [
 ] as const;
 
 export interface Note {
-  /** Path relative to the brain root, forward slashes. */
   path: string;
   id: string;
   type: string;
   attributes: Frontmatter;
   body: string;
-  /** The whole file as read (without a leading BOM). */
   raw: string;
 }
 
@@ -35,12 +32,10 @@ export interface ScanProblem {
 }
 
 export interface ScanResult {
-  /** Every readable note, sorted by path. */
   notes: Note[];
   problems: ScanProblem[];
 }
 
-/** Read every note in the brain. Never throws on content problems; reports them instead. */
 export async function scanNotes(root: string): Promise<ScanResult> {
   const paths: string[] = [];
   const problems: ScanProblem[] = [];
@@ -66,7 +61,6 @@ export async function scanNotes(root: string): Promise<ScanResult> {
   return { notes, problems };
 }
 
-/** Parse one note file; a file that is not a readable note is reported as a problem. */
 export function parseNote(path: string, source: string): Note | ScanProblem {
   if (source.startsWith("\uFEFF")) source = source.slice(1);
   if (!/^---\r?\n/.test(source)) return { path, code: "NOT_A_NOTE", message: "no frontmatter" };
@@ -78,7 +72,6 @@ export function parseNote(path: string, source: string): Note | ScanProblem {
     return { path, code: "UNPARSEABLE", message: error instanceof Error ? error.message : String(error) };
   }
   const { type } = attributes;
-  // A number or other scalar id is kept (as text) so lint reports id-format rather than "no id".
   const id = typeof attributes.id === "number" ? String(attributes.id) : attributes.id;
   if (typeof id !== "string" || id === "") return { path, code: "NOT_A_NOTE", message: "frontmatter has no id" };
   return { path, id, type: typeof type === "string" ? type : "", attributes, body, raw: source };
@@ -106,7 +99,6 @@ async function collectMarkdown(
   }
 }
 
-/** Compare strings by Unicode code points (not UTF-16 units, not locale). */
 export function compareCodePoints(a: string, b: string): number {
   const left = Array.from(a);
   const right = Array.from(b);

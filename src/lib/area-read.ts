@@ -16,9 +16,6 @@ import { formatDate, formatTimestamp } from "./time.ts";
 import { isoWeek, localDate, readState } from "./weekly-state.ts";
 import type { Workspace } from "./workspace.ts";
 
-// `brain area read` and `brain area brief` (spec/cli.md §5.40; the read's text, spec/schema.md §16.3.1; decision 0121 §1 to §5). Neither calls
-// Notion or the model; only `brief` writes, and only the area's own read file.
-
 export const HIGHLIGHTS_MAX = 3;
 export const HIGHLIGHT_CHARS = 160;
 export const RECOMMENDATION_CHARS = 240;
@@ -42,12 +39,10 @@ export interface AreaReading {
   changed: boolean;
 }
 
-/** The read's file, beside the area's brief: `areas/briefs/<slug of the area's file name>.read.md` (schema §16.3.1). */
 export function areaReadPath(area: Note): string {
   return `areas/briefs/${posix.basename(area.path, ".md")}.read.md`;
 }
 
-/** An area is archived by its `notion_fields.archived` or its `lifecycle` (cli §5.40). */
 function areaArchived(note: Note): boolean {
   return (isRecord(note.attributes.notion_fields) && note.attributes.notion_fields.archived === true) || note.attributes.lifecycle === "archived";
 }
@@ -58,8 +53,6 @@ const byTitle = (a: { title: string; id: string }, b: { title: string; id: strin
   compareCodePoints(titleKey(a.title), titleKey(b.title)) || compareCodePoints(a.id, b.id);
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 
-/** The area `<area>` names: an `area-` id, or a title trimmed and compared ignoring case; none, or an archived one, is UNKNOWN_ID, and a title two
- *  live Areas share is INPUT_INVALID (cli §5.40). */
 export function findArea(notes: readonly Note[], reference: string): Note {
   const wanted = reference.trim();
   const areas = notes.filter((note) => note.type === "area");
@@ -67,12 +60,10 @@ export function findArea(notes: readonly Note[], reference: string): Note {
   const named = byId === undefined ? areas.filter((note) => text(note.attributes.title).trim().toLowerCase() === wanted.toLowerCase()) : [byId];
   const live = named.filter((note) => !areaArchived(note)).sort((a, b) => compareCodePoints(a.id, b.id));
   if (live[0] === undefined) throw new BrainError("UNKNOWN_ID", named.length > 0 ? `${reference} is an archived Area: it has no read` : `No Area ${reference}`);
-  // A read must never land on the wrong Area: a title two live Areas share names neither (cli §5.40).
   if (live.length > 1) throw new BrainError("INPUT_INVALID", `${live.length} live Areas are titled ${reference.trim()}: ${live.map((note) => note.id).join(" and ")}; name one by its id`);
   return live[0];
 }
 
-/** The weekly report the Clean-up line reads: `--week`'s path, else the report of the ISO week of `--now` (cli §5.40), or none. */
 export function weekReport(notes: readonly Note[], path: string | undefined, now: Date): Note | null {
   const isWeekly = (note: Note | undefined): note is Note => note?.type === "view" && note.attributes.view_kind === "weekly_review";
   if (path !== undefined) {
@@ -81,26 +72,22 @@ export function weekReport(notes: readonly Note[], path: string | undefined, now
     if (!isWeekly(report)) throw new BrainError("INPUT_INVALID", `--week ${path} is not a weekly review (view_kind weekly_review)`);
     return report;
   }
-  // The week of the run's local date, as the weekly review names its report (weekly-review.md §2).
   const week = isoWeek(localDate(now));
   return notes.find((note) => isWeekly(note) && note.attributes.week === week) ?? null;
 }
 
-/** What the area's read rests on (cli §5.40 `area read`), in the form the exclusion rule leaves the notes (§5.9). */
 export function readArea(workspace: Workspace, area: Note, options: { snapshot: Snapshot | null; week: Note | null; now: Date }): { reading: AreaReading; named: string[]; warnings: Warning[] } {
   const { now } = options;
   const warnings: Warning[] = [];
   const all = workspace.notes;
   const byId = new Map(all.map((note) => [note.id, note]));
   const loaded = requireSuppressions(workspace.root);
-  // A note restricted whole, or in the awaiting-cleanup form, is not given; a restricted line is cut (eligibility.md, schema §16.3.1).
   const shown = eligibleNotes(all, loaded).filter((note) => !titleWithheld(note));
   const shownById = new Map(shown.map((note) => [note.id, note]));
   const today = formatDate(now);
   const live = options.snapshot !== null && options.snapshot.notion === "live" ? options.snapshot : null;
   if (live === null) warnings.push({ code: "NO_SNAPSHOT", message: "no live Notion snapshot: meetings to review, overdue tasks and task deadlines count nothing" });
 
-  // A note belongs to the area by its own `area` or the area of one of its projects (schema §16.3).
   const belongs = (note: Note): boolean => note.attributes.area === area.id || list(note.attributes.projects).some((id) => byId.get(id)?.attributes.area === area.id);
   const targetBelongs = (id: unknown): boolean => {
     if (typeof id !== "string") return false;
@@ -114,7 +101,6 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
     : null;
   const since = previous?.as_of || formatTimestamp(new Date(now.getTime() - 7 * DAY_MS));
 
-  // changes: dated by the day, so a note changed on the day of `since` is given (a date can't say whether it came before that time).
   const changedOn = (note: Note): string => text(note.attributes.updated) || text(note.attributes.created);
   const changes: AreaChange[] = shown
     .filter((note) => !["view", "proposal", "memory"].includes(note.type) && note.id !== area.id && belongs(note) && changedOn(note) !== "" && changedOn(note) >= since.slice(0, 10))
@@ -140,7 +126,6 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
     cleanup: cleanupLine(workspace, options.week, targetBelongs),
   };
 
-  // The changes are not hashed: `since` moves with each read, so a quiet week after a week with changes keeps that read (0121 §3, cli §5.40).
   const inputs = `sha256:${createHash("sha256").update(JSON.stringify([projects.map((project) => [project.id, project.status]), lines]), "utf8").digest("hex")}`;
   const context = contextFor(all, loaded);
   const areaTitle = publishedTitle(publishableNote(area, context)) ?? area.id;
@@ -151,7 +136,6 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
   };
 }
 
-/** The pages of the brain's notes as the assistant matches them (assistant.md §2.1): a note's `notion`, else its row's by Brain ID. */
 function pagesOf(notes: readonly Note[], rows: ReadonlyArray<{ page_id: string; brain_id: string | null }>): Map<string, Note> {
   const { rowOf } = matchRows(rows, notes);
   const byPage = new Map<string, Note>();
@@ -164,7 +148,6 @@ function pagesOf(notes: readonly Note[], rows: ReadonlyArray<{ page_id: string; 
 
 interface TaskView { title: string; due: string | null; open: boolean; belongs: boolean }
 
-/** The live snapshot's tasks as the read sees them: open or not, and whether each belongs to the area (schema §16.3.1). */
 function tasksOf(workspace: Workspace, live: Snapshot | null, area: Note, all: readonly Note[], belongs: (note: Note) => boolean): TaskView[] {
   if (live === null || !modulesOf(workspace.config).tasks) return [];
   const projectPages = pagesOf(all.filter((note) => note.type === "project"), live.projects ?? []);
@@ -177,7 +160,6 @@ function tasksOf(workspace: Workspace, live: Snapshot | null, area: Note, all: r
   });
 }
 
-/** Waiting on you: meetings to review, tasks overdue, proposals waiting in a session; a zero part is left out, the line when all are (schema §16.3.1). */
 function waitingLine(workspace: Workspace, live: Snapshot | null, area: Note, all: readonly Note[], targetBelongs: (id: unknown) => boolean, belongs: (note: Note) => boolean, today: string): string | null {
   const areaPages = live === null ? new Map<string, Note>() : pagesOf(all.filter((note) => note.type === "area"), live.areas ?? []);
   const meetings = (live?.meetings_to_review ?? []).filter((row) => row.date <= today && row.areas.some((page) => areaPages.get(page)?.id === area.id)).length;
@@ -191,17 +173,13 @@ function waitingLine(workspace: Workspace, live: Snapshot | null, area: Note, al
   return parts.length === 0 ? null : `Waiting on you: ${parts.join(" · ")}`;
 }
 
-/** `a; b; c; and n more`: the first three, then how many are left (schema §16.3.1). */
 function firstThree(items: readonly string[]): string {
   const shownItems = items.slice(0, NAMED_MAX);
   return items.length > NAMED_MAX ? [...shownItems, `and ${items.length - NAMED_MAX} more`].join("; ") : shownItems.join("; ");
 }
 
-/** Gone quiet: the area's projects the assistant's `project_stalled` names (assistant.md §3.3), on the same snapshot and less the dismissed ones, by title (schema §16.3.1). */
 function goneQuietLine(workspace: Workspace, snapshot: Snapshot | null, now: Date, area: Note, shown: ReadonlyMap<string, Note>, named: Set<string>): string | null {
-  // Brain only without a snapshot, as the assistant runs when Notion is unreachable (assistant.md §2.3).
   const input: Snapshot = snapshot ?? { as_of: formatTimestamp(now), notion: "unreachable", repos: [] };
-  // With the assistant's dismissals: a project_stalled you dismissed is not listed (cli §5.40, assistant.md §3.5).
   const store = readDismissals(workspace.root);
   if (store.problems.length > 0) throw new BrainError("DISMISSALS_UNREADABLE", `${store.problems[0]}; run brain lint to see it`);
   const result = computeFindings({ snapshot: input, notes: workspace.notes, config: workspace.config, dismissals: store.entries, scope: null, signal: "project_stalled", exclude: new Set(), limit: Number.MAX_SAFE_INTEGER, numberFrom: 1 });
@@ -214,20 +192,17 @@ function goneQuietLine(workspace: Workspace, snapshot: Snapshot | null, now: Dat
   return `Gone quiet: ${firstThree(stalled.map((project) => project.title))}`;
 }
 
-/** Whether a project is live (assistant.md §3.1): not archived, and not Done or Cancelled, by its live row when there is one. */
 function liveProject(note: Note, row: { status: string | null; archived: boolean } | undefined): boolean {
   const fields = isRecord(note.attributes.notion_fields) ? note.attributes.notion_fields : {};
   const status = row !== undefined ? row.status : typeof fields.status === "string" ? fields.status : null;
   return !archivedInBrain(note, row?.archived) && status !== "Done" && status !== "Cancelled";
 }
 
-/** A goal that isn't archived and whose status passes `statuses` (Not Started or Active for Goals; anything but Achieved or Dropped for key results). */
 function goalIn(note: Note, statuses: (status: unknown) => boolean): boolean {
   const fields = isRecord(note.attributes.notion_fields) ? note.attributes.notion_fields : {};
   return fields.archived !== true && note.attributes.lifecycle !== "archived" && !note.path.startsWith("archive/") && statuses(fields.status);
 }
 
-/** Next deadline: the nearest date on or after today among open tasks, live projects' end dates and open key results (schema §16.3.1). */
 function nextDeadlineLine(workspace: Workspace, live: Snapshot | null, area: Note, all: readonly Note[], shown: readonly Note[], belongs: (note: Note) => boolean, today: string, named: Set<string>): string | null {
   const candidates: Array<{ date: string; rank: number; title: string; id: string | null }> = [];
   for (const task of tasksOf(workspace, live, area, all, belongs)) {
@@ -254,7 +229,6 @@ function nextDeadlineLine(workspace: Workspace, live: Snapshot | null, area: Not
   return `Next deadline: ${next.title} · ${dayMonth(next.date)}`;
 }
 
-/** Goals: the area's goals Not Started or Active and not archived, with their progress as a whole percentage, by title (schema §16.3.1). */
 function goalsLine(shown: readonly Note[], area: Note, named: Set<string>): string | null {
   const goals = shown
     .filter((note) => note.type === "goal" && note.attributes.area === area.id && goalIn(note, (status) => status === "Not Started" || status === "Active"))
@@ -262,13 +236,11 @@ function goalsLine(shown: readonly Note[], area: Note, named: Set<string>): stri
     .sort(byTitle);
   if (goals.length === 0) return null;
   for (const goal of goals.slice(0, NAMED_MAX)) named.add(goal.id);
-  // A goal with no progress in its snapshot shows no percentage rather than a made-up 0%.
   return `Goals: ${firstThree(goals.map((goal) => (typeof goal.progress === "number" ? `${goal.title} · ${Math.round(goal.progress * 100)}%` : goal.title)))}`;
 }
 
 const ITEM = /^- \[[ xX]\] ([UC])(\d+) · /;
 
-/** Clean-up: this week's Already cleaned (U) and For you to tick (C) items whose target belongs to the area, from the week's report (schema §16.3.1). */
 function cleanupLine(workspace: Workspace, report: Note | null, targetBelongs: (id: unknown) => boolean): string | null {
   if (report === null) return null;
   let row: Record<string, { proposal: string }> = {};
@@ -276,7 +248,6 @@ function cleanupLine(workspace: Workspace, report: Note | null, targetBelongs: (
     const state = readState(workspace.root);
     row = state?.weeks[text(report.attributes.week)]?.row ?? {};
   } catch {
-    // An unreadable state maps no label to its proposal: the line is left out, and `brain lint` reports the file.
   }
   const lines = report.body.split("\n");
   const start = lines.findIndex((line) => line.trimEnd() === "## Clean-up");
@@ -299,7 +270,6 @@ function cleanupLine(workspace: Workspace, report: Note | null, targetBelongs: (
 
 export interface BriefInput { highlights: string[]; recommendation: string | null }
 
-/** `area brief`'s input (cli §5.40): one to three highlights of one line and at most 160 characters; a recommendation of one line and at most 240, or null. */
 export function checkBriefInput(value: unknown): BriefInput {
   const problems: InputProblem[] = [];
   if (!isRecord(value)) assertNoProblems([{ pointer: "", message: "must be an object with highlights and recommendation" }]);
@@ -326,7 +296,6 @@ export function checkBriefInput(value: unknown): BriefInput {
   return { highlights: (highlights as string[]).map((highlight) => highlight.trim()), recommendation: recommendation === null ? null : (recommendation as string).trim() };
 }
 
-/** The read's body (schema §16.3.1): As of, Highlights, Recommendation, then the computed lines that have something to show. */
 export function readBody(input: BriefInput, lines: AreaLines, asOf: string, by: ReadBy): string {
   return [
     `As of ${dayMonthYear(asOf)} · from ${by === "weekly" ? "the weekly review" : "a session"}`,
@@ -337,7 +306,6 @@ export function readBody(input: BriefInput, lines: AreaLines, asOf: string, by: 
   ].join("\n");
 }
 
-/** Stage the read's file, replaced whole; it keeps its id and created date when it has them (schema §16.3.1). */
 export function stageRead(workspace: Workspace, area: Note, reading: AreaReading, named: readonly string[], body: string, by: ReadBy, now: Date): string {
   const path = areaReadPath(area);
   const current = workspace.notes.find((note) => note.path === path);
@@ -360,7 +328,6 @@ export function stageRead(workspace: Workspace, area: Note, reading: AreaReading
   return path;
 }
 
-/** The read's text as the publish sends it first in the Area brain brief (cli §5.14.4): its body without the blank line before it. */
 export function readMarkdown(read: Note): string {
   return read.body.trim();
 }

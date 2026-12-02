@@ -1,7 +1,3 @@
-/**
- * The structure block of the brain's AGENTS.md (decision 0089, spec/cli.md §5.8.1): the Domains, Areas and active Projects, written by
- * `brain index` and `brain upgrade` so every session knows where things go.
- */
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -20,14 +16,9 @@ const LOOKUP = "For what belongs to an Area or a Project, read its brief: find i
 
 export type StructureAction = "created" | "updated" | "removed" | "unchanged";
 
-/**
- * The structure block for `notes` (in the form `index.md` uses: the caller passes `indexNotes(...)`), without a trailing newline, or
- * `undefined` when nothing is listed (§5.8.1 "No block").
- */
 export function structureBlock(notes: readonly Note[], config: Record<string, unknown>): string | undefined {
   const domainsOn = modulesOf(config).domains;
   const seen = new Set<string>();
-  // A duplicate id keeps the first by path order, as the index does.
   const unique = notes.filter((note) => !seen.has(note.id) && seen.add(note.id));
   const domains = domainsOn ? sorted(unique.filter((note) => note.type === "domain" && live(note))) : [];
   const areas = sorted(unique.filter((note) => note.type === "area" && live(note)));
@@ -58,10 +49,6 @@ export function structureBlock(notes: readonly Note[], config: Record<string, un
   return [STRUCTURE_START, "## Your structure", "", INTRO, "", ...lines, "", LOOKUP, STRUCTURE_END].join("\n");
 }
 
-/**
- * `text` (the brain's AGENTS.md) with its structure block written, replaced or removed (§5.8.1 "Where"), or `undefined` when the rules,
- * style or structure markers are missing, out of order or duplicated.
- */
 export function withStructureBlock(text: string, block: string | undefined): { text: string; action: StructureAction } | undefined {
   const rulesStarts = [...text.matchAll(RULES_START)].map((match) => match.index!);
   const rulesEnds = lineStarts(text, RULES_END);
@@ -89,32 +76,23 @@ export function withStructureBlock(text: string, block: string | undefined): { t
     const next = `${text.slice(0, start)}${block}${text.slice(end)}`;
     return { text: next, action: next === text ? "unchanged" : "updated" };
   }
-  // Remove the block's lines and the one blank line before its start marker.
   const blankBefore = text.slice(0, start).endsWith("\n\n");
   if (text[end] === "\n") return { text: `${text.slice(0, blankBefore ? start - 1 : start)}${text.slice(end + 1)}`, action: "removed" };
   return { text: `${text.slice(0, blankBefore ? start - 2 : start)}${text.slice(end)}`, action: "removed" };
 }
 
 export interface PlannedStructure {
-  /** The current AGENTS.md bytes, or null when it is missing or a symbolic link. */
   before: string | null;
-  /** The planned bytes, or undefined when the block can't be written (`skipped`). */
   after: string | undefined;
   action: StructureAction | "skipped";
-  /** A skip that matters: there was a block to write or remove (warning `AGENTS_BLOCK_NOT_FOUND`). */
   warn: boolean;
 }
 
-/** What `brain index` would do to the structure block of `root/AGENTS.md` (§5.8.1). */
 export async function planStructure(root: string, notes: readonly Note[], config: Record<string, unknown>): Promise<PlannedStructure> {
   const symlink = await isSymlink(join(root, "AGENTS.md"));
   return planStructureText(await readAgentsMarkdown(root), structureBlock(notes, config), symlink);
 }
 
-/**
- * The plan for known AGENTS.md bytes (null: missing or a symbolic link). A missing file is skipped quietly (`brain upgrade` creates it);
- * a symbolic link or bad markers warn when there is a block to write or remove.
- */
 export function planStructureText(before: string | null, block: string | undefined, symlink = false): PlannedStructure {
   if (before === null) return { before, after: undefined, action: "skipped", warn: symlink && block !== undefined };
   const written = withStructureBlock(before, block);
@@ -125,12 +103,10 @@ export function planStructureText(before: string | null, block: string | undefin
   return { before, after: written.text, action: written.action, warn: false };
 }
 
-/** Whether `brain index` would change the block: a file it would skip is not stale (§5.8.1 "Stale"). */
 export function structureStale(plan: PlannedStructure): boolean {
   return plan.action !== "unchanged" && plan.action !== "skipped";
 }
 
-/** The brain's AGENTS.md bytes, or null when it is missing or a symbolic link (§5.8.1 "Not written"). */
 export async function readAgentsMarkdown(root: string): Promise<string | null> {
   const path = join(root, "AGENTS.md");
   if (await isSymlink(path)) return null;
@@ -176,7 +152,6 @@ function oneLine(value: string): string {
   return value.replace(/[ \t]*(?:\r\n|\r|\n)[ \t]*/g, " ").trim();
 }
 
-/** The offsets of the lines that are exactly `marker`. */
 function lineStarts(text: string, marker: string): number[] {
   const out: number[] = [];
   let at = 0;
