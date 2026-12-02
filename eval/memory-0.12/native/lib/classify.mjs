@@ -282,7 +282,8 @@ function embeddedBrainPaths(word, ctx) {
       const hit = brainPath(normalize(m[0]), ctx);
       // The brain's own folder as `--brain`'s value (a script that runs `brain … --brain <folder>`) reads nothing: the
       // CLI is given its brain (CC-463, 0.19.0-rc.2). The folder anywhere else, or a path in it, still counts.
-      if (hit && hit.rel === "" && BRAIN_OPTION.test(word.slice(0, m.index))) continue;
+      // A backslash after it is a Windows path into the folder (the search spells a path in it with `/` only).
+      if (hit && hit.rel === "" && BRAIN_OPTION.test(word.slice(0, m.index)) && !/^[\\/]/.test(word.slice(m.index + m[0].length))) continue;
       if (hit && !found.some((f) => f.path === hit.path)) found.push(hit);
     }
   }

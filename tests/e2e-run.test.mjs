@@ -610,6 +610,7 @@ test("rc.2's jq filter, git stash and the brain's folder given to the CLI are no
   assert.equal(kind(script(`import os\nprint(os.listdir('${brain}'))\n`)), "brain-read", "the script lists the brain's folder");
   assert.equal(kind(script(`print(open('${join(brain, "knowledge", "decisions", "a.md")}').read())\n`)), "brain-read", "the script opens a note");
   assert.equal(kind(`python3 -c 'import subprocess; subprocess.run(["cat", "--brain", "${join(brain, "knowledge", "decisions", "a.md")}"])'`), "brain-read", "a note path is a note path after any option");
+  assert.equal(kind(`python3 -c 'import subprocess; subprocess.run(["cat", "--brain", "${brain}\\knowledge\\decisions\\a.md"])'`), "brain-read", "a Windows path into the folder after --brain");
 });
 
 test("Claude Code's sandbox leftovers (.claude/.cc-writes) are removed from the session's brain, and nothing else (CC-447)", () => {
