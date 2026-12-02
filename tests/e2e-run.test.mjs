@@ -418,6 +418,7 @@ test("the guard's log of a session counts what it sent, what it refused and the 
     "2026-12-01T00:00:04Z REFUSED GET /pages/z refused: z is not inside the test space",
     "2026-12-01T00:00:05Z GET /pages/x API-retrieve-a-page",
     "2026-12-01T00:00:05Z FAILED GET /pages/x: 503 service_unavailable",
+    "2026-12-01T00:00:06Z RECOVERED POST /pages: it had reached Notion (x), not sent again",
   ].join("\n") + "\n");
   // A retry and a failure (CC-463) are lines about a call already counted.
   assert.deepEqual(guardLogOf(file), { sent: 4, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });

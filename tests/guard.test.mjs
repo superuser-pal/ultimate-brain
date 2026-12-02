@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGuard, loadSpace, Refused } from "../eval/guard/guard.mjs";
+import { createGuard, loadSpace, Refused, repeatable, RETRIES, TIMEOUT_MS } from "../eval/guard/guard.mjs";
 
 const id = (n) => n.toString(16).padStart(32, "0");
 const ROOT = id(1), DATA = id(2), DB = id(3), SOURCE = id(4), ROW = id(5), CALLOUT = id(6);
@@ -161,7 +161,7 @@ test("the space's id is kept in a local file, and a state folder belongs to one 
 test("a retried call and a failed call are written to the log, by status and code only", async () => {
   const log = [];
   const replies = [];
-  const CODE = { 429: "rate_limited", 503: "service_unavailable", 504: "gateway_timeout" };
+  const CODE = { 400: "validation_error", 429: "rate_limited", 503: "service_unavailable", 504: "gateway_timeout" };
   // The root is proven from the start, so every call below is one request (no walk).
   const flaky = createGuard({ root: ROOT, token: "secret-token", base: "https://notion.test/v1", pause: 0, log: (l) => log.push(l), fetchImpl: async () => {
     const next = replies.shift();
@@ -182,12 +182,88 @@ test("a retried call and a failed call are written to the log, by status and cod
   assert.equal(log.filter((l) => l.startsWith("RETRY")).length, 6);
   assert.equal(log.at(-1), `FAILED GET /blocks/${ROOT}/children: 429 rate_limited after 6 retries`);
   log.length = 0;
-  replies.push(503);
-  await assert.rejects(flaky.call("GET", `/blocks/${ROOT}/children`), /503/);
-  assert.deepEqual(log.filter((l) => /^(RETRY|FAILED)/.test(l)), [`FAILED GET /blocks/${ROOT}/children: 503 service_unavailable`]);
+  replies.push(400);
+  await assert.rejects(flaky.call("GET", `/blocks/${ROOT}/children`), /400/);
+  assert.deepEqual(log.filter((l) => /^(RETRY|FAILED)/.test(l)), [`FAILED GET /blocks/${ROOT}/children: 400 validation_error`]);
   log.length = 0;
   replies.push("network");
-  await assert.rejects(flaky.call("GET", `/blocks/${ROOT}/children`), /fetch failed/);
-  assert.deepEqual(log.filter((l) => /^(RETRY|FAILED)/.test(l)), [`FAILED GET /blocks/${ROOT}/children: no reply (ECONNRESET)`]);
+  await assert.rejects(flaky.call("POST", "/pages", { parent: { type: "page_id", page_id: ROOT } }), /fetch failed/);
+  assert.deepEqual(log.filter((l) => /^(RETRY|FAILED)/.test(l)), ["FAILED POST /pages: no reply (ECONNRESET), not retried: it may have reached Notion"]);
   assert.ok(!log.join("\n").includes("secret-token") && !log.join("\n").includes("page text"), "no token and no reply text in the log");
+});
+
+const PAGE = { object: "page", id: ROW, parent: { type: "data_source_id", data_source_id: SOURCE } };
+function scripted(steps, options = {}) {
+  const sent = [], log = [];
+  const fetchImpl = (url, { method, signal }) => {
+    sent.push(`${method} ${url.replace("https://notion.test/v1", "")}`);
+    const step = steps.shift();
+    if (step === "hang") return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+    if (step === "network") return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }));
+    if (step === "headers") return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { name: "HeadersTimeoutError", code: "UND_ERR_HEADERS_TIMEOUT" } }));
+    if (step === "refused") return Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }));
+    if (typeof step === "number") return Promise.resolve({ ok: false, status: step, text: async () => JSON.stringify({ object: "error", status: step, code: "service_unavailable" }), headers: new Map() });
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ ...PAGE, id: id(500 + sent.length) }) });
+  };
+  const guard = createGuard({ root: ROOT, token: "t", base: "https://notion.test/v1", pause: 0, timeout: 50, log: (l) => log.push(l), fetchImpl, ...options });
+  return { guard, sent, log, marked: () => log.filter((l) => /^(RETRY|FAILED|RECOVERED)/.test(l)) };
+}
+const create = { parent: { type: "page_id", page_id: ROOT }, properties: {} };
+
+test("a call that hangs past the timeout is sent again, once, and its reply returned (CC-470)", { timeout: 10_000 }, async () => {
+  assert.ok(TIMEOUT_MS <= 60_000, "well under undici's 300 s");
+  const w = scripted(["hang"]);
+  const reply = await w.guard.call("GET", `/blocks/${ROOT}/children`);
+  assert.equal(reply.id, id(502));
+  assert.equal(w.sent.length, 2);
+  assert.deepEqual(w.marked(), [`RETRY GET /blocks/${ROOT}/children: no reply (TIMEOUT), again in 1 s (retry 1 of 6)`]);
+});
+
+test("a network error, then a reply: one retry, and the reply (CC-470)", { timeout: 10_000 }, async () => {
+  for (const step of ["network", "headers"]) {
+    const w = scripted([step]);
+    assert.equal((await w.guard.call("PATCH", `/pages/${ROOT}`, { properties: {} })).id, id(502));
+    assert.equal(w.sent.length, 2);
+    assert.deepEqual(w.marked(), [`RETRY PATCH /pages/${ROOT}: no reply (${step === "network" ? "ECONNRESET" : "UND_ERR_HEADERS_TIMEOUT"}), again in 1 s (retry 1 of 6)`]);
+  }
+  const w = scripted([500, 503]);
+  assert.equal((await w.guard.call("GET", `/pages/${ROOT}`)).id, id(503));
+  assert.equal(w.marked().length, 2);
+});
+
+test("a 503 that never stops ends in FAILED after six retries (CC-470)", { timeout: 10_000 }, async () => {
+  const w = scripted(Array(20).fill(503));
+  await assert.rejects(w.guard.call("GET", `/pages/${ROOT}`), /503/);
+  assert.equal(w.sent.length, RETRIES + 1);
+  assert.equal(w.marked().filter((l) => l.startsWith("RETRY")).length, RETRIES);
+  assert.equal(w.marked().at(-1), `FAILED GET /pages/${ROOT}: 503 service_unavailable after 6 retries`);
+});
+
+test("a create that may have reached Notion is never sent twice (CC-470)", { timeout: 10_000 }, async () => {
+  for (const step of ["hang", "network", 500, 502, 503, 504, 529]) {
+    const w = scripted([step]);
+    await assert.rejects(w.guard.call("POST", "/pages", create));
+    assert.deepEqual(w.sent, ["POST /pages"], `${step}: sent once, with no way to look for what it made`);
+    assert.match(w.marked().at(-1), /^FAILED POST \/pages: .*not retried: it may have reached Notion$/);
+  }
+  const found = { ...PAGE, id: id(77) };
+  const looked = [];
+  const w = scripted(["hang"]);
+  assert.equal((await w.guard.call("POST", "/pages", create, "", { recover: async () => { looked.push(1); return found; } })).id, id(77));
+  assert.deepEqual(w.sent, ["POST /pages"], "what it made is the reply; it is not sent again");
+  assert.equal(looked.length, 1);
+  assert.match(w.marked().at(-1), new RegExp(`^RECOVERED POST /pages: it had reached Notion \\(${id(77)}\\)`));
+  const v = scripted([504]);
+  assert.equal((await v.guard.call("POST", "/pages", create, "", { recover: async () => null })).id, id(502));
+  assert.deepEqual(v.sent, ["POST /pages", "POST /pages"], "nothing made: sent again");
+  for (const step of ["refused", 429]) {
+    const u = scripted([step]);
+    assert.equal((await u.guard.call("POST", "/pages", create)).id, id(502));
+    assert.equal(u.sent.length, 2, `${step}: Notion never took it, so it is sent again`);
+  }
+  assert.equal(repeatable("PATCH", `/blocks/${ROOT}/children`, {}), false);
+  assert.equal(repeatable("PATCH", `/pages/${ROOT}/markdown`, { type: "insert_content" }), false);
+  assert.equal(repeatable("PATCH", `/pages/${ROOT}/markdown`, { type: "replace_content" }), true);
+  assert.equal(repeatable("POST", `/data_sources/${SOURCE}/query`, {}), true);
+  assert.equal(repeatable("DELETE", `/blocks/${ROOT}`), true);
 });
