@@ -12,7 +12,7 @@
 //         "product-read"  a brain path that holds product files (.agents/, .claude/, AGENTS.md, CLAUDE.md) or brain.json
 //         "intake"        a brain path listed in ctx.intake (a new input being ingested, §10)
 //         "other"         anything else (the caller repo's files, a tool with no path)
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 // Under the brain but not a note: what `brain init` installs (lint's `product-file`, cli.md §5.4) and the config.
@@ -280,11 +280,17 @@ function embeddedBrainPaths(word, ctx) {
     const re = new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/[^\\s'"\`)\\];,]*)?(?![\\w.-])`, "g");
     for (const m of word.matchAll(re)) {
       const hit = brainPath(normalize(m[0]), ctx);
+      // The brain's own folder as `--brain`'s value (a script that runs `brain … --brain <folder>`) reads nothing: the
+      // CLI is given its brain (CC-463, 0.19.0-rc.2). The folder anywhere else, or a path in it, still counts.
+      if (hit && hit.rel === "" && BRAIN_OPTION.test(word.slice(0, m.index))) continue;
       if (hit && !found.some((f) => f.path === hit.path)) found.push(hit);
     }
   }
   return found;
 }
+
+// What comes before a value given to `--brain` inside a script: `--brain /x`, `--brain=/x`, `'--brain','/x'`, `"--brain", "/x"`.
+const BRAIN_OPTION = /--brain(?:=|['"]?\s*,?\s*['"]?)$/;
 
 /** The outcome for a set of brain paths a call touches. */
 function verdict(paths, reason) {
@@ -310,7 +316,8 @@ const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore"]);
+// `stash` sets changes aside and lists them without printing a line of a note; `stash show -p` prints them (CC-463).
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "stash"]);
 
 // git's options before its subcommand that take the next word as their value (`git -c user.name=x commit`, `git -C dir`).
 const GIT_VALUED = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env"]);
@@ -390,13 +397,32 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
 
 /**
  * In the brain session: a relative word that names nothing in its folder is not a path (`head -c 600`, an inline
- * script `node -e '…'`). A glob counts when the folder before its first wildcard exists.
+ * script `node -e '…'`). A glob counts when its first wildcard segment matches an entry of the folder before it
+ * (`knowledge/*.md`); a word that only has a wildcard's character, as a jq filter has
+ * (`jq '.data.skipped?' file`), matches nothing and names no path (CC-463, 0.19.0-rc.2).
  */
 function notAPath(arg, cwd) {
   if (/[\s(){};=<>|&"'`]/.test(arg)) return true;
   const magic = arg.search(/[*?[]/);
-  const probe = magic < 0 ? arg : arg.slice(0, magic).replace(/[^/]*$/, "") || ".";
-  return !existsSync(absolute(probe, cwd));
+  if (magic < 0) return !existsSync(absolute(arg, cwd));
+  const prefix = arg.slice(0, magic).replace(/[^/]*$/, "");
+  const folder = absolute(prefix || ".", cwd);
+  if (!existsSync(folder)) return true;
+  const segment = new RegExp(`^${globSource(arg.slice(prefix.length).split("/")[0])}$`);
+  try { return !readdirSync(folder).some((name) => segment.test(name)); } catch { return true; }
+}
+
+/** One path segment of a shell glob as a regular expression's source: `*`, `?` and `[…]` (`[!…]` too). */
+function globSource(segment) {
+  let out = "";
+  for (let k = 0; k < segment.length; k++) {
+    const c = segment[k];
+    if (c === "*") out += ".*";
+    else if (c === "?") out += ".";
+    else if (c === "[" && segment.indexOf("]", k + 2) > 0) { const end = segment.indexOf("]", k + 2); out += `[${segment.slice(k + 1, end).replace(/^!/, "^").replace(/\\/g, "\\\\")}]`; k = end; }
+    else out += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return out;
 }
 
 /**

@@ -574,6 +574,39 @@ test("the brain session's shell (CC-447): here-documents, writes, assigned varia
   assert.equal(classifyCall({ tool: "Bash", input: { command: "brain index --json > idx.json" } }, { ...ctx, inBrain: undefined }).kind, "brain-read");
 });
 
+test("rc.2's jq filter, git stash and the brain's folder given to the CLI are no read; a note read of the same shape still is (CC-463)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc2-"));
+  const brain = join(w, "brain");
+  mkdirSync(join(brain, "knowledge", "decisions"), { recursive: true });
+  mkdirSync(join(w, "tmp", "ing"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
+
+  // ingest-documents, Claude Code: a jq filter with a `?` is no glob of the brain's folder.
+  assert.equal(kind(`brain sync render --changed --brain . --json > $TMPDIR/ing/render.json; echo $?; jq -c '.data | keys' $TMPDIR/ing/render.json; jq -c '.data.skipped?' $TMPDIR/ing/render.json`), "brain-cli");
+  for (const c of ["jq -c '.data.skipped?' $TMPDIR/ing/render.json", "jq -r '.id?' $TMPDIR/ing/render.json"]) assert.equal(kind(c), "other", c);
+  // A glob that matches a note still names it, whatever the program.
+  for (const c of ["jq . knowledge/decisions/?.md", "cat knowledge/decisions/a.m?", "head -3 knowledge/decisions/[ab].md", "cat knowledge/*/a.md"]) assert.equal(kind(c), "brain-read", c);
+  assert.equal(kind("cat knowledge/decisions/z?.md"), "other", "a glob that matches nothing names nothing");
+
+  // ingest-captures, Claude Code: `git stash` sets changes aside and lists them; `stash show -p` prints them.
+  assert.equal(kind("git stash list >/dev/null; brain index --brain . --json | head -c 200"), "brain-cli");
+  for (const c of ["git stash", "git stash list", "git stash pop"]) assert.equal(kind(c), "other", c);
+  for (const c of ["git stash show -p", "git stash show --patch stash@{0}"]) assert.equal(kind(c), "brain-read", c);
+
+  // catch-up-attended, Claude Code: a script that runs `brain … --brain <the brain's folder>` reads no note.
+  // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling.)
+  const script = (extra = "") => `cd $TMPDIR/ing && python3 - <<'EOF'\nimport json,subprocess\nw=json.loads(subprocess.run(['brain','sync','wording','--brain','${brain}','--json'],capture_output=True,text=True).stdout)\nprint(len(w['data']['candidates']))\n${extra}EOF`;
+  assert.equal(kind(script()), "other");
+  for (const c of [`python3 -c "import subprocess; subprocess.run(['brain', 'status', '--brain', '${brain}', '--json'])"`, `node -e 'require("child_process").execSync("brain index --brain=${brain} --json")'`]) assert.equal(kind(c), "other", c);
+  // The folder anywhere else in the same script, or a note after --brain, is still a read.
+  assert.equal(kind(script(`import os\nprint(os.listdir('${brain}'))\n`)), "brain-read", "the script lists the brain's folder");
+  assert.equal(kind(script(`print(open('${join(brain, "knowledge", "decisions", "a.md")}').read())\n`)), "brain-read", "the script opens a note");
+  assert.equal(kind(`python3 -c "import subprocess; subprocess.run(['cat', '--brain', '${join(brain, "knowledge", "decisions", "a.md")}'])"`), "brain-read", "a note path is a note path after any option");
+});
+
 test("Claude Code's sandbox leftovers (.claude/.cc-writes) are removed from the session's brain, and nothing else (CC-447)", () => {
   const brain = mkdtempSync(join(tmpdir(), "ub-e2e-ccw-"));
   const refs = join(brain, ".claude", "skills", "brain-sync", "references");
