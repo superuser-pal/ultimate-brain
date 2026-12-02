@@ -30,10 +30,11 @@ export function commentRanges(path, text) {
     node.getChildren(file).forEach(visit);
   };
   visit(file);
+  const header = file.statements[0]?.getStart(file) ?? text.length;
   return [...ranges.values()]
     .sort((a, b) => a.pos - b.pos)
     .map(({ pos, end }) => ({ pos, end, text: text.slice(pos, end) }))
-    .filter((range) => !DIRECTIVE.test(range.text) && !NOTICE.test(range.text));
+    .filter((range) => !DIRECTIVE.test(range.text) && !(range.end <= header && NOTICE.test(range.text)));
 }
 
 export function commentBlocks(path, text) {

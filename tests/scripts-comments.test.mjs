@@ -71,6 +71,12 @@ test("strip keeps a license notice and the check does not count it", () => {
   assert.equal(commentBlocks("x.ts", input).length, 1);
 });
 
+test("a comment naming a copyright below the file's header is counted and stripped like any other", () => {
+  const input = "export const a = 1;\n// Copyright of this workaround is unclear\nexport const b = 2;\n";
+  assert.equal(commentBlocks("x.ts", input).length, 1);
+  assert.equal(stripComments("x.ts", input), "export const a = 1;\nexport const b = 2;\n");
+});
+
 test("strip leaves no blank line where a removed comment closed a block", () => {
   assert.equal(stripComments("x.mjs", "if (x) {\n  y();\n\n  // gone\n}\n"), "if (x) {\n  y();\n}\n");
   assert.equal(stripComments("x.mjs", "a();\n\n// one\n\nb();\n"), "a();\n\nb();\n");
