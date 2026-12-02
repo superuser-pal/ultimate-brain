@@ -48,17 +48,23 @@ export const blocks = (scenario, version) => !scenario.blockingSince || atLeast(
 export function rerunsAfter(scenario, plan, runs) {
   const p = PLANS[plan];
   if (!p?.rerun || scenario.run === "none" || scenario.trust) return 0;
-  return runs.length === 1 && !runs[0].ok ? p.rerun : 0;
+  // A run whose agent was unavailable (its account's limit) failed nothing: no rerun, the verdict is incomplete.
+  return runs.length === 1 && !runs[0].ok && !runs[0].unavailable ? p.rerun : 0;
 }
 
 /**
  * One scenario's verdict for one agent from its runs: each run `{ ok, error? }`. A trust scenario passes only when every
  * run passes (3 of 3, 0118 §5); another model scenario at two runs in three (2 of 3, the author's answer of 2026-12-01),
  * which for a cut of one run means that run. A scenario without a model passes when both of its runs pass and agree.
+ * A run whose agent was unavailable (`unavailable`: an account's usage limit, CC-447) is neither a pass nor a fail: the
+ * verdict is `incomplete`, "incomplete: agent unavailable", which no release passes on.
  */
+export const INCOMPLETE = "incomplete: agent unavailable";
 export function verdictOf(scenario, runs) {
   const passed = runs.filter((r) => r.ok).length;
   if (!runs.length) return { verdict: "fail", passed, of: 0, rule: "no run" };
+  const unavailable = runs.filter((r) => r.unavailable).length;
+  if (unavailable) return { verdict: "incomplete", passed, of: runs.length, unavailable, rule: INCOMPLETE };
   if (scenario.run === "none") return { verdict: passed === runs.length ? "pass" : "fail", passed, of: runs.length, rule: "every run" };
   if (scenario.trust) return { verdict: passed === runs.length ? "pass" : "fail", passed, of: runs.length, rule: `${runs.length} of ${runs.length}` };
   const need = Math.ceil((2 * runs.length) / 3);
@@ -67,7 +73,7 @@ export function verdictOf(scenario, runs) {
 
 /** Whether a run's checks all hold; a session's error, a brain-file read or an isolation problem fails it too. */
 export function runOk({ checks = [], session = null }) {
-  if (session?.error) return false;
+  if (session?.unavailable || session?.error) return false;
   if (session?.violations?.length) return false;
   if (session?.isolation?.problems?.length) return false;
   return checks.length > 0 && checks.every((c) => c.ok);
@@ -109,12 +115,17 @@ export function renderResults(results) {
   lines.push(`- package: \`${id.package.file}\`, files sha256 \`${id.package.hash}\`, tarball sha256 \`${id.package.sha256}\``);
   lines.push(`- plan: **${results.plan.name}** (${results.plan.describe})`);
   lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset}`);
-  lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}`).join("; ")}`);
+  lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}${v.unavailable?.length ? `, unavailable for ${v.unavailable.join(", ")}` : ""}`).join("; ")}`);
   lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
   if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
   lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
-  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return v ? `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}` : "—"; }).join(" | ")} |`);
-  const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok)));
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; return !v ? "—" : v.verdict === "incomplete" ? `${INCOMPLETE} (${v.unavailable} of ${v.of} runs)` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}`; }).join(" | ")} |`);
+  const unavailable = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => r.unavailable)));
+  if (unavailable.length) {
+    lines.push("", "## Incomplete: agent unavailable (neither a pass nor a fail)", "");
+    for (const { s, a, r, i } of unavailable) lines.push(`- **${s.id}**, ${a} unavailable, run ${r.n ?? r.round ?? i + 1}: ${r.unavailable}`);
+  }
+  const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok && !r.unavailable)));
   if (failures.length) {
     lines.push("", "## Failures, with the state each read", "");
     for (const { s, a, r, i } of failures) {
