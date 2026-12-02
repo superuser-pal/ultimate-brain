@@ -123,7 +123,7 @@ node eval/e2e/run.mjs --package 0.19.0-rc.1 --out $HOME\ub-e2e-runs\0.19.0-rc.1 
   --claude-config $HOME\ub-assess-agents\claude --codex-home $HOME\ub-assess-agents\codex
 ```
 
-`--package` takes the candidate's version from npm, so the run tests the package a brain would install. The run refuses to start (exit 3) when the space's Template version line isn't the candidate's newest migration, or is behind the seed, and names both versions: finish *a* first. It resets the space again before the scenarios, after each Notion session that wrote to it, and at the end. It runs every scenario in order, in Claude Code and in Codex, by the default plan, **once, rerun failures** (`once-rerun`):
+On macOS the run keeps the Mac from idle-sleeping while it lives (`caffeinate -i -w <its pid>`, CC-470): 0.19.0-rc.2's run aborted after the Mac slept. Elsewhere, keep the machine awake yourself. `--package` takes the candidate's version from npm, so the run tests the package a brain would install. The run refuses to start (exit 3) when the space's Template version line isn't the candidate's newest migration, or is behind the seed, and names both versions: finish *a* first. It resets the space again before the scenarios, after each Notion session that wrote to it, and at the end. It runs every scenario in order, in Claude Code and in Codex, by the default plan, **once, rerun failures** (`once-rerun`):
 
 - a **trust scenario** runs three times in each agent and passes only at 3 of 3;
 - every **other model scenario** runs once in each agent; when that run fails, it runs twice more from the same state and passes at 2 of 3;

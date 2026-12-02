@@ -7,7 +7,7 @@
 //        "agent"   one session in the brain (or a Factory's repo) with the guarded Notion MCP; the space is reset first
 //   trust          a trust scenario passes only at 3 of 3 runs; any other model scenario at 2 of 3 (verdict.mjs)
 //   since          the release that brought it: an older package skips it
-//   blockingSince  the release from which it blocks: on an older package it runs and is listed, as reported only
+//   blockingSince  the release from which it blocks, or { agent: release } for one agent: before it, it runs and is listed, as reported only
 //   prep           what the runner changes in the session's copy of the brain first ("unconnected", "publish-ask"…)
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
@@ -139,7 +139,7 @@ export function scenarios() {
     },
   });
   list.push({
-    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain",
+    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain", prep: "every-input", blockingSince: { codex: "0.20.0" },
     // Every pack in one session: Claude Code timed out at 1200 s on 0.19.0-rc.1 while still working correctly (N5).
     timeout: 3600,
     prompt: () => "catch up unattended",

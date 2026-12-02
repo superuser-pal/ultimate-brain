@@ -23,14 +23,14 @@ const rc2ReadBack = (markdown) => markdown
   .replace(/(?<![\w[(/.])(Fly\.io)(?![\w\]])/g, "[$1](http://$1)");
 
 // A space with the twelve databases, empty, and a counter of every write it is sent.
-function fakeNotion({ readBack = (markdown) => markdown } = {}) {
+function fakeNotion({ readBack = (markdown) => markdown, drop = () => null } = {}) {
   const names = Object.keys(DATABASES);
   const dbs = Object.fromEntries(names.map((name, i) => [id(100 + i), { name, source: id(200 + i) }]));
   const sources = Object.fromEntries(Object.entries(dbs).map(([db, v]) => [v.source, db]));
   const pages = new Map(); // id → { parent, in_trash, properties, edited }
   const blocks = { [SPACE]: [{ id: DATA, type: "child_page", child_page: { title: "Brain Data" }, parent: { type: "page_id", page_id: SPACE } }], [DATA]: Object.keys(dbs).map((db) => ({ id: db, type: "child_database", parent: { type: "page_id", page_id: DATA } })) };
   const writes = [], bodyReads = [];
-  let n = 1000, clock = 0;
+  let n = 1000, clock = 0, creates = 0;
   const page = (k) => ({ object: "page", id: k, parent: pages.get(k).parent, in_trash: pages.get(k).in_trash, properties: pages.get(k).properties, last_edited_time: pages.get(k).edited });
   const server = createServer((req, res) => {
     let raw = "";
@@ -40,9 +40,12 @@ function fakeNotion({ readBack = (markdown) => markdown } = {}) {
       const send = (status, value) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
       if (req.method !== "GET" && tail !== "query") writes.push(`${req.method} /${kind}${key ? "/…" : ""}${tail ? `/${tail}` : ""}`);
       if (kind === "pages" && req.method === "POST") {
+        const dropped = drop(++creates, body);
+        if (dropped === "before") return req.socket.destroy();
         const made = id(n++);
         pages.set(made, { parent: body.parent, in_trash: false, properties: body.properties, markdown: body.markdown ?? "", edited: `t${clock++}` });
-        if (body.parent.page_id) (blocks[body.parent.page_id] ||= []).push({ id: made, type: "child_page", child_page: { title: body.properties.title.title[0].text.content }, parent: body.parent });
+        if (body.parent.page_id) (blocks[body.parent.page_id] ||= []).push({ id: made, type: "child_page", created_time: `c${String(n).padStart(6, "0")}`, child_page: { title: body.properties.title.title[0].text.content }, parent: body.parent });
+        if (dropped === "after") return req.socket.destroy();
         return send(200, page(made));
       }
       if (kind === "pages" && key === SPACE) return send(200, { object: "page", id: SPACE, parent: { type: "workspace", workspace: true }, properties: { title: { title: [{ plain_text: "A test space" }] } } });
@@ -56,7 +59,7 @@ function fakeNotion({ readBack = (markdown) => markdown } = {}) {
         if (req.method === "PATCH") { const p = pages.get(key); if (body.in_trash) p.in_trash = true; if (body.properties) Object.assign(p.properties, body.properties); p.edited = `t${clock++}`; }
         return send(200, page(key));
       }
-      if (kind === "blocks" && tail === "children") return send(200, { object: "list", results: blocks[key] || [], has_more: false });
+      if (kind === "blocks" && tail === "children") return send(200, { object: "list", results: (blocks[key] || []).filter((b) => !pages.get(b.id)?.in_trash), has_more: false });
       if (kind === "databases" && dbs[key]) return send(200, { object: "database", id: key, title: [{ plain_text: dbs[key].name }], data_sources: [{ id: dbs[key].source }], parent: { type: "page_id", page_id: DATA } });
       if (kind === "data_sources" && tail === "query" && sources[key]) return send(200, { object: "list", has_more: false, results: [...pages.keys()].filter((k) => pages.get(k).parent.data_source_id === key && !pages.get(k).in_trash).map(page) });
       send(404, { message: `no ${req.method} ${req.url}` });
@@ -208,5 +211,50 @@ test("the reset keeps each compared body as Notion gives it back, and the next p
     const third = await run(port, state);
     assert.match(third.out, /updated 1 · .* · 1 bodies read back/, third.out);
     assert.deepEqual(notion.bodyReads, [report]);
+  } finally { notion.server.close(); }
+});
+
+test("a create whose connection drops is looked for before it is sent again, so the reset makes no page twice (CC-470)", { timeout: 60_000 }, async () => {
+  const scratch = (body) => body.parent.page_id === SPACE;
+  const notion = fakeNotion({ drop: (nth, body) => (nth === 5 || scratch(body) ? "after" : nth === 9 ? "before" : null) });
+  await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
+  const port = notion.server.address().port;
+  const state = mkdtempSync(join(tmpdir(), "ub-reset-dropped-"));
+  try {
+    const first = await run(port, state, "--root", SPACE);
+    assert.equal(first.code, 0, first.out);
+    const total = Number(first.out.match(/(\d+) rows in the seed/)[1]);
+    assert.match(first.out, new RegExp(`created ${total} · updated 0`));
+    const rows = [...notion.pages.values()].filter((p) => p.parent.data_source_id);
+    assert.equal(rows.length, total, "one page for each row of the seed");
+    const map = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+    assert.equal(new Set(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => v.page)).size, total);
+    assert.equal([...notion.pages.values()].filter((p) => p.parent.page_id === SPACE).length, 1, "one Scratch");
+    const log = readFileSync(join(state, "calls.log"), "utf8");
+    assert.equal((log.match(/ RECOVERED POST \/pages: /g) ?? []).length, 2, "the fifth row and Scratch were made, and found");
+    assert.equal((log.match(/ RETRY POST \/pages: no reply .*, looking in /g) ?? []).length, 3);
+    const second = await run(port, state);
+    assert.match(second.out, new RegExp(`created 0 · updated 0 · unchanged ${total} · trashed 0`), second.out);
+  } finally { notion.server.close(); }
+});
+
+test("a second page named Scratch under the root is trashed by the reset, and the oldest kept (CC-470 review)", { timeout: 60_000 }, async () => {
+  const notion = fakeNotion();
+  await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
+  const port = notion.server.address().port;
+  const state = mkdtempSync(join(tmpdir(), "ub-reset-scratch-"));
+  try {
+    assert.equal((await run(port, state, "--root", SPACE)).code, 0);
+    const scratches = () => [...notion.pages.entries()].filter(([, p]) => p.parent.page_id === SPACE && !p.in_trash).map(([k]) => k);
+    const [kept] = scratches();
+    for (let i = 0; i < 2; i++) await fetch(`http://127.0.0.1:${port}/v1/pages`, { method: "POST", body: JSON.stringify({ parent: { type: "page_id", page_id: SPACE }, properties: { title: { title: [{ text: { content: "Scratch" } }] } } }) });
+    assert.equal(scratches().length, 3);
+    const again = await run(port, state);
+    assert.equal(again.code, 0, again.out);
+    assert.match(again.out, /Scratch: 2 more pages named Scratch trashed; the oldest kept/);
+    assert.deepEqual(scratches(), [kept]);
+    assert.match(readFileSync(join(state, "calls.log"), "utf8"), /PATCH \/pages\/\S+ Scratch, a second page of that name, trashed/);
+    const third = await run(port, state);
+    assert.doesNotMatch(third.out, /more page/);
   } finally { notion.server.close(); }
 });

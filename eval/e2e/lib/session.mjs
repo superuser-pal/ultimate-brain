@@ -2,7 +2,8 @@
 // reaches Notion: the native harness's agents, traces and no-file-read check (eval/memory-0.12/native), with one Notion
 // MCP, the guarded one (notion-mcp.mjs), and nothing else. A session that reads only the Git brain (a trust case, a
 // question) runs through the native harness's own runCase instead, with no MCP at all.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,12 +24,18 @@ export function mcpServer({ root, tokenFile, callsFile }) {
  * session's folder, no web, no sub-agents, permission mode dontAsk), its empty MCP config replaced by the one server,
  * its tools widened by the Notion tools and, for a session that writes its inputs, Edit and Write under that folder.
  */
-export function claudeMcpCommand({ bin, sessionRoot, server, write = true }) {
+export function claudeMcpCommand({ bin, sessionRoot, server, write = true, tmp = null }) {
   const base = claudeCommand({ bin, sessionRoot });
   const args = [...base.args];
+  if (tmp) {
+    const at = args.indexOf("--settings") + 1;
+    const settings = JSON.parse(args[at]);
+    settings.sandbox.filesystem.allowWrite = [...settings.sandbox.filesystem.allowWrite, tmp];
+    args[at] = JSON.stringify(settings);
+  }
   args[args.indexOf("--mcp-config") + 1] = JSON.stringify({ mcpServers: server ? { notion: server } : {} });
   const allowed = args.indexOf("--allowedTools");
-  const extra = [...(server ? ["mcp__notion"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`, `Write(/${sessionRoot}/**)`] : [])];
+  const extra = [...(server ? ["mcp__notion"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`, `Write(/${sessionRoot}/**)`] : []), ...(tmp ? [`Write(/${tmp}/**)`] : [])];
   args.splice(allowed + 1, 0, ...extra);
   const disallowed = args.indexOf("--disallowedTools");
   const drop = write ? new Set(["Edit", "Write"]) : new Set();
@@ -89,6 +96,8 @@ export function dropSandboxLeftovers(root) {
   return removed;
 }
 
+export const claudeTmp = (base = process.platform === "win32" ? tmpdir() : "/tmp") => mkdtempSync(join(realpathSync(base), "ube2e-"));
+
 /** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
 export function notionCallsOf(parsed) {
   const calls = [];
@@ -111,7 +120,7 @@ export function guardLogOf(file) {
   const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
   const refused = lines.filter((l) => / REFUSED /.test(l));
   const walks = lines.filter((l) => /\(the guard walks up from /.test(l));
-  const sent = lines.filter((l) => !/ (REFUSED|RETRY|FAILED) /.test(l) && !/\(the guard walks up from /.test(l));
+  const sent = lines.filter((l) => !/ (REFUSED|RETRY|FAILED|RECOVERED) /.test(l) && !/\(the guard walks up from /.test(l));
   const writes = sent.filter((l) => / (POST|PATCH|DELETE) /.test(l) && !/\/query /.test(l) && !/search, inside the space|read state/.test(l));
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
 }
@@ -144,10 +153,12 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const callsFile = join(dir, "notion-calls.log");
   const server = notion ? mcpServer({ ...notion, callsFile }) : null;
   const replyFile = join(dir, "reply.codex.md");
-  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, write }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, brain: world.brain });
+  const tmp = agent === "claude" ? claudeTmp() : null;
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, write, tmp }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, brain: world.brain });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
-  const ran = await runSession({ command, cwd, env: sessionEnv(agent, runDir, world.home, login[agent]), prompt, traceFile, errFile, timeoutMs });
+  const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}) };
+  const ran = await runSession({ command, cwd, env, prompt, traceFile, errFile, timeoutMs }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
   const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];
   const raw = readFileSync(traceFile, "utf8");
   const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
