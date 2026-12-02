@@ -125,8 +125,6 @@ test("reference brain (linked): two runs on one anchor give the same bytes on di
 test("reference brain (linked): with the map of a written space, the baselines hold that space's page ids", () => {
   const page = (key) => placeholderPage(`written-space:${key}`);
   const map = Object.fromEntries(records.rows.map((r) => [r.key, { page: page(r.key), database: r.database, brain_id: r.brain_id }]));
-  // The reset's read-back of each body the brain compares (reset.mjs, CC-463): here Notion gives each back as written,
-  // but one report otherwise, and one page has no read-back.
   const compared = records.rows.filter((r) => r.database === "Documents" && r.brain_id && ["Promoted", "Workflow", "Report"].includes(r.properties.Origin?.value));
   for (const r of compared) map[r.key].notion_body = sha(bodyOf(r, page));
   map["doc:report-harbor-go-live"].notion_body = sha("The report as Notion gave it back.\n");
@@ -136,7 +134,6 @@ test("reference brain (linked): with the map of a written space, the baselines h
   const orbit = records.rows.find((r) => r.key === "doc:report-orbit-budget").brain_id;
   assert.deepEqual(linked.remainder, [{ kind: "no_read_back", id: orbit, key: "doc:report-orbit-budget", database: "documents" }]);
   const noteOf = (key) => readFileSync(join(dir, "brain", mapped.rows.find((r) => r.key === key).path), "utf8");
-  // A body baseline is the read-back, not the planned text; a page with none takes no body baseline.
   assert.match(noteOf("doc:report-harbor-go-live"), new RegExp(`\\n {2}"@notion_body": ${map["doc:report-harbor-go-live"].notion_body}\\n`));
   assert.match(noteOf("doc:harbor-pilot-plan"), new RegExp(`\\n {2}"@notion_body": ${map["doc:harbor-pilot-plan"].notion_body}\\n`));
   assert.doesNotMatch(noteOf("doc:report-orbit-budget"), /"@notion_body"/);

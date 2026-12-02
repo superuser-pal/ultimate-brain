@@ -18,14 +18,11 @@ const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const id = (n) => n.toString(16).padStart(32, "0");
 const SPACE = id(1), DATA = id(2);
 
-// How 0.19.0-rc.2's space gave a body back (CC-463): a link to a page as `https://app.notion.com/p/<id>`, where the
-// reset sent `https://www.notion.so/<id>`, and a bare domain as a link to it.
 const rc2ReadBack = (markdown) => markdown
   .replace(/https:\/\/www\.notion\.so\/([0-9a-f]{32})/g, "https://app.notion.com/p/$1")
   .replace(/(?<![\w[(/.])(Fly\.io)(?![\w\]])/g, "[$1](http://$1)");
 
-// A space with the twelve databases, empty, and a counter of every write it is sent. A page keeps the Markdown it was
-// given and gives it back through `readBack` (as sent, unless a test says otherwise).
+// A space with the twelve databases, empty, and a counter of every write it is sent.
 function fakeNotion({ readBack = (markdown) => markdown } = {}) {
   const names = Object.keys(DATABASES);
   const dbs = Object.fromEntries(names.map((name, i) => [id(100 + i), { name, source: id(200 + i) }]));
@@ -172,9 +169,6 @@ test("a seed date reaches the space unchanged whatever the machine's zone", asyn
   }
 });
 
-// 0.19.0-rc.2's sync-pull, offline (CC-463): the reference brain recorded each report's and Document's `@notion_body` as
-// the hash of the body it planned to write, Notion gave ten of those bodies back otherwise, and the next plan held them
-// as UNACCEPTED_DRAFT (wording_held 13, where the seed plants 3). The reset now reads each one back.
 test("the reset keeps each compared body as Notion gives it back, and the next plan holds only what was planted (CC-463)", async () => {
   const notion = fakeNotion({ readBack: rc2ReadBack });
   await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
@@ -188,20 +182,16 @@ test("the reset keeps each compared body as Notion gives it back, and the next p
     const map = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
     const { records } = build(A);
     const page = (key) => map[key].page;
-    // Notion's read-back of a page, converted as the pull converts it (eval/e2e/lib/pull.mjs).
     const back = (key) => convertMarkdown(rc2ReadBack(notion.pages.get(page(key)).markdown)).body_markdown;
     const compared = records.rows.filter((r) => r.database === "Documents" && r.brain_id && ["Promoted", "Workflow", "Report"].includes(r.properties.Origin?.value));
     assert.equal(compared.length, 23);
     assert.match(first.out, /· 23 bodies read back ·/);
     for (const r of compared) assert.equal(map[r.key].notion_body, sha(back(r.key)), r.key);
-    // rc.2's eleven bodies that Notion gave back otherwise (ten held as drafts, and the accepted report); the map holds Notion's, not the planned text.
     const changed = compared.filter((r) => back(r.key) !== bodyOf(r, page)).map((r) => r.key);
     assert.equal(changed.length, 11, changed.join(", "));
     for (const key of changed) assert.notEqual(map[key].notion_body, sha(bodyOf(records.rows.find((r) => r.key === key), page)), key);
-    // A row of any other database is not read back.
     assert.ok(Object.entries(map).every(([key, v]) => key === "__root" || (v.notion_body === undefined) === !compared.some((r) => r.key === key)));
 
-    // The brain linked to this space, then a pull of it: only the planted wording items.
     const out = mkdtempSync(join(tmpdir(), "ub-reset-readback-brain-"));
     const { linked, expected } = writeBrain({ out, anchor: A, map, databases: JSON.parse(readFileSync(join(state, "databases.json"), "utf8")) });
     assert.deepEqual(linked.remainder, []);
@@ -209,7 +199,6 @@ test("the reset keeps each compared body as Notion gives it back, and the next p
     assert.deepEqual(planCounts(plan).wording_by_reason, { EDITED_AFTER_ACCEPTANCE: 1, NO_BASELINE: 3 });
     assert.deepEqual(planCounts(plan), expected.plan);
 
-    // A reset of the same space reads nothing back again; a body it writes again, it reads back again.
     notion.bodyReads.length = 0;
     const second = await run(port, state);
     assert.match(second.out, /unchanged \d+ · trashed 0 · 0 bodies read back/, second.out);

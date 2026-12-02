@@ -58,8 +58,6 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
   let calls = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // Each retry and each failed call goes to the log, by status and Notion's error code only (CC-463): a call that is
-  // retried and then fails showed as one line and a silence (0.19.0-rc.2's stalled pull).
   const codeOf = (text) => { try { return JSON.parse(text)?.code ?? null; } catch { return null; } };
   async function send(method, path, body) {
     for (let attempt = 0; ; attempt++) {
