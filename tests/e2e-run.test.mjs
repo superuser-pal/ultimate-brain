@@ -988,7 +988,8 @@ test("Claude Code writes under a temp folder of its own session, outside the bra
     const { args } = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, tmp });
     const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"));
     assert.ok(allowed.includes(`Write(/${tmp}/**)`));
-    assert.ok(!allowed.some((a) => /^Write\(\/\/tmp|^Write\(\/\/private\/tmp\/\*\*/.test(a)), "never the whole temp folder");
+    assert.match(tmp, /[\\/]ube2e-[^\\/]+$/);
+    assert.deepEqual(allowed.filter((a) => a.startsWith("Write(")), ["Write(//s/run-1/**)", `Write(/${tmp}/**)`], "the session's folder and its own temp folder, never the whole temp folder");
     assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1]).sandbox.filesystem.allowWrite, ["/s/run-1", tmp]);
     const plain = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null });
     assert.ok(!plain.args.some((a) => a.includes(tmp)));
