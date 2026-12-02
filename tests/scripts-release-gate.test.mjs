@@ -158,12 +158,31 @@ test("a release before 0.9.0 has no skills gate", async (t) => {
 
 test("CI passes with skipped jobs, but not with a failure, a running job or nothing that succeeded", async () => {
   const { checksPassed } = await import("../scripts/common.mjs");
-  assert.equal(checksPassed("completed\tsuccess\ncompleted\tskipped\ncompleted\tsuccess\n"), true);
-  assert.equal(checksPassed("completed\tsuccess\ncompleted\tneutral\n"), true);
-  assert.equal(checksPassed("completed\tsuccess\ncompleted\tfailure\n"), false);
-  assert.equal(checksPassed("completed\tsuccess\nin_progress\t\n"), false);
-  assert.equal(checksPassed("completed\tskipped\n"), false);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\nmain-guard\tcompleted\tskipped\ntest-windows\tcompleted\tsuccess\n"), true);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\nother\tcompleted\tneutral\n"), true);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\ntest-windows\tcompleted\tfailure\n"), false);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\ntest-windows\tin_progress\t\n"), false);
+  assert.equal(checksPassed("main-guard\tcompleted\tskipped\n"), false);
   assert.equal(checksPassed(""), false);
+});
+
+test("merge-ready's CI problem names each of test and test-windows that has not passed in every run on the head (decision 0124)", async () => {
+  const { ciJobsProblem } = await import("../scripts/common.mjs");
+  const green = "test\tcompleted\tsuccess\ntest-windows\tcompleted\tsuccess\n";
+  assert.equal(ciJobsProblem(green, "abcdef0123"), undefined);
+  // CI runs on push and on pull_request, so each job runs twice on a PR's head: both runs must pass.
+  assert.equal(ciJobsProblem(`${green}${green}`, "abcdef0123"), undefined);
+  // Other check runs don't count, failed or not: pr-format, compute merge-ready.
+  assert.equal(ciJobsProblem(`${green}pr-format\tcompleted\tfailure\ncompute merge-ready\tin_progress\t\n`, "abcdef0123"), undefined);
+  assert.equal(ciJobsProblem("", "abcdef0123"), "CI at abcdef0: test has not run, test-windows has not run");
+  assert.equal(ciJobsProblem("test\tcompleted\tsuccess\ntest-windows\tqueued\t\n", "abcdef0123"), "CI at abcdef0: test-windows is running");
+  assert.equal(ciJobsProblem(`${green}test\tcompleted\tfailure\n`, "abcdef0123"), "CI at abcdef0: test ended failure");
+  // A skipped, neutral or cancelled job is not a pass: neither job has a condition that skips it on a PR.
+  for (const conclusion of ["skipped", "neutral", "cancelled", "timed_out"]) {
+    assert.equal(ciJobsProblem(`test\tcompleted\tsuccess\ntest-windows\tcompleted\t${conclusion}\n`, "abcdef0123"), `CI at abcdef0: test-windows ended ${conclusion}`);
+  }
+  // A running run beside a failed one reads as running: the failure may still be re-run.
+  assert.equal(ciJobsProblem("test\tin_progress\t\ntest\tcompleted\tfailure\ntest-windows\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test is running");
 });
 
 test("the release gate reads only the newest push run of the CI workflow on main", async () => {
