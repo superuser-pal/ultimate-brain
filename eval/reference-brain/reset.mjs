@@ -59,12 +59,13 @@ async function discover() {
   if (root.in_trash) throw new Error("the root page is in the trash");
   const title = root.properties?.title?.title?.map((t) => t.plain_text).join("") || "";
   const found = {};
-  let scratch = null;
+  const scratches = [];
   const seen = new Set();
   const walk = async (id, depth) => {
     if (depth > 4 || seen.has(id)) return;
     seen.add(id);
     for (const b of await children(id)) {
+      if (b.in_trash || b.archived) continue;
       if (b.type === "child_database") {
         const db = await api("GET", `/databases/${b.id}`);
         const name = db.title?.map((t) => t.plain_text).join("");
@@ -74,7 +75,7 @@ async function discover() {
         }
       } else if (b.type === "child_page") {
         if (b.child_page.title === "Brain Data") await walk(b.id, depth + 1);
-        else if (b.child_page.title === "Scratch" && id === ROOT) scratch = b.id;
+        else if (b.child_page.title === "Scratch" && id === ROOT) scratches.push(b);
       }
       else if (b.has_children && ["column_list", "column", "callout", "synced_block", "toggle"].includes(b.type)) await walk(b.id, depth + 1);
     }
@@ -82,7 +83,8 @@ async function discover() {
   await walk(ROOT, 0);
   const missing = Object.keys(DATABASES).filter((n) => !found[n]);
   if (missing.length) throw new Error(`not found under the root: ${missing.join(", ")}`);
-  return { title, found, scratch };
+  const [scratch, ...extra] = [...scratches].sort((a, b) => String(a.created_time ?? "").localeCompare(String(b.created_time ?? "")));
+  return { title, found, scratch: scratch?.id ?? null, extraScratch: extra.map((b) => b.id) };
 }
 async function rowsOf(source) {
   const out = [];
@@ -141,7 +143,7 @@ function cleared(record) {
 }
 
 // ---- Run ---------------------------------------------------------------------------------------------------------
-const { title, found, scratch } = await discover();
+const { title, found, scratch, extraScratch } = await discover();
 console.log(`space: ${title} · ${Object.keys(found).length} databases found under the root · anchor ${ANCHOR} · zone ${ZONE}${DRY ? " · dry run" : ""}`);
 const sources = new Set(Object.values(found).map((f) => f.source.replace(/-/g, "")));
 // The database ids a brain's brain.json names (make-brain.mjs --databases), kept beside the map.
@@ -282,6 +284,8 @@ save();
 
 // Scratch: the one page for a fact check about Notion itself (0118 §2). A reset leaves it there and empty.
 let scratchLeft = 0;
+for (const extra of extraScratch) await api("PATCH", `/pages/${extra}`, { in_trash: true }, "Scratch, a second page of that name, trashed");
+if (extraScratch.length) console.log(`Scratch: ${extraScratch.length} more page${extraScratch.length === 1 ? "" : "s"} named Scratch trashed; the oldest kept`);
 if (scratch) for (const b of await children(scratch)) { await api("DELETE", `/blocks/${b.id}`, null, "Scratch, emptied"); scratchLeft++; }
 else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } } }, "Scratch, created", { recover: madeScratch });
 console.log(`Scratch: ${scratch ? `${scratchLeft} blocks removed` : "created"}`);
