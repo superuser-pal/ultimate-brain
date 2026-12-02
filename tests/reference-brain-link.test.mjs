@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "../eval/reference-brain/build.mjs";
@@ -26,6 +27,7 @@ const made = generate(out);
 const brain = join(out, "brain");
 const expected = made.status === 0 ? JSON.parse(readFileSync(join(out, "expected-brain.json"), "utf8")) : null;
 const today = `${A}T09:00:00Z`; // the catch-up after the reset
+const sha = (text) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 
 test("reference brain (linked): one command gives the finished brain, with nothing left over", () => {
   assert.equal(made.status, 0, made.stderr || made.stdout);
@@ -123,16 +125,25 @@ test("reference brain (linked): two runs on one anchor give the same bytes on di
 test("reference brain (linked): with the map of a written space, the baselines hold that space's page ids", () => {
   const page = (key) => placeholderPage(`written-space:${key}`);
   const map = Object.fromEntries(records.rows.map((r) => [r.key, { page: page(r.key), database: r.database, brain_id: r.brain_id }]));
+  const compared = records.rows.filter((r) => r.database === "Documents" && r.brain_id && ["Promoted", "Workflow", "Report"].includes(r.properties.Origin?.value));
+  for (const r of compared) map[r.key].notion_body = sha(bodyOf(r, page));
+  map["doc:report-harbor-go-live"].notion_body = sha("The report as Notion gave it back.\n");
+  delete map["doc:report-orbit-budget"].notion_body;
   const dir = temp("link-map");
   const { linked, expected: mapped } = writeBrain({ out: dir, anchor: A, map });
-  assert.deepEqual(linked.remainder, []);
+  const orbit = records.rows.find((r) => r.key === "doc:report-orbit-budget").brain_id;
+  assert.deepEqual(linked.remainder, [{ kind: "no_read_back", id: orbit, key: "doc:report-orbit-budget", database: "documents" }]);
+  const noteOf = (key) => readFileSync(join(dir, "brain", mapped.rows.find((r) => r.key === key).path), "utf8");
+  assert.match(noteOf("doc:report-harbor-go-live"), new RegExp(`\\n {2}"@notion_body": ${map["doc:report-harbor-go-live"].notion_body}\\n`));
+  assert.match(noteOf("doc:harbor-pilot-plan"), new RegExp(`\\n {2}"@notion_body": ${map["doc:harbor-pilot-plan"].notion_body}\\n`));
+  assert.doesNotMatch(noteOf("doc:report-orbit-budget"), /"@notion_body"/);
   const kitchen = readFileSync(join(dir, "brain", mapped.rows.find((r) => r.key === "prj:kitchen").path), "utf8");
   assert.match(kitchen, new RegExp(`\\n {2}Area: \\[${page("area:home")}\\]\\n`));
   // A report's body names its project by the page of that space, and so does the row it is compared with.
   const report = records.rows.find((r) => r.key === "doc:report-orbit-budget");
   assert.match(report.body, /\(\{\{page:prj:orbit\}\}\)/);
   assert.match(bodyOf(report, page), new RegExp(`\\(https://www\\.notion\\.so/${page("prj:orbit").replaceAll("-", "")}\\)`));
-  assert.equal(brainCli(join(dir, "brain"), today, ["sync", "render", "--changed"]).data.items.length, 0);
+  assert.deepEqual(brainCli(join(dir, "brain"), today, ["sync", "render", "--changed"]).data.items.map((i) => i.id), [orbit]);
 });
 
 test("reference brain (linked): a row that says something else than the brain is left over, by name", () => {

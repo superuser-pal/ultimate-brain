@@ -8,7 +8,7 @@
 //        [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>]
 //        [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]
 // See eval/e2e/README.md.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -24,7 +24,7 @@ import { scenarios } from "./lib/scenarios.mjs";
 import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf } from "./lib/state.mjs";
-import { atLeast, blocks, byRun, DEFAULT_PLAN, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
+import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
@@ -113,6 +113,142 @@ async function pool(items, jobs, fn) {
   await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } }));
 }
 
+export function keepAwake({ platform = process.platform, pid = process.pid, bin = "/usr/bin/caffeinate", exists = existsSync, spawnImpl = spawn } = {}) {
+  if (platform !== "darwin" || !exists(bin)) return null;
+  const child = spawnImpl(bin, ["-i", "-w", String(pid)], { stdio: "ignore", detached: true });
+  child.on?.("error", () => {});
+  child.unref?.();
+  return child;
+}
+
+const offsetAt = (zone, t) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return { offset: Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000, day: [+p.year, +p.month - 1, +p.day] };
+};
+export function limitEnds(message, now = Date.now(), zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const text = String(message ?? "");
+  const span = /try again in (\d+)\s*(minute|hour|day)s?/i.exec(text);
+  if (span) return now + Number(span[1]) * { minute: 60_000, hour: 3_600_000, day: 86_400_000 }[span[2].toLowerCase()];
+  const at = /(?:resets|try again at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?/i.exec(text);
+  if (!at) return Infinity;
+  let hour = Number(at[1]) % (at[3] ? 12 : 24);
+  if (at[3]?.toLowerCase() === "pm") hour += 12;
+  let tz = at[4]?.trim() || zone;
+  try { offsetAt(tz, now); } catch { tz = zone; }
+  const { offset, day } = offsetAt(tz, now);
+  let end = Date.UTC(day[0], day[1], day[2], hour, Number(at[2] ?? 0)) - offset;
+  while (end <= now) end += 86_400_000;
+  return end;
+}
+
+export function agentGate() {
+  const until = {};
+  return {
+    hit(agent, message, now = Date.now()) { until[agent] = Math.max(until[agent] ?? 0, limitEnds(message, now)); },
+    skip(agent, now = Date.now()) {
+      if (!(until[agent] > now)) return null;
+      return `not run: ${agent} hit its usage limit${until[agent] === Infinity ? " and gave no reset time, so it is skipped for the rest of the run" : `, skipped until ${new Date(until[agent]).toISOString()}`}`;
+    },
+  };
+}
+
+export function everyInputBudget(records, reposDir) {
+  const rows = records.rows.filter((r) => ["Meetings", "Inbox"].includes(r.database)).length;
+  let files = 0;
+  const walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { if (e.name === ".git") continue; if (e.isDirectory()) walk(join(dir, e.name)); else files++; } };
+  if (reposDir && existsSync(reposDir)) walk(reposDir);
+  return rows + files;
+}
+
+export function prepBrainJson(prep, j, { budget } = {}) {
+  if (prep === "unconnected") { unconnect(j); return "eval: not connected yet"; }
+  if (prep === "publish-ask") { j.settings = { ...j.settings, publish: "ask" }; return "eval: publish ask"; }
+  if (prep === "every-input") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: budget } }; return `eval: an unattended budget of ${budget}, every waiting input`; }
+  return null;
+}
+
+export function prepareReferenceBrain({ brain, gitignore, cli }) {
+  if (!existsSync(join(brain, ".gitignore")) && gitignore && existsSync(gitignore)) cpSync(gitignore, join(brain, ".gitignore"));
+  const done = [];
+  for (const args of [["index"], ["views"]]) {
+    const r = cli(args);
+    if (r.status !== 0) throw new Error(`brain ${args[0]} failed on the reference brain: ${(r.stderr || r.stdout || "").slice(-400)}`);
+    done.push(args[0]);
+  }
+  return done;
+}
+
+export const STOP_AFTER = 2;
+const tail = (e, n = 400) => { const m = String(e?.message ?? e).replace(/\s+/g, " ").trim(); return m.length > n ? `…${m.slice(-n)}` : m; };
+const incompleteRun = (n, why) => ({ n, ok: false, checks: [], error: null, environment: why, violations: [], problems: [], notion: null, ms: null, usage: null });
+
+export async function notionLane({ jobs, reset, session, record, say = () => {}, final = false, environment = [], stopAfter = STOP_AFTER, skip = () => null }) {
+  let dirty = false, failed = 0, stopped = null;
+  const tryReset = async (why) => {
+    try { await reset(why); failed = 0; return true; }
+    catch (e) { failed++; environment.push(`the reset ${why} failed: ${tail(e)}`); say(environment.at(-1)); return false; }
+  };
+  for (const job of jobs) {
+    const { s, agent, n } = job;
+    const skipped = !stopped && skip(job);
+    if (skipped) { record(job, { n, ok: false, checks: [], error: `agent unavailable: ${skipped}`, unavailable: skipped, skipped: true, violations: [], problems: [], notion: null, ms: null, usage: null }); say(`${s.id} ${agent} run ${n}: agent unavailable, ${skipped}`); continue; }
+    if (!stopped && dirty && !(await tryReset(`before ${s.id} ${agent} run ${n}`))) {
+      record(job, incompleteRun(n, environment.at(-1)));
+      say(`${s.id} ${agent} run ${n}: ${ENVIRONMENT}`);
+      if (failed >= stopAfter) { stopped = `the test space could not be reset ${failed} times in a row, so the Notion lane stopped`; environment.push(stopped); say(stopped); }
+      continue;
+    }
+    if (stopped) { record(job, incompleteRun(n, stopped)); say(`${s.id} ${agent} run ${n}: ${ENVIRONMENT}, not run`); continue; }
+    dirty = true;
+    const { run, clean } = await session(job);
+    record(job, run);
+    if (clean) dirty = false;
+  }
+  if (!stopped && (dirty || final)) await tryReset("after the run, so the space is the seed again");
+  return { stopped, environment };
+}
+
+export async function settleLanes(lanes) {
+  const names = Object.keys(lanes);
+  const settled = await Promise.allSettled(Object.values(lanes));
+  return settled.flatMap((r, i) => (r.status === "rejected" ? [`${names[i]} stopped: ${tail(r.reason)}`] : []));
+}
+
+export function assembleResults({ identity, plan, agents, started, all, torun, skipped, runs, sessions, reported, environment = [], aborted = null, now = Date.now() }) {
+  const none = torun.filter((s) => s.run === "none");
+  const agentsShown = torun.some((s) => s.run !== "none") ? agents : [];
+  return {
+    identity, plan: { name: plan, describe: PLANS[plan].describe }, agents: ["none", ...agentsShown].filter((x) => x !== "none" || none.length),
+    time: { wall_s: Math.round((now - started) / 1000), sessions },
+    ...(aborted ? { aborted } : {}), ...(environment.length ? { environment } : {}),
+    scenarios: [...torun.map((s) => {
+      const by = runs[s.id] ?? {};
+      if (aborted && !Object.keys(by).length) return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), not_run: aborted, agents: {} };
+      const verdicts = {};
+      const perAgent = Boolean(s.blockingSince) && typeof s.blockingSince === "object";
+      for (const [agent, recorded] of Object.entries(by)) {
+        const list = byRun(recorded);
+        const v = verdictOf(s, list);
+        verdicts[agent] = { ...v, runs: list, ...(perAgent ? { blocking: blocks(s, identity.package.version, agent) } : {}) };
+        if (s.run === "none") verdicts[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
+        if (s.run === "none" && !verdicts[agent].stable) verdicts[agent].verdict = "fail";
+      }
+      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), ...(s.blockingSince ? { ...(perAgent ? {} : { blocking: blocks(s, identity.package.version) }), blocking_since: s.blockingSince } : {}), agents: verdicts };
+    }), ...Object.entries(skipped).map(([id, why]) => ({ id, title: all.find((s) => s.id === id)?.title, skipped: why, agents: {} }))],
+    reported,
+  };
+}
+
+export function runOutcome(results) {
+  const counted = (verdict) => results.scenarios.some((s) => s.blocking !== false && Object.values(s.agents).some((v) => v.blocking !== false && v.verdict === verdict));
+  return { failed: counted("fail"), incomplete: counted("incomplete"), aborted: Boolean(results.aborted) };
+}
+
+export function writeResults(out, name, results) {
+  writeFileSync(join(out, `${name}.json`), JSON.stringify(results, null, 2) + "\n");
+  if (results.scenarios) writeFileSync(join(out, `${name}.md`), renderResults(results));
+}
+
 async function main() {
   const a = parseArgs(process.argv.slice(2));
   const out = resolve(a.out);
@@ -121,6 +257,7 @@ async function main() {
   const token = process.env.NOTION_TOKEN;
   if (!token) throw new Error("NOTION_TOKEN is not set: the run reaches the test space with the existing connection's token");
   const started = Date.now();
+  keepAwake();
   const say = (line) => { console.error(line); appendFileSync(join(out, "run.log"), `${new Date().toISOString()} ${line}\n`); };
 
   // ---- The package and its identity ----------------------------------------------------------------------------
@@ -130,10 +267,28 @@ async function main() {
   const latest = latestMigration(pkg.installed);
   const identity = { package: { ...pkg.package, hash }, cli_version: pkg.cli_version, snapshot: pkg.snapshot, agents: {}, space: { latest } };
   const name = resultsName(hash);
-  const write = (results) => {
-    writeFileSync(join(out, `${name}.json`), JSON.stringify(results, null, 2) + "\n");
-    if (results.scenarios) writeFileSync(join(out, `${name}.md`), renderResults(results));
-  };
+  const write = (results) => writeResults(out, name, results);
+  const refuse = (message) => { write({ identity, refused: message }); console.error(message); process.exit(3); };
+  const progress = { all: [], torun: [], skipped: {}, runs: {}, sessions: Object.fromEntries(a.agents.map((x) => [x, 0])), reported: {}, environment: [], aborts: [], tokenFile: null };
+  try { await stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress }); }
+  catch (e) { progress.aborts.push(`the run stopped: ${tail(e)}`); say(progress.aborts.at(-1)); }
+  finally { if (progress.tokenFile) rmSync(progress.tokenFile, { force: true }); }
+  const results = assembleResults({ identity, plan: a.plan, agents: a.agents, started, ...progress, aborted: progress.aborts.join("; ") || null });
+  if (a.break) {
+    const failed = results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "fail")).map((s) => s.id).sort();
+    const expectedFail = [...BREAK.git.readBy, ...BREAK.row.readBy].sort();
+    results.break = { expected: expectedFail, failed, exact: JSON.stringify(failed) === JSON.stringify(expectedFail) };
+  }
+  write(results);
+  console.log(renderResults(results));
+  const { failed, incomplete } = runOutcome(results);
+  if (results.aborted) console.error(`not a pass: ${results.aborted}`);
+  if (incomplete && !failed) console.error(`not a pass: ${[INCOMPLETE, ENVIRONMENT].join(" or ")} for ${results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "incomplete")).map((s) => s.id).join(", ")}`);
+  process.exit(a.break ? (results.break.exact && !results.aborted ? 0 : 1) : failed || incomplete || results.aborted ? 1 : 0);
+}
+
+async function stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress }) {
+  const { runs, sessions, skipped, reported, environment } = progress;
 
   // ---- The test space: its version first (0118 §4, §6 step 3), then the reset --------------------------------------
   // `--no-space` is only for a partial run of the Git-only scenarios (the questions and trust cases): it reads and
@@ -143,12 +298,12 @@ async function main() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const anchor = a.anchor ?? new Date().toLocaleDateString("en-CA", { timeZone: zone });
   const seedVersion = build(anchor).records.template_version;
-  const refuse = (message) => { write({ identity, refused: message }); console.error(message); process.exit(3); };
   let lastWrite = 0, settle; // the time of the last write the run made in the space; the settle time, read once (settleMs)
   const reset = (why) => {
     const r = runReset({ anchor, token, state: a.state });
     say(`reset (${why}): ${r.line}`);
-    if (r.exit !== 0) throw new Error(`the reset failed (${why}): ${r.stderr}`);
+    if (r.exit !== 0) throw new Error(`exit ${r.exit}: ${r.stderr}`);
+    lastWrite = Date.now();
     return r;
   };
   if (a.noSpace) {
@@ -165,8 +320,8 @@ async function main() {
     if (!seed.ok) refuse(seed.message);
     const missing = await seedMissing(guard, JSON.parse(readFileSync(join(a.state, "databases.json"), "utf8")));
     if (missing.length) refuse(`refused: the test space lacks what the seed writes (${missing.join(", ")}); the release's migration comes before the reset (0118 §6 step 3)`);
-    identity.space.reset = reset("before the run").line;
-    lastWrite = Date.now();
+    try { identity.space.reset = reset("before the run").line; }
+    catch (e) { identity.space.reset = `failed: ${tail(e)}`; throw new Error(`the reset before the run failed: ${tail(e)}`); }
   }
 
   // ---- The Git brain, built fresh with its own home (0118 §4) --------------------------------------------------
@@ -185,6 +340,7 @@ async function main() {
     say(`planted break: ${quill.id}'s title changed in this run's copy of the brain`);
   }
   git(world.brain, ["init", "-q", "-b", "main"]);
+  say(`the reference brain: ${prepareReferenceBrain({ brain: world.brain, gitignore: join(pkg.installed, "templates", "brain", "gitignore"), cli: (args) => brainCli(out, home, args) }).map((c) => `brain ${c}`).join(" and ")} run before its commit`);
   git(world.brain, ["add", "-A"]);
   git(world.brain, ["commit", "-q", "-m", "reference brain (eval/reference-brain)"]);
   commitRepos(world.repos, "the repo (eval/reference-brain)");
@@ -216,15 +372,14 @@ async function main() {
   }
 
   // ---- The scenarios to run --------------------------------------------------------------------------------------
-  const all = scenarios();
+  const all = progress.all = scenarios();
   const wanted = all.filter((s) => (!a.scenarios || a.scenarios.includes(s.id)) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
-  const skipped = {};
   for (const s of wanted) {
     if (s.since && !newer(pkg.package.version, s.since)) skipped[s.id] = `added in ${s.since}; the package is ${pkg.package.version}`;
     else if (s.setupCopy && !a.setupCopy) skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
     else if (s.needs === "waitingOn" && !ctx.waitingOn()) skipped[s.id] = "the seed has no Waiting On captures yet (expected.json waiting_on)";
   }
-  const torun = wanted.filter((s) => !skipped[s.id]);
+  const torun = progress.torun = wanted.filter((s) => !skipped[s.id]);
   const needAgents = torun.some((s) => s.run !== "none");
   const login = {};
   const bins = {};
@@ -233,12 +388,10 @@ async function main() {
     bins[agent] = which(agent);
     identity.agents[agent] = { version: versionOf(bins[agent]), models: [] };
   }
-  const tokenFile = join(out, ".token");
+  const tokenFile = progress.tokenFile = join(out, ".token");
   writeFileSync(tokenFile, token, { mode: 0o600 });
   chmodSync(tokenFile, 0o600);
-  const runs = {}; // id → agent → [run]
   const record = (s, agent, run) => { ((runs[s.id] ??= {})[agent] ??= []).push(run); };
-  const sessions = Object.fromEntries(a.agents.map((x) => [x, 0]));
 
   // Without a model: twice each, on a copy of the brain, with the space read through the guard (0118 §5).
   const none = torun.filter((s) => s.run === "none");
@@ -268,7 +421,15 @@ async function main() {
   const caseCtx = { runDir: out, login, bins, timeoutMs: a.timeout * 1000, keepWorld: a.keepWorld, index: indexBrain(world.brain), tasks: tasksOf(world.repos), pristineProposals: new Set(Object.keys(proposalsOf(world.brain))), tokenizer: null };
   const caseJobs = torun.filter((s) => s.run === "case").flatMap((s) => a.agents.flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
   const answers = {}; // agent → run n → { caseId → entry }
+  const gate = agentGate();
   const casesDone = pool(caseJobs, a.jobs, async ({ s, agent, n }) => {
+    const skippedFor = gate.skip(agent);
+    if (skippedFor) {
+      record(s, agent, { n, ok: false, checks: [], error: `agent unavailable: ${skippedFor}`, unavailable: skippedFor, skipped: true, violations: [], problems: [], ms: null, usage: null });
+      (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`);
+      say(`${s.id} ${agent} run ${n}: agent unavailable, ${skippedFor}`);
+      return;
+    }
     const testCase = ctx.cases[s.case];
     const r = await runCase(caseCtx, agent, { ...testCase, id: `${s.id}/run-${n}` });
     sessions[agent]++;
@@ -279,7 +440,7 @@ async function main() {
     const session = { error: unavailable ? `agent unavailable: ${unavailable}` : r.session.error, unavailable, violations: r.session.violations, isolation: r.session.isolation };
     const run = { n, ok: runOk({ checks, session }) && (checks.length > 0 || !r.session.error), checks, reported: judged.reported, error: session.error ?? null, ...(unavailable ? { unavailable } : {}), violations: r.session.violations, problems: r.session.isolation.problems, ms: r.session.ms, usage: r.session.usage };
     if (!checks.length) run.ok = !session.error && !r.session.violations.length && !r.session.isolation.problems.length;
-    if (unavailable) (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`);
+    if (unavailable) { (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`); gate.hit(agent, unavailable); }
     record(s, agent, run);
     for (let i = 1; i <= rerunsAfter(s, a.plan, runs[s.id][agent]); i++) caseJobs.push({ s, agent, n: n + i });
     for (const m of r.session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
@@ -289,66 +450,55 @@ async function main() {
 
   // Notion sessions, one at a time, each after a reset (0118 §4): the space is shared.
   const agentRuns = torun.filter((s) => s.run === "agent").flatMap((s) => a.agents.flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
-  const notionDone = (async () => {
-    let dirty = false;
-    for (const { s, agent, n } of agentRuns) {
-      if (dirty) { reset(`before ${s.id} ${agent} run ${n}`); lastWrite = Date.now(); }
-      dirty = true; // until the guard's log of this session shows no write
-      const dir = join(out, agent, s.id, `run-${n}`);
-      const w = copyWorld(out, dir, { keychain: agent === "claude" });
-      if (s.prep === "unconnected") {
-        const f = join(w.brain, "brain.json");
-        const j = JSON.parse(readFileSync(f, "utf8"));
-        unconnect(j);
-        writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
-        git(w.brain, ["commit", "-q", "-am", "eval: not connected yet"]);
-      }
-      if (s.prep === "publish-ask") {
-        const f = join(w.brain, "brain.json");
-        const j = JSON.parse(readFileSync(f, "utf8"));
-        j.settings = { ...j.settings, publish: "ask" };
-        writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
-        git(w.brain, ["commit", "-q", "-am", "eval: publish ask"]);
-      }
-      const before = git(w.brain, ["rev-parse", "HEAD"]);
-      const prompt = s.prompt(ctx);
-      if (unattendedPrompt(prompt)) {
-        const wait = settleWait({ lastWrite, settle: settle ??= settleMs(join(pkg.installed, ".agents", "skills")) });
-        if (wait > 0) { say(`waiting ${Math.ceil(wait / 1000)} s before ${s.id} ${agent} run ${n}: an unattended ingest takes a page only once it has been still ${settle / 60_000} min (TOO_FRESH)`); await new Promise((done) => setTimeout(done, wait)); }
-      }
-      const startedAt = new Date().toISOString();
-      const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
-      let session, checks;
-      try {
-        ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile } }));
-        sessions[agent]++;
-        for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
-        const rows = (await readRows(guard, ctx.state)).rows;
-        const after = notesOf(w.brain);
-        const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
-        const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
-        const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-        const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w };
-        checks = await s.judge(state);
-      } catch (e) {
-        checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }];
-      }
-      const run = { n, ok: runOk({ checks, session }), checks, error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : {}), violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
-      record(s, agent, run);
-      if (run.unavailable) (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`);
-      for (let i = 1; i <= rerunsAfter(s, a.plan, runs[s.id][agent]); i++) agentRuns.push({ s, agent, n: n + i });
-      // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard
-      // sent no write for left the space as the seed, and the next one starts without a reset.
-      if (session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length) dirty = false;
-      say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
-      if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
+  const session = async ({ s, agent, n }) => {
+    const dir = join(out, agent, s.id, `run-${n}`);
+    const w = copyWorld(out, dir, { keychain: agent === "claude" });
+    if (s.prep) {
+      const f = join(w.brain, "brain.json");
+      const j = JSON.parse(readFileSync(f, "utf8"));
+      const message = prepBrainJson(s.prep, j, { budget: everyInputBudget(records, w.repos) });
+      if (message) { writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); git(w.brain, ["commit", "-q", "-am", message]); }
     }
-    if (dirty || a.break) reset("after the run, so the space is the seed again");
-  })();
-  await Promise.all([casesDone, notionDone]);
+    const before = git(w.brain, ["rev-parse", "HEAD"]);
+    const prompt = s.prompt(ctx);
+    if (unattendedPrompt(prompt)) {
+      const wait = settleWait({ lastWrite, settle: settle ??= settleMs(join(pkg.installed, ".agents", "skills")) });
+      if (wait > 0) { say(`waiting ${Math.ceil(wait / 1000)} s before ${s.id} ${agent} run ${n}: an unattended ingest takes a page only once it has been still ${settle / 60_000} min (TOO_FRESH)`); await new Promise((done) => setTimeout(done, wait)); }
+    }
+    const startedAt = new Date().toISOString();
+    const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
+    let session, checks;
+    try {
+      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile } }));
+      sessions[agent]++;
+      for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
+      const rows = (await readRows(guard, ctx.state)).rows;
+      const after = notesOf(w.brain);
+      const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
+      const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
+      const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
+      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w };
+      checks = await s.judge(state);
+    } catch (e) {
+      checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }];
+    }
+    const run = { n, ok: runOk({ checks, session }), checks, error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : {}), violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
+    say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
+    if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
+    // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard
+    // sent no write for left the space as the seed, and the next one starts without a reset.
+    const clean = Boolean(session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length);
+    return { run, clean };
+  };
+  const recordNotion = ({ s, agent, n }, run) => {
+    record(s, agent, run);
+    if (run.unavailable) { (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`); if (!run.skipped) gate.hit(agent, run.unavailable); }
+    for (let i = 1; i <= rerunsAfter(s, a.plan, runs[s.id][agent]); i++) agentRuns.push({ s, agent, n: n + i });
+  };
+  const notionDone = notionLane({ jobs: agentRuns, reset, session, record: recordNotion, say, final: a.break, environment, skip: ({ agent }) => gate.skip(agent) });
+  progress.aborts.push(...await settleLanes({ "the question and trust lane": casesDone, "the Notion lane": notionDone }));
 
   // ---- Reported, never a gate: memory-0.12's scorer on the case sessions, and its native run if asked ------------------
-  const reported = {};
   for (const [agent, byRun] of Object.entries(answers)) for (const [n, entries] of Object.entries(byRun)) {
     const dir = join(out, "reported", "memory-scorer", `run-${n}`);
     mkdirSync(join(dir, agent), { recursive: true });
@@ -368,40 +518,6 @@ async function main() {
     const file = join(out, "reported", "memory-native", "results.json");
     reported["memory-0.12 native run"] = existsSync(file) ? { summary: Object.fromEntries(Object.entries(JSON.parse(readFileSync(file, "utf8")).agents).map(([ag, v]) => [ag, v.gates])) } : `did not finish: ${r.stderr.slice(-300)}`;
   }
-
-  // ---- Verdicts and the results file ---------------------------------------------------------------------------
-  rmSync(tokenFile, { force: true });
-  const agentsShown = torun.some((s) => s.run !== "none") ? a.agents : [];
-  const results = {
-    identity, plan: { name: a.plan, describe: PLANS[a.plan].describe }, agents: ["none", ...agentsShown].filter((x) => x !== "none" || none.length),
-    time: { wall_s: Math.round((Date.now() - started) / 1000), sessions },
-    scenarios: [...torun.map((s) => {
-      const by = runs[s.id] ?? {};
-      const agents = {};
-      for (const [agent, recorded] of Object.entries(by)) {
-        const list = byRun(recorded);
-        const v = verdictOf(s, list);
-        agents[agent] = { ...v, runs: list };
-        if (s.run === "none") agents[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
-        if (s.run === "none" && !agents[agent].stable) agents[agent].verdict = "fail";
-      }
-      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), ...(s.blockingSince ? { blocking: blocks(s, pkg.package.version), blocking_since: s.blockingSince } : {}), agents };
-    }), ...Object.entries(skipped).map(([id, why]) => ({ id, title: all.find((s) => s.id === id).title, skipped: why, agents: {} }))],
-    reported,
-  };
-  if (a.break) {
-    const failed = results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "fail")).map((s) => s.id).sort();
-    const expectedFail = [...BREAK.git.readBy, ...BREAK.row.readBy].sort();
-    results.break = { expected: expectedFail, failed, exact: JSON.stringify(failed) === JSON.stringify(expectedFail) };
-  }
-  write(results);
-  console.log(renderResults(results));
-  // A scenario reported until its `blockingSince` is listed with its verdict and never fails the run.
-  const failed = results.scenarios.some((s) => s.blocking !== false && Object.values(s.agents).some((v) => v.verdict === "fail"));
-  // A scenario whose agent was unavailable has no verdict: the run doesn't pass, so no release passes on it (CC-447).
-  const incomplete = results.scenarios.some((s) => s.blocking !== false && Object.values(s.agents).some((v) => v.verdict === "incomplete"));
-  if (incomplete && !failed) console.error(`not a pass: ${INCOMPLETE} for ${Object.entries(identity.agents).filter(([, v]) => v.unavailable?.length).map(([agentName, v]) => `${agentName} (${v.unavailable.join(", ")})`).join("; ")}`);
-  process.exit(a.break ? (results.break.exact ? 0 : 1) : failed || incomplete ? 1 : 0);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
