@@ -47,26 +47,87 @@ const parentOf = (parent) => {
   return kind ? { kind, id: bare(parent[type]) } : null;
 };
 
+export const TIMEOUT_MS = 60_000;
+export const RETRIES = 6;
+const RETRIED = new Set([429, 500, 502, 503, 504, 529]);
+const BEFORE_CONNECTION = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+
+export function repeatable(method, path, body) {
+  const p = path.split("?")[0];
+  if (method === "GET" || method === "DELETE") return true;
+  if (method === "POST") return p.endsWith("/query") || p.endsWith("/move");
+  if (method === "PATCH") return !p.endsWith("/children") && (!p.endsWith("/markdown") || body?.type === "replace_content");
+  return false;
+}
+
+export const removes = (method, path, body) => (method === "DELETE" && /^\/blocks\/[^/?]+$/.test(path.split("?")[0])) || (method === "PATCH" && body?.in_trash === true && /^\/(pages|blocks)\/[^/?]+$/.test(path.split("?")[0]));
+const GONE = /archived|in_trash|in the trash|trashed/i;
+
+async function within(ms, work) {
+  const control = new AbortController();
+  const expired = Object.assign(new Error(`no reply in ${ms / 1000} s`), { code: "TIMEOUT" });
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { control.abort(expired); reject(expired); }, ms); });
+  try { return await Promise.race([work(control.signal), late]); }
+  catch (e) { throw control.signal.aborted ? expired : e; }
+  finally { clearTimeout(timer); }
+}
+
 /**
- * A guarded Notion client for one space. `call(method, path, body, note)` returns the reply's JSON or throws
- * `Refused` before anything is sent. `fetchImpl` is the network, so a test passes its own.
+ * A guarded Notion client for one space. `call(method, path, body, note, { recover })` returns the reply's JSON or
+ * throws `Refused` before anything is sent. `fetchImpl` is the network, so a test passes its own.
  */
-export function createGuard({ root, token, log = () => {}, fetchImpl = globalThis.fetch, base = "https://api.notion.com/v1", version = "2026-03-11", pause = 340, dry = false }) {
+export function createGuard({ root, token, log = () => {}, fetchImpl = globalThis.fetch, base = "https://api.notion.com/v1", version = "2026-03-11", pause = 340, dry = false, timeout = TIMEOUT_MS }) {
   const ROOT = bare(root);
   if (!/^[0-9a-f]{32}$/.test(ROOT)) throw new Error("the guard needs the root page id of the test space");
   const proven = new Set([ROOT]); // ids this process has seen to be inside the space
   let calls = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function send(method, path, body) {
+  const codeOf = (text) => { try { return JSON.parse(text)?.code ?? null; } catch { return null; } };
+  const causeOf = (e) => String(e?.cause?.code ?? e?.code ?? e?.cause?.name ?? e?.name ?? "error");
+  async function send(method, path, body, recover) {
+    const again = repeatable(method, path, body);
+    let sentBefore = false;
     for (let attempt = 0; ; attempt++) {
       if (pause) await sleep(pause);
-      const res = await fetchImpl(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Notion-Version": version, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
-      calls++;
-      if (res.ok) return res.json();
-      const text = await res.text();
-      if ([429, 502, 504, 529].includes(res.status) && attempt < 6) { await sleep((Number(res.headers?.get?.("retry-after")) || 2 ** attempt) * (pause ? 1000 : 0)); continue; }
-      throw new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`);
+      let res, reply, text, failure;
+      try {
+        ({ res, reply, text } = await within(timeout, async (signal) => {
+          const r = await fetchImpl(`${base}${path}`, { method, signal, headers: { Authorization: `Bearer ${token}`, "Notion-Version": version, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+          return r.ok ? { res: r, reply: await r.json() } : { res: r, text: await r.text() };
+        }));
+      } catch (e) { failure = e; }
+      if (res) calls++;
+      if (!failure && res.ok) return reply;
+      if (!failure && sentBefore && removes(method, path, body) && [400, 404].includes(res.status) && GONE.test(text)) {
+        const id = path.split("?")[0].split("/")[2];
+        log(`RECOVERED ${method} ${path}: ${res.status}${codeOf(text) ? ` ${codeOf(text)}` : ""} on a retry, so the earlier try had removed it`);
+        return { id, archived: true };
+      }
+      const said = failure ? `no reply (${causeOf(failure)})` : `${res.status}${codeOf(text) ? ` ${codeOf(text)}` : ""}`;
+      const fail = () => failure ?? new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`);
+      const transient = failure ? true : RETRIED.has(res.status);
+      if (!transient || attempt >= RETRIES) {
+        log(`FAILED ${method} ${path}: ${said}${attempt ? ` after ${attempt} retries` : ""}`);
+        throw fail();
+      }
+      const reached = failure ? !BEFORE_CONNECTION.has(causeOf(failure)) : res.status !== 429;
+      sentBefore ||= reached;
+      const seconds = Number(res?.headers?.get?.("retry-after")) || 2 ** attempt;
+      if (!again && reached && !recover) {
+        log(`FAILED ${method} ${path}: ${said}, not retried: it may have reached Notion${attempt ? ` (after ${attempt} retries)` : ""}`);
+        throw fail();
+      }
+      if (!again && reached) {
+        log(`RETRY ${method} ${path}: ${said}, looking in ${seconds} s for what it may have made (retry ${attempt + 1} of ${RETRIES})`);
+        await sleep(seconds * (pause ? 1000 : 0));
+        const found = await recover();
+        if (found) { log(`RECOVERED ${method} ${path}: it had reached Notion (${found.id ?? "found"}), not sent again`); return found; }
+        continue;
+      }
+      log(`RETRY ${method} ${path}: ${said}, again in ${seconds} s (retry ${attempt + 1} of ${RETRIES})`);
+      await sleep(seconds * (pause ? 1000 : 0));
     }
   }
 
@@ -113,7 +174,7 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     if (reply?.object === "database" && proven.has(bare(reply.id))) for (const s of reply.data_sources ?? []) proven.add(bare(s.id));
   }
 
-  async function call(method, path, body, note = "") {
+  async function call(method, path, body, note = "", { recover } = {}) {
     const write = method !== "GET" && !path.split("?")[0].endsWith("/query");
     let touched;
     try {
@@ -125,7 +186,7 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     }
     log(`${dry && write ? "DRY " : ""}${method} ${path} ${note}`.trimEnd());
     if (dry && write) return { id: `dry-${calls++}` };
-    const reply = await send(method, path, body);
+    const reply = await send(method, path, body, recover);
     learn(reply);
     // A page that was just moved, or put in the trash, is proven again from its parents the next time it is named.
     if (write && touched[0].id !== ROOT && (path.split("?")[0].endsWith("/move") || body?.in_trash)) proven.delete(touched[0].id);

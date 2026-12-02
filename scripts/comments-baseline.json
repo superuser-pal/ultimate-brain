@@ -16,7 +16,7 @@
   "eval/e2e/lib/space.mjs": 12,
   "eval/e2e/lib/state.mjs": 19,
   "eval/e2e/lib/verdict.mjs": 14,
-  "eval/e2e/run.mjs": 39,
+  "eval/e2e/run.mjs": 34,
   "eval/follow-ups-0.14/run.mjs": 15,
   "eval/guard/guard.mjs": 18,
   "eval/memory-0.12/adapters/query-candidates.mjs": 8,

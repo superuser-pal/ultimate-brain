@@ -22,6 +22,7 @@ import { createHash } from "node:crypto";
 import { build } from "./build.mjs";
 import { DATABASES } from "./schema.mjs";
 import { createGuard, defaultState, loadSpace } from "../guard/guard.mjs";
+import { convertMarkdown } from "../e2e/lib/pull.mjs";
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i === -1 ? null : process.argv[i + 1]; };
 const flag = (name) => process.argv.includes(name);
@@ -58,12 +59,13 @@ async function discover() {
   if (root.in_trash) throw new Error("the root page is in the trash");
   const title = root.properties?.title?.title?.map((t) => t.plain_text).join("") || "";
   const found = {};
-  let scratch = null;
+  const scratches = [];
   const seen = new Set();
   const walk = async (id, depth) => {
     if (depth > 4 || seen.has(id)) return;
     seen.add(id);
     for (const b of await children(id)) {
+      if (b.in_trash || b.archived) continue;
       if (b.type === "child_database") {
         const db = await api("GET", `/databases/${b.id}`);
         const name = db.title?.map((t) => t.plain_text).join("");
@@ -73,7 +75,7 @@ async function discover() {
         }
       } else if (b.type === "child_page") {
         if (b.child_page.title === "Brain Data") await walk(b.id, depth + 1);
-        else if (b.child_page.title === "Scratch" && id === ROOT) scratch = b.id;
+        else if (b.child_page.title === "Scratch" && id === ROOT) scratches.push(b);
       }
       else if (b.has_children && ["column_list", "column", "callout", "synced_block", "toggle"].includes(b.type)) await walk(b.id, depth + 1);
     }
@@ -81,7 +83,8 @@ async function discover() {
   await walk(ROOT, 0);
   const missing = Object.keys(DATABASES).filter((n) => !found[n]);
   if (missing.length) throw new Error(`not found under the root: ${missing.join(", ")}`);
-  return { title, found, scratch };
+  const [scratch, ...extra] = [...scratches].sort((a, b) => String(a.created_time ?? "").localeCompare(String(b.created_time ?? "")));
+  return { title, found, scratch: scratch?.id ?? null, extraScratch: extra.map((b) => b.id) };
 }
 async function rowsOf(source) {
   const out = [];
@@ -125,6 +128,9 @@ export const markdown = (body) => body.replace(/<details>\n<summary>(.*?)<\/summ
 const withPages = (body, map) => body.replace(/\{\{page:([^}]+)\}\}/g, (_, key) => { if (!map[key]?.page) throw new Error(`a body names ${key}, which has no page yet`); return `https://www.notion.so/${map[key].page.replace(/-/g, "")}`; });
 const TEMPLATED = new Set(["Domains", "Areas", "Goals", "Projects", "People", "Orgs", "Factories"]);
 const hash = (record) => createHash("sha256").update(JSON.stringify(["2", record.properties, record.body])).digest("hex").slice(0, 16);
+const WORDING_ORIGINS = new Set(["Promoted", "Workflow", "Report"]);
+const readsBack = (record) => record.database === "Documents" && Boolean(record.brain_id) && WORDING_ORIGINS.has(record.properties.Origin?.value);
+const bodyHash = (text) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 // On an update, a property the seed no longer sets is emptied, so a row returns to the seed and nothing lingers.
 const EMPTY = { text: { rich_text: [] }, select: { select: null }, status: null, multi_select: { multi_select: [] }, checkbox: { checkbox: false }, number: { number: null }, email: { email: null }, url: { url: null }, date: { date: null }, relation: { relation: [] } };
 function cleared(record) {
@@ -137,7 +143,7 @@ function cleared(record) {
 }
 
 // ---- Run ---------------------------------------------------------------------------------------------------------
-const { title, found, scratch } = await discover();
+const { title, found, scratch, extraScratch } = await discover();
 console.log(`space: ${title} · ${Object.keys(found).length} databases found under the root · anchor ${ANCHOR} · zone ${ZONE}${DRY ? " · dry run" : ""}`);
 const sources = new Set(Object.values(found).map((f) => f.source.replace(/-/g, "")));
 // The database ids a brain's brain.json names (make-brain.mjs --databases), kept beside the map.
@@ -181,7 +187,8 @@ const map = existsSync(MAP) ? JSON.parse(readFileSync(MAP, "utf8")) : {};
 if (map.__root && !same(map.__root, ROOT)) throw new Error(`the state folder ${STATE} belongs to another space; pass another --state`);
 map.__root = ROOT;
 const save = () => { if (!DRY) writeFileSync(MAP, JSON.stringify(map, null, 1) + "\n"); };
-const stats = { created: 0, updated: 0, unchanged: 0, trashed: 0 };
+const stats = { created: 0, updated: 0, unchanged: 0, trashed: 0, read_back: 0 };
+const createdOrUpdatedKeys = new Set();
 
 // What is there now. A page the map does not know is not in the seed: it goes to the trash. So does a page the map
 // knows under a key the seed no longer has (a row an earlier seed wrote), and its key leaves the map.
@@ -228,6 +235,14 @@ if (flag("--check")) {
   process.exit(wrong.length ? 1 : 0);
 }
 
+const plainTitle = (prop) => (prop?.title ?? []).map((t) => t.plain_text ?? t.text?.content ?? "").join("");
+const madeRow = (record, f) => async () => {
+  const mine = new Set(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => v.page.replace(/-/g, "")));
+  const title = Object.entries(record.properties).find(([, p]) => p.type === "title");
+  return (await rowsOf(f.source)).find((p) => !mine.has(p.id.replace(/-/g, "")) && !p.in_trash && (!title || plainTitle(p.properties?.[title[0]]) === title[1].value)) ?? null;
+};
+const madeScratch = async () => (await children(ROOT)).find((b) => b.type === "child_page" && b.child_page?.title === "Scratch") ?? null;
+
 // Create or update, database by database, so a relation's target is always there. A self relation waits.
 const later = [];
 for (const record of records.rows) {
@@ -242,11 +257,11 @@ for (const record of records.rows) {
   if (entry) {
     await api("PATCH", `/pages/${entry.page}`, { properties: { ...cleared(record), ...properties(record, map, true) } }, `${record.database} ${record.key}`);
     if (!TEMPLATED.has(record.database)) await api("PATCH", `/pages/${entry.page}/markdown`, { type: "replace_content", replace_content: { new_str: markdown(withPages(record.body, map)) }, markdown_version: "v2" }, `${record.database} ${record.key} body`);
-    entry.hash = h; entry.brain_id = record.brain_id; stats.updated++;
+    entry.hash = h; entry.brain_id = record.brain_id; stats.updated++; createdOrUpdatedKeys.add(record.key);
   } else {
-    const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(withPages(record.body, map)), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`);
+    const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(withPages(record.body, map)), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`, { recover: madeRow(record, f) });
     map[record.key] = { page: page.id, database: record.database, brain_id: record.brain_id, hash: h };
-    stats.created++;
+    stats.created++; createdOrUpdatedKeys.add(record.key);
     if (selfRelation) later.push(record);
   }
   if ((stats.created + stats.updated) % 20 === 0) { save(); console.log(`  ${stats.created} created, ${stats.updated} updated…`); }
@@ -257,11 +272,21 @@ if (!DRY && stats.created + stats.updated + stats.trashed > 0) {
   const pages = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => [v.page.replace(/-/g, ""), v]));
   for (const f of Object.values(found)) for (const page of await rowsOf(f.source)) { const v = pages.get(page.id.replace(/-/g, "")); if (v) v.edited = page.last_edited_time; }
 }
+if (!DRY) for (const record of records.rows.filter(readsBack)) {
+  const entry = map[record.key];
+  if (!entry || (entry.notion_body !== undefined && !createdOrUpdatedKeys.has(record.key))) continue;
+  const md = await api("GET", `/pages/${entry.page}/markdown`, undefined, `${record.database} ${record.key} body, read back`);
+  const back = convertMarkdown(md.markdown);
+  entry.notion_body = back.unconvertible || md.truncated || (md.unknown_block_ids?.length ?? 0) > 0 ? null : bodyHash(back.body_markdown);
+  stats.read_back++;
+}
 save();
 
 // Scratch: the one page for a fact check about Notion itself (0118 §2). A reset leaves it there and empty.
 let scratchLeft = 0;
+for (const extra of extraScratch) await api("PATCH", `/pages/${extra}`, { in_trash: true }, "Scratch, a second page of that name, trashed");
+if (extraScratch.length) console.log(`Scratch: ${extraScratch.length} more page${extraScratch.length === 1 ? "" : "s"} named Scratch trashed; the oldest kept`);
 if (scratch) for (const b of await children(scratch)) { await api("DELETE", `/blocks/${b.id}`, null, "Scratch, emptied"); scratchLeft++; }
-else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } } }, "Scratch, created");
+else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } } }, "Scratch, created", { recover: madeScratch });
 console.log(`Scratch: ${scratch ? `${scratchLeft} blocks removed` : "created"}`);
-console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${guard.calls()} calls · log ${LOG}`);
+console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${stats.read_back} bodies read back · ${guard.calls()} calls · log ${LOG}`);
