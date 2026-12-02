@@ -729,7 +729,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.22.0
-**Changelog:** development only: 0.21.0 Español is broken into tasks after its opening scope review.
+**Changelog:** development only: 0.22.0 Español is broken into tasks after its opening scope review.
 **Moved:** from 0.18.0 to 0.19.0 by [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §F (2026-11-22), then to 0.20.0 by [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §C (2026-11-23), then to 0.21.0 by [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §8 (2026-11-27): Español ships in 0.21.0; where this row says 0.18.0, read 0.21.0.
 **Moved:** from 0.21.0 to 0.22.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): the planned features of 0.19.0 and 0.20.0 moved one version up; this row's rules are unchanged.
 **Moved:** from 0.22.0 back to 0.21.0 by [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §11 (2026-12-01): the access layer joins 0.20.0; this row's rules are unchanged.
