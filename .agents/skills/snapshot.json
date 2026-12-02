@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "1.14.2",
+  "version": "1.14.3",
   "cli": ">=0.19.0-0 <0.20.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "dbcd4de3ef438e05f8413f84cf11bcf0e04d6229"
+    "commit": "04d7a4c30d578be50ba93c73987ddf60d1b72676"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-6dc01e36ad5f944862a909e6a7915f85024f3649545e36980d346db9594687af",
+  "integrity": "sha256-17b0cba5ec3f497d3e12f5c7d70fd7639a525ea8f6379a8a6550cf46147501c8",
   "skills": [
     {
       "name": "brain-apply",
@@ -59,8 +59,8 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "fefa7939c1107c1dead75a3f2ea4743732e7a2d7fd6289f0604bd495a7be8445",
-          "bytes": 19066
+          "sha256": "eb46085eb9bb292cbbd50a211dc6f28f439a3738627a47c47d15450fd92dde74",
+          "bytes": 19947
         },
         {
           "path": "references/weekly-ticks.md",
@@ -118,8 +118,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "573b2de730c8ee49b22c248277201aa12552eabdab38fdaa30bcf308d0222a11",
-          "bytes": 25147
+          "sha256": "8614118fef31929a776ddfadeb13b33429b0becac05d930dd78613f124e205be",
+          "bytes": 25531
         },
         {
           "path": "references/checked.md",
@@ -163,8 +163,8 @@
         },
         {
           "path": "references/selection.md",
-          "sha256": "8de2a8129870c66978e719e52111ed37b01a469429cb4bcd6c469cf1537d6a0a",
-          "bytes": 27004
+          "sha256": "bd79b9c436b0a468cf3be8ca496012f7424d343f285442d46b2703e0fdd7a4a0",
+          "bytes": 27316
         },
         {
           "path": "references/sources.md",
@@ -365,8 +365,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "1923b1e815b88d70e7d16f680edc21762022124e9ec4d9b09f9e7db5888d71c2",
-          "bytes": 22047
+          "sha256": "107d552694d070a57fb27ea23154a6c688dd682828fc3cd57cbe3dba4b214c39",
+          "bytes": 23438
         },
         {
           "path": "references/area-read.md",
