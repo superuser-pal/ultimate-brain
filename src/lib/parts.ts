@@ -1,7 +1,5 @@
-/** A source body's numbered parts (spec/schema.md §4 "Parts", 0043). */
 export interface SourceParts {
   kind: "slides" | "sections";
-  /** Text before the first part; always included. */
   preamble: string;
   parts: string[];
 }
@@ -10,10 +8,6 @@ const SLIDE = /^<!-- Slide number: \d+ -->$/;
 const HEADING = /^(#{1,6}) /;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 
-/**
- * Split a body into parts: slides when it has a slide marker, else the ATX headings outside
- * fenced code at the smallest level present, else one part holding the whole body.
- */
 export function splitParts(body: string): SourceParts {
   const lines = body.split(/(?<=\n)/);
   const bare = (line: string) => line.replace(/\n$/, "");
@@ -42,7 +36,6 @@ export function splitParts(body: string): SourceParts {
   return { kind: slides ? "slides" : "sections", preamble: lines.slice(0, starts[0]).join(""), parts };
 }
 
-/** Why a `notion_parts` list is invalid for a body of `count` parts, or null when it is valid. */
 export function rangesProblem(ranges: readonly unknown[], count?: number): string | null {
   if (ranges.length === 0) return "must list at least one part";
   let previous = 0;
@@ -59,7 +52,6 @@ export function rangesProblem(ranges: readonly unknown[], count?: number): strin
   return null;
 }
 
-/** The 1-based part numbers a valid range list names, ascending. */
 export function selectedParts(ranges: readonly string[]): number[] {
   return ranges.flatMap((range) => {
     const [from, to = from] = range.split("-").map(Number) as [number, number?];
@@ -67,10 +59,6 @@ export function selectedParts(ranges: readonly string[]): number[] {
   });
 }
 
-/**
- * The "Full text" section of a source (spec/cli.md §5.14.4): the preamble, then the chosen
- * parts in order; a partial choice starts with a line naming it (`*Slides 3–9 of 12*`).
- */
 export function fullText(body: string, ranges: readonly string[] | null): string {
   const { kind, preamble, parts } = splitParts(body);
   const chosen = ranges === null ? parts : selectedParts(ranges).map((n) => parts[n - 1]!);

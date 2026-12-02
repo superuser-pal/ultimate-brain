@@ -4,11 +4,6 @@ import {
   type Item, type LeanItem, type Problem, type Quick, type Scope, type Selection, type Subject, type Summary, type Unnumbered,
 } from "./selection.ts";
 
-// The lean minutes shape (decision 0079, capture-and-review §3.3 and §4.1 "Shapes", "The lean shape"): a readable part with one line per
-// item, and a For the brain toggle with the Selection lines and the id → quote list. Since 0.16.2 (0106 §13, §3.3 "The divided layout") the
-// prompt writes a heading and a divider per section and bold prefixes; both layouts read the same. Pure functions: no I/O.
-
-/** `For the brain`, once heading marks, emphasis and a trailing colon are removed (case ignored). */
 function forTheBrain(text: string): boolean {
   return normalize(text.replace(/^#{1,6}\s*/, "").replace(/[*_`]/g, "")).replace(/\s*:$/, "").toLowerCase() === "for the brain";
 }
@@ -16,9 +11,7 @@ function forTheBrain(text: string): boolean {
 const SUMMARY_TAG = /^<summary>\s*(.*?)\s*<\/summary>$/i;
 const GROUP = /^#{0,6}\s*(quick follow[- ]?ups|tasks for the brain|tasks)\s*(?:\([^)]*\))?\s*:?$/i;
 const IN_ONE_LINE = /^#{0,6}\s*in one line\s*:/i;
-/** The divided layout's bare `In one line` heading (0106 §13), its sentence on the lines below; `bare` has its emphasis removed already. */
 const IN_ONE_LINE_HEADING = /^#{0,6}\s*in one line\s*:?$/i;
-/** A prefix with emphasis around it (`**Decided:**`, `**Decided**:`, `*Open:*`), read as the plain prefix (capture-and-review §4.1). */
 const EMPHASISED_PREFIX = /^([*_]+)(decided|open|concern|idea|waiting on\b[^:*_]*)(?:\1\s*:|\s*:\1)\s*/i;
 const MARKER = /^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
 const TOKEN = /^(meeting only|use in brain)\s*:\s*/i;
@@ -26,14 +19,12 @@ const TRACK = /^track\s*:\s*waiting on\s*[—–-]\s*/i;
 const PREFIX = /^(decided|open|concern|idea|waiting on\b([^:]*))\s*:/i;
 const ATTENDEES = /^(?:[-*+]\s+)?(?:attendees|projects)\s*:/i;
 
-/** Emphasis or inline-code marks directly around an id tag are formatting (`` `[s2.i3]` ``, `*[q1]*`). */
 function unwrapTags(text: string): string {
   return text.replace(/[`*_]*(\[(?:s\d+(?:\.i\d+)?|q\d+)\])[`*_]*/gi, "$1");
 }
 
 type Tag = { kind: "none" } | { kind: "misplaced" } | { kind: "subject" | "item"; id: string; rest: string };
 
-/** A line's one subject or item tag, read at the start or the end of its text; a second one, or one in the middle, is misplaced. */
 function tagOf(input: string): Tag {
   const text = unwrapTags(input).trim();
   const tags = [...text.matchAll(/\[(s\d+(?:\.i\d+)?)\]/gi)];
@@ -48,7 +39,6 @@ function tagOf(input: string): Tag {
   return { kind: "misplaced" };
 }
 
-/** A follow-up tag `[q1]` at the start or the end of a to-do's text (read case-insensitively, reported in lower case). */
 function followUpOf(input: string): { id: string | null; text: string } {
   const text = unwrapTags(input).trim();
   const lead = /^\[(q\d+)\]\s*/i.exec(text);
@@ -60,7 +50,6 @@ function followUpOf(input: string): { id: string | null; text: string } {
 
 const subjectOfId = (id: string): string => `s${/^s(\d+)\./i.exec(id)?.[1] ?? "?"}`;
 
-/** Whether a summary is in the lean shape: it holds a For the brain toggle, or a line that reads `For the brain` (§4.1, "Shapes"). */
 export function isLean(markdown: string): boolean {
   return summaryLines(markdown).some((raw) => {
     const line = foldLine(raw);
@@ -70,14 +59,12 @@ export function isLean(markdown: string): boolean {
   });
 }
 
-/** Reads a summary in its shape: the lean shape by "The lean shape", any other exactly as before 0.14.0 (§4.1, "Shapes"). */
 export function readSummary(markdown: string): Summary {
   return isLean(markdown) ? parseLean(markdown) : parseSummary(markdown);
 }
 
 interface QuoteEntry { explicit: Selection | null; anchors: string[]; depends_on: string[] }
 
-/** Reads lean minutes: the readable part, the For the brain toggle, and the join of each readable line to its quote entry by id. */
 export function parseLean(markdown: string): Summary {
   const subjects: Subject[] = [];
   const problems: Problem[] = [];
@@ -88,13 +75,12 @@ export function parseLean(markdown: string): Summary {
   const quickItems: Item[] = [];
   const readable: (LeanItem & { line: string })[] = [];
   const entries = new Map<string, QuoteEntry>();
-  const untaggedTodos: string[] = []; // to-dos of Quick follow-ups with no `q` id (cli §5.36 step 4)
-  const selections = new Map<string, string>(); // subject id → the raw value of its Selection line
+  const untaggedTodos: string[] = [];
+  const selections = new Map<string, string>();
   const unreadable = (id: string | null, reason: string) => problems.push({ code: "SELECTION_UNREADABLE", id, reason });
 
   const rawLines = summaryLines(markdown);
   const folded = rawLines.map(foldLine);
-  // The For the brain toggle: the first toggle whose summary reads `For the brain`, to its closing tag (or the end of the summary).
   const summaries = folded.flatMap((line, index) => { const tag = line === null ? null : SUMMARY_TAG.exec(line); return tag !== null && forTheBrain(tag[1] ?? "") ? [index] : []; });
   const first = summaries[0] ?? -1;
   let start = first;
@@ -108,12 +94,11 @@ export function parseLean(markdown: string): Summary {
     for (let index = first + 1; index < folded.length; index += 1) if (folded[index] !== null && /^<\/details>$/i.test(folded[index]!)) { end = index; break; }
   }
 
-  // The readable part.
   const toggles = new ScopeToggles(rawLines, scopes, problems);
   let group: "quick" | "tasks" | null = null;
   let block: Subject | null = null;
   let lastItem: string | null = null;
-  let oneLine = false; // inside the In one line section of the divided layout: its sentence, never read
+  let oneLine = false;
   const subjectHeading = (line: string): Tag => (LIST.test(line) ? { kind: "none" } : tagOf(line.replace(/^#{1,6}\s*/, "")));
   const itemLine = (line: string): boolean => !line.startsWith("#") && tagOf(line.replace(MARKER, "")).kind === "item";
   const selectionLine = (line: string): boolean => {
@@ -136,7 +121,7 @@ export function parseLean(markdown: string): Summary {
     });
     if (line === null) continue;
     const bare = line.replace(/[*_]/g, "").trim();
-    if (IN_ONE_LINE.test(bare)) { group = null; block = null; lastItem = null; oneLine = IN_ONE_LINE_HEADING.test(bare); continue; } // not an item, never imported
+    if (IN_ONE_LINE.test(bare)) { group = null; block = null; lastItem = null; oneLine = IN_ONE_LINE_HEADING.test(bare); continue; }
     if (IN_ONE_LINE_HEADING.test(bare)) { group = null; block = null; lastItem = null; oneLine = true; continue; }
     if (forTheBrain(bare)) { unreadable(null, `a For the brain line outside a toggle: only the toggle is read: ${line.slice(0, 60)}`); continue; }
     const groupLine = GROUP.exec(bare);
@@ -155,12 +140,10 @@ export function parseLean(markdown: string): Summary {
     }
     if (line.startsWith("#") || SECTION.test(bare)) { group = null; lastItem = null; oneLine = false; }
     else if (oneLine) {
-      // The In one line sentence (§4.1): not an item, an unnumbered line or imported; a tag on it fails closed, as outside every group.
       if (tagOf(line.replace(MARKER, "")).kind !== "none") unreadable(null, `a line with an id that is not an item: ${line.slice(0, 60)}`);
       continue;
     }
     if (line.startsWith("#")) {
-      // A heading without a tag is not read; one with an id is not an item.
       if (heading.kind !== "none") unreadable(block?.id ?? null, `a line with an id that is not an item: ${line.slice(0, 60)}`);
       continue;
     }
@@ -170,23 +153,19 @@ export function parseLean(markdown: string): Summary {
       if (tag.kind === "item") { readItem(line, tag.id, tag.rest); continue; }
       if (tag.kind !== "none") { unreadable(block?.id ?? null, `a line with an id that is not an item: ${line.slice(0, 60)}`); continue; }
       if (controlLike(line) || mixedScript(line)) { unreadable(block?.id ?? null, `unreadable selection control: ${line.slice(0, 60)}`); continue; }
-      // Every other line of a block or of Tasks for the brain is an unnumbered line: a readable line whose tag was lost blocks.
       unnumbered.push({ subject: block?.id ?? null, text: line.replace(/^(?:[-*+]|\d+[.)])\s+/, "") });
       continue;
     }
-    // Elsewhere: outside every group and block.
     if (tag.kind !== "none") unreadable(null, `a line with an id that is not an item: ${line.slice(0, 60)}`);
     else if (controlLike(line) || mixedScript(line)) unreadable(null, `unreadable selection control: ${line.slice(0, 60)}`);
     else if (LIST.test(line)) unnumbered.push({ subject: null, text: line.replace(/^(?:[-*+]|\d+[.)])\s+/, "") });
   }
 
-  /** A list line of a Quick follow-ups group: a follow-up (a to-do with a `q` tag), a quick line, or a quick line read like an item. */
   function readQuick(line: string, tag: Tag): void {
     const todo = TODO.exec(line);
     const done = todo !== null && (todo[1] ?? " ") !== " ";
     if (tag.kind === "item") {
       if (todo !== null) untaggedTodos.push(tag.rest);
-      // Fail closed, as in the inline-quote shape: read like an item, so an excluded one keeps its paragraphs out.
       quick.push({ subject: null, id: tag.id, text: tag.rest, done: TICKED.test(line), follow_up: null, task: false, recorded: null });
       const named = subjectOfId(tag.id);
       quickItems.push({ id: tag.id, subject: named === "s0" ? null : named, explicit: null, waiting_on: false, text: tag.rest, anchors: [], depends_on: [], line });
@@ -202,7 +181,6 @@ export function parseLean(markdown: string): Summary {
     if (controlLike(followUp.text) || mixedScript(followUp.text)) unreadable(null, `a control in Quick follow-ups: ${followUp.text.slice(0, 60)}`);
   }
 
-  /** The control checks of an item line's text after its Track token (§4.3): a selection token belongs in the toggle. Returns its prefix. */
   function checkControls(id: string, rest: string): RegExpExecArray | null {
     const prefix = PREFIX.exec(rest.replace(/^[*_]+/, "").replace(/^([^:]*?)[*_]+:/, "$1:"));
     if (TOKEN.test(rest) || (prefix === null && looksLikeToken(rest))) unreadable(id, `a selection token on a readable line: it is marked in the For the brain toggle: ${rest.slice(0, 40)}`);
@@ -210,7 +188,6 @@ export function parseLean(markdown: string): Summary {
     return prefix;
   }
 
-  /** A readable item line: its marker, Track token, prefix and tag (§4.1, "The readable part"). */
   function readItem(line: string, id: string, withoutTag: string): void {
     lines.push(line);
     let rest = withoutTag;
@@ -229,13 +206,12 @@ export function parseLean(markdown: string): Summary {
     lastItem = id;
   }
 
-  /** A line of the For the brain toggle: a Selection line, a quote entry, or a line that is not read (§4.1, "The For the brain toggle"). */
   function readToggleLine(line: string): void {
     if (/^<details>/i.test(line)) { unreadable(null, "a toggle inside the For the brain toggle"); return; }
     if (SUMMARY_TAG.test(line) || /^<\/details>$/i.test(line)) return;
     const bare = line.replace(/[*_]/g, "").trim();
     if (forTheBrain(bare)) { unreadable(null, `a For the brain line that is not the toggle's summary: ${line.slice(0, 60)}`); return; }
-    if (ATTENDEES.test(bare)) return; // read by the ingest skill, not the CLI
+    if (ATTENDEES.test(bare)) return;
     const body = unwrapTags(line.replace(/^(?:[-*+]|\d+[.)])\s+/, ""));
     const choice = /^\[(s\d+)\]\s*selection\s*:\s*(.*)$/i.exec(body);
     if (choice !== null) {
@@ -267,7 +243,6 @@ export function parseLean(markdown: string): Summary {
     entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: [...rest.matchAll(QUOTE)].map((match) => normalize(match[1] ?? "")), depends_on: dependsOn });
   }
 
-  // Selection lines name subjects of the page; a subject with none is `use`.
   const subjectIds = new Set(subjects.map((entry) => entry.id));
   for (const [id, raw] of selections) {
     const subject = subjects.find((entry) => entry.id === id);
@@ -275,15 +250,12 @@ export function parseLean(markdown: string): Summary {
     subject.raw = raw;
     subject.selection = selectionOf(raw) ?? "use";
   }
-  // A Tasks for the brain line may name any subject of the page, or s0.
   for (const item of readable) {
     const named = subjectOfId(item.id);
     if (item.place === "tasks" && named !== "s0" && !subjectIds.has(named)) unreadable(item.id, `item ${item.id} names no subject heading of the page`);
   }
-  // A quick line with an item tag sits outside its subject's block (fail closed, as in the inline-quote shape).
   for (const item of quickItems) if (item.subject !== null && subjectIds.has(item.subject)) unreadable(item.id, `item ${item.id} is not under its subject ${item.subject}`);
 
-  // The join: each readable line (and each quick line read like an item) takes its anchors, explicit selection and dependencies from its entry.
   const joined = new Set<string>();
   const items: Item[] = readable.map((item) => {
     const entry = entries.get(item.id);
@@ -311,8 +283,6 @@ export function parseLean(markdown: string): Summary {
     seen.add(id);
   }
 
-  // Follow-ups (§6.3): an unticked one with text and a `q` id on no other to-do becomes a Task input; whether its Task is already recorded is
-  // the caller's (it needs the replaces chain).
   const counts = new Map<string, number>();
   for (const entry of quick) if (entry.follow_up) counts.set(entry.follow_up, (counts.get(entry.follow_up) ?? 0) + 1);
   for (const [id, count] of counts) if (count > 1) problems.push({ code: "DUPLICATE_FOLLOW_UP", id, reason: `${id} is on two to-dos: neither becomes a Task` });

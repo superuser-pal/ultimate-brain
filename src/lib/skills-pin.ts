@@ -10,14 +10,12 @@ import {
   type Manifest, type PackageSnapshot,
 } from "./skills-snapshot.ts";
 
-/** A brain's pin, `skills.lock.json` (spec/skills-delivery.md §3, decision 0059). */
 export interface Lock { format: 1; installed_by: string; snapshot: Manifest }
 export type PinState = "unpinned" | "invalid" | "incompatible" | "missing" | "drift" | "pinned";
 export const LOCK = "skills.lock.json";
 
 export type LockRead = { kind: "absent" } | { kind: "invalid"; reason: string } | { kind: "valid"; lock: Lock };
 
-/** §3 rows 1 and 2. */
 export function readLock(root: string): LockRead {
   const path = join(root, LOCK);
   let metadata;
@@ -41,7 +39,6 @@ export function parseLock(text: string): LockRead {
   return reason === null ? { kind: "valid", lock } : { kind: "invalid", reason };
 }
 
-/** §3: 2-space JSON, keys in order, trailing newline, nothing time-dependent. */
 export function serializeLock(installedBy: string, manifest: Manifest): string {
   return `${JSON.stringify({ format: 1, installed_by: installedBy, snapshot: canonicalManifest(manifest) }, null, 2)}\n`;
 }
@@ -49,7 +46,6 @@ export function serializeLock(installedBy: string, manifest: Manifest): string {
 export interface Pin {
   state: PinState;
   lock: Lock | null;
-  /** The invalid reason, or `{tree}/{skill}` for `missing`. */
   reason: string | null;
   missing: { skill: string; tree: string } | null;
 }
@@ -63,7 +59,6 @@ function kind(path: string): "file" | "folder" | "other" | "absent" {
   }
 }
 
-/** §3's state. Rows 1 to 4 never hash a file; row 5 (`drift`) runs only with `drift: true`. */
 export function pinState(root: string, running: () => string, options: { drift: boolean }): Pin {
   const read = readLock(root);
   if (read.kind === "absent") return { state: "unpinned", lock: null, reason: null, missing: null };
@@ -79,11 +74,6 @@ export function pinState(root: string, running: () => string, options: { drift: 
   return { state: "pinned", lock, reason: null, missing: null };
 }
 
-/**
- * Brain-relative paths where the two trees differ from `manifest` (lint's `product-file` for skills, `status` `data.skills.drift`): a pinned
- * skill folder missing from a tree, a listed file missing or with other bytes, an entry in a pinned skill's folder the manifest doesn't list.
- * `planned` overlays files a write is about to change (null: removed).
- */
 export function skillDrift(root: string, manifest: Manifest, planned?: ReadonlyMap<string, string | Buffer | null>): string[] {
   const out: string[] = [];
   for (const tree of TREES) {
@@ -105,16 +95,11 @@ export function skillDrift(root: string, manifest: Manifest, planned?: ReadonlyM
   return out.sort(byteOrder);
 }
 
-/** A real folder (not a link) and its entries, or null. */
 function folderEntries(path: string): string[] | null {
   if (kind(path) !== "folder") return null;
   try { return readdirSync(path); } catch { return null; }
 }
 
-/**
- * Claude Code's sandbox leftover, which is not an unlisted entry (cli.md §5.10 `product-file`, skills-delivery §6.4; CC-459): an empty
- * `.cc-writes` folder, or a `.claude` folder holding nothing but an empty `.cc-writes`. A `.cc-writes` with anything in it is reported.
- */
 function sandboxLeftover(path: string): boolean {
   const name = basename(path);
   const entries = folderEntries(path);
@@ -123,12 +108,10 @@ function sandboxLeftover(path: string): boolean {
   return name === ".claude" && entries.length === 1 && entries[0] === ".cc-writes" && folderEntries(join(path, ".cc-writes"))?.length === 0;
 }
 
-/** Commands that always run, so the user can see and repair the pin (cli.md §5.28). */
 export const PIN_EXEMPT = new Set(["status", "lint", "upgrade", "recover"]);
 
 const npm = (version: string) => `npm install -g ultimate-brain@${version}`;
 
-/** The SKILLS_INCOMPATIBLE message (cli.md §5.28); a version both newer and older gets the newer one. */
 export function incompatibleMessage(lock: Lock, running: string): string {
   const { name, version, cli } = lock.snapshot;
   const head = `This brain's skills (${name} ${version}) need ultimate-brain ${cli}; this CLI is ${running}.`;
@@ -147,7 +130,6 @@ function details(pin: Pin, running: string): Record<string, string> {
   return out;
 }
 
-/** The pin guard (cli.md §5.28): refuse a guarded command for `invalid`, `incompatible` and `missing`, before it reads input or writes. */
 export function guardPin(root: string, runningVersion: () => string): void {
   let running: string | undefined;
   const version = () => (running ??= runningVersion());
@@ -162,12 +144,10 @@ export function guardPin(root: string, runningVersion: () => string): void {
   }
 }
 
-/** The SKILLS_SNAPSHOT_INVALID error for the package snapshot (cli.md §5.28). */
 export function snapshotInvalid(reason: string, running: string): BrainError {
   return new BrainError("SKILLS_SNAPSHOT_INVALID", `The skills shipped with ultimate-brain ${running} are unusable (${reason}). Reinstall: ${npm(running)}.`, { reason, running });
 }
 
-/** Names whose competing copies `status` and `lint` check (§5.2). */
 export function checkedNames(pin: Pin, pkg: PackageSnapshot): string[] {
   if (pin.lock !== null) return pin.lock.snapshot.skills.map((skill) => skill.name);
   return pkg.reason === null ? pkg.manifest!.skills.map((skill) => skill.name) : [];
@@ -183,7 +163,6 @@ export interface StatusSkills {
   competing: Competing[];
 }
 
-/** `brain status` `data.skills` (cli.md §5.28). */
 export function statusSkills(root: string, product: { root: string; version: string }, home: string | undefined): StatusSkills {
   const pkg = packageSnapshot(product.root, product.version);
   const pin = pinState(root, () => product.version, { drift: true });
@@ -206,7 +185,6 @@ export function statusSkills(root: string, product: { root: string; version: str
   };
 }
 
-/** `HOME` as the CLI sees it (§5.2): the command's environment, else the process's. */
 export function homeOf(env: NodeJS.ProcessEnv | undefined): string | undefined {
   const home = (env ?? process.env).HOME;
   return home === undefined || home === "" ? undefined : home;

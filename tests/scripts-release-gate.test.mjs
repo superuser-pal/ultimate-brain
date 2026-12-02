@@ -1,10 +1,10 @@
 // release.mjs's skills-integration gate (CC-106, decision 0059, skills-delivery §9.8) and its reading of CI runs.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PRODUCT, prBody, releaseNotes, sha } from "./fixtures/github-mock.mjs";
-import { test, VENDORED, temporaryRoot, runAsync, integrationMock, gateDryRun, forkChange } from "./scripts-helpers.mjs";
+import { test, VENDORED, temporaryRoot, runAsync, integrationMock, gateDryRun, forkChange, fakeCommands } from "./scripts-helpers.mjs";
 
 test("the release gate passes a current integration and the section ends with the tested skills (CC-106)", async (t) => {
   const root = temporaryRoot();
@@ -199,4 +199,26 @@ test("the release gate reads only the newest push run of the CI workflow on main
   // A newer green run for a tag or another branch must not hide main's failed run (main-guard runs only on main).
   assert.equal(ciWorkflowPassed("CI\tpush\tv0.7.0\tcompleted\tsuccess\nCI\tpush\tmain\tcompleted\tfailure\n"), false);
   assert.equal(ciWorkflowPassed("CI\tpush\tother\tcompleted\tsuccess\n"), false);
+});
+
+test("the release gate refuses a planned release that lowers no comment since the last release (decision 0132)", async (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = gateDryRun(root);
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  writeFileSync(join(root, "scripts", "comments-baseline.json"), '{"src/a.ts": 2}\n');
+  const git = fakeCommands(root, {
+    git: `case "$1 $2" in
+      "worktree list") printf 'worktree ${root}\\nbranch refs/heads/main\\n\\n' ;;
+      "branch --show-current") printf main ;;
+      "status --porcelain") ;;
+      "rev-parse HEAD"|"rev-parse origin/main") printf abcdef ;;
+      "tag --merged") printf 'v0.8.0\\nv0.9.0-rc.1\\n' ;;
+      "show v0.8.0:scripts/comments-baseline.json") printf '{"src/a.ts": 2}' ;;
+    esac`,
+  });
+  const { env } = await integrationMock(t);
+  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: `${git.split(":")[0]}:${path}` } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Release refused: .*scripts\/comments-baseline\.json holds 2 comments, 2 at v0\.8\.0: a planned release lowers it \(decision 0132\)/);
 });

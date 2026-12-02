@@ -7,15 +7,11 @@ import { QUERY_STOPWORDS } from "./query.ts";
 import { answerNote, citeLabel, contextFor, titleWithheld, type Loaded } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 
-/** Reflection: `brain reflect --candidates` (spec/cli.md §5.32), its holds (spec/schema.md §11.4) and the checks lint shares with it. */
-
 export const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
 export const SIGNALS = ["shared_ground", "overtaken", "near_duplicate", "recurring_term"] as const;
 type Signal = typeof SIGNALS[number];
-/** Types the near_duplicate signal leaves out (§5.32): a recurring meeting repeats its title; the structure of your work is Ultimate Assistant's. */
 const NOT_DUPLICATES = new Set(["meeting", "domain", "area", "goal", "project"]);
 const WINDOW_DAYS = 30;
-/** §5.32 "Common ground" leaves out references to these types: the input a note came from and the structure it was filed under say nothing it claims. */
 const CONTEXT_TYPES: ReadonlySet<string> = new Set(["meeting", "source", "domain", "area", "goal", "project"]);
 const ID = /^(area|dom|gol|prj|per|org|mtg|dec|que|con|ref|src|mem|prp|vw)-[0-9abcdefghjkmnpqrstvwxyz]{8}$/;
 const NOTE_ID = "(?:area|dom|gol|prj|per|org|mtg|dec|que|con|ref)-[0-9abcdefghjkmnpqrstvwxyz]{8}";
@@ -23,17 +19,14 @@ const FINGERPRINT = {
   fact: new RegExp(`^(contradiction|stale):(${NOTE_ID}):([a-z][a-z0-9_]*)$`),
   merge: new RegExp(`^merge:(${NOTE_ID})\\+(${NOTE_ID})$`),
   promotion: new RegExp(`^promotion:(${NOTE_ID}):((?:mtg|src)-[0-9abcdefghjkmnpqrstvwxyz]{8})$`),
-  /** A weekly clean-up item (0.17.0, weekly-review.md §15.2; schema §11.4): tidy:<kind>:<target>[:<field> or the first 8 hex of sha256(line_before)]. */
   tidy: new RegExp(`^tidy:(?:(pair_half|repeated_value):(${NOTE_ID}):([a-z][a-z0-9_]*)|(moved_link):(${NOTE_ID}):([0-9a-f]{8})|(stale_draft):(${NOTE_ID}))$`),
   theme: /^theme:([a-z0-9]+(?:-[a-z0-9]+){1,2})$/,
 };
 
-/** §5.32 "Tokens": §5.13's normalization, every token kept. */
 export function reflectTokens(value: string): string[] {
   return value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((token) => token !== "");
 }
 
-/** §5.32 "Two names match": the same number of tokens, each pair equal or an initial of the other, and one equal pair of two or more letters. */
 export function namesMatch(left: readonly string[], right: readonly string[]): boolean {
   if (left.length === 0 || left.length !== right.length) return false;
   let solid = false;
@@ -51,7 +44,6 @@ export function namesOf(note: Note): string[] {
   return names.filter((name) => reflectTokens(name).length > 0);
 }
 
-/** A Document holding a whole text on purpose: `whole`, `part` (or no origin) or `workflow` (0049, 0071, 0076 §7). */
 export function holdsWholeText(note: Note): boolean {
   return note.type === "reference" && (note.attributes.origin === undefined || ["whole", "part", "workflow"].includes(String(note.attributes.origin)));
 }
@@ -74,13 +66,11 @@ function list(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-/** The body lines with their 1-based line numbers in the file. */
 function bodyLines(note: Note): Array<{ line: number; text: string }> {
   const offset = note.raw.slice(0, note.raw.length - note.body.length).split(/\r?\n/).length;
   return note.body.split(/\r?\n/).map((text, index) => ({ line: offset + index, text }));
 }
 
-/** Paths a line's relative links point at, from the note's folder. */
 function linkedPaths(from: string, text: string): string[] {
   return linkTargets(text)
     .filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith("#"))
@@ -89,7 +79,6 @@ function linkedPaths(from: string, text: string): string[] {
 
 const joined = (tokens: readonly string[]) => ` ${tokens.join(" ")} `;
 
-/** A note's names as token runs, for "names a note" (§5.32): a one-token name counts only with 3 or more characters. */
 function nameRuns(note: Note): string[] {
   return namesOf(note).map(reflectTokens).filter((tokens) => tokens.length > 1 || tokens[0]!.length >= 3).map(joined);
 }
@@ -98,16 +87,12 @@ interface Input {
   note: Note;
   date: string;
   created: string;
-  /** Frontmatter strings (any field but `id`). */
   values: Set<string>;
   title: string;
-  /** Body lines, as numbered in the file, with their token runs. */
   lines: Array<{ line: number; text: string; tokens: string; heading: boolean; links: string[] }>;
-  /** The text of §5.32: title, summary and non-heading body lines, one token list per line. */
   text: string[][];
 }
 
-/** A line's prose for terms (§5.32): inline code, link targets, URLs, emails, domains and file names removed (a link keeps its text); an apostrophe inside a word dropped. */
 export function prose(text: string): string {
   return text
     .replace(/`[^`]*`/g, " ")
@@ -121,7 +106,6 @@ export function prose(text: string): string {
 
 function inputOf(note: Note): Input | null {
   if (note.type === "meeting") {
-    // ok
   } else if (note.type === "source") {
     if (note.attributes.kind === undefined || note.attributes.kind === "minutes") return null;
   } else {
@@ -146,7 +130,6 @@ function inputOf(note: Note): Input | null {
   };
 }
 
-/** §5.32 "An input names a note": its id in the frontmatter, a body link to its file, or one of its names in the title or a body line. */
 function lineNames(line: Input["lines"][number], note: Note, runs: readonly string[]): boolean {
   return line.links.includes(note.path) || runs.some((run) => line.tokens.includes(run));
 }
@@ -157,7 +140,6 @@ function names(input: Input, note: Note, runs: readonly string[]): boolean {
   return input.lines.some((line) => lineNames(line, note, runs));
 }
 
-/** §5.32 "A term": §5.13's stopwords and the function words of §5.32's list, which open or close a phrase but never name a theme. */
 const TERM_STOPWORDS: ReadonlySet<string> = new Set([...QUERY_STOPWORDS,
   "i", "me", "my", "you", "your", "he", "him", "his", "she", "her", "they", "them", "their", "our", "us", "its", "these", "those", "there", "here",
   "am", "been", "being", "were", "can", "could", "would", "should", "shall", "may", "might", "must", "not", "no", "yes", "if", "but", "so", "than", "then", "too", "very",
@@ -169,7 +151,6 @@ const TERM_STOPWORDS: ReadonlySet<string> = new Set([...QUERY_STOPWORDS,
 ]);
 
 function termsOf(input: Input, boilerplate: ReadonlySet<string> = new Set()): Map<string, number[]> {
-  // term text → the text lines (by index) holding it
   const found = new Map<string, number[]>();
   input.text.forEach((tokens, index) => {
     if (boilerplate.has(tokens.join(" "))) return;
@@ -187,7 +168,6 @@ function termsOf(input: Input, boilerplate: ReadonlySet<string> = new Set()): Ma
   return found;
 }
 
-/** §5.32 "references of a note": note ids in its frontmatter but `id`, `sources` and `area`, and the notes its body links. */
 export function referencesOf(note: Note, byPath: ReadonlyMap<string, Note>, known: ReadonlySet<string>): Set<string> {
   const refs = new Set<string>();
   for (const [key, value] of Object.entries(note.attributes)) {
@@ -201,7 +181,6 @@ export function referencesOf(note: Note, byPath: ReadonlyMap<string, Note>, know
 
 export interface Hold { fingerprint: string; state: "waiting" | "skipped"; proposal: string }
 
-/** The held fingerprints (schema §11.4), given the inputs a released skip is judged against. */
 function holds(proposals: readonly Note[], inputs: readonly Input[], byId: ReadonlyMap<string, Note>): Map<string, Hold> {
   const groups = new Map<string, Note[]>();
   for (const proposal of proposals) {
@@ -255,24 +234,19 @@ export interface Candidates {
   clusters: Cluster[];
 }
 
-/** The eligible notes as reflection sees them (§5.32 "Restricted evidence"): restricted statements blanked, notes restricted whole left out, and a
- *  note with a restricted claim in its awaiting-cleanup form (§5.13), so its title, aliases and headings give no name, text or term. */
 export function reflectionNotes(notes: readonly Note[], loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>): Note[] {
   const context = contextFor(notes, loaded);
   return notes.flatMap((note) => { const kept = answerNote(note, context); return kept === null ? [] : [kept]; });
 }
 
-/** The notes reflection reads (§5.32 "No memories", CC-345): the eligible notes without any memory, which has no caller to judge reach by. */
 export function reflectedNotes(notes: readonly Note[], loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>): Note[] {
   return reflectionNotes(notes, loaded).filter((note) => note.type !== "memory");
 }
 
-/** A note's `path` in the output, and its `cite` in the awaiting-cleanup form (eligibility.md §6 rules 3 and 4). Its path still matches links. */
 function shownPath(note: Note): { path: string | null; cite?: string } {
   return titleWithheld(note) ? { path: null, cite: citeLabel(note) } : { path: note.path };
 }
 
-/** The near_duplicate pairs of §5.32 among `notes`, each `[a, b]` sorted by id, with the two names that matched. */
 export function nearDuplicatePairs(notes: readonly Note[]): Array<{ notes: [Note, Note]; names: [string, string] }> {
   const eligible = notes.filter((note) => KNOWLEDGE_TYPES.has(note.type) && !NOT_DUPLICATES.has(note.type) && !holdsWholeText(note)
     && (note.attributes.lifecycle === "draft" || note.attributes.lifecycle === "reviewed"));
@@ -298,14 +272,12 @@ export function mergeFingerprint(a: string, b: string): string {
   return `merge:${[a, b].sort(compareCodePoints).join("+")}`;
 }
 
-/** Held fingerprints for lint's near-duplicate warning: the same rule as `reflect --candidates`, against every input. */
 export function heldFingerprints(notes: readonly Note[]): Map<string, Hold> {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const inputs = notes.flatMap((note) => { const input = inputOf(note); return input === null ? [] : [input]; });
   return holds(notes.filter((note) => note.type === "proposal"), inputs, byId);
 }
 
-/** `brain reflect --candidates` (spec/cli.md §5.32). */
 export function reflectCandidates(all: readonly Note[], loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>, now: Date, limit: number, offset: number): Candidates {
   const to = formatDate(now);
   const from = formatDate(new Date(Date.parse(`${to}T00:00:00Z`) - (WINDOW_DAYS - 1) * 86_400_000));
@@ -342,7 +314,6 @@ export function reflectCandidates(all: readonly Note[], loaded: Pick<Loaded, "su
   let heldOut = 0;
   const newest = (dates: string[]) => dates.filter((value) => value !== "").sort(compareCodePoints).at(-1) ?? "";
 
-  // shared_ground: two reviewed notes, not meetings, one updated in the window, two or more references in common.
   const reviewed = knowledge.filter((note) => note.attributes.lifecycle === "reviewed" && note.type !== "meeting");
   const refs = new Map(reviewed.map((note) => [note.id, new Set([...referencesOf(note, byPath, knownIds)].filter((id) => !CONTEXT_TYPES.has(byId.get(id)?.type ?? "")))]));
   const sortedReviewed = [...reviewed].sort((a, b) => compareCodePoints(a.id, b.id));
@@ -357,7 +328,6 @@ export function reflectCandidates(all: readonly Note[], loaded: Pick<Loaded, "su
     }
   }
 
-  // overtaken: a reviewed note named by window inputs that aren't in its sources and are dated after its update.
   for (const note of [...reviewed].sort((a, b) => compareCodePoints(a.id, b.id))) {
     if (holdsWholeText(note)) continue;
     const runs = nameRuns(note);
@@ -383,7 +353,6 @@ export function reflectCandidates(all: readonly Note[], loaded: Pick<Loaded, "su
     });
   }
 
-  // near_duplicate: two notes of one type whose names match.
   for (const pair of nearDuplicatePairs(knowledge)) {
     const [a, b] = pair.notes;
     const fingerprint = mergeFingerprint(a.id, b.id);
@@ -391,7 +360,6 @@ export function reflectCandidates(all: readonly Note[], loaded: Pick<Loaded, "su
     clusters.push({ key: `near_duplicate:${a.id}+${b.id}`, signal: "near_duplicate", notes: [member(a), member(b)], names: pair.names, fingerprint, order: 0, newest: newest([day(a.attributes.updated), day(b.attributes.updated)]) });
   }
 
-  // recurring_term: a term in three or more window inputs that no knowledge note's name carries.
   const lineInputs = new Map<string, Set<Input>>();
   for (const input of window) for (const tokens of input.text) { const key = tokens.join(" "); const set = lineInputs.get(key) ?? new Set<Input>(); set.add(input); lineInputs.set(key, set); }
   const boilerplate = new Set([...lineInputs].filter(([, set]) => set.size >= 2).map(([key]) => key));
@@ -430,7 +398,6 @@ export function reflectCandidates(all: readonly Note[], loaded: Pick<Loaded, "su
   };
 }
 
-/** What lint's `proposal-fingerprint` and `proposal new` check (schema §11.4): null, or the key at fault and why. */
 export function fingerprintProblem(a: Record<string, unknown>, get: (id: string) => Note | undefined): { key: string; message: string } | null {
   const fingerprint = a.fingerprint;
   if (typeof fingerprint !== "string") return null;

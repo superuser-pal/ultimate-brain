@@ -5,15 +5,11 @@ import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { linkedRepos, projectsOf } from "./repos.ts";
 
-// The deterministic half of Ultimate Assistant: signals, recommendations, scope, ranking and the cap (spec/assistant.md §2.1, §3).
-
 export const TASK_OVERDUE_DAYS = 3;
 export const TASK_STALLED_DAYS = 14;
 export const PROJECT_STALLED_DAYS = 21;
 export const MISPLACED_MIN_NOTES = 3;
-/** `no_area` (0.19.0, 0120 §4): a meeting's `date` and a source's `captured` count this many days back. */
 export const NO_AREA_RECENT_DAYS = 90;
-/** `no_area`'s suggested Area by related notes: at least this many, and one Area with two thirds of them (AREA_LEAD_SHARE). */
 export const AREA_LEAD_MIN_NOTES = 2;
 
 export const SIGNALS = [
@@ -28,7 +24,6 @@ const CATEGORY: Record<Signal, "overdue" | "stalled" | "no next step" | "structu
   task_no_project: "structure", area_no_domain: "structure", area_empty: "structure", no_area: "structure",
 };
 const CATEGORY_ORDER = ["overdue", "stalled", "no next step", "structure"];
-/** §3.5: the table's order, except project_stalled before task_stalled. */
 const RANK_ORDER: readonly Signal[] = [
   "task_overdue", "project_stalled", "task_stalled", "project_no_next_step", "project_done_but_open",
   "project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area",
@@ -45,7 +40,6 @@ const STOP_WORDS = new Set("a an and the of for to in on project de del la el lo
 const ACTIVITY_KINDS = ["task_done", "meeting", "note", "source", "project_note"] as const;
 type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
-/** `factories` from 0.19.0 (assistant.md §2.1): absent in an older snapshot, read as `[]`. */
 export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; factories?: string[]; created: string; last_edited: string }
 export interface ProjectRow { page_id: string; brain_id: string | null; title: string; status: string | null; archived: boolean; last_edited: string }
 export interface AreaRow { page_id: string; brain_id: string | null; title: string; archived: boolean }
@@ -59,9 +53,7 @@ export interface Snapshot {
   projects?: ProjectRow[];
   areas?: AreaRow[];
   repos: RepoEntry[];
-  /** The brain's Weekly rows in the Inbox (0.17.0, weekly-review.md §15.6): read by `weekly plan` for the carry-over, unused by the assistant. */
   weekly_rows?: Array<{ page: string; week: string; brain_status: "New" | "Ready" | "Done" }>;
-  /** Meetings with Brain Status New held today or earlier (0.19.0, assistant.md §2.1): read by `brain area read` only, ignored here. */
   meetings_to_review?: Array<{ page_id: string; title: string; date: string; areas: string[] }>;
 }
 
@@ -80,12 +72,9 @@ export interface Finding {
   status_offers: StatusOffer[];
 }
 
-/** A finding with what the report needs to word it (assistant.md §4.1); `text` is dropped from the output. */
 export interface RankedFinding extends Finding {
   text: { subject: string; evidence: string; title: string; days: number | null };
-  /** The ids (and `notion:<page>` for a task) a subject key in `--exclude` names. */
   subjectKeys: string[];
-  /** Note ids in the subject's reach (§3.5 scope). */
   reach: Set<string>;
 }
 
@@ -97,7 +86,6 @@ export interface FindingsInput {
   config: Record<string, unknown>;
   dismissals: readonly Dismissal[];
   scope: Note | null;
-  /** `--signal` (0.19.0): only this signal's findings count. */
   signal?: Signal | null;
   exclude: ReadonlySet<string>;
   limit: number;
@@ -135,7 +123,6 @@ const isOpen = (task: Task) => task.state !== "done" && task.state !== "dropped"
 const isActive = (task: Task) => task.state === "open";
 const isNextStep = (task: Task) => isOpen(task) && task.state !== "someday";
 
-/** Match Notion rows to notes (assistant.md §2.1): by brain_id (the lower page_id wins a shared one), else by a note's `notion`. */
 export function matchRows<R extends { page_id: string; brain_id: string | null }>(rows: readonly R[], notes: readonly Note[]): { rowOf: Map<string, R>; unmatched: number } {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const rowOf = new Map<string, R>();
@@ -162,12 +149,10 @@ export function archivedInBrain(note: Note, liveArchived: boolean | undefined): 
   return flag || note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
 }
 
-/** Normalized title tokens (assistant.md §3.1). */
 export function titleTokens(title: string): string[] {
   return title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((token) => token !== "" && !STOP_WORDS.has(token));
 }
 
-/** The shared spelling step over two forms: a token starting with another of at least 5 characters becomes the shortest such. */
 function spell(a: readonly string[], b: readonly string[]): [Set<string>, Set<string>] {
   const all = [...new Set([...a, ...b])];
   const one = (token: string) => {
@@ -179,7 +164,6 @@ function spell(a: readonly string[], b: readonly string[]): [Set<string>, Set<st
 const sortedSet = (set: Set<string>) => [...set].sort(compareCodePoints);
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((token) => b.has(token));
 
-/** A task's state from its Status (assistant.md §3.1): done, dropped (Won't Do), waiting (Waiting On), someday, or open. */
 export function taskStateOf(snapshot: Pick<Snapshot, "task_statuses">, config: Record<string, unknown>): (status: string | null) => "done" | "dropped" | "waiting" | "someday" | "open" {
   const notion = isRecord(config.notion) ? config.notion : {};
   const taskConfig = isRecord(notion.tasks) ? notion.tasks : {};
@@ -212,7 +196,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const asOfDay = day(snapshot.as_of);
   const age = (value: string) => asOfDay - day(value);
 
-  // ---- the brain
   const projectNotes = notes.filter((note) => note.type === "project");
   const areaNotes = notes.filter((note) => note.type === "area");
   const domainNotes = notes.filter((note) => note.type === "domain");
@@ -246,7 +229,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const projectRowByPage = new Map(projectRows.map((row) => [row.page_id, row]));
   const titleOf = (id: string | null): string => (id === null ? "" : projects.get(id)?.title ?? areas.get(id)?.title ?? domains.get(id)?.title ?? notes.find((note) => note.id === id)?.attributes.title as string ?? id);
 
-  // ---- tasks (live, Tasks on)
   const optionNames = (snapshot.task_statuses ?? []).map((option) => option.name);
   const option = (name: string): string | null => optionNames.find((candidate) => norm(candidate) === norm(name)) ?? null;
   const stateOf = taskStateOf(snapshot, config);
@@ -260,7 +242,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const waitingStatus = option(waitingOn);
   const somedayStatus = option("Someday");
 
-  /** The Areas a task belongs to (§3.1), as ids. */
   const taskAreas = (task: Task): string[] => {
     const ids = new Set<string>();
     for (const pageId of task.row.areas) { const area = areaByPage.get(pageId); if (area !== undefined) ids.add(area.id); }
@@ -268,12 +249,10 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     return [...ids];
   };
 
-  // ---- repo rollups with open items (§2.2)
   const openRollups = snapshot.repos.filter((repo) => {
     const counts = repo.rollup?.counts ?? {};
     return (counts.todo ?? 0) + (counts.in_progress ?? 0) + (counts.waiting ?? 0) + (counts.review ?? 0) > 0;
   });
-  // A repo that serves several Projects targets them, in any Area (§2.2, 0113 §2); with one or none, the rollup's own target.
   const repoProjects = new Map(linkedRepos(config).map((repo) => [repo.name, projectsOf(repo)]));
   const several = (name: string): string[] => { const ids = repoProjects.get(name) ?? []; return ids.length > 1 ? ids : []; };
   const rollupTargetsProject = (project: Project) => openRollups.some((repo) => {
@@ -287,7 +266,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       : target.area === area.id || several(repo.name).some((id) => projects.get(id)?.area === area.id);
   });
 
-  // ---- mentions (§3.1)
   interface Mention { note: Note; date: string; kind: ActivityKind }
   const mentions = new Map<string, Mention[]>();
   for (const note of notes) {
@@ -306,7 +284,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   }
   const mentionCount = (project: Project) => new Set((mentions.get(project.id) ?? []).map((mention) => mention.note.id)).size;
 
-  // ---- needs (§3.3)
   const skipped = new Map<Signal, SkippedSignal>();
   const need = (signal: Signal, wants: { live?: boolean; tasks?: boolean; domains?: boolean; props?: Array<"status" | "due" | "project"> }) => {
     if (wants.live === true && !live) skipped.set(signal, { signal, reason: "NOTION_UNREACHABLE" });
@@ -326,21 +303,18 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const runs = (signal: Signal) => !skipped.has(signal);
   const doneTasksCount = live && tasksOn && mapped("status") && mapped("project");
 
-  // ---- recommendations (§3.4)
   type Draft = { action: string; value: unknown; label: string; notionOwned: boolean; needsPage?: boolean; keep?: boolean };
   const finish = (drafts: Draft[]): Recommendation[] => drafts
     .filter((draft) => draft.keep !== false && !(draft.notionOwned && !live))
     .map((draft, index) => ({ letter: String.fromCharCode(97 + index), action: draft.action, value: draft.value, label: draft.label }));
   const taskStatus = (value: string | null): Draft => ({ action: "set_task_status", value, label: `mark it ${value}`, notionOwned: true, keep: value !== null });
   const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: `set Status to ${value}`, notionOwned: true, keep: project.page !== null });
-  // Cancelled only where the Projects database has the option (0119 §3, migration 0032); never the recommended action.
   const hasCancelled = (snapshot.project_statuses ?? []).some((name) => name.trim().toLowerCase() === "cancelled");
   const cancelProject = (project: Project): Draft => ({ ...projectStatus(project, "Cancelled"), keep: project.page !== null && hasCancelled });
   const addTask = (project: Project): Draft => ({ action: "add_task", value: { project: project.id }, label: "add a next step", notionOwned: true, keep: tasksOn });
   const taskOffers = (): StatusOffer[] => (live ? [waitingStatus, somedayStatus].filter((value): value is string => value !== null).map((value) => ({ action: "set_task_status", value })) : []);
   const projectOffers = (project: Project): StatusOffer[] => (live && project.page !== null ? [{ action: "set_project_status", value: "On Hold" }] : []);
 
-  // ---- placement and reach
   const firstProject = (list: Project[]) => [...list].sort(byTitle)[0];
   const domainOf = (areaId: string | null) => (areaId === null ? null : areas.get(areaId)?.domain ?? null);
   const reachOfProject = (project: Project) => [project.id, project.area, domainOf(project.area)].filter((id): id is string => id !== null);
@@ -384,7 +358,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     taskStatus(doneStatus), taskStatus(droppedStatus),
   ]);
 
-  // ---- task signals
   for (const task of tasks) {
     const overdue = runs("task_overdue") && isActive(task) && task.row.due !== null && age(task.row.due) >= TASK_OVERDUE_DAYS;
     if (overdue) {
@@ -403,7 +376,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
         if (row !== undefined && (row.status === "Done" || row.status === "Cancelled" || row.archived)) closed.push(pageId);
       }
       if (task.row.projects.length === 0 || closed.length === task.row.projects.length) {
-        // The task's Area: the one live Area note its `areas` names; only when it names no page, the one Area of its closed projects.
         let areaId: string | null = null;
         if (task.row.areas.length > 0) {
           const named = task.row.areas.map((pageId) => areaByPage.get(pageId)).filter((area): area is Area => area !== undefined && !area.archived);
@@ -423,7 +395,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
   }
 
-  // ---- project signals
   const liveProjects = [...projects.values()].filter((project) => project.live);
   for (const project of projects.values()) {
     const own = tasksOfProject(project);
@@ -483,7 +454,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
   }
 
-  // ---- duplicates
   const sortedLive = [...liveProjects].sort((a, b) => compareCodePoints(a.id, b.id));
   for (let i = 0; i < sortedLive.length; i += 1) {
     for (let j = i + 1; j < sortedLive.length; j += 1) {
@@ -506,7 +476,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
   }
 
-  // ---- task_no_project etc. done above; Areas
   const openDomains = [...domains.values()].filter((domain) => !domain.archived);
   for (const area of areas.values()) {
     if (area.archived) continue;
@@ -529,9 +498,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
   }
 
-  // ---- no_area (0.19.0, 0120 §4): an open row with no Area that the brain doesn't fill by itself
   const liveArea = (id: unknown): Area | undefined => { const found = typeof id === "string" ? areas.get(id) : undefined; return found !== undefined && !found.archived ? found : undefined; };
-  /** Each counted thing's Area, once: the candidates by count, then by the Area's title, at most 3; and how many Areas there were. */
   const tally = (areaIds: readonly string[]): { candidates: Array<{ area: string; count: number }>; distinct: number } => {
     const counts = new Map<string, number>();
     for (const id of areaIds) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -549,15 +516,12 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   };
   const reachOfAreas = (ids: readonly string[]) => [...ids, ...ids.map(domainOf).filter((id): id is string => id !== null)];
   const factoryList = factoriesOn(config) ? factoriesOf(config) : [];
-  // A Factory's page as brain.json keeps it may be undashed (schema §12); the snapshot's is dashed.
   const bare = (page: string) => page.replaceAll("-", "").toLowerCase();
   const factoryAreaOf = (page: string): string | undefined => { const entry = factoryList.find((candidate) => typeof candidate.notion === "string" && bare(candidate.notion) === bare(page)); return entry === undefined ? undefined : factoryArea(config, entry); };
 
-  // The task part: live, Tasks on, `status` and `area` mapped; otherwise left out silently (§3.3 "Needs").
   if (live && tasksOn && mapped("status") && mapped("area")) {
     for (const task of tasks) {
       if (!isOpen(task) || task.row.areas.length > 0) continue;
-      // A catch-up fills it when it is certain (capture-and-review §6.5): its projects, all in the brain, share one Area; with no project, its Factories do.
       const factoryPages = task.row.factories ?? [];
       const certain = (values: ReadonlyArray<string | null | undefined>) => values.length > 0 && values.every((value) => typeof value === "string") && new Set(values).size === 1;
       if (task.row.projects.length > 0 ? certain(task.row.projects.map((page) => projectByPage.get(page)?.area)) : certain(factoryPages.map(factoryAreaOf))) continue;
@@ -575,7 +539,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
   }
 
-  // The meeting, Document and source parts: the brain only.
   const recent = (value: unknown) => { const date = dateOf(value); return date !== null && age(date) <= NO_AREA_RECENT_DAYS; };
   const archivedNote = (note: Note) => note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
   const placeable = (note: Note): "meeting" | "document" | "source" | null => {
@@ -589,7 +552,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     return null;
   };
   const SUBJECT_TEXT = { meeting: "meeting", document: "Document", source: "inbox" } as const;
-  // The notes that can be related (any type but view, proposal and memory, with a live Area), by each value their frontmatter holds.
   const placedNotes = notes.filter((other) => !["view", "proposal", "memory"].includes(other.type) && liveArea(other.attributes.area) !== undefined);
   const naming = new Map<string, Set<Note>>();
   for (const other of placedNotes) for (const value of stringsIn(other.attributes)) naming.set(value, (naming.get(value) ?? new Set()).add(other));
@@ -597,11 +559,9 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     const kind = placeable(subject);
     if (kind === null) continue;
     const own = list(subject.attributes.projects).map((id) => projects.get(id)).filter((project): project is Project => project !== undefined);
-    // 1. By its projects.
     let counted = own.map((project) => liveArea(project.area)).filter((area): area is Area => area !== undefined).map((area) => area.id);
     let basis: NoAreaEvidence["basis"] = "projects";
     if (counted.length === 0) {
-      // 2. By related notes: they share a person with it, or name its id in their frontmatter.
       const people = new Set(peopleOf(subject));
       const named = naming.get(subject.id) ?? new Set<Note>();
       counted = placedNotes.filter((other) => other.id !== subject.id && (named.has(other) || peopleOf(other).some((id) => people.has(id))))
@@ -626,7 +586,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     });
   }
 
-  // ---- scope, the signal, dismissals, exclusions, ranking, the cap (§3.5)
   const inScope = raw.filter((finding) => (input.scope === null || finding.reach.has(input.scope.id)) && (input.signal === undefined || input.signal === null || finding.signal === input.signal));
   const asOfMs = Date.parse(snapshot.as_of);
   const active = new Set(input.dismissals.filter((entry) => Date.parse(entry.until) > asOfMs).map((entry) => entry.key));
@@ -657,16 +616,13 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   };
 }
 
-/** `no_area`'s evidence (assistant.md §3.3): what it was placed by, the Areas counted (at most 3) and how many things were counted. */
 export interface NoAreaEvidence { basis: "projects" | "related" | "none"; candidates: Array<{ area: string; count: number }>; of: number }
 
-/** A note's people (assistant.md §3.3 step 2): a meeting's `attendees`, any other note's `people`; a Document or a source has none. */
 function peopleOf(note: Note): string[] {
   if (note.type === "reference" || note.type === "source") return [];
   return list(note.attributes[note.type === "meeting" ? "attendees" : "people"]).filter((id) => id.startsWith("per-"));
 }
 
-/** Every string a frontmatter value holds, at any depth: a note names an id when it is one of them. */
 function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
   if (typeof value === "string") out.add(value);
   else if (Array.isArray(value)) for (const item of value) stringsIn(item, out);
@@ -674,11 +630,6 @@ function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
   return out;
 }
 
-/**
- * The suggested Areas of a `no_area` finding (assistant.md §3.3, 0120 §4), from its evidence, in its candidates' order: by its projects, one or two
- * Areas (three or more, none); by related notes, the one Area with a clear lead (N ≥ AREA_LEAD_MIN_NOTES and 3 × t1 ≥ 2 × N), else exactly two
- * Areas tied at the top (t1 = t2 > t3) holding enough (3 × (t1 + t2) ≥ 2 × N), else none: a three-way tie suggests none (0120 §7).
- */
 export function suggestedAreas(evidence: NoAreaEvidence): string[] {
   const [first, second, third] = evidence.candidates;
   if (first === undefined || evidence.basis === "none") return [];
@@ -689,7 +640,6 @@ export function suggestedAreas(evidence: NoAreaEvidence): string[] {
   return [];
 }
 
-/** The shared tokens when two live projects look like duplicates (§3.3), in the clause order; null when they don't. */
 function duplicateTokens(survivor: Project, duplicate: Project): string[] | null {
   const a = titleTokens(survivor.title), b = titleTokens(duplicate.title);
   const [sa, sb] = spell(a, b);
@@ -717,7 +667,6 @@ function compareFindings(a: Omit<RankedFinding, "rank">, b: Omit<RankedFinding, 
   return compareCodePoints(titleKey(a.text.title), titleKey(b.text.title)) || compareCodePoints(a.key, b.key);
 }
 
-/** Brain only: the oldest `notion_fields.as_of` over project and Area notes that aren't archived (cli.md §5.31). */
 function oldestStatuses(notes: readonly Note[]): string | null {
   const dates = notes
     .filter((note) => note.attributes.lifecycle !== "archived" && !note.path.startsWith("archive/"))
@@ -728,15 +677,12 @@ function oldestStatuses(notes: readonly Note[]): string | null {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** `29 Oct` from a date or timestamp. */
 export function dayMonth(value: string): string {
   return `${Number(value.slice(8, 10))} ${MONTHS[Number(value.slice(5, 7)) - 1]}`;
 }
-/** `6 Nov 2026`. */
 export function dayMonthYear(value: string): string {
   return `${dayMonth(value)} ${value.slice(0, 4)}`;
 }
-/** `1 day`, `8 days`: the singular for 1 (assistant.md §4.1). */
 export function count(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }

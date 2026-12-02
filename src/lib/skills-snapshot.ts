@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { loadSchemas } from "./schemas.ts";
 import { satisfies } from "./skills-range.ts";
 
-/** A skill snapshot's manifest, `snapshot.json` (spec/skills-delivery.md §2, decision 0059). */
 export interface SnapshotFile { path: string; sha256: string; bytes: number }
 export interface SnapshotSkill { name: string; targets: string[]; files: SnapshotFile[] }
 export interface Manifest {
@@ -19,14 +18,12 @@ export interface Manifest {
   skills: SnapshotSkill[];
 }
 
-/** Files a reader ignores at the top of a snapshot (§2). */
 export const OPTIONAL_FILES = new Set(["README.md", "LICENSE", "NOTICE.md"]);
 export const TREES = [".agents/skills", ".claude/skills"] as const;
 
 export const sha256 = (bytes: Buffer | string): string => createHash("sha256").update(bytes).digest("hex");
 export const byteOrder = (a: string, b: string): number => Buffer.compare(Buffer.from(a), Buffer.from(b));
 
-/** §2.2: the hash of the sorted `<sha256>  <skill>/<path>` lines. */
 export function computeIntegrity(skills: readonly SnapshotSkill[]): string {
   const lines = skills
     .flatMap((skill) => skill.files.map((file) => ({ key: `${skill.name}/${file.path}`, line: `${file.sha256}  ${skill.name}/${file.path}\n` })))
@@ -35,19 +32,16 @@ export function computeIntegrity(skills: readonly SnapshotSkill[]): string {
   return `sha256-${sha256(Buffer.from(lines.join(""), "utf8"))}`;
 }
 
-/** The first schema error as `<pointer> <message>` (cli.md INPUT_INVALID uses pointer and message). */
 export function firstSchemaError(errors: ReadonlyArray<{ keyword: string; instancePath: string; message?: string }> | null | undefined): string {
   const error = (errors ?? []).find((entry) => !["if", "anyOf", "allOf", "oneOf"].includes(entry.keyword)) ?? errors?.[0];
   return error === undefined ? "invalid" : `${error.instancePath === "" ? "/" : error.instancePath} ${error.message ?? error.keyword}`;
 }
 
-/** §2.3 rule 3 on a schema-valid manifest. */
 function sorted(values: readonly string[]): boolean {
   for (let index = 1; index < values.length; index += 1) if (byteOrder(values[index - 1]!, values[index]!) >= 0) return false;
   return true;
 }
 
-/** Manifest checks 3 and 4 (§2.3) on a manifest that passes its schema; the reason id, or null. */
 export function manifestOrderAndIntegrity(manifest: Manifest): "manifest-order" | "integrity" | null {
   if (!sorted(manifest.skills.map((skill) => skill.name))) return "manifest-order";
   for (const skill of manifest.skills) if (!sorted(skill.targets) || !sorted(skill.files.map((file) => file.path))) return "manifest-order";
@@ -55,9 +49,7 @@ export function manifestOrderAndIntegrity(manifest: Manifest): "manifest-order" 
 }
 
 export interface SnapshotCheck {
-  /** The manifest when it passes its schema (rules 1–2), whatever the later rules say. */
   manifest: Manifest | null;
-  /** `<id>` or `<id>: <path>` (§2.3), or null when the folder is a valid snapshot. */
   reason: string | null;
 }
 
@@ -71,7 +63,6 @@ function kindOf(path: string): Kind {
   }
 }
 
-/** §2.3: validate the snapshot folder at `folder`, rules in order, stopping at the first failure. */
 export function validateSnapshot(folder: string): SnapshotCheck {
   const manifestPath = join(folder, "snapshot.json");
   if (kindOf(manifestPath) !== "file") return { manifest: null, reason: "manifest-missing" };
@@ -111,10 +102,6 @@ export function validateSnapshot(folder: string): SnapshotCheck {
   return { manifest, reason: null };
 }
 
-/**
- * Entries under `folder` that are neither a listed file (a regular file) nor a folder on a listed file's path; an unlisted folder is one
- * entry. Paths relative to `folder`. `absent(path)` lets a caller hide entries a planned write removes.
- */
 export function unlistedEntries(folder: string, listed: readonly string[], absent: (path: string) => boolean = () => false): string[] {
   const files = new Set(listed);
   const folders = new Set(listed.flatMap((path) => path.split("/").slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join("/"))));
@@ -135,7 +122,6 @@ export function unlistedEntries(folder: string, listed: readonly string[], absen
   return out;
 }
 
-/** A folder every file of which a planned write removes (so the write prunes it too). Not for the empty case without a plan. */
 function allAbsent(full: string, relative: string, absent: (path: string) => boolean): boolean {
   let entries;
   try { entries = readdirSync(full, { withFileTypes: true }); } catch { return false; }
@@ -149,7 +135,6 @@ function allAbsent(full: string, relative: string, absent: (path: string) => boo
   return any;
 }
 
-/** Key order of §2, so the manifest serialises the same way however it was read. */
 export function canonicalManifest(manifest: Manifest): Manifest {
   return {
     format: manifest.format,
@@ -175,11 +160,9 @@ export interface ManifestMeta {
   cli: string;
   source: Manifest["source"];
   upstream: Manifest["upstream"];
-  /** Targets of each skill; `["brain"]` when absent. */
   targets?: (name: string) => string[];
 }
 
-/** The generator: a manifest for every skill folder under `folder` (entries starting with `.` are skipped), as §2 and §9 describe. */
 export function buildManifest(folder: string, meta: ManifestMeta): Manifest {
   const skills: SnapshotSkill[] = [];
   const names = readdirSync(folder, { withFileTypes: true })
@@ -208,16 +191,13 @@ export function buildManifest(folder: string, meta: ManifestMeta): Manifest {
 }
 
 export interface PackageSnapshot {
-  /** The package snapshot folder, `<package root>/.agents/skills`. */
   folder: string;
   manifest: Manifest | null;
   reason: string | null;
-  /** Valid and the running CLI satisfies its range (§2.3). */
   compatible: boolean;
   running: string;
 }
 
-/** The snapshot shipped at `<root>/.agents/skills/`, checked against `running` (§1, §2.3). */
 export function packageSnapshot(root: string, running: string): PackageSnapshot {
   const folder = join(root, ".agents", "skills");
   const check = validateSnapshot(folder);
@@ -225,7 +205,6 @@ export function packageSnapshot(root: string, running: string): PackageSnapshot 
   return { folder, manifest: check.manifest, reason: check.reason, compatible, running };
 }
 
-/** `{reason}` of SKILLS_SNAPSHOT_INVALID (cli.md §5.28): the §2.3 reason, or the range the running CLI misses. */
 export function packageProblem(snapshot: PackageSnapshot): string | null {
   if (snapshot.reason !== null) return snapshot.reason;
   return snapshot.compatible ? null : `not compatible with ${snapshot.running} (${snapshot.manifest!.cli})`;

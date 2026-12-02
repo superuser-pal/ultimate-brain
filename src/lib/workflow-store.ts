@@ -13,11 +13,8 @@ import { appendLog } from "./log.ts";
 import { loadSchemas } from "./schemas.ts";
 import { formatTimestamp } from "./time.ts";
 
-// Workflow records in the brain (spec/connected-workflows.md §3.2, §7, §10.1): `_workflows/<wf-id>/`, written and committed by the CLI.
-
 export const WORKFLOWS_DIR = "_workflows";
 
-// The records are JSON objects whose shapes spec/schemas/workflow.schema.json holds; they are typed loosely here and validated before each write.
 export type Json = Record<string, any>;
 
 export interface WorkflowSummary { id: string; state: string; folder: { name: string; repo?: string }; destination: { project?: string; area?: string; factory?: string } }
@@ -26,7 +23,6 @@ function readJson(path: string): unknown {
   try { return JSON.parse(readFileSync(path, "utf8")); } catch { return undefined; }
 }
 
-/** Every `workflow.json` that parses, ordered by id. Unreadable records are left to lint's `workflow-record`. */
 export function listWorkflows(root: string): WorkflowSummary[] {
   const dir = join(root, WORKFLOWS_DIR);
   if (!existsSync(dir)) return [];
@@ -41,13 +37,11 @@ export function listWorkflows(root: string): WorkflowSummary[] {
 export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export const isOpen = (workflow: { state: string }): boolean => workflow.state === "connected" || workflow.state === "paused";
 
-/** The open (connected or paused) workflow whose `folder.repo` is this repo, or whose destination is its Factory, as `{ id, state }`, or null (§3.1 allows at most one). */
 export function openWorkflowForRepo(root: string, repo: string, factory?: string): { id: string; state: string } | null {
   const found = listWorkflows(root).find((workflow) => isOpen(workflow) && (workflow.folder?.repo === repo || (factory !== undefined && workflow.destination?.factory === factory)));
   return found === undefined ? null : { id: found.id, state: found.state };
 }
 
-/** Every record id under `_workflows/` (for id generation). */
 export function recordIds(root: string): Set<string> {
   const ids = new Set<string>();
   const dir = join(root, WORKFLOWS_DIR);
@@ -62,7 +56,6 @@ export function recordIds(root: string): Set<string> {
   return ids;
 }
 
-/** Who has a Notion task already (§8.4): an item of any open workflow with its page, or the `wi-` id that is its Brain ID, `null` values when this brain has no record of it. */
 export interface TaskHolder { workflow: string | null; item: string | null; holder: Json | null }
 
 export function taskHolder(root: string, page: string, brainId: string | null): TaskHolder | null {
@@ -83,7 +76,6 @@ export function taskHolder(root: string, page: string, brainId: string | null): 
   return wi === null ? null : byId ?? { workflow: null, item: null, holder: null };
 }
 
-/** A workflow's records as read, and the writes a command stages on them. Paths are brain-relative. */
 export class Records {
   readonly root: string;
   readonly id: string;
@@ -92,10 +84,8 @@ export class Records {
   artifacts = new Map<string, Json>();
   ops = new Map<string, Json>();
   adoption: Json | null = null;
-  /** The JSON text of each record when read (null: created by this command), keyed by path. */
   private readonly original = new Map<string, string | null>();
   private readonly deleted = new Set<string>();
-  /** The `brain.json` text to write in the same commit (§3.5: ending a plain folder's Factory archives its entry). */
   brainJson: string | null = null;
   private readonly ids: Set<string>;
 
@@ -106,7 +96,6 @@ export class Records {
     this.ids = recordIds(root);
   }
 
-  /** Load a workflow's records: WORKFLOW_NOT_FOUND when there is none. */
   static load(root: string, id: string): Records {
     const dir = join(root, WORKFLOWS_DIR, id);
     const workflow = /^wf-[0-9a-z]{8}$/.test(id) ? readJson(join(dir, "workflow.json")) : undefined;
@@ -128,7 +117,6 @@ export class Records {
     return records;
   }
 
-  /** A new workflow's records, written on commit. */
   static create(root: string, workflow: Json): Records {
     return new Records(root, workflow.id as string, workflow);
   }
@@ -143,7 +131,6 @@ export class Records {
     return id;
   }
 
-  /** The revision a record had when read (0 for a new one). */
   originalRev(path: string): number {
     const text = this.original.get(path);
     return text === undefined || text === null ? 0 : (JSON.parse(text).rev as number);
@@ -154,7 +141,6 @@ export class Records {
     this.deleted.add(this.pathOf("ops", id));
   }
 
-  /** The records whose content changed, each with its new revision, and the deleted ops. */
   private changes(): Array<[string, Json | null]> {
     const current: Array<[string, Json]> = [[this.workflowPath, this.workflow]];
     for (const [id, item] of this.items) current.push([this.pathOf("items", id), item]);
@@ -174,14 +160,8 @@ export class Records {
     return out.sort(([a], [b]) => compare(a, b));
   }
 
-  /** Whether the command changed anything. */
   get dirty(): boolean { return this.changes().length > 0; }
 
-  /**
-   * Validate and commit every change as one journaled operation (§10.1, capture-and-review §7.11): STALE_RECORD when a record changed on
-   * disk since it was read; BRAIN_BUSY when Git's index lock stays for 10 seconds. `guard` runs right before the write, after another writer's
-   * commit was waited for, and may refuse. Returns the brain commit's op id, or null when nothing changed.
-   */
   async commit(now: Date, command: string, guard?: () => void): Promise<string | null> {
     const changes = this.changes();
     if (changes.length === 0) return null;
@@ -220,7 +200,7 @@ export class Records {
       await appendLog(this.root, now, [{ op: "workflow", id: "-", title: this.id, pairs: [["command", command.replaceAll(" ", "-")]] }]);
       await commitWithOp(this.root, op, entries.map((entry) => entry.path), `workflow: ${command} ${this.id}`);
     } catch (error) {
-      try { await recoverAll(this.root); } catch { /* the journal stays; every command refuses until recover */ }
+      try { await recoverAll(this.root); } catch {}
       throw error instanceof BrainError ? error : new BrainError("INTERNAL", `The write failed and was rolled back: ${error instanceof Error ? error.message : String(error)}`);
     }
     await removeJournal(this.root, op);
@@ -236,7 +216,6 @@ export const serialize = (record: Json): string => `${JSON.stringify(record, nul
 const exec = promisify(execFile);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Wait up to 10 seconds for Git's index lock to go (§10.1), then BRAIN_BUSY. */
 export async function waitForIndex(root: string): Promise<void> {
   let lock: string;
   try { lock = (await exec("git", ["rev-parse", "--git-path", "index.lock"], { cwd: root })).stdout.trim(); } catch { return; }
@@ -249,7 +228,6 @@ export async function waitForIndex(root: string): Promise<void> {
 
 export interface RecordProblem { path: string; message: string }
 
-/** Lint's `workflow-record` (connected-workflows.md §12): a record that fails its schema, or an operation, map entry or dependency naming a record that doesn't exist. */
 export function workflowRecordProblems(root: string): RecordProblem[] {
   const dir = join(root, WORKFLOWS_DIR);
   if (!existsSync(dir)) return [];

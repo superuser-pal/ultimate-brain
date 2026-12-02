@@ -11,11 +11,9 @@ import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld }
 import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** One `brain note new` input item (spec/cli.md §5.5). */
 export interface NoteInput {
   type: string;
   id?: string;
-  /** `brain note new` only, on a person or org: notes the user said this one is not (spec/cli.md §5.5, CC-207). */
   distinct_from?: string[];
   title: string;
   file_date?: string;
@@ -34,27 +32,22 @@ export interface SkippedNote {
   input_index: number;
   reason: "DUPLICATE_SOURCE" | "ALREADY_KEPT" | "WITHHELD_MATCH";
   existing: string;
-  /** `WITHHELD_MATCH` only, when the matching note's title is withheld: the label an answer cites it by (eligibility.md §6 rule 3). */
   cite?: string;
 }
 
 export interface StagedNotes {
   created: CreatedNote[];
   skipped: SkippedNote[];
-  /** Input pointer of each staged path, to report lint errors against the input. */
   pointers: Map<string, string>;
 }
 
 const ITEM_KEYS = ["type", "id", "title", "file_date", "frontmatter", "body"];
-/** Types `note new` compares with the names the brain withholds (spec/cli.md §5.5, CC-207). */
 const ENTITY_TYPES = new Set(["person", "org"]);
 const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
-/** Types you create, or the brain writes only after your yes: no Lifecycle in Notion, `reviewed` from creation (0070). */
 export const NO_LIFECYCLE_PROPERTY = new Set(["domain", "area", "goal", "project", "org"]);
 const NEW_NOTE_TYPES = new Set([...KNOWLEDGE_TYPES, "source"].filter((type) => type !== "concept"));
 const FORBIDDEN_KEYS = ["id", "type", "title", "created", "updated", "lifecycle"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-/** Types whose path uses the note's own `date` (spec/cli.md §3.8). */
 const DATED_BY_FIELD = new Set(["meeting", "decision"]);
 
 function isDate(value: unknown): boolean {
@@ -63,7 +56,6 @@ function isDate(value: unknown): boolean {
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 }
 
-/** Shape problems of one input item; `withId: false` for a proposal's `note`, which has no id; `distinctFrom` for `brain note new`'s items. */
 export function checkNoteInput(value: unknown, pointer: string, withId = true, distinctFrom = false): InputProblem[] {
   if (!isRecord(value)) return [{ pointer, message: "must be an object" }];
   const keys = withId ? ITEM_KEYS : ITEM_KEYS.filter((key) => key !== "id");
@@ -97,7 +89,6 @@ export function checkNoteInput(value: unknown, pointer: string, withId = true, d
       if (forbidden.includes(key)) at(`frontmatter/${escapePointer(key)}`, "is set by the CLI");
     }
     if (value.type === "source") {
-      // Read on existing sources, never written again (spec/cli.md §5.5, 0049).
       if (value.frontmatter.keep !== undefined) at("frontmatter/keep", "is the name before 0.6.0: use only_keep");
       for (const key of ["notion_text", "notion_parts", "notion_text_requested"]) {
         if (value.frontmatter[key] !== undefined) at(`frontmatter/${key}`, "is retired in 0.6.0: Keep as document gives the whole text");
@@ -110,17 +101,10 @@ export function checkNoteInput(value: unknown, pointer: string, withId = true, d
 
 export interface StageOptions {
   now: Date;
-  /** Lifecycle of new knowledge notes; `sync apply` keeps the one set in Notion. Default `draft` (0003). */
   lifecycle?: string;
-  /** `brain note new`: skip a person or org whose name matches one the brain withholds (`WITHHELD_MATCH`, spec/cli.md §5.5, CC-207). */
   withheldMatch?: boolean;
 }
 
-/**
- * Stage new notes in the workspace (spec/cli.md §5.5) without validating them, so a caller can
- * stage related writes (a meeting back-reference) first. Items must have passed `checkNoteInput`.
- * Throws ID_IN_USE when an input id already exists or repeats in the batch.
- */
 export function stageNotes(
   workspace: Workspace,
   items: readonly NoteInput[],
@@ -138,7 +122,6 @@ export function stageNotes(
   });
   if (clashes.length > 0) throw new BrainError("ID_IN_USE", `${clashes[0]!.pointer} ${clashes[0]!.message}`, clashes);
 
-  // attached_to names a source that exists, or comes earlier in the batch, and isn't attached itself (spec/cli.md §5.5, 0042).
   const parents: InputProblem[] = [];
   items.forEach((item, index) => {
     const parent = item.type === "source" ? item.frontmatter.attached_to : undefined;
@@ -153,7 +136,6 @@ export function stageNotes(
       : undefined;
     if (problem !== undefined) parents.push({ pointer: `${pointerOf(index)}/frontmatter/attached_to`, message: problem });
   });
-  // replaces names a source, existing or earlier in the batch, that no other source replaces (spec/cli.md §5.5, 0045).
   const replaced = new Map<string, string>();
   for (const note of workspace.notes) if (note.type === "source" && typeof note.attributes.replaces === "string") replaced.set(note.attributes.replaces, note.id);
   items.forEach((item, index) => {
@@ -167,7 +149,6 @@ export function stageNotes(
     if (problem !== undefined) parents.push({ pointer: `${pointerOf(index)}/frontmatter/replaces`, message: problem });
     replaced.set(String(earlier), item.id ?? `/notes/${index}`);
   });
-  // A repo file names a linked repo of brain.json (0042).
   const repoNames = new Set(Array.isArray(workspace.config.repos) ? workspace.config.repos.filter(isRecord).map((repo) => repo.name) : []);
   items.forEach((item, index) => {
     const repo = item.type === "source" ? item.frontmatter.repo : undefined;
@@ -176,7 +157,6 @@ export function stageNotes(
   parents.push(...documentProblems(workspace, items, pointerOf));
   parents.push(...checkedSourceProblems(workspace, items, pointerOf));
   parents.push(...checkedOriginalProblems(workspace, items, pointerOf));
-  // distinct_from names existing notes of the item's type (spec/cli.md §5.5).
   items.forEach((item, index) => {
     (item.distinct_from ?? []).forEach((id, position) => {
       const type = workspace.get(id)?.type;
@@ -198,7 +178,6 @@ export function stageNotes(
     const attributes: Record<string, unknown> = { type: item.type, title: item.title, ...item.frontmatter };
     if (KNOWLEDGE_TYPES.has(item.type)) attributes.lifecycle = options.lifecycle ?? (NO_LIFECYCLE_PROPERTY.has(item.type) ? "reviewed" : "draft");
     if (item.type === "reference" && attributes.origin === "whole") {
-      // The source's own text needs no Review; one whole Document per source (spec/cli.md §5.5, 0049).
       const source = String((attributes.sources as unknown[])[0]);
       const kept = workspace.notes.find((note) => note.type === "reference" && note.attributes.origin === "whole" && Array.isArray(note.attributes.sources) && note.attributes.sources[0] === source)?.id
         ?? wholeKept.get(source);
@@ -208,19 +187,14 @@ export function stageNotes(
       }
       attributes.lifecycle = "reviewed";
     }
-    // A workflow Document carries an artifact the user approved (connected-workflows.md §6.3).
     if (item.type === "reference" && attributes.origin === "workflow") attributes.lifecycle = "reviewed";
-    // So does a decision a connected workflow publishes: the user approved it (0071).
     if (item.type === "decision" && attributes.workflow !== undefined) attributes.lifecycle = "reviewed";
     if (item.type === "reference" && attributes.origin === "promoted") {
-      // A promoted Document stands where its note stands (0049).
       attributes.lifecycle = workspace.get(String(attributes.promoted_from))?.attributes.lifecycle ?? attributes.lifecycle;
     }
     if (item.type === "source") {
       const hash = `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
       const sourceKey = attributes.source_key;
-      // A new version (replaces) is compared by its text only, so a corrected input can be read again (0045).
-      // The same Inbox row, task page or checked row is one input whatever its text: a capture, a task (0100) or a checked row (0098) by its key.
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined);
       const duplicate = workspace.notes.find((note) =>
@@ -261,11 +235,6 @@ export function stageNotes(
 
 interface WithheldNames { id: string; type: string; slugs: string[]; cite?: string }
 
-/**
- * The names of existing people and orgs that an answer surface withholds (spec/cli.md §5.5, eligibility.md §6, CC-207), lowest id first: the
- * title and aliases of a note left out whole or in the awaiting-cleanup form (with its cite label), else the aliases the surface leaves out.
- * Empty without suppression records. An unreadable record fails closed (`SUPPRESSIONS_UNREADABLE`).
- */
 function withheldNames(root: string, notes: readonly Note[]): WithheldNames[] {
   const people = notes.filter((note) => ENTITY_TYPES.has(note.type));
   if (people.length === 0) return [];
@@ -284,7 +253,6 @@ function withheldNames(root: string, notes: readonly Note[]): WithheldNames[] {
   return result;
 }
 
-/** Normalized body as `stageNotes` writes it: LF line endings and a trailing newline. */
 function writtenBody(body: string): string {
   const lf = body.replace(/\r\n?/g, "\n");
   return lf === "" || lf.endsWith("\n") ? lf : `${lf}\n`;
@@ -294,7 +262,6 @@ function sha256(body: string): string {
   return `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
 }
 
-/** The Document rules of spec/cli.md §5.5 (0049) that the JSON Schema can't state. */
 function documentProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   const problems: InputProblem[] = [];
   const promoted = new Map<string, string>();
@@ -303,10 +270,8 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
     if (item.type !== "reference") return;
     const at = (key: string, message: string) => problems.push({ pointer: `${pointerOf(index)}/${key}`, message });
     const { origin, sources, promoted_from: from, question } = item.frontmatter;
-    // A part of an input is a checked row since 0.16.0, whose Document is a whole one (0098 §4, capture-and-review §12.2).
     if (origin === "part") return at("frontmatter/origin", "a part is no longer written: the part goes to the Inbox as a checked row, whose Document is whole (decision 0098 §4)");
     if (question !== undefined) {
-      // The question a task tracks, on the Document kept from that task (0100 §2, capture-and-review §13.4).
       if (typeof question !== "string" || workspace.get(question)?.type !== "question") at("frontmatter/question", `${String(question)} is not an existing question`);
       const id = Array.isArray(sources) && typeof sources[0] === "string" ? sources[0] : undefined;
       const kind = id === undefined ? undefined : workspace.get(id)?.attributes.kind ?? items.slice(0, index).find((candidate) => candidate.id === id && candidate.type === "source")?.frontmatter.kind;
@@ -325,7 +290,6 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
     }
     if (origin === "promoted" && typeof from === "string") {
       const type = workspace.get(from)?.type;
-      // Promote is on decisions only since 0.9.1, and only reviewed knowledge is promoted: a draft's Document would get no page (0071).
       if (type !== "decision") return at("frontmatter/promoted_from", `${from} is not an existing decision`);
       const lifecycle = workspace.get(from)?.attributes.lifecycle;
       if (lifecycle !== "reviewed" && lifecycle !== "disputed") return at("frontmatter/promoted_from", `${from} is ${String(lifecycle)}: only a reviewed or disputed note is promoted (approve it first)`);
@@ -337,12 +301,9 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
   return problems;
 }
 
-/** Kinds a checked row's original may have (capture-and-review §12.1): a document, never minutes, a capture or a task. */
 export const CHECKABLE_KINDS = new Set(["document", "email", "chat", "note"]);
-/** One `What changed` line: `Dropped: …` or `Altered: …` with text after it (spec/cli.md §5.5, §5.35; 0098 §5). */
 export const CHANGE_LINE = /^(Dropped|Altered): [^\n]*\S[^\n]*$/;
 
-/** A checked row's source and a task source (spec/cli.md §5.5; 0098 §4, §5; 0100 §2), the rules the JSON Schema can't state. */
 function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   const problems: InputProblem[] = [];
   items.forEach((item, index) => {
@@ -377,7 +338,6 @@ function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[]
   return problems;
 }
 
-/** The checked version of each original (capture-and-review §12.7): `checked_from` → the checked source, in the brain or in the batch. */
 export function checkedVersions(notes: readonly Note[], items: readonly NoteInput[] = []): Map<string, string> {
   const versions = new Map<string, string>();
   for (const note of notes) if (note.type === "source" && typeof note.attributes.checked_from === "string" && !versions.has(note.attributes.checked_from)) versions.set(note.attributes.checked_from, note.id);
@@ -387,12 +347,10 @@ export function checkedVersions(notes: readonly Note[], items: readonly NoteInpu
   return versions;
 }
 
-/** `CHECKED_ORIGINAL` (spec/cli.md §5.5): a knowledge note of the batch never cites an original whose checked version exists. */
 function checkedOriginalProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   const problems: InputProblem[] = [];
   items.forEach((item, index) => {
     if (!KNOWLEDGE_TYPES.has(item.type) || !Array.isArray(item.frontmatter.sources)) return;
-    // A checked version earlier in the batch counts, as one in the brain does.
     const versions = checkedVersions(workspace.notes, items.slice(0, index));
     for (const id of item.frontmatter.sources) {
       const version = typeof id === "string" ? versions.get(id) : undefined;
@@ -402,7 +360,6 @@ function checkedOriginalProblems(workspace: Workspace, items: readonly NoteInput
   return problems;
 }
 
-/** A source's `area` and `projects` name existing notes of those types (spec/cli.md §5.5, 0050). */
 function assertPlacesExist(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): void {
   const problems: InputProblem[] = [];
   items.forEach((item, index) => {
@@ -416,10 +373,6 @@ function assertPlacesExist(workspace: Workspace, items: readonly NoteInput[], po
   if (problems.length > 0) throw new BrainError("UNKNOWN_ID", `${problems[0]!.pointer} ${problems[0]!.message}`, problems);
 }
 
-/**
- * Throw INPUT_INVALID if the staged writes add lint errors anywhere in the brain (spec/cli.md
- * §3.6.1). Errors in a staged file point at its input item; others name the file and point at `root`.
- */
 export function assertStagedValid(workspace: Workspace, pointers: ReadonlyMap<string, string>, root = ""): void {
   const problems = workspace.newErrors().map((issue) => {
     const pointer = pointers.get(issue.path);

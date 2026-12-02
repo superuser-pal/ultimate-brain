@@ -11,15 +11,10 @@ import { modulesOf } from "./modules.ts";
 import { styleLines, styleParagraph } from "./style.ts";
 import { TREES, type Manifest, type SnapshotSkill } from "./skills-snapshot.ts";
 
-/**
- * The files `brain link` manages in a linked repo (spec/cli.md §5.12): `.brain`, the instruction block in AGENTS.md and CLAUDE.md, and
- * the linked skills in both trees. Shared by `brain link` and by `brain upgrade`, which refreshes every registered project (§5.15 step 9).
- */
 export const START = "<!-- ultimate-brain:start -->";
 export const END = "<!-- ultimate-brain:end -->";
 const STACK = KEBAB;
 
-/** The skills `link` installs and where their bytes come from (spec/skills-delivery.md §6.2). */
 export interface LinkSource { source: "brain" | "package"; manifest: Manifest; folder: string; skills: SnapshotSkill[] }
 
 export interface PlannedFile {
@@ -29,12 +24,10 @@ export interface PlannedFile {
 }
 
 
-/** What `brain link` would write in `root`: `.brain`, AGENTS.md, CLAUDE.md and the skill files, in that order, with the retired skills. */
 export async function planLinkedRepo(root: string, input: {
   notes: readonly Note[];
   config: Record<string, unknown>;
   brainRoot: string;
-  /** For `~/` in a stored path. */
   home?: string;
   source: LinkSource;
   options: Record<string, string | boolean | string[] | undefined>;
@@ -66,13 +59,11 @@ export async function planLinkedRepo(root: string, input: {
   return { planned, marker, retired, names };
 }
 
-/** Write a plan, then remove the emptied folders of the retired skills. */
 export async function applyLinkedRepo(root: string, planned: readonly PlannedFile[], retired: readonly string[]): Promise<void> {
   await writePlan(root, planned);
   for (const name of retired) for (const tree of TREES) await removeEmptyFolders(join(root, tree, name));
 }
 
-/** A planned file's action as `brain link` reports it. */
 export function plannedAction(file: PlannedFile): "created" | "updated" | "unchanged" | "removed" {
   return file.before === null ? "created" : file.after === null ? "removed" : file.before === file.after ? "unchanged" : "updated";
 }
@@ -144,24 +135,13 @@ function orderedMarker(marker: RepoMarker): RepoMarker {
   return ordered;
 }
 
-/** cli.md §5.12 "Recall paragraph" (0074, memory.md §7), normative bytes. */
 const RECALL_PARAGRAPH = "At the start of substantive work, run `brain recall --pack --json` here and read its `text`: the user's lessons for this repo and where its work stopped. Mention a memory only when it shapes your approach. When the user says \"wrap up\", run the closing review of the `brain-query` skill: the lessons the user approves there are the one write this repo makes to the brain.";
 
-/** Whether `settings.recall` is `opening` (schema §12); `off` or absent leaves the paragraph out. */
 export function recallOpening(config: Record<string, unknown>): boolean {
   const settings = config.settings;
   return isRecord(settings) && settings.recall === "opening";
 }
 
-/**
- * The block of cli.md §5.12; the recall paragraph follows the `How:` paragraph when `settings.recall` is `opening`,
- * the Factory paragraph and the workflow lines join it when brain-workflow is among the linked skills (skills-delivery §9.7), and the style paragraph
- * goes right before the read-only line when the brain's `settings.style` has style lines (§5.3.1).
- */
-/**
- * The Area's Domain for the `- Domain:` line (0089, cli §5.12): only with the Domains module on, and only a domain note that isn't archived.
- * A linked folder shows its own place, never the rest of the brain's structure.
- */
 function domainOf(area: Note | undefined, notes: readonly Note[], config: Record<string, unknown>): Note | undefined {
   if (area === undefined || !modulesOf(config).domains || typeof area.attributes.domain !== "string") return undefined;
   const domain = notes.find((note) => note.id === area.attributes.domain && note.type === "domain");
@@ -171,14 +151,12 @@ function domainOf(area: Note | undefined, notes: readonly Note[], config: Record
   return archived ? undefined : domain;
 }
 
-/** The name of the Factory this folder is, when a workflow of it isn't ended (cli §5.12 "Factory paragraph", 0113 §5); null in every other case. */
 function connectedFactory(root: string, input: { config: Record<string, unknown>; brainRoot: string; home?: string }): string | null {
   if (!factoriesOn(input.config)) return null;
   const factory = factoryAt(input.config, root, input.home);
   return factory === undefined || factoryWorkflow(input.brainRoot, factory.id) === null ? null : factory.name;
 }
 
-/** cli.md §5.12 "Factory paragraph", normative bytes. */
 const factoryParagraph = (name: string): string => `This folder is the Factory **${name}** in Notion. Start a session here with the \`brain-workflow\` skill, which reads this Factory's open tasks (To Do and Doing). With no request from the user, list them and ask which one before you plan anything; with a request, stop only if one of them might be it. Agree how to do a task before you build it. At the end set its status and write the Factory's overview.`;
 
 export function instructionBlock(project: Note | undefined, area: Note | undefined, linked: readonly string[], recall: boolean, style: readonly string[] = [], domain?: Note, factory: string | null = null): string {
@@ -250,10 +228,6 @@ export function hasAgentImport(content: string): boolean {
   return content.split(/\r?\n/).some((line) => line === "@AGENTS.md");
 }
 
-/**
- * Whether the repo's CLAUDE.md is a symbolic link to its own AGENTS.md (spec/cli.md §5.12 step 2): such a link is left alone and the block
- * goes only into AGENTS.md. Any other symbolic CLAUDE.md is refused with INSTRUCTIONS_SYMLINK before any write.
- */
 async function claudeLinksToAgents(root: string, agents: string | null): Promise<boolean> {
   const claudePath = join(root, "CLAUDE.md");
   try {
@@ -263,7 +237,7 @@ async function claudeLinksToAgents(root: string, agents: string | null): Promise
     throw error;
   }
   let resolved: string | null = null;
-  try { resolved = await realpath(claudePath); } catch { /* dangling */ }
+  try { resolved = await realpath(claudePath); } catch {}
   if (agents !== null && resolved !== null && resolved === await realpath(join(root, "AGENTS.md"))) return true;
   throw new BrainError(
     "INSTRUCTIONS_SYMLINK",
@@ -284,7 +258,6 @@ export async function readOptional(root: string, path: string): Promise<string |
 }
 
 
-/** Product-owned linked skills (decisions 0029, 0038, 0059): replace changed files, remove stale ones, and remove retired skills. */
 async function planSkills(root: string, source: LinkSource, retired: readonly string[]): Promise<PlannedFile[]> {
   const planned: PlannedFile[] = [];
   for (const prefix of TREES) {
@@ -315,7 +288,6 @@ async function planSkills(root: string, source: LinkSource, retired: readonly st
   return planned.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-/** Remove `folder` and the folders under it once they are empty. */
 async function removeEmptyFolders(folder: string): Promise<void> {
   let entries;
   try { entries = await readdir(folder, { withFileTypes: true }); } catch { return; }

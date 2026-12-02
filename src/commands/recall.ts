@@ -7,7 +7,6 @@ import { requireSuppressions } from "../lib/suppressions.ts";
 const PACK_ONLY = ["task", "budget"] as const;
 const SEARCH_ONLY = ["limit", "include-superseded"] as const;
 
-/** `brain recall --pack` and `brain recall --search` (spec/cli.md §5.33, spec/memory.md §5, §6.1). Read-only. */
 export const recallCommand: Command = {
   name: "recall",
   usage: "brain recall --pack [--repo <path>] [--task <text>] [--budget <n>] | --search <query> [--repo <path>] [--limit <n>] [--include-superseded] [--json]",

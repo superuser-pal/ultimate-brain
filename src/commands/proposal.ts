@@ -6,7 +6,6 @@ import { listProposals, PROPOSAL_STATUSES, stageBacklog, stageProposals, waiting
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 
-/** Why an input item was not written, for the human output (the reasons of spec/cli.md §5.6). */
 const SKIP_TEXT: Record<string, string> = {
   DUPLICATE_PENDING: "same as a pending proposal",
   ALREADY_LINKED: "already linked",
@@ -16,7 +15,6 @@ const SKIP_TEXT: Record<string, string> = {
   SOURCE_EXCLUDED: "rests on content you excluded from the brain",
 };
 
-/** `brain proposal new --input <file|-> [--dry-run]` (spec/cli.md §5.6). */
 export const proposalNewCommand: Command = {
   name: "proposal new",
   usage: "brain proposal new --input <file|-> [--dry-run] [--json]",
@@ -50,7 +48,6 @@ export const proposalNewCommand: Command = {
 
 const HELD_TITLE = "held: rests on content you excluded from the brain";
 
-/** `brain proposal list [--status <s>[,<s>…]] [--target <id>]` and `--waiting [--target <id>]` (spec/cli.md §5.6). */
 export const proposalListCommand: Command = {
   name: "proposal list",
   usage: "brain proposal list [--status <s>[,<s>…] | --waiting] [--target <id>] [--json]",
@@ -60,7 +57,6 @@ export const proposalListCommand: Command = {
   needsBrain: true,
   async run({ args, brain }) {
     if (args.options.waiting === true) {
-      // What the session asks, in the order of its questions, and the withheld ones apart (cli §5.6, capture-and-review §7.5).
       if (args.options.status !== undefined) throw new BrainError("USAGE", "--waiting lists pending proposals: it takes no --status");
       const workspace = await Workspace.open(brain!);
       const data = waitingProposals(workspace, args.options.target as string | undefined);
@@ -80,7 +76,6 @@ export const proposalListCommand: Command = {
   },
 };
 
-/** `brain proposal backlog [--dry-run]` (spec/cli.md §5.6, 0041). */
 export const proposalBacklogCommand: Command = {
   name: "proposal backlog",
   usage: "brain proposal backlog [--dry-run] [--json]",
@@ -101,7 +96,6 @@ export const proposalBacklogCommand: Command = {
   },
 };
 
-/** `brain proposal revise` (spec/cli.md §5.27): retired in 0.16.0 by decision 0096. Writes nothing. */
 export const proposalReviseCommand: Command = {
   name: "proposal revise",
   usage: "brain proposal revise --input <file|-> [--dry-run] [--json]",
@@ -114,7 +108,6 @@ export const proposalReviseCommand: Command = {
   },
 };
 
-/** `brain proposal settle --input <file|-> [--dry-run]` (spec/cli.md §5.6, assistant.md §6.4): what the skill did with each Notion write. */
 export const proposalSettleCommand: Command = {
   name: "proposal settle",
   usage: "brain proposal settle --input <file|-> [--dry-run] [--json]",

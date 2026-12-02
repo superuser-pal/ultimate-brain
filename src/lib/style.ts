@@ -1,8 +1,3 @@
-/**
- * The response style (decision 0081; spec/schema.md §12 `settings.style`, spec/cli.md §5.3.1): the effective dials, the style lines,
- * the brain's style block in AGENTS.md and the style paragraph of a linked folder's block.
- */
-
 export interface Style { preset: "standard" | "simple"; explain: string; length: string; directness: string }
 
 const DIALS = {
@@ -17,7 +12,6 @@ const PRESETS: Record<Style["preset"], Record<Dial, string>> = {
   simple: { explain: "plain", length: "short", directness: "answer-first" },
 };
 
-/** cli.md §5.3.1's table, normative bytes; Standard's levels have no line. */
 const LINES: Record<Dial, Record<string, string>> = {
   explain: {
     expert: "Don't define terms: the user knows them.",
@@ -37,10 +31,6 @@ export const STYLE_END = "<!-- ultimate-brain:style:end -->";
 const RULES_START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
 const RULES_END = "<!-- ultimate-brain:rules:end -->";
 
-/**
- * The stored preset and each dial's effective value. A key whose value the schema doesn't allow counts as absent, and a `style` that
- * isn't an object as `{}` (cli.md §5.15 step 1a: `upgrade` also reads a `brain.json` that fails the schema).
- */
 export function effectiveStyle(config: Record<string, unknown>): Style {
   const settings = isRecord(config.settings) ? config.settings : {};
   const stored = isRecord(settings.style) ? settings.style : {};
@@ -52,13 +42,11 @@ export function effectiveStyle(config: Record<string, unknown>): Style {
   return { preset, explain: value("explain"), length: value("length"), directness: value("directness") };
 }
 
-/** One line per dial whose effective value isn't Standard's, in the order explain, length, directness. */
 export function styleLines(config: Record<string, unknown>): string[] {
   const style = effectiveStyle(config);
   return (Object.keys(DIALS) as Dial[]).flatMap((dial) => LINES[dial][style[dial]] ?? []);
 }
 
-/** The style block of the brain's AGENTS.md (§5.3.1), without a trailing newline. */
 export function styleBlock(lines: readonly string[]): string {
   return [
     STYLE_START,
@@ -71,7 +59,6 @@ export function styleBlock(lines: readonly string[]): string {
   ].join("\n");
 }
 
-/** The style paragraph of a linked folder's instruction block (§5.3.1, §5.12), without a trailing newline. */
 export function styleParagraph(lines: readonly string[]): string {
   return [
     "The user's response style, from the brain's `settings.style`. It shapes your own words only; show text a command returns exactly as it is.",
@@ -81,12 +68,6 @@ export function styleParagraph(lines: readonly string[]): string {
 
 export type StyleAction = "created" | "updated" | "removed" | "unchanged";
 
-/**
- * The brain's AGENTS.md with its style block written, replaced or removed for `lines` (§5.3.1 "Where"), or `undefined` when the rules
- * markers or the style markers are missing, out of order or duplicated (the caller reports `skipped`, `AGENTS_BLOCK_NOT_FOUND`).
- * A new block goes after one blank line right after the rules end marker; removing one also removes that blank line, so adding then
- * removing restores the bytes.
- */
 export function withStyleBlock(text: string, lines: readonly string[]): { text: string; action: StyleAction } | undefined {
   const rulesStarts = [...text.matchAll(RULES_START)].map((match) => match.index!);
   const rulesEnds = lineStarts(text, RULES_END);
@@ -107,13 +88,11 @@ export function withStyleBlock(text: string, lines: readonly string[]): { text: 
     const next = `${text.slice(0, start)}${styleBlock(lines)}${text.slice(end)}`;
     return { text: next, action: next === text ? "unchanged" : "updated" };
   }
-  // Remove the block's lines and the one blank line before its start marker.
   const blankBefore = text.slice(0, start).endsWith("\n\n");
   if (text[end] === "\n") return { text: `${text.slice(0, blankBefore ? start - 1 : start)}${text.slice(end + 1)}`, action: "removed" };
   return { text: `${text.slice(0, blankBefore ? start - 2 : start)}${text.slice(end)}`, action: "removed" };
 }
 
-/** The offsets of the lines that are exactly `marker`. */
 function lineStarts(text: string, marker: string): number[] {
   const out: number[] = [];
   let at = 0;
