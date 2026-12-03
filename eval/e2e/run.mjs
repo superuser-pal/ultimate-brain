@@ -170,10 +170,11 @@ export function prepBrainJson(prep, j, { budget } = {}) {
 export function prepareReferenceBrain({ brain, gitignore, cli }) {
   if (!existsSync(join(brain, ".gitignore")) && gitignore && existsSync(gitignore)) cpSync(gitignore, join(brain, ".gitignore"));
   const done = [];
-  for (const args of [["index"], ["views"]]) {
+  for (const args of [["index"], ["views", "--check"]]) {
     const r = cli(args);
+    if (r.status !== 0 && args[0] === "views" && r.json?.data) throw new Error(`brain views would change the reference brain's views after its linking, so they would read as unpublished: ${[...r.json.data.written, ...r.json.data.created].join(", ") || JSON.stringify(r.json.data.errors)}`);
     if (r.status !== 0) throw new Error(`brain ${args[0]} failed on the reference brain: ${(r.stderr || r.stdout || "").slice(-400)}`);
-    done.push(args[0]);
+    done.push(args.join(" "));
   }
   return done;
 }
