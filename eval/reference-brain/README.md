@@ -131,7 +131,7 @@ The Git brain grows from [`eval/memory-0.12`](../memory-0.12/README.md). Its not
 | Warning | Count | Why |
 |---|---|---|
 | `no-sources` | 40 | 31 memories from memory-0.12, which have none by design; 6 workflow documents, which take none (schema.md §4, reference); the learned insurance overview; two questions raised in Notion |
-| `skill-competing`, `index-stale`, `unknown-key`, `view-stale`, `skills-unpinned` | 20 | The same as memory-0.12's own brain |
+| `skill-competing`, `index-stale`, `unknown-key`, `skills-unpinned` | 20 | The same as memory-0.12's own brain; no `view-stale`, since the linking builds the views |
 | `orphan` | 5 | Three organisations and two people that nothing links to |
 | `near-duplicate` | 1 | The planted duplicate "J. Aldecott" |
 | `freshness` | 1 | The tax-return list says "as soon as" |
@@ -140,7 +140,7 @@ The Git brain grows from [`eval/memory-0.12`](../memory-0.12/README.md). Its not
 
 After `make-brain.mjs`, both sides describe one state: **the brain synced on the day before the reset at 07:15 UTC, and since then only the planted things happened.** `link.mjs` builds no baseline by hand. It runs the product on the generated brain, with `--now` at that time:
 
-1. `brain sync snapshot` and `brain sync plan` on the seed's rows as they were at that sync, then `brain sync apply` of the plan's `updates`. Each note gets its `notion_fields` (what Notion owns: Status, Priority, the dates, Email) and the body baselines of a Promoted or Workflow Document.
+1. `brain sync snapshot` and `brain sync plan` on the seed's rows as they were at that sync, then `brain sync apply` of the plan's `updates`. Each note gets its `notion_fields` (what Notion owns: Status, Priority, the dates, Email) and the body baselines of a Promoted or Workflow Document. Then `brain views`, as a sync's rebuild runs it: every project's brief and decision log and every area's brief exist, with the Status just applied, before the render. A view it creates gets its id from `ids.mjs` (`view:<path>`) in place of a random one, so two runs give the same bytes (CC-477).
 2. `brain sync render --changed`. Each rendered property and each page body is compared with the seed's row. What agrees goes to `brain sync record`, which writes `notion_published` and `last_synced`.
 3. `brain sync render --changed` again. It must select nothing.
 
@@ -169,7 +169,7 @@ There is no `corrections` entry, no `BOTH_CHANGED`, no `UNKNOWN_BRAIN_ID` and no
 
 Each rule keeps one thing out of the comparison. Nothing else is skipped.
 
-- **A page's sections.** A project's Project brief and an Area's Overview are compared as text. Their `@content` hash is taken as rendered.
+- **A page's sections.** A project's Project brief and Decision log and an Area's Area brain brief are not compared: their `@content` hash is taken as rendered and recorded. The reset never writes a templated page's body, so the test space doesn't hold their text. They are recorded so that the brain, committed with its views built, has nothing to publish: before 0.19.0-rc.3 the end-to-end run built the views after the linking, and `sync-push` selected every area and project (CC-477).
 - **`@notion_body`.** The hash of a body as Notion returns it, converted as the brain converts it. Offline it is the hash of the record's body. With a map, it is the map's `notion_body`, which the reset reads back: `{ "<seed key>": { "page": "…", "notion_body": "sha256:…" } }`. It is recorded both for a page whose text is Git's (the plan's baseline) and for a body the render sends. A page the map gives no read-back for takes no body baseline and is left over as `no_read_back`: the hash of the planned text is not what Notion gives back, and the next plan would hold the page as an unaccepted draft (0.19.0-rc.2).
 - **Key results.** The linker leaves them out of each goal's `notion_fields`, so a goal holds no `key_results` and the first real plan brings them in: one update per goal, holding all its key results (spec/cli.md §5.14.2), which `sync apply` takes. Up to 0.19.0-rc.1 the plan made an update per key result and `sync apply` refused each (CC-458).
 - **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.
