@@ -1,6 +1,6 @@
 # Product design principles
 
-Adopted by [0104](../decisions/0104-product-design-principles.md); §8 added by [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md). Apply these principles when ideating, planning, designing, developing, reviewing and releasing Ultimate Brain features. They guide trade-offs within the existing trust rules and accepted roadmap.
+Adopted by [0104](../decisions/0104-product-design-principles.md); §8 added by [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md); §3's last paragraph by [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md). Apply these principles when ideating, planning, designing, developing, reviewing and releasing Ultimate Brain features. They guide trade-offs within the existing trust rules and accepted roadmap.
 
 ## 1. Simple over complicated
 
@@ -24,6 +24,8 @@ Reuse the [capture lifecycle](../spec/capture-and-review.md), [eligibility contr
 ## 3. Keep Notion small
 
 Use existing databases, views, properties and page sections before proposing another database. During the feature-planning session, the agent reviews the use case against the existing database inventory and records the reuse choice. A new database needs an essential purpose and an explanation of why none of the existing databases can serve it, including the complexity it adds to setup, migration and daily use. This is part of the existing planning review. Factories (0.18.0), the database added under this rule, has its review in [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §1.
+
+A database the user keeps stays theirs ([0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md)): the brain knows it by one line in "Your structure", the agent creates one only under its Area, and only what is marked For the brain is read, never copied. A change that adds or touches a database names its line in "Where things go" or in the registry, and its end-to-end scenario.
 
 ## 4. Minimise the user's effort
 
