@@ -2,6 +2,11 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.19.0-rc.4 — 2026-12-06
+
+
+Skills: ultimate-brain-skills 1.14.4 (sha256-ab76e215fc40a2720c61877cca8efee919660b202f853707a67302572e7cb952)
+
 ## 0.19.0-rc.3 — 2026-12-02
 
 
