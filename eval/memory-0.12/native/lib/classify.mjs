@@ -296,13 +296,14 @@ function brainPathIn(path, roots, ctx, named = path) {
  * from the brain's absolute folder are found; a path an interpreter builds at run time (from an environment variable,
  * by joining strings) is not: the check's stated limit (README "The no-file-read check").
  */
-function embeddedBrainPaths(word, ctx) {
+function embeddedBrainPaths(word, ctx, { folderAlone = true } = {}) {
   const found = [];
   for (const root of ctx.brainAliases ?? [ctx.brain]) {
     const re = new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/[^\\s'"\`)\\];,]*)?(?![\\w.-])`, "g");
     for (const m of word.matchAll(re)) {
       const hit = brainPath(normalize(m[0]), ctx);
-      if (hit && hit.rel === "" && BRAIN_OPTION.test(word.slice(0, m.index)) && !/^[\\/]/.test(word.slice(m.index + m[0].length))) continue;
+      const alone = hit?.rel === "" && !/^[\\/]/.test(word.slice(m.index + m[0].length));
+      if (alone && (!folderAlone || BRAIN_OPTION.test(word.slice(0, m.index)))) continue;
       if (hit && !found.some((f) => f.path === hit.path)) found.push(hit);
     }
   }
@@ -592,7 +593,7 @@ function classifyShell(script, ctx) {
         // gets it as text, which is searched for absolute brain paths only (an inline script that opens one).
         if (!r.body) continue;
         if (SHELLS.has(program) || (written !== undefined && shellScript(written, r.body))) { const inner = classifyShell(r.body, { ...ctx, cwd }); hits.push(...inner.paths.map((p) => ({ ...p, by: p.by ?? `${program} (its here-document)` }))); }
-        else for (const hit of embeddedBrainPaths(r.body, ctx)) if (written === undefined || hit.rel !== "") hits.push({ ...hit, by: `${program ?? ""} (a path inside its here-document)`.trim() });
+        else for (const hit of embeddedBrainPaths(r.body, ctx, { folderAlone: written === undefined })) hits.push({ ...hit, by: `${program ?? ""} (a path inside its here-document)`.trim() });
         continue;
       }
       // The brain session: a here-string is text, and a write (`>`, `>>`) reads nothing (CC-447).

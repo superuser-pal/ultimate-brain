@@ -740,6 +740,7 @@ test("rc.4's hits: git -C <brain> status, git checkout of a path, rm and a scrip
     script("x", `#!/bin/sh\ncd ${B} && head -3 sources/notion/s.md`),
     script("x.py", `print(open(r'${join(brain, "knowledge", "decisions", "a.md")}').read())`),
     script("x.py", `import glob\nprint(glob.glob('${B}/knowledge/*'))`),
+    script("x.py", `print(open(r'${brain}\\knowledge\\decisions\\a.md').read())`),
     `python3 - <<'EOF'\nimport os\nprint(os.listdir('${brain}'))\nEOF`,
     `cat <<'EOF' | python3\nimport os\nprint(os.listdir('${brain}'))\nEOF`,
     `cat $TMPDIR/head.txt - > $TMPDIR/x.py <<'EOF'\nimport os\nprint(os.listdir('${brain}'))\nEOF`,
