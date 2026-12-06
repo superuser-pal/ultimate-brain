@@ -570,6 +570,9 @@ What an unattended run does in each of these cases is in [cli.md](cli.md) §6.1,
 | A transcript file in the drop folder (§3.4.3) | a Meetings row made, then its minutes offered |
 | An unfinished task with no Area and a Project or a Factory (§6.5) | its Area set when the run publishes, counted; nothing asked |
 | Reports module off | reports not touched |
+| A Ready Inbox row with no text and no file (below) | not an input: nothing written in the brain; set Done with the Summary "Empty: nothing to take in" when the run publishes; named under Check |
+
+**An empty Inbox row** (0.19.0, CC-480) is a Ready row whose page body is blank once trimmed and that has no file, in its body or its Files property. Its Name is not text: a row with only a Name ("Untitled capture", or any other) is empty. It is not an input, attended or not: no source, note or proposal, nothing else written in the brain, no `ingest:` commit, and it doesn't count in the budget (cli.md §6.1). When the run publishes, its Brain Status is set to Done with the Summary "Empty: nothing to take in" and nothing else on it changes (decision 0048), so the next run doesn't read it again; the report names it under Check.
 
 ## 9. Notion mechanisms and feasibility
 
