@@ -639,8 +639,8 @@ function classifyShell(script, ctx) {
     }
     // A brain path inside a word: an interpreter's inline script (`python3 -c "open('/…/brain/a.md')"`,
     // `node -e …`) or a here-document's body, whose lines split into words like `open("/…/brain/a.md").read`.
-    for (const word of words) {
-      if (named.has(word)) continue;
+    for (const [k, word] of words.entries()) {
+      if (named.has(word) || folderWords.has(k)) continue;
       for (const hit of embeddedBrainPaths(word, ctx)) hits.push({ ...hit, by: `${program} (a path inside its script)` });
     }
   }
