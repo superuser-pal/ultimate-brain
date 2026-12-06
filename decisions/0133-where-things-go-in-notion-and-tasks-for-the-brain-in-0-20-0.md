@@ -5,7 +5,7 @@
 **Release:** 0.20.0 (§1 to §8); 0.21.0 (§9)
 **Amends:** [0071](0071-a-simpler-notion.md) (Documents gain the Origin Session, §3); [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2 (a database of yours, connected, is listed in "Your structure" with what the brain may do there, §2)
 **Keeps:** [0003](0003-proposal-review-flow.md) (a change to existing knowledge is a proposal); [0018](0018-notion-tasks-mapping.md) (tasks exist only in Notion and are read live); [0043](0043-see-what-the-brain-took-in.md) (a report is never ingested); [0101](0101-where-notion-ai-and-the-brain-each-write.md) (Git holds what you know, Notion is where you act on it); [0104](0104-product-design-principles.md); [0113](0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §3 and §5 (a task with a Factory is done in that folder); trust rule 10 of the brain's rules (unattended runs add and queue, they never decide)
-**Amended by:** —
+**Amended by:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) (2026-12-06; 0.20.0): every database you keep has its line in "Your structure", connected or only known, with its Area and a write setting whose default is no, written by one `brain` command that refuses a line without them (§2)
 
 ## Context
 
