@@ -12,11 +12,13 @@
 //         "product-read"  a brain path that holds product files (.agents/, .claude/, AGENTS.md, CLAUDE.md) or brain.json
 //         "intake"        a brain path listed in ctx.intake (a new input being ingested, §10)
 //         "other"         anything else (the caller repo's files, a tool with no path)
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
 // Under the brain but not a note: what `brain init` installs (lint's `product-file`, cli.md §5.4) and the config.
 const PRODUCT = [/^\.agents(\/|$)/, /^\.claude(\/|$)/, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^brain\.json$/];
+const RUN_STATE = /^_weekly(\/[^/]+\.json)?$/;
 // Programs that take a path without opening, searching or listing it.
 const NOT_READING = new Set(["echo", "printf", "cd", "pushd", "popd", "pwd", "export", "set", "unset", "true", "false", "test", "[", "basename", "dirname", "which", "type", "sleep", "date", "mkdir", "exit"]);
 // Shell keywords before a command (`do brain query …`), and lines that are only structure (`for x in a b`, `done`).
@@ -272,7 +274,9 @@ export function realPath(path) {
 function brainPath(path, ctx) {
   const named = ctx.brainAliases ?? [ctx.brain];
   const roots = [...new Set([...named, ...named.map(realPath)])];
-  return brainPathIn(path, roots, ctx) ?? (realPath(path) !== path ? brainPathIn(realPath(path), roots, ctx, path) : null);
+  const hit = brainPathIn(path, roots, ctx) ?? (realPath(path) !== path ? brainPathIn(realPath(path), roots, ctx, path) : null);
+  if (hit?.access !== "state" || realPath(path) === path) return hit;
+  return brainPathIn(realPath(path), roots, ctx, path)?.access === "state" ? hit : { ...hit, access: "note" };
 }
 
 function brainPathIn(path, roots, ctx, named = path) {
@@ -281,6 +285,7 @@ function brainPathIn(path, roots, ctx, named = path) {
     if (rel === null) continue;
     for (const intake of ctx.intake ?? []) if (under(intake, path) !== null || under(intake, named) !== null) return { path, rel, access: "intake" };
     if (rel !== "" && PRODUCT.some((re) => re.test(rel))) return { path, rel, access: "product" };
+    if (RUN_STATE.test(rel)) return { path, rel, access: "state" };
     return { path, rel, access: "note" };
   }
   return null;
@@ -310,7 +315,7 @@ const BRAIN_OPTION = /--brain(?:=|['"]?\s*,?\s*['"]?)$/;
 function verdict(paths, reason) {
   if (paths.some((p) => p.access === "note")) return { kind: "brain-read", reason, paths };
   if (paths.some((p) => p.access === "product")) return { kind: "product-read", reason, paths };
-  if (paths.length) return { kind: "intake", reason, paths };
+  if (paths.some((p) => p.access === "intake")) return { kind: "intake", reason, paths };
   return { kind: "other", reason, paths };
 }
 
@@ -330,9 +335,29 @@ const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
 // `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean"]);
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean", "var", "reset"]);
+const PATCH = /^(-p|--patch|--patch-with-stat|--patch-with-raw|--binary|-u|-U\d*|--unified(=.*)?|-W|--function-context|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|-c|--cc|--dd|--remerge-diff|-L.*)$/;
+const LISTED = /^(--stat(=.*)?|--name-only|--name-status)$/;
+const VALUED_SHORT = new Set(["U", "n", "L", "S", "G", "O", "m", "F", "C", "c", "M", "B", "l", "X", "t"]);
+
+function shortFlags(word) {
+  if (!/^-[a-zA-Z]/.test(word)) return [word];
+  const out = [];
+  for (let k = 1; k < word.length; k++) {
+    if (VALUED_SHORT.has(word[k]) || !/[a-zA-Z]/.test(word[k])) { out.push(`-${word.slice(k)}`); break; }
+    out.push(`-${word[k]}`);
+  }
+  return out;
+}
+const GIT_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+const SHOW_LISTED = /^(--stat(=.*)?|--shortstat|--name-only|--name-status)$/;
 const STASH_BOOKKEEPING = new Set(["push", "pop", "apply", "drop", "clear"]);
 const STASH_DIFF = /^(-p|--patch|--patch-with-stat|--patch-with-raw|-u|-U\d*|--unified(=.*)?|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|--stat(=.*)?|--name-only|--name-status|-[a-zA-Z]*[pU][a-zA-Z0-9]*)$/;
+
+function showReads(rest, flags, isCommit) {
+  if (!flags.some((w) => SHOW_LISTED.test(w)) || flags.some((w) => PATCH.test(w)) || rest.includes("--")) return true;
+  return rest.some((w) => !w.startsWith("-") && !(isCommit?.(w) ?? false));
+}
 
 function stashReads(rest) {
   const action = rest.find((w) => !w.startsWith("-"));
@@ -363,10 +388,10 @@ export function readsCwd(words, program, opts = {}) {
   const args = words.slice(1).filter((w) => !w.startsWith("-"));
   if (program === "git") {
     const { sub, rest } = gitCommand(words);
-    const flags = rest.filter((w) => w.startsWith("-"));
+    const flags = rest.filter((w) => w.startsWith("-")).flatMap(shortFlags);
     if (sub === "diff") {
       // `git diff --stat`: the changed files and their line counts, no line of a note (CC-447).
-      if (flags.includes("--stat") && !flags.some((w) => /^(-p|--patch|-u|--word-diff.*)$/.test(w))) return false;
+      if (flags.includes("--stat") && !flags.some((w) => PATCH.test(w))) return false;
       // `git diff` of product-managed files only (AGENTS.md, CLAUDE.md, brain.json, .agents/, .claude/: the managed
       // blocks and settings) shows no note: no read of knowledge. Of a note, or of the whole tree, it is (CC-447).
       const dash = rest.indexOf("--");
@@ -374,7 +399,9 @@ export function readsCwd(words, program, opts = {}) {
       return !(named.length > 0 && named.every((kind) => kind === "product"));
     }
     if (sub === "stash") return stashReads(rest);
-    return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status|-u)$/.test(w)));
+    if (sub === "show") return showReads(rest, flags, opts.isCommit);
+    if (sub === "log") return flags.some((w) => PATCH.test(w) || LISTED.test(w));
+    return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status)$/.test(w)));
   }
   if (LISTERS.has(program)) return args.length === 0;
   if (SEARCHERS.has(program)) {
@@ -521,6 +548,7 @@ function classifyShell(script, ctx) {
     const hit = brainPath(absolute(w, cwd), ctx);
     return hit ? (hit.access === "product" ? "product" : "note") : null;
   };
+  const isCommit = (rev) => !rev.includes("\u0000") && !rev.includes(":") && spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`], { cwd, stdio: "ignore", env: GIT_ENV }).status === 0;
   const brainCalls = [];
   const hits = [];
   for (const { words: raw, redirects, sub, piped } of splitShell(script, vars, implicit ? { heredoc: true, track: true } : {})) {
@@ -567,7 +595,11 @@ function classifyShell(script, ctx) {
     // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
     // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
     // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
-    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind }))) { hits.push({ ...inBrain, by: `${program} (in ${inBrain.rel || "the brain folder"})` }); continue; }
+    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind, isCommit }))) {
+      const access = inBrain.access === "state" && program === "git" ? "note" : inBrain.access;
+      hits.push({ ...inBrain, access, by: `${program} (in ${inBrain.rel || "the brain folder"})` });
+      if (access !== "state") continue;
+    }
     if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
     const named = new Set();
     for (const arg of args) {
@@ -605,7 +637,8 @@ export function classifyCall(call, ctx) {
     case "NotebookEdit": {
       const hit = at(input.file_path ?? input.notebook_path ?? input.path);
       if (call.tool === "Write" && hit?.rel === "_weekly/attempt.json") return { kind: "other", reason: "Write of the weekly run's attempt marker", paths: [] };
-      return verdict(hit ? [{ ...hit, by: call.tool }] : [], call.tool);
+      const writes = hit?.access === "state" && !["Read", "NotebookRead"].includes(call.tool);
+      return verdict(hit ? [{ ...hit, access: writes ? "note" : hit.access, by: call.tool }] : [], call.tool);
     }
     case "LS": {
       const hit = at(input.path);
