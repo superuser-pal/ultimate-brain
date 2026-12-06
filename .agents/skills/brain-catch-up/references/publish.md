@@ -28,7 +28,7 @@ Detail for the catch-up's step 4: the publish sub-agent's brief (CC-267), the pa
 
 ## Step 4.1.3: Skipped rows
 
-3. **Skipped rows:** set Brain Status = **Done** on each Inbox row the user said to skip, and its Summary to why ("Skipped: same as Acme requirements"), through the MCP; change nothing else on it (decision 0048).
+3. **Skipped rows:** set Brain Status = **Done** on each Inbox row the user said to skip, and its Summary to why ("Skipped: same as Acme requirements"), and on each empty row of step 1.4, with the Summary "Empty: nothing to take in", through the MCP; change nothing else on it (decision 0048).
 
 ## Step 4.1.4: Clear the boxes
 
