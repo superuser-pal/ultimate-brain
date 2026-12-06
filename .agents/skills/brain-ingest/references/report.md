@@ -2,6 +2,8 @@
 
 The report is three lines (decision 0037), once per run however many inputs it took.
 
+**Only after SKILL.md step 13's gate passes:** each input the run was given has its `ingest:` commit or one named reason to be skipped. An input with neither goes back to be ingested before any line below is written, so no report says "not processed yet" or "resume in the next session" about an input with no blocker.
+
 ```
 Done: 2 meetings ingested · 9 notes in · 3 added to notes · 4 tasks created
 Needs you: 2 decisions waiting (1 part left for later) · 1 meeting skipped (no date)
