@@ -23,7 +23,7 @@ import { planCounts } from "../reference-brain/link.mjs";
 import { scenarios } from "./lib/scenarios.mjs";
 import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
-import { diffNotes, judgeCase, judgeMustCause, notesOf } from "./lib/state.mjs";
+import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "./lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -160,10 +160,13 @@ export function everyInputBudget(records, reposDir) {
   return rows + files;
 }
 
-export function prepBrainJson(prep, j, { budget } = {}) {
+export const WEEKLY_MAX_JUDGED = 30;
+
+export function prepBrainJson(prep, j, { budget, areas } = {}) {
   if (prep === "unconnected") { unconnect(j); return "eval: not connected yet"; }
   if (prep === "publish-ask") { j.settings = { ...j.settings, publish: "ask" }; return "eval: publish ask"; }
   if (prep === "every-input") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: budget } }; return `eval: an unattended budget of ${budget}, every waiting input`; }
+  if (prep === "weekly-budget") { const max = (j.settings?.weekly?.max_judged ?? WEEKLY_MAX_JUDGED) + areas; j.settings = { ...j.settings, weekly: { ...j.settings?.weekly, max_judged: max } }; return `eval: a weekly budget of ${max} judged, room for each of the ${areas} Areas' reads`; }
   return null;
 }
 
@@ -457,7 +460,7 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
     if (s.prep) {
       const f = join(w.brain, "brain.json");
       const j = JSON.parse(readFileSync(f, "utf8"));
-      const message = prepBrainJson(s.prep, j, { budget: everyInputBudget(records, w.repos) });
+      const message = prepBrainJson(s.prep, j, { budget: everyInputBudget(records, w.repos), areas: openAreas(pristine).length });
       if (message) { writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); git(w.brain, ["commit", "-q", "-am", message]); }
     }
     const before = git(w.brain, ["rev-parse", "HEAD"]);
