@@ -77,7 +77,8 @@ test("Factories: the prompts and the module file build the same database, relati
   const descriptions = [...between(module, "| Property | Description |", "\nNotion takes").matchAll(/"(Owner: [^"]+)"/g)].map((m) => m[1]);
   assert.equal(descriptions.length, 8);
   for (const d of descriptions) assert.ok(prompt5.includes(`"${d}"`), `prompt 5 sets: ${d}`);
-  assert.ok((await read("notion/prompts/07c-projects.md")).includes('"Where is work being built?"'));
+  assert.doesNotMatch(await read("notion/prompts/07c-projects.md"), /"Where is work being built\?"/);
+  assert.match(await read("notion/prompts/06-templates.md"), /\[Factories\]     tab "Factories": Factories where Archived is unchecked/);
 });
 
 test("the views guide's Domain home is the design's, view by view, and Home has one layout with Domains on or off", async () => {
@@ -100,22 +101,26 @@ test("the views guide's Domain home is the design's, view by view, and Home has 
   // From 0.19.0 Home has one layout (CC-433): the Domains callout is the one part that depends on the module, and the
   // Domains tab of 0.18.0 is gone; migration 0031 keeps it as history.
   const prompt = await read("notion/prompts/07a-home.md");
-  assert.ok(prompt.includes('[Domains] 1. First, a callout "Domains"'));
+  assert.ok(prompt.includes('1. A callout "Domains" holding only the text "Put shortcuts to your Domains or Areas here: type @ and pick the page."'));
   assert.doesNotMatch(prompt, /\[Domains off\]|Tab "Domains"|"Which domain\?"/);
   const home = between(guide, "## 1. Home", "## 2. Tasks");
-  for (const view of ["| 0 | Areas | Areas |", "| 5 | Projects | Active |"]) assert.ok(home.includes(view), view);
+  for (const view of ["| 0 | Areas | Areas |", "| 5 | Projects | What's active? |"]) assert.ok(home.includes(view), view);
   assert.doesNotMatch(home, /\| 0c \||\| 0d \||\*\(Domains off\)\*/);
   assert.ok((await read(MIGRATION)).includes("Domains, Areas, Tasks, Meetings, Projects, Inbox"), "0031 keeps 0.18.0's Home");
   for (const path of ["notion/TEMPLATE.md", "docs/notion-space-design.md"]) assert.match(await read(path), /one layout for Domains on and off/, `${path}: one Home`);
 });
 
-test("the Example Factory: one row in every list, and the count is the same everywhere", async () => {
+test("the Example Factory is kept in the record of older templates; from 0.20.0 the template has no Example rows (0136 §4)", async () => {
   const examples = await read("notion/template-examples.md");
   assert.match(examples, /\| 14 \| Factories \| `Example · Northwind website` \|[^\n]*\| Area → 2, Projects → 5 \|/);
-  const template = await read("notion/TEMPLATE.md");
-  assert.match(template, /\| Factories \| `Example · Northwind website` \|/);
-  assert.match(template, /Fourteen invented rows/);
   assert.match(examples, /Each of the fourteen rows exists once/);
-  assert.match(await read("spec/setup.md"), /carries fourteen invented rows/);
-  assert.match(await read("docs/notion-space-design.md"), /\(fourteen, in its twelve databases,/);
+  assert.match(examples, /^> \*\*Historical, from 0\.20\.0\*\*/m);
+  const template = await read("notion/TEMPLATE.md");
+  assert.match(template, /\*\*No Example rows\*\* \(0\.20\.0,/);
+  assert.match(template, /carried fourteen invented `Example · ` rows from one story/);
+  assert.doesNotMatch(template, /\| Factories \| `Example · Northwind website` \|/);
+  const setup = await read("spec/setup.md");
+  assert.match(setup, /\*\*From 0\.20\.0 the published template carries no Example rows\*\*/);
+  assert.match(setup, /Templates published before 0\.20\.0 carried fourteen invented rows/);
+  assert.match(await read("docs/notion-space-design.md"), /\*\*From 0\.20\.0 it carries no Example rows\*\*/);
 });

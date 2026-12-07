@@ -153,7 +153,7 @@
   "tests/notion-new-task-on-home.test.ts": 2,
   "tests/notion-property-descriptions.test.ts": 2,
   "tests/notion-view-properties.test.ts": 2,
-  "tests/notion-views-and-layouts.test.ts": 20,
+  "tests/notion-views-and-layouts.test.ts": 17,
   "tests/notion-weekly-row.test.ts": 5,
   "tests/notion-without-notion-ai.test.ts": 2,
   "tests/notion-without-review.test.ts": 4,
