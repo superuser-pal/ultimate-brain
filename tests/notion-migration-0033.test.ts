@@ -232,7 +232,7 @@ test("a Home button starts the left column of every Space and Archive, above the
   assert.match(between(guide, "## 7a. Sort", "## 8. Archive"), /the narrow left column holds the Home button, then the synced navigation/);
   assert.match(between(guide, "## 8. Archive", "## 9. "), /Its narrow left column is a Space's: the Home button, then the navigation/);
   assert.match(between(guide, "## 10. Navigation", "## 11. "), /\*\*On each Space page,\*\* Sort included, \*\*and on Archive,\*\* add a narrow left column containing: first a button \*\*Home\*\*[^\n]*\*\*Open page\*\* → the top page[^\n]*then Tier 1 nav/);
-  for (const path of [MIGRATION, "notion/views-guide.md", "notion/prompts/07i-sort.md", DECISION]) assert.doesNotMatch(await read(path), /No button goes in that column|left column, with no button there|with no button in it/, path);
+  for (const path of [MIGRATION, "docs/notion-space-design.md", "notion/views-guide.md", "notion/prompts/07i-sort.md", DECISION]) assert.doesNotMatch(await read(path), /No button goes in that column|left column, with no button there|with no button there|with no button in it/, path);
   assert.match(await read("notion/prompts/07-spaces-views.md"), /Each Space, and Archive, has a narrow left column holding a \*\*Home\*\* button \(Notion's home icon, opening the top page\) above the navigation/);
   assert.match(await read("notion/prompts/07i-sort.md"), /Leave the left column as it is: the Home button and the navigation go there/);
   const nav = between(await read("notion/prompts/08-navigation.md"), "```text", "\n```\n");
