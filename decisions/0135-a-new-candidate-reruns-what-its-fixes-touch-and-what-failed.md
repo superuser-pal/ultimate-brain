@@ -37,15 +37,17 @@ Before the run, the releasing agent names each scenario of the second set with t
 The release passes when each of its scenarios has passed, in each agent, on the latest candidate it ran on, and no fix after that candidate touches it. The results of every candidate the release used are kept, and the release's record says, for each scenario, the candidate it passed on.
 
 ### 4. What does not change
-A failure is still a task in the same release, fixed and merged before the next candidate. A failure is never released on a reading. A commit that doesn't change the package still asks for no new run (0118 §5, Identity).
+A failure is still a task in the same release, fixed and merged before the next candidate. A failure is never released on a reading. A commit that doesn't change the package still asks for no new candidate (0118 §5, Identity).
 
-### 5. Lines to settle (CC-485)
-- Where the selection and the record of §2 and §3 are written: a list the releasing agent keeps beside the run's results, or a runner option that reads the last candidate's results, reruns its failures with the named scenarios and writes one record. The simplest that serves (0104 §1).
-- Whether a fix to the run alone (in `eval/`, outside the package) reruns what it touches on the same candidate, as rc.5's rerun did after CC-483, where `docs/releasing.md` step 4 says the same package run again doesn't count.
+### 5. A fix outside the package reruns on the same candidate
+A fix that changes only what the run uses and not the package (the runner, its checks, the reference brain) needs no new candidate: the package's hash is unchanged. The same candidate reruns every scenario that fix touches and every scenario that failed or did not finish because of it, by §2's naming and 0118 §5's pass rules, and the release's record names that rerun as the candidate's. Running the same package again with nothing changed still counts for nothing. rc.5's rerun after CC-483 is the example.
+
+### 6. Line to settle (CC-485)
+- Where the selection and the record of §2, §3 and §5 are written: a list the releasing agent keeps beside the run's results, or a runner option that reads the last results, reruns its failures with the named scenarios and writes one record. The simplest that serves (0104 §1).
 
 ## Consequences
 
-- `docs/releasing.md` step 4, and the runner if CC-485 settles so, say this rule: CC-485 in 0.20.0. Until it is merged, a release follows 0118 §6 step 4 as amended here, and the releasing agent writes the selection by hand.
+- `docs/releasing.md` step 4, and the runner if CC-485 settles so, say this rule, its "running the same package again doesn't count" line included, which §5 narrows: CC-485 in 0.20.0. Until it is merged, a release follows 0118 §6 step 4 as amended here, and the releasing agent writes the selection by hand.
 - A fault a fix brings into a scenario it didn't name is found only by a later full run. The no-model set and the rule that names each touched scenario before the run are the mitigation; a release's first candidate is always a full run.
 - No Notion change, no new tool, nothing in the package or in a brain.
 - 0118 gets an "Amended by 0135" line; its body stays as recorded.
@@ -53,5 +55,6 @@ A failure is still a task in the same release, fixed and merged before the next 
 ## Evidence
 
 - The author's words of 2026-12-02, during 0.19.0's release: rc.3 runs every scenario without a model, every brain-ingest scenario and whatever failed on rc.2; "make it the rule" through a decision written after the release, so that a new candidate reruns only what its fixes touch plus what failed. Recorded by CC-484.
+- The author's answers of 2026-12-07, through the coordinator, to the two questions CC-484 put: a fix outside the package (the runner, the checks, the reference brain) reruns what it touches on the same candidate, since the package's hash is unchanged, as rc.5's rerun after CC-483 did (§5); and every later candidate also reruns every scenario that needs no model (§2).
 - 0.19.0's run results, one per candidate's package hash (kept outside this repository, as `docs/releasing.md` step 3 says): rc.1 38 scenarios in 172 minutes, both agents; rc.3 313 minutes; rc.4 246 minutes; rc.5 178 minutes in Claude Code, then 84 minutes for the rerun after CC-483. rc.2's run wrote no results (CC-470).
 - The rows of the fixes between the candidates, in [HISTORY.md](../build/HISTORY.md), 0.19.0: CC-447, CC-448, CC-458, CC-459 (rc.2); CC-463, CC-464, CC-470, CC-471 (rc.3); CC-477, CC-478, CC-479 (rc.4); CC-480, CC-481 (rc.5); CC-483 (rc.5's rerun).
