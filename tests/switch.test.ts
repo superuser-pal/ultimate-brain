@@ -37,6 +37,8 @@ test("a new brain lists every switch off (cli.md §5.44)", async (context) => {
     { name: "claude-desktop", label: "Claude Desktop", state: "off" },
   ]);
   assert.equal((await brain(["switch", "--brain", target], root)).stdout, "off Gmail\noff Google Drive\noff Slack\noff Claude Desktop\n");
+  await brain(["switch", "on", "gmail", "--brain", target, "--json"], root);
+  assert.equal((await brain(["switch", "--brain", target], root)).stdout, "on Gmail\noff Google Drive\noff Slack\noff Claude Desktop\n");
 });
 
 for (const [name, label] of SWITCHES) {
@@ -87,6 +89,26 @@ test("an unknown switch is a usage error, and a bad brain.json value is refused 
   const lint = await brain(["lint", "--brain", target, "--json"], root);
   assert.ok(lint.json.data.issues.some((issue: { rule: string }) => issue.rule === "brain-config"), lint.stdout);
   assert.equal((await brain(["switch", "check", "gmail", "--brain", target, "--json"], root)).json.error.code, "SWITCH_OFF");
+});
+
+test("config set and unset refuse a change to settings.switches, and leave other settings alone (cli.md §5.3)", async (context) => {
+  const { root, target } = await freshBrain(context);
+  const path = join(target, "brain.json");
+  for (const args of [["config", "set", "settings.switches.gmail", '"on"'], ["config", "set", "settings.switches", '{"slack":"on"}'], ["config", "set", "settings", '{"switches":{"drive":"on"}}']]) {
+    const before = await readFile(path, "utf8");
+    const run = await brain([...args, "--brain", target, "--json"], root);
+    assert.equal(run.code, 4, `${args.join(" ")}: ${run.stdout}`);
+    assert.equal(run.json.error.code, "INPUT_INVALID");
+    assert.match(run.json.error.message, /written only by brain switch on and off/);
+    assert.equal(await readFile(path, "utf8"), before);
+  }
+  await brain(["switch", "on", "gmail", "--brain", target, "--json"], root);
+  const unset = await brain(["config", "unset", "settings.switches.gmail", "--brain", target, "--json"], root);
+  assert.equal(unset.json.error.code, "INPUT_INVALID");
+  assert.equal((await brain(["switch", "check", "gmail", "--brain", target, "--json"], root)).code, 0);
+  const other = await brain(["config", "set", "settings.publish", '"auto"', "--brain", target, "--json"], root);
+  assert.equal(other.code, 0, other.stdout);
+  assert.equal(JSON.parse(await readFile(path, "utf8")).settings.switches.gmail, "on");
 });
 
 test("requireSwitch is the same check in code", () => {

@@ -7,7 +7,11 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { findSecrets, SECRET_RULES, secretFingerprint } from "../src/lib/secret-rules.ts";
+import { openBrain } from "../src/lib/brain.ts";
+import { BrainError } from "../src/lib/errors.ts";
+import { commitJournaled } from "../src/lib/journal.ts";
 import { parseAddedLines, SECRET_SCAN_HOOK } from "../src/lib/secret-scan.ts";
+import { Workspace } from "../src/lib/workspace.ts";
 import { brain, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-07T10:00:00Z";
@@ -290,6 +294,7 @@ test("Git runs the hook: a commit adding a key is stopped without printing it, a
   assert.match(refused.stderr, /knowledge\/people\/ana\.md:1 {2}github-token {2}sha256:[0-9a-f]{64}/);
   assert.ok(!refused.stderr.includes(key) && !refused.stdout.includes(key));
   assert.equal(await commits(), before);
+  assert.match(await readFile(join(target, "knowledge/people/ana.md"), "utf8"), /Ana sent/);
 
   await stageNote(target, "knowledge/people/ana.md", "Ana sent a key by mistake; it was taken out.\n");
   await git(target, ["commit", "-q", "-m", "ana"], env);
@@ -303,4 +308,28 @@ test("the hook the CLI writes is the one the contract prints (cli.md §5.45.3)",
   const block = /```sh\n([\s\S]*?)```/.exec(section);
   assert.ok(block !== null);
   assert.equal(block[1], SECRET_SCAN_HOOK);
+});
+
+test("a journaled write whose commit the hook stops puts its files back: nothing is left on disk, and the caller sees INTERNAL (cli.md §5.45.2)", async (context) => {
+  const { root, target } = await gitBrain(context);
+  assert.equal((await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root)).json.data.secret_scan.state, "installed");
+  const env = await brainOnPath(root);
+  const saved = process.env.PATH;
+  context.after(() => { process.env.PATH = saved; });
+  process.env.PATH = env.PATH;
+  const head = (await git(target, ["rev-parse", "HEAD"])).stdout.trim();
+  const key = FAKE["stripe-key"]!;
+
+  const workspace = await Workspace.open(await openBrain({ brainFlag: target }));
+  workspace.writeText("reports/pricing-notes.md", `The test key is ${key}.\n`);
+  const error = await commitJournaled(target, workspace, [{ op: "report-new", id: "-", title: "pricing", pairs: [] }], new Date(NOW), "report: pricing").then(() => null, (failure: unknown) => failure);
+  assert.ok(error instanceof BrainError, String(error));
+  assert.equal(error.code, "INTERNAL");
+  assert.match(error.message, /^The write failed and was rolled back: /);
+  assert.match(error.message, /reports\/pricing-notes\.md:1 {2}stripe-key {2}sha256:[0-9a-f]{64}/);
+  assert.ok(!error.message.includes(key));
+
+  await assert.rejects(readFile(join(target, "reports/pricing-notes.md")));
+  assert.equal((await git(target, ["rev-parse", "HEAD"])).stdout.trim(), head);
+  assert.equal((await git(target, ["status", "--porcelain"])).stdout, "");
 });
