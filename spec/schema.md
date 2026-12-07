@@ -78,6 +78,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _proposals/YYYY-MM-DD-<slug>.md      type: proposal
 ├── _assistant/dismissals.json   Ultimate Assistant's skipped findings (JSON, not a note; assistant.md §8)
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
+├── _runs/<job>.json, _runs/lock   this computer's scheduled runs, their bound and the run lock (JSON, not a note; gitignored, never in Git; cli.md §5.21.1; 0.20.0)
 └── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
 ```
 
@@ -675,6 +676,8 @@ A withheld standalone proposal is closed with `closed_reason: stale` (§11.1). A
   - `model`: the model the runs pin (0051), a full id of that agent's models, never a name that moves: for `claude`, an id starting `claude-` (`claude-sonnet-5-5`), never `sonnet`; for `codex`, the model name as Codex lists it, given explicitly (cli.md §5.21). Required.
   - `catch_up`: the daily catch-up's slot, or `off`. Its default when asked is **07:30 every day** (0110 §8).
   - `weekly_review`: the weekly review's slot, or `off`. Its default when asked is **Monday 08:00** (0075 §6).
+  - `pauses` (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §7, #550 contract default 31): a list of `{ since, until }`, oldest first, UTC timestamps, the last one's `until` `null` while paused with no end. Every scheduled run checks it first: a slot from a pause's `since` to its `until` is never due, never run and never caught up (cli.md §5.21.1, §5.21.3, §5.21.7). A list, so an earlier pause still holds after a later one; a pause that ended more than 7 days ago is dropped at each write. Kept in the brain, so every computer with the brain's entry obeys it once it has the commit. Written by `brain schedule pause` and `resume`; absent means never paused.
+  - `token` (0.20.0, decision [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §1): the name `claude-token`, present when scheduled Claude Code runs sign in with a token kept in each computer's secure store (cli.md §5.21.8). Only the name is kept here, never the token (0123 §3). Written by `brain schedule token set` and removed by `token remove`.
 
   A **slot** is `{ at, days }`: `at` one or more local times, `HH:MM` 24-hour, sorted, without repeats; `days` (optional) `mon` … `sun`, in that order, without repeats, absent meaning every day. A job absent from the object, or `off`, has no entry. Written by `brain schedule install` and `remove` (cli.md §5.21), never by hand.
 
@@ -687,6 +690,7 @@ A withheld standalone proposal is closed with `closed_reason: stale` (§11.1). A
 
   `brain upgrade` doesn't change the value. A brain's `weekly.schedule` is read the same way for the weekly job while `schedule` is a string.
 - `gh` (0086 §3): whether skills may use the GitHub CLI (the backup, its privacy check, the setup report and "fix my backup"). For early access `gh` is required, so setup always records `on` (setup.md §6.1, §7). `off` stays a valid value, for a brain set up before 0.14.0 and for 1.0, when `gh` becomes optional again; the CLI only validates it.
+- `status_line` (0.20.0, decision [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §6; cli.md §5.42): `{ show, replaced }`. `show` is `on` or `off`; absent, or `show` absent, means `off` (opt-in, [setup.md](setup.md) §7 item 14). `replaced` is the `statusLine` value the brain's `.claude/settings.json` held before `brain status-line on --agent claude` wrote its own (any JSON value, `null` when there was none), kept so `off` can put it back; absent when nothing was replaced. Written only by `brain status-line on` and `off`.
 - `style` (0081, from 0.14.0): how the agent talks to the user, in its own words. An object with up to four keys, each optional, and no others:
   - `preset`: `standard` or `simple`; absent means `standard`.
   - `explain`: `expert`, `some` or `plain`; how much the agent explains.
@@ -694,6 +698,8 @@ A withheld standalone proposal is closed with `closed_reason: stale` (§11.1). A
   - `directness`: `answer-first` or `context-first`; what comes first.
 
   A dial that is set overrides the preset's value for that dial; a dial that isn't takes the preset's value. **`standard`** is `some`, `normal`, `context-first`: the agent's ordinary behaviour, so these three levels add no instruction. **`simple`** is `plain`, `short`, `answer-first`. `style` absent, or `{}`, is Standard. The CLI writes the style into the brain's `AGENTS.md` and into linked folders' blocks (cli.md §5.3.1); skills read it only through those. Setup offers it, and the user changes it in chat ([setup.md](setup.md) §7). The JSON schema gains it with CC-210.
+
+**Acknowledged** (0.20.0, decision 0112 §4; cli.md §5.2, §5.41): the top-level `acknowledged` object, absent until the first acknowledgement, maps a warning key of `brain status`'s `attention` (cli.md §5.2's closed list, never a key marked **never**) to `{ fingerprint, at }`: the warning's fingerprint (`sha256:` and 64 hex digits) and when the user acknowledged it. The warning stays quiet while its fingerprint is the same, and speaks again when it changes; an entry never expires (#550 contract default 5). Kept in the brain, so it follows it to another computer (0112 §4's default); a key about one computer hashes that computer's host name into its fingerprint. Written only by `brain ack`, which also drops the entries whose key is no current warning.
 
 **Modules** (0048): the optional parts of the space. Core (Inbox, Meetings, Projects, Areas, People) is always on and has no key. Review was core until 0.16.0, when the migration archived it (decision 0096, capture-and-review §7.9). **Knowledge** (`knowledge`: the Decisions and Questions databases, and Concepts until 0.9.1) is retired in 0.16.0 (0099 §1): decisions and questions are always extracted and never published as rows (§4). A `modules.knowledge` key, whatever its value, is accepted and never read, and `brain upgrade` removes it (cli.md §5.15 step 5); `brain modules` no longer lists it.
 

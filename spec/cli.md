@@ -15,8 +15,8 @@ Decisions referenced: 0003, 0006, 0007, 0009, 0011, 0013, 0014, 0015, 0016, 0017
 The CLI does the **deterministic** work: IDs, file writes, validation, index, views, applying decided proposals, and turning Notion snapshots into plans. The **skills** (Claude Code / Codex) do the judgment and the Notion I/O: they read minutes, extract knowledge, call the Notion MCP (0015), and call the CLI to write.
 
 Rules for every command:
-- **No network.** The CLI never calls Notion or any other service. Notion data enters only as JSON files written by a skill.
-- **No Git, except `init`, `upgrade`, `repo`, `source extract` and `recover`.** Commands write files; the skill commits. `source extract` and `recover` commit and restore their own journaled files (§5.23, §5.24). `init` creates the repository and its first commit, `upgrade` commits its own files (§5.15), and `repo` reads a linked repo with read-only Git commands (§5.16, 0042). `status` reads the brain's own Git identity and `origin` with read-only Git commands for its `setup` block (§5.2, 0078). `repo new` runs `git init` in the repo it creates and makes its first commit there, and never pushes (§5.29). The `workflow` write commands commit their own records under `_workflows/` as one journaled operation, and never push (connected-workflows.md §12). `factory overview` commits its one change to `brain.json` the same way, and `factory read` reads a Factory's plan files, at `HEAD` with read-only Git when the folder is a linked repo (§5.39, 0113).
+- **No network.** The CLI never calls Notion or any other service. Notion data enters only as JSON files written by a skill. From 0.20.0 `run-due` starts the brain's agent for a scheduled job, through one module (§5.21.4); the agent makes its own calls, and the CLI still makes none.
+- **No Git, except `init`, `upgrade`, `repo`, `source extract` and `recover`.** Commands write files; the skill commits. `source extract` and `recover` commit and restore their own journaled files (§5.23, §5.24). `init` creates the repository and its first commit, `upgrade` commits its own files (§5.15), and `repo` reads a linked repo with read-only Git commands (§5.16, 0042). `status` reads the brain's own Git identity and `origin` with read-only Git commands for its `setup` block (§5.2, 0078). `repo new` runs `git init` in the repo it creates and makes its first commit there, and never pushes (§5.29). The `workflow` write commands commit their own records under `_workflows/` as one journaled operation, and never push (connected-workflows.md §12). `factory overview` commits its one change to `brain.json` the same way, and `factory read` reads a Factory's plan files, at `HEAD` with read-only Git when the folder is a linked repo (§5.39, 0113). From 0.20.0 `run-due` reads what a run changed with read-only Git (`git rev-parse`, `git diff --name-only`, `git status --porcelain`) to check its write list (§5.21.3).
 - **No LLM.** Same input and same brain give the same output, except for new random IDs and the clock (see `--now`).
 - **Writes only inside the brain**, except `init` (the new brain folder, and the global config file with `--set-default`), `link` (three files in the target repo), `repo kit write` (`brain-kit.json` in a linked repo) and `repo new` (the new repo's folder) (§5.29, 0066), and `workflow new` and `workflow set --pointer` (the pointer `.brain-workflow.json` in the working folder, connected-workflows.md §3.2).
 
@@ -45,6 +45,12 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | adopt an existing project (0059) | skill `brain-workflow-adopt` (CC-104) | `workflow adopt preview`, `workflow adopt apply`, `repo tasks` (its parsing rules), `workflow reconcile` |
 | tidy the brain: contradictions, duplicates, stale facts, themes (0052, 0076) | skill `brain-reflect` (CC-67, §6.2; also loaded by the Ultimate Assistant sub-agent) | `status`, `reflect --candidates`, `proposal list`, `proposal new`, `apply`, `id new`, `note new`, `index`, `views`, `lint`, `sync render`, `sync record`, `log` |
 | review the structure of your work (0064, 0072) | skill `ultimate-assistant` (CC-109, [assistant.md](assistant.md)) | `status`, `repo tasks`, `assistant findings`, `assistant dismiss`, `proposal list`, `proposal new`, `apply`, `proposal settle`, `note new`, `sync tasks --direct`, `index`, `views`, `lint`, `sync render`, `sync record`, `log` |
+| a rule about how the brain works, kept in "My rules" (0.20.0, 0112 §1) | the closing review ([memory.md](memory.md) §3.4) | `status` (the brain's path), `recall --list` (the rules there, to find a contradiction) |
+| "what do you use about me here?" (0.20.0, 0112 §2) | the session, in any folder ([memory.md](memory.md) §3.5) | `recall --list` |
+| "I know" about a warning (0.20.0, 0112 §4) | any skill that shows `status`'s `attention` | `ack` |
+| "what runs on its own?", "pause my brain", "resume", "skip it" (0.20.0, 0112 §5, 0123 §7) | setup's step 8 and the skills' "Run on a schedule" sections | `schedule show`, `schedule pause`, `schedule resume`, `schedule dismiss`; the entry runs `run-due` (§5.21.1) |
+| "show my brain in the status line", "remove it" (0.20.0, 0112 §6) | setup (setup.md §7 item 14), or any session in the brain | `status-line on`, `status-line off` |
+| "report this problem" (0.20.0, 0112 §14) | the session | `problem-report`, then `gh issue create` (§5.43) |
 
 ---
 
@@ -194,6 +200,12 @@ Failure:
 | `SUPPRESSIONS_UNREADABLE` | 5 | a `_suppressions/` record cannot be read or is malformed: `query`, `views`, `source extract` and `source cleanup-plan` refuse rather than treat the brain as unrestricted, and never replace the damaged file (`status` reports it, `lint` flags it; capture-and-review §5.3) |
 | `DIRTY_TREE` | 5 | `source extract`, and from 0.17.0 `cleanup apply` and `cleanup undo`, and from 0.18.0 `factory overview` with `--written`, found the brain not a Git work tree, or with uncommitted changes and no journal |
 | `FILE_ALREADY_A_ROW` | 4 | `minutes row`: a `meeting-file` log line already holds the file's hash; `details` `{ page }` names its row (§5.37) |
+| `BRAIN_CLI_NOT_FOUND` | 3 | `schedule install` from 0.20.0 found no `brain` executable on `PATH` for the one entry to run (§5.21.1) |
+| `NOT_ACKNOWLEDGEABLE` | 4 | `ack` on a warning that is never silenced: trust, data loss, recovery, a failed or missed run, the agent's sign-in (§5.2, §5.41; 0.20.0) |
+| `UNKNOWN_WARNING` | 4 | `ack` on a key that is no current warning of `status`'s `attention` (§5.41; 0.20.0) |
+| `NOT_A_TERMINAL` | 2 | `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
+| `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
+| `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
 Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report **per-item** results with their own `reason` codes, listed under each command.
@@ -251,6 +263,8 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 **The area read line (0.19.0, §5.40).** `area brief` logs `area-read - "<area title>" area=<area id> by=<weekly|session>` when it writes a read; an unchanged read logs nothing.
 
 **The Factory lines (0.18.0, §5.39).** `factory-add`, `factory-set` and `factory-archive` log `<op> - "<name>" factory=<fac id>`; `factory overview --written` logs `factory-overview - "<name>" factory=<fac id> by=<session|catch-up>` when it records a new text. `repo add`, `repo unlink` and `modules on factories` log their own lines only.
+
+**The run's slot (0.20.0, §5.21.1).** When the CLI writes a `catch-up` line with `mode=unattended` (`brain log`, §5.11) or a `weekly` line with `mode=unattended` (`brain weekly record`, or `brain log weekly`, weekly-review.md §9.2), and the environment has `UB_RUN_SLOT` holding a UTC timestamp and `UB_RUN_JOB` naming that line's job (`catch-up`, or `weekly-review` for `weekly`), it adds `slot=<that timestamp>` as the line's last pair. A `slot` in the arguments is replaced. So a run that did work on any computer marks its slot in Git, and `status` and `run-due` count that slot as run (§5.2, §5.21.3). A run that found nothing writes no line, as before.
 
 **The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. An unattended one (§6.1) logs `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
 
@@ -392,6 +406,57 @@ Read-only health summary; the first call of every skill.
 - `jobs`: one entry per job of §5.21, each `{ slot, installed, matches }`. `slot` is the object's slot for the job as `{ "at", "days" }` (`days` `null` for every day), `"off"`, or `null` when the object has no slot for it or isn't an object. `installed` is whether this computer has the brain's entry for the job (`null` elsewhere, where cron lines are the user's). `matches` is whether that entry's agent, model, times and days equal the slot (`null` when either is missing).
 
 The skill turns it into one line only when it asks something of the user: a slot not installed on this computer (`installed` `false`), an entry that doesn't match (`matches` `false`), or `on` with `recorded` `false`: `Your schedule isn't installed on this computer: say "schedule my brain".` (or `isn't in the brain yet` for `recorded` `false`). Nothing when the schedule is off or installed as recorded. A brain scheduled on another computer is installed there, not here: the line names this computer only, and the skill says so (§5.21: one computer at a time).
+
+**Runs and missed slots (0.20.0; decision [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §3, [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §7).** `schedule` gains, still offline, from `settings.schedule`, this computer's run log (`_runs/`, §5.21.1) and the log lines in Git (§3.9):
+- `paused`: `{ "since", "until" }`, the pause of `settings.schedule.pauses` that covers now (§5.21.7), else `null`.
+- `token`: `{ "name", "state" }` while `settings.schedule.token` is set (§5.21.8): `state` `saved` when this computer's secure store has the brain's item, `missing` when it hasn't, `unavailable` on a system with no store; checked for presence only, never read; `null` when the setting isn't set.
+- `entry`: this computer's one entry, `{ "label", "installed", "matches", "old" }`: `installed` whether it exists (`null` elsewhere), `matches` whether its recorded agent and brain are the object's, `old` the per-job entries still installed (§5.21.2). From 0.20.0 a job's `installed` is `true` when the one entry is installed and the job has a slot (before the rewrite, its per-job entry as before), and its `matches` is the entry's.
+- in each `jobs.<job>`:
+  - `bound`: its `bound.since` on this computer, or `null`;
+  - `last`: its latest run, from this computer's log (`{ "slot", "started", "ended", "outcome", "reason", "nothing", "says", "where": "here" }`, the keys of §5.21.1, absent when they don't apply) or from a log line in Git with `slot=` for the job (`{ "slot", "at", "outcome": "complete", "failed", "where": "git" }`, `at` the line's timestamp, `failed` its count), whichever has the later slot; `null` when there is neither;
+  - `missed`: its **missed slots**, newest first, by the one definition of §5.21.1 ("Due and missed slots"), which `run-due` uses too: due, and at least 30 minutes old. Empty when the job isn't bound here, or the entry isn't installed here. A slot is never missed on a computer that doesn't have the brain's entry, before the job was bound, or when the user declined it (`off`), and a later run of the job covers every slot before it (§5.21.3 step 2);
+  - `running`: `{ "slot", "started" }` while the lock names this job and is live (§5.21.3 step 4), else `null`.
+
+A run that **found nothing** has `last.outcome` `complete` with `nothing: true`: it ran, and it is never missed. A run that **never started** leaves no run at its slot, so the slot is in `missed`. A run that **started and failed** has `outcome` `failed` and its `reason`, never `missed`. A slot run on another computer counts when that computer committed its line (it did work); one that found nothing there left no line, so this computer's own entry runs it (§5.21.1).
+
+**What needs you, and what you chose (0.20.0; decision 0112 §4).** `attention` (always present) is what a skill shows the user from `status`, and the only place it reads it from:
+
+```json
+"attention": {
+  "warnings": [ { "key": "run-missed:weekly-review", "message": "The weekly review didn't run on Mon 7 Dec at 08:00: say \"weekly review\" to run it now, or \"skip it\".", "acknowledgeable": false, "fingerprint": "sha256:…" } ],
+  "acknowledged": [ { "key": "repo-not-found:acme-web", "at": "2026-12-04T10:12:00Z" } ],
+  "off_by_choice": [ { "key": "schedule:catch-up", "message": "Daily catch-up: off by your choice." } ]
+}
+```
+
+**The closed list of warnings.** Only these keys are warnings. `<job>` is `catch-up` or `weekly-review`, named `catch-up` and `weekly review` in messages; `<when>` is the slot as `Mon 7 Dec at 08:00`, local.
+
+| Key | When | Message (normative) | Acknowledgeable |
+|---|---|---|---|
+| `off-working-branch` | `BRAIN_OFF_WORKING_BRANCH` (above) | that warning's message | **never** (0112 §4: trust) |
+| `suppressions-unreadable` | `suppressions.problems` isn't empty | `<n> suppression records can't be read, so restricted text stays hidden until they are fixed: brain lint names them.` | **never** (data loss) |
+| `skills-invalid` | `skills.state` is `invalid`, `incompatible` or `missing` (§5.28) | that state's message | **never** (recovery) |
+| `agent-sign-in` | the latest run of any job, here, is `failed` with `sign-in` or `secret-store`; or `schedule.token.state` is `missing` on a computer whose entry is installed | `sign-in` with Claude Code: `Scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set.`; `secret-store` or `missing`: `Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set.` (on a Mac whose keychain is locked, unlocking it is enough); Codex: `Scheduled runs can't sign in to Codex: run codex login.` | **never** (#550 default 4) |
+| `run-problem:<job>` | the job's `last` is `failed` (any other reason) or `not-run`; or it is a complete run whose log line has `failed` above 0; or `unattended.weekly.unfinished` is set (`weekly-review`) | `The <job> at <when> <words>.`, `<words>` by reason: `ran out of time` (`timeout`), `stopped with an error` (`exit`, `no-outcome`), `was stopped before it finished` (`died`, an unfinished weekly run), `changed files it may not: <paths>; check them in a session` (`wrote-outside`), `didn't find its skill: say "upgrade my brain"` (`skill-missing`), `didn't find <Claude Code or Codex>: say "schedule my brain"` (`agent-not-found`), `didn't run: a write was interrupted; say "recover"` (`recovery-needed`), `didn't run: the brain isn't on its working branch; say "fix my backup"` (`off-working-branch`), `had <n> failures: <failures>` (a complete run with failures) | **never** (0112 §4: a failed run) |
+| `run-missed:<job>` | the job's `missed` isn't empty | `The <job> didn't run on <when of the newest>: say "<catch up or weekly review>" to run it now, or "skip it".`, with ` (and <k> earlier)` before the colon when there are more | **never**, until it runs or the user says "skip it" (`brain schedule dismiss <job>`, §5.21.7) |
+| `run-waiting:<job>` | the job's `last` is `waiting` | `The <job> needs you: <says>` | yes |
+| `schedule-not-installed:<job>` | a slot, and `installed` `false` | `Your schedule isn't installed on this computer: say "schedule my brain".` | yes |
+| `schedule-mismatch` | `entry.matches` `false` | `Your schedule on this computer doesn't match the brain's: say "schedule my brain".` | yes |
+| `schedule-not-recorded` | `settings.schedule` is `on` (`recorded` `false`) | `Your schedule isn't in the brain yet: say "schedule my brain".` | yes |
+| `schedule-old-entries` | `entry.old` isn't empty | `Your schedule still uses its old entries on this computer: say "schedule my brain" to update them.` | yes |
+| `repo-not-found:<name>` | a `repos` entry with `found` `false` | `The linked repo <name> isn't at its path on this computer.` | yes |
+| `skills-drift` | `skills.state` is `drift` (§5.28) | that state's message | yes |
+| `skills-competing` | `skills.competing` isn't empty (§5.28) | that warning's message | yes |
+| `backlog` | `unattended.backlog` | `Backlog growing: run more often or raise the budget.` | yes |
+| `tasks-status` | `tasks_status_note` is set | the note | yes |
+
+A key is **withdrawn** when its condition no longer holds: the next good run of the job (complete with no failure, or waiting) withdraws `run-problem:<job>`, a newer run withdraws `run-waiting:<job>`, and a run of any job that didn't fail on sign-in withdraws `agent-sign-in` (0123 §7: a run's problem is keyed, and a repeat updates the one line). Nothing else in `status` is a warning for the user: the envelope's `warnings` keep their codes for machines, and a condition not on this list is never shown as one.
+
+**Acknowledgements** (`brain ack`, §5.41). A warning the user acknowledged ("I know") is in `acknowledged` instead of `warnings` while its **fingerprint** is the one recorded: `sha256:` of its key and the facts its message states (the reason, the slot, the repo's name and path, the state, the note), plus, for a key about this computer (`schedule-*`, `repo-not-found:*`), the computer's host name, hashed in and never stored, so an acknowledgement on one computer doesn't silence another. A changed fact changes the fingerprint, and the warning speaks again. Acknowledgements are kept in `brain.json` `acknowledged` (schema §12), so they follow the brain to another computer, and they don't expire (#550 default 5). A key marked **never** can't be acknowledged.
+
+**Off by your choice.** `off_by_choice` lists what the user turned off, each **never** a warning and never a `setup.next` (0112 §4): `schedule:<job>` (a slot `off`, or `settings.schedule` `off`: `Daily catch-up: off by your choice.`, `Weekly review: off by your choice.`), `paused` (`Scheduled runs: paused by you until <D Mon>.`, or `until you resume them`), `module:<name>` (each module off: `<Module>: off by your choice.`), `gh` and `markitdown` (`off`), `notion-credits` (the latest `prerequisites` line has `credits=no`: `Notion Brain Assistant: not set up (no Notion credits).`) and `minutes-prompt` (its `meetings` lacks `notion-ai`: `The minutes prompt: not set up (your meetings don't use Notion AI).`). A skill shows them only when the user asks what is off.
+
+**How a session uses it.** The next attended session (any skill that opens with `status`) says each `attention.warnings` message in one line, run problems and missed runs first, **at most 3 lines** (#550 default 3), then `<k> more: say "show my brain's warnings".` It never repeats an acknowledged one or an off-by-choice one. Human output (without `--json`) prints the same lines after the setup line. This replaces the schedule line above, whose three cases are `schedule-not-installed:<job>`, `schedule-mismatch` and `schedule-not-recorded`.
 
 `product.path` (always present) is the absolute, symlink-resolved folder of the installed `ultimate-brain` package that is running: the folder holding its `package.json`, or the product repo's root when the CLI runs from source. The Notion build files ship under it, so a skill or a message names them as `<product.path>/<file>`: `notion/CHECKLIST.md`, `notion/prompts/`, `notion/modules/`, `notion/migrations/`, the other `notion/*.md` guides, and `docs/notion-space-design.md`.
 
@@ -1097,6 +1162,7 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 | `no-sources` | warning | knowledge note without `sources`, except area, goal and project (often created in Notion) and decisions (an error, above) |
 | `view-stale` | warning | a view's generated block is out of date |
 | `index-stale` | warning | `index.md` would change on `brain index` (path `index.md`), or the structure block of `AGENTS.md` would (path `AGENTS.md`, §5.8.1) |
+| `agents-md-size` | warning | the brain's `AGENTS.md` is 28 KiB (28,672 bytes) or more: `AGENTS.md is <n> KiB; Codex reads only its first 32 KiB, so "My rules", at its end, may be cut: shorten "My rules".` (0.20.0, 0125 §4; [memory.md](memory.md) §3.4) |
 
 ### 5.11 `brain log`
 
@@ -1186,10 +1252,10 @@ and the read-only line gains, after the workflow sentence and one space, ``Its o
 **Recall paragraph** (0074, [memory.md](memory.md) §7). When the brain's `settings.recall` is `opening` (schema §12), a paragraph goes right after the `How:` paragraph, with one blank line before and after it:
 
 ```markdown
-At the start of substantive work, run `brain recall --pack --json` here and read its `text`: the user's lessons for this repo and where its work stopped. Mention a memory only when it shapes your approach. When the user says "wrap up", run the closing review of the `brain-query` skill: the lessons the user approves there are the one write this repo makes to the brain.
+At the start of substantive work, run `brain recall --pack --json` here and read its `text`: the user's lessons for this repo and where its work stopped. Mention a memory only when it shapes your approach. When the user says "wrap up", run the closing review of the `brain-query` skill: the lessons and the rules about the brain the user approves there are the only writes this repo makes to the brain.
 ```
 
-When `settings.recall` is `off` or absent, there is no recall paragraph, and a run of `brain link` removes one an earlier run wrote.
+When `settings.recall` is `off` or absent, there is no recall paragraph, and a run of `brain link` removes one an earlier run wrote. **From 0.20.0** its last sentence names the rules too (memory.md §3.3, §3.4: a rule about how the brain works, said in a linked folder or a Factory, is a line of "My rules", 0125 Q18a); a block from an earlier release differs only there, and `brain link`, or `brain upgrade` for a registered project, writes the new one.
 
 **Style paragraph** (0081, from 0.14.0; §5.3.1). When the brain's `settings.style` has style lines, the style paragraph goes right before the read-only line (after the workflow paragraph when there is one), with one blank line before and after it. With no style lines there is none, and a run of `brain link` removes one an earlier run wrote. The block of a brain with no style lines is exactly as before 0.14.0.
 
@@ -2074,7 +2140,7 @@ Brings the product-owned files of an existing brain up to the installed version 
    - Markers missing, out of order or duplicated → the file is left alone (`skipped`) with warning `AGENTS_BLOCK_NOT_FOUND`; the user restores the markers or merges by hand.
 1a. **The style block** (0081, from 0.14.0; §5.3.1), in the same file, after step 1: written, replaced or removed from `brain.json` `settings.style`, so a brain with no style lines has none. An `AGENTS.md` created by step 1 gets it too. When step 1 skipped the file, or the style markers are missing, out of order or duplicated, the file is left alone (`skipped`, warning `AGENTS_BLOCK_NOT_FOUND`). `AGENTS.md` appears once in `files`, `updated` when either step changed it. The upgrade also runs on a `brain.json` that fails the schema: a `settings.style` key whose value the schema doesn't allow counts as absent, and a `style` that isn't an object as `{}`. A `brain.json` that isn't valid JSON (step 5) leaves the style block as it is.
 1b. **The structure block** (0089, from 0.14.0; §5.8.1), in the same file, after step 1a: written, replaced or removed from the notes as `brain index` would. When step 1 or 1a skipped the file, or the structure markers are missing, out of order or duplicated, the block is left as it is (warning `AGENTS_BLOCK_NOT_FOUND` when there was one to write or remove). `AGENTS.md` appears once in `files`.
-1c. **`.gitignore`** (0.15.0, [weekly-review.md](weekly-review.md) §9.5): the line `_weekly/attempt.json` is appended when no line of the file is exactly that (trimmed), after a line break when the file doesn't end in one (`updated`); a missing `.gitignore` is written with that line alone (`created`). Every other line is kept. So the weekly review's attempt marker is never committed in a brain made before 0.15.0.
+1c. **`.gitignore`** (0.15.0, [weekly-review.md](weekly-review.md) §9.5): the line `_weekly/attempt.json` is appended when no line of the file is exactly that (trimmed), after a line break when the file doesn't end in one (`updated`); a missing `.gitignore` is written with that line alone (`created`). Every other line is kept. So the weekly review's attempt marker is never committed in a brain made before 0.15.0. From 0.20.0 the line `_runs/` is added the same way, so the local run log (§5.21.1) is never committed either; `brain schedule install` adds it too.
 1d. **`.gitattributes`** (0.15.2, decision 0097): the line `* text=auto eol=lf` is put first when no line of the file is exactly that (trimmed), followed by the file as it was (`updated`): in `.gitattributes` a later line wins, so the user's own, more specific rules (`*.pdf binary`) keep their effect; a missing `.gitattributes` is written with the template's file (`created`). Every other line is kept, and the files in the working tree aren't rewritten: a Windows checkout made before keeps its line endings until Git checks the files out again. A path that is a symbolic link or a folder is `OUTSIDE_ROOT` before any write.
 2. **`CLAUDE.md`:** written as `@AGENTS.md` only if missing. One that exists in any form (a file, or a link to `AGENTS.md`) is left alone.
 2a. **The sub-agent (0.10.0, [assistant.md](assistant.md) §10).** `.claude/agents/ultimate-assistant.md` is written from `templates/brain/.claude/agents/ultimate-assistant.md` (creating `.claude/agents/` when needed) when it is missing (`created`) or its bytes differ (`updated`): the whole file is product-owned. A path that is a symbolic link or a folder is `OUTSIDE_ROOT` before any write. Other files in `.claude/agents/` are the user's and are left alone.
@@ -2319,6 +2385,8 @@ brain schedule remove <job>
 brain schedule remove --here
 ```
 
+**From 0.20.0** one entry per brain runs `brain run-due` every 15 minutes, which starts the job that is due, records each run and catches up only the latest missed slot; `schedule show`, `pause`, `resume` and `dismiss` are added (§5.21.1 to §5.21.7). What follows describes the jobs, and the per-job entries of 0.17.0 to 0.19.x.
+
 Runs a skill on a schedule, with nobody there, through the agent the brain is set up with: Claude Code (`claude -p`) or Codex (`codex exec`), the schedulers that see every input: the drop folder, linked repos and the user's Notion MCP (0051, 0110 §9). **From 0.17.0 the schedule is kept in the brain:** `settings.schedule` (schema §12) holds the runner, the agent, the model it pins and each job's slot, and `brain schedule` installs **the machine's entries** from it, so installing again, or on another computer, gives the same times (0110 §7). The entry itself is the machine's (a launchd agent, a Task Scheduler task, a cron line) and is never in the brain. `install` and `remove <job>` write `settings.schedule` (validated against brain.schema.json, as `config set` does) and nothing else in the brain: no log line, no commit; the skill commits `brain.json`. `remove --here` and `list` write nothing in the brain.
 
 Reflection has no job of its own (0076 §5): it runs attended, and its weekly run is the weekly review's knowledge stream, job `weekly-review` ([weekly-review.md](weekly-review.md) §11). The two jobs are separate entries, never chained, and neither runs the other.
@@ -2344,7 +2412,7 @@ The defaults are what setup and the skills offer (setup.md §7 item 12), and wha
 
 **`install` with no job** installs this machine's entries for every job the object gives a slot, and removes this brain's entry for a job that is `off` or absent: a reinstall, or the same schedule on another computer. `settings.schedule` that isn't an object (the string `on` or `off`, or absent) → `SCHEDULE_NOT_SET`: `The schedule isn't in the brain yet: say "schedule my brain" to choose its times.` Nothing else is accepted with no job except `--dry-run`, which installs and removes nothing: `removed` then names the entries it would remove.
 
-**`remove <job>`** removes this machine's entry for the job and writes its slot `off` in the object (elsewhere too, where it removes no cron line); when the object then has no slot left it stays, with both jobs `off` (the user declined: setup doesn't ask again, setup.md §7). With no entry it removes nothing (`removed: false`), exit 0. From a string value it removes the entry and writes no object. **`remove --here`** removes every entry of this brain on this computer and leaves `settings.schedule` as it is: for a computer that should no longer run the brain. A brain is meant to be scheduled on **one computer at a time**: installing on a second computer doesn't remove the first's entries, which no command can see, so the skill says so when it installs (CC-371) and offers `remove --here` on the old one.
+**`remove <job>`** removes this machine's entry for the job and writes its slot `off` in the object (elsewhere too, where it removes no cron line); when the object then has no slot left it stays, with both jobs `off` (the user declined: setup doesn't ask again, setup.md §7). With no entry it removes nothing (`removed: false`), exit 0. From a string value it removes the entry and writes no object. **`remove --here`** removes every entry of this brain on this computer, deletes this computer's token item for the brain (§5.21.8), and leaves `settings.schedule` as it is: for a computer that should no longer run the brain. A brain is meant to be scheduled on **one computer at a time**: installing on a second computer doesn't remove the first's entries, which no command can see, so the skill says so when it installs (CC-371) and offers `remove --here` on the old one.
 
 **`list`** returns `setting` (the object, or the string, or `null`) and this brain's entries on this computer, read back from the scheduler, each with `matches`: whether its agent, model, times and days equal the object's slot for that job (`null` when the setting isn't an object).
 
@@ -2395,7 +2463,7 @@ The line creates its log folder first, so it runs on a machine where it doesn't 
 | off | skipped until the next scheduled time: "if the machine is off when the job should have run, the job does not execute until the next designated time occurs" ([Scheduling Timed Jobs](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/ScheduledJobs.html)) | runs after the computer is next on and the user logged on, about 10 minutes later (`StartWhenAvailable`). Microsoft's page adds that the setting "applies only to time-based tasks with an end boundary or time-based tasks that are set to repeat infinitely" and doesn't say whether a daily or weekly calendar trigger is one: U-43 checks it by turning the computer off over a slot |
 | user logged out | not run: a user agent "executes only while that user is logged in" ([Creating Launch Daemons and Agents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)) | not run (`InteractiveToken`). That it then starts once the user logs on is read from `StartWhenAvailable`, not stated by Microsoft: U-43 checks it |
 
-The differences and how each is closed are listed in weekly-review.md §11.1.
+The differences and how each is closed are listed in weekly-review.md §11.1. From 0.20.0 the one entry changes the first two rows (§5.21.1): a slot missed while the computer slept, was off or the user was logged out runs within 15 minutes of awake, logged-in time on both systems, and neither system wakes the computer.
 
 **Output.**
 
@@ -2416,6 +2484,166 @@ brain schedule install catch-up --at 07:30 --agent codex --model gpt-5.2-codex -
 `path` is the plist on macOS, the local copy on Windows and `null` elsewhere; elsewhere `written` and `loaded` are `false` and `cron` is the list of lines; with `UB_LAUNCH_AGENTS_DIR` or `UB_WINDOWS_TASKS_DIR` set, `loaded` is `false`, since nothing is loaded. `setting` is `settings.schedule` after the command; `setting_written` is `false` with `--dry-run`, and in each object of `install` with no job, which writes no setting. `install <job>` also returns `reinstalled` (above). `install` with no job → `{ "installed": [ <one object as above per job with a slot> ], "removed": [ <label>… ], "setting" }`. `list` → `{ "setting", "schedules": [ { "job", "label", "path", "times", "days", "agent", "model", "prompt", "matches" } ] }` (`days` `null` for every day). `remove` → `{ "job", "label", "path", "removed", "setting" }`; `remove --here` → `{ "removed": [ <label>… ], "setting" }`. The model ids in examples are illustrative.
 
 Errors: `USAGE` (unknown job, a time that isn't `HH:MM` from 00:00 to 23:59, an unknown day, a missing `--model` that the object doesn't supply, `--agent` changed without `--model`, a moving or malformed model, `--max-budget-usd` with `codex` or on `catch-up`, `remove` with neither a job nor `--here`), `AGENT_NOT_FOUND`, `BRAIN_NOT_GIT`, `SCHEDULE_NOT_SET`, `SKILL_MISSING`, `BRAIN_CONFIG_INVALID` (the object written would fail the schema), `OUTSIDE_ROOT` (a plist, task copy or log path that is a symbolic link, or that resolves inside the brain, symbolic links followed: a schedule writes nothing there). Warnings: `FOLDER_TRUST`, `NO_SPEND_CEILING`, `SCHEDULE_NOT_LOADED`, `SCHEDULE_NOT_MANAGED`.
+
+#### 5.21.1 From 0.20.0: one entry, and `brain run-due` (decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §7; [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) Q9, Q10)
+
+```text
+brain schedule show
+brain schedule pause [--until <YYYY-MM-DD>]
+brain schedule resume
+brain schedule dismiss <job>
+brain schedule token set
+brain schedule token remove
+brain run-due
+```
+
+From 0.20.0 a brain has **one system scheduler entry on a computer**, whatever its jobs: it runs `brain run-due` every 15 minutes, and `brain run-due` reads `settings.schedule`, starts the job that is due, records the run and catches up only the latest missed slot. The per-job entries above are 0.17.0's to 0.19.x's, and `install` rewrites them once (§5.21.2). Everything above about the jobs, the slots, `settings.schedule`, `--agent`, `--model`, `--max-budget-usd`, the command each agent runs, folder trust, `PATH` and the scheduler log holds for the run that `run-due` starts, unless this section says otherwise. A slot's times and days are read when `run-due` runs, so changing a time writes `settings.schedule` and leaves the entry as it is.
+
+**The entry.** Label `eu.ultimate-brain.<folder>-<hash>.run-due` (`<folder>-<hash>` as above). Its command is `<brain> run-due --brain <brain folder>`, where `<brain>` is the absolute path of the `brain` executable found on `PATH` at install time (on Windows `brain.cmd`, the shim an npm install writes, run by `cmd.exe` as it runs an `.exe`), not resolved through symbolic links, so an upgrade of the package keeps it working; none → `BRAIN_CLI_NOT_FOUND` (`Install the brain command first: npm install -g ultimate-brain.`), and nothing is written. `PATH` for the entry is the folders of `brain`, `node` and the brain's agent at install time, then the platform's own, as above. The entry's record (the plist's `ultimate-brain` key, the task's Description) is `{ "brain", "job": "run-due", "every": 15, "agent" }`, which `list` reads back. `install` writes the entry again when the agent changes, since `PATH` must hold the new agent's folder.
+
+| | macOS (launchd) | Windows (Task Scheduler) | Elsewhere |
+|---|---|---|---|
+| Fires | `StartInterval` 900: "causes the job to be started every N seconds" | one `TimeTrigger`, `StartBoundary` the next quarter hour after install, local, no offset, with `Repetition` `Interval` `PT15M` and **no `Duration`**: "If no value is specified for the duration, then the pattern is repeated indefinitely" ([Duration](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-duration-repetitiontype-element), [Repetition](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-repetition-triggerbasetype-element)) | one cron line, `*/15 * * * *`, with the command above, its log and `PATH`, for the user to add (as above) |
+| At load | `RunAtLoad` false (launchd's page: "should be avoided") | — | — |
+| While a run is going | a firing is skipped: "If the job is running during an interval firing, that interval firing will likewise be missed" | `MultipleInstancesPolicy` `IgnoreNew` | `run-due`'s lock (§5.21.3) |
+| A firing missed while asleep, off or logged out | missed: "If the system is asleep during the time of the next scheduled interval firing, that interval will be missed due to shortcomings in kqueue(3)". The page doesn't say when the next firing comes after a wake; the contract expects it within 15 minutes of awake, logged-in time, and **CC-379's check** (a Mac put to sleep over a slot, its next run's start read from `_runs/`) confirms it or names the delay | `StartWhenAvailable` true, which "applies only to time-based tasks with an end boundary or time-based tasks that are set to repeat infinitely" ([StartWhenAvailable](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-startwhenavailable)): this trigger repeats infinitely, so it applies, with its default 10-minute delay | the next firing |
+| Wakes the computer | no | **`WakeToRun` false** ([0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §2: a task that repeats every 15 minutes would wake the computer every 15 minutes) | no |
+| Other settings | `WorkingDirectory`, `EnvironmentVariables`, the log paths, as above | `InteractiveToken`, `LeastPrivilege`, the battery settings false, `ExecutionTimeLimit` `PT2H30M` (above `run-due`'s 2-hour limit on the agent, so `run-due` records a timeout before Task Scheduler ends it), the `cmd.exe` action and its log, the local copy, as above | — |
+
+Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.plist.5.html) and the Microsoft pages linked, on 2026-12-07.
+
+**The local run log** (0125 Q10). `_runs/<job>.json` in the brain, **gitignored** (schema §2; `brain upgrade` and `install` add `_runs/` to `.gitignore`, §5.15 step 1c), so it is this computer's and never in Git. It is written only by `install` and `remove` (its `bound`), `dismiss` (its `dismissed_to`) and `run-due` (its runs), atomically, 2-space JSON:
+
+```json
+{ "version": 1, "job": "weekly-review",
+  "bound": { "since": "2026-12-07T09:12:00Z", "slot": { "at": ["08:00"], "days": ["mon"] } },
+  "dismissed_to": null,
+  "runs": [ { "id": "run-7k2m9q4x", "slot": "2026-12-07T07:00:00Z", "started": "2026-12-07T07:04:10Z", "ended": "2026-12-07T07:21:42Z",
+              "outcome": "complete", "nothing": false, "says": "This week's review is ready: 3 actions and 4 clean-up items to tick." } ] }
+```
+
+- `bound`: when this job was bound on this computer, and the slot it was bound with. `install` writes it for each job with a slot whose `bound` is missing or holds another slot (`since` = now); `remove <job>`, and an `install` that finds the job `off`, delete the file's `bound`; `remove --here` deletes every `bound` of the brain. **A job is off until it is bound** (0123 §7): `run-due` starts nothing, and `status` counts no missed slot, before `bound.since`.
+- `dismissed_to`: `brain schedule dismiss <job>` sets it to now; no slot at or before it is due or missed.
+- `runs`: newest last, at most **30** (#550 default 32); the oldest is dropped at each write. A run is `{ id, slot, started, ended, outcome, … }`, `id` an id of prefix `run-` (§5.4's alphabet), `slot` the slot it ran for as a UTC timestamp, `ended` `null` while it runs. `outcome` is one of:
+
+| `outcome` | When | Extra keys |
+|---|---|---|
+| `running` | from the start until it ends | — |
+| `complete` | the run ended with `Run outcome: complete.` or `Run outcome: nothing.` (§5.21.4) | `nothing` (`true` for `nothing`), `says`: the line's sentence |
+| `waiting` | the run ended with `Run outcome: waiting.`: it needs the user before its work can go on | `says`: the question |
+| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `timeout`, `exit`, `no-outcome`, `died`, `wrote-outside`; `exit` (the code) with `exit`; `paths` (at most 10, relative) with `wrote-outside` |
+| `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11) |
+| `paused` | its slot fell while the schedule was paused | — |
+
+`says` is at most 200 characters, cut at a word with `…`. The log stays on this computer and is read by `status` and the status line only; the problem report reads only `outcome`, `reason` and the times (§5.43).
+
+**A slot counts as run** when this computer's log has a run for it, or a log line in Git has `slot=` with it for that job (§3.9): a run on another computer that did work commits its line; one that found nothing writes no line, and this computer then runs the slot itself, which finds nothing too.
+
+**Due and missed slots: one definition**, which `run-due` (§5.21.3) and `status` (§5.2) both use. A time `T` of a job's slot, in local time, is **due** when all hold: `T` ≤ now; `T` at or after `bound.since`; `T` after `dismissed_to`; `T` within the last **7 days** (#550 contract default 3); `T` inside no pause of `settings.schedule.pauses` (`since` ≤ `T` < `until`, or `until` `null`); and no run counted for `T` or for any later time of the slot (above). A due `T` is **missed** once now is at least 30 minutes after `T`: a run started at `T` has had time to record itself. So a due slot younger than 30 minutes is about to run and is not yet missed, and a later run of the job covers every slot before it, since both jobs take everything that waits (§6.1, weekly-review.md §4.1).
+
+#### 5.21.2 `install`, from 0.20.0
+
+`install` (with or without a job) writes `settings.schedule` as above, then:
+1. removes this brain's per-job entries on this computer (`eu.ultimate-brain.<folder>-<hash>.catch-up` and `.weekly-review`), as `remove` does: the rewrite happens once, at the first `install` after the upgrade, on each computer (0125 Q9);
+2. installs or replaces the one entry (§5.21.1) when a job has a slot, and removes it when none has;
+3. writes each job's `bound` (§5.21.1) and adds `_runs/` to `.gitignore` as §5.15 step 1c does.
+
+The output keeps its shape: `label` and `path` are the one entry's, `removed` lists the per-job labels it removed (`[]` once rewritten), and `command` is the entry's command. `list` returns the one entry, and any per-job entry still there, each with `matches`; a per-job entry still installed gives `status` the warning `schedule-old-entries` (§5.2). Until the first `install` after the upgrade, the per-job entries keep running their agents directly, as in 0.17.0, and record no run in `_runs/`: `status` counts no missed slot for a job with no `bound`.
+
+`remove <job>` writes the slot `off` and deletes the job's `bound`; the entry stays while the other job has a slot. `remove --here` removes the one entry and every per-job entry, and deletes this computer's token item for the brain (§5.21.8: the Keychain item of service `eu.ultimate-brain.claude-token`, or the Credential Manager generic credential `eu.ultimate-brain/claude-token/<folder>-<hash>`); `settings.schedule.token` stays, since other computers may still hold theirs. Its `data` gains `token_removed`, one of three values: `true` when an item was deleted; `false` when there was none, or on a system with no store; `"refused"` when an item is there and the store refused to delete it. A refused delete doesn't stop the entries' removal, and the skill then tells the user to run `brain schedule token remove` in a terminal.
+
+#### 5.21.3 `brain run-due`
+
+The entry's command. It is meant for the scheduler; run by hand, it does exactly the same. It is exempt from the pin guard and from the journal guard (`RECOVERY_NEEDED`), which it records instead, and it makes no network call itself (the agent it starts does). It writes only `_runs/` in the brain, prints one line on stdout saying what it did, and exits 0 unless it fails internally, so the scheduler never retries it. Steps, in order:
+
+1. **Read.** `brain.json` and `settings.schedule`. Not an object, or no job bound on this computer: it records nothing and prints `Nothing scheduled here.` (an old or stray entry; `status` reports it, never fatal: 0123 §7).
+2. **The due slot of each job**, in the job table's order: the latest due time `T` of its slot (§5.21.1, "Due and missed slots"). **Only the latest missed slot is caught up** (0123 §7): an earlier one is covered by the run of the latest. A slot inside a pause is never due, whether or not `run-due` fired during the pause, so a computer asleep through a paused slot doesn't run it after the pause ends (0123 §7: "nothing before it was switched on is caught up").
+3. **Paused?** When a pause covers now (§5.21.7), nothing is started and it prints `Paused.`; each job whose latest slot time falls in that pause, at or after `bound.since`, and has no run yet gets one run `paused` for it, for the record. Step 2 already leaves every paused slot out.
+4. **The lock.** One lock per brain, `_runs/lock`, created exclusively, holding `{ "job", "slot", "pid", "host", "started" }`. When it exists and its process is alive on this host and started less than 3 hours ago, `run-due` leaves at once and records nothing: **a second runner leaves without doing anything** (0123 §7), whichever job it would run. Otherwise the lock is stale: the run it names, if still `running`, becomes `failed` with `died` (a run killed, a computer that slept or shut down mid-run), and the lock is removed. With no due slot it stops here and prints `Nothing due.`
+5. **Start.** The job with the earliest due slot is taken; the other waits for the next firing. A run is appended with `outcome` `running`, and the **baseline** for step 9 is taken: the commit at `HEAD`, and each path `git status --porcelain` lists, with the SHA-256 of its content (or `deleted`).
+6. **Preflight**, each a reason of its own: a `_journal/` file → `not-run`, `recovery-needed`; the job's skill missing from the brain → `failed`, `skill-missing`; the agent not found on `PATH` → `failed`, `agent-not-found`; with agent `claude` and `settings.schedule.token` set, the token not read from this computer's secure store → `failed`, `secret-store` (§5.21.8).
+7. **The agent run**, started by **the one agent-start module** (§5.21.4), in the brain folder, with a limit of 2 hours: past it, the agent is ended and the run is `failed`, `timeout`.
+8. **The outcome**, read by the same module from the run's exit code and output (§5.21.4).
+9. **The write list** (§5.21.5): for `complete`, `waiting` and `failed` with `exit` or `no-outcome`, the paths the run changed, against step 5's baseline, are compared with the job's write list; any path outside it makes the run `failed`, `wrote-outside`, with the paths. `run-due` changes nothing back: the next attended session sees it (§5.2) and decides.
+10. **Record** the end (`ended`, `outcome` and its keys), trim to 30 runs, remove the lock.
+
+#### 5.21.4 The agent-start module, and a run's last line
+
+**One module starts every agent run** (0123 §7): it owns the agent's executable, flags, model, permissions, environment and output reading, for `run-due` and for any later caller. A test fails when another file of `src/` starts `claude` or `codex`. It builds the command of §5.21's table ("The command each agent runs") and adds to the run's environment `UB_RUN_JOB` (the job), `UB_RUN_SLOT` (the slot, UTC) and `UB_RUN_ID` (the run's id), which the CLI's log lines read (§3.9). Claude Code passes its environment to the commands it runs. **Codex** filters its commands' environment by `shell_environment_policy` (`inherit` is `all`, `core` or `none`; the page states no default, [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference), read 2026-12-07), so for Codex the module adds `-c shell_environment_policy.inherit=all`; its default `ignore_default_excludes` still drops variables named like `KEY`, `SECRET` or `TOKEN`. That is an agent difference, closed by the flag, and CC-379's test runs a command under each agent and reads `UB_RUN_SLOT` back.
+
+**A run's last line.** Each job's skill, run unattended, ends its output with exactly one of these lines, its sentence being the report's first sentence (0123 §7, "two outcomes, by one test"):
+- `Run outcome: complete. <what there is to read>`: it did its work, and nothing in it needs the user before it can go on;
+- `Run outcome: nothing. <one sentence>`: it found nothing to do and wrote nothing (§6.1's no-op, weekly-review.md §9.1's quiet run); it raises nothing;
+- `Run outcome: waiting. <the question>`: it needs the user before its work can go on; a question the user could answer is never `failed`;
+- `Not run: <reason>. <sentence>`: it stopped before its work, as §6.1 says for `off-working-branch`.
+
+The module reads, in this order: a sign-in failure (below) → `failed`, `sign-in`; a `Not run:` line → `not-run`; a `Run outcome:` line → its outcome; a non-zero exit code → `failed`, `exit`; else `failed`, `no-outcome`. Only the last non-empty line of standard output is read for the outcome; the whole output goes to the entry's log file, as before.
+
+**The sign-in failure** (0125 Q3). The run could not sign in to its agent:
+- **Claude Code:** standard error or output holds `Not logged in`, `Login expired` or `Login reached its time limit` (the messages of [authentication](https://code.claude.com/docs/en/authentication), read 2026-12-07). Its credentials are in the macOS Keychain on macOS and in `%USERPROFILE%\.claude\.credentials.json` on Windows (same page). Whether a launchd job and a Task Scheduler job read them is not stated, and **CC-379's check closes it**: one scheduled run on each system, signed in, its outcome named in its PR.
+- **Codex:** the saved sign-in is `~/.codex/auth.json` or the system's credential store ([Codex authentication](https://learn.chatgpt.com/docs/auth), read 2026-12-07), and no page states what `codex exec` prints when it isn't signed in; CC-379's check records it and adds it here, and until then such a run reads as `failed`, `exit`. OpenAI says "API keys are still the recommended default for automation" (same page); the product offers no API key: `codex login` is the fix it names.
+
+**`claude setup-token`** (0125 Q3, [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md)): setup's step 8 and "schedule my brain" offer it for Claude Code jobs: "a one-year OAuth token… It does not save the token anywhere", used as `CLAUDE_CODE_OAUTH_TOKEN`, which ranks above a claude.ai sign-in; with it, claude.ai connectors don't load and "MCP servers you configure locally still work" ([authentication](https://code.claude.com/docs/en/authentication), read 2026-12-07), so the scheduled jobs, which pull from no app (§5.21.5), keep their Notion server. The token is kept in the system's secure store and read only by `run-due`, which gives it to the agent's environment and to nothing else (§5.21.8).
+
+#### 5.21.5 Each job's write list, in plain words
+
+The job table holds, per job, what `schedule show` prints (§5.21.6) and the **write list** that `run-due` checks (§5.21.3 step 9), from the same entries, so the words and the behaviour can't drift (0112 §5, 0123 §7). A path is **changed by the run** when it is in a commit made after the baseline (`git diff --name-only <baseline>..HEAD`), or it is listed by `git status --porcelain` at the end and either wasn't listed in the baseline or now has other content (§5.21.3 step 5). Work the user left uncommitted before the run is therefore not the run's. A file the user commits or edits in the brain while a run is going can't be told from the run's own and counts; the warning names its paths (§5.2), so the user can tell. `brain.json` is compared key by key, and `AGENTS.md` outside its structure block (§5.8.1) byte by byte.
+
+| | `catch-up` | `weekly-review` |
+|---|---|---|
+| When | its slot (default 07:30 every day) | its slot (default Monday 08:00) |
+| Reads | the Notion rows you set Ready, New meetings with a transcript, the drop folder, your linked repos' changes, the ticks of a Ready Weekly row; **no pull from your email, chat or file apps** (0125 Q1) | what changed in the brain this week, your Notion tasks and projects, the Weekly rows |
+| May write, in the brain | notes (`domains/`, `areas/`, `goals/`, `projects/`, `archive/`, `knowledge/`, `sources/`, `reports/`), `_proposals/`, `_suppressions/`, `_journal/` while a write runs, `index.md`, `log/`, `AGENTS.md` inside its structure block, and in `brain.json` only `repos[].commit` and a Factory's `overview`, `notion`, `last_synced` and `published` | `reports/` (the week's report), `_proposals/`, `_weekly/state.json`, the notes the clean-up changes alone and their views (`domains/`, `areas/` with `areas/briefs/` and its reads, `goals/`, `projects/`, `archive/`, `knowledge/`), `_journal/` while a write runs, `index.md`, `log/`, `AGENTS.md` inside its structure block; nothing in `brain.json`, `sources/` or `_suppressions/` |
+| May write, elsewhere | Notion, only with `settings.publish: auto`; a drop-folder file moved to `processed/` | its snapshot under `~/.ultimate-brain/weekly/`; Notion (the week's row and Area reads), only with `settings.publish: auto` |
+| Never | applies a change you haven't decided; writes a memory, "My rules" or a setting; changes a skill; touches a linked repo's files; creates a branch | applies a proposal other than a mechanical clean-up item; reads or applies a tick; ingests; asks you anything |
+| Spending ceiling | none with either agent; at most `settings.unattended.max_inputs` inputs a run | Claude Code: `settings.weekly.max_usd` (`--max-budget-usd`); Codex: none, its time and judgment budget only (weekly-review.md §10) |
+| How to turn it off | "stop the daily catch-up" (`brain schedule remove catch-up`) | "stop the weekly review" (`brain schedule remove weekly-review`) |
+
+A tool that needs an approval is assumed to fail when nobody is there (0123 §7): the run has only the tools the brain's allow list gives (Claude Code) or the command's sandbox (Codex), as above. A job that would write outside its list stops and leaves the write for a session (the skill's rule, CC-381); `run-due`'s check is the record when it doesn't.
+
+#### 5.21.6 `brain schedule show`
+
+Prints the job table's plain words (§5.21.5) for each job, with this brain's values filled in (its slot or `off`, `max_inputs`, `max_usd`, `settings.publish`), then the rules a run will apply: **every line of "My rules"** ([memory.md](memory.md) §3.4's reader), under `These rules from My rules apply to every run:`, so nothing steers an unattended run unseen (0112 §5), and the pause when there is one. It answers "what runs on its own?" at any time, and setup's step 8 and "schedule my brain" show it before the yes (setup.md §7 item 12). It reads only the brain, and works with no schedule (each job `off`).
+
+`--json`: `{ "jobs": [ { "job", "slot", "when", "reads", "writes", "writes_elsewhere", "never", "ceiling", "off", "write_list" } ], "rules": [ "<line>" ], "paused": <§5.2's schedule.paused> }`.
+
+#### 5.21.7 Pause, resume and dismiss
+
+- **`pause [--until <YYYY-MM-DD>]`** (0123 §7) appends `{ "since": <now>, "until": <the day after --until, 00:00 local, as UTC> | null }` to `settings.schedule.pauses` (schema §12), or, while the last pause is still on, sets its `until`. Every computer with the brain's entry obeys it once its copy of `brain.json` has it (a pull). `run-due` checks it before anything else it would start (§5.21.3 step 3).
+- **`resume`** sets the last pause's `until` to now, keeping `since`, so the slots inside it stay known and are **never caught up** (0123 §7: "nothing before it was switched on is caught up"), whenever `run-due` next fires.
+- **The pauses are kept as a list** so an earlier pause still holds after a later one starts. A pause whose `until` is more than 7 days ago is dropped at each write, since no slot that old is due (§5.21.1).
+- **`dismiss <job>`** sets the job's `dismissed_to` to now in this computer's log: its missed slots so far are no longer shown or caught up (the user's "skip it", §5.2).
+- `pause` and `resume` write `brain.json` only, validated as `config set` does; the skill commits it. With `settings.schedule` not an object → `SCHEDULE_NOT_SET`. `--until` before today → `USAGE`.
+
+Errors, from 0.20.0, besides those above: `BRAIN_CLI_NOT_FOUND`, and for `token` (§5.21.8) `NOT_A_TERMINAL` and `SECRET_STORE_UNAVAILABLE`. `status` gives the pause (§5.2), and the status line and the weekly header don't count a paused slot as missed.
+
+#### 5.21.8 The scheduled sign-in, kept in the system's secure store (0.20.0, decision [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §1; 0123 §3; 0125 Q3)
+
+```text
+brain schedule token set
+brain schedule token remove
+```
+
+For scheduled **Claude Code** runs only: a token from `claude setup-token`, kept in this computer's secure store and read only by `run-due`, which puts it in the agent's environment as `CLAUDE_CODE_OAUTH_TOKEN` (§5.21.4). It is the first secret the product holds, and 0123 §3's rule holds for it: never in a file, in the brain, in `brain.json`, in a scheduler entry, in a log, in `_runs/`, on a command line or in any output; the brain's settings hold its name only; an agent sees a name and a state, never the value; a store that can't be read never falls back to a file or to the agent's own sign-in.
+
+**The item.** One per brain on each computer, named by the brain's `<folder>-<hash>` (§5.21):
+
+| | macOS | Windows | Elsewhere |
+|---|---|---|---|
+| Store | the user's default keychain, through `/usr/bin/security` | the Credential Manager: a generic credential (`CRED_TYPE_GENERIC`), `Persist` `CRED_PERSIST_LOCAL_MACHINE` ("visible to other logon sessions of this same user on this same computer and not visible to logon sessions for this user on other computers") | none: `token set` → `SECRET_STORE_UNAVAILABLE`, and runs use the agent's own sign-in |
+| Name | service `eu.ultimate-brain.claude-token`, account `<folder>-<hash>`, label `Ultimate Brain: scheduled Claude Code runs` | target `eu.ultimate-brain/claude-token/<folder>-<hash>`, comment `Ultimate Brain: scheduled Claude Code runs` | — |
+| Written by `token set` | `security add-generic-password -U -s <service> -a <account> -l <label> -w`, run on the user's terminal: with `-w` last, `security` itself prompts for the token, so the CLI never holds it | `powershell.exe -NoProfile -EncodedCommand`, run on the user's terminal: `Read-Host -AsSecureString` prompts (it shows asterisks), and the script writes the credential with `CredWriteW` (wincred), the value converted only in that process's memory | — |
+| Read by `run-due` | `security find-generic-password -s <service> -a <account> -w`, its standard output read into memory: "Display the password(only) for the item found". The item's creator, `/usr/bin/security`, is "trusted to access its data without warning", so the same tool reads it with no prompt | `powershell.exe -NoProfile -NonInteractive -EncodedCommand` with `CredReadW`, its standard output read into memory | — |
+| Presence (`status`) | `security find-generic-password -s <service> -a <account>` without `-w`: the item's attributes, not its value | `cmdkey /list:<target>`, which lists a credential's target and never its secret | — |
+| Removed by | `security delete-generic-password -s <service> -a <account>` | `CredDeleteW`; the user also sees it, and can delete it, in Credential Manager under Windows Credentials | — |
+| Locked | the login keychain is unlocked while the user is logged in, which is when the entry runs (§5.21.1); a locked keychain fails the read | the credential is the logged-on user's, which is the task's (`InteractiveToken`) | — |
+
+Read against [security(1)](https://keith.github.io/xcode-man-pages/security.1.html), [CREDENTIALW](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw) and [Read-Host](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/read-host), on 2026-12-07. No vendor page says that a launchd job or a Task Scheduler task may read these items with nobody at the screen: **CC-379's check** reads the item from one scheduled run on each system, and names the outcome in its PR.
+
+- **`token set`** needs `settings.schedule` with agent `claude` (`SCHEDULE_NOT_SET` without an object; `USAGE` with `codex`: `codex login` is Codex's fix), and a terminal on standard input and output: without one → `NOT_A_TERMINAL`, nothing written. So an agent's tool, which has no terminal, can't run it, and the token never passes through the agent session. Setup and "schedule my brain" tell the user to run, in a terminal of their own and not in the session: `claude setup-token`, copy the token it prints, then `brain schedule token set --brain <brain folder>` and paste it when asked. Running it again **replaces** the token (`-U` on macOS; `CredWriteW` on the same target on Windows): that is how a token that has ended after its year is renewed. It then writes `settings.schedule.token` `"claude-token"`, the name (schema §12), and `data` is `{ "name", "state": "saved", "setting" }`, never the value.
+- **`token remove`** deletes this computer's item and removes `settings.schedule.token`, so runs use the agent's own sign-in again, on every computer. An item on another computer stays until `token remove` or `schedule remove --here` runs there. `schedule remove --here` (§5.21) also deletes this computer's item for the brain. `data` is `{ "name", "removed" }`, `removed` `false` when this computer had no item. When an item is there and the store refuses to delete it (a locked keychain, a denied delete) → `SECRET_STORE_UNAVAILABLE`, exit 3, with the store's message, and nothing changes: `settings.schedule.token` stays, so the setting never says the token is gone while it is still stored.
+- **`run-due`** reads the item at preflight only when the agent is `claude` and `settings.schedule.token` is set (§5.21.3 step 6). No item, or a read that fails → the run is `failed`, `secret-store`, the keyed problem `agent-sign-in` (§5.2), and no fallback. The value goes into the environment of the one agent process the agent-start module starts and is dropped from `run-due`'s memory once it has started; it is never passed to another process `run-due` starts. Whether Claude Code then passes the variable on to the commands it runs is not stated: CC-379's check runs one and records it, and no `brain` command reads `CLAUDE_CODE_OAUTH_TOKEN`.
+- **Nothing else reads the token**: `status` checks presence only, and the status line, `schedule show`, the problem report and every other command don't touch the store.
 
 ---
 
@@ -2468,7 +2696,7 @@ A run never leaves lint errors it introduced: if `lint` reports new errors after
 
 ### 6.1 Catch up unattended (0051)
 
-The skill brain-catch-up, started by the prompt `catch up unattended` (a schedule, §5.21, or the user by hand). It is **Catch up** above, in one turn, with nobody to ask: the read-only pass runs as usual, then each question of the batch takes its default or skips its input, and the run goes on. It applies the user's explicit decisions, interprets no text the user wrote, and decides nothing itself (0003 as amended by 0051). From 0.17.0 those decisions include the **plain ticks of a Ready Weekly row** (0110 §4: a tick is the user's explicit decision, word for word; below). The 5-minute bar (0043) doesn't apply; the budget does.
+The skill brain-catch-up, started by the prompt `catch up unattended` (a schedule, §5.21, or the user by hand). It is **Catch up** above, in one turn, with nobody to ask: the read-only pass runs as usual, then each question of the batch takes its default or skips its input, and the run goes on. It applies the user's explicit decisions, interprets no text the user wrote, and decides nothing itself (0003 as amended by 0051). **From 0.20.0 it also applies, as written, each rule the user stated in "My rules"** (0051 as amended by 0111; 0112 §1; [memory.md](memory.md) §3.4): a stated rule is the user's explicit decision about how the brain works, and a rule the agent inferred is never there. It writes only what its job's write list allows (§5.21.5), and its output ends with its outcome line (§5.21.4): `Run outcome: nothing. Nothing waited.` for the no-op below, else `complete` or `waiting`, or `Not run: …`. From 0.17.0 those decisions include the **plain ticks of a Ready Weekly row** (0110 §4: a tick is the user's explicit decision, word for word; below). The 5-minute bar (0043) doesn't apply; the budget does.
 
 **The one authority (assessment finding F-0007).** This section is the only place that says what an unattended run does. Its three tables below cover every question of the batch, every kind of Notion edit, and every selected input, proposal and module case of capture-and-review §4 to §8 (that file's §8 points here). The unattended tables in the skills (brain-catch-up's "One batch of questions" and its references) are renderings of these: where one differs, this section governs and the skill is corrected in the fork. A case none of the tables names is treated as a question with no default: the run skips that input and names it under Needs you.
 
@@ -2994,13 +3222,23 @@ Exit 0, clusters or not. Errors: `USAGE`, `SUPPRESSIONS_UNREADABLE`.
 ```text
 brain recall --pack [--repo <path>] [--task "<text>"] [--budget <n>]
 brain recall --search "<query>" [--repo <path>] [--limit <n>] [--include-superseded]
+brain recall --list [--repo <path>]
 ```
+
+**`--list`** (0.20.0, decision [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §2; [memory.md](memory.md) §3.5) answers "what do you use about me here?" for the caller, so the skill never rebuilds reach itself. `data` = `{ "caller", "style", "rules_block", "rules", "rules_apply_here", "memories", "track" }`:
+- `caller`: as `--pack`'s, plus `brain`: `true` when the caller is the brain itself (`--repo` naming the brain, or the brain's own folder).
+- `style`: the style lines in force (§5.3.1), `[]` for Standard.
+- `rules_block`: the one line `The brain's own rules, in AGENTS.md between its rules markers; an upgrade changes them, you don't.` (#550 contract default 2: it exists and where, not its text).
+- `rules`: the lines of the brain's "My rules" by memory.md §3.4's reader, in every folder, so the closing review can check a new rule for a contradiction from a linked folder or a Factory too (memory.md §3.4) without opening the brain's files; `rules_apply_here`: `true` when `caller.brain` is `true`, else `false`, since only sessions in the brain read its `AGENTS.md`. The answer to "what do you use about me here?" shows the lines only when `rules_apply_here` is `true` (memory.md §3.5).
+- `memories`: **every** memory eligible for the caller (memory.md §2), with no budget and no limit, newest `updated` first, each as `--search` gives it, plus its reach: `scope` and the list that scope reads (`projects`, `areas` or `stacks`, absent for `general`).
+- `track`: `[ { "area", "title", "track" } ]`, each Area's `track` list (setup.md §11): in the brain, every Area that isn't archived and has one; in a linked folder, the caller's Area's, when it has one.
+
 
 Read-only. `--pack` builds the opening context for the caller (memory.md §5): the active task rows of the caller's repo and the eligible memories (memory.md §2), within `--budget` estimated tokens (default 800, an integer from 200 to 4000). `--search` returns the eligible memories that match the query (memory.md §6.1); `--limit` is an integer from 1 to 50 (default 10). The caller is `--repo`, else the current directory, and its identity is the `.brain` in it (memory.md §2.1). The output, the selection order, the token estimate and the reach rules are memory.md's. The restricted-evidence rule applies as in `query` (§5.13); an unreadable suppression record fails with `SUPPRESSIONS_UNREADABLE`. A memory's `sources` entry is left out (memory.md §2 rule 4) when it names notes and the rule leaves out every one of them: a note id names that note, and a source key the source notes with that `source_key`. An entry that names no note in the brain, such as an agent session key, is not left out (an id that names none is lint's `missing-ref`).
 
 The `.brain` is read by the one reader every command shares (§5.13 step 4, CC-152): one that is not valid JSON, or has a key §5.12 doesn't list, is `USAGE` naming the folder.
 
-Errors: `USAGE` (neither or both of `--pack` and `--search`, an extra argument, a value out of range, a flag the mode doesn't take, a `--repo` that isn't a folder, an invalid `.brain`), `SUPPRESSIONS_UNREADABLE`. No new error or warning code.
+Errors: `USAGE` (not exactly one of `--pack`, `--search` and `--list`, an extra argument, a value out of range, a flag the mode doesn't take, a `--repo` that isn't a folder, an invalid `.brain`), `SUPPRESSIONS_UNREADABLE`. No new error or warning code.
 
 ### 5.34 `brain weekly` (0075, 0093, [weekly-review.md](weekly-review.md))
 
@@ -3197,3 +3435,105 @@ brain area brief <area> --input <file|-> [--snapshot <file>] [--week <report>] -
   - `data` = `{ path, markdown, as_of, inputs, unchanged }`.
 
 Errors: `USAGE`, `UNKNOWN_ID`, `INPUT_INVALID`, `DISMISSALS_UNREADABLE` (as `assistant findings`, §5.31: a read never shows a finding you dismissed), `BRAIN_BUSY`, `RECOVERY_NEEDED`.
+
+### 5.41 `brain ack` (0.20.0, decision [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §4)
+
+```text
+brain ack <key> [--undo]
+```
+
+Records that the user acknowledged a warning of `status`'s `attention` (§5.2): the skill runs it when the user says "I know" about one. It computes `attention` as `status` does, then writes `brain.json` `acknowledged.<key>` = `{ "fingerprint": <the warning's fingerprint>, "at": <now> }` (schema §12), validated as `config set` does, and drops every entry whose key is no current warning. `--undo` removes the key's entry. It writes nothing else; the skill commits `brain.json`. `data` = `{ "key", "fingerprint", "at" }`, or with `--undo` `{ "key", "removed" }`.
+
+Errors: `NOT_ACKNOWLEDGEABLE` (a key §5.2 marks **never**: the message names it and its fix), `UNKNOWN_WARNING` (no current warning has that key), `USAGE`.
+
+### 5.42 `brain status-line` (0.20.0, decision 0112 §6)
+
+```text
+brain status-line [--brain <path>]
+brain status-line on --agent <claude|codex>
+brain status-line off
+```
+
+Prints **one short line naming what waits**, or nothing when nothing does. Offline: no network, no Notion and no agent; it reads the brain as `status` does, and it is exempt from the pin guard and the journal guard, since it names them. Its test bounds its time: under 1 second on the test fixture. It runs the same on macOS and Windows, with no script of any shell (0112 §6). It prints nothing at all while `settings.status_line.show` isn't `on`.
+
+**The line** (#550 contract default 6). `Brain: ` and the items, joined by ` · `, at most **60 characters**. The items, in this order of priority:
+
+| Priority | Item | From (§5.2) |
+|---|---|---|
+| 1. trust and recovery | `recovery needed` (a `_journal/` file), `not on its branch`, `restricted notes unreadable`, `skills broken` | the journal; `off-working-branch`, `suppressions-unreadable`, `skills-invalid` |
+| 2. a failed or missed run | `can't sign in`, `catch-up failed`, `weekly failed`, `catch-up missed`, `weekly missed`, `catch-up needs you`, `weekly needs you` | `agent-sign-in`, `run-problem:<job>`, `run-missed:<job>`, `run-waiting:<job>` (not when acknowledged) |
+| 3. decisions waiting | `3 decisions waiting` (`1 decision waiting`) | `proposal list --waiting`'s `total` (§5.6) |
+| 4. the week's row unread | `week: 4 to tick` | the latest weekly report (weekly-review.md §2) that is published (its view has `notion`) and has Actions or doubtful items (`counts.actions` + `counts.doubtful` > 0), when no `weekly-ticks` log line has its week: no catch-up has read its ticks yet |
+
+When the whole line would pass 60 characters, items are left out from the end and ` · +<k>` is added, `<k>` the number left out, so the line keeps to 60 (`Brain: not on its branch · weekly missed · 3 decisions waiting · +1` is cut to fit). Item 4 is read from Git, not from Notion, so it carries no snapshot age and needs no Notion read (0112 §6): a row the user ticked and set Ready shows until a catch-up takes it, and then it says nothing. `--json`: `{ "line": "<the line>" | null, "items": [ "<item>" ], "left_out": <k> }`.
+
+**The brain it reads.** `--brain`, else, when standard input isn't a terminal, the JSON Claude Code sends there (read for at most 200 ms and 64 KiB): the first of `workspace.project_dir`, `workspace.current_dir` and `cwd` that holds a `brain.json`; else §4's resolution. No brain found → prints nothing, exit 0.
+
+**`on --agent <claude|codex>`** (after the user's yes, asked once at setup, setup.md §7 item 14, or on "show my brain in the status line"):
+- with `claude`: writes the brain's `.claude/settings.json` (created as `{}` when missing; keys kept; 2-space JSON and a newline), setting `statusLine` to `{ "type": "command", "command": "brain status-line" }`. What it replaced, the earlier `statusLine` value of that file or `null`, is kept in `settings.status_line.replaced`, unless the value was already this one. Only the brain's own project settings are written: never the user's `~/.claude/settings.json`, so the line appears in sessions in the brain folder only.
+- with `codex`: writes no agent setting. Codex's `tui.status_line` is an "Ordered list of TUI footer status-line item identifiers" of its own ([configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference), read 2026-12-07), so no command can fill it: **Codex gets the same line as the session's first line** instead, from the rules block's line (`templates/brain/AGENTS.md`, which `brain upgrade` writes): `In Codex, at the start of a session, run brain status-line --brain . and, when it prints a line, give that line first in your first reply.` It is an agent difference, not a platform one (0112 §6).
+- both write `settings.status_line.show` `on` (schema §12). Running `on` again changes nothing.
+
+**`off`** (on "remove it"): when the brain's `.claude/settings.json` still has this `statusLine`, it puts back `replaced` (or removes the key when `replaced` is `null`); when the user changed it since, it leaves it with the warning `STATUS_LINE_CHANGED`. Then `settings.status_line` becomes `{ "show": "off" }`. The skill commits `brain.json` and `.claude/settings.json`.
+
+**Claude Code** (checked on 2026-12-07 against [status line](https://code.claude.com/docs/en/statusline)): the setting is `statusLine` with `type` `command` and `command`, readable from a project's `.claude/settings.json`; the command gets the session's JSON on standard input, with `workspace.project_dir`; "Until you accept the workspace trust dialog, the status line stays blank", the same trust step a schedule needs (§5.21, `FOLDER_TRUST`); with `disableAllHooks` true only a status line set by managed settings runs; a command that exits non-zero or prints nothing leaves the line blank; updates are debounced and a run still going is cancelled. On Windows, "Claude Code runs status line commands through Git Bash when Git Bash is installed, or through PowerShell when Git Bash is absent": `brain status-line` is a plain command that both find on `PATH` (npm writes `brain` for Git Bash and `brain.cmd` for PowerShell), so nothing differs.
+
+Errors: `INPUT_INVALID` (`.claude/settings.json` isn't a JSON object; nothing is written), `OUTSIDE_ROOT` (it is a symbolic link), `USAGE` (`on` without `--agent`). Warnings: `STATUS_LINE_CHANGED`.
+
+### 5.43 `brain problem-report` (0.20.0, decision 0112 §14; [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4)
+
+```text
+brain problem-report --agent <claude|codex> [--failed "<command line>"] [--code <ERROR_CODE>]
+brain problem-report --check <file|->
+```
+
+Builds the report the user sends on "report this problem", redacts it by code, and refuses it when anything private is still in it. It makes no network call and writes nothing; the skill shows the text whole and sends it only after a yes.
+
+**The fields** (normative; every value is a count, a version, a code, a name from the product, or a timestamp):
+
+```text
+Ultimate Brain problem report
+CLI 0.20.0 · skills ultimate-brain-skills 1.12.0 · agent Claude Code · platform darwin
+Failed: brain sync plan --input <value> --json · INPUT_INVALID
+Brain: notes 214 · proposals pending 3 · decisions waiting 2 · index stale no · views stale 1 · on its branch yes · unreadable records 0 · skills pinned
+Settings: modules orgs, documents, reports, tasks · publish ask · push auto · status line off
+Schedule: Claude Code · catch-up 07:30 · weekly-review Mon 08:00 · paused no
+Runs: catch-up complete 6 Dec 07:30 · weekly-review failed 30 Nov 08:00 (timeout) · missed 0
+Warnings: run-problem:weekly-review, schedule-old-entries
+Log:
+- 2026-12-06T06:31:12Z catch-up mode=unattended inputs=2 left=0 skipped=0 waiting=1 failed=0 report=no notes_read=14 seconds=210
+```
+
+- Line 2: the CLI's version, the skills' name and version from the pin (§5.28), the agent (`--agent`: the skill names the agent it runs in), and `process.platform`.
+- `Failed:`, only with `--failed` or `--code`: the command reduced to its command words and option names, each option's value and every other argument written `<value>`, then the error code. A word that isn't one of the CLI's command words or that command's options becomes `<value>`; `--code` must be a code of §3.5 (`USAGE` otherwise).
+- `Brain:`, `Settings:`, `Schedule:`, `Runs:` and `Warnings:`: from `status` (§5.2): counts, the states' names, each job's slot and last run's `outcome`, `reason` and slot, the missed count, and the keys of `attention.warnings` with the part after `:` kept only when it is a job (`repo-not-found:<name>` becomes `repo-not-found`). No `says`, message or path.
+- `Log:`: the last 20 log lines (§3.9), newest last, **only fixed-grammar lines, safe by construction** (#550 default 18): each written as `- <timestamp> <op>` and then only the pairs whose key is one of `inputs`, `left`, `skipped`, `waiting`, `failed`, `notes_read`, `seconds`, `created`, `proposals`, `tasks`, `actions`, `doubtful`, `cleaned`, `targets`, `queued`, `changes`, `applied`, `declined`, `open`, `stale`, `undone`, `restored`, `notes`, `documents`, `examples` with a value of digits only, or one of `mode`, `coverage`, `report`, `published`, `result`, `step`, `by`, `tidy`, `credits` with a value from that key's closed list in this document, or `reason` with a code of §3.5 or setup.md §12.2. A line whose op isn't one §3.9 names is left out. The id, the title and every other pair (`failures`, `slot`, `week` among them) are dropped.
+
+**Redaction by code** (0112 §14), over the whole text except its **fixed text** (§5.43.1: the template's labels and words, the CLI's command and option names, its codes and state names, which come from the product and are never replaced, so a note titled `Schedule` leaves the `Schedule:` label as it is; CC-379 tests that case), in this order, as whole words, case and accents folded (NFKD, combining marks dropped, lowercase): the home folder (as given, and as `~`) → `<home>`; any other absolute path, and every path in `brain.json` → `<path>`; an email address → `<email>`; a Notion link (`notion.so`, `notion.site`) → `<notion-link>`; a Notion id (32 hex digits, with or without its dashes) → `<notion-id>`; the owner's name and their person note's title and aliases → `<owner>`; each name in `brain.json` `repos` and `factories`, and the owner and name of the backup's `origin` → `<repo>`; every note's title and alias → `<title>`.
+
+**Then the refusing pass:** the private-content scan (§5.43.1) on the redacted text. A hit fails the command with `REPORT_NOT_SAFE` (exit 5), whose `details` are `[ { "line": <n>, "kind": "<kind>" } ]` and never the matched text: **nothing is offered for sending**, and the skill says which lines and kinds blocked it.
+
+**Output.** `data` = `{ "text", "title", "label": "problem-report", "repository", "issue_url", "url_fits" }`: `title` is `Problem report: <CLI version>, <agent>` (`, <code>` added with one); `repository` is `owner/name` from the `repository` field of the package's `package.json`, as setup's report reads it (setup.md §12); `issue_url` is `https://github.com/<repository>/issues/new?title=<title>&body=<text>`, both URL-encoded, with **no `labels` parameter**, since GitHub answers 404 when the user may not add the label ([creating an issue from a URL query](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue#creating-an-issue-from-a-url-query), read 2026-12-07); `url_fits` is `true` when `issue_url` is at most 8,000 characters, under the length at which GitHub answers "414 URI Too Long" (same page).
+
+**Sending** (the skill, after the user's yes; no telemetry, nothing sent any other way):
+- with `settings.gh` `on` and `gh` signed in: `gh issue create --repo <repository> --title <title> --label problem-report --body-file -`, the text on standard input ([gh issue create](https://cli.github.com/manual/gh_issue_create)). GitHub drops a label silently for a user without push access ("Labels are silently dropped otherwise", [create an issue](https://docs.github.com/en/rest/issues/issues#create-an-issue), read 2026-12-07); should `gh` refuse instead, the skill sends again without `--label`. The label is `problem-report` (#550 default 17).
+- with `gh` off or missing: the link, when `url_fits`; otherwise the link with the title only, and the text to paste into it.
+
+**`--check <file|->`** runs only the refusing pass on a text the caller built, with the setup report's fixed text allowed (§5.43.1): `data` = `{ "safe": true }`, or `REPORT_NOT_SAFE`. The setup report uses it before it is shown (setup.md §12).
+
+Errors: `USAGE`, `REPORT_NOT_SAFE`, `INPUT_UNREADABLE` (`--check`).
+
+#### 5.43.1 The private-content scan (0123 §4)
+
+**One scan for everything that leaves the computer:** the problem report and the setup report here, and the context packs and MCP answers of CC-453, which reference this section. One module runs it; a caller passes the text and its own **fixed text**: the words of its template, the CLI's command and option names and its codes, which come from the product, never from the brain. Fixed text is removed before names are matched, so a project named like a word of the template can't block every report. The kinds:
+
+| Kind | A hit is |
+|---|---|
+| `key` | a key or token, by the brain's secret-scan rules (CC-457: the product repo's leak rules for keys and tokens, #550 default 26) |
+| `email` | an email address |
+| `home-path` | the user's home folder, as given or as `~` |
+| `path` | an absolute path (`/` followed by two or more segments, a drive letter `C:\`, a `\\server` path), or any path `brain.json` holds |
+| `id` | a Notion id (32 hex digits, with or without dashes), or any id `brain.json` holds under `notion` |
+| `name` | the owner's name, and the title and every alias of each person, organisation, project, Area, Domain and goal note; each repo and Factory name; the brain folder's name; the backup's owner and name |
+
+A `name` matches as whole words after NFKD folding (combining marks dropped, lowercase), and also as its slug (§3.8), so `María López`, `maria lopez` and `maria-lopez` are each a hit. The result lists `{ line, kind }` and never the value: a refusal must not print what it found. Any hit refuses (exit 5); there is no allow list.
