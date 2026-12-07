@@ -29,7 +29,7 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 
 - **Left column (narrow),** top to bottom: a button **Home**, with Notion's home icon, whose one action is *Open page* → the top page (Home) (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5), then the synced Spaces navigation (§10). Every Space has it, Sort included, and so has Archive (§8). Home itself, the top page, has no Home button.
 - **Right column:** one **tabs** block (`/tabs`). Each tab holds one linked view, with *Show database title* turned off. The tab label is short ("Today"); in a Space the view's name is the question it answers ("What's due today?"). Home, the Domain home and the Area and Project pages use one or two words for both (§1, §9, §9a).
-- **Lifecycle order:** tabs run from now, to later, to done, as in Easlo's dashboards.
+- **Lifecycle order:** tabs run from now, to later, to done, as in Easlo's dashboards. The Projects, Meetings and Archive tabs keep the author's order instead (0.20.0, 0136 §5; §3, §4, §8).
 - **Properties:** each view shows what you need to act on from that view, usually 2–4 properties. Anything else is one click away, on the page.
 
 ---
@@ -94,13 +94,15 @@ All views use the Tasks database. Using your own Tasks database (0018)? Map the 
 
 **Job:** prepare upcoming meetings, then move each one from New (raw minutes) → Ready (you checked them) → Done (taken in by the brain). Meetings use the Inbox's names (decision 0109).
 
+The tabs run in the author's order, Calendar first (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5): before 0.20.0 they ran Upcoming, To review, Ready, Ingested, Calendar, and the tab Review was labelled To review. The views, their names and filters are unchanged.
+
 | # | Tab | View name | Layout | Filter | Sort | Group | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Upcoming | What's coming up? | List | Date is on or after today | Date, ascending | — | Name, Date, Project, Attendees | Meetings you created ahead of time. Open one to prepare |
-| 2 | To review | Which minutes need review? | Table | Brain Status is New · Date is on or before today | Date, descending | — | Name, Date, Project, Brain Status | Check the minutes with the checklist in the page, then set Ready (or Skipped) in this view |
-| 3 | Ready | What's waiting for the brain? | List | Brain Status is Ready | Date, ascending | — | Name, Date, Project | The next ingest takes these. If one sits here for days, run the ingest |
-| 4 | Ingested | What did the brain take in this week? | Table | Brain Status is Done · Ingested At is within *Past week* (relative) | Ingested At, descending | — | Name, Ingested At | What each ingest took in; what it produced shows on the project's page (Brief, Decision log, Tasks) |
-| 5 | Calendar | When did we meet? | Calendar (by Date) | — | — | — | Name, Brain Status | Find a meeting by when it happened |
+| 1 | Calendar | When did we meet? | Calendar (by Date) | — | — | — | Name, Brain Status | Find a meeting by when it happened |
+| 2 | Review | Which minutes need review? | Table | Brain Status is New · Date is on or before today | Date, descending | — | Name, Date, Project, Brain Status | Check the minutes with the checklist in the page, then set Ready (or Skipped) in this view |
+| 3 | Upcoming | What's coming up? | List | Date is on or after today | Date, ascending | — | Name, Date, Project, Attendees | Meetings you created ahead of time. Open one to prepare |
+| 4 | Ready | What's waiting for the brain? | List | Brain Status is Ready | Date, ascending | — | Name, Date, Project | The next ingest takes these. If one sits here for days, run the ingest |
+| 5 | Ingested | What did the brain take in this week? | Table | Brain Status is Done · Ingested At is within *Past week* (relative) | Ingested At, descending | — | Name, Ingested At | What each ingest took in; what it produced shows on the project's page (Brief, Decision log, Tasks) |
 
 **The meeting flow, for reference:**
 1. You create the meeting ahead of time (New meeting on Home), or Notion AI or another tool creates it when it starts taking notes.
@@ -115,15 +117,15 @@ A space built before 0.16.2 named these Not Reviewed, Reviewed and Ingested; [mi
 
 ## 4. Projects (run projects)
 
-**Job:** keep each project moving, notice the ones that stall, and see what you finished. Archive (§8) holds every closed project, Cancelled and archived ones too. The Factories tab (0.18.0) went in 0.20.0 (0136 §5): Factories are in each Area page's and each Domain home's Factories tab (§9, §9a), and in Brain Data (§9b).
+**Job:** keep each project moving, notice the ones that stall, and see what you finished. Archive (§8) holds every closed project, Cancelled and archived ones too. The Factories tab (0.18.0) went in 0.20.0 (0136 §5): Factories are in each Area page's and each Domain home's Factories tab (§9, §9a), and in Brain Data (§9b). The tabs run in the author's order, Deadlines before By area (0.20.0, 0136 §5). The Done tab's view and Archive's Projects tab (§8) are both named "What's finished?": this one lists Status Done only, Archive's adds Cancelled and archived projects.
 
 | # | Tab | View name | Layout | Filter | Sort | Group | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Active | What's active? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Status (Planned, Active, On Hold) | Name, Priority, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | Move projects between stages; see time left and work done on each card |
-| 2 | By area | What's in each area? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Area (show "No area") | Name, Status, Countdown | Balance across areas; link projects with no area |
-| 3 | Deadlines | What's due soon? | Timeline (by Dates) | Status is Active or Planned · Archived is unchecked | Dates (end), ascending | — | Name, Countdown | Deadlines in order; the timeline shows overlap |
+| 2 | Deadlines | What's due soon? | Timeline (by Dates) | Status is Active or Planned · Archived is unchecked | Dates (end), ascending | — | Name, Countdown | Deadlines in order; the timeline shows overlap |
+| 3 | By area | What's in each area? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Area (show "No area") | Name, Status, Countdown | Balance across areas; link projects with no area |
 | 4 | Gone quiet | Which projects have gone quiet? | Table | Status is Active · Last edited time is **before** *one month ago* (relative) | Last edited time, ascending | — | Name, Last edited time, Last Synced | Active projects nobody has touched in 30 days. Restart, pause (On Hold) or close each one |
-| 5 | Done | Which projects are done? | List | Status is Done | Last edited time, descending | — | Name, Area, Dates | Projects you finished, newest first (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5). Cancelled and archived ones are in Archive (§8) |
+| 5 | Done | What's finished? | List | Status is Done | Last edited time, descending | — | Name, Area, Dates | Projects you finished, newest first (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5). Cancelled and archived ones are in Archive (§8) |
 
 **Key Facts** (for example "Budget: 80000 EUR · Launch date: 2027-02") is kept current by the brain and sits first in the project page's panel.
 
@@ -206,14 +208,14 @@ A tab of a module you left off is left out. The Meetings and Inbox filters use N
 
 ## 8. Archive (under System)
 
-**Job:** find what's finished without cluttering the Spaces. A page named "Archive" on System, linked from the navigation, with one tab per database. Its narrow left column is a Space's: the Home button, then the navigation ([How a Space is arranged](#how-a-space-is-arranged)). In a space migrated to 0.16.0 it also holds the archived Review, Decisions and Questions databases, as full pages, with no tab.
+**Job:** find what's finished without cluttering the Spaces. A page named "Archive" on System, linked from the navigation, with one tab per database. Its narrow left column is a Space's: the Home button, then the navigation ([How a Space is arranged](#how-a-space-is-arranged)). In a space migrated to 0.16.0 it also holds the archived Review, Decisions and Questions databases, as full pages, with no tab. The tabs run in the author's order, Documents second (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5; before 0.20.0 Documents came after Areas).
 
 | Tab | View name | Database | Layout | Filter | Sort | Show |
 |---|---|---|---|---|---|---|
 | Projects | What's finished? | Projects | Table | Status is Done **or** Status is Cancelled **or** Archived is checked (filter group joined with Or) | Dates (end), descending | Name, Dates, Status |
+| Documents *(Documents)* | Which documents are archived? | Documents | List | Lifecycle is Archived | Name | Name, Project |
 | Goals *(Planning)* | Which goals are closed? | Goals | Table | Status is Achieved or Dropped, **or** Archived is checked | Deadline, descending | Name, Status, Deadline |
 | Areas | Which areas did I close? | Areas | List | Archived is checked | Name | Name |
-| Documents *(Documents)* | Which documents are archived? | Documents | List | Lifecycle is Archived | Name | Name, Project |
 | People | Who is archived? | People | List | Lifecycle is Archived | Name | Name, Role |
 | Orgs *(Orgs)* | Which orgs are archived? | Orgs | List | Archived is checked | Name | Name, Relationship |
 
@@ -388,7 +390,7 @@ A Domain page made before the template changed keeps its old body: [migration 00
 - [ ] Every Space holds only linked views (plus the buttons on Home); no database lives outside Brain Data.
 - [ ] The Meetings Space's "Which minutes need review?" leaves out meetings dated after today.
 - [ ] Tasks has the statuses Waiting On and Someday, and the Done tab groups by week.
-- [ ] Archive is on System and linked from the navigation; "What's finished?" is no longer in Projects.
+- [ ] Archive is on System and linked from the navigation, its tabs Projects, Documents, Goals, Areas, People, Orgs (those of your modules).
 - [ ] View names match this guide exactly: question marks included in the Spaces, and no question on Home, the Domain home and the Area and Project pages.
 - [ ] Home has no Review list, and no page or view shows a Review, Decisions or Questions database; the Tasks Space has no Questions or Risks tab, and Knowledge no Inbox tab.
 - [ ] Quick capture creates an Inbox row with Kind Capture and Brain Status Ready; New meeting and New project open a page with the default template.
@@ -401,5 +403,5 @@ A Domain page made before the template changed keeps its old body: [migration 00
 - [ ] (Domains) (Planning) Plan's Areas tab holds "Which areas have no domain?" below the gallery.
 - [ ] A new Area opens with At a glance (and Domain) in its heading, the callout of five buttons (those of your modules; each new row gets the Area), the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, and the Area brain brief last; a new Project with the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line.
 - [ ] (Factories) A new Factory opens with Overview, the board of its own tasks and My notes; a new Area has the tab Factories, and the Projects Space has none (0.20.0).
-- [ ] The Projects Space has the tab Done.
+- [ ] The Projects Space's tabs are Active, Deadlines, By area, Gone quiet, Done, and Done's view is "What's finished?" (Status is Done); the Meetings Space's are Calendar, Review, Upcoming, Ready, Ingested.
 - [ ] Editing Tier 1 nav on System updates every Space.

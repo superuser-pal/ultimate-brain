@@ -26,13 +26,16 @@ const SORT_TABS = ["Meetings", "Inbox", "Documents", "Projects", "Goals", "Tasks
 const SORT_VIEWS = ["8b", "8c", "8d", "8e", "8f", "8a"];
 const AREA_BUTTONS = ["New project", "New task", "New meeting", "New goal", "Quick capture"];
 const AREA_BUTTON_DATABASES = ["Projects", "Tasks", "Meetings", "Goals", "Inbox"];
-const STEPS = ["### A1 · ", "### A2 · ", "### A3 · ", "### A4 · ", "### A5 · ", "### A6 · ", "### A7 · ", "### B1 · ", "### C1 · ", "### C2 · ", "### L1 · "];
+const PROJECTS_TABS = ["Active", "Deadlines", "By area", "Gone quiet", "Done"];
+const MEETINGS_TABS = ["Calendar", "Review", "Upcoming", "Ready", "Ingested"];
+const ARCHIVE_TABS = ["Projects", "Documents", "Goals", "Areas", "People", "Orgs"];
+const STEPS = ["### A1 · ", "### A2 · ", "### A3 · ", "### A4 · ", "### A5 · ", "### A6 · ", "### A7 · ", "### A8 · ", "### B1 · ", "### C1 · ", "### C2 · ", "### L1 · "];
 
 test("migration 0033 is 0.20.0's one migration, the newest, in parts A, B and C, with the version last", async () => {
   const files = (await readdir(join(root, "notion/migrations"))).filter((f) => /^\d{4}-/.test(f)).sort();
   assert.equal(files.at(-1), FILE);
   const migration = await read(MIGRATION);
-  const order = ["## Part A · ", ...STEPS.slice(0, 7), "## Part B · ", "### B1 · ", "## Part C · ", "### C1 · ", "### C2 · ", "## The last steps", "### L1 · ", "## What this migration doesn't do", "## Verify"];
+  const order = ["## Part A · ", ...STEPS.slice(0, 8), "## Part B · ", "### B1 · ", "## Part C · ", "### C1 · ", "### C2 · ", "## The last steps", "### L1 · ", "## What this migration doesn't do", "## Verify"];
   const at = order.map((h) => migration.indexOf(h));
   at.forEach((i, n) => assert.ok(i >= 0, `${order[n]} is there`));
   assert.deepEqual([...at].sort((a, b) => a - b), at, "in order");
@@ -55,7 +58,7 @@ test("every step says who does it, how to tell it is done, and how it is read ba
     assert.match(body, /\*\*Already done\?\*\*/, `${heading}: has its check`);
     assert.match(body, /\*\*Read back|What you should see/, `${heading}: says how it is checked`);
   }
-  for (const step of ["### C1 · ", "### C2 · "]) assert.match(migration.slice(migration.indexOf(step)).split("\n")[0]!, /optional/);
+  for (const step of ["### A8 · ", "### C1 · ", "### C2 · "]) assert.match(migration.slice(migration.indexOf(step)).split("\n")[0]!, /optional/);
   assert.match(migration, /\*\*Nothing of yours is deleted\.\*\*/);
   assert.match(migration, /\*\*It adds no database, property, option, relation, formula, automation or paid-plan feature\.\*\*/);
   assert.match(migration, /\*\*The brain and the CLI change in nothing\*\*/);
@@ -117,14 +120,14 @@ test("the Spaces' tabs: no Questions or Risks in Tasks, Done and no Factories in
   assert.doesNotMatch(between(tasks, "```text", "\n```\n"), /Tab "Questions"|Tab "Risks"/);
   assert.match(tasks, /add six tabs/);
   const projects = await read("notion/prompts/07c-projects.md");
-  assert.match(projects, /5\. Tab "Done": List, named "Which projects are done\?": filter Status is Done;/);
+  assert.match(projects, /5\. Tab "Done": List, named "What's finished\?": filter Status is Done;/);
   assert.doesNotMatch(projects, /Tab "Factories"/);
   assert.doesNotMatch(between(await read("notion/prompts/07f-knowledge.md"), "```text", "\n```\n"), /Tab "Inbox"/);
   const guide = await read("notion/views-guide.md");
   const tasksTabs = rows(between(between(guide, "## 2. Tasks", "## 3. Meetings"), "| # | Tab |", "\n\n")).map((r) => r[1]);
   assert.deepEqual(tasksTabs, ["Today", "Upcoming", "No date", "Waiting On", "Someday", "Done"]);
   const projectTabs = rows(between(between(guide, "## 4. Projects", "## 5. Plan"), "| # | Tab |", "\n\n")).map((r) => r[1]);
-  assert.deepEqual(projectTabs, ["Active", "By area", "Deadlines", "Gone quiet", "Done"]);
+  assert.deepEqual(projectTabs, PROJECTS_TABS);
   const knowledgeTabs = rows(between(between(guide, "## 7. Knowledge", "## 7a. Sort"), "| Tab |", "\n\n")).map((r) => r[0]!.replace(/\s*\*\([^)]*\)\*/g, ""));
   assert.ok(!knowledgeTabs.includes("Inbox"));
   assert.match(await read("spec/schema.md"), /- `kind` \(0099 §4, from 0\.16\.0\): a select property with the options Task, Question and Risk/);
@@ -206,7 +209,7 @@ test("decision 0136 is recorded, and the decisions it amends point at it", async
   assert.match(decision, /^\*\*Status:\*\* Accepted$/m);
   assert.match(decision, /^\*\*Release:\*\* 0\.20\.0$/m);
   assert.match(decision, /- \*\*Reason:\*\* a user would have to delete them\. The author would rather show an example another way than make each user delete rows\./);
-  assert.match(decision, /The Done tab's view, "Which projects are done\?", lists the projects whose Status is Done/);
+  assert.match(decision, /The Done tab's view, "What's finished\?", lists the projects whose Status is Done/);
   for (const prefix of ["0084", "0087", "0099", "0119", "0120", "0122"]) {
     const file = (await readdir(join(root, "decisions"))).find((f) => f.startsWith(`${prefix}-`))!;
     assert.match(await read(`decisions/${file}`), /\*\*(?:§[0-9 and§]+ )?[Aa]mended by:\*\* \[0136\]\(0136-[^)]+\) \(2026-12-07; 0\.20\.0\)/, `${prefix} points at 0136`);
@@ -239,12 +242,41 @@ test("a Home button starts the left column of every Space and Archive, above the
   assert.match(nav, /and on "Archive", place in a narrow left column: first a button "Home" with Notion's home icon, whose one action is Open page → the top page "Ultimate Brain"; then the "Tier 1 nav" synced block/);
   assert.match(await read("notion/TEMPLATE.md"), /each Space and Archive start their left column with a \*\*Home\*\* button \(Notion's home icon, \*Open page\* → the top page\), above the navigation/);
   const migration = await read(MIGRATION);
-  const a7 = between(migration, "### A7 · ", "\n## Part B");
+  const a7 = between(migration, "### A7 · ", "\n### A8");
   assert.match(a7, /^### A7 · The Home button on each Space and Archive \(by hand\)/);
   assert.match(a7, /Notion's API can't make a button\. Do it on Tasks, Meetings, Projects, Plan, Knowledge, Sort \(those of your modules\) and Archive\./);
   assert.match(a7, /\*\*Already done\?\*\* The page's left column starts with a button that opens your top page \(Home\), above the navigation, whatever its label or icon\. Then change nothing on that page\./);
   assert.match(a7, /`\/button` → name it `Home` and pick Notion's \*\*home\*\* icon → \*\*Add action\*\* → \*\*Open page\*\* → your top page/);
   assert.match(a7, /\*\*Read back\*\* \(you\): on each of those pages, the left column starts with the Home button, and clicking it opens Home\./);
-  assert.match(migration, /in this order: A1 to A7, then B1,/);
+  assert.match(migration, /in this order: A1 to A8 \(A8 if you want it\), then B1,/);
   assert.match(between(migration, "## Verify", "Part B:"), /- \[ \] \*\(you\)\* Tasks, Meetings, Projects, Plan, Knowledge, Sort \(those of your modules\) and Archive each start their left column with the Home button, above the navigation; clicking it opens Home\./);
+});
+
+test("the tabs' order of Projects, Meetings and Archive is the author's, in the decision, the design, the views guide, the prompts and 0033's optional A8", async () => {
+  const guide = await read("notion/views-guide.md");
+  const strip = (tab: string) => tab.replace(/\s*\*\([^)]*\)\*/g, "");
+  const meetings = rows(between(between(guide, "## 3. Meetings", "## 4. Projects"), "| # | Tab |", "\n\n"));
+  assert.deepEqual(meetings.map((r) => r[1]), MEETINGS_TABS);
+  assert.equal(meetings.find((r) => r[1] === "Review")![2], "Which minutes need review?");
+  const projects = rows(between(between(guide, "## 4. Projects", "## 5. Plan"), "| # | Tab |", "\n\n"));
+  assert.equal(projects.find((r) => r[1] === "Done")![2], "What's finished?");
+  assert.equal(projects.find((r) => r[1] === "Done")![4], "Status is Done");
+  const archive = rows(between(between(guide, "## 8. Archive", "## 9. "), "| Tab |", "\n\n"));
+  assert.deepEqual(archive.map((r) => strip(r[0]!)), ARCHIVE_TABS);
+  const tabs = (prompt: string) => [...between(prompt, "```text", "\n```\n").matchAll(/^(?:\[[A-Za-z]+\] )?\d\. Tab "([^"]+)"/gm)].map((m) => m[1]);
+  assert.deepEqual(tabs(await read("notion/prompts/07c-projects.md")), PROJECTS_TABS);
+  assert.deepEqual(tabs(await read("notion/prompts/07d-meetings.md")), MEETINGS_TABS);
+  assert.deepEqual(tabs(await read("notion/prompts/07h-archive.md")), ARCHIVE_TABS);
+  const design = (await read("docs/notion-space-design.md")).split("\n");
+  assert.ok(design.find((l) => l.startsWith("| **Meetings** |"))!.includes(MEETINGS_TABS.join(" · ")));
+  assert.ok(design.find((l) => l.startsWith("| **Projects** |"))!.includes("Active (board by Status) · Deadlines (timeline) · By area · Gone quiet · Done"));
+  assert.ok(design.find((l) => l.startsWith("| **Archive** ("))!.includes("Projects (Done, Cancelled or Archived) · Documents · Goals (Achieved, Dropped or Archived) · Areas · People · Orgs (Archived)"));
+  const a8 = between(await read(MIGRATION), "### A8 · ", "\n## Part B");
+  assert.match(a8, /^### A8 · The tabs' order in Projects, Meetings and Archive \(by hand; optional\)/);
+  for (const order of [PROJECTS_TABS, MEETINGS_TABS, ARCHIVE_TABS]) assert.ok(a8.includes(order.join(", ")), order.join(", "));
+  assert.match(a8, /rename the tab \*\*To review\*\* to `Review`/);
+  assert.match(between(await read(MIGRATION), "## Verify", "Part B:"), /\(A8, if you did it\) Projects' tabs read Active, Deadlines, By area, Gone quiet, Done/);
+  const decision = await read(DECISION);
+  for (const order of [PROJECTS_TABS, MEETINGS_TABS, ARCHIVE_TABS]) assert.ok(decision.includes(order.join(", ")), `0136: ${order.join(", ")}`);
+  assert.match(decision, /^\*\*Amended by:\*\* CC-443 \(2026-12-07, before 0\.20\.0's release\)/m);
 });

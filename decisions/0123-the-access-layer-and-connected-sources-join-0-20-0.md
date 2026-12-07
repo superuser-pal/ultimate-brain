@@ -8,6 +8,7 @@
 **Amended by:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) (2026-12-02; 0.20.0 to 0.22.0): connected sources are pulled in a session in 0.20.0 and the unattended pull moves to 0.21.0 (§2, §10); the first apps are Gmail, Drive and Sheets, and Slack, with a first-pull tag check, and Outlook, Teams, Excel and the calendars move to 0.21.0 (§2, §10); the secure store is recorded, not built (§3); §8 reuses what exists; Español is 0.22.0, and 1.0.0 follows it (§11)
 **Amended by:** [0133](0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) (2026-12-02; 0.20.0): a database of yours, connected, gets one line in "Your structure" saying what it is for and whether the brain may write to it (§2)
 **Amended by:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) (2026-12-06; 0.20.0): every database you keep is registered, connected or not; one the agent creates lives under its Area; the agent offers once to connect it; a Notion database's mark is a "For the brain" checkbox (§2)
+**Amended by:** [0137](0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) (2026-12-07; 0.20.0): §3's secure-store rule is built for its first secret, the scheduled Claude Code runs' token; §7's one entry wakes no computer
 
 ## Context
 

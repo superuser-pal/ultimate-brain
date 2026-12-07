@@ -31,7 +31,7 @@ test("the database prompt, the formula and the views read New, Ready and Done", 
   assert.match(home, /named "Meetings": filter Brain Status is Done; sort Ingested At/);
 
   const meetings = await read("notion/prompts/07d-meetings.md");
-  assert.match(meetings, /Tab "To review": Table, named "Which minutes need review\?": filter Brain Status is New and/);
+  assert.match(meetings, /Tab "Review": Table, named "Which minutes need review\?": filter Brain Status is New and/);
   assert.match(meetings, /Tab "Ready": [^\n]*filter Brain Status is Ready;/);
   assert.match(meetings, /Tab "Ingested": [^\n]*filter Brain Status is Done and Ingested At/, "the tab keeps its label; its filter reads Done");
 
@@ -106,7 +106,7 @@ test("no shipped text outside earlier migrations, history and read-before-0.16.2
     /arrives Reviewed|and is Reviewed/, // a kept document's Lifecycle
     /0\.16\.2|0109|migration 0029/, // a read-before-0.16.2 note, or the migration itself
     /\*\*History \(retired/, // history
-    /\| Ingested \||Tab "Ingested"|Ready, Ingested, Calendar/, // the tab label kept by 0109 §7
+    /\| Ingested \||Tab "Ingested"|Ready, Ingested, Calendar|Upcoming, Ready, Ingested|Upcoming · Ready · Ingested|\*\*Ready\*\*, \*\*Ingested\*\*/, // the tab label kept by 0109 §7
   ];
   for (const path of ["README.md", "docs/notion-space-design.md", "docs/setup.md", ...notionFiles]) {
     if (path.endsWith(MIGRATION_FILE) || path === "notion/migrations/README.md") continue;

@@ -31,6 +31,8 @@ Two prompts start the skill `brain-weekly-review`:
 
 Both modes run the same steps and write the same things. The one difference is that an attended run shows the report in the chat (Your week, then Clean-up) and may ask "publish now?" under `settings.publish: ask`, as attended catch-up does.
 
+**From 0.20.0** (decision [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §1, §3; [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §7): both modes apply each rule of "My rules" as written ([memory.md](memory.md) §3.4; cli.md §6.1), and an unattended run is started by `brain run-due` (cli.md §5.21.3), writes only what the job's write list allows (cli.md §5.21.5), and ends its output with its outcome line (cli.md §5.21.4): `Run outcome: nothing.` for a quiet run (§9.1), `Run outcome: complete.` with the header's first words for a report, `Not run: off-working-branch.` as below.
+
 **Steps** (normative order):
 1. **Preconditions.** `brain status --json`. Off the working branch, the run stops as unattended catch-up does (cli.md §6.1, 0086 §2): it writes nothing, and its last line is `Not run: off-working-branch. …`.
 2. **Read Notion live** into the assistant snapshot (assistant.md §2.1), saving the MCP results to files and reading them with `jq` rather than into the context (§12), and write the snapshot with the file-writing tool to the `weekly_snapshot` path of `brain status` (cli.md §5.34: outside the brain, one per brain, overwritten each run). Notion unreachable means brain only (assistant.md §2.3), and that is a **failure** for this run (§9.4). It is not a reason to stop.
@@ -102,10 +104,11 @@ Covered: 14 changes from 6 meetings and 3 sources. 2 more items wait from earlie
 - [ ] C4 · Add to Acme website: "Every release needs legal's sign-off (Acme sync, 3 Nov 2026)." · recommended: yes · [Show the change](../_proposals/2026-11-09-acme-website-legal-sign-off.md)
 ```
 
-### 3.1 The header (two lines)
+### 3.1 The header (two lines, or three with a run problem)
 Rendered by `brain weekly record` from `plan`'s and `select`'s data, never by the skill.
 - Line 1: `Week of <D Mon YYYY of the Monday> · changes since <D a Mon HH:MM local of window.from>` (on a first run, `· first review, last 7 days`), then `· Notion read live` or `· Notion unreachable: brain only`.
 - Line 2: the coverage statement (§4.3), then, when any apply, `<n> more items wait from earlier weeks.` (the queued remainder, §5.3) and `Partial: <what was left> (§10).`
+- Line 3 (0.20.0, 0112 §3; built with CC-379), only when the brain has a scheduled run problem as `record` runs: `Scheduled runs: <part>; <part>.`, one part per key of `brain status`'s `attention.warnings` (cli.md §5.2) among `agent-sign-in`, `run-problem:<job>` and `run-missed:<job>`, in that order, at most 3 parts, then `; and <k> more` (#550 contract default 3). A part is the key's message with its first letter in lower case and its full stop dropped (`the weekly review didn't run on Mon 30 Nov at 08:00: say "weekly review" to run it now, or "skip it"`; `scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set`). The run writing the report is `running` and is no part. A paused slot is no part: the pause is the user's choice (cli.md §5.2, off by your choice).
 
 ### 3.2 `## Your week` (0110 §2)
 - **In short:** one or two sentences on the week, written by the skill from Highlights and Done this week, citing nothing new. Always present; a week with nothing new says so (`Nothing new in your notes this week.`).
@@ -133,7 +136,7 @@ A related page is named by its title: the title of the note whose `notion` is th
 
 **Labels.** `A<n>`, `C<n>` and `U<n>` number each part from 1 in this week's row and are how a catch-up maps a tick to its item (§15.4): the CLI keeps each label's proposal in `_weekly/state.json` (§9.5). A rerun in the same week keeps the label of an item still offered and numbers new items after the highest label used this week, so a tick never moves to another item. Actions have a **Your note:** line too, so the words of a new task can be changed before the tick is applied (§15.4).
 
-**Shape check** (`record`, `INPUT_INVALID`): the header has two lines; there are exactly the two `##` sections, in order, with their parts in order; the caps hold (6 Highlights, 6 Done lines, 5 Actions, 3 Focus lines, 10 doubtful items); every label is unique; every link resolves (a relative link to a note or a proposal file, or a Notion page URL for a task); and **Your week** is at most 450 words, counting neither the header, the to-dos' text nor link targets. Over 450 words, `record` refuses (`WEEKLY_TOO_LONG`), and the skill shortens its own prose (In short, Highlights, Focus first), never an item. Clean-up has no word cap: each of its lines is at most 200 characters, link targets not counted.
+**Shape check** (`record`, `INPUT_INVALID`): the header has two lines, or three when §3.1's line 3 applies; there are exactly the two `##` sections, in order, with their parts in order; the caps hold (6 Highlights, 6 Done lines, 5 Actions, 3 Focus lines, 10 doubtful items); every label is unique; every link resolves (a relative link to a note or a proposal file, or a Notion page URL for a task); and **Your week** is at most 450 words, counting neither the header, the to-dos' text nor link targets. Over 450 words, `record` refuses (`WEEKLY_TOO_LONG`), and the skill shortens its own prose (In short, Highlights, Focus first), never an item. Clean-up has no word cap: each of its lines is at most 200 characters, link targets not counted.
 
 ## 4. The change window and coverage
 
@@ -302,7 +305,7 @@ A run that is **not** quiet because of a failure alone (Notion unreachable with 
 
 ### 9.2 Files
 - the report (§2), `_weekly/state.json`, the new proposals (a theme is a pending `new_item` from 0.17.0, its Document written only on its tick, §6.1; before, a draft learned Document, an addition as 0051 allows), and from 0.17.0 each mechanical item's own commit (§15.2);
-- the log line (`published` is whether the run publishes the report, as `record`'s input says, §9.3): `weekly - mode=<attended|unattended> week=<YYYY-Www> coverage=<complete|partial|none> actions=<n> doubtful=<n> cleaned=<n> targets=<n> queued=<n> changes=<n> failed=<n>[ failures="<reason>; …"] published=<yes|no> notes_read=<n> seconds=<s>` (cli.md §3.9; before 0.17.0 `decisions=<n> new_items=<n>` in place of `actions`, `doubtful` and `cleaned`, still read by `brain status`).
+- the log line (`published` is whether the run publishes the report, as `record`'s input says, §9.3): `weekly - mode=<attended|unattended> week=<YYYY-Www> coverage=<complete|partial|none> actions=<n> doubtful=<n> cleaned=<n> targets=<n> queued=<n> changes=<n> failed=<n>[ failures="<reason>; …"] published=<yes|no> notes_read=<n> seconds=<s>[ slot=<UTC timestamp>]` (`slot` from 0.20.0, added by the CLI to an unattended run's line when `brain run-due` started it; cli.md §3.9; before 0.17.0 `decisions=<n> new_items=<n>` in place of `actions`, `doubtful` and `cleaned`, still read by `brain status`).
 
 ### 9.3 Delivery and publishing (0075 §5, 0096 §7)
 | `settings.publish` | The report |
@@ -341,6 +344,7 @@ The state is written only by `brain weekly record`, and its `corrections` also b
 - `weeks` keeps the last 8 weeks, and `shown` keeps entries from the last 26 weeks; older ones are dropped at each write. Lint checks the file (`weekly-state`: schema, unique keys). The shape is `$defs/state` of `spec/schemas/weekly.schema.json`; `covered_on_to` and `window_skip` are the boundary day's keys (§4.1).
 - A missing file means a first run. A damaged file fails `plan` with `WEEKLY_STATE_UNREADABLE`, rather than repeat every finding.
 - **`_weekly/attempt.json`**, gitignored (the brain template's `.gitignore` and `brain upgrade`), is `{ "week", "started", "mode" }`. The skill writes it at step 5 and removes it after step 10. `brain status` reports a marker older than 2 hours as `unattended.weekly.unfinished`. A killed run (a budget ceiling, a closed laptop) is therefore seen.
+- **The run log** (0.20.0, cli.md §5.21.1): a scheduled run is also recorded in `_runs/weekly-review.json`, from its start to its outcome. It tells a quiet run (`complete` with `nothing`, which writes no line and no marker, §9.1) from a run that never started (no run at its slot: a missed slot, cli.md §5.2), and a run killed after step 5 is also `died` there once the lock is found stale. The marker stays: it covers an attended run, which `run-due` doesn't start, and both read as the one key `run-problem:weekly-review`.
 
 ## 10. Budgets and partial runs (0075 §7)
 
@@ -360,6 +364,7 @@ The state is written only by `brain weekly record`, and its `corrections` also b
 
   It then installs with `brain schedule install weekly-review` (with `--max-budget-usd` from §12 under Claude Code), which writes `settings.schedule` itself. **`settings.weekly.schedule` is written no more** from 0.17.0: a brain that has it keeps it, read only while `settings.schedule` isn't an object (schema §12).
 - **Folder trust** (cli.md §5.21): with Claude Code the brain folder must be trusted: `claude -p` ignores the allow rules of a folder's `.claude/settings.json` until Claude Code has been opened there interactively once and its trust dialog accepted (found by CC-253's `claude -p` test, and stated in Claude Code's permissions page). `brain schedule install weekly-review` says so every time (warning `FOLDER_TRUST`), and the skill's schedule section passes it on: open Claude Code in the brain folder once and accept the trust dialog before the first scheduled run. With Codex, trust changes nothing for the run, since the brain has no `.codex/` layer.
+- **From 0.20.0** (0123 §7, 0125 Q9): the two jobs share the brain's one entry, which runs `brain run-due` every 15 minutes (cli.md §5.21.1); `run-due` starts one job at a time and catches up only the latest missed slot. The jobs are still never chained, and neither runs the other. Setup's step 8 and the skill's "Run on a schedule" show `brain schedule show`'s plain list before the yes (cli.md §5.21.6), and with Claude Code offer `claude setup-token`, its token kept in the system's secure store and read only by `run-due` (cli.md §5.21.8, [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §1).
 - This contract installs no schedule in any brain (0075 §6).
 
 ### 11.1 macOS and Windows (0110 §9, 0104 §7)
@@ -375,6 +380,20 @@ The same outcome on both: the brain's two jobs run at the user's slots, with the
 | Who may install | the user, in `~/Library/LaunchAgents` | a standard user may register a task as themselves with the interactive logon type (Microsoft's security-contexts page), though schtasks's page says only administrators can; the CLI uses `Register-ScheduledTask` | Closed by the registration path chosen; U-43 runs `install` on a standard Windows account to confirm |
 | Spend ceiling | `--max-budget-usd` with Claude Code on both; none with Codex on both | same | An agent difference, not a platform one: §10 |
 | Where the run's last line goes | `~/Library/Logs/ultimate-brain/<label>.log` | `%LOCALAPPDATA%\ultimate-brain\logs\<label>.log` (through `cmd.exe`'s redirection) | Closed: both keep it (cli.md §5.21) |
+
+### 11.2 From 0.20.0: the one entry (0123 §7, 0125 Q3, Q9, Q10; 0104 §7)
+
+The same outcome on both: the brain's jobs run at the user's slots, or within 15 minutes of awake, logged-in time after a slot the computer missed, with the brain's agent and pinned model; a slot that never ran is named (cli.md §5.2), and nothing before a job was bound, or inside a pause, is caught up. Checked on 2026-12-07 against the pages cli.md §5.21.1 links. The rows of §11.1 not named here are unchanged.
+
+| Difference | macOS (launchd) | Windows (Task Scheduler) | Closed by, or why it isn't a capability gap |
+|---|---|---|---|
+| Asleep at the slot | the firing due while asleep is missed ("due to shortcomings in kqueue(3)", launchd.plist(5)); the next one is expected within 15 minutes of awake time, which CC-379's check confirms (cli.md §5.21.1) | the next firing, or the start a missed firing is queued for (`StartWhenAvailable`, about 10 minutes); the computer is **not woken** (`WakeToRun` false, [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §2) | Closed: both run the latest missed slot within about 15 minutes of waking (`run-due`, cli.md §5.21.3), and both jobs are idempotent (§9.1, cli.md §6.1). Windows loses the wake of 0.17.0, which a task firing every 15 minutes can't keep without waking the computer every 15 minutes (0137 §2). **What an existing Windows install loses** at its first `brain schedule install` after the upgrade, which rewrites its 0.17.0 tasks: the computer is no longer woken at a slot, so a laptop asleep at 07:30 gets its catch-up after it wakes; until that install, the old tasks keep waking it and record no run |
+| Off at the slot | the next firing after the Mac is on and the user logged in | the same, through `StartWhenAvailable`, which Microsoft says applies to a trigger that repeats infinitely, as this one does | **Closed** on both, also on macOS, where 0.17.0 named it and deferred it (§11.1): the catch-up of the latest missed slot is the run at login that §11.1 said closing it needed |
+| Logged out at the slot | the next firing after the user logs in | the same (`InteractiveToken`, `StartWhenAvailable`) | Closed as the row above; neither runs as a logged-out user, and neither stores a password |
+| A second run while one runs | launchd skips a firing while the job runs | `IgnoreNew` | Closed on both by `run-due`'s lock too, which also keeps the two jobs from running at once (cli.md §5.21.3) |
+| The scheduled runs' token (Claude Code, 0137 §1) | the Keychain, through `/usr/bin/security`, which prompts for it | the Credential Manager, a generic credential kept on this computer, typed into `Read-Host -AsSecureString` | Closed: the same commands (`brain schedule token set` and `remove`), the same rule (read only by `run-due`, no fallback to a file) and the same keyed problem on both (cli.md §5.21.8); whether a scheduled job may read the item with nobody at the screen is CC-379's check on each system |
+| The agent's stored sign-in | the Keychain | `%USERPROFILE%\.claude\.credentials.json` (Claude Code) | Not stated by either vendor for a scheduled job: CC-379's check runs one scheduled run on each system and names its outcome. A run that can't sign in is one keyed problem on both (cli.md §5.21.4); Codex keeps `~/.codex/auth.json` or the system's store on both |
+| Where `run-due` writes its log | `~/Library/Logs/ultimate-brain/<label>.log` | `%LOCALAPPDATA%\ultimate-brain\logs\<label>.log` | Closed: both keep the agent's whole output there; the outcome is in `_runs/` on both |
 
 ## 12. Resource budgets and the model default (from the trials)
 
