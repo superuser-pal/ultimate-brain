@@ -26,8 +26,8 @@ test("the database prompt, the formula and the views read New, Ready and Done", 
   assert.match(formula, /add a formula property "Meetings to review"/, "the formula keeps its name (0109 §7)");
 
   const home = await read("notion/prompts/07a-home.md");
-  // From 0.19.0 Home's views are named in one or two words (CC-433); the Meetings Space keeps its question.
-  assert.match(home, /"To review" of "Meetings": filter Brain Status is New and Date/);
+  // From 0.20.0 Home has no To review (decision 0136 §2): the Meetings Space's "Which minutes need review?" lists the same meetings.
+  assert.doesNotMatch(home, /"To review"/);
   assert.match(home, /named "Meetings": filter Brain Status is Done; sort Ingested At/);
 
   const meetings = await read("notion/prompts/07d-meetings.md");

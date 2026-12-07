@@ -81,9 +81,9 @@ Then, in the **New** ▾ menu, ••• next to the template → **Set as defau
 
 **What you should see:** a Factory opens with the three properties under its name and no Brain ID; a task shows Factory in its panel.
 
-### 7 · The Factories tab of the Projects Space (by hand)
+### 7 · The Factories tabs of the Areas page template and the Domain home (by hand)
 
-**Already done?** **Projects** (the Space) has a tab **Factories**. Otherwise add the tab, last, with the linked view of [views-guide.md](../views-guide.md) §4: "Where is work being built?". **What you should see:** the tab lists the open Factories, newest overview first, and no archived one.
+The Projects Space has no Factories tab since 0.20.0 (decision 0136 §5): a space that has one may keep it or delete it, and nothing reads it.
 
 **The Areas page template** (0.19.0): add the tab "Factories", last, with its linked view ([views-guide.md](../views-guide.md) §9, "The Areas page template"). **With the Domains module on:** add the tab "Factories" to the Domains page template, after Meetings ([views-guide.md](../views-guide.md) §9a), and to each Domain page you have, filtered to that Domain.
 
@@ -97,7 +97,7 @@ The skills do the rest after your yes: a row for each folder you linked or conne
 - [ ] *(API)* Factories has the views Open and Archived, and a default page template.
 - [ ] *(you)* Area and Tasks · Factory are limited to one page.
 - [ ] *(you)* A new Factory opens with Overview, the board and My notes, and the board holds only that Factory's tasks.
-- [ ] *(you)* The Projects Space has the tab Factories; (Domains) a Domain's home lists its Factories.
+- [ ] *(you)* A new Area has the tab Factories; (Domains) a Domain's home lists its Factories.
 - [ ] *(with a brain)* `brain modules` shows `factories` on with nothing missing; each linked folder has a row with an Overview.
 
 ## Turning it off

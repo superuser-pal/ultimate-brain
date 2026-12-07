@@ -7,6 +7,7 @@
 **§2 amended by:** [0122](0122-the-0-19-0-template-is-made-from-the-author-s-space.md) (2026-11-30; 0.19.0): 0.19.0's template is made again from a copy of the author's space by §1 and §2, not by applying migration 0032 to it
 **Amends:** [0078](0078-onboarding-and-early-access-in-0-14-0.md) §1, one sentence: "The template is built in a dedicated Notion workspace holding only the template, never copied from the author's space" (it is now a copy of the author's own Ultimate Brain space, emptied and scrubbed, in the author's one workspace); and 0078's Out of scope, one item: "a synthetic sample meeting in the template" (the template now carries one Example meeting among seven Example rows, removed when setup connects the brain)
 **Keeps:** every other rule of 0078: the published template with every module, published with duplication allowed; its link and version kept once in `notion/TEMPLATE.md` with one leak-allow entry; the Start here callout; the Template version line and `notion.template_version`; the two templates named apart; §2 to §6 (the guided setup, seeding, the new-brain defaults, the three-way evidence with CC-193's release gate in a separate test space, early access); its other exclusions
+**§3 amended by:** [0136](0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) (2026-12-07; 0.20.0): the published template carries no Example rows; setup's search at step 4 and the guard (§4) stay, for duplicates of older templates
 
 ## Context
 

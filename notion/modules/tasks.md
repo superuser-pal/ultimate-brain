@@ -1,6 +1,6 @@
 # Tasks
 
-Action items from meetings, and your own from documents, emails and captures, become Notion tasks linked to their meeting or source (decisions 0018, 0037, 0048; docs/notion-space-design.md §3.12). A question or risk you say to follow up ("track it", or `Track: Waiting On —` on its line in the minutes) becomes a task too, with **Kind** Question or Risk, listed under the Tasks page's **Questions** and **Risks** tabs (decision 0099 §3 to §5). The **Keep as document** button on a task asks the brain to keep its page as a Document (decision 0100; it acts on it with the Documents module on). Off by default. Use the default Tasks database, or map your own.
+Action items from meetings, and your own from documents, emails and captures, become Notion tasks linked to their meeting or source (decisions 0018, 0037, 0048; docs/notion-space-design.md §3.12). A question or risk you say to follow up ("track it", or `Track: Waiting On —` on its line in the minutes) becomes a task too, with **Kind** Question or Risk, listed in the Tasks page's tabs like any task (decision 0099 §3 to §5; the Questions and Risks tabs went in 0.20.0, decision 0136 §5). The **Keep as document** button on a task asks the brain to keep its page as a Document (decision 0100; it acts on it with the Documents module on). Off by default. Use the default Tasks database, or map your own.
 
 ## Turning it on
 
@@ -31,9 +31,9 @@ Use the Task Progress and Due formulas in [Prompt 4](../prompts/04-formula-rollu
 ### 3 · Pages and views
 
 **Notion AI**:
-1. On **Ultimate Brain**, create a page "Tasks" right after "Home". Then, on that page, paste [Prompt 7g](../prompts/07g-tasks.md).
-2. On **Home**: [Prompt 7a](../prompts/07a-home.md)'s `[Tasks]` lines only (the "Tasks" tab below the two columns, and "Due" in the Areas tab), with "Add only these. Don't change anything else."
-3. On each template in turn: the `[Tasks]` lines of [Prompt 6](../prompts/06-templates.md) for Areas and Projects (the tab "Tasks") and Meetings (the toggle "Tasks"), with "Add only these. Don't change anything else."
+1. On **Ultimate Brain**, create a page "Tasks" right after "First things first". Then, on that page, paste [Prompt 7g](../prompts/07g-tasks.md). On **Sort**: the `[Tasks]` line of [Prompt 7i](../prompts/07i-sort.md) (the tab "Tasks", last).
+2. On **Home** (the top page "Ultimate Brain" from 0.20.0): [Prompt 7a](../prompts/07a-home.md)'s `[Tasks]` lines only (the New task button, the "Tasks" tab and "Due" in the Areas tab), with "Add only these. Don't change anything else."
+3. On each template in turn: the `[Tasks]` lines of [Prompt 6](../prompts/06-templates.md) for Areas (the button "New task" and the tab "Tasks"), Projects (the tab "Tasks") and Meetings (the toggle "Tasks"), with "Add only these. Don't change anything else."
 
 **By hand:**
 1. **Tasks → Keep:** open Tasks as a full page → `•••` → Properties → **New property** → **Button**, named "Keep", with the label "Keep as document". Action **Edit property** on **This page**: Document asked → checked. Nothing else. On your own tasks database, only if you said yes to it at the mapping.
@@ -44,7 +44,7 @@ Use the Task Progress and Due formulas in [Prompt 4](../prompts/04-formula-rollu
 ### Verify
 - [ ] `brain modules` shows `tasks` on with nothing missing; `brain status` shows `tasks_database: true`.
 - [ ] The default Tasks has the Domain rollup (Area → Domain, Show original).
-- [ ] The Tasks page has its eight tabs, Questions and Risks among them; a new project shows the tab "Tasks".
+- [ ] The Tasks page has its six tabs (no Questions or Risks tab since 0.20.0); a new project shows the tab "Tasks", and a new area the button "New task" and the tab "Tasks".
 - [ ] After the next ingest of a meeting with an action item for you, the task appears in Tasks → Today or Upcoming, linked to the meeting.
 - [ ] Clicking **Keep as document** on a task ticks Document asked and changes nothing else (untick it if you clicked only to check). With Documents on, the next catch-up keeps the task's page as a Document, linked to the task by Task, and clears the box.
 

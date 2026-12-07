@@ -27,8 +27,9 @@ Keep a document, or part of one, as a page you can read, linked to its source, p
 **Notion AI**, on each page in turn:
 > - Projects template (Projects → New ▾ → the default template): in its tabs block, add a tab "Documents", last, with a linked view of Documents where Project is this page and Origin is not Report, sorted Last edited time descending, showing Name, Summary.
 > - Areas template: the same tab, after Meetings, with "Area is this page", also showing Project.
-> - Home: in the tabs block below the two columns, a tab "Documents" before Calendar, with one linked view of Documents and two views: "Recents" (Lifecycle is not Archived; sort Last edited time descending; show Name, Origin, Area) and "Favorites" (Favorite is checked; sort Name; show Name, Origin, Area).
+> - Home (the top page "Ultimate Brain" from 0.20.0): in the tabs block of the right column, a tab "Documents" before Calendar, with one linked view of Documents and two views: "Recents" (Lifecycle is not Archived; sort Last edited time descending; show Name, Origin, Area) and "Favorites" (Favorite is checked; sort Name; show Name, Origin, Area).
 > - Knowledge: add a tab "Documents" with a linked view of "Documents", List, named "What did we keep?": Lifecycle is not Archived and Origin is not Report; sort Last edited time descending; show Name, Project, Summary. Put it first. In the same tab, a second view "What did we learn?" (0071): List, Origin is Learned and Lifecycle is not Archived; sort Created time descending; show Name, Project, Summary.
+> - Sort: in its tabs block, a tab "Documents" after Inbox, named "Documents with no place", as [Prompt 7i](../prompts/07i-sort.md) item 3 says.
 > - Archive: add a tab "Documents" with a linked view of "Documents", List, named "Which documents are archived?": Lifecycle is Archived; sort Name; show Name, Project.
 >
 > Hide each view's database title. Don't change anything else.

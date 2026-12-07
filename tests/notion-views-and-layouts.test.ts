@@ -29,6 +29,7 @@ function isShortLabel(label: string): boolean {
 }
 
 const HOME_TABS = ["Areas", "Projects", "Tasks", "Documents", "Calendar"];
+const HOME_QUESTIONS = ["What's in my inbox?", "What's active?", "What did the brain take in?"];
 const AREA_TABS = ["Projects", "Goals", "Tasks", "Meetings", "Documents", "Factories"];
 const PROJECT_TABS = ["Inbox", "Tasks", "Meetings", "People", "Documents"];
 
@@ -39,40 +40,41 @@ test("Home: the design, the views guide and Prompt 7a name the same views, in on
   const home = between(guide, "## 1. Home", "## 2. Tasks");
   const views = rows(between(home, "| # | Tab | View name |", "\n\n"));
   const named = views.filter(([id]) => !id!.startsWith("8"));
-  assert.deepEqual(named.map(([id]) => id), ["2", "5b", "0", "0b", "5", "3", "5c", "5d", "5e", "6", "7"]);
+  assert.deepEqual(named.map(([id]) => id), ["5b", "0", "0b", "5", "3", "5c", "5d", "5e", "6", "7"]);
+  assert.deepEqual(views.filter(([id]) => id!.startsWith("8")), [], "views 8a to 8f are Sort's (0136 §1)");
   const prompt = await read("notion/prompts/07a-home.md");
   for (const [id, , name] of named) {
     const label = name!.replace(/\s*\*\([^)]*\)\*/g, "");
-    assert.ok(isShortLabel(name!), `view ${id}, ${name}: one or two words, no question`);
+    assert.ok(isShortLabel(name!) || HOME_QUESTIONS.includes(label), `view ${id}, ${name}: one or two words, no question, or one of the three`);
     assert.ok(homeRow.includes(`**${label}**`), `the design names view ${id}, ${label}`);
     assert.ok(prompt.includes(`"${label}"`), `Prompt 7a names view ${id}, ${label}`);
   }
   // The tabs, in order, in the three places.
   const tabsAt = (text: string) => HOME_TABS.map((t) => text.indexOf(`**${t}**`));
-  const order = tabsAt(between(homeRow, "**Then, below the two columns, one tabs block:**", "**Then** a toggle heading"));
+  const order = tabsAt(between(homeRow, "**Then one tabs block:**", "**Then** a toggle heading"));
   assert.deepEqual([...order].sort((a, b) => a - b), order, "the design's tab order");
   assert.ok(order.every((i) => i >= 0));
   assert.ok(home.includes(`one tabs block, ${HOME_TABS.map((t) => `**${t}**`).join(", ")}`), "the guide's tab order");
   const promptTabs = [...prompt.matchAll(/^(?:\[[A-Za-z ]+\] )*\d+[ab]?\. Tab "([^"]+)"(?!, named "[^"]* with no place")/gm)].map((m) => m[1]);
   assert.deepEqual(promptTabs, [...HOME_TABS, "Came in", "Meetings"], "Prompt 7a's tabs, then Taken in's");
-  // Taken in is a collapsed toggle heading; the Domains callout is the one part with the module.
-  assert.match(homeRow, /a toggle heading \*\*Taken in\*\*, collapsed/);
-  assert.match(prompt, /a toggle heading 3 "Taken in", left closed/);
-  assert.match(homeRow, /with the Domains module, a \*\*Domains\*\* callout holding a link to each Domain's page/);
+  assert.match(homeRow, /a toggle heading 3 \*\*What did the brain take in\?\*\*, collapsed/);
+  assert.match(prompt, /a toggle heading 3 "What did the brain take in\?", left closed/);
+  assert.match(homeRow, /a \*\*Domains\*\* callout holding the text "Put shortcuts to your Domains or Areas here: type @ and pick the page\."/);
   assert.match(homeRow, /\*\*One layout, with Domains on or off\*\*/);
-  // No question is left on Home, but the Needs a place views 0120 named (0120 §7).
-  for (const line of prompt.slice(prompt.indexOf("```text"), prompt.indexOf("```\n", prompt.indexOf("```text") + 7)).split("\n")) {
-    assert.doesNotMatch(line, /named "[^"]*\?"|"[^"]*\?" of/, line);
+  assert.match(homeRow, /\*\*The top page holds Home's layout\*\*/);
+  const block = prompt.slice(prompt.indexOf("```text"), prompt.indexOf("```\n", prompt.indexOf("```text") + 7));
+  assert.doesNotMatch(block, /Needs you|Needs a place|"To review"/);
+  for (const line of block.split("\n")) {
+    for (const m of line.matchAll(/"([^"]*\?)"/g)) assert.ok(HOME_QUESTIONS.includes(m[1]!), `${m[1]} is one of Home's three questions`);
   }
 });
 
-test("Home keeps what the brain and the skills rely on: To review, the Inbox view and the brain feed keep their filters", async () => {
+test("Home keeps what the brain and the skills rely on: the Inbox view and the brain feed keep their filters; To review is the Meetings Space's", async () => {
   const guide = await read("notion/views-guide.md");
   const view = (id: string) => rows(between(between(guide, "## 1. Home", "## 2. Tasks"), "| # | Tab | View name |", "\n\n")).find(([n]) => n === id)!;
-  // To review is the Meetings Space's "Which minutes need review?" (spec/schema.md §16.3.1's "meetings to review", the Today skill's count).
+  assert.equal(view("2"), undefined);
   const meetingsSpace = rows(between(guide, "## 3. Meetings", "## 4. Projects")).find(([, tab]) => tab === "To review")!;
-  assert.equal(view("2")[5], meetingsSpace[4], "To review filters as the Meetings Space does");
-  assert.equal(view("2")[5], "Brain Status is New · Date is on or before today");
+  assert.equal(meetingsSpace[4], "Brain Status is New · Date is on or before today");
   // The Weekly and Catch-up rows wait in the Inbox view (spec/weekly-review.md §15.7, decision 0110 §4).
   assert.equal(view("5b")[5], "Brain Status is New or Ready");
   assert.match(view("5b")[8]!, /The week's review \(Kind Weekly\) and a catch-up's summary \(Kind Catch-up\) show here until they are Done/);
@@ -195,11 +197,11 @@ test("part B: every step says who does it, how to tell it is done and its read-b
 
 test("the template's documents and setup describe one Home and the 0.19.0 page templates", async () => {
   const template = await read("notion/TEMPLATE.md");
-  assert.match(template, /From 0\.19\.0 Home has one layout for Domains on and off/);
+  assert.match(template, /Home has one layout for Domains on and off/);
   assert.match(template, /The Areas and Projects page templates are the author's layout of 0\.19\.0/);
   assert.match(template, /Documents has the \*\*Favorite\*\* checkbox, yours and Notion-only/);
   const setup = await read("spec/setup.md");
-  assert.ok(setup.includes('Domains on: "On Home, put a link to each of your Domains in the Domains callout, in place of the Example one." Domains off: "On Home, delete the Domains callout."'));
+  assert.ok(setup.includes('seeding\'s report ends with one by-hand line, with Domains on or off: "On Home, add a shortcut to each of your Domains or Areas in the Domains callout: type @ and pick its page."'));
   const templates = await read("notion/templates.md");
   assert.match(templates, /### Areas · "Default Area" \(default; 0\.19\.0 as designed, not yet pulled\)/);
   assert.match(templates, /### Projects · "Default Project" \(default; 0\.19\.0 as designed, not yet pulled\)/);

@@ -7,6 +7,7 @@
 **Keeps:** decisions and questions as notes in Git, extracted at every ingest and used by every answer and report (0005, 0034); supersession, assessment and lifecycle (0005); the project's Brief and Decision log and the area's Brief (0041); 0071 §4's rule that a to-do is never a question; Documents as the home of what you keep (0049, 0071); 0.15.0 as the feature cutoff
 **Amended by:** [0100](0100-keep-a-task-as-a-document.md) (2026-11-16; 0.17.0): Tasks also gains Document asked and the Keep as document button (§4)
 **Amended by:** [0101](0101-where-notion-ai-and-the-brain-each-write.md) (2026-11-16; 0.16.0): a tracked question whose task is Done, or gone, is asked about in the session (§6)
+**Amended by:** [0136](0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) (2026-12-07; 0.20.0): §4's Questions and Risks tabs leave the Tasks Space; Kind and the tasks that track a question or a risk stay
 
 ## Context
 

@@ -35,6 +35,7 @@ test("the design, the views guide and prompt 7a put New task right after New pro
   const prompt = await read("notion/prompts/07a-home.md");
   const lines = prompt.split("\n");
   const p5 = lines.findIndex((l) => l.startsWith('5. A button "New project"'));
+  assert.ok(p5 > 0);
   assert.ok(lines[p5 + 1].startsWith('[Tasks] 5a. A button "New task", right after New project: Add page to "Tasks", set Kind = Task, open the page after creation.'));
   assert.match(lines[p5 + 1], /no Project and no Due/);
   assert.match(prompt, /- \[ \] \(Tasks\) New task sits right after New project and opens a new Tasks row with Kind Task/);

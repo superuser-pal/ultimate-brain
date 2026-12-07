@@ -1,18 +1,19 @@
 # Prompt 7 — Spaces and views
 
-Seven short prompts, one per page, so you can place them one at a time. Open each page in Notion, paste its prompt into Notion AI, then tick its **Verify** list. Before: [Prompt 6](06-templates.md). Existing space? Start with [migration 0003](../migrations/0003-look-pass.md).
+Eight short prompts, one per page, so you can place them one at a time. Open each page in Notion, paste its prompt into Notion AI, then tick its **Verify** list. Before: [Prompt 6](06-templates.md). Existing space? Start with [migration 0003](../migrations/0003-look-pass.md).
 
-Each Space has the navigation in a narrow left column and one tabs block on the right. Each tab holds a linked view of a database on Brain Data, named by the question it answers; tabs run from now, to later, to done (docs/notion-space-design.md §5). Navigation between Spaces is [Prompt 8](08-navigation.md), which is optional.
+Each Space, and Archive, has a narrow left column holding a **Home** button (Notion's home icon, opening the top page) above the navigation, and one tabs block on the right. [Prompt 8](08-navigation.md) makes the Home button with the navigation; if Notion AI can't make it, make it by hand ([../views-guide.md](../views-guide.md) §10): Notion's API can't make a button. Each tab holds a linked view of a database on Brain Data, named by the question it answers (Sort's keep "… with no place"); tabs run from now, to later, to done (docs/notion-space-design.md §5). Navigation between Spaces is [Prompt 8](08-navigation.md), which is optional.
 
 | Order | Page | Prompt |
 |---|---|---|
-| a | Home | [07a-home.md](07a-home.md) |
+| a | Home (the top page "Ultimate Brain", decision 0136 §2) | [07a-home.md](07a-home.md) |
 | b | Meetings | [07d-meetings.md](07d-meetings.md) |
 | c | Tasks | [07g-tasks.md](07g-tasks.md) |
 | d | Projects | [07c-projects.md](07c-projects.md) |
 | e | Plan | [07b-plan.md](07b-plan.md) |
 | f | Knowledge | [07f-knowledge.md](07f-knowledge.md) |
-| g | Archive (on System) | [07h-archive.md](07h-archive.md) |
+| g | Sort (decision 0136 §1) | [07i-sort.md](07i-sort.md) |
+| h | Archive (on System) | [07h-archive.md](07h-archive.md) |
 
 There is no Review page since 0.16.0: you decide what the brain proposes in your agent session (decision 0096), and since 0.17.0 the weekly row's actions and clean-up by ticking them in that Inbox row (decision 0110). Prompt 7e built it up to 0.15.x and is retired.
 
