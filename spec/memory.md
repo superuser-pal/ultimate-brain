@@ -51,7 +51,7 @@ Every memory the CLI returns carries `confidence` (schema "memory"). `inferred` 
 ### 3.1 When
 
 - **"Wrap up"** (or the user's own words for it, such as "let's close", "end of session"): the agent runs the closing review. This is the rule in both agents.
-- **"Remember this"**, at any time: the agent shows that one candidate (§3.2) and asks.
+- **"Remember this"**, at any time: the agent shows that one candidate (§3.2) and asks. From 0.20.0 a candidate about how the brain works is a rule for "My rules", not a memory (§3.4).
 - **Immediate suggestion:** only when forgetting it would change the current work materially; at most once per subject per session (0074 §2).
 - **Claude Code's offer** at the end of a task is a convenience: the agent may offer the review once ("Want me to save what we learned?"); declining ends it. Codex has no such offer (§7).
 
@@ -84,7 +84,57 @@ The memory's frontmatter: `scope` and its list (schema "memory"), `confidence` (
 
 **The proposals** (CC-171): one per answered candidate. `title` is `Remember: <the memory's title>`, `why` is the user's words or "said yes at the closing review", and `source` is the same session key. A memory that supersedes one is a `new_item`, then a `supersede` with `target` the new memory and `supersedes` the old one, each applied in chat (§6.2).
 
-**The commit** (CC-171). The writes go through `brain` commands only, never by editing the brain's files. Then the agent commits them in the brain repo, `git -C <brain path>` (the path `brain status --json` gives), with the message `memory: <title>` (one memory) or `memory: <n> lessons` (more), and pushes per `settings.push` (schema §12). From a linked repo, this is the one write the brain gets, and the user approves each memory in it. The block's recall paragraph names this exception to its read-only line (cli.md §5.12), and the skill's read-only rule names it too; in a repo linked without the recall paragraph, the closing review still runs when the user asks for it, with the same exception. Everything else stays read-only.
+**The commit** (CC-171). The writes go through `brain` commands only, never by editing the brain's files. Then the agent commits them in the brain repo, `git -C <brain path>` (the path `brain status --json` gives), with the message `memory: <title>` (one memory) or `memory: <n> lessons` (more), and pushes per `settings.push` (schema §12). From a linked repo, this is one of the two writes the brain gets, and the user approves each memory in it; the other, from 0.20.0, is a line of "My rules" (§3.4), also approved one by one. The block's recall paragraph names both exceptions to its read-only line (cli.md §5.12), and the skill's read-only rule names them too; in a repo linked without the recall paragraph, the closing review still runs when the user asks for it, with the same exceptions. Everything else stays read-only.
+
+### 3.4 A rule about how the brain works: "My rules" (0.20.0; decision [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §1, [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §8, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §4)
+
+A candidate about **how the brain works** (how it writes minutes, ingests, writes reports and the weekly row, catches up, names things) is a **rule**. It is kept as one line under `## My rules` in the brain's `AGENTS.md`, which every session and every scheduled run in the brain reads, instead of as a memory, which only `brain recall` returns. A lesson about a linked repo or a Factory (its code, its commands, its process) stays a memory with its reach (§3.2), as before.
+
+**Which one, said before the yes.** The agent decides, and says where the candidate goes before it asks:
+
+| The candidate is about | It goes to | The agent says, before the yes |
+|---|---|---|
+| how the brain works, said in any folder | "My rules" | `This is about how your brain works: I'll add it to My rules.` |
+| a linked repo's or a Factory's code, commands or process (0125 Q18a) | a memory of that repo, with the narrowest reach (§3.2) | `This is about <repo>: I'll save it as a memory for it.` |
+| either, and the agent can't tell | the user chooses | `Is this about how your brain works (My rules) or about <repo> (a memory for it)?` |
+
+The user can send a rule to memory instead ("save it as a memory"), or a memory to "My rules"; the agent then says the new place and asks again. In a Factory session the rule is the same as in any linked repo (0125 Q18a): "always run the linter before a PR" is about the repo; "summarise sessions in three bullets" is about the brain.
+
+**When it is offered** (0123 §8). At once, when the rule names work that recurs (every meeting, each ingest, the weekly row, a catch-up); otherwise the second time the user says it in the session. Like a memory candidate, an offer that isn't taken is not kept (§3.3: no waiting list).
+
+**Stated, never inferred.** A rule is written only in the user's words: what the user said, joined into one line. The agent may offer a shorter wording, and only the user's yes to that exact text makes it theirs. A rule the agent inferred from the user's behaviour is never written to "My rules": it is offered as a memory candidate marked `inferred` (§3.2), as before 0.20.0, and becomes a rule only when the user states it.
+
+**The line.** `- <the rule>`, on its own line, with no date (Git keeps when it was stated; #550 contract default 1), written at the end of the `## My rules` section (before the next `## ` heading, or at the end of the file), never inside the style block or the structure block (cli.md §5.3.1, §5.8.1) and never inside an HTML comment. The placement rules are setup.md §4's: a missing `## My rules` heading is added at the end of the file first; with the rules block's markers missing, nothing is written and the agent says why.
+
+**A rule that contradicts one already there** is not added beside it. Before it writes, the agent reads the rules (§3.5's list, or the file in the brain) and, when the new rule contradicts a line, shows both and asks which stands: the new one replaces that line; the old one stays and nothing is written; or both stay when the user says they don't conflict.
+
+**"Forget that rule"** shows the line it means and removes it after a yes. Changing a rule is replacing its line, after a yes. "My rules" is the user's section: `brain upgrade` never touches it (cli.md §5.15 step 1).
+
+**Writing and the commit.** The agent edits only the `## My rules` section of the brain's `AGENTS.md`, then commits that file alone, `git -C <brain path>`, with the message `rules: <the first words of the rule>` (or `rules: forget <first words>`), and pushes per `settings.push`. In the brain this is how setup writes its two lines (setup.md §4). From a linked folder or a Factory, the brain's path is the one `brain status --json` gives, and this is the second of the two writes the folder makes to the brain (§3.3). Nothing in `brain.json` records a rule, and nothing reaches Notion.
+
+**Reading the rules** (one rule for every reader: §3.5's list and `brain schedule show`, cli.md §5.21.6). The rules are the lines of the brain's `AGENTS.md` from the first `## My rules` heading after the rules block's end marker to the next `## ` heading or the end of the file, outside HTML comments and outside the style and structure blocks; a line that is blank, or a heading, is not a rule. A leading `- ` or `* ` is dropped. Setup's `Drop folder:` and `Language:` lines are rules too: they steer every run.
+
+**A scheduled run applies a stated rule as written** (0051 as amended by 0111; cli.md §6.1, weekly-review.md §1). Nothing is built to load "My rules" (0125 §4, check 3 of #550): a scheduled `claude -p` and `codex exec`, started in the brain folder, both applied a marker rule from `## My rules`. Claude Code reads the brain's `AGENTS.md` through `CLAUDE.md`'s `@AGENTS.md` line, and the Ultimate Assistant sub-agent gets the same files ([Claude Code sub-agents](https://code.claude.com/docs/en/sub-agents), "What loads at startup"); Codex reads `AGENTS.md` as its project instructions and has no sub-agent. The rules a run will apply are listed with the jobs (cli.md §5.21.6), so nothing steers an unattended run unseen (0112 §5).
+
+**Two limits, named** (0125 §4):
+- **Codex reads at most `project_doc_max_bytes`** of `AGENTS.md`, "32 KiB by default", and "stops adding files once the combined size reaches the limit" ([Codex AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md); [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference): "Maximum bytes read from `AGENTS.md` when building project instructions"; both read 2026-12-07). "My rules" sits at the end of the file, after the rules block (about 13 KB), the style block and the structure block, so it is what Codex would lose first. `brain lint` warns `agents-md-size` from 28 KiB (cli.md §5.10). Claude Code states no such limit for `CLAUDE.md` and its imports. This is an agent difference, not a platform one.
+- **A brain kept under a temporary folder** loses "My rules" in Claude Code: in check 3 of #550, `claude -p` run with the brain under `/private/tmp` loaded no project instructions (`/context` showed the folder as the cause), while the same brain elsewhere loaded them. No vendor page states it. No supported setup puts a brain there, and the guide says to keep the brain in an ordinary folder (CC-382).
+
+### 3.5 "What do you use about me here?" (0.20.0; decision 0112 §2)
+
+Asked in any session ("what do you use about me here?", "what do you know about how I work?"), the agent runs `brain recall --list --json` in the folder (cli.md §5.33) and answers in chat with one list for that folder, grouped by where each line comes from, in this order. Each line says how to change it, through the existing path for its store:
+
+| Group | What is listed | How the user changes a line |
+|---|---|---|
+| Response style | the style lines in force (cli.md §5.3.1), or `Standard` | in words, in the brain: "talk to me more simply", "shorter answers" (setup.md §7.1) |
+| The brain's fixed rules | one line saying they exist and where: `The brain's own rules, in AGENTS.md between its rules markers; an upgrade changes them, you don't.` Their text is not shown (#550 contract default 2) | not by the user |
+| My rules | each line (§3.4), in the brain only. In a linked folder the group is one line: `Your rules in My rules steer the brain's own sessions and runs, not this folder.` | "forget that rule", or a new rule stated (§3.4) |
+| Memories that reach this folder | each memory with its reach (`scope` and its list) and `inferred` or `unverified` beside it when so (§2.2) | say what is wrong: the closing review offers the correction or the supersession (§6.2) |
+| What to track | each Area's `track` list (setup.md §11): every Area that isn't archived, in the brain; the caller's Area, in a linked folder | ask to change it: the Area's `track` proposal (setup.md §11) |
+
+- Only what `brain recall --list` returns is listed: the CLI computes reach and eligibility (§2), so the skill never rebuilds them, and a memory §2 excludes is never named. A memory in the awaiting-cleanup form is listed by its `cite` (§5.3).
+- **Never stored and never published:** the list is an answer in chat only, never a view, a report or a Document, and never sent to Notion (0008, CC-345). It is the one answer that rests on memories by design (0112's rules for every feature).
+- Both agents give the same list; nothing in it differs between Claude Code and Codex.
 
 ## 4. Work handover
 
@@ -199,6 +249,8 @@ A memory that turns out to be knowledge about the world is promoted by a reviewe
 | Targeted recall | The block's `How:` paragraph names `brain recall --search` beside `brain query --candidates`, to run before the agent says the brain has nothing (cli.md §5.12, CC-444): Claude Code may answer from the block's commands without loading the `brain-query` skill. In the brain itself, trust rule 2 of the rules block says the same (`templates/brain/AGENTS.md`, which `brain upgrade` writes, cli.md §5.15 step 1) | The same block and rule; Codex also reads the skill, whose step 3 says the same |
 | Closing review | "Wrap up", plus the optional offer (§3.1) | "Wrap up" only |
 | Remember this | Both, any time | Both, any time |
+| "My rules" (§3.4, 0.20.0) | read through `CLAUDE.md`'s `@AGENTS.md`, in sessions, scheduled runs and the Ultimate Assistant sub-agent; no size limit stated | read as the project's `AGENTS.md` up to `project_doc_max_bytes` (32 KiB by default); no sub-agent |
+| "What do you use about me here?" (§3.5, 0.20.0) | `brain recall --list` | the same |
 
 - **Opt-in:** `settings.recall` is `off` by default. Setup asks once whether to turn it on (`brain config set settings.recall '"opening"'`). Turning it on or off changes nothing until `brain link` runs again in each repo, which then adds or removes the block's recall paragraph. Nothing is installed globally: no hook, no user-level setting, and no repo the user didn't link (0074 §3). A Claude Code `SessionStart` hook could run the pack without the agent's step; it is left out of 0.12.0 because `brain link` would have to merge the repo's `.claude/settings.json`.
 - **Connected workflows** (connected-workflows.md): a repo running a connected workflow without a `.brain` gets no recall, whatever the setting.
