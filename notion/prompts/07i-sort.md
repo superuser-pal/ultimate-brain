@@ -19,10 +19,10 @@ On this page ("Sort") add one tabs block, with no heading above it, in the right
 
 Put the views in a tabs block (one view per tab, tab labels as given). If you can't create tabs, add them as separate views of one linked view instead. The Meetings and Inbox filters use the relative date filter "within the past 90 days".
 
-Rules: only add linked views of the existing databases on "Brain Data"; never create a new database on this page. Name each view exactly as written, and hide its database title. In every view hide the properties "Brain ID", "Last Synced", "Created time" and "Last edited time". Show only the properties listed. Leave the navigation column as it is, with no button in it. Do not add other content.
+Rules: only add linked views of the existing databases on "Brain Data"; never create a new database on this page. Name each view exactly as written, and hide its database title. In every view hide the properties "Brain ID", "Last Synced", "Created time" and "Last edited time". Show only the properties listed. Leave the left column as it is: the Home button and the navigation go there ([Prompt 8](08-navigation.md)). Do not add other content.
 ```
 
 ## Verify
 - [ ] One tabs block, with no heading above it, its tabs in the order Meetings, Inbox, Documents, Projects, Goals, Tasks (those of your modules).
 - [ ] Each tab lists only open rows with no Area, or is empty. A capture you just made is in none of them; a meeting the brain took in that has no Area is in Meetings.
-- [ ] "Sort" comes right after "Knowledge" in the navigation ([Prompt 8](08-navigation.md)), if you use it.
+- [ ] "Sort" comes right after "Knowledge" in the navigation ([Prompt 8](08-navigation.md)), if you use it, and its left column starts with the Home button.

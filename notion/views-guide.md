@@ -27,7 +27,7 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 
 ## How a Space is arranged
 
-- **Left column (narrow):** the synced Spaces navigation, plus any buttons for that Space.
+- **Left column (narrow),** top to bottom: a button **Home**, with Notion's home icon, whose one action is *Open page* → the top page (Home) (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5), then the synced Spaces navigation (§10). Every Space has it, Sort included, and so has Archive (§8). Home itself, the top page, has no Home button.
 - **Right column:** one **tabs** block (`/tabs`). Each tab holds one linked view, with *Show database title* turned off. The tab label is short ("Today"); in a Space the view's name is the question it answers ("What's due today?"). Home, the Domain home and the Area and Project pages use one or two words for both (§1, §9, §9a).
 - **Lifecycle order:** tabs run from now, to later, to done, as in Easlo's dashboards.
 - **Properties:** each view shows what you need to act on from that view, usually 2–4 properties. Anything else is one click away, on the page.
@@ -189,7 +189,7 @@ There is no Decisions or Questions tab since 0.16.0 (decision 0099): a project's
 
 **Job:** one place to go and put open rows in their place: fill in the Area, or whatever else a row lacks (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §1). A row with no Area is on no area home and no Domain home (decision 0120 §1).
 
-**Layout:** the Space pattern ([How a Space is arranged](#how-a-space-is-arranged)): the synced navigation in a narrow left column, with no button there, and in the right column one tabs block, with no heading above it. The tabs, in this order, each holding one linked view, List layout, with *Show database title* off. The views keep the numbers and names 0120 gave them (decision 0120 §7); Home's left column held them as **Needs a place** in 0.19.0.
+**Layout:** the Space pattern ([How a Space is arranged](#how-a-space-is-arranged)): the narrow left column holds the Home button, then the synced navigation, and the right column one tabs block, with no heading above it. The tabs, in this order, each holding one linked view, List layout, with *Show database title* off. The views keep the numbers and names 0120 gave them (decision 0120 §7); Home's left column held them as **Needs a place** in 0.19.0.
 
 | # | Tab | View name | Database | Layout | Filter | Sort | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
@@ -206,7 +206,7 @@ A tab of a module you left off is left out. The Meetings and Inbox filters use N
 
 ## 8. Archive (under System)
 
-**Job:** find what's finished without cluttering the Spaces. A page named "Archive" on System, linked from the navigation, with one tab per database. In a space migrated to 0.16.0 it also holds the archived Review, Decisions and Questions databases, as full pages, with no tab.
+**Job:** find what's finished without cluttering the Spaces. A page named "Archive" on System, linked from the navigation, with one tab per database. Its narrow left column is a Space's: the Home button, then the navigation ([How a Space is arranged](#how-a-space-is-arranged)). In a space migrated to 0.16.0 it also holds the archived Review, Decisions and Questions databases, as full pages, with no tab.
 
 | Tab | View name | Database | Layout | Filter | Sort | Show |
 |---|---|---|---|---|---|---|
@@ -376,7 +376,7 @@ A Domain page made before the template changed keeps its old body: [migration 00
 
 1. **On the "System" page,** create a synced block named "Tier 1 nav": one line of links, Home · Tasks · Meetings · Projects · Plan · Knowledge · Sort · Archive · How it works, unthemed (Tasks with the Tasks module, Plan with Planning). **Home** links the top page, which is Home from 0.20.0, and **Sort** comes right after Knowledge (decision 0136 §1, §2). For questions, use Notion Brain Assistant ([brain-assistant.md](brain-assistant.md)).
 2. **Still on "System",** create one synced block per Space, "Tier 2 nav – Plan" and so on. Each lists that Space's view names as links (right-click a view tab → *Copy link to view*), with its own icon and a light background color.
-3. **On each Space page,** Sort included, add a narrow left column containing: Tier 1 nav, a divider, then that Space's Tier 2 nav. Home, the top page, gets only Tier 1, in its left column below the Domains callout (§1).
+3. **On each Space page,** Sort included, **and on Archive,** add a narrow left column containing: first a button **Home**, with Notion's home icon, whose one action is *Open page* → the top page (Home) (by hand: `/button` → name it `Home`, pick the home icon → **Add action** → **Open page** → the top page; or by Notion AI, Prompt 8), then Tier 1 nav, a divider, then that Space's Tier 2 nav. Home, the top page, gets only Tier 1, in its left column below the Domains callout (§1).
 4. **Above each page title,** add a small gray text label with the page name. It's a plain block, not synced.
 
 **Check:** edit Tier 1 on System, and the change appears everywhere.
@@ -396,6 +396,7 @@ A Domain page made before the template changed keeps its old body: [migration 00
 - [ ] Brain ID and Last Synced are hidden in every view and page layout.
 - [ ] (Domains) A Domain made from the Domains template is that Domain's home: §9a's headings, in order, with that Domain's rows only; no page or view shows a Domains · Type.
 - [ ] Home is the top page, in one layout with Domains on or off: the Domains callout holds its line and your shortcuts; the System callout follows the navigation; the buttons' callout holds five columns, a divider and "What's in my inbox?"; the tabs are Areas, Projects ("What's active?"), Tasks, Documents and Calendar; "What did the brain take in?" is a collapsed toggle heading; there is no Needs you, no Needs a place, no Domains tab and no "What's on today?".
+- [ ] Every Space and Archive start their left column with the Home button (Notion's home icon), above the navigation; clicking it opens the top page.
 - [ ] Sort, after Knowledge in the navigation, holds one tabs block, with no heading above it: Meetings, Inbox, Documents, Projects, Goals, Tasks (those of your modules); a capture you just made is in none of them.
 - [ ] (Domains) (Planning) Plan's Areas tab holds "Which areas have no domain?" below the gallery.
 - [ ] A new Area opens with At a glance (and Domain) in its heading, the callout of five buttons (those of your modules; each new row gets the Area), the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, and the Area brain brief last; a new Project with the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line.

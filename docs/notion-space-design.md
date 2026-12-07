@@ -617,7 +617,7 @@ Ultimate Brain                ← top page, and from 0.20.0 Home (0136 §2): the
                                  Template version line (§10)
 ```
 
-Each Space: the synced Spaces navigation in a narrow left column, then one tabs block whose tabs hold the linked views (Knowledge: one tab per database, each holding one linked view with several views). Views are named by the question they answer; tab labels are short. Home is the exception: its headings, tabs and views are one or two words (§4, from 0.19.0), but for three questions (§4, from 0.20.0). Sort keeps the names 0120 gave its views, "… with no place". Each view shows what you need to act on from that view, usually 2–4 properties; everything else is on the page.
+Each Space: a narrow left column holding, top to bottom, a button **Home**, with Notion's home icon, whose one action is *Open page* → the top page (Home) (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5; made by hand or by Notion AI, since the API can't make a button), then the synced Spaces navigation callout; then one tabs block whose tabs hold the linked views (Knowledge: one tab per database, each holding one linked view with several views). Views are named by the question they answer; tab labels are short. Home is the exception: its headings, tabs and views are one or two words (§4, from 0.19.0), but for three questions (§4, from 0.20.0). Sort keeps the names 0120 gave its views, "… with no place". Archive (on System) has the same left column, the Home button included. Each view shows what you need to act on from that view, usually 2–4 properties; everything else is on the page.
 
 | Space | Job | Tabs (view) |
 |---|---|---|

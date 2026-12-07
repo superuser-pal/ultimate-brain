@@ -26,13 +26,13 @@ const SORT_TABS = ["Meetings", "Inbox", "Documents", "Projects", "Goals", "Tasks
 const SORT_VIEWS = ["8b", "8c", "8d", "8e", "8f", "8a"];
 const AREA_BUTTONS = ["New project", "New task", "New meeting", "New goal", "Quick capture"];
 const AREA_BUTTON_DATABASES = ["Projects", "Tasks", "Meetings", "Goals", "Inbox"];
-const STEPS = ["### A1 · ", "### A2 · ", "### A3 · ", "### A4 · ", "### A5 · ", "### A6 · ", "### B1 · ", "### C1 · ", "### C2 · ", "### L1 · "];
+const STEPS = ["### A1 · ", "### A2 · ", "### A3 · ", "### A4 · ", "### A5 · ", "### A6 · ", "### A7 · ", "### B1 · ", "### C1 · ", "### C2 · ", "### L1 · "];
 
 test("migration 0033 is 0.20.0's one migration, the newest, in parts A, B and C, with the version last", async () => {
   const files = (await readdir(join(root, "notion/migrations"))).filter((f) => /^\d{4}-/.test(f)).sort();
   assert.equal(files.at(-1), FILE);
   const migration = await read(MIGRATION);
-  const order = ["## Part A · ", ...STEPS.slice(0, 6), "## Part B · ", "### B1 · ", "## Part C · ", "### C1 · ", "### C2 · ", "## The last steps", "### L1 · ", "## What this migration doesn't do", "## Verify"];
+  const order = ["## Part A · ", ...STEPS.slice(0, 7), "## Part B · ", "### B1 · ", "## Part C · ", "### C1 · ", "### C2 · ", "## The last steps", "### L1 · ", "## What this migration doesn't do", "## Verify"];
   const at = order.map((h) => migration.indexOf(h));
   at.forEach((i, n) => assert.ok(i >= 0, `${order[n]} is there`));
   assert.deepEqual([...at].sort((a, b) => a - b), at, "in order");
@@ -220,4 +220,31 @@ test("brain upgrade names 0033 to a space at 0032, and nothing to a space at 003
   const at0033 = await notionMigrations(root, { notion: { template_version: "0033" } });
   assert.deepEqual(at0033.newer, []);
   assert.match(notionMigrationsLine(root, at0033), /your space has every migration \(template 0033\)/);
+});
+
+test("a Home button starts the left column of every Space and Archive, above the navigation, opening the top page", async () => {
+  const decision = await read(DECISION);
+  assert.match(decision, /every Space page \(Tasks, Meetings, Projects, Plan, Knowledge, Sort\) and Archive starts its narrow left column with a button \*\*Home\*\*, with Notion's home icon, whose one action is \*Open page\* → the top page \(Home\), above the synced Spaces navigation callout/);
+  assert.match(decision, /the Home button on each Space and Archive\./);
+  assert.match(await read("docs/notion-space-design.md"), /Each Space: a narrow left column holding, top to bottom, a button \*\*Home\*\*, with Notion's home icon, whose one action is \*Open page\* → the top page \(Home\)[^\n]*then the synced Spaces navigation callout;[^\n]*Archive \(on System\) has the same left column, the Home button included\./);
+  const guide = await read("notion/views-guide.md");
+  assert.match(between(guide, "## How a Space is arranged", "## 1. Home"), /- \*\*Left column \(narrow\),\*\* top to bottom: a button \*\*Home\*\*, with Notion's home icon[^\n]*then the synced Spaces navigation \(§10\)\. Every Space has it, Sort included, and so has Archive \(§8\)\./);
+  assert.match(between(guide, "## 7a. Sort", "## 8. Archive"), /the narrow left column holds the Home button, then the synced navigation/);
+  assert.match(between(guide, "## 8. Archive", "## 9. "), /Its narrow left column is a Space's: the Home button, then the navigation/);
+  assert.match(between(guide, "## 10. Navigation", "## 11. "), /\*\*On each Space page,\*\* Sort included, \*\*and on Archive,\*\* add a narrow left column containing: first a button \*\*Home\*\*[^\n]*\*\*Open page\*\* → the top page[^\n]*then Tier 1 nav/);
+  for (const path of [MIGRATION, "notion/views-guide.md", "notion/prompts/07i-sort.md", DECISION]) assert.doesNotMatch(await read(path), /No button goes in that column|left column, with no button there|with no button in it/, path);
+  assert.match(await read("notion/prompts/07-spaces-views.md"), /Each Space, and Archive, has a narrow left column holding a \*\*Home\*\* button \(Notion's home icon, opening the top page\) above the navigation/);
+  assert.match(await read("notion/prompts/07i-sort.md"), /Leave the left column as it is: the Home button and the navigation go there/);
+  const nav = between(await read("notion/prompts/08-navigation.md"), "```text", "\n```\n");
+  assert.match(nav, /and on "Archive", place in a narrow left column: first a button "Home" with Notion's home icon, whose one action is Open page → the top page "Ultimate Brain"; then the "Tier 1 nav" synced block/);
+  assert.match(await read("notion/TEMPLATE.md"), /each Space and Archive start their left column with a \*\*Home\*\* button \(Notion's home icon, \*Open page\* → the top page\), above the navigation/);
+  const migration = await read(MIGRATION);
+  const a7 = between(migration, "### A7 · ", "\n## Part B");
+  assert.match(a7, /^### A7 · The Home button on each Space and Archive \(by hand\)/);
+  assert.match(a7, /Notion's API can't make a button\. Do it on Tasks, Meetings, Projects, Plan, Knowledge, Sort \(those of your modules\) and Archive\./);
+  assert.match(a7, /\*\*Already done\?\*\* The page's left column starts with a button that opens your top page \(Home\), above the navigation, whatever its label or icon\. Then change nothing on that page\./);
+  assert.match(a7, /`\/button` → name it `Home` and pick Notion's \*\*home\*\* icon → \*\*Add action\*\* → \*\*Open page\*\* → your top page/);
+  assert.match(a7, /\*\*Read back\*\* \(you\): on each of those pages, the left column starts with the Home button, and clicking it opens Home\./);
+  assert.match(migration, /in this order: A1 to A7, then B1,/);
+  assert.match(between(migration, "## Verify", "Part B:"), /- \[ \] \*\(you\)\* Tasks, Meetings, Projects, Plan, Knowledge, Sort \(those of your modules\) and Archive each start their left column with the Home button, above the navigation; clicking it opens Home\./);
 });

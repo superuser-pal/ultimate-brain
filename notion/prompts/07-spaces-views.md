@@ -2,7 +2,7 @@
 
 Eight short prompts, one per page, so you can place them one at a time. Open each page in Notion, paste its prompt into Notion AI, then tick its **Verify** list. Before: [Prompt 6](06-templates.md). Existing space? Start with [migration 0003](../migrations/0003-look-pass.md).
 
-Each Space has the navigation in a narrow left column and one tabs block on the right. Each tab holds a linked view of a database on Brain Data, named by the question it answers (Sort's keep "… with no place"); tabs run from now, to later, to done (docs/notion-space-design.md §5). Navigation between Spaces is [Prompt 8](08-navigation.md), which is optional.
+Each Space, and Archive, has a narrow left column holding a **Home** button (Notion's home icon, opening the top page) above the navigation, and one tabs block on the right. [Prompt 8](08-navigation.md) makes the Home button with the navigation; if Notion AI can't make it, make it by hand ([../views-guide.md](../views-guide.md) §10): Notion's API can't make a button. Each tab holds a linked view of a database on Brain Data, named by the question it answers (Sort's keep "… with no place"); tabs run from now, to later, to done (docs/notion-space-design.md §5). Navigation between Spaces is [Prompt 8](08-navigation.md), which is optional.
 
 | Order | Page | Prompt |
 |---|---|---|

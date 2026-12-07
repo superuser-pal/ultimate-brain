@@ -8,17 +8,18 @@
 - **The Spaces' tabs** (0136 §5): Tasks loses Questions and Risks (those tasks stay, with their Kind), Projects loses Factories and gains **Done**, and Knowledge loses Inbox.
 - **The Areas page template's buttons** (0136 §3): New project, New task, New meeting, New goal and Quick capture, each making a row already in that area.
 - **The Brain Data callout** about Example rows goes, once none is left (0136 §4).
+- **A Home button on every Space and Archive** (0136 §5): above the navigation in the left column, opening the top page.
 - **The old gray line on Project pages** (0136 §6): the line from migration 0003 or 0015, which names the "Brief" toggle, becomes the current one.
 - **Home on the top page** (0136 §2, optional here): the template's layout, with no separate Home page.
 
 | Part | For | Skip it when |
 |---|---|---|
-| A · Sort, Home's names, the Spaces' tabs, the Areas buttons, the Brain Data callout | every space | a step's page, database or module is not in your space: that step alone (each step says) |
+| A · Sort, Home's names, the Spaces' tabs, the Areas buttons, the Brain Data callout, the Home button | every space | a step's page, database or module is not in your space: that step alone (each step says) |
 | B · The old gray line on Project pages | every space with Project pages made before 0.19.0 | no Project page holds the old line (B1 finds none) |
 | C · Home on the top page | a space that wants the template's layout | you keep Home as its own page: nothing depends on where it is |
 | The last steps | every space with a Template version line | it has none |
 
-Run it after `brain upgrade` has put 0.20.0 in place, in an attended session (never from a schedule), in this order: A1 to A6, then B1, then C1 and C2 if you want them, then the last steps. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md): its agent steps and the last step; the by-hand steps are left, since no scenario reads them. **The template's copy** (CC-443) is made from the author's space, which has every part already: the agent checks it against this file.
+Run it after `brain upgrade` has put 0.20.0 in place, in an attended session (never from a schedule), in this order: A1 to A7, then B1, then C1 and C2 if you want them, then the last steps. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md): its agent steps and the last step; the by-hand steps are left, since no scenario reads them. **The template's copy** (CC-443) is made from the author's space, which has every part already: the agent checks it against this file.
 
 Who does each step:
 - **agent:** the `brain-notion-change` skill, through your Notion connection, with your yes. Notion's API can answer 200 and still ignore a write, so the agent reads every write back. Before it writes a block, it reads [the agent notes](README.md#notes-for-the-agent-every-migration) in the README: they say how to rename a block without the MCP tool that fails, how not to trash a block by mistake, and which database to pick when two share a name. The last note holds for [migration 0032](0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md)'s A12 too: the Skills pages it edits are those of the Skills database under your top page.
@@ -44,7 +45,7 @@ Tabs are made by hand, and a block is moved between pages by hand. [../views-gui
 
 Edit the synced navigation once, where it lives ("Tier 1 nav" on System, [../views-guide.md](../views-guide.md) §10), and every page shows it.
 1. **Already done?** The navigation reads Tasks, Meetings, Projects, Plan, Knowledge, Sort (those of your modules), Sort right after Knowledge. Then change nothing.
-2. **Otherwise,** add a link to **Sort** right after **Knowledge**. If you use Tier 2 blocks, make one for Sort ("Tier 2 nav – Sort", a link to each of its tabs' views) and put Tier 1, a divider and it in Sort's left column; otherwise put the navigation there. No button goes in that column.
+2. **Otherwise,** add a link to **Sort** right after **Knowledge**. If you use Tier 2 blocks, make one for Sort ("Tier 2 nav – Sort", a link to each of its tabs' views) and put Tier 1, a divider and it in Sort's left column; otherwise put the navigation there. A7 puts the Home button above it.
 3. **A space without the synced navigation:** link Sort wherever you open your Spaces from.
 
 **Read back** (you): on any Space, the navigation shows Sort after Knowledge, and it opens Sort.
@@ -102,6 +103,15 @@ Only when your Brain Data page starts with the callout of the template's Example
 
 **Read back** (agent): Brain Data's blocks hold no such callout, and every database block it held before is still there, with the same ids.
 
+### A7 · The Home button on each Space and Archive (by hand)
+
+Notion's API can't make a button. Do it on Tasks, Meetings, Projects, Plan, Knowledge, Sort (those of your modules) and Archive.
+1. **Already done?** The page's left column starts with a button that opens your top page (Home), above the navigation, whatever its label or icon. Then change nothing on that page.
+2. **Otherwise,** at the top of the page's left column, above the navigation: `/button` → name it `Home` and pick Notion's **home** icon → **Add action** → **Open page** → your top page → **Done**. A page with no left column: put it above the navigation, wherever that sits.
+3. **A space that kept Home as its own page** (Part C not done): the button opens that Home page, and once you do C1, edit each button to open the top page.
+
+**Read back** (you): on each of those pages, the left column starts with the Home button, and clicking it opens Home.
+
 ## Part B · The old gray line on Project pages
 
 ### B1 · The old gray line (agent, with your yes; or by hand)
@@ -132,7 +142,7 @@ The API can't move a block to another page.
 1. **Already done?** Your top page holds Home's two columns, and there is no separate Home page. Then change nothing.
 2. **Move:** on Home, select every block (the two columns and whatever sits below them) → `⋮⋮` → **Move to** → your top page. Linked views keep their filters and names when moved. On the top page, put the blocks in the two columns below; move the **Start here** callout to the top of the right column.
 3. **The left column, top to bottom:** the Domains callout, the navigation, then the **System** callout (C2). **The right column, top to bottom:** the **Start here** callout, the buttons' callout, the tabs block, then the toggle heading "What did the brain take in?".
-4. **The navigation's Home link:** edit "Tier 1 nav" on System once so **Home** opens your top page.
+4. **The navigation's Home link:** edit "Tier 1 nav" on System once so **Home** opens your top page, and edit each Space's and Archive's Home button (A7) to open it too.
 5. **The old Home page,** now empty: move it to the trash. Only once it is empty: anything you wrote there, move it first.
 
 **Read back** (you): the top page opens with the layout of [../views-guide.md](../views-guide.md) §1, every view lists what it did on Home, and the navigation's Home link opens the top page.
@@ -173,13 +183,14 @@ Part A:
 - [ ] *(you)* The Meetings Space's "Which minutes need review?" still lists the meetings Brain Status New, held today or earlier.
 - [ ] *(you)* Tasks has no Questions or Risks tab; Projects has Done and no Factories tab; Knowledge has no Inbox tab.
 - [ ] *(you)* A new Area from the template shows the five buttons (those of your modules), and each makes a row in that Area, with the values of A5.
+- [ ] *(you)* Tasks, Meetings, Projects, Plan, Knowledge, Sort (those of your modules) and Archive each start their left column with the Home button, above the navigation; clicking it opens Home.
 - [ ] *(API)* Brain Data holds no callout starting `These are examples.` once no `Example · ` row is left, and every database block it held.
 
 Part B:
 - [ ] *(API)* No Project page holds a top-level paragraph starting `Brief and Decision log` or `The brain writes only inside its toggles: Brief and Decision log`, but the pages B1 named; each changed paragraph kept its id and colour and reads the current line.
 
 Part C (if you did it):
-- [ ] *(you)* The top page holds Home's layout, the navigation's Home link opens it, and no separate Home page is left.
+- [ ] *(you)* The top page holds Home's layout, the navigation's Home link and every Space's Home button open it, and no separate Home page is left.
 - [ ] *(you)* The System callout lists First things first, How it works, Skills, Brain Data, Archive, (the Everyday guide line), then the Template version line.
 
 The last steps:

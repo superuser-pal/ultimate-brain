@@ -23,7 +23,7 @@ What the author changed, and the problems it answers:
 
 ### 1. Sort, a new Space
 - **Where:** a page named **Sort**, listed in the synced Spaces navigation right after Knowledge: Tasks, Meetings, Projects, Plan, Knowledge, Sort.
-- **Layout:** the Space pattern. The synced navigation sits in a narrow left column, with no button there. The right column holds one tabs block, with no heading above it.
+- **Layout:** the Space pattern. The narrow left column holds the Home button, then the synced navigation (§5). The right column holds one tabs block, with no heading above it.
 - **Tabs, in this order:** Meetings, Inbox, Documents, Projects, Goals, Tasks. They hold the views 8b, 8c, 8d, 8e, 8f and 8a of notion/views-guide.md, unchanged: each is named "… with no place", Meetings and Inbox keep "within the past 90 days", the layout is List and the database title is off. The views keep their numbers.
 - **Home no longer holds Needs a place.**
 - **Reason:** the author wants one place to go and put things in place, not a block on the start page.
@@ -77,6 +77,7 @@ The top page holds Home's layout, and there is no separate Home page.
 - **Tasks** has no Questions or Risks tabs. This amends 0099 §4's tabs. A task of Kind Question or Risk stays, with its Kind, and shows in the other views (Today, Upcoming, No date, Waiting On).
 - **Projects** has a **Done** tab and no Factories tab. The Factories are on each Area page's and each Domain home's Factories tab, and in Brain Data. The Done tab's view, "Which projects are done?", lists the projects whose Status is Done, as the author's does.
 - **Knowledge** has no Inbox tab. Home's "Came in" covers it, and each project's Inbox tab lists what came in for it.
+- **A Home button on every Space** (the author's answer of 2026-12-07; the scan of the author's copy found it on each of these pages): every Space page (Tasks, Meetings, Projects, Plan, Knowledge, Sort) and Archive starts its narrow left column with a button **Home**, with Notion's home icon, whose one action is *Open page* → the top page (Home), above the synced Spaces navigation callout. Notion's API can't make a button: it is made by hand, or by Notion AI with Prompt 8.
 
 ### 6. The old gray line on existing Project pages
 - **The problem:** Project pages made before 0.19.0 carry a gray paragraph at the top level of the page, from migration 0003 ("Brief and Decision log [above] are written by the brain. Add your own notes in My notes.") or from 0015 ("The brain writes only inside its toggles: Brief and Decision log, and Workflow or Repo tasks when you connect work or link a repo. Add your own notes in My notes."). 0032 A9 renamed the toggle and left these lines naming one that no longer exists.
@@ -98,7 +99,7 @@ A `dogfood` issue asks that the skills that update blocks carry these warnings, 
 
 ### 9. Existing spaces
 Migration 0033 brings an existing space to this design:
-- **Required, by hand:** Sort, with the Needs a place tabs moved from Home; Home's names, without Needs you; the Spaces' tabs; the Areas template's buttons.
+- **Required, by hand:** Sort, with the Needs a place tabs moved from Home; Home's names, without Needs you; the Spaces' tabs; the Areas template's buttons; the Home button on each Space and Archive.
 - **The agent, with the user's yes:** the old gray line on Project pages, and the Brain Data callout once no Example row is left.
 - **Optional:** moving Home onto the top page. Nothing depends on it: the brain never reads Home, and a separate Home page works the same. The template has it, so a new user starts with it. Asking every user to move a whole page by hand for no gain in what the brain does is effort that principle 4 (0104) says to avoid.
 
