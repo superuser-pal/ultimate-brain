@@ -5,6 +5,7 @@
 **Release:** 0.19.0
 **Amends:** [0084](0084-the-notion-template-is-the-authors-emptied-space-with-example-rows.md) §2 last bullet and [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §6 step 6 (for 0.19.0, the published template is made again from a copy of the author's space, by 0084 §1 and §2, not by applying the release's migration to it); 0118 §7 (one more copy, once); [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §6 (the author's views reach the template this way)
 **Keeps:** 0084 §1 to §4 (the copy, the scrub list, the coordinator's read-only scan, the Example rows and their guard); [0022](0022-architecture-changes-repo-first.md) (the repository is the record: the copy is made only after the layout is recorded, and is checked against it); [0038](0038-delivery-lanes-and-release-gates.md) (nothing personal is published); 0118 §2 to §5 (migration 0032 is written whole and tested on the test space by the end-to-end run); [0104](0104-product-design-principles.md)
+**Amended by:** [0136](0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) (2026-12-07; 0.20.0): §1's copy is emptied and not seeded with Example rows, and its Template version line reads 0033
 
 ## Context
 
