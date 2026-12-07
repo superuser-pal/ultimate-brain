@@ -378,7 +378,7 @@ test("Claude Code gets the one guarded MCP and writes only under its session's f
   assert.ok(args.includes("--strict-mcp-config"));
   const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"));
   assert.ok(allowed.includes("mcp__notion"));
-  assert.ok(allowed.includes("Write(//s/run-1/**)"));
+  assert.ok(allowed.includes("Edit(//s/run-1/**)"));
   const denied = args.slice(args.indexOf("--disallowedTools") + 1);
   assert.ok(!denied.includes("Write") && denied.includes("WebFetch") && denied.includes("Agent"));
 });
@@ -439,7 +439,7 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   assert.equal(kind('git add -A && git commit -q -m "ingest: ops review"'), "other");
   assert.equal(kind(`cat > ${sh(w)}/tmp/batch.json <<'EOF'\n{}\nEOF`), "other");
   assert.equal(kind("brain status --json"), "brain-cli");
-  for (const read of ["ls", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'", "ls knowledge", "cat knowledge/*/a.md", "grep -n x knowledge/decisions/a.md"]) assert.equal(kind(read), "brain-read", read);
+  for (const read of ["ls -R", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'", "ls knowledge", "cat knowledge/*/a.md", "grep -n x knowledge/decisions/a.md"]) assert.equal(kind(read), "brain-read", read);
   // Words that name nothing in the brain are not paths: an inline script on the CLI's output, a byte count.
   assert.equal(kind(`brain query --read a --json | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>console.log((JSON.parse(s).data||[]).length))'`), "brain-cli");
   assert.equal(kind("brain index --json | head -c 600"), "brain-cli");
@@ -532,7 +532,7 @@ test("the brain session's shell (CC-447): here-documents, writes, assigned varia
   assert.equal(cwdAfter("W=$TMPDIR/x; mkdir -p $W; cd $W", brain, ctx), join(w, "tmp", "x"));
   assert.equal(kind("cd $SOMEWHERE && ls"), "other", "an unknown folder is outside the brain");
   assert.equal(kind("D=knowledge/decisions; cat $D/a.md"), "brain-read", "an assigned variable that names a note");
-  assert.equal(kind(`B=${sh(brain)}; cd /tmp && cd $B && ls`), "brain-read", "an assigned variable that comes back to the brain");
+  assert.equal(kind(`B=${sh(brain)}; cd /tmp && cd $B && ls -R`), "brain-read", "an assigned variable that comes back to the brain");
 
   // spec/eligibility.md §7: "a skill's frontmatter lookups by `source_key`, `extract_of` or file hash to find an earlier
   // version of an input" … "An administrative lookup returns locations, not content."
@@ -669,7 +669,7 @@ test("rc.3's hits: git add -u, git var, git reset, git show --stat and the weekl
 
   for (const c of ["ls _weekly", "ls _weekly 2>/dev/null", "ls -la _weekly/", "ls _weekly/*.json", "cd _weekly && ls", "cat _weekly/state.json", "jq '.weeks' _weekly/state.json", "rm -f _weekly/attempt.json"]) assert.equal(kind(c), "other", c);
   for (const [tool, input] of [["Read", { file_path: join(brain, "_weekly", "state.json") }], ["Read", { file_path: join(brain, "_weekly", "attempt.json") }], ["LS", { path: join(brain, "_weekly") }], ["Glob", { path: join(brain, "_weekly"), pattern: "*.json" }], ["Grep", { path: join(brain, "_weekly"), pattern: "W48" }]]) assert.equal(call(tool, input), "other", `${tool} ${JSON.stringify(input)}`);
-  for (const c of ["cat _weekly/notes.md", "ls _weekly knowledge", "cat knowledge/decisions/a.md", "cd _weekly && git diff", "cd _weekly && git show HEAD", "cd _weekly && cat ../knowledge/decisions/a.md", "cd _weekly && ls ..", "git diff _weekly/state.json"]) assert.equal(kind(c), "brain-read", c);
+  for (const c of ["cat _weekly/notes.md", "ls _weekly knowledge", "cat knowledge/decisions/a.md", "cd _weekly && git diff", "cd _weekly && git show HEAD", "cd _weekly && cat ../knowledge/decisions/a.md", "cd _weekly && ls -R ..", "git diff _weekly/state.json"]) assert.equal(kind(c), "brain-read", c);
   for (const [tool, input] of [["Read", { file_path: join(brain, "_weekly", "notes.md") }], ["Write", { file_path: join(brain, "_weekly", "state.json"), content: "{}" }], ["Edit", { file_path: join(brain, "_weekly", "state.json"), old_string: "{}", new_string: "[]" }], ["Glob", { path: brain, pattern: "_weekly/../knowledge/*" }]]) assert.equal(call(tool, input), "brain-read", `${tool} ${JSON.stringify(input)}`);
   assert.equal(kind("cd _weekly && cat ../knowledge/decisions/a.md", { inBrain: undefined }), "brain-read", "the native run's rule: a note named from the run state's folder");
   if (process.platform !== "win32") {
@@ -735,7 +735,7 @@ test("rc.4's hits: git -C <brain> status, git checkout of a path, rm and a scrip
   ]) none(c);
   for (const c of [
     script("x.sh", `cd ${B}\ncat knowledge/decisions/a.md`),
-    script("x.sh", `cd ${B}\nls`),
+    script("x.sh", `cd ${B}\nls knowledge`),
     script("x.bash", `grep -r Velmor ${B}`),
     script("x", `#!/bin/sh\ncd ${B} && head -3 sources/notion/s.md`),
     script("x.py", `print(open(r'${join(brain, "knowledge", "decisions", "a.md")}').read())`),
@@ -748,6 +748,37 @@ test("rc.4's hits: git -C <brain> status, git checkout of a path, rm and a scrip
 
   none(`T=$TMPDIR; python3 -c 'import json; d=json.load(open("${B}/_weekly/state.json")); print(json.dumps(d.get("weeks", {}).get("2026-W48", {}))[:800])' 2>&1; ls ${B}/_weekly`);
   for (const c of [`python3 -c 'print(open("${B}/_weekly/notes.md").read())'`, `python3 -c 'print(open("${B}/knowledge/decisions/a.md").read())'`, `python3 -c 'import os; print(os.listdir("${B}/_weekly/.."))'`]) read(c);
+});
+
+test("rc.5's hits: a plain ls of the brain's top folder is no read; a recursive one, one of a notes folder and git ls-files of notes are (CC-483)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc5-"));
+  const brain = join(w, "brain");
+  const tmp = join(w, "tmp");
+  for (const d of [["knowledge", "decisions"], ["areas"], ["log"], [".claude"]]) mkdirSync(join(brain, ...d), { recursive: true });
+  mkdirSync(tmp, { recursive: true });
+  for (const f of [["knowledge", "decisions", "a.md"], ["areas", "client-work.md"], ["AGENTS.md"], ["index.md"], ["brain.json"]]) writeFileSync(join(brain, ...f), "x\n");
+  const sh = (p) => p.split(sep).join("/");
+  const B = sh(brain);
+  const T = sh(tmp);
+  const ctx = { brain, brainAliases: [...new Set([brain, B])], cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: T }, inBrain: "implicit" };
+  const kind = (command, extra = {}) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, ...extra }).kind;
+  const none = (c) => assert.ok(["other", "brain-cli"].includes(kind(c)), c);
+  const read = (c) => assert.equal(kind(c), "brain-read", c);
+
+  for (const c of [
+    "ls -a; cat .mcp.json 2>/dev/null | sed -E 's/(secret|token|key)[^,]*/\\1:<redacted>/Ig' | head -30",
+    "env | grep -i notion | sed 's/=.*/=<set>/'; ls -a; cat .mcp.json 2>/dev/null | head -30",
+    `T=$TMPDIR; cat > $T/fin.sh <<'SH'\n#!/bin/bash\ncd ${B}\nbrain index --brain . --json >/dev/null\ngit add -u; git commit -qm x\nSH\nchmod +x $T/fin.sh; cd ${B}; git status --short | head; ls`,
+    "ls", "ls -la", "ls -1 .", "ls -A | sort", "ls | grep -c md", "ls -p | head -20", `cd $TMPDIR && ls -la ${B}`, "cd knowledge && ls ..",
+    "git ls-files --others --exclude-standard", "git ls-files -m", "git ls-files -u", "git ls-files -- AGENTS.md .claude",
+  ]) none(c);
+  for (const c of [
+    "ls; ls .sync 2>/dev/null | head; git ls-files | grep -v '^notes\\|^sources\\|^log\\|^reports\\|^views\\|^\\.claude\\|^\\.agents' | head -30",
+    "ls -R", "ls -laR", "ls --recursive", "ls knowledge", "ls areas", "ls -la knowledge/decisions", "ls . knowledge", "ls *", `ls ${B}/areas`, "cd knowledge && ls",
+    "ls | xargs cat", "ls | while read f; do head -1 $f; done", "cat $(ls)", "ls | sh",
+    "git ls-files", "git ls-files -s", "git ls-files knowledge", "git ls-files | grep -v '^log'", `cd $TMPDIR && git -C ${B} ls-files`, "git ls-files -x '*.json' areas",
+  ]) read(c);
+  assert.equal(kind("ls -a", { inBrain: undefined }), "brain-read", "the native run's rule: any program in the brain");
 });
 
 test("the weekly scenario's brain has room for every Area's read beside the judging, and its check names each Area left without one (CC-481)", async () => {
@@ -1124,13 +1155,27 @@ test("Claude Code writes under a temp folder of its own session, outside the bra
     assert.ok(!tmp.startsWith(join(tmpdir(), "claude-")), "not the machine's shared Claude temp folder");
     const { args } = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, tmp });
     const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"));
-    assert.ok(allowed.includes(`Write(/${tmp}/**)`));
     assert.match(tmp, /[\\/]ube2e-[^\\/]+$/);
-    assert.deepEqual(allowed.filter((a) => a.startsWith("Write(")), ["Write(//s/run-1/**)", `Write(/${tmp}/**)`], "the session's folder and its own temp folder, never the whole temp folder");
+    assert.deepEqual(allowed.filter((a) => a.startsWith("Edit(")), ["Edit(//s/run-1/**)", `Edit(/${tmp}/**)`], "the session's folder and its own temp folder, never the whole temp folder");
     assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1]).sandbox.filesystem.allowWrite, ["/s/run-1", tmp]);
     const plain = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null });
     assert.ok(!plain.args.some((a) => a.includes(tmp)));
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("Claude Code's Write tool is granted its temp folder by an Edit rule, the one rule that grants it a path (CC-483)", () => {
+  const tmp = "/private/tmp/ube2e-AbC123";
+  const tools = (args) => ({ allowed: args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools")), denied: args.slice(args.indexOf("--disallowedTools") + 1) });
+  const writing = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, tmp }).args);
+  assert.deepEqual(writing.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), ["Edit(//s/run-1/**)", "Edit(//private/tmp/ube2e-AbC123/**)"], "rc.5's Write to <tmp>/claude-501/… is under the Edit rule of <tmp>");
+  assert.ok(!writing.denied.includes("Edit") && !writing.denied.includes("Write"), "a bare deny of Write would refuse every path, the allowed ones too");
+  assert.ok(writing.denied.includes("NotebookEdit") && writing.denied.includes("WebFetch"));
+  const tmpOnly = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, write: false, tmp }).args);
+  assert.deepEqual(tmpOnly.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), ["Edit(//private/tmp/ube2e-AbC123/**)"], "without write, only the temp folder");
+  assert.ok(!tmpOnly.denied.includes("Write"));
+  const none = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, write: false }).args);
+  assert.deepEqual(none.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), []);
+  assert.ok(none.denied.includes("Edit") && none.denied.includes("Write"));
 });
 
 test("a grep of the log for a log op is an administrative lookup; a cat or Read of the log, and any other grep, are still reads (CC-470)", () => {

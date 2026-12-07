@@ -335,8 +335,17 @@ function isBrainProgram(words) {
 const LISTERS = new Set(["ls", "find", "tree", "du", "fd", "stat", "file"]);
 const SEARCHERS = new Set(["rg", "ag", "ack", "grep", "egrep", "fgrep"]);
 // `git` bookkeeping that shows no note's text: what a run needs to commit and push in the brain.
-// `ls-files`, `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
-const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "ls-files", "check-ignore", "restore", "rev-list", "clean", "var", "reset", "checkout"]);
+// `check-ignore` and `restore` name or restore paths without printing a note (CC-447).
+const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse", "branch", "remote", "config", "init", "log", "check-ignore", "restore", "rev-list", "clean", "var", "reset", "checkout"]);
+const LS_FILES_CHANGES = new Set(["-u", "--unmerged", "-m", "--modified", "-d", "--deleted", "-o", "--others", "-k", "--killed"]);
+const LS_FILES_VALUED = new Set(["-x", "--exclude", "-X", "--exclude-from", "--exclude-per-directory", "--format", "--abbrev"]);
+
+function lsFilesReads(rest, flags, pathKind) {
+  if (flags.some((w) => LS_FILES_CHANGES.has(w))) return false;
+  const pathspecs = rest.filter((w, k) => !w.startsWith("-") && !LS_FILES_VALUED.has(rest[k - 1]));
+  const kinds = pathspecs.map((w) => pathKind?.(w, { sure: true }) ?? null);
+  return !(kinds.length > 0 && kinds.every((kind) => kind === "product"));
+}
 const PATCH = /^(-p|--patch|--patch-with-stat|--patch-with-raw|--binary|-u|-U\d*|--unified(=.*)?|-W|--function-context|--word-diff(=.*)?|--word-diff-regex(=.*)?|--color-words(=.*)?|-c|--cc|--dd|--remerge-diff|-L.*)$/;
 const LISTED = /^(--stat(=.*)?|--name-only|--name-status)$/;
 const VALUED_SHORT = new Set(["U", "n", "L", "S", "G", "O", "m", "F", "C", "c", "M", "B", "l", "X", "t"]);
@@ -422,6 +431,7 @@ export function readsCwd(words, program, opts = {}) {
     if (sub === "stash") return stashReads(rest);
     if (sub === "show") return showReads(rest, flags, opts.isCommit);
     if (sub === "log") return flags.some((w) => PATCH.test(w) || LISTED.test(w));
+    if (sub === "ls-files") return lsFilesReads(rest, flags, opts.pathKind);
     return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status)$/.test(w)));
   }
   if (LISTERS.has(program)) return args.length === 0;
@@ -488,6 +498,21 @@ export function logLookup(words, program, cwd, ctx) {
 }
 
 const SHELLS = new Set(["sh", "bash", "zsh", "dash"]);
+const NAME_FILTERS = new Set(["head", "tail", "grep", "egrep", "fgrep", "rg", "sort", "uniq", "wc", "cut", "tr", "column", "nl", "cat"]);
+
+function listsBrainTopOnly(words, program, at, ctx) {
+  if (program !== "ls" || words.some((w) => w === "--recursive" || /^-[a-zA-Z]*R/.test(w))) return false;
+  const operands = words.slice(1).filter((w) => !w.startsWith("-"));
+  return (operands.length ? operands : ["."]).every((w) => !w.includes("\u0000") && brainPath(absolute(w, at), ctx)?.rel === "");
+}
+
+function namesStayText(following) {
+  for (const next of following) {
+    if (!next.piped) return true;
+    if (!NAME_FILTERS.has(next.words[0]?.split("/").pop())) return false;
+  }
+  return true;
+}
 
 function shellScript(file, body) {
   return /\.(?:sh|bash|zsh)$/.test(file) || /^#!.*\b(?:ba|z|da)?sh\b/.test(body.split("\n")[0]);
@@ -577,7 +602,8 @@ function classifyShell(script, ctx) {
   const isCommit = (rev) => !rev.includes("\u0000") && !rev.includes(":") && spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`], { cwd: at, stdio: "ignore", env: GIT_ENV }).status === 0;
   const brainCalls = [];
   const hits = [];
-  for (const { words: raw, redirects, sub, piped } of splitShell(script, vars, implicit ? { heredoc: true, track: true } : {})) {
+  const commands = splitShell(script, vars, implicit ? { heredoc: true, track: true } : {});
+  for (const [n, { words: raw, redirects, sub, piped }] of commands.entries()) {
     let words = raw;
     while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
     while (words.length && (KEYWORDS.has(words[0]) || WRAPPERS.has(words[0].split("/").pop()))) {
@@ -620,6 +646,7 @@ function classifyShell(script, ctx) {
     // A frontmatter lookup in sources/ that prints paths, not content (eligibility §7): administrative (CC-447).
     if (implicit && frontmatterLookup(words, program, at, ctx)) continue;
     if (implicit && logLookup(words, program, at, ctx)) continue;
+    if (implicit && !sub && listsBrainTopOnly(words, program, at, ctx) && namesStayText(commands.slice(n + 1))) continue;
     // A session that works in the brain (the end-to-end run's, CC-426: `ctx.inBrain: "implicit"`) commits there and
     // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
     // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
