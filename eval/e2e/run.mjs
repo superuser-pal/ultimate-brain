@@ -162,6 +162,18 @@ export function everyInputBudget(records, reposDir) {
 
 export const WEEKLY_MAX_JUDGED = 30;
 
+export function prepFailedRun(brain, now) {
+  const f = join(brain, "brain.json");
+  const j = JSON.parse(readFileSync(f, "utf8"));
+  j.settings = { ...j.settings, schedule: { runner: "system", agent: "claude", model: "claude-sonnet-5-5", catch_up: { at: ["07:30"] }, weekly_review: "off" } };
+  writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
+  const day = new Date(now.getTime() - 86_400_000);
+  const slot = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 7, 30).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const ended = new Date(Date.parse(slot) + 2 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  mkdirSync(join(brain, "_runs"), { recursive: true });
+  writeFileSync(join(brain, "_runs", "catch-up.json"), JSON.stringify({ version: 1, job: "catch-up", bound: { since: slot, slot: { at: ["07:30"], days: null } }, dismissed_to: null, runs: [{ id: "run-e2e00001", slot, started: slot, ended, outcome: "failed", reason: "timeout" }] }, null, 2) + "\n");
+}
+
 export function prepBrainJson(prep, j, { budget, areas } = {}) {
   if (prep === "unconnected") { unconnect(j); return "eval: not connected yet"; }
   if (prep === "publish-ask") { j.settings = { ...j.settings, publish: "ask" }; return "eval: publish ask"; }
@@ -405,6 +417,7 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
       const dir = join(out, "none", s.id, `round-${round}`);
       const w = copyWorld(out, dir);
       if (s.prep === "template-0031") { const f = join(w.brain, "brain.json"); const j = JSON.parse(readFileSync(f, "utf8")); j.notion.template_version = "0031"; writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); }
+      if (s.prep === "failed-run") prepFailedRun(w.brain, new Date());
       const cli = (args) => brainCli(out, w.home, args);
       const pull = async () => {
         const folder = join(dir, "pull");
