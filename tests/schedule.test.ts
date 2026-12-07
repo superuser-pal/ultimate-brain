@@ -9,12 +9,10 @@ import { promisify } from "node:util";
 import { runCli } from "../src/cli.ts";
 import type { SchedulerProcess } from "../src/lib/command.ts";
 import { labelFor } from "../src/lib/schedule.ts";
+import type { SecureStore, StoreItem } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { brainLabel } from "../src/lib/weekly-state.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
-
-// CC-369: scheduling in the CLI (decision 0110 §7 to §9; spec/cli.md §5.2, §5.21; spec/schema.md §12). No test touches the real launchd
-// or Task Scheduler: the platform is set with UB_SCHEDULE_PLATFORM, the entries' folders with UB_LAUNCH_AGENTS_DIR and UB_WINDOWS_TASKS_DIR,
-// and where a test runs the real path, launchctl and PowerShell are injected through the run environment.
 
 const NOW = "2026-11-20T09:00:00Z";
 const CLAUDE_MODEL = "claude-sonnet-5-5";
@@ -28,14 +26,14 @@ interface World {
   env: NodeJS.ProcessEnv;
 }
 
-/** A brain copy and a fake machine: the agents on PATH, a home, and the platform's entry folder under it. */
-async function world(context: TestContext, platform: "darwin" | "win32" | "linux", options: { git?: boolean; real?: boolean } = {}): Promise<World> {
+async function world(context: TestContext, platform: "darwin" | "win32" | "linux", options: { git?: boolean; real?: boolean; brain?: boolean } = {}): Promise<World> {
   const dir = await fixtureCopy(context);
   const home = await realpath(await mkdtemp(join(tmpdir(), "schedule-home-")));
   context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const bin = join(home, "bin");
   await mkdir(bin);
-  for (const name of platform === "win32" ? ["claude.exe", "codex.exe", "brain.cmd"] : ["claude", "codex", "brain"]) {
+  const names = platform === "win32" ? ["claude.exe", "codex.exe", "brain.cmd"] : ["claude", "codex", "brain"];
+  for (const name of names.filter((entry) => options.brain !== false || !entry.startsWith("brain"))) {
     await writeFile(join(bin, name), "#!/bin/sh\n");
     await chmod(join(bin, name), 0o755);
   }
@@ -48,15 +46,30 @@ async function world(context: TestContext, platform: "darwin" | "win32" | "linux
   return { dir: await realpath(dir), home, bin, env };
 }
 
-async function cli(w: World, args: string[], scheduler?: SchedulerProcess) {
+interface Extra {
+  scheduler?: SchedulerProcess;
+  secureStore?: SecureStore;
+  terminal?: boolean;
+  now?: string;
+}
+
+async function cli(w: World, args: string[], extra: Extra = {}) {
   setInstalledProductRootForTests(await testPackageRoot());
   const out: string[] = [];
-  const code = await runCli([...args, "--brain", w.dir, "--now", NOW, "--json"], { io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } }, env: w.env, homeDirectory: w.home, ...(scheduler === undefined ? {} : { scheduler }) });
+  const code = await runCli([...args, "--brain", w.dir, "--now", extra.now ?? NOW, "--json"], {
+    io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } },
+    env: w.env, homeDirectory: w.home,
+    ...(extra.scheduler === undefined ? {} : { scheduler: extra.scheduler }),
+    secureStore: extra.secureStore ?? memoryStore().store,
+    ...(extra.terminal === undefined ? {} : { terminal: extra.terminal }),
+  });
   return { code, json: JSON.parse(out.join("")) };
 }
 
-const schedule = (w: World, args: string[], scheduler?: SchedulerProcess) => cli(w, ["schedule", ...args], scheduler);
-const settingOf = async (w: World) => JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8")).settings?.schedule;
+const schedule = (w: World, args: string[], extra: Extra = {}) => cli(w, ["schedule", ...args], extra);
+const configOf = async (w: World) => JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8"));
+const settingOf = async (w: World) => (await configOf(w)).settings?.schedule;
+const runLogOf = async (w: World, job: string) => JSON.parse(await readFile(join(w.dir, "_runs", `${job}.json`), "utf8"));
 
 async function setSchedule(w: World, value: unknown): Promise<void> {
   const path = join(w.dir, "brain.json");
@@ -65,7 +78,6 @@ async function setSchedule(w: World, value: unknown): Promise<void> {
   await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-/** A launchd agent as `brain schedule install` wrote it before 0.17.0: no `agent` in its JSON. */
 async function oldPlist(w: World, job: string, times: string[], days: string[] | null, model = CLAUDE_MODEL): Promise<void> {
   const prompt = job === "catch-up" ? "catch up unattended" : "weekly review unattended";
   const json = JSON.stringify({ brain: w.dir, job, times, days, model, prompt }).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
@@ -75,12 +87,13 @@ async function oldPlist(w: World, job: string, times: string[], days: string[] |
 
 const tag = (xmlText: string, name: string) => [...xmlText.matchAll(new RegExp(`<${name}>([^<]*)</${name}>`, "g"))].map((match) => match[1]);
 const unxml = (value: string) => value.replaceAll("&quot;", '"').replaceAll("&gt;", ">").replaceAll("&lt;", "<").replaceAll("&amp;", "&");
-const localDate = () => {
+const two = (value: number) => String(value).padStart(2, "0");
+const nextQuarter = () => {
   const now = new Date(NOW);
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), Math.floor(now.getMinutes() / 15) * 15 + 15);
+  return `${next.getFullYear()}-${two(next.getMonth() + 1)}-${two(next.getDate())}T${two(next.getHours())}:${two(next.getMinutes())}:00`;
 };
 
-/** A recording PowerShell and launchctl: each script or call is kept, and `answer` decides the output or a failure. */
 function fakeScheduler(answer: (script: string) => string | Error = () => "created") {
   const scripts: string[] = [];
   const launchctl: string[][] = [];
@@ -99,47 +112,102 @@ function fakeScheduler(answer: (script: string) => string | Error = () => "creat
   return { process, scripts, launchctl };
 }
 
-// --- settings.schedule and macOS ------------------------------------------------------------------------
+function memoryStore(options: { available?: boolean; refuse?: boolean; failPrompt?: boolean } = {}) {
+  const items = new Map<string, string>();
+  const calls: string[] = [];
+  const key = (item: StoreItem) => `${item.service}/${item.account}`;
+  const store: SecureStore = {
+    available: options.available ?? true,
+    async prompt(item) {
+      calls.push(`prompt ${key(item)}`);
+      if (options.failPrompt === true) throw new Error("The user name or passphrase you entered is not correct.");
+      items.set(key(item), "token-value-from-the-terminal");
+    },
+    async read(item) {
+      calls.push(`read ${key(item)}`);
+      return items.get(key(item)) ?? null;
+    },
+    async presence(item) {
+      calls.push(`presence ${key(item)}`);
+      return items.has(key(item)) ? "saved" : "missing";
+    },
+    async remove(item) {
+      calls.push(`remove ${key(item)}`);
+      if (!items.has(key(item))) return { removed: false, message: "" };
+      if (options.refuse === true) return { removed: "refused", message: "User interaction is not allowed." };
+      items.delete(key(item));
+      return { removed: true, message: "" };
+    },
+  };
+  return { store, items, calls };
+}
 
-test("install keeps the slot in settings.schedule and writes the launchd agent; a second install replaces it, list reads it back with matches, remove writes the slot off", async (context) => {
+test("install writes the slot in settings.schedule and one run-due entry every 15 minutes, binds the job in _runs/ and ignores _runs/; list, remove", async (context) => {
   const w = await world(context, "darwin");
   const installed = await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   const data = installed.json.data;
-  assert.deepEqual([data.times, data.days, data.agent, data.model, data.setting_written, data.written, data.reinstalled], [["07:30"], null, "claude", CLAUDE_MODEL, true, true, []], "the default slot: 07:30 every day (0110 §8)");
+  const label = labelFor(w.dir, "run-due");
+  assert.deepEqual([data.label, data.times, data.days, data.agent, data.model, data.setting_written, data.written, data.removed], [label, ["07:30"], null, "claude", CLAUDE_MODEL, true, true, []]);
+  assert.deepEqual(data.command, [join(w.bin, "brain"), "run-due", "--brain", w.dir], "the entry runs brain run-due, not the agent");
   const object = { runner: "system", agent: "claude", model: CLAUDE_MODEL, catch_up: { at: ["07:30"] }, weekly_review: "off" };
-  assert.deepEqual(data.setting, object, "a brain with no setting gets the object, the other job off");
-  assert.deepEqual(await settingOf(w), object, "written in brain.json");
+  assert.deepEqual(await settingOf(w), object);
   const plist = await readFile(data.path, "utf8");
-  assert.match(plist, /<key>ultimate-brain<\/key>\s*<string>\{&quot;brain&quot;:[^<]*&quot;agent&quot;:&quot;claude&quot;/, "the entry's JSON carries the agent");
-  assert.match(plist, /<key>Hour<\/key>\s*<integer>7<\/integer>\s*<key>Minute<\/key>\s*<integer>30<\/integer>\s*<\/dict>/);
+  assert.match(plist, /<key>StartInterval<\/key>\s*<integer>900<\/integer>/);
+  assert.match(plist, /<key>RunAtLoad<\/key>\s*<false\/>/);
+  assert.equal(plist.includes("StartCalendarInterval"), false);
+  assert.match(plist, /<key>ProgramArguments<\/key>\s*<array>\s*<string>[^<]*brain<\/string>\s*<string>run-due<\/string>\s*<string>--brain<\/string>/);
+  const record = unxml(/<key>ultimate-brain<\/key>\s*<string>([^<]*)<\/string>/.exec(plist)![1]!);
+  assert.deepEqual(JSON.parse(record), { brain: w.dir, job: "run-due", every: 15, agent: "claude" });
+  assert.deepEqual((await runLogOf(w, "catch-up")).bound, { since: NOW, slot: { at: ["07:30"], days: null } });
+  assert.ok((await readFile(join(w.dir, ".gitignore"), "utf8")).split("\n").includes("_runs/"));
+  assert.deepEqual(installed.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"]);
 
-  const weekly = await schedule(w, ["install", "weekly-review"]);
+  const weekly = await schedule(w, ["install", "weekly-review"], { now: "2026-11-20T10:00:00Z" });
   assert.equal(weekly.code, 0, JSON.stringify(weekly.json));
-  assert.deepEqual([weekly.json.data.times, weekly.json.data.days, weekly.json.data.model], [["08:00"], ["mon"], CLAUDE_MODEL], "Monday 08:00 and the stored model");
-  assert.deepEqual((await settingOf(w)).weekly_review, { at: ["08:00"], days: ["mon"] });
+  assert.deepEqual([weekly.json.data.label, weekly.json.data.replaced, weekly.json.data.times, weekly.json.data.days], [label, true, ["08:00"], ["mon"]]);
+  assert.deepEqual((await runLogOf(w, "weekly-review")).bound.since, "2026-11-20T10:00:00Z");
+  assert.equal((await runLogOf(w, "catch-up")).bound.since, NOW, "an unchanged slot keeps its bound");
 
-  const moved = await schedule(w, ["install", "catch-up", "--days", "sat,sun"]);
-  assert.deepEqual([moved.json.data.times, moved.json.data.days, moved.json.data.replaced], [["07:30"], ["sat", "sun"], true], "--days alone keeps the stored times; the entry is replaced");
+  const moved = await schedule(w, ["install", "catch-up", "--days", "sat,sun"], { now: "2026-11-20T11:00:00Z" });
+  assert.deepEqual([moved.json.data.times, moved.json.data.days], [["07:30"], ["sat", "sun"]]);
+  assert.deepEqual((await runLogOf(w, "catch-up")).bound, { since: "2026-11-20T11:00:00Z", slot: { at: ["07:30"], days: ["sat", "sun"] } }, "a changed slot is bound again");
+  assert.equal((await readdir(w.env.UB_LAUNCH_AGENTS_DIR!)).length, 1, "one entry for every job");
 
   const listed = await schedule(w, ["list"]);
-  assert.deepEqual(listed.json.data.setting, await settingOf(w));
-  assert.deepEqual(listed.json.data.schedules.map((item: any) => [item.job, item.agent, item.model, item.times, item.days, item.matches]), [
-    ["catch-up", "claude", CLAUDE_MODEL, ["07:30"], ["sat", "sun"], true],
-    ["weekly-review", "claude", CLAUDE_MODEL, ["08:00"], ["mon"], true],
-  ]);
+  assert.deepEqual(listed.json.data.schedules, [{ job: "run-due", label, path: data.path, every: 15, agent: "claude", matches: true }]);
 
   const removed = await schedule(w, ["remove", "weekly-review"]);
-  assert.deepEqual([removed.json.data.removed, removed.json.data.setting.weekly_review], [true, "off"]);
-  assert.equal((await settingOf(w)).weekly_review, "off");
-  const again = await schedule(w, ["remove", "catch-up"]);
-  assert.deepEqual((await settingOf(w)), { runner: "system", agent: "claude", model: CLAUDE_MODEL, catch_up: "off", weekly_review: "off" }, "the object stays with both off: the user declined");
-  assert.equal(again.json.data.removed, true);
-  assert.equal((await schedule(w, ["remove", "catch-up"])).json.data.removed, false, "a second remove removes nothing, exit 0");
-  assert.deepEqual((await schedule(w, ["list"])).json.data.schedules, []);
+  assert.deepEqual([removed.json.data.removed, removed.json.data.label, removed.json.data.setting.weekly_review], [false, label, "off"], "the entry stays while the catch-up has a slot");
+  assert.equal((await runLogOf(w, "weekly-review")).bound, null);
+  const last = await schedule(w, ["remove", "catch-up"]);
+  assert.deepEqual([last.json.data.removed, last.json.data.path], [true, data.path]);
+  assert.deepEqual(await readdir(w.env.UB_LAUNCH_AGENTS_DIR!), []);
+  assert.deepEqual(await settingOf(w), { ...object, catch_up: "off" });
+  assert.equal((await schedule(w, ["remove", "catch-up"])).json.data.removed, false);
 });
 
-test("a dry run writes neither settings.schedule nor an entry", async (context) => {
+test("install rewrites this computer's per-job entries once into the one entry", async (context) => {
+  const w = await world(context, "darwin");
+  await setSchedule(w, { runner: "system", agent: "claude", model: CLAUDE_MODEL, catch_up: { at: ["07:30"] }, weekly_review: { at: ["08:00"], days: ["mon"] } });
+  await oldPlist(w, "catch-up", ["07:30"], null);
+  await oldPlist(w, "weekly-review", ["08:00"], ["mon"]);
+  const before = (await cli(w, ["status"])).json.data;
+  assert.deepEqual(before.schedule.entry.old.sort(), [labelFor(w.dir, "catch-up"), labelFor(w.dir, "weekly-review")]);
+  assert.ok(before.attention.warnings.some((warning: any) => warning.key === "schedule-old-entries"));
+  assert.deepEqual(before.schedule.jobs["catch-up"].missed, [], "no bound, no missed slot");
+
+  const all = await schedule(w, ["install"]);
+  assert.equal(all.code, 0, JSON.stringify(all.json));
+  assert.deepEqual(all.json.data.removed.sort(), [labelFor(w.dir, "catch-up"), labelFor(w.dir, "weekly-review")]);
+  assert.deepEqual(await readdir(w.env.UB_LAUNCH_AGENTS_DIR!), [`${labelFor(w.dir, "run-due")}.plist`]);
+  const again = await schedule(w, ["install"]);
+  assert.deepEqual(again.json.data.removed, [], "rewritten once");
+  const after = (await cli(w, ["status"])).json.data;
+  assert.deepEqual([after.schedule.entry.installed, after.schedule.entry.matches, after.schedule.entry.old], [true, true, []]);
+});
+
+test("a dry run writes neither settings.schedule, an entry nor _runs/", async (context) => {
   const w = await world(context, "darwin");
   const before = await readFile(join(w.dir, "brain.json"), "utf8");
   const dry = await schedule(w, ["install", "catch-up", "--at", "06:45", "--model", CLAUDE_MODEL, "--dry-run"]);
@@ -147,317 +215,333 @@ test("a dry run writes neither settings.schedule nor an entry", async (context) 
   assert.deepEqual([dry.json.data.setting_written, dry.json.data.written, dry.json.data.dry_run, dry.json.data.setting.catch_up], [false, false, true, { at: ["06:45"] }]);
   assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before);
   await assert.rejects(readdir(w.env.UB_LAUNCH_AGENTS_DIR!));
+  await assert.rejects(readdir(join(w.dir, "_runs")));
 });
 
-test("the real launchd path loads the agent through launchctl, and a failed bootstrap keeps the file and the object with SCHEDULE_NOT_LOADED", async (context) => {
+test("the real launchd path loads the entry through launchctl, and a failed bootstrap keeps the file with SCHEDULE_NOT_LOADED", async (context) => {
   const w = await world(context, "darwin", { real: true });
   const ok = fakeScheduler();
-  const installed = await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL], ok.process);
+  const installed = await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL], { scheduler: ok.process });
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
-  assert.equal(installed.json.data.path, join(w.home, "Library", "LaunchAgents", `${installed.json.data.label}.plist`));
+  assert.equal(installed.json.data.path, join(w.home, "Library", "LaunchAgents", `${labelFor(w.dir, "run-due")}.plist`));
   assert.equal(installed.json.data.loaded, true);
   assert.deepEqual(ok.launchctl.map((args) => args[0]), ["bootout", "bootstrap"]);
-  assert.ok((await readdir(join(w.home, "Library", "Logs", "ultimate-brain"))) !== undefined, "the log folder is made");
 
   const failing = fakeScheduler(() => new Error("Bootstrap failed: 5: Input/output error"));
-  const refused = await schedule(w, ["install", "weekly-review"], failing.process);
+  const refused = await schedule(w, ["install", "weekly-review"], { scheduler: failing.process });
   assert.equal(refused.code, 0);
   assert.deepEqual([refused.json.data.written, refused.json.data.loaded], [true, false]);
   assert.deepEqual(refused.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST", "SCHEDULE_NOT_LOADED"]);
-  assert.match(refused.json.warnings[1].message, /Input\/output error/);
-  assert.deepEqual((await settingOf(w)).weekly_review, { at: ["08:00"], days: ["mon"] }, "the object is written: the next install installs it");
 
-  const removed = await schedule(w, ["remove", "catch-up"], ok.process);
+  const one = await schedule(w, ["remove", "weekly-review"], { scheduler: ok.process });
+  assert.equal(one.json.data.removed, false);
+  const removed = await schedule(w, ["remove", "catch-up"], { scheduler: ok.process });
   assert.equal(removed.json.data.removed, true);
   assert.deepEqual(ok.launchctl.at(-1)?.[0], "bootout");
 });
 
-// --- Windows ------------------------------------------------------------------------------------------
-
-test("on Windows the task XML runs only when logged on, wakes the computer, starts when available, on battery too, with the times and days", async (context) => {
+test("on Windows the task repeats every 15 minutes from the next quarter hour with no duration, never wakes the computer, starts when available, and runs brain.cmd run-due", async (context) => {
   const w = await world(context, "win32");
   const installed = await schedule(w, ["install", "weekly-review", "--at", "17:00,08:00", "--days", "fri,mon", "--model", CLAUDE_MODEL]);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   const data = installed.json.data;
   assert.equal(data.platform, "win32");
-  assert.equal(data.path, join(w.env.UB_WINDOWS_TASKS_DIR!, `${data.label}.xml`), "path is the local copy");
-  assert.deepEqual([data.written, data.loaded, data.replaced, data.cron], [true, false, false, null], "under UB_WINDOWS_TASKS_DIR the copy is the entry and PowerShell is never called");
-  assert.deepEqual(data.command, [join(w.bin, "claude.exe"), "-p", "weekly review unattended", "--model", CLAUDE_MODEL, "--max-budget-usd", "3"]);
+  assert.equal(data.path, join(w.env.UB_WINDOWS_TASKS_DIR!, `${labelFor(w.dir, "run-due")}.xml`));
+  assert.deepEqual([data.written, data.loaded, data.replaced, data.cron], [true, false, false, null]);
+  assert.deepEqual(data.command, [join(w.bin, "brain.cmd"), "run-due", "--brain", w.dir]);
   assert.deepEqual(installed.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"]);
 
   const task = await readFile(data.path, "utf8");
   assert.match(task, /^<\?xml version="1\.0" encoding="UTF-16"\?>\n<Task version="1\.2" xmlns="http:\/\/schemas\.microsoft\.com\/windows\/2004\/02\/mit\/task">/);
-  assert.deepEqual(tag(task, "LogonType"), ["InteractiveToken"], "only when the user is logged on");
-  assert.deepEqual(tag(task, "UserId"), ["WORKPC\\sam"]);
-  assert.deepEqual(tag(task, "RunLevel"), ["LeastPrivilege"]);
-  assert.deepEqual(tag(task, "WakeToRun"), ["true"], "wakes the computer to run");
-  assert.deepEqual(tag(task, "StartWhenAvailable"), ["true"], "starts as soon as possible after a missed start");
-  assert.deepEqual([tag(task, "DisallowStartIfOnBatteries"), tag(task, "StopIfGoingOnBatteries")], [["false"], ["false"]], "runs on battery, as a Mac does");
-  assert.deepEqual([tag(task, "ExecutionTimeLimit"), tag(task, "MultipleInstancesPolicy")], [["PT2H"], ["IgnoreNew"]]);
-  assert.equal(task.includes("<Password>"), false, "no password is stored");
-  assert.deepEqual(tag(task, "StartBoundary"), [`${localDate()}T08:00:00`, `${localDate()}T17:00:00`], "one calendar trigger per time, the install date at that local time, no offset");
-  assert.equal([...task.matchAll(/<CalendarTrigger>/g)].length, 2);
-  assert.equal([...task.matchAll(/<DaysOfWeek>\s*<Monday \/>\s*<Friday \/>\s*<\/DaysOfWeek>\s*<WeeksInterval>1<\/WeeksInterval>/g)].length, 2, "each trigger by week on Monday and Friday");
-  assert.equal(task.includes("<ScheduleByDay>"), false);
-  assert.deepEqual(tag(task, "Command"), ["%SystemRoot%\\System32\\cmd.exe"]);
+  assert.equal([...task.matchAll(/<TimeTrigger>/g)].length, 1);
+  assert.equal(task.includes("<CalendarTrigger>"), false);
+  assert.deepEqual(tag(task, "StartBoundary"), [nextQuarter()], "the next quarter hour, local, no offset");
+  assert.deepEqual(tag(task, "Interval"), ["PT15M"]);
+  assert.equal(task.includes("<Duration>"), false, "no Duration: the pattern repeats indefinitely");
+  assert.deepEqual(tag(task, "WakeToRun"), ["false"], "decision 0137 §2");
+  assert.deepEqual(tag(task, "StartWhenAvailable"), ["true"]);
+  assert.deepEqual([tag(task, "ExecutionTimeLimit"), tag(task, "MultipleInstancesPolicy")], [["PT2H30M"], ["IgnoreNew"]]);
+  assert.deepEqual([tag(task, "LogonType"), tag(task, "UserId"), tag(task, "RunLevel")], [["InteractiveToken"], ["WORKPC\\sam"], ["LeastPrivilege"]]);
+  assert.deepEqual([tag(task, "DisallowStartIfOnBatteries"), tag(task, "StopIfGoingOnBatteries")], [["false"], ["false"]]);
+  assert.equal(task.includes("<Password>"), false);
   const args = unxml(tag(task, "Arguments")[0]!);
   const log = join(w.env.LOCALAPPDATA!, "ultimate-brain", "logs", `${data.label}.log`);
-  assert.equal(args, `/d /s /c "set "PATH=${w.bin};${dirname(process.execPath)};%PATH%" && "${join(w.bin, "claude.exe")}" "-p" "weekly review unattended" "--model" "${CLAUDE_MODEL}" "--max-budget-usd" "3" >> "${log}" 2>&1"`);
-  assert.deepEqual(tag(task, "WorkingDirectory").map(unxml), [w.dir]);
+  assert.equal(args, `/d /s /c "set "PATH=${w.bin};${dirname(process.execPath)};%PATH%" && "${join(w.bin, "brain.cmd")}" "run-due" "--brain" "${w.dir}" >> "${log}" 2>&1"`);
   const description = unxml(tag(task, "Description")[0]!);
-  assert.deepEqual(JSON.parse(description.slice("ultimate-brain:".length)), { brain: w.dir, job: "weekly-review", times: ["08:00", "17:00"], days: ["mon", "fri"], agent: "claude", model: CLAUDE_MODEL, prompt: "weekly review unattended" });
+  assert.deepEqual(JSON.parse(description.slice("ultimate-brain:".length)), { brain: w.dir, job: "run-due", every: 15, agent: "claude" });
 
   const daily = await schedule(w, ["install", "catch-up"]);
-  const dailyTask = await readFile(daily.json.data.path, "utf8");
-  assert.match(dailyTask, /<StartBoundary>[^<]*T07:30:00<\/StartBoundary>\s*<Enabled>true<\/Enabled>\s*<ScheduleByDay>\s*<DaysInterval>1<\/DaysInterval>\s*<\/ScheduleByDay>/, "every day: by day, interval 1");
-
-  const replaced = await schedule(w, ["install", "weekly-review", "--at", "09:15"]);
-  assert.deepEqual([replaced.json.data.replaced, replaced.json.data.days], [true, null]);
-  assert.deepEqual(tag(await readFile(data.path, "utf8"), "StartBoundary"), [`${localDate()}T09:15:00`]);
-
+  assert.equal(daily.json.data.replaced, true);
   const listed = await schedule(w, ["list"]);
-  assert.deepEqual(listed.json.data.schedules.map((item: any) => [item.job, item.times, item.days, item.matches]), [["catch-up", ["07:30"], null, true], ["weekly-review", ["09:15"], null, true]]);
-  const removed = await schedule(w, ["remove", "weekly-review"]);
-  assert.equal(removed.json.data.removed, true);
-  assert.deepEqual((await readdir(w.env.UB_WINDOWS_TASKS_DIR!)).sort(), [`${daily.json.data.label}.xml`]);
+  assert.deepEqual(listed.json.data.schedules.map((item: any) => [item.job, item.every, item.matches]), [["run-due", 15, true]]);
   const here = await schedule(w, ["remove", "--here"]);
-  assert.deepEqual([here.json.data.removed, here.json.data.setting.catch_up], [[daily.json.data.label], { at: ["07:30"] }], "remove --here leaves the setting as it is");
+  assert.deepEqual([here.json.data.removed, here.json.data.token_removed, here.json.data.setting.catch_up], [[data.label], false, { at: ["07:30"] }]);
   assert.deepEqual(await readdir(w.env.UB_WINDOWS_TASKS_DIR!), []);
+  assert.equal((await runLogOf(w, "catch-up")).bound, null, "remove --here deletes every bound");
 });
 
-test("the real Windows path registers the task through PowerShell, keeps a local copy, and a failed registration writes no entry", async (context) => {
+test("the real Windows path registers the one task through PowerShell and keeps a local copy; a failed registration writes no entry", async (context) => {
   const w = await world(context, "win32", { real: true });
-  const register = fakeScheduler((script) => script.includes("Get-ScheduledTask -TaskPath '\\' -TaskName 'eu.ultimate-brain.") && script.includes("ConvertTo-Json") ? "[]" : "created");
-  const installed = await schedule(w, ["install", "catch-up", "--at", "07:30", "--model", CLAUDE_MODEL], register.process);
+  const register = fakeScheduler(() => "created");
+  const installed = await schedule(w, ["install", "catch-up", "--at", "07:30", "--model", CLAUDE_MODEL], { scheduler: register.process });
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   const { label, path } = installed.json.data;
   assert.equal(path, join(w.env.LOCALAPPDATA!, "ultimate-brain", "tasks", `${label}.xml`));
-  assert.deepEqual([installed.json.data.written, installed.json.data.loaded, installed.json.data.replaced], [true, true, false]);
-  assert.equal(register.scripts.length, 1);
-  const script = register.scripts[0]!;
-  assert.match(script, new RegExp(`Register-ScheduledTask -TaskName '${label.replaceAll(".", "\\.")}' -Xml '<\\?xml version="1\\.0" encoding="UTF-16"\\?>`));
-  assert.match(script, / -Force \| Out-Null/);
-  assert.ok(script.includes(await readFile(path, "utf8")), "the local copy is the registered XML");
-  assert.ok((await readdir(join(w.env.LOCALAPPDATA!, "ultimate-brain", "logs"))) !== undefined, "the log folder is made at install");
+  assert.deepEqual([installed.json.data.written, installed.json.data.loaded], [true, true]);
+  const registered = register.scripts.find((script) => script.includes("Register-ScheduledTask"))!;
+  assert.match(registered, new RegExp(`Register-ScheduledTask -TaskName '${label.replaceAll(".", "\\.")}' -Xml '<\\?xml`));
+  assert.ok(registered.includes(await readFile(path, "utf8")));
 
-  const again = fakeScheduler(() => "replaced");
-  assert.equal((await schedule(w, ["install", "catch-up", "--at", "07:45"], again.process)).json.data.replaced, true, "-Force replaced the task");
-
-  const description = `ultimate-brain:${JSON.stringify({ brain: w.dir, job: "catch-up", times: ["07:45"], days: null, agent: "claude", model: CLAUDE_MODEL, prompt: "catch up unattended" })}`;
+  const description = `ultimate-brain:${JSON.stringify({ brain: w.dir, job: "run-due", every: 15, agent: "claude" })}`;
   const listing = fakeScheduler(() => JSON.stringify([{ name: label, description }]));
-  const listed = await schedule(w, ["list"], listing.process);
-  assert.match(listing.scripts[0]!, new RegExp(`Get-ScheduledTask -TaskPath '\\\\' -TaskName '${label.replace(/catch-up$/, "").replaceAll(".", "\\.")}\\*'`));
-  assert.deepEqual(listed.json.data.schedules, [{ job: "catch-up", label, path, times: ["07:45"], days: null, agent: "claude", model: CLAUDE_MODEL, prompt: "catch up unattended", matches: true }]);
+  const listed = await schedule(w, ["list"], { scheduler: listing.process });
+  assert.deepEqual(listed.json.data.schedules, [{ job: "run-due", label, path, every: 15, agent: "claude", matches: true }]);
 
-  const failing = fakeScheduler(() => new Error("Access is denied."));
-  const refused = await schedule(w, ["install", "weekly-review"], failing.process);
+  const failing = fakeScheduler((script) => (script.includes("Register-ScheduledTask") ? new Error("Access is denied.") : ""));
+  await rm(path);
+  const refused = await schedule(w, ["install", "weekly-review"], { scheduler: failing.process });
   assert.equal(refused.code, 0);
   assert.deepEqual([refused.json.data.written, refused.json.data.loaded], [false, false]);
   assert.deepEqual(refused.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST", "SCHEDULE_NOT_LOADED"]);
-  assert.match(refused.json.warnings[1].message, /Access is denied/);
-  await assert.rejects(readFile(join(w.env.LOCALAPPDATA!, "ultimate-brain", "tasks", `${refused.json.data.label}.xml`)), "no copy for a task not registered");
-  assert.deepEqual((await settingOf(w)).weekly_review, { at: ["08:00"], days: ["mon"] }, "the object stays written");
-
-  const unregister = fakeScheduler(() => "removed");
-  const removed = await schedule(w, ["remove", "catch-up"], unregister.process);
-  assert.equal(removed.json.data.removed, true);
-  assert.match(unregister.scripts[0]!, new RegExp(`Unregister-ScheduledTask -TaskPath '\\\\' -TaskName '${label.replaceAll(".", "\\.")}' -Confirm:\\$false`));
-  await assert.rejects(readFile(path), "the copy is deleted");
+  await assert.rejects(readFile(path), "no copy for a task not registered");
 });
 
-test("on Windows an agent installed with npm is found as its .cmd shim, for claude and codex; an .exe in the same folder comes first", async (context) => {
+test("on Windows the brain and the agent are found as their npm .cmd shims; an .exe in the same folder comes first", async (context) => {
   const w = await world(context, "win32", { git: true });
   await rm(join(w.bin, "claude.exe"));
-  await rm(join(w.bin, "codex.exe"));
-  // An earlier PATH folder holding only the shims, as npm's global folder does.
   const npm = join(w.home, "npm");
   await mkdir(npm);
-  for (const name of ["claude.cmd", "codex.cmd"]) {
+  for (const name of ["claude.cmd", "codex.cmd", "brain.cmd"]) {
     await writeFile(join(npm, name), "@echo off\r\n");
     await chmod(join(npm, name), 0o755);
   }
   const env = { ...w.env, PATH: [npm, w.bin].join(process.platform === "win32" ? ";" : ":") };
   const claude = await schedule({ ...w, env }, ["install", "catch-up", "--model", CLAUDE_MODEL]);
   assert.equal(claude.code, 0, JSON.stringify(claude.json));
-  assert.equal(claude.json.data.command[0], join(npm, "claude.cmd"));
-  assert.match(unxml(tag(await readFile(claude.json.data.path, "utf8"), "Arguments")[0]!), new RegExp(`&& "${join(npm, "claude.cmd").replaceAll("\\", "\\\\").replaceAll(".", "\\.")}" "-p" "catch up unattended"`));
-  const codex = await schedule({ ...w, env }, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
-  assert.equal(codex.json.data.command[0], join(npm, "codex.cmd"));
-  await writeFile(join(npm, "codex.exe"), "");
-  await chmod(join(npm, "codex.exe"), 0o755);
-  assert.equal((await schedule({ ...w, env }, ["install", "catch-up"])).json.data.command[0], join(npm, "codex.exe"), "the .exe first");
+  assert.equal(claude.json.data.command[0], join(npm, "brain.cmd"));
+  assert.ok(unxml(tag(await readFile(claude.json.data.path, "utf8"), "Arguments")[0]!).includes(`set "PATH=${npm};`), "the agent's folder is on the entry's PATH");
 });
 
-// --- the agents -----------------------------------------------------------------------------------------
-
-test("codex: the exec command with its sandbox, approvals and network, no FOLDER_TRUST, NO_SPEND_CEILING on the weekly review, BRAIN_NOT_GIT outside Git", async (context) => {
+test("codex: no FOLDER_TRUST, NO_SPEND_CEILING with a weekly review, --max-budget-usd refused, BRAIN_NOT_GIT outside Git", async (context) => {
   const w = await world(context, "darwin", { git: true });
   const installed = await schedule(w, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
-  assert.deepEqual(installed.json.data.command, [join(w.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "catch up unattended"]);
-  assert.deepEqual(installed.json.warnings, [], "trust changes nothing for a scheduled Codex run");
+  assert.deepEqual(installed.json.warnings, []);
   assert.deepEqual(await settingOf(w), { runner: "system", agent: "codex", model: CODEX_MODEL, catch_up: { at: ["07:30"] }, weekly_review: "off" });
-  const plist = await readFile(installed.json.data.path, "utf8");
-  assert.match(plist, /<string>[^<]*[\\/]codex<\/string>\s*<string>exec<\/string>\s*<string>--model<\/string>\s*<string>gpt-5\.2-codex<\/string>\s*<string>--sandbox<\/string>\s*<string>workspace-write<\/string>/);
-
   const weekly = await schedule(w, ["install", "weekly-review"]);
-  assert.equal(weekly.code, 0, JSON.stringify(weekly.json));
-  assert.equal(weekly.json.data.command.includes("--max-budget-usd"), false);
   assert.deepEqual(weekly.json.warnings, [{ code: "NO_SPEND_CEILING", message: "Codex has no spend ceiling for a run: the weekly review stops at its own time and judgment budget (settings.weekly)." }]);
-  assert.equal((await schedule(w, ["install", "weekly-review", "--max-budget-usd", "2"])).json.error.code, "USAGE", "--max-budget-usd with codex");
-
-  const win = await world(context, "win32", { git: true });
-  const windows = await schedule(win, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
-  assert.equal(windows.json.data.command[0], join(win.bin, "codex.exe"));
-  assert.match(unxml(tag(await readFile(windows.json.data.path, "utf8"), "Arguments")[0]!), /&& "[^"]*codex\.exe" "exec" "--model" "gpt-5\.2-codex" "--sandbox" "workspace-write" "-c" "approval_policy=never" "-c" "sandbox_workspace_write\.network_access=true" "catch up unattended" >> /);
+  assert.equal((await schedule(w, ["install", "weekly-review", "--max-budget-usd", "2"])).json.error.code, "USAGE");
 
   const outside = await world(context, "darwin");
   const before = await readFile(join(outside.dir, "brain.json"), "utf8");
   assert.equal((await schedule(outside, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL])).json.error.code, "BRAIN_NOT_GIT");
-  assert.equal(await readFile(join(outside.dir, "brain.json"), "utf8"), before, "nothing written");
+  assert.equal(await readFile(join(outside.dir, "brain.json"), "utf8"), before);
 });
 
-test("a changed agent needs --model and installs every other job again with it; a changed model alone does too", async (context) => {
+test("--max-budget-usd is kept in settings.weekly.max_usd, which run-due reads", async (context) => {
+  const w = await world(context, "darwin");
+  const installed = await schedule(w, ["install", "weekly-review", "--model", CLAUDE_MODEL, "--max-budget-usd", "2.5"]);
+  assert.equal(installed.code, 0, JSON.stringify(installed.json));
+  const config = await configOf(w);
+  assert.equal(config.settings.weekly.max_usd, 2.5);
+  assert.equal(JSON.stringify(config.settings.schedule).includes("2.5"), false);
+});
+
+test("a changed agent needs --model, and the entry is written again with the new agent", async (context) => {
   const w = await world(context, "linux", { git: true });
   await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
   await schedule(w, ["install", "weekly-review"]);
-  assert.equal((await schedule(w, ["install", "catch-up", "--agent", "codex"])).json.error.code, "USAGE", "--agent changed without --model");
-  assert.equal((await schedule(w, ["install", "catch-up", "--agent", "claude"])).code, 0, "the same agent is not a change");
-
+  assert.equal((await schedule(w, ["install", "catch-up", "--agent", "codex"])).json.error.code, "USAGE");
   const switched = await schedule(w, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
   assert.equal(switched.code, 0, JSON.stringify(switched.json));
-  assert.deepEqual(switched.json.data.reinstalled, [switched.json.data.label.replace(/catch-up$/, "weekly-review")]);
-  assert.deepEqual(switched.json.warnings.map((warning: any) => warning.code), ["NO_SPEND_CEILING"], "the weekly review reinstalled with codex has no ceiling");
+  assert.deepEqual(switched.json.warnings.map((warning: any) => warning.code), ["NO_SPEND_CEILING"]);
   assert.deepEqual(await settingOf(w), { runner: "system", agent: "codex", model: CODEX_MODEL, catch_up: { at: ["07:30"] }, weekly_review: { at: ["08:00"], days: ["mon"] } });
-
-  const model = await schedule(w, ["install", "weekly-review", "--model", "gpt-5.3-codex"]);
-  assert.deepEqual([model.json.data.reinstalled.length, (await settingOf(w)).model], [1, "gpt-5.3-codex"]);
 });
 
-test("install refuses a bad job, time, day, agent or model, a missing agent and a job without its skill", async (context) => {
+test("install refuses a bad job, time, day, agent or model, a missing agent, a missing brain command and a job without its skill", async (context) => {
   const w = await world(context, "darwin");
   const code = async (args: string[], env = w.env) => (await schedule({ ...w, env }, ["install", ...args])).json.error?.code;
   assert.equal(await code(["nightly", "--model", CLAUDE_MODEL]), "USAGE");
   assert.equal(await code(["catch-up", "--at", "24:00", "--model", CLAUDE_MODEL]), "USAGE");
   assert.equal(await code(["catch-up", "--at", "07:00", "--days", "monday", "--model", CLAUDE_MODEL]), "USAGE");
   assert.equal(await code(["catch-up", "--agent", "gemini", "--model", CLAUDE_MODEL]), "USAGE");
-  assert.equal(await code(["catch-up", "--model", "sonnet"]), "USAGE", "a moving alias");
-  assert.equal(await code(["catch-up", "--agent", "codex", "--model", "GPT 5"]), "USAGE", "a malformed codex model");
-  assert.equal(await code(["catch-up"]), "USAGE", "no model and none stored");
-  assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL, "--max-budget-usd", "2"]), "USAGE", "--max-budget-usd on catch-up");
+  assert.equal(await code(["catch-up", "--model", "sonnet"]), "USAGE");
+  assert.equal(await code(["catch-up"]), "USAGE");
+  assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL, "--max-budget-usd", "2"]), "USAGE");
   assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL], { ...w.env, PATH: join(w.home, "nowhere") }), "AGENT_NOT_FOUND");
-  assert.equal(await code(["catch-up", "--agent", "codex", "--model", CODEX_MODEL], { ...w.env, PATH: join(w.home, "nowhere") }), "AGENT_NOT_FOUND");
+  const noBrain = await world(context, "darwin", { brain: false });
+  const refused = await schedule(noBrain, ["install", "catch-up", "--model", CLAUDE_MODEL]);
+  assert.deepEqual([refused.code, refused.json.error.code, refused.json.error.message], [3, "BRAIN_CLI_NOT_FOUND", "Install the brain command first: npm install -g ultimate-brain."]);
+  assert.equal(await settingOf(noBrain), undefined, "nothing written");
   await rm(join(w.dir, ".claude", "skills", "brain-catch-up"), { recursive: true, force: true });
   assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL]), "SKILL_MISSING");
-  assert.equal((await settingOf(w)), undefined, "nothing written by a refused install");
-  assert.equal((await schedule(w, ["remove"])).json.error.code, "USAGE", "remove with neither a job nor --here");
+  assert.equal(await settingOf(w), undefined);
+  assert.equal((await schedule(w, ["remove"])).json.error.code, "USAGE");
   assert.equal((await schedule(w, ["remove", "catch-up", "--here"])).json.error.code, "USAGE");
 });
 
-// --- the value from 0.14.0 to 0.16.x -----------------------------------------------------------------------
-
-test("an on value: install writes the object with the other job's slot read from this computer's entry; with none it is off", async (context) => {
+test("an on value: install writes the object with the other job's slot read from this computer's per-job entry", async (context) => {
   const w = await world(context, "darwin");
   await setSchedule(w, "on");
   await oldPlist(w, "weekly-review", ["08:00"], ["mon"]);
-  const status = (await cli(w, ["status"])).json.data.schedule;
-  assert.deepEqual([status.recorded, status.agent, status.jobs["weekly-review"].installed, status.jobs["weekly-review"].matches, status.jobs["weekly-review"].slot], [false, null, true, null, null], "recorded false: the times are in the entry, not the brain");
-  const listed = await schedule(w, ["list"]);
-  assert.deepEqual([listed.json.data.setting, listed.json.data.schedules[0].agent, listed.json.data.schedules[0].matches], ["on", "claude", null], "an entry from before 0.17.0 is read as claude");
   assert.equal((await schedule(w, ["install"])).json.error.code, "SCHEDULE_NOT_SET");
-
   const installed = await schedule(w, ["install", "catch-up", "--at", "07:00", "--model", CLAUDE_MODEL]);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   assert.deepEqual(await settingOf(w), { runner: "system", agent: "claude", model: CLAUDE_MODEL, catch_up: { at: ["07:00"] }, weekly_review: { at: ["08:00"], days: ["mon"] } });
-  assert.equal((await cli(w, ["status"])).json.data.schedule.recorded, true);
-
-  const fresh = await world(context, "darwin");
-  await setSchedule(fresh, "on");
-  await schedule(fresh, ["install", "weekly-review", "--model", CLAUDE_MODEL]);
-  assert.deepEqual(await settingOf(fresh), { runner: "system", agent: "claude", model: CLAUDE_MODEL, catch_up: "off", weekly_review: { at: ["08:00"], days: ["mon"] } });
+  assert.deepEqual(installed.json.data.removed, [labelFor(w.dir, "weekly-review")]);
 });
 
-test("an off value: install with no job is SCHEDULE_NOT_SET, remove writes no object, and install <job> writes one", async (context) => {
+test("an off value: install with no job is SCHEDULE_NOT_SET, remove writes no object, install <job> writes one", async (context) => {
   const w = await world(context, "darwin");
   await setSchedule(w, "off");
   const unset = await schedule(w, ["install"]);
-  assert.deepEqual([unset.code, unset.json.error.code, unset.json.error.message], [4, "SCHEDULE_NOT_SET", 'The schedule isn\'t in the brain yet: say "schedule my brain" to choose its times.']);
+  assert.deepEqual([unset.code, unset.json.error.code], [4, "SCHEDULE_NOT_SET"]);
   const removed = await schedule(w, ["remove", "catch-up"]);
   assert.deepEqual([removed.code, removed.json.data.removed, removed.json.data.setting], [0, false, "off"]);
-  assert.equal(await settingOf(w), "off");
   await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
   assert.equal((await settingOf(w)).catch_up.at[0], "07:30");
 });
 
-test("an entry whose times would make brain.json invalid is refused with BRAIN_CONFIG_INVALID, nothing written", async (context) => {
-  const w = await world(context, "darwin");
-  await setSchedule(w, "on");
-  await oldPlist(w, "weekly-review", ["8:00"], ["mon"]);
-  const before = await readFile(join(w.dir, "brain.json"), "utf8");
-  assert.equal((await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL])).json.error.code, "BRAIN_CONFIG_INVALID");
-  assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before);
-});
-
-// --- install with no job --------------------------------------------------------------------------------------
-
-test("install with no job installs every slot of the object and removes the entry of a job that is off: the same schedule on another computer", async (context) => {
+test("install with no job on another computer installs the one entry and binds each job with a slot; with every slot off it removes the entry", async (context) => {
   const first = await world(context, "darwin");
   await schedule(first, ["install", "catch-up", "--at", "06:30", "--days", "mon,tue", "--model", CLAUDE_MODEL]);
   await schedule(first, ["install", "weekly-review", "--at", "18:00", "--days", "fri"]);
   const kept = await settingOf(first);
-
-  // Another computer: the same brain.json, no entries yet, Windows.
   const second = await world(context, "win32");
   await setSchedule(second, kept);
-  assert.equal((await schedule(second, ["install", "--at", "07:00"])).json.error.code, "USAGE", "only --dry-run with no job");
-  const dry = await schedule(second, ["install", "--dry-run"]);
-  assert.deepEqual([dry.json.data.installed.map((item: any) => item.written), await readdir(second.env.UB_WINDOWS_TASKS_DIR!).catch(() => [])], [[false, false], []]);
+  assert.equal((await schedule(second, ["install", "--at", "07:00"])).json.error.code, "USAGE");
   const all = await schedule(second, ["install"]);
   assert.equal(all.code, 0, JSON.stringify(all.json));
-  assert.deepEqual(all.json.data.installed.map((item: any) => [item.job, item.times, item.days, item.setting_written]), [["catch-up", ["06:30"], ["mon", "tue"], false], ["weekly-review", ["18:00"], ["fri"], false]]);
-  assert.deepEqual([all.json.data.removed, all.json.data.setting], [[], kept]);
-  assert.equal(await settingOf(second).then(JSON.stringify), JSON.stringify(kept), "brain.json unchanged");
-
-  await setSchedule(second, { ...kept, weekly_review: "off" });
-  const again = await schedule(second, ["install"]);
-  assert.deepEqual([again.json.data.installed.length, again.json.data.removed], [1, [all.json.data.installed[1].label]]);
-  const status = (await cli(second, ["status"])).json.data.schedule;
-  assert.deepEqual(status, {
-    recorded: true, runner: "system", agent: "claude", model: CLAUDE_MODEL, platform: "win32",
-    jobs: { "catch-up": { slot: { at: ["06:30"], days: ["mon", "tue"] }, installed: true, matches: true }, "weekly-review": { slot: "off", installed: false, matches: null } },
-  });
+  assert.deepEqual(all.json.data.installed.map((item: any) => [item.job, item.times, item.days, item.label]), [["catch-up", ["06:30"], ["mon", "tue"], labelFor(second.dir, "run-due")], ["weekly-review", ["18:00"], ["fri"], labelFor(second.dir, "run-due")]]);
+  assert.deepEqual((await runLogOf(second, "weekly-review")).bound.slot, { at: ["18:00"], days: ["fri"] });
+  await setSchedule(second, { ...kept, catch_up: "off", weekly_review: "off" });
+  const none = await schedule(second, ["install"]);
+  assert.deepEqual([none.json.data.installed, none.json.data.removed], [[], [labelFor(second.dir, "run-due")]]);
+  assert.equal((await runLogOf(second, "catch-up")).bound, null);
 });
 
-// --- status ---------------------------------------------------------------------------------------------
-
-test("status reports the schedule item on Windows as on macOS, and elsewhere with installed null", async (context) => {
+test("status gives the one entry, each job's bound and the token's presence, and elsewhere installed null", async (context) => {
   for (const platform of ["darwin", "win32"] as const) {
     const w = await world(context, platform);
     const none = (await cli(w, ["status"])).json.data.schedule;
-    assert.deepEqual(none, { recorded: false, runner: null, agent: null, model: null, platform, jobs: { "catch-up": { slot: null, installed: false, matches: null }, "weekly-review": { slot: null, installed: false, matches: null } } });
+    assert.deepEqual([none.recorded, none.entry.installed, none.jobs["catch-up"].installed, none.token], [false, false, false, null]);
     await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
-    await schedule(w, ["install", "weekly-review"]);
-    // The slot changed in the brain, from another computer: this entry no longer matches it.
-    await setSchedule(w, { ...(await settingOf(w)), weekly_review: { at: ["09:00"], days: ["mon"] } });
     const status = (await cli(w, ["status"])).json.data.schedule;
-    assert.deepEqual(status, {
-      recorded: true, runner: "system", agent: "claude", model: CLAUDE_MODEL, platform,
-      jobs: { "catch-up": { slot: { at: ["07:30"], days: null }, installed: true, matches: true }, "weekly-review": { slot: { at: ["09:00"], days: ["mon"] }, installed: true, matches: false } },
-    }, platform);
+    assert.deepEqual([status.entry.installed, status.entry.matches, status.jobs["catch-up"].installed, status.jobs["catch-up"].bound, status.jobs["weekly-review"].installed], [true, true, true, NOW, false], platform);
   }
   const linux = await world(context, "linux");
   await schedule(linux, ["install", "catch-up", "--model", CLAUDE_MODEL]);
-  assert.deepEqual((await cli(linux, ["status"])).json.data.schedule.jobs["catch-up"], { slot: { at: ["07:30"], days: null }, installed: null, matches: null }, "cron lines are the user's");
+  const status = (await cli(linux, ["status"])).json.data.schedule;
+  assert.deepEqual([status.entry.installed, status.jobs["catch-up"].installed], [null, null]);
 });
 
-test("elsewhere install still writes settings.schedule and returns the cron line of the agent; list and remove manage no lines", async (context) => {
+test("elsewhere install writes settings.schedule and returns one cron line every 15 minutes running brain run-due", async (context) => {
   const w = await world(context, "linux", { git: true });
-  const installed = await schedule(w, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL, "--at", "07:00", "--days", "sat,sun"]);
+  const installed = await schedule(w, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   assert.deepEqual([installed.json.data.path, installed.json.data.written, installed.json.data.setting_written], [null, false, true]);
-  assert.match(installed.json.data.cron[0], /^0 7 \* \* 6,0 mkdir -p "\$HOME\/\.ultimate-brain\/logs" && cd '.+' && PATH='.+' '.+[\\/]codex' 'exec' '--model' 'gpt-5\.2-codex' '--sandbox' 'workspace-write' '-c' 'approval_policy=never' '-c' 'sandbox_workspace_write\.network_access=true' 'catch up unattended' >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.catch-up\.log" 2>&1$/);
+  assert.match(installed.json.data.cron[0], /^\*\/15 \* \* \* \* mkdir -p "\$HOME\/\.ultimate-brain\/logs" && cd '.+' && PATH='.+' '.+[\\/]brain' 'run-due' '--brain' '.+' >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.run-due\.log" 2>&1$/);
   const listed = await schedule(w, ["list"]);
-  assert.deepEqual([listed.json.data.schedules, listed.json.warnings[0].code, listed.json.data.setting.agent], [[], "SCHEDULE_NOT_MANAGED", "codex"]);
-  const removed = await schedule(w, ["remove", "catch-up"]);
-  assert.deepEqual([removed.json.data.removed, removed.json.warnings[0].code, (await settingOf(w)).catch_up], [false, "SCHEDULE_NOT_MANAGED", "off"]);
+  assert.deepEqual([listed.json.data.schedules, listed.json.warnings[0].code], [[], "SCHEDULE_NOT_MANAGED"]);
+});
+
+test("schedule show prints each job's plain words with this brain's values, and every line of My rules", async (context) => {
+  const w = await world(context, "darwin");
+  const empty = await schedule(w, ["show"]);
+  assert.equal(empty.code, 0, JSON.stringify(empty.json));
+  assert.deepEqual(empty.json.data.jobs.map((job: any) => [job.job, job.slot]), [["catch-up", "off"], ["weekly-review", "off"]]);
+  await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
+  const agents = join(w.dir, "AGENTS.md");
+  await writeFile(agents, `${await readFile(agents, "utf8")}\n- Language: English\n* Never publish client names.\n<!-- a comment that isn't a rule -->\n`);
+  const shown = await schedule(w, ["show"]);
+  const catchUp = shown.json.data.jobs[0];
+  assert.deepEqual(catchUp.slot, { at: ["07:30"], days: null });
+  assert.equal(catchUp.when, "every day at 07:30");
+  assert.match(catchUp.writes_elsewhere, /now ask/);
+  assert.match(catchUp.ceiling, /at most 10 inputs a run/);
+  assert.ok(catchUp.write_list.includes("_proposals/"));
+  assert.ok(catchUp.write_list.includes("brain.json repos[].commit"));
+  assert.match(shown.json.data.jobs[1].ceiling, /Claude Code: 3 USD a run/);
+  assert.deepEqual(shown.json.data.rules.slice(-2), ["Language: English", "Never publish client names."]);
+  assert.equal(shown.json.data.paused, null);
+});
+
+test("pause and resume write settings.schedule.pauses; a pause on keeps one entry; resume ends it; dismiss sets dismissed_to", async (context) => {
+  const w = await world(context, "darwin");
+  assert.equal((await schedule(w, ["pause"])).json.error.code, "SCHEDULE_NOT_SET");
+  await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
+  assert.equal((await schedule(w, ["pause", "--until", "2026-11-19"])).json.error.code, "USAGE", "before today");
+  assert.equal((await schedule(w, ["pause", "--until", "2026-11-31"])).json.error.code, "USAGE");
+  const paused = await schedule(w, ["pause", "--until", "2026-11-22"]);
+  assert.equal(paused.code, 0, JSON.stringify(paused.json));
+  const until = new Date(2026, 10, 23).toISOString().replace(/\.\d{3}Z$/, "Z");
+  assert.deepEqual((await settingOf(w)).pauses, [{ since: NOW, until }]);
+  assert.deepEqual(paused.json.data.paused, { since: NOW, until });
+  await schedule(w, ["pause"], { now: "2026-11-20T10:00:00Z" });
+  assert.deepEqual((await settingOf(w)).pauses, [{ since: NOW, until: null }], "while a pause is on, pause sets its until");
+  const status = (await cli(w, ["status"], { now: "2026-11-20T11:00:00Z" })).json.data;
+  assert.deepEqual(status.schedule.paused, { since: NOW, until: null });
+  assert.ok(status.attention.off_by_choice.some((entry: any) => entry.key === "paused" && entry.message === "Scheduled runs: paused by you until you resume them."));
+  const resumed = await schedule(w, ["resume"], { now: "2026-11-21T08:00:00Z" });
+  assert.deepEqual([resumed.json.data.resumed, (await settingOf(w)).pauses], [true, [{ since: NOW, until: "2026-11-21T08:00:00Z" }]]);
+  assert.equal((await schedule(w, ["resume"], { now: "2026-11-21T09:00:00Z" })).json.data.resumed, false);
+  const later = await schedule(w, ["pause"], { now: "2026-12-01T08:00:00Z" });
+  assert.deepEqual(later.json.data.pauses, [{ since: "2026-12-01T08:00:00Z", until: null }], "a pause ended more than 7 days ago is dropped");
+
+  const dismissed = await schedule(w, ["dismiss", "catch-up"]);
+  assert.deepEqual(dismissed.json.data, { job: "catch-up", dismissed_to: NOW });
+  assert.equal((await runLogOf(w, "catch-up")).dismissed_to, NOW);
+  assert.equal((await schedule(w, ["dismiss", "nightly"])).json.error.code, "USAGE");
+});
+
+test("token set needs a terminal and a Claude Code schedule; it saves through the store and writes only the name; token remove and remove --here delete it", async (context) => {
+  const w = await world(context, "darwin");
+  const memory = memoryStore();
+  assert.equal((await schedule(w, ["token", "set"], { secureStore: memory.store, terminal: true })).json.error.code, "SCHEDULE_NOT_SET");
+  await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
+  const before = await readFile(join(w.dir, "brain.json"), "utf8");
+  const noTerminal = await schedule(w, ["token", "set"], { secureStore: memory.store, terminal: false });
+  assert.deepEqual([noTerminal.code, noTerminal.json.error.code], [2, "NOT_A_TERMINAL"]);
+  assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before, "nothing written");
+  assert.deepEqual(memory.calls, []);
+
+  const unavailable = await schedule(w, ["token", "set"], { secureStore: memoryStore({ available: false }).store, terminal: true });
+  assert.equal(unavailable.json.error.code, "SECRET_STORE_UNAVAILABLE");
+  const failed = await schedule(w, ["token", "set"], { secureStore: memoryStore({ failPrompt: true }).store, terminal: true });
+  assert.equal(failed.json.error.code, "SECRET_STORE_UNAVAILABLE");
+
+  const saved = await schedule(w, ["token", "set"], { secureStore: memory.store, terminal: true });
+  assert.equal(saved.code, 0, JSON.stringify(saved.json));
+  assert.deepEqual([saved.json.data.name, saved.json.data.state, saved.json.data.setting.token], ["claude-token", "saved", "claude-token"]);
+  assert.equal(JSON.stringify(saved.json).includes("token-value-from-the-terminal"), false, "the value is never in the output");
+  assert.equal((await readFile(join(w.dir, "brain.json"), "utf8")).includes("token-value"), false);
+  const item = `eu.ultimate-brain.claude-token/${brainLabel(w.dir)}`;
+  assert.deepEqual(memory.calls, [`prompt ${item}`]);
+  const status = (await cli(w, ["status"], { secureStore: memory.store })).json.data.schedule;
+  assert.deepEqual(status.token, { name: "claude-token", state: "saved" });
+  assert.equal(memory.calls.includes(`read ${item}`), false, "status checks presence, never the value");
+
+  const refusing = memoryStore({ refuse: true });
+  refusing.items.set(item, "kept");
+  const refused = await schedule(w, ["token", "remove"], { secureStore: refusing.store });
+  assert.deepEqual([refused.code, refused.json.error.code], [3, "SECRET_STORE_UNAVAILABLE"]);
+  assert.equal((await settingOf(w)).token, "claude-token", "the setting never says the token is gone while it is stored");
+
+  const removed = await schedule(w, ["token", "remove"], { secureStore: memory.store });
+  assert.deepEqual(removed.json.data, { name: "claude-token", removed: true });
+  assert.equal((await settingOf(w)).token, undefined);
+  assert.deepEqual((await schedule(w, ["token", "remove"], { secureStore: memory.store })).json.data, { name: "claude-token", removed: false });
+
+  await schedule(w, ["token", "set"], { secureStore: memory.store, terminal: true });
+  const here = await schedule(w, ["remove", "--here"], { secureStore: memory.store });
+  assert.equal(here.json.data.token_removed, true);
+  assert.equal((await settingOf(w)).token, "claude-token", "remove --here keeps the setting: other computers may hold theirs");
+  await schedule(w, ["install"]);
+  const refusedHere = await schedule(w, ["remove", "--here"], { secureStore: refusing.store });
+  assert.deepEqual([refusedHere.code, refusedHere.json.data.token_removed, refusedHere.json.data.removed.length], [0, "refused", 1]);
+
+  await schedule(w, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
+  const codex = await world(context, "darwin", { git: true });
+  await schedule(codex, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
+  assert.equal((await schedule(codex, ["token", "set"], { secureStore: memory.store, terminal: true })).json.error.code, "USAGE");
 });

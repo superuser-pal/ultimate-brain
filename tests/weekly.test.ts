@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -504,8 +504,10 @@ async function scheduleEnv(context: TestContext, platform: string) {
   context.after(() => rm(root, { recursive: true, force: true }));
   const bin = join(root, "bin");
   await mkdir(bin);
-  await writeFile(join(bin, "claude"), "#!/bin/sh\n");
-  await chmod(join(bin, "claude"), 0o755);
+  for (const name of ["claude", "brain"]) {
+    await writeFile(join(bin, name), "#!/bin/sh\n");
+    await chmod(join(bin, name), 0o755);
+  }
   const agents = join(root, "LaunchAgents");
   return { agents, bin, env: { PATH: bin, UB_LAUNCH_AGENTS_DIR: agents, UB_SCHEDULE_PLATFORM: platform } as NodeJS.ProcessEnv, home: root };
 }
@@ -516,40 +518,34 @@ async function schedule(dir: string, args: string[], env: NodeJS.ProcessEnv, hom
   return { code, json: JSON.parse(out.join("")) };
 }
 
-test("schedule install weekly-review: Monday 08:00 by default, the budget cap from settings or --max-budget-usd, as a plist and as a cron line", { skip: process.platform === "win32" ? "the fake claude is a shell script; the Windows entries are tested in tests/schedule.test.ts (CC-369)" : false }, async (context) => {
+test("schedule install weekly-review: Monday 08:00 by default, its budget cap kept in settings.weekly.max_usd, the one run-due entry as a plist and as a cron line", { skip: process.platform === "win32" ? "the fake commands are shell scripts; the Windows entries are tested in tests/schedule.test.ts" : false }, async (context) => {
   const root = await busy(context);
   const skill = join(root, ".claude/skills/brain-weekly-review");
   const { env, home, bin } = await scheduleEnv(context, "darwin");
-  // The brain ships brain-weekly-review since CC-255 (SKILL_MISSING is tested on the catch-up job, tests/unattended.test.ts).
   assert.ok((await readFile(join(skill, "SKILL.md"), "utf8")).includes("name: brain-weekly-review"));
 
   const installed = await schedule(root, ["install", "weekly-review", "--model", "claude-sonnet-5-5"], env, home);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   const data = installed.json.data;
-  assert.match(data.label, /^eu\.ultimate-brain\.brain-[0-9a-f]{8}\.weekly-review$/);
+  assert.match(data.label, /^eu\.ultimate-brain\.brain-[0-9a-f]{8}\.run-due$/);
   assert.deepEqual([data.times, data.days, data.prompt], [["08:00"], ["mon"], "weekly review unattended"]);
-  assert.deepEqual(data.command, [join(bin, "claude"), "-p", "weekly review unattended", "--model", "claude-sonnet-5-5", "--max-budget-usd", "3"]);
+  assert.deepEqual(data.command, [join(bin, "brain"), "run-due", "--brain", await realpath(root)]);
   assert.deepEqual(installed.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"]);
-  assert.match(installed.json.warnings[0].message, /Open Claude Code in .+ once and accept the trust dialog/);
-  const plist = await readFile(data.path, "utf8");
-  assert.match(plist, /<string>weekly review unattended<\/string>\s*<string>--model<\/string>\s*<string>claude-sonnet-5-5<\/string>\s*<string>--max-budget-usd<\/string>\s*<string>3<\/string>/);
-  assert.match(plist, /<key>Hour<\/key>\s*<integer>8<\/integer>\s*<key>Minute<\/key>\s*<integer>0<\/integer>\s*<key>Weekday<\/key>\s*<integer>1<\/integer>/);
-  // The snapshot file and the schedule label name the brain the same way.
   const status = (await brain(["status", "--brain", root, "--json"])).json.data;
   assert.equal(basename(status.weekly_snapshot), `${data.label.split(".")[2]}.json`);
 
   const capped = await schedule(root, ["install", "weekly-review", "--model", "claude-sonnet-5-5", "--max-budget-usd", "1.5", "--at", "07:30", "--days", "sun"], env, home);
-  assert.deepEqual(capped.json.data.command.slice(-2), ["--max-budget-usd", "1.5"]);
+  assert.equal(capped.code, 0, JSON.stringify(capped.json));
+  const config = JSON.parse(await readFile(join(root, "brain.json"), "utf8"));
+  assert.deepEqual([config.settings.weekly.max_usd, config.settings.schedule.weekly_review], [1.5, { at: ["07:30"], days: ["sun"] }]);
   assert.equal((await schedule(root, ["install", "catch-up", "--model", "claude-sonnet-5-5", "--max-budget-usd", "2"], env, home)).json.error.code, "USAGE");
   assert.equal((await schedule(root, ["install", "weekly-review", "--model", "claude-sonnet-5-5", "--max-budget-usd", "0"], env, home)).json.error.code, "USAGE");
 
   const linux = await scheduleEnv(context, "linux");
-  await configure(root, (config) => { config.settings = { ...config.settings, weekly: { max_usd: 2 } }; });
   const cron = await schedule(root, ["install", "weekly-review", "--model", "claude-sonnet-5-5"], linux.env, linux.home);
   assert.equal(cron.code, 0, JSON.stringify(cron.json));
-  assert.deepEqual(cron.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"], "the cron line needs the trusted folder too");
-  // The slot kept in settings.schedule by the install above (Sunday 07:30) is the stored slot (cli.md §5.21, 0110 §7).
-  assert.match(cron.json.data.cron[0], /^30 7 \* \* 0 mkdir -p .+ '-p' 'weekly review unattended' '--model' 'claude-sonnet-5-5' '--max-budget-usd' '2' >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.weekly-review\.log" 2>&1$/);
+  assert.deepEqual(cron.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"]);
+  assert.match(cron.json.data.cron[0], /^\*\/15 \* \* \* \* mkdir -p .+ 'run-due' '--brain' .+ >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.run-due\.log" 2>&1$/);
 });
 
 test("upgrade adds the attempt marker to an older brain's .gitignore, once", async (context) => {
