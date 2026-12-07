@@ -16,6 +16,7 @@ import { installedProduct } from "../lib/skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { homeOf, LOCK, pinState, serializeLock, snapshotInvalid } from "../lib/skills-pin.ts";
 import { packageProblem, packageSnapshot, TREES } from "../lib/skills-snapshot.ts";
+import { hookWarnings, installSecretScanHook } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
 const TEMPLATE_ROOT = fileURLToPath(new URL("../../templates/brain/", import.meta.url));
@@ -114,6 +115,8 @@ export const initCommand: Command = {
     const competing = competingCopies({ treeRoot: root, names: manifest.skills.map((skill) => skill.name), home: homeOf(environment.env), brainRoot: root });
     if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
     const git = await initializeGit(root, args.options["no-git"] === true, warnings);
+    const secretScan = git.initialized ? await installSecretScanHook(root, false) : { state: "not_git" as const, reason: null };
+    warnings.push(...hookWarnings(secretScan));
     let defaultConfig: { written: boolean; path_abs: string | null; previous: unknown };
     if (args.options["set-default"] === true) {
       defaultConfig = await writeDefaultConfig(root, home);
@@ -132,6 +135,7 @@ export const initCommand: Command = {
         skipped,
         git,
         default_config: defaultConfig,
+        secret_scan: secretScan,
         skills: { state: pin.state, name: pin.lock?.snapshot.name ?? null, version: pin.lock?.snapshot.version ?? null, competing },
       },
       human: `Initialized Ultimate Brain at ${root}\nNext: open Claude Code or Codex in ${root} and say "set up my brain"\n`,
