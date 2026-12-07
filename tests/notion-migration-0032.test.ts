@@ -249,9 +249,9 @@ test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant
 
 test("brain upgrade names 0032 first to a space at 0031, and not to a space at 0032", async () => {
   const at0031 = await notionMigrations(root, { notion: { template_version: "0031" } });
-  assert.equal(at0031.newer[0], FILE);
+  assert.equal(at0031.newer?.[0], FILE);
   const at0032 = await notionMigrations(root, { notion: { template_version: "0032" } });
-  assert.ok(!at0032.newer.includes(FILE));
+  assert.ok(!at0032.newer?.includes(FILE));
 });
 
 test("the template's examples: People on the two tasks that wait on Sam, an Area on the Inbox row, nothing else", async () => {
