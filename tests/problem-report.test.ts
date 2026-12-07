@@ -166,3 +166,31 @@ test("--check refuses a text with something private, naming only lines and kinds
   assert.equal(missing.json.error.code, "INPUT_UNREADABLE");
   assert.equal(await readFile(join(dir, "brain.json"), "utf8").then((text) => text.includes("acknowledged")), false);
 });
+
+test("the refusing pass fails closed on each kind of private string the brain holds", async (context) => {
+  const { dir, home } = await brain(context);
+  const file = join(home, "one.txt");
+  const cases: Array<[string, string, string]> = [
+    ["owner", "written by Alex Example", "name"],
+    ["person", "met maria-lopez today", "name"],
+    ["organisation", "for ACME", "name"],
+    ["project", "the acme website again", "name"],
+    ["Area", "under Clients", "name"],
+    ["path", "kept at /srv/shared/brain", "path"],
+    ["home", `kept at ${join(home, "brain")}`, "home-path"],
+    ["Notion id", "row a1000000-0000-4000-8000-000000000004", "id"],
+    ["Notion id without dashes", "row a1000000000040008000000000000004", "id"],
+    ["email", "from someone@example.invalid", "email"],
+    ["key", ["github", "pat", "A".repeat(50)].join("_"), "key"],
+  ];
+  for (const [what, line, kind] of cases) {
+    await writeFile(file, `Setup report\n${line}\n`);
+    const refused = await cli(home, ["problem-report", "--check", file, "--brain", dir]);
+    assert.equal(refused.code, 5, `${what}: ${JSON.stringify(refused.json)}`);
+    assert.equal(refused.json.error.code, "REPORT_NOT_SAFE", what);
+    assert.ok(refused.json.error.details.some((hit: { line: number; kind: string }) => hit.line === 2 && hit.kind === kind), `${what}: ${JSON.stringify(refused.json.error.details)}`);
+    assert.equal(JSON.stringify(refused.json).includes(line), false, `${what}: the value is never printed`);
+  }
+  await writeFile(file, "Setup report\nstep prerequisites: done\n");
+  assert.deepEqual((await cli(home, ["problem-report", "--check", file, "--brain", dir])).json.data, { safe: true }, "the same file without them is safe");
+});

@@ -158,6 +158,42 @@ test("only the latest missed slot is caught up, and none before the job was boun
   assert.equal(after.attention.warnings.some((warning: any) => warning.key.startsWith("run-missed")), false);
 });
 
+test("a sign-in failure is one keyed problem in Claude Code and Codex, withdrawn by the next good run; a found-nothing run reads as ran", async (context) => {
+  for (const [agentName, answer, message] of [
+    ["claude", { code: 1, stderr: "Not logged in · Please run /login" }, "Scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set."],
+    ["codex", { code: 1, stderr: "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header" }, "Scheduled runs can't sign in to Codex: run codex login."],
+  ] as const) {
+    const w = await world(context, { agent: agentName });
+    const failed = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent(answer).process });
+    assert.deepEqual([failed.json.data.run.outcome, failed.json.data.run.reason], ["failed", "sign-in"], agentName);
+    const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+    const keys = status.attention.warnings.map((warning: any) => warning.key);
+    assert.deepEqual(keys.filter((key: string) => key === "agent-sign-in" || key.startsWith("run-problem")), ["agent-sign-in"], "one keyed problem, not also a run problem");
+    assert.equal(status.attention.warnings.find((warning: any) => warning.key === "agent-sign-in").message, message);
+
+    const nothing = await runDue(w, iso(2026, 11, 22, 8, 0), { agent: fakeAgent({ stdout: "Run outcome: nothing. Nothing new since yesterday." }).process });
+    assert.deepEqual([nothing.json.data.run.outcome, nothing.json.data.run.nothing], ["complete", true]);
+    const after = (await cli(w, ["status"], { now: iso(2026, 11, 22, 8, 5) })).json.data;
+    assert.equal(after.attention.warnings.some((warning: any) => warning.key === "agent-sign-in"), false, "withdrawn by the next good run");
+    assert.equal(after.schedule.jobs["catch-up"].last.outcome, "complete");
+    assert.deepEqual(after.schedule.jobs["catch-up"].missed, []);
+  }
+});
+
+test("a slot turned off is never missed and is off by your choice", async (context) => {
+  const w = await world(context);
+  const config = JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8"));
+  config.settings.schedule.catch_up = "off";
+  await writeFile(join(w.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 24, 9, 0) })).json.data;
+  assert.deepEqual(status.schedule.jobs["catch-up"].missed, []);
+  assert.equal(status.attention.warnings.some((warning: any) => warning.key.startsWith("run-missed")), false);
+  assert.ok(status.attention.off_by_choice.some((item: any) => item.message === "Daily catch-up: off by your choice."));
+  const agent = fakeAgent();
+  assert.equal((await runDue(w, iso(2026, 11, 24, 9, 0), { agent: agent.process })).json.data.done, "nothing-scheduled", "no job has a slot");
+  assert.equal(agent.calls.length, 0);
+});
+
 test("the outcome is read from the last line, the exit code, a timeout and a sign-in message", async (context) => {
   const cases: Array<[Partial<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>, Record<string, unknown>]> = [
     [{ stdout: "Run outcome: waiting. Which Acme project is this meeting for?" }, { outcome: "waiting", says: "Which Acme project is this meeting for?" }],
