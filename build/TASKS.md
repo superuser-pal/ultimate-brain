@@ -144,7 +144,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 |---|---|---|---|---|
 
 | Task | Work | Files | When | Status |
-| CC-376 | The seven checks, then the opening scope review | this plan; a decision if an answer changes 0112 | first | `todo` |
+| CC-376 | The seven checks, then the opening scope review | this plan; a decision if an answer changes 0112 | first | `done` (#550) |
 | CC-377 | Contracts for groups A, B and E | `spec/memory.md`, `spec/cli.md`, `spec/setup.md`, `spec/schema.md` | after CC-376 | `todo` |
 | CC-378 | Contracts for groups C and D | `spec/cli.md`, `spec/weekly-review.md`, `spec/capture-and-review.md`, `spec/eligibility.md`, `docs/notion-space-design.md` | after CC-376 | `todo` |
 | CC-379 | The CLI for groups A, B and E | `src/`, `tests/` | after CC-377 | `todo` |
