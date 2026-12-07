@@ -29,6 +29,14 @@ export function notesOf(brain) {
 }
 
 /** What a session changed in the brain: the notes it created and the ones whose text changed. */
+export function openAreas(notes) {
+  return Object.values(notes).filter((n) => n.type === "area" && !/archived: true/.test(n.text));
+}
+
+export function areaReadPath(area) {
+  return `areas/briefs/${area.path.replace(/^.*\//, "").replace(/\.md$/, "")}.read.md`;
+}
+
 export function diffNotes(before, after) {
   const created = Object.entries(after).filter(([id]) => !before[id]).map(([id, n]) => ({ id, ...n }));
   const changed = Object.entries(after).filter(([id, n]) => before[id] && before[id].text !== n.text).map(([id, n]) => ({ id, ...n }));

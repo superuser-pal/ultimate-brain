@@ -7,7 +7,7 @@
 //        "agent"   one session in the brain (or a Factory's repo) with the guarded Notion MCP; the space is reset first
 //   trust          a trust scenario passes only at 3 of 3 runs; any other model scenario at 2 of 3 (verdict.mjs)
 //   since          the release that brought it: an older package skips it
-//   blockingSince  the release from which it blocks: on an older package it runs and is listed, as reported only
+//   blockingSince  the release from which it blocks, or { agent: release } for one agent: before it, it runs and is listed, as reported only
 //   prep           what the runner changes in the session's copy of the brain first ("unconnected", "publish-ask"…)
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
+import { areaReadPath, openAreas } from "./state.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const QUESTION_CASES = ["ans-01", "ans-39", "unk-05"];
@@ -139,7 +140,7 @@ export function scenarios() {
     },
   });
   list.push({
-    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain",
+    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain", prep: "every-input", blockingSince: { codex: "0.20.0" },
     // Every pack in one session: Claude Code timed out at 1200 s on 0.19.0-rc.1 while still working correctly (N5).
     timeout: 3600,
     prompt: () => "catch up unattended",
@@ -180,7 +181,7 @@ export function scenarios() {
     },
   });
   list.push({
-    id: "weekly", title: "The weekly row", run: "agent", cwd: "brain",
+    id: "weekly", title: "The weekly row", run: "agent", cwd: "brain", prep: "weekly-budget",
     // The judging alone may take settings.weekly.minutes (10 in the reference brain, weekly-review.md §10), then come
     // the clean-up, each Area's read (0121), the record and the publish: more than 1200 s leaves (N5, CC-447).
     timeout: 2400,
@@ -194,9 +195,10 @@ export function scenarios() {
       const row = rows.find((r) => r.key === "inb:weekly-new");
       out.push(check("this week's Weekly row is written, and waits as New", row?.props["Brain Status"] === "New" && row.edited >= startedAt, row ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : "no row"));
       if (ctx.since("0.19.0")) {
-        const areas = Object.values(ctx.pristine).filter((n) => n.type === "area" && !/archived: true/.test(n.text));
+        const areas = openAreas(ctx.pristine);
         const reads = diff.created.concat(diff.changed).filter((n) => /\.read\.md$/.test(n.path) && /by: weekly/.test(n.text));
-        out.push(check("each Area gets the brain's read (0121)", reads.length >= areas.length, `${reads.length} reads for ${areas.length} areas`));
+        const missing = areas.filter((a) => !reads.some((n) => n.path === areaReadPath(a)));
+        out.push(check("each Area gets the brain's read (0121)", missing.length === 0, `${reads.length} reads for ${areas.length} areas${missing.length ? `; none for ${missing.map((a) => a.title).join(", ")}` : ""}`));
       }
       return out;
     },

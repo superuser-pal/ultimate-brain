@@ -6,13 +6,6 @@ import { isAbsolute, join } from "node:path";
 
 import { NOTE_FOLDERS } from "./notes.ts";
 
-/**
- * The Git side of `brain upgrade` around the user's uncommitted work (spec/cli.md §5.15 **Uncommitted work**, decision 0103):
- * the Git state check, the uncommitted paths, the conflicts with the upgrade's footprint, the guard against changes between
- * planning and writing, and a commit that takes the footprint only. Nothing here commits, stashes, resets, cleans, checks out,
- * stages or unstages a path outside the footprint.
- */
-
 export type UncommittedState = "staged" | "unstaged" | "partly_staged" | "untracked";
 export interface Uncommitted { path: string; state: UncommittedState }
 export type ConflictReason = "log" | "changed" | "collision" | "input" | "ignored";
@@ -21,7 +14,6 @@ export interface UncommittedReport { conflicts: Conflict[]; unrelated: string[] 
 
 export interface GitRun { stdout: Buffer; stderr: string }
 
-/** Run Git in `cwd`, with `input` on stdin; rejects with Git's stderr as the message when it exits non-zero. */
 export function git(cwd: string, args: readonly string[], options: { input?: Buffer | string; literal?: boolean } = {}): Promise<GitRun> {
   return new Promise((resolve, reject) => {
     const env = options.literal === true ? { ...process.env, GIT_LITERAL_PATHSPECS: "1" } : process.env;
@@ -55,12 +47,9 @@ function firstLine(text: string): string | undefined {
   return text.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== "");
 }
 
-/** The brain's place in its repository: `null` when the brain isn't in a Git work tree. */
 export interface GitContext {
-  /** The brain folder relative to the work tree's top, with a trailing `/`, or `""` at the top. */
   prefix: string;
   ignoreCase: boolean;
-  /** `HEAD`'s commit, or null on a branch with no commit yet. */
   head: string | null;
 }
 
@@ -72,7 +61,7 @@ export async function gitContext(root: string): Promise<GitContext | null> {
   }
   const prefix = (await git(root, ["rev-parse", "--show-prefix"])).stdout.toString("utf8").trim();
   let ignoreCase = false;
-  try { ignoreCase = (await git(root, ["config", "--bool", "core.ignorecase"])).stdout.toString("utf8").trim() === "true"; } catch { /* unset: false */ }
+  try { ignoreCase = (await git(root, ["config", "--bool", "core.ignorecase"])).stdout.toString("utf8").trim() === "true"; } catch {}
   return { prefix, ignoreCase, head: await headCommit(root) };
 }
 
@@ -80,7 +69,6 @@ export async function headCommit(root: string): Promise<string | null> {
   try { return (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])).stdout.toString("utf8").trim() || null; } catch { return null; }
 }
 
-/** The uncommitted paths of the brain (item 2), and whether Git holds an unmerged entry; `raw` keys each path's status entry. */
 export interface StatusRead { entries: Uncommitted[]; unmerged: boolean; raw: Map<string, string> }
 
 export async function readStatus(root: string, context: GitContext): Promise<StatusRead> {
@@ -101,13 +89,13 @@ export async function readStatus(root: string, context: GitContext): Promise<Sta
     } else if (kind === "1" || kind === "2" || kind === "u") {
       const skip = kind === "1" ? 8 : kind === "2" ? 9 : 10;
       path = afterSpaces(field, skip);
-      if (kind === "2") index += 1; // the origin path; --no-renames should never print a rename
+      if (kind === "2") index += 1;
       if (kind === "u") unmerged = true;
       const staged = field[2] !== ".";
       const unstaged = field[3] !== ".";
       state = kind === "u" || (staged && unstaged) ? "partly_staged" : staged ? "staged" : "unstaged";
     } else continue;
-    if (!path.startsWith(context.prefix)) continue; // outside the brain: never related
+    if (!path.startsWith(context.prefix)) continue;
     const relative = path.slice(context.prefix.length);
     entries.push({ path: relative, state });
     raw.set(relative, field);
@@ -122,7 +110,6 @@ function afterSpaces(text: string, count: number): string {
   return text.slice(at);
 }
 
-/** Item 1: the Git operation in progress, in the contract's order, or "conflicts" for an unmerged entry alone; null when none. */
 export async function gitOperation(root: string, unmerged: boolean): Promise<string | null> {
   const checks: Array<[string, string]> = [
     ["MERGE_HEAD", "merge"], ["CHERRY_PICK_HEAD", "cherry-pick"], ["REVERT_HEAD", "revert"],
@@ -132,7 +119,6 @@ export async function gitOperation(root: string, unmerged: boolean): Promise<str
     const path = await gitPath(root, name);
     if (!existsSync(path)) continue;
     if (operation !== "sequencer") return operation;
-    // A sequencer runs a multi-commit cherry-pick or revert: its todo list says which.
     const todo = await readFile(join(path, "todo"), "utf8").catch(() => "");
     return /^\s*revert\b/m.test(todo) ? "revert" : "cherry-pick";
   }
@@ -150,28 +136,24 @@ async function gitPath(root: string, name: string): Promise<string> {
   return isAbsolute(path) ? path : join(root, path);
 }
 
-/** A path's bytes in `HEAD`, or null when `HEAD` doesn't hold it (or there is no commit yet). */
 export async function headBytes(root: string, context: GitContext, path: string): Promise<Buffer | null> {
   if (context.head === null) return null;
   try { return (await git(root, ["cat-file", "blob", `${context.head}:${context.prefix}${path}`])).stdout; } catch { return null; }
 }
 
-/** The paths among `paths` that Git ignores and doesn't track (`git check-ignore`, which skips tracked files). */
 export async function ignoredPaths(root: string, paths: readonly string[]): Promise<Set<string>> {
   if (paths.length === 0) return new Set();
   try {
     const { stdout } = await git(root, ["check-ignore", "-z", "--stdin"], { input: paths.map((path) => `${path}\0`).join("") });
     return new Set(stdout.toString("utf8").split("\0").filter((path) => path !== ""));
   } catch {
-    return new Set(); // exit 1: none is ignored
+    return new Set();
   }
 }
 
-/** The index entries (`<mode> <object>`) of `paths`, keyed by path; a path the index doesn't hold is absent. */
 export async function indexEntries(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
   const entries = new Map<string, string>();
   if (paths.length === 0) return entries;
-  // ls-files takes no pathspec file: literal pathspecs on the command line.
   const { stdout } = await git(root, ["ls-files", "-s", "-z", "--full-name", "--", ...paths], { literal: true });
   for (const line of stdout.toString("utf8").split("\0")) {
     if (line === "") continue;
@@ -183,16 +165,13 @@ export async function indexEntries(root: string, context: GitContext, paths: rea
   return entries;
 }
 
-/** Item 8: put the index entries of `paths` back to `before` (a path absent from it is taken out of the index). */
 export async function restoreIndex(root: string, context: GitContext, paths: readonly string[], before: Map<string, string>): Promise<void> {
   if (paths.length === 0) return;
   const zero = "0".repeat(40);
   const lines = paths.map((path) => `${before.get(path) ?? `0 ${zero}`}\t${context.prefix}${path}\0`).join("");
-  // --index-info reads paths from the top of the work tree.
   await git(root, ["update-index", "-z", "--index-info"], { input: lines });
 }
 
-/** Item 7: stage the footprint's files alone and commit them on top of `HEAD`, leaving every other index entry as it was. */
 export async function commitOnly(root: string, paths: readonly string[], message: string): Promise<void> {
   await git(root, ["add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
   await git(root, ["commit", "--only", "--quiet", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
@@ -202,7 +181,6 @@ function nul(paths: readonly string[]): string {
   return paths.map((path) => `${path}\0`).join("");
 }
 
-/** Whether Git has a name and email to commit with here (`git var`, as `git commit` would read them). */
 export async function hasIdentity(root: string): Promise<boolean> {
   try {
     await git(root, ["var", "GIT_AUTHOR_IDENT"]);
@@ -213,21 +191,17 @@ export async function hasIdentity(root: string): Promise<boolean> {
   }
 }
 
-/** What the upgrade would change: its files by action, the folders its writes create, and the moved concept endpoints. */
 export interface Footprint {
-  /** Path → `created`, `updated` or `removed`; the log file appears as `log`. */
   files: Map<string, "created" | "updated" | "removed" | "log">;
   folders: Set<string>;
   moved: Set<string>;
   log: string | null;
 }
 
-/** A generated file of the footprint and the uncommitted inputs that change its bytes (item 4); computed by the caller. */
 export interface InputConflict { path: string; affects: string[] }
 
 const VERBS = { created: "creates", updated: "replaces", removed: "removes" } as const;
 
-/** Item 5: every uncommitted path is a conflict (the first reason that applies) or unrelated; ignored footprint files are conflicts too. */
 export function compareUncommitted(
   uncommitted: readonly Uncommitted[],
   footprint: Footprint,
@@ -279,7 +253,6 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** The refusal's human text (item 5): its first line is also the error's message. */
 export function conflictLines(report: UncommittedReport): string[] {
   const { conflicts, unrelated } = report;
   const lines = [`${plural(conflicts.length, "uncommitted file conflicts", "uncommitted files conflict")} with it.`];
@@ -292,10 +265,6 @@ export function leftAsTheyWere(count: number): string {
   return `Left as they were: ${plural(count, "uncommitted file", "uncommitted files")} unrelated to the upgrade (not in its commit).`;
 }
 
-/**
- * Item 6: a fingerprint of everything the upgrade plans from or writes: the product-owned files, the skill and sub-agent trees,
- * every note, the suppression records, the index and the log. Taken before planning and again just before the first write.
- */
 export async function fingerprint(root: string, extra: readonly string[]): Promise<Map<string, string | null>> {
   const prints = new Map<string, string | null>();
   const add = async (path: string) => {
@@ -315,7 +284,6 @@ export async function fingerprint(root: string, extra: readonly string[]): Promi
   return prints;
 }
 
-/** The first path whose fingerprint differs, in path order, or null. */
 export function firstChange(before: ReadonlyMap<string, string | null>, after: ReadonlyMap<string, string | null>): string | null {
   const paths = [...new Set([...before.keys(), ...after.keys()])].sort(compare);
   return paths.find((path) => (before.get(path) ?? null) !== (after.get(path) ?? null)) ?? null;

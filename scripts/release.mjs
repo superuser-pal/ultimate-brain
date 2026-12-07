@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseProblems as commentProblems } from "./comments.mjs";
 import { ciWorkflowState, command, donePrNumbers, fail, isPrerelease, ROOT, sleep, taskEntries, tryCommand } from "./common.mjs";
 
 // A CI run that is queued, running or not yet created for HEAD is waited for: every 20 s, up to 10 minutes. Tests shorten both.
@@ -45,7 +46,7 @@ else {
     if (task.changelog === undefined) failures.push(`${task.id} has no **Changelog:** line`);
     if (donePrNumbers(task.suffix) === undefined) failures.push(`${task.id} has an invalid done suffix`);
   }
-  failures.push(...npmProblems(), ...existingRelease(version));
+  failures.push(...npmProblems(), ...existingRelease(version), ...commentProblems(version));
   const repo = tryCommand("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
   const head = command("git", ["rev-parse", "HEAD"]);
   const ciState = () => {

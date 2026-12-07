@@ -538,6 +538,7 @@ export function writeBrain({ out, anchor, map = null, databases }) {
   writeFiles(out, files);
   writeFileSync(join(out, "cases.json"), casesText(cases));
   const linked = link({ out, anchor, map });
+  expected.notes.view = (expected.notes.view ?? 0) + linked.views.created.length;
   expected.link = { synced_at: linked.now, recorded: linked.recorded, baselines: linked.baselines, remainder: linked.remainder };
   writeFileSync(join(out, "expected-brain.json"), JSON.stringify(expected, null, 1) + "\n");
   return { files, expected, linked };

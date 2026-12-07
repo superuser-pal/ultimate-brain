@@ -10,11 +10,8 @@ import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-ta
 import { answerNote, citeLabel, contextFor, eligibleNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
 
-// `brain recall` (spec/cli.md §5.33, spec/memory.md §2, §5, §6.1, decision 0074): computed from the files on every call, no cache (§7).
-
 export interface RecallCaller { repo: string | null; project: string | null; area: string | null; stacks: string[] }
 
-/** `path` is null, and `cite` given, in the awaiting-cleanup form (memory.md §5.3). */
 export interface PackMemory { id: string; text: string; scope: string; confidence: string; updated: string; path: string | null; cite?: string }
 export interface SearchResult extends PackMemory { score: number; superseded_by?: string }
 export interface WorkItem { task: string; title: string; status: string; stopped: string | null; source: string }
@@ -35,10 +32,8 @@ export interface Search { caller: RecallCaller; query: string; tokens: number; r
 const TEXT_LIMIT = 300;
 const NO_CALLER: RecallCaller = { repo: null, project: null, area: null, stacks: [] };
 
-/** §5.2's estimate: one count over the whole text, LF separators included. */
 export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, "utf8") / 3);
 
-/** The caller folder (`--repo`, else the current directory) and its `.brain`, read by the reader every command shares (cli.md §5.13 step 4). */
 export async function readCaller(repoPath: string | undefined): Promise<{ root: string; caller: RecallCaller }> {
   const root = repoPath === undefined ? process.cwd() : resolve(repoPath);
   let directory: boolean;
@@ -69,7 +64,6 @@ const relationTarget = (note: Note, type: string): string | null => {
   return found === undefined ? null : found.target as string;
 };
 
-/** The caller's areas for reach (§2.1): its own `area`, and its project's. */
 function callerAreas(caller: RecallCaller, notes: readonly Note[]): string[] {
   const areas = caller.area === null ? [] : [caller.area];
   if (caller.project !== null) {
@@ -79,7 +73,6 @@ function callerAreas(caller: RecallCaller, notes: readonly Note[]): string[] {
   return areas;
 }
 
-/** 0009's reach, default deny (§2.1); the level is the rank: project 0, area 1, stack 2, general 3. */
 function reachLevel(note: Note, caller: RecallCaller, areas: readonly string[]): number | null {
   const a = note.attributes;
   switch (a.scope) {
@@ -91,10 +84,6 @@ function reachLevel(note: Note, caller: RecallCaller, areas: readonly string[]):
   }
 }
 
-/**
- * §2 rule 4's second half (cli.md §5.33): a memory whose `sources` all name notes the restricted-evidence rule leaves out has no support.
- * An id names that note, a source key the source notes with that `source_key`; an entry that names no note is not left out.
- */
 function sourcesAllLeftOut(note: Note, byId: ReadonlyMap<string, Note>, byKey: ReadonlyMap<string, Note[]>, context: Context): boolean {
   const sources = list(note.attributes.sources);
   if (sources.length === 0) return false;
@@ -106,7 +95,6 @@ function sourcesAllLeftOut(note: Note, byId: ReadonlyMap<string, Note>, byKey: R
 
 interface Candidate { note: Note; level: number; supersededBy: string | null }
 
-/** The memories in the caller's reach that the restricted-evidence rule leaves in and their sources support (§2 rules 3 and 4), as that rule leaves them. */
 function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): Candidate[] {
   const context = contextFor(notes, loaded);
   const byId = new Map(notes.map((note) => [note.id, note]));
@@ -121,7 +109,6 @@ function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallC
     if (note.type !== "memory") continue;
     const level = reachLevel(note, caller, areas);
     if (level === null) continue;
-    // As every answer surface returns it (cli.md §5.13, "The awaiting-cleanup form").
     const kept = answerNote(note, context);
     if (kept === null || sourcesAllLeftOut(note, byId, byKey, context)) continue;
     found.push({ note: kept, level, supersededBy: relationTarget(note, "superseded_by") });
@@ -129,26 +116,19 @@ function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallC
   return found;
 }
 
-/** §2: reviewed and not superseded, besides reach and evidence. */
 const isEligible = (candidate: Candidate): boolean => candidate.note.attributes.lifecycle === "reviewed" && candidate.supersededBy === null;
 
-/**
- * The memories a caller may be shown, as the restricted-evidence rule leaves them: the eligible ones (§2) and, with `superseded`, those
- * `--include-superseded` returns (§6.1). `brain query` reads memory rows through this, so it returns what `brain recall` would (cli.md §5.13).
- */
 export function shownMemories(notes: readonly Note[], loaded: Loaded, caller: RecallCaller, superseded: boolean): Map<string, Note> {
   return new Map(memoriesInReach(notes, loaded, caller)
     .filter((candidate) => isEligible(candidate) || (superseded && candidate.supersededBy !== null && candidate.note.attributes.lifecycle !== "draft"))
     .map((candidate) => [candidate.note.id, candidate.note]));
 }
 
-/** §5.3: the summary as the rule leaves it, else the body's first paragraph; cut at a word boundary within 300 characters. */
 export function memoryText(note: Note): string {
   const summary = typeof note.attributes.summary === "string" ? note.attributes.summary.trim() : "";
   return cutAtWord(summary !== "" ? summary : firstParagraph(note.body));
 }
 
-/** The first run of non-blank lines that are not headings; a heading ends a run that has started (§5.3). */
 function firstParagraph(body: string): string {
   const lines: string[] = [];
   for (const raw of body.split(/\r?\n/)) {
@@ -162,10 +142,8 @@ function firstParagraph(body: string): string {
   return lines.join(" ");
 }
 
-/** The first `limit` characters, counted in code points, so a surrogate pair is never split. */
 const firstChars = (text: string, limit: number): string => Array.from(text).slice(0, limit).join("");
 
-/** The longest run of whole words within 300 characters (code points); a first word longer than that is cut at 300. */
 function cutAtWord(text: string): string {
   const chars = Array.from(text);
   if (chars.length <= TEXT_LIMIT) return text;
@@ -186,14 +164,10 @@ function memoryLine(memory: PackMemory): string {
   return `- ${memory.text}${label}`;
 }
 
-// --- Work (§5.1 step 2) ------------------------------------------------------------------------------------------------------
-
-/** The caller folder's active task rows, from a valid `tracked-in-repo` markdown kit, read from the working tree. */
 export async function readWork(root: string, notes: readonly Note[], config: Record<string, unknown>): Promise<{ work: WorkItem[]; unread: string | null }> {
   const bytes = await kitBytesIfAny(root);
   if (bytes === null) return { work: [], unread: null };
   const read = parseKitBytes(bytes);
-  // linked-repos.md §2's checks with the brain; no `/name` check, since the pack reads no `repos` entry.
   const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, { notes, config, repos: [] }))];
   if (problems.length > 0) return { work: [], unread: KIT_FILE };
   const kit = read.kit as Kit;
@@ -211,7 +185,6 @@ export async function readWork(root: string, notes: readonly Note[], config: Rec
 function activeItems(text: string, source: Extract<TaskSource, { kind: "markdown" }>, map: ReturnType<typeof statusMap>): WorkItem[] {
   const items = parseMarkdownTasks(text, source, map);
   const lines = readableLinesWithIndex(text);
-  // A readable line is an item when the source's parser reads it as one alone; in file order, these are `items`.
   const isItem = lines.map((entry) => parseMarkdownTasks(entry.line, source, map).length === 1);
   const itemPositions = lines.flatMap((_, position) => isItem[position] ? [position] : []);
   const work: WorkItem[] = [];
@@ -222,7 +195,6 @@ function activeItems(text: string, source: Extract<TaskSource, { kind: "markdown
   return work;
 }
 
-/** The first line after the item's, before the next item or heading, that starts with `**Stopped:**` (§5.1). */
 function stoppedLine(lines: ReadonlyArray<{ line: string }>, isItem: readonly boolean[], position: number): string | null {
   for (let next = position + 1; next < lines.length; next += 1) {
     const line = lines[next]!.line;
@@ -236,14 +208,11 @@ function workLine(item: WorkItem): string {
   return `- Work ${item.task} (${item.status}): ${item.title}${item.stopped === null ? "" : ` — stopped: ${item.stopped}`}`;
 }
 
-// --- The pack (§5) and the search (§6.1) -------------------------------------------------------------------------------------
-
 function framing(caller: RecallCaller): string {
   if (caller.repo === null) return "Brain context for this folder.";
   return caller.project === null ? `Brain context for ${caller.repo}.` : `Brain context for ${caller.repo} (${caller.project}).`;
 }
 
-/** Distinct task tokens equal to a token of the memory's text (§5.4). */
 function overlap(taskTokens: ReadonlySet<string>, text: string): number {
   return new Set(queryWords(text).filter((word) => taskTokens.has(word))).size;
 }
@@ -282,16 +251,13 @@ export function buildPack(input: PackInput): Pack {
     const line = memoryLine(memory);
     if (fits(line)) { lines.push(line); memories.push(memory); } else omitted.memories += 1;
   }
-  // The framing line is never delivered alone (§5.3).
   const text = lines.length === 1 ? "" : lines.join("\n");
   return { caller: input.caller, budget: input.budget, tokens: estimateTokens(text), work, memories, omitted, work_unread: input.work.unread, text };
 }
 
-/** A sentinel `area` that yields no query token, so §5.13 step 4's area boost reads a memory's `areas` (§6.1). */
 const AREA_MATCH = "\u0000";
 const MEMORY_TYPES = queryTypes("memory");
 
-/** Rank memories with §5.13's scoring; the boost: +3 for the caller's project in `projects`, else +2 for one of its areas in `areas`. */
 function scored(candidates: readonly Candidate[], query: string, caller: RecallCaller, areas: readonly string[]): SearchResult[] {
   const byId = new Map(candidates.map((candidate) => [candidate.note.id, candidate]));
   const notes = candidates.map(({ note }) => {

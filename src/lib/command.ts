@@ -24,34 +24,26 @@ export interface Warning {
 
 export interface CommandContext {
   args: ParsedArgs;
-  /** Resolved brain; null for commands with `needsBrain: false`. */
   brain: Brain | null;
   now: Date;
-  /** Process context used for filesystem locations such as the global brain config. */
   environment: RunEnvironment;
 }
 
 export interface CommandResult {
   data: unknown;
-  /** Override the envelope brain for commands such as `init`, which create a brain. */
   resolvedBrain?: string | null;
   warnings?: Warning[];
-  /** 1 when the command completed with findings (spec/cli.md §3.4). */
   exitCode?: 0 | 1;
-  /** Text printed without `--json`; not part of the contract. */
   human?: string;
 }
 
 export interface Command {
-  /** Command path, e.g. "index" or "note new". */
   name: string;
   usage: string;
   summary: string;
   options: OptionSpec;
-  /** Most positional arguments accepted (default: unlimited). */
   maxPositionals?: number;
   needsBrain: boolean;
-  /** Allow a maintenance command to run when brain.json cannot be parsed. */
   allowInvalidBrainConfig?: boolean;
   run(context: CommandContext): Promise<CommandResult>;
 }
@@ -59,17 +51,14 @@ export interface Command {
 export interface RunEnvironment {
   env?: NodeJS.ProcessEnv;
   homeDirectory?: string;
-  /** The processes `brain schedule` starts (launchctl, PowerShell); tests inject them so no real scheduler is touched (spec/cli.md §5.21). */
   scheduler?: SchedulerProcess;
 }
 
-/** What `brain schedule` runs to load or register an entry: launchctl on macOS, a PowerShell script on Windows (its stdout returned). */
 export interface SchedulerProcess {
   launchctl(args: readonly string[]): Promise<void>;
   powershell(script: string): Promise<string>;
 }
 
-/** Run one command and print its result or error (spec/cli.md §3.3). Returns the exit code. */
 export async function runCommand(
   command: Command,
   argv: readonly string[],
@@ -98,9 +87,7 @@ export async function runCommand(
         homeDirectory: environment.homeDirectory,
       }, command.allowInvalidBrainConfig);
       brainRoot = brain.root;
-      // An unrecovered journal means a multi-file write stopped half way: every command refuses until `brain recover` ran (capture-and-review §7.11).
       if (command.name !== "recover" && journalExists(brain.root)) throw new BrainError("RECOVERY_NEEDED", "An interrupted operation left a journal: run `brain recover` first");
-      // The pin guard (spec/cli.md §5.28): before the command reads input or writes anything.
       if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
     }
 

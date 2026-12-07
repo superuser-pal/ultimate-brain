@@ -11,7 +11,6 @@ import type { Workspace } from "./workspace.ts";
 export interface ViewTarget { owner: Note; kind: ViewKind; path: string }
 export interface StagedViews { written: string[]; created: string[]; unchanged: string[]; errors: Array<{ path: string; reason: "MARKERS_INVALID" }> }
 
-/** Every view target of the given projects and areas (spec/cli.md §5.9). */
 export function viewTargets(projects: Note[], areas: Note[]): ViewTarget[] {
   return [
     ...projects.flatMap((project) => (["brief", "decision_log"] as const).map((kind) => ({ owner: project, kind, path: projectViewPath(project, kind) }))),
@@ -19,7 +18,6 @@ export function viewTargets(projects: Note[], areas: Note[]): ViewTarget[] {
   ];
 }
 
-/** Stage the regenerated views; render only eligible evidence, so no derived view shows a restricted claim (capture-and-review §5.1). */
 export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Date, check: boolean, loaded?: Loaded): StagedViews {
   const state = loaded ?? requireSuppressions(workspace.root);
   const notes = eligibleNotes(workspace.notes, state);
@@ -33,8 +31,6 @@ export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Dat
   for (const { owner: project, kind, path } of targets) {
     {
       const existing = workspace.notes.find((note) => note.path === path);
-      // The owner is rendered from its published form too: a restricted project or area never contributes its facts or, with a restricted
-      // claim, its title (cli §5.9).
       const owner = publishableNote(project, context);
       const derived = deriveView(owner, kind, notes, { documents: typeIsOn(workspace.config, "reference") });
       if (existing === undefined && workspace.exists(path)) {

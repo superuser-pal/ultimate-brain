@@ -7,8 +7,6 @@ import { checkIssueInput, parseIssues, parseMarkdownTasks, statusMap, unmappedOf
 import { assertAncestor, fileAtHead, filesAtHead, headCommit, lastTouched, openRepo, projectsOf, repoChanges, resolveCommit, type LinkedRepo } from "./repos.ts";
 import { listWorkflows } from "./workflow-store.ts";
 
-// The health check of spec/linked-repos.md §6: read-only.
-
 export interface Check { code: string; severity: "error" | "warning" | "info"; message: string; path?: string }
 
 export interface HealthOptions { issues?: unknown; rollupAsOf?: Date; now: Date }
@@ -16,7 +14,6 @@ export interface HealthOptions { issues?: unknown; rollupAsOf?: Date; now: Date 
 const isArchived = (note: { attributes: Record<string, unknown> } | undefined): boolean =>
   note !== undefined && (note.attributes.lifecycle === "archived" || (isRecord(note.attributes.notion_fields) && note.attributes.notion_fields.archived === true));
 
-/** The checks of one repo, in the table's order (§6). */
 export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: string, options: HealthOptions): Promise<Check[]> {
   const checks: Check[] = [];
   let path: string;
@@ -26,7 +23,6 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
     return [{ code: "PATH_MISSING", severity: "error", message: `${repo.path} doesn't exist or isn't the top of a Git working tree: move it back, or record where it is now with brain repo refresh ${repo.name} --path <path>` }];
   }
 
-  // The kit, when the entry has one: missing or invalid skips every check that reads its content.
   let kit: Kit | null = null;
   if (repo.kit !== undefined) {
     const bytes = await kitBytesIfAny(path);
@@ -51,9 +47,8 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
     }
   }
 
-  // The Git checks use the brain.json copies, so they run on legacy entries and broken kits too.
   let head: string | null = null;
-  try { head = await headCommit(path); } catch { /* no commits yet */ }
+  try { head = await headCommit(path); } catch {}
   let commitKnown = true;
   if (repo.commit !== "") {
     try {
@@ -101,7 +96,6 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
     }
     const open = listWorkflows(brainRoot).filter((workflow) => workflow.folder?.repo === repo.name && (workflow.state === "connected" || workflow.state === "paused"));
     if (kit.tasks?.mode === "connected" && open.length === 0) checks.push({ code: "CONNECTED_WITHOUT_WORKFLOW", severity: "warning", message: `${repo.name}'s tasks are connected, but no connected workflow names it: set one up or adopt the repo` });
-    // A workflow on the repo's Factory never asks for the kit's mode (§1.1): the mode says only where the detailed plan is tracked.
     const elsewhere = open.find((workflow) => workflow.destination.factory === undefined);
     if (kit.tasks?.mode !== "connected" && elsewhere !== undefined) checks.push({ code: "WORKFLOW_WITHOUT_CONNECTED", severity: "warning", message: `${elsewhere.id} runs in ${repo.name}, but the kit's mode isn't connected` });
     const link = await readDotBrain(path);
@@ -117,11 +111,9 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
   return checks;
 }
 
-/** With one Project `brain link` gets it as `--project`, so `.brain` names it; with none or several `.brain` has none, or one of them (§2.3). */
 const projectElsewhere = (project: string | undefined, projects: readonly string[]): boolean =>
   project === undefined ? projects.length === 1 : !projects.includes(project);
 
-/** The repo's `.brain`, read with the one marker reader (brain-marker.ts); a missing or malformed file is no link (`null`). */
 async function readDotBrain(path: string): Promise<{ project?: string; area?: string } | null> {
   try {
     const read = await readMarker(path, "INPUT_INVALID", ".brain");
@@ -131,7 +123,6 @@ async function readDotBrain(path: string): Promise<{ project?: string; area?: st
   }
 }
 
-/** Issue input for health: only meaningful with a name. */
 export function assertIssuesNeedName(name: string | undefined, issues: unknown): void {
   if (issues !== undefined && name === undefined) throw new BrainError("USAGE", "brain repo health --input needs <name>");
 }

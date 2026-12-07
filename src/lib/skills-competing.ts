@@ -4,25 +4,19 @@ import { join } from "node:path";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { byteOrder, TREES } from "./skills-snapshot.ts";
 
-/** A second definition of an operational skill that an agent also loads (spec/skills-delivery.md §5.2). */
 export interface Competing { kind: "duplicate" | "global" | "plugin"; name: string; path: string }
 
 const GLOBAL_FOLDERS = [".claude/skills", ".agents/skills", ".codex/skills"];
 const PLUGIN = "ultimate-brain@ultimate-brain";
 
 export interface CompetingOptions {
-  /** The repo whose two trees are scanned for duplicates: the brain, or for `link` the linked repo. */
   treeRoot: string;
   names: readonly string[];
-  /** `HOME`; undefined or empty skips the global checks and the home plugin check. */
   home: string | undefined;
-  /** The brain, whose `.claude/settings.json` is checked for the retired plugin. */
   brainRoot: string;
-  /** The brain's settings file as a planned write leaves it (undefined reads disk; null: removed). */
   brainSettings?: string | null;
 }
 
-/** §5.2: duplicates, global copies and the retired plugin, sorted by path, kind, name (§5.3). Never changes anything. */
 export function competingCopies(options: CompetingOptions): Competing[] {
   const names = new Set(options.names);
   const out: Competing[] = [];
@@ -77,7 +71,6 @@ function pluginEnabled(text: string | null): boolean {
   }
 }
 
-/** The lint message for a competing copy (§6.4). */
 export function competingMessage(copy: Competing): string {
   if (copy.kind === "plugin") return `the retired ultimate-brain plugin is enabled in ${copy.path}; disable it`;
   if (copy.kind === "global") return `${copy.path} competes with the pinned skill ${copy.name}; remove it`;

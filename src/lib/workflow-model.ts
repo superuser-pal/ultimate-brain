@@ -9,8 +9,6 @@ import { countParts, formatAsOf, formatDay, percentOf } from "./repo-tasks.ts";
 import { formatTimestamp } from "./time.ts";
 import { compare, type Json, type Records, type TaskHolder } from "./workflow-store.ts";
 
-// The rules of spec/connected-workflows.md §§5–11 on a workflow's records. Commands stage changes here and commit them once.
-
 export const OP_ORDER = ["create_task", "update_task", "publish_artifact", "mark_original"] as const;
 const OPEN_STATES = new Set(["pending", "in_flight", "failed", "uncertain"]);
 const LEVEL_LABELS: Record<string, string> = { "tasks only": "tasks_only", "tasks + final outputs": "tasks_and_finals", "full durable record": "full", custom: "custom" };
@@ -23,15 +21,11 @@ const TEN_MINUTES = 10 * 60 * 1000;
 export const ts = (date: Date): string => formatTimestamp(date);
 export const hashText = (text: string): string => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 
-// --- Publication (§5.3, §6.2) -----------------------------------------------------------------------------------
-
-/** Whether a level publishes an artifact category. */
 function levelIncludes(level: string, category: string, custom: readonly string[]): boolean {
   if (category === "temporary") return false;
   return level === "custom" ? custom.includes(category) : (PUBLISHABLE[level] ?? []).includes(category);
 }
 
-/** The frozen publication decision of an artifact being approved, or overridden (§5.3): the first rule that applies wins, then the module check. */
 export function decidePublication(records: Records, artifact: Json, config: Record<string, unknown>, now: Date, override?: "include" | "exclude"): void {
   const settings = records.workflow.settings as Json;
   const item = artifact.item === null ? undefined : records.items.get(artifact.item);
@@ -48,7 +42,6 @@ export function decidePublication(records: Records, artifact: Json, config: Reco
     if (decision === "exclude") reason = artifact.category === "temporary" ? "temporary" : "excluded by level";
   }
   const modules = modulesOf(config);
-  // A decision needs no module since 0.16.0: Knowledge is retired (connected-workflows.md §6.3, 0099).
   if (decision === "include" && artifact.category !== "decision" && !modules.documents) { decision = "exclude"; reason = "module off"; }
   artifact.publish = { decision, by, level, decided_at: ts(now) };
   artifact.local_reason = reason;
@@ -56,9 +49,6 @@ export function decidePublication(records: Records, artifact: Json, config: Reco
   else if (!(artifact.publication?.state === "published" && artifact.published_sha256 === artifact.sha256)) artifact.publication = { state: "pending", at: ts(now), error: null };
 }
 
-// --- Items (§5.2, §7.1) ------------------------------------------------------------------------------------------
-
-/** INPUT_INVALID at /status unless an item may be `done` (§5.2). */
 export function assertDoneAllowed(records: Records, item: Json): void {
   if (item.status !== "done") return;
   const software = records.workflow.settings.work_type === "software";
@@ -68,7 +58,6 @@ export function assertDoneAllowed(records: Records, item: Json): void {
   throw new BrainError("INPUT_INVALID", `1 problem in input: /status ${message}`, [{ pointer: "/status", message }]);
 }
 
-/** The meaning a Notion option reads as (§5.1), or null when neither map has it. */
 export function readOption(workflow: Json, option: string | null, current?: Meaning): Meaning | null {
   if (option === null) return null;
   const fold = option.toLowerCase();
@@ -87,8 +76,6 @@ export function setStatus(item: Json, status: Meaning): void {
   if (status === "done" || status === "dropped") item.claim = null;
 }
 
-// --- Operations (§7.3, §10) --------------------------------------------------------------------------------------
-
 export function openOps(records: Records, target: string, kind?: string): Json[] {
   return [...records.ops.values()].filter((op) => op.target === target && (kind === undefined || op.kind === kind) && OPEN_STATES.has(op.state));
 }
@@ -97,7 +84,6 @@ export function sortOps(ops: Json[]): Json[] {
   return ops.sort((a, b) => OP_ORDER.indexOf(a.kind) - OP_ORDER.indexOf(b.kind) || compare(a.target, b.target) || compare(a.id, b.id));
 }
 
-/** Open an operation, or replace the payload of a pending one (§7.3: at most one open per target and kind). Returns the op, or null when busy. */
 export function openOp(records: Records, kind: string, target: string, payload: Json, now: Date, busy?: Set<string>): Json | null {
   const [existing] = openOps(records, target, kind);
   const record = target.startsWith("wi-") ? records.items.get(target) : records.artifacts.get(target);
@@ -112,7 +98,6 @@ export function openOp(records: Records, kind: string, target: string, payload: 
   return op;
 }
 
-/** The Task payload an item needs (§6.1): its title and mapped status. */
 export const taskPayload = (records: Records, item: Json): Json => ({ title: item.title, status: records.workflow.status_map[item.status] });
 
 const MOVES: Record<string, readonly string[]> = {
@@ -124,7 +109,6 @@ const MOVES: Record<string, readonly string[]> = {
 
 export interface OpError { code: string; message: string; lasting: boolean }
 
-/** `op state` (§12): move an operation and record its outcome on the target. */
 export function moveOp(records: Records, op: Json, state: string, now: Date, page?: string, error?: OpError): void {
   if (!(MOVES[op.state] ?? []).includes(state)) throw new BrainError("INPUT_INVALID", `1 problem in input: /state ${op.state} → ${state} is not a move an operation makes`, [{ pointer: "/state", message: `${op.state} can't move to ${state}` }]);
   const item = op.target.startsWith("wi-") ? records.items.get(op.target) : undefined;
@@ -144,7 +128,6 @@ export function moveOp(records: Records, op: Json, state: string, now: Date, pag
     finishOp(records, op, now, page);
     return;
   }
-  // dropped (§10.3): remembered so that reconcile doesn't open it again.
   const progressTarget = item ?? (artifact?.item ? records.items.get(artifact.item) : undefined);
   if (progressTarget !== undefined) progress(progressTarget, now, `Dropped: ${op.kind}`);
   if (op.kind === "create_task" && item !== undefined) item.publication = { state: "local", at: ts(now), error: null };
@@ -163,7 +146,6 @@ export function moveOp(records: Records, op: Json, state: string, now: Date, pag
   records.deleteOp(op.id);
 }
 
-/** Close an operation as done (§6.3, §10.2): record the outcome on its target and delete its file. `values` are Notion's, when known. */
 export function finishOp(records: Records, op: Json, now: Date, page?: string, values?: { title: string; status: string | null }): void {
   const item = op.target.startsWith("wi-") ? records.items.get(op.target) : undefined;
   const artifact = op.target.startsWith("art-") ? records.artifacts.get(op.target) : undefined;
@@ -185,8 +167,6 @@ export function finishOp(records: Records, op: Json, now: Date, page?: string, v
   records.deleteOp(op.id);
 }
 
-// --- The dated summary (§9) and the Work record (§6.1) ----------------------------------------------------------
-
 export function itemCounts(records: Records): Record<Meaning, number> {
   const counts: Record<Meaning, number> = { todo: 0, in_progress: 0, waiting: 0, review: 0, done: 0, dropped: 0 };
   for (const item of records.items.values()) counts[item.status as Meaning] += 1;
@@ -195,7 +175,6 @@ export function itemCounts(records: Records): Record<Meaning, number> {
 
 const listFive = (entries: string[]): string => `${entries.slice(0, 5).join("; ")}${entries.length > 5 ? `; and ${entries.length - 5} more` : ""}`;
 
-/** The Workflow toggle's text (§9) and its hash without the date. */
 export function summaryOf(records: Records, now: Date): { markdown: string; sha256: string } {
   const workflow = records.workflow;
   const counts = itemCounts(records);
@@ -229,7 +208,6 @@ export function summaryOf(records: Records, now: Date): { markdown: string; sha2
 const notionUrl = (page: string): string => `https://www.notion.so/${page.replaceAll("-", "")}`;
 const linked = (title: string, page: unknown): string => (typeof page === "string" ? `[${title}](${notionUrl(page)})` : title);
 
-/** The Work record toggle's text (§6.1). */
 export function workRecord(records: Records, item: Json, notes: ReadonlyMap<string, Note>): string {
   const lines: string[] = [];
   if (item.scope !== "") lines.push(`Scope: ${item.scope}`);
@@ -249,8 +227,6 @@ export function workRecord(records: Records, item: Json, notes: ReadonlyMap<stri
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 }
 
-// --- Reconciliation (§8, §10.2, §10.3) -----------------------------------------------------------------------------
-
 export interface Routine { kind: string; target: string; from: unknown; to: unknown }
 
 function needsYou(kind: string, target: string, question: string, choices: string[], value?: string): Json {
@@ -269,10 +245,8 @@ const CHOICES: Record<string, string[]> = {
 
 const minute = (stamp: string): string => stamp.slice(0, 16);
 
-/** Map a destination label through §4's table: null for empty, or an option with no value. */
 const label = (table: Record<string, string>, value: string | null): string | null => (value === null || value === "" ? null : table[value.toLowerCase()] ?? null);
 
-/** The tasks of a Factory to choose from (§8.4), `in_progress` first, then in snapshot order. `holderOf` finds a task's item anywhere in the brain. */
 export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: string, brainId: string | null) => TaskHolder | null): Json[] {
   const fold = (option: string) => option.toLowerCase();
   const meaningOf = (status: string | null): Meaning | null => {
@@ -289,22 +263,16 @@ export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: strin
   return [...open.filter((task) => task.meaning === "in_progress"), ...open.filter((task) => task.meaning === "todo")];
 }
 
-/**
- * `reconcile` (§8, §10.2, §10.3): apply a Notion snapshot to the records. `factory` is given for a Factory destination (§8.4): whether its entry
- * is archived.
- */
 export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[] } {
   const workflow = records.workflow;
   const routine: Routine[] = [];
   const busy = new Set<string>();
   const readAt = new Date(snapshot.read_at);
 
-  // The destination's settings (§8.1).
   const destination = snapshot.destination as Json;
   const state = destination.workflow !== null && destination.workflow.toLowerCase() === "connected" && factory?.archived !== true ? "connected" : "paused";
   if (state !== workflow.state) { routine.push({ kind: "state_changed", target: workflow.id, from: workflow.state, to: state }); workflow.state = state; }
   const settings = workflow.settings as Json;
-  // A Factory's row carries no other setting (§4.1): the record's stay.
   const next: Json = factory !== undefined ? { ...settings } : { work_type: label(TYPE_LABELS, destination.work_type) ?? settings.work_type, logging: label(LEVEL_LABELS, destination.logging_level) ?? "tasks_and_finals" };
   if (factory === undefined) next.custom = next.logging === "custom" ? [...new Set((destination.log_artifacts as string[]).map((value) => label(ARTIFACT_LABELS, value)).filter((value): value is string => value !== null))] : settings.custom;
   for (const key of ["work_type", "logging", "custom"]) {
@@ -312,7 +280,6 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
   }
   const connected = workflow.state === "connected";
 
-  // A run starts (§10.3): attempts back to 0, failed operations retried unless they failed in 3 runs.
   if (start) for (const op of records.ops.values()) {
     if (op.attempts !== 0) op.attempts = 0;
     if (op.state === "failed" && op.runs_failed < 3) { op.state = "pending"; op.updated_at = ts(now); }
@@ -322,7 +289,6 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
   const byPage = new Map(tasks.map((task) => [task.page.replaceAll("-", ""), task]));
   const taskOf = (item: Json): Json | undefined => (item.notion !== null ? byPage.get(item.notion.page.replaceAll("-", "")) : undefined) ?? tasks.find((task) => task.brain_id === item.id);
 
-  // Interrupted operations (§10.2).
   for (const op of [...records.ops.values()]) {
     if (op.state === "in_flight") {
       if (readAt.getTime() - new Date(op.updated_at).getTime() > TEN_MINUTES) { op.state = "uncertain"; op.updated_at = ts(now); const target = records.items.get(op.target) ?? records.artifacts.get(op.target); if (target !== undefined && op.kind !== "mark_original") target.publication = { state: "uncertain", at: ts(now), error: null }; }
@@ -357,14 +323,12 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
   const held = (target: string) => [...raised.values()].some((entry) => entry.target === target);
   const wiIds = new Set(records.items.keys());
 
-  // Items (§8.2).
   for (const item of records.items.values()) {
     const task = item.notion !== null ? taskOf(item) : undefined;
     if (item.notion === null) {
       if (item.publication.state === "local" || item.approved_at === null || item.status === "dropped") continue;
       const create = openOps(records, item.id, "create_task")[0];
       if (create !== undefined) {
-        // An open create_task whose task already exists (by Brain ID) is resolved above when uncertain; a pending one just waits.
         if (create.state === "pending" && connected) openOp(records, "create_task", item.id, { ...taskPayload(records, item), brain_id: item.id }, now, busy);
         continue;
       }
@@ -380,9 +344,7 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
       continue;
     }
     const base = item.notion as Json;
-    // Status: Notion wins whenever it changed (§8.2; 0059).
     const local = workflow.status_map[item.status];
-    // A task taken with an empty status keeps "" as its base (§8.4).
     const notionChanged = (task.status ?? "") !== base.status;
     const localChanged = local !== base.status;
     let wantUpdate = false;
@@ -398,7 +360,6 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
         base.status = task.status; base.read_at = snapshot.read_at;
       }
     } else if (localChanged) wantUpdate = true;
-    // Title.
     const titleNotion = task.title !== base.title;
     const titleLocal = item.title !== base.title;
     if (titleNotion && !titleLocal) { routine.push({ kind: "title_adopted", target: item.id, from: item.title, to: task.title }); item.title = task.title; base.title = task.title; base.read_at = snapshot.read_at; }
@@ -416,20 +377,17 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
     }
   }
 
-  // Tasks under the destination that the workflow doesn't know (§8.2).
   const pages = new Set([...records.items.values()].filter((item) => item.notion !== null).map((item) => item.notion.page.replaceAll("-", "")));
   const outside = new Set((workflow.outside as string[]).map((page) => page.replaceAll("-", "")));
   const adopted = new Set(((records.adoption?.map as Json[] | undefined) ?? []).filter((entry) => entry.origin.kind === "notion").map((entry) => String(entry.origin.key).replaceAll("-", "")));
   for (const task of tasks) {
     const page = task.page.replaceAll("-", "");
-    // A task with a Factory is the user's instruction, never a question of any workflow (§8.4).
     if (factory !== undefined || task.factory === true) continue;
     if (task.archived || task.in_trash || pages.has(page) || outside.has(page) || adopted.has(page) || (task.brain_id !== null && wiIds.has(task.brain_id))) continue;
     const hint = typeof task.brain_id === "string" && /^(mtg|src)-/.test(task.brain_id) ? " It looks like an action item from a meeting or source: keep it outside?" : "";
     raise(needsYou("UNKNOWN_TASK", task.page, `"${task.title}" is under the destination but not in the workflow: adopt it, or keep it outside?${hint}`, CHOICES.UNKNOWN_TASK!));
   }
 
-  // Artifacts (§8.2).
   const files = new Map(((snapshot.artifacts as Json[] | undefined) ?? []).map((entry) => [entry.id, entry.sha256]));
   for (const artifact of records.artifacts.values()) {
     const file = files.get(artifact.id);
@@ -448,17 +406,14 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
     openOp(records, "publish_artifact", artifact.id, { sha256: artifact.sha256 }, now, busy);
   }
 
-  // Originals to mark, once their items have pages (§8.2, §11.5).
   if (connected) for (const entry of (records.adoption?.map as Json[] | undefined) ?? []) {
     if (entry.treatment === "keep" || entry.marked || records.items.get(entry.item)?.notion === null || records.items.get(entry.item) === undefined) continue;
     openOp(records, "mark_original", entry.item, { origin: entry.origin, treatment: entry.treatment }, now, busy);
   }
 
-  // Needs you: kept and repeated, never duplicated; an entry that no longer applies goes (routine resolved_itself).
   const previous = workflow.needs_you as Json[];
   const kept: Json[] = [];
   for (const entry of previous) {
-    // Repeated, not duplicated: the entry keeps its `since`, and takes the new question and value.
     const again = raised.get(entry.id);
     if (again !== undefined && again.kind === entry.kind) { kept.push({ ...again, since: entry.since }); raised.delete(entry.id); }
     else routine.push({ kind: "resolved_itself", target: entry.target, from: entry.kind, to: null });
@@ -470,9 +425,6 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
   return { routine, busy: [...busy].sort(), ops: runnable };
 }
 
-// --- Resolve (§8.2's choices) --------------------------------------------------------------------------------------
-
-/** Apply the user's answers (§8.2): returns the ids of the operations opened. */
 export function resolve(records: Records, answers: Json[], config: Record<string, unknown>, now: Date): string[] {
   const workflow = records.workflow;
   const problems: InputProblem[] = [];
@@ -510,13 +462,11 @@ export function resolve(records: Records, answers: Json[], config: Record<string
       }
       default:
         if (entry.kind === "STATUS_UNMAPPED") {
-          // The option now reads as the chosen meaning, and the item adopts it (§8.2's "adopt N").
           workflow.status_read = { ...workflow.status_read, [entry.value]: answer.choice };
           if (item!.status !== answer.choice) setStatus(item!, answer.choice as Meaning);
           if (answer.choice === "done" && item!.accepted === null) item!.accepted = { at: ts(now), statement: "Set to Done in Notion" };
           item!.notion.status = entry.value;
         }
-        // TASK_ARCHIVED:restore and UNKNOWN_TASK:adopt are done by the skill; the next reconcile sees the result.
     }
   }
   const answered = new Set(answers.map((answer) => answer.id));
@@ -524,7 +474,6 @@ export function resolve(records: Records, answers: Json[], config: Record<string
   return opened;
 }
 
-/** Approve an artifact's content (§5.3): the decision is computed once and then frozen. */
 export function approveArtifact(records: Records, artifact: Json, sha256: string, config: Record<string, unknown>, now: Date): void {
   artifact.sha256 = sha256;
   artifact.approved_at = ts(now);
@@ -536,7 +485,6 @@ export function approveArtifact(records: Records, artifact: Json, sha256: string
   }
 }
 
-/** Artifacts approved and excluded by the level that the current level would include (§4, `publish-history`). */
 export function publishHistory(records: Records): string[] {
   const settings = records.workflow.settings as Json;
   return [...records.artifacts.values()]

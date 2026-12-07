@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { Ajv2020, type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
 
-/** The JSON Schemas of spec/schemas/, the single source of truth for file shapes. */
 const SCHEMA_DIR = new URL("../../spec/schemas/", import.meta.url);
 
 type JsonObject = Record<string, any>;
@@ -11,18 +10,12 @@ export interface SchemaSet {
   note: ValidateFunction;
   proposal: ValidateFunction;
   brain: ValidateFunction;
-  /** spec/skills-delivery.md §2 and §3 (decision 0059). */
   skillsSnapshot: ValidateFunction;
   skillsLock: ValidateFunction;
-  /** spec/linked-repos.md §2 (decision 0066). */
   linkKit: ValidateFunction;
-  /** A `$defs` entry of spec/schemas/workflow.schema.json: `workflow`, `item`, `artifact`, `op`, `adoption`, `snapshot`, `adoptionInput`, `pointer`. */
   workflow(def: string): ValidateFunction;
-  /** A `$defs` entry of spec/schemas/assistant.schema.json: `snapshot`, `dismissals`, `dismissInput` (spec/assistant.md). */
   assistant(def: string): ValidateFunction;
-  /** A `$defs` entry of spec/schemas/weekly.schema.json: `plan`, `selectInput`, `selection`, `recordInput`, `state`, `attempt` (spec/weekly-review.md). */
   weekly(def: string): ValidateFunction;
-  /** Frontmatter keys each type declares (core + knowledge + type fields). */
   knownKeys(type: string): ReadonlySet<string> | undefined;
 }
 
@@ -56,7 +49,6 @@ export function loadSchemas(): SchemaSet {
   ajv.addSchema(assistant);
   ajv.addSchema(weekly);
 
-  // A type may declare its own keys inside `allOf` (a Document's origin and promoted_from do), so those count as declared too.
   const keys = (schema: JsonObject | undefined): string[] => [
     ...Object.keys(schema?.properties ?? {}),
     ...(Array.isArray(schema?.allOf) ? (schema.allOf as JsonObject[]).flatMap((part) => Object.keys(part.properties ?? {})) : []),
@@ -84,7 +76,6 @@ export function loadSchemas(): SchemaSet {
   return cached;
 }
 
-/** Readable messages for the errors that matter (composition keywords are noise). */
 export function describeErrors(errors: readonly ErrorObject[] | null | undefined): string[] {
   const messages = (errors ?? [])
     .filter((error) => !["if", "anyOf", "allOf", "oneOf"].includes(error.keyword))

@@ -8,9 +8,6 @@ import { correctionCursor, type CarryEntry, type PlanData } from "./weekly-plan.
 import { CAPS, type Item, type Selection } from "./weekly-select.ts";
 import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, type RowSlot, type WeeklyState } from "./weekly-state.ts";
 
-// `brain weekly record`: the report's body (spec/weekly-review.md §3: Your week, then Clean-up), its shape check and word cap (§3.3), the row's
-// labels and bases, the carry-over (§15.6), and the next state (§9.5).
-
 export const MAX_WORDS = 450;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -22,7 +19,6 @@ const LINE_CHARS = 200;
 const DATED = new RegExp(`\\b\\d{1,2} (${MONTHS.join("|")})\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b`);
 const NOTION_PAGE = /^https:\/\/www\.notion\.so\/[0-9a-f]{32}$/;
 
-/** A mechanical item `cleanup apply` applied in this run (its `data.applied`, as returned). */
 export interface Cleaned { proposal: string; tidy: string; title: string; commit: string }
 export interface RecordInput {
   plan: PlanData; selection: Selection; proposals: Array<{ key: string; proposal: string }>;
@@ -32,13 +28,11 @@ export interface RecordInput {
 export const NOTHING_NEW = "- Nothing new this week.";
 export const NO_PROBLEM = "- No overdue, stalled or blocked work.";
 
-/** `9 Nov 2026`. */
 export function dayMonthYear(date: string): string {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
-/** The report's title (§2): `Weekly review · 9–15 Nov 2026`, or `30 Nov–6 Dec 2026` across a month, `29 Dec 2025–4 Jan 2026` across a year. */
 export function weeklyTitle(monday: string): string {
   const sunday = addDays(monday, 6);
   const [y1, m1, d1] = monday.split("-").map(Number) as [number, number, number];
@@ -47,14 +41,12 @@ export function weeklyTitle(monday: string): string {
   return `Weekly review · ${range}`;
 }
 
-/** `Mon 2 Nov 08:04`, in the machine's time zone. */
 function localStamp(timestamp: string): string {
   const at = new Date(timestamp);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${WEEKDAYS[at.getDay()]} ${at.getDate()} ${MONTHS[at.getMonth()]} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
-/** The checks of cli.md §5.34 and the shape check of weekly-review.md §3.3 that need no file: [] when the input may be recorded. */
 export function recordProblems(input: RecordInput, now: Date, current: WeeklyState | null, notes: ReadonlyMap<string, Note>, publishAuto: boolean): InputProblem[] {
   const problems: InputProblem[] = [];
   const { plan, selection } = input;
@@ -92,7 +84,6 @@ export function recordProblems(input: RecordInput, now: Date, current: WeeklySta
     if (cleaned.has(entry.proposal)) problems.push({ pointer: `/cleaned/${index}/proposal`, message: `${entry.proposal} is listed twice` });
     cleaned.add(entry.proposal);
   });
-  // The report is the week's Inbox row, whatever the modules; an unattended run publishes it only with settings.publish auto (weekly-review.md §9.3).
   if (input.publish && input.mode === "unattended" && !publishAuto) problems.push({ pointer: "/publish", message: "is true from an unattended run while settings.publish isn't auto: the report waits for the next attended publish (weekly-review.md §9.3)" });
   const thisWeek = current?.weeks[plan.week];
   const sameCounts = JSON.stringify(thisWeek?.counts ?? { actions: 0, doubtful: 0, cleaned: 0, targets: 0, queued: 0 }) === JSON.stringify(plan.week_state.counts);
@@ -101,7 +92,6 @@ export function recordProblems(input: RecordInput, now: Date, current: WeeklySta
   return problems;
 }
 
-/** One to-do of the row (§3.3): its label, the proposal it maps to, and the line's text without the to-do box. */
 export interface RowLine { label: string; proposal: string; text: string }
 export interface Row { A: RowLine[]; C: RowLine[]; U: RowLine[]; slots: Record<string, RowSlot>; moved: Map<string, CarryEntry[]>; queuedCarried: string[]; dropped: string[] }
 
@@ -109,13 +99,8 @@ const clip = (text: string, room: number): string => (text.length <= room ? text
 const titleOf = (get: (id: string) => Note | undefined, id: unknown): string => String(get(String(id))?.attributes.title ?? id);
 const quote = (text: string) => `"${text}"`;
 
-/** A notion_change's property by its Notion name (§15.5). */
 export const NOTION_PROPERTY: Readonly<Record<string, string>> = { status: "Status", due: "Due", project: "Project", area: "Area", archived: "Archived" };
 
-/**
- * A notion_change value in words (§3.3 A Notion change in words, §15.5): a related page by the title of the note whose `notion` is that page
- * (cli.md §5.14.1), never its id; a date as `D Mon YYYY`; `yes` or `no`; `none` when empty.
- */
 export function notionValueWords(property: string, value: unknown, notes: readonly Note[]): string {
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) return "none";
   if (typeof value === "boolean") return value ? "yes" : "no";
@@ -133,7 +118,6 @@ export function notionValueWords(property: string, value: unknown, notes: readon
   return String(value);
 }
 
-/** A notion_change as the row says it (§3.3 A Notion change in words), `page` being the row's Name. */
 function notionChangeText(a: Record<string, unknown>, notes: readonly Note[]): string {
   const page = String(a.page_title ?? "the page");
   const property = String(a.property);
@@ -147,10 +131,8 @@ function notionChangeText(a: Record<string, unknown>, notes: readonly Note[]): s
   }
 }
 
-/** A `no_area` placement (0.19.0): a proposal written from a `no_area` finding (§3.3 A placement in words). */
 const isPlacement = (a: Record<string, unknown>): boolean => typeof a.finding === "string" && a.finding.startsWith("no_area:");
 
-/** What the change does, in words (§3.3, §15.5): the whole change, from the proposal. `notes` name a notion_change's related pages. */
 export function changeText(a: Record<string, unknown>, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
   const target = titleOf(get, a.target);
   if (isPlacement(a) && a.kind === "set_field") return `Put ${quote(target)} in ${titleOf(get, a.after)}`;
@@ -170,16 +152,10 @@ export function changeText(a: Record<string, unknown>, get: (id: string) => Note
   }
 }
 
-/** Why the mechanical item was applied, short (§3.3 Already cleaned). */
 function cleanedReason(tidy: string): string {
   return ({ pair_half: "one side of a pair was missing", moved_link: "its file was renamed", repeated_value: "a value was listed twice", exact_duplicate: "same title and text", stale_draft: "never reviewed, nothing links to it" } as Record<string, string>)[tidy] ?? "a mechanical fix";
 }
 
-/**
- * The row of this week (§3.3, §9.5): the labels of its Actions, doubtful items and cleaned items, kept from this week's earlier row and numbered
- * after the highest, with each line's text; which earlier rows lose items to it (§15.6); and the proposals of this week's earlier row no longer
- * offered, which leave it.
- */
 export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[]): Row {
   const { selection, plan } = input;
   const reports = (id: string) => posix.relative("reports", get(id)?.path ?? "");
@@ -204,14 +180,12 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       const shortWhat = clip(what, Math.max(40, room - 40));
       row.A.push({ label, proposal, text: `${label} · ${shortWhat} (${clip(why, room - shortWhat.length - 3)})` });
     } else {
-      // A placement says why it is recommended: its evidence text, the proposal's `why` (§3.3 A placement in words).
       const reason = isPlacement(a) ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
       const tail = ` · recommended: yes${reason} · [Show the change]()`;
       row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)} · recommended: yes${reason} · [Show the change](${reports(proposal)})` });
     }
     row.slots[label] = { proposal, base: [] };
   }
-  // Already cleaned: this week's earlier cleaned items still applied, then this run's, in the order applied.
   const cleaned = [
     ...Object.entries(previous).filter(([label, slot]) => label.startsWith("U") && get(slot.proposal)?.attributes.status === "applied").sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1))).map(([, slot]) => slot.proposal),
     ...input.cleaned.map((entry) => entry.proposal),
@@ -224,7 +198,6 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
     row.U.push({ label, proposal, text: `${label} · ${clip(pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
     row.slots[label] = { proposal, base: [] };
   }
-  // Carried items (§15.6): every carried item leaves its row, into this one or back to the queue.
   const admitted = new Set(selection.items.map((item) => item.proposal).filter((id): id is string => id !== null));
   for (const entry of plan.carry) {
     const queued = selection.queued.some((q) => q.proposal === entry.proposal);
@@ -239,7 +212,6 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
 
 export interface Rendered { body: string; header: [string, string]; problems: InputProblem[]; words: number }
 
-/** The body of weekly-review.md §3: the header, Your week and Clean-up, the skill's prose checked and the rest rendered here. */
 export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>): Rendered {
   const { plan, selection } = input;
   const problems: InputProblem[] = [];
@@ -266,18 +238,16 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
       if (NOTION_PAGE.test(target)) { if (!taskUrls.has(target)) problems.push({ pointer, message: `${target} is no task page of the plan` }); continue; }
       if (/^[a-z][a-z0-9+.-]*:/i.test(target)) { problems.push({ pointer, message: `${target} is neither a note nor a task page` }); continue; }
       let decoded = target.split(/[?#]/)[0]!;
-      try { decoded = decodeURIComponent(decoded); } catch { /* keep */ }
+      try { decoded = decodeURIComponent(decoded); } catch {}
       if (!byPath.has(posix.normalize(posix.join("reports", decoded)))) problems.push({ pointer, message: `link ${target} doesn't resolve to a note` });
     }
   };
 
-  // In short (§3.2): one or two sentences, one line.
   const inShort = input.in_short.trim();
   if (inShort === "" || inShort.includes("\n")) problems.push({ pointer: "/in_short", message: "must be one line: one or two sentences on the week" });
   else if ((inShort.match(/[.!?](\s|$)/g) ?? []).length > 2) problems.push({ pointer: "/in_short", message: "is at most two sentences" });
   linkProblems(inShort, "/in_short");
 
-  // Highlights (§3.2): at most 6 bullets, labels in order, each linked and dated; or the nothing-new line.
   const nothingNew = input.highlights.length === 1 && input.highlights[0] === NOTHING_NEW;
   if (!nothingNew) {
     if (input.highlights.length === 0) problems.push({ pointer: "/highlights", message: `is at least one bullet, or ${NOTHING_NEW}` });
@@ -296,7 +266,6 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     });
   }
 
-  // Focus first (§3.2): 1 to 3 numbered lines, or the no-problem line.
   const focus = input.focus_first;
   if (!(focus.length === 1 && focus[0] === NO_PROBLEM)) {
     if (focus.length < 1 || focus.length > FOCUS_LINES) problems.push({ pointer: "/focus_first", message: `holds 1 to ${FOCUS_LINES} numbered lines, or ${NO_PROBLEM}` });
@@ -306,7 +275,6 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     });
   }
 
-  // Done this week (§3.2): rendered here from the plan, newest first.
   const short = (date: string) => dayMonthYear(date).replace(/ \d{4}$/, "");
   const done = plan.done.slice(0, DONE_LINES).map((entry) => entry.kind === "task"
     ? `- [${entry.title}](${entry.url})${entry.project === null ? "" : ` (${entry.project})`}, done ${short(entry.date)}.`
@@ -328,7 +296,6 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     ...(clarify > 0 ? [`${clarify} correction match${clarify === 1 ? " needs" : "es need"} clarification: say "weekly review corrections".`] : []),
     ...(partialLine !== "" ? [partialLine] : []),
   ];
-  // Needs a place (§3.3, 0.19.0): the `no_area` findings that are no item, and that no proposal waits for.
   const itemKeys = new Set(selection.items.map((item) => item.key));
   const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;
   const needsPlace = unplaced === 0 ? [] : ["**Needs a place**", `- ${unplaced} ${unplaced === 1 ? "row has" : "rows have"} no Area and no one Area I can suggest: say *place them* in Claude Code or Codex.`];
@@ -338,22 +305,18 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     needsPlace,
   ].filter((part) => part.length > 0);
   const cleanUp = parts.length === 0 ? ["- Nothing to clean up this week."] : parts.flatMap((part, index) => (index === 0 ? part : ["", ...part]));
-  // Shape (§3.3): every label once; a Clean-up line at most 200 characters, link targets not counted.
   const labels = [...row.A, ...row.C, ...row.U].map((line) => line.label);
   if (new Set(labels).size !== labels.length) problems.push({ pointer: "/selection/items", message: "a label is used twice" });
   for (const line of cleanUp) if (line.replace(/\]\([^)]*\)/g, "]()").length > LINE_CHARS) problems.push({ pointer: "/cleaned", message: `a Clean-up line is over ${LINE_CHARS} characters` });
   const sections = ["## Your week", ...yourWeek, "", "## Clean-up", ...cleanUp];
   const body = `${line1}\n${line2}\n\n${sections.join("\n")}\n`;
-  // Your week's words (§3.3): neither the header, the to-dos' text nor link targets.
   return { body, header: [line1, line2], problems, words: wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n")) };
 }
 
-/** Words of a text without its link targets (§3.3): tokens holding a letter or a digit. */
 export function wordCount(text: string): number {
   return text.replace(/\]\(\s*<?[^)\s>]+>?\s*\)/g, "]").split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }
 
-/** An earlier week's report once its items moved (§15.6): the moved to-dos replaced by one `Moved to …` line, a part left empty dropped. */
 export function movedBody(body: string, labels: ReadonlySet<string>, week: string, actions: number, cleanUp: number): string {
   const moved = `Moved to Week of ${dayMonthYear(mondayOfWeek(week))}: ${actions} action${actions === 1 ? "" : "s"} and ${cleanUp} clean-up item${cleanUp === 1 ? "" : "s"}.`;
   const out: string[] = [];
@@ -363,18 +326,15 @@ export function movedBody(body: string, labels: ReadonlySet<string>, week: strin
     if (label !== undefined && labels.has(label)) { if (!placed) { out.push(moved); placed = true; } continue; }
     out.push(line);
   }
-  // A part whose to-dos all moved keeps no heading of its own.
   return out.filter((line, index) => !((line === "**Actions**" || line === "**For you to tick**") && !/^- \[[ xX]\] /.test(out[index + 1] ?? ""))).join("\n");
 }
 
-/** The state after a recorded run (§9.5). */
 export function nextState(current: WeeklyState, input: RecordInput, report: { id: string; path: string }, row: Row): WeeklyState {
   const { plan, selection } = input;
   const week = plan.week;
   const previous = current.weeks[week];
   const windowSkip = previous?.window_skip ?? (current.last_success !== null && compareCodePoints(current.last_success.week, week) < 0 ? current.last_success.covered_on_to : []);
   const items = [...new Set([...(previous?.items ?? []), ...selection.items.map((item) => item.key)])];
-  // The correction cursor as the week found it: a rerun lists the same claims, and this run's outcome is applied to it, never to its own write (§8.1).
   const before = correctionCursor(current, week);
   const counts = { ...selection.counts, cleaned: row.U.length };
   const weeks: WeeklyState["weeks"] = { ...current.weeks, [week]: { report: report.id, path: report.path, window_from: plan.window.from, window_skip: windowSkip, input_hash: plan.input_hash, counts, items, row: row.slots, carried_to: null, corrections_from: before } };
@@ -382,7 +342,6 @@ export function nextState(current: WeeklyState, input: RecordInput, report: { id
   const kept = Object.keys(weeks).sort(compareCodePoints).slice(-KEEP_WEEKS);
   const toDate = plan.window.to.slice(0, 10);
 
-  // shown: the items, and every other finding shown this week (Focus first only), so they don't hold off a quiet week (§9.1).
   const shown = new Map(current.shown.map((entry) => [entry.key, entry]));
   const itemKeys = new Set(selection.items.map((item) => item.key));
   for (const item of selection.items) shown.set(item.key, { key: item.key, week, category: item.category, evidence_hash: item.evidence_hash, ...(item.days_late === undefined ? {} : { days_late: item.days_late }), ...(item.days_idle === undefined ? {} : { days_idle: item.days_idle }) });

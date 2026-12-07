@@ -4,8 +4,6 @@ import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, type InputProblem } from "./input.ts";
 import type { Kit, Meaning, TaskSource } from "./link-kit.ts";
 
-// The task sources and the read-only rollup of spec/linked-repos.md §2.4 and §4.
-
 export interface TaskItem { key: string; title: string; raw: string; meaning: Meaning | null; url?: string }
 
 export interface IssueInput { fetched_at: string; items: Array<{ number: number; title: string; state: string; state_reason?: string; labels: string[]; url: string; closed_at?: string | null }> }
@@ -19,10 +17,8 @@ const DEFAULT_MAPS: Record<string, Record<string, Meaning>> = {
 
 const norm = (raw: string): string => raw.trim().toLowerCase();
 
-/** The checklist map of a plan that is no task source (connected-workflows.md §9.1): §2.4's default. */
 export const checklistMap = (): Map<string, Meaning> => new Map(Object.entries(DEFAULT_MAPS.checklist!).map(([raw, meaning]) => [norm(raw), meaning]));
 
-/** The status map of a source: its default, with the kit's entries added, a kit entry winning on the same key (§2.4). Keys normalised. */
 export function statusMap(kit: Kit): Map<string, Meaning> {
   const source = kit.tasks?.source;
   const base = source === undefined || source.kind === "notion" ? {} : DEFAULT_MAPS[source.kind === "markdown" ? source.format : source.kind]!;
@@ -32,7 +28,6 @@ export function statusMap(kit: Kit): Map<string, Meaning> {
   return map;
 }
 
-/** The lines a Markdown source reads (§2.4): LF lines without a trailing CR, outside fenced code blocks, at most 2,000 characters; each with its 0-based index among the file's LF lines (`brain recall`'s stopped line, memory.md §5.1). */
 export function readableLinesWithIndex(text: string): Array<{ index: number; line: string }> {
   const lines: Array<{ index: number; line: string }> = [];
   let fence: string | null = null;
@@ -52,7 +47,6 @@ export function readableLinesWithIndex(text: string): Array<{ index: number; lin
 
 const lineKey = (title: string): string => `line:${createHash("sha256").update(title.trim(), "utf8").digest("hex").slice(0, 12)}`;
 
-/** Give a repeated key `#2`, `#3`… in source order (§2.4). */
 export function dedupe<T extends { key: string }>(items: T[]): T[] {
   const seen = new Map<string, number>();
   for (const item of items) {
@@ -63,14 +57,12 @@ export function dedupe<T extends { key: string }>(items: T[]): T[] {
   return items;
 }
 
-/** The items of a Markdown source (§2.4), each with its raw status and meaning. */
 export function parseMarkdownTasks(text: string, source: MarkdownSource, map: Map<string, Meaning>): TaskItem[] {
   return dedupe(parseMarkdownLines(text, source, map).map(({ item }) => item));
 }
 
 export type MarkdownSource = Extract<TaskSource, { kind: "markdown" }>;
 
-/** The same items, each with the 0-based index of its line and its key not yet made unique. */
 export function parseMarkdownLines(text: string, source: MarkdownSource, map: Map<string, Meaning>): Array<{ item: TaskItem; line: number }> {
   const items: Array<{ item: TaskItem; line: number }> = [];
   const regexp = source.format === "pattern" ? new RegExp(source.pattern, "u") : null;
@@ -93,7 +85,6 @@ export function parseMarkdownLines(text: string, source: MarkdownSource, map: Ma
   return items;
 }
 
-/** Validate the issue input of `repo tasks` and `repo health` (cli.md §5.29). */
 export function checkIssueInput(value: unknown, kind: "github" | "gitlab"): IssueInput {
   const problems: InputProblem[] = [];
   if (!isRecord(value)) throw new BrainError("INPUT_INVALID", "The issue input must be a JSON object", [{ pointer: "", message: "must be an object" }]);
@@ -114,7 +105,6 @@ export function checkIssueInput(value: unknown, kind: "github" | "gitlab"): Issu
   return value as unknown as IssueInput;
 }
 
-/** The items of GitHub or GitLab issues (§2.4): an open issue takes its first mapped label's meaning; a closed one ignores labels. */
 export function parseIssues(input: IssueInput, kind: "github" | "gitlab", map: Map<string, Meaning>): TaskItem[] {
   return input.items.map((issue) => {
     let raw: string;
@@ -137,7 +127,6 @@ export function countItems(items: readonly TaskItem[]): Counts {
   return counts;
 }
 
-/** done ÷ (total − dropped), rounded; null when no item is non-dropped (0055). */
 export function percentOf(done: number, total: number, dropped: number): number | null {
   const base = total - dropped;
   return base <= 0 ? null : Math.round((done / base) * 100);
@@ -158,17 +147,14 @@ export function unmappedOf(items: readonly TaskItem[]): Array<{ raw: string; cou
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (value: number): string => String(value).padStart(2, "0");
 
-/** `3 Nov 2026, 14:20` in UTC. */
 export function formatAsOf(date: Date): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
-/** `3 Nov` in UTC. */
 export function formatDay(date: Date): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 
-/** `{a} x · {b} y`: the parts whose count is 0 left out. */
 export function countParts(parts: ReadonlyArray<readonly [number, string]>, separator: string): string {
   return parts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`).join(separator);
 }
@@ -182,7 +168,6 @@ export function sourceLabel(source: TaskSource): string {
 
 const LISTED: ReadonlyArray<readonly [Meaning, string]> = [["in_progress", "In progress"], ["review", "In review"], ["waiting", "Waiting"], ["todo", "To do"]];
 
-/** The counts line of §4: a zero part left out, dropped outside the percentage, unmapped items inside the open ones; "" with no item. */
 export function countsLine(counts: Counts): string {
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const open = counts.todo + counts.in_progress + counts.waiting + counts.review + counts.unmapped;
@@ -191,7 +176,6 @@ export function countsLine(counts: Counts): string {
   return [countParts([[counts.done, "completed"], [counts.dropped, "dropped"]], " · "), open > 0 ? `${open} open${detail === "" ? "" : ` (${detail})`}` : "", percent === null ? "" : `${percent}%`].filter((part) => part !== "").join(" · ");
 }
 
-/** The toggle text of §4 (normative). */
 export function rollupMarkdown(name: string, source: TaskSource, asOf: Date, items: readonly TaskItem[]): string {
   const first = `As of ${formatAsOf(asOf)} · from ${name} (${sourceLabel(source)})`;
   const capped = source.kind !== "markdown" && items.length >= 1000 ? " · first 1000 issues" : "";

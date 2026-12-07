@@ -7,22 +7,17 @@ export type ViewKind = "brief" | "decision_log" | "area_brief";
 
 export interface DerivedView {
   kind: ViewKind;
-  /** The exact marker-delimited block, without a trailing newline. */
   generatedBlock: string;
-  /** Project (or area) plus the canonical notes that rendered item lines. */
   generatedFrom: string[];
 }
 
 const CURRENT_ASSESSMENTS = new Set(["accepted", "provisional", "contested"]);
-/** A Decision log line of a draft, in the words of the Brief's waiting line (schema §16.1, §16.2). */
 const WAITING = "waiting for your decision";
 
-/** Render one project view, or an area's brief, from canonical notes only (spec/schema.md §16). */
 export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[], options: { documents?: boolean } = {}): DerivedView {
   const canonical = notes.filter((note) => note.type !== "view");
   const byId = new Map(canonical.map((note) => [note.id, note]));
   const generated = new Set<string>([project.id]);
-  // A note in the awaiting-cleanup form is shown by type and id, with no link, and rests nothing of the view on it (cli §5.9, schema §16).
   const link = (note: Note) => titleWithheld(note) ? citeLabel(note) : noteLink(kind === "area_brief" ? areaBriefPath(project) : projectViewPath(project, kind), note);
   const title = (note: Note) => titleWithheld(note) ? "" : text(note.attributes.title);
   const add = (note: Note) => {
@@ -35,7 +30,6 @@ export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[]
     : kind === "area_brief"
       ? areaBriefSections(project, canonical, byId, title, add)
       : decisionLogSections(project, canonical, byId, title, add, link);
-  // `## Documents` closes both briefs when the Documents module is on (0089, schema §16.1 item 7, §16.3 item 4).
   if (options.documents === true && kind !== "decision_log") {
     const belongs = kind === "brief" ? (note: Note) => belongsToProject(note, project) : belongsToArea(project, byId);
     sections.push(documentsSection(canonical, belongs, add));
@@ -44,17 +38,14 @@ export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[]
   return { kind, generatedBlock, generatedFrom: [...generated].sort(compareCodePoints) };
 }
 
-/** An area's brief: `areas/briefs/<slug of the area's file name>.md` (spec/schema.md §16.3). */
 export function areaBriefPath(area: Note): string {
   return `areas/briefs/${posix.basename(area.path, ".md")}.md`;
 }
 
-/** The standard view filename beside a project's `project.md`. */
 export function projectViewPath(project: Note, kind: ViewKind): string {
   return `${posix.dirname(project.path)}/${kind === "brief" ? "brief.md" : "decision-log.md"}`;
 }
 
-/** Exactly one standalone start/end marker, in order, is required before replacement. */
 export function generatedBlockRange(body: string): { start: number; end: number } | undefined {
   const start = markerPositions(body, "<!-- @generated:start -->");
   const end = markerPositions(body, "<!-- @generated:end -->");
@@ -112,7 +103,6 @@ function briefSections(
   return [status, goalSection, peopleSection, decisionsSection, questionsSection, meetingsSection];
 }
 
-/** An area's brief (spec/schema.md §16.3). */
 function areaBriefSections(
   area: Note,
   notes: readonly Note[],
@@ -131,7 +121,6 @@ function areaBriefSections(
   return [projectsSection, recentDecisions(notes, belongs, add), openQuestions(notes, belongs, add, 10)];
 }
 
-/** `## Recent decisions`: reviewed current decisions, newest first, at most 5 (spec/schema.md §16.1 item 4). */
 function recentDecisions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string): string[] {
   const candidates = notes
     .filter((note) => note.type === "decision" && belongs(note) && CURRENT_ASSESSMENTS.has(String(note.attributes.assessment)))
@@ -140,10 +129,6 @@ function recentDecisions(notes: readonly Note[], belongs: (note: Note) => boolea
     `- ${text(decision.attributes.date)} — ${add(decision)} (${text(decision.attributes.assessment)})`);
 }
 
-/**
- * `## Open questions and risks` (0099 §7): reviewed questions of either kind with no answer and not dropped, newest first; a risk is labelled
- * and a tracked one links its task (spec/schema.md §16.1 item 5).
- */
 function openQuestions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string, limit: number): string[] {
   const candidates = notes
     .filter((note) => note.type === "question" && belongs(note) && note.attributes.answer === undefined && note.attributes.dropped === undefined)
@@ -154,15 +139,10 @@ function openQuestions(notes: readonly Note[], belongs: (note: Note) => boolean,
   });
 }
 
-/** A Notion page's URL from its id: `https://www.notion.so/<id without dashes>` (spec/schema.md §16.1 item 5). */
 export function taskUrl(pageId: string): string {
   return `https://www.notion.so/${pageId.replaceAll("-", "")}`;
 }
 
-/**
- * Only `reviewed` notes make item lines (0041). With none, the drafts that would qualify are
- * counted in a waiting line, and produce no item line.
- */
 function reviewedSection(heading: string, candidates: readonly Note[], limit: number, line: (note: Note) => string): string[] {
   const reviewed = candidates.filter((note) => note.attributes.lifecycle === "reviewed").slice(0, limit);
   if (reviewed.length > 0) return [heading, ...reviewed.map(line)];
@@ -178,13 +158,11 @@ function decisionLogSections(
   add: (note: Note) => string,
   link: (note: Note) => string,
 ): string[][] {
-  // An archived decision that was not superseded was never taken (a rejected draft): it is in no section (schema §16.2, eligibility §8 rule 7).
   const decisions = notes.filter((note) => note.type === "decision" && belongsToProject(note, project)
     && (note.attributes.lifecycle !== "archived" || note.attributes.assessment === "superseded"));
   const current = decisions.filter((note) => CURRENT_ASSESSMENTS.has(String(note.attributes.assessment))).sort(sortDescendingBy("date"));
   const superseded = decisions.filter((note) => note.attributes.assessment === "superseded").sort(sortDescendingBy("valid_until"));
 
-  // A draft keeps its place but says it waits for your decision, and states no assessment you haven't given (schema §16.2, CC-261).
   const draft = (decision: Note) => decision.attributes.lifecycle === "draft";
   const currentSection = ["## Current", ...(current.length === 0 ? ["- None"] : current.map((decision) => {
     const older = relationTarget(decision, "supersedes", byId);
@@ -208,16 +186,11 @@ function relationTarget(note: Note, type: string, byId: ReadonlyMap<string, Note
   return undefined;
 }
 
-/** A note belongs to the area through its own area or the area of one of its projects (schema §16.3). */
 function belongsToArea(area: Note, byId: ReadonlyMap<string, Note>): (note: Note) => boolean {
   return (note) => note.attributes.area === area.id
     || list(note.attributes.projects).some((id) => typeof id === "string" && byId.get(id)?.attributes.area === area.id);
 }
 
-/**
- * `## Documents`: reviewed Documents that belong, not archived, last updated first, at most 10, then `- N more` (schema §16.1 item 7).
- * With none reviewed, the drafts that would qualify make the waiting line.
- */
 function documentsSection(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string): string[] {
   const updated = (note: Note) => text(note.attributes.updated ?? note.attributes.created);
   const candidates = notes

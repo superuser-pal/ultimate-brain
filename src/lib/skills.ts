@@ -8,18 +8,15 @@ import { BrainError } from "./errors.ts";
 export interface InstalledProduct { root: string; version: string; source: boolean; }
 let productRootOverride: { root: string; source?: boolean } | undefined;
 
-/** Test seam for the package location and whether it is a source checkout. */
 export function setInstalledProductRootForTests(root: string | undefined, source?: boolean): void {
   productRootOverride = root === undefined ? undefined : { root, source };
 }
 
-/** The Ultimate Assistant sub-agent: a product-owned file, written whole from `templates/brain/` (spec/assistant.md §10, cli.md §5.15 step 2a). */
 export const SUB_AGENT = ".claude/agents/ultimate-assistant.md";
 
-/** Resolve the package containing the running module, never a package found on PATH. */
 export function installedProduct(): InstalledProduct {
   let folder = productRootOverride?.root ?? resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-  try { folder = realpathSync(folder); } catch { /* diagnosed below */ }
+  try { folder = realpathSync(folder); } catch {}
   for (;;) {
     const manifest = join(folder, "package.json");
     if (existsSync(manifest)) {
@@ -38,11 +35,6 @@ export function installedProduct(): InstalledProduct {
   }
 }
 
-/**
- * Refuses (OUTSIDE_ROOT) a product-owned path under `root` whose existing parts are a symbolic link, a non-folder
- * where a folder is needed, or a non-file at the end, so a write or removal can't follow a link out of the repo.
- * Call it while planning, before anything is written.
- */
 export async function assertPlainPath(root: string, path: string, last: "file" | "folder" = "file"): Promise<void> {
   const parts = path.split("/");
   for (let index = 1; index <= parts.length; index += 1) {

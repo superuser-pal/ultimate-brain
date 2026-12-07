@@ -1,5 +1,3 @@
-/** SemVer 2.0.0 precedence and the CLI range of a skill snapshot (spec/skills-delivery.md §1, §2.1). No build metadata. */
-
 export interface Version { major: number; minor: number; patch: number; prerelease: string[] }
 export interface Comparator { operator: ">=" | ">" | "<=" | "<" | "="; version: string }
 
@@ -14,7 +12,6 @@ export function parseVersion(value: string): Version | undefined {
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), prerelease: match[4] === undefined ? [] : match[4].split(".") };
 }
 
-/** Negative when `left` has lower precedence than `right`, 0 when equal. Both must parse. */
 export function comparePrecedence(left: string, right: string): number {
   const a = parseVersion(left); const b = parseVersion(right);
   if (a === undefined || b === undefined) throw new Error(`not a version: ${a === undefined ? left : right}`);
@@ -63,13 +60,11 @@ export function satisfies(version: string, range: string): boolean {
   return comparators(range).every((comparator) => holds(version, comparator));
 }
 
-/** Fails a `<` or `<=` comparator, or an `=` comparator whose version it exceeds. */
 export function isNewerThanRange(version: string, range: string): boolean {
   return comparators(range).some((comparator) => !holds(version, comparator)
     && (comparator.operator === "<" || comparator.operator === "<=" || (comparator.operator === "=" && comparePrecedence(version, comparator.version) > 0)));
 }
 
-/** Fails a `>` or `>=` comparator, or an `=` comparator whose version exceeds it. */
 export function isOlderThanRange(version: string, range: string): boolean {
   return comparators(range).some((comparator) => !holds(version, comparator)
     && (comparator.operator === ">" || comparator.operator === ">=" || (comparator.operator === "=" && comparePrecedence(version, comparator.version) < 0)));

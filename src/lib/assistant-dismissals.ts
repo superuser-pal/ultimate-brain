@@ -6,8 +6,6 @@ import type { ErrorObject } from "ajv";
 import type { InputProblem } from "./input.ts";
 import { loadSchemas } from "./schemas.ts";
 
-// The dismissal store `_assistant/dismissals.json` (spec/assistant.md §8): JSON, not a note, written only by `brain assistant dismiss`.
-
 export const DISMISSALS_PATH = "_assistant/dismissals.json";
 export const DISMISS_DAYS = 30;
 export const DAY_MS = 86_400_000;
@@ -20,14 +18,11 @@ export interface Dismissal {
 }
 
 export interface DismissalStore {
-  /** Whether the file exists. */
   exists: boolean;
   entries: Dismissal[];
-  /** What makes the file unusable: unreadable JSON, a schema failure, a repeated key. Empty when it is fine or missing. */
   problems: string[];
 }
 
-/** Read the store; never throws on content problems (lint reports them, the commands refuse with DISMISSALS_UNREADABLE). */
 export function readDismissals(root: string): DismissalStore {
   const path = join(root, DISMISSALS_PATH);
   if (!existsSync(path)) return { exists: false, entries: [], problems: [] };
@@ -39,7 +34,6 @@ export function readDismissals(root: string): DismissalStore {
   }
   const validate = loadSchemas().assistant("dismissals");
   const problems = validate(value) ? [] : schemaProblems(validate.errors).map((problem) => `${DISMISSALS_PATH} ${problem.pointer || "/"}: ${problem.message}`);
-  // A repeated key is its own problem, reported even beside schema failures (cli.md §5.10: one issue per problem).
   const listed = typeof value === "object" && value !== null && Array.isArray((value as { dismissals?: unknown }).dismissals) ? (value as { dismissals: unknown[] }).dismissals : [];
   const seen = new Set<string>();
   for (const entry of listed) {
@@ -51,14 +45,12 @@ export function readDismissals(root: string): DismissalStore {
   return { exists: true, entries: problems.length === 0 ? (value as { dismissals: Dismissal[] }).dismissals : [], problems };
 }
 
-/** The file's bytes (assistant.md §8): 2-space indent, keys in order, entries sorted by key, one trailing newline. */
 export function serializeDismissals(entries: readonly Dismissal[]): string {
   const sorted = [...entries].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const dismissals = sorted.map(({ key, reason, dismissed_at, until }) => ({ key, reason, dismissed_at, until }));
   return `${JSON.stringify({ version: 1, dismissals }, null, 2)}\n`;
 }
 
-/** Ajv errors as JSON Pointer problems (spec/cli.md §3.5 `INPUT_INVALID` details). Composition keywords are noise. */
 export function schemaProblems(errors: readonly ErrorObject[] | null | undefined): InputProblem[] {
   const problems: InputProblem[] = [];
   const seen = new Set<string>();

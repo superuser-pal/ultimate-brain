@@ -89,6 +89,15 @@ test("paragraphs are numbered, identical paragraphs are two passages, and re-rea
   assert.equal(paragraphs("One.\n\nOne.\n\nTwo.").transcript_hash, a.transcript_hash);
 });
 
+test("two Notion blocks a blank line apart are two paragraphs, and a <br> or one line break stays inside its paragraph (capture-and-review §3.4, §4.2)", () => {
+  const blocks = "Ana: The draft goes out Friday.<br>Ben: Agreed.\n\nAna: The budget is 900 EUR.<br>Ben: Fine.\n";
+  const two = paragraphs(blocks);
+  assert.deepEqual(two.paragraphs.map((p) => p.n), [1, 2]);
+  assert.match(two.paragraphs[0]?.raw ?? "", /Friday\.<br>Ben: Agreed\.$/);
+  const joined = paragraphs(blocks.replace("\n\n", "\n"));
+  assert.equal(joined.paragraphs.length, 1);
+});
+
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";

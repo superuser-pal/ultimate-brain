@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "1.14.1",
+  "version": "1.14.5",
   "cli": ">=0.19.0-0 <0.20.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "b2c28b68e639d3fb205e4f8271e5b3657aeb7724"
+    "commit": "39ae1bdefc1c31b1efbdaca0f9545e0d310b4bad"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
-    "commit": "5863806dd4e15c63174bee4e7515a4256792ecfa"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-e42aa5bd8e43efe9b168b2e874cbafa965575fdbefab4627d824e91fe9ee60bc",
+  "integrity": "sha256-a0f9f16329100ae5760a3e39cfcf192c5910878efec32249a380658eccd77b10",
   "skills": [
     {
       "name": "brain-apply",
@@ -39,13 +39,13 @@
         },
         {
           "path": "references/publish.md",
-          "sha256": "2e6f647b7efde4de5007d2f64f399a1083a0f5b7b1435e636672838cd311ee88",
-          "bytes": 13393
+          "sha256": "b8a2e5878f3d090ebf96bc7b79e7788d68fbfc4ab21edf7c5f9563503c21d0c0",
+          "bytes": 13474
         },
         {
           "path": "references/read-only-pass.md",
-          "sha256": "900eeaf8b08732a12b2d01501b5c4edcd877ad1806428a038a69bc0a17d5af36",
-          "bytes": 13642
+          "sha256": "fa42b3a5e1b71db1097a4068585da60f070975a009251c1946603fe2c984ee61",
+          "bytes": 14042
         },
         {
           "path": "references/run-steps.md",
@@ -59,8 +59,8 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "fefa7939c1107c1dead75a3f2ea4743732e7a2d7fd6289f0604bd495a7be8445",
-          "bytes": 19066
+          "sha256": "33c0b7e5dd6700b2841cb06cde572aca2432741cf3e8dcedcb620a335b0fddbe",
+          "bytes": 20296
         },
         {
           "path": "references/weekly-ticks.md",
@@ -118,13 +118,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "687fd180ce6434eb9b400afd88791018f35513647fd363e585072509119b4a41",
-          "bytes": 20902
+          "sha256": "cf22c0459a13f8a097df987789e9c6392af0848470fdca3791680a82152ff4be",
+          "bytes": 28422
         },
         {
           "path": "references/checked.md",
-          "sha256": "15b5ed39763ad85c886ab3a8f796b4a1488339d09badf3255cad819fd95992cf",
-          "bytes": 12017
+          "sha256": "9327db09061a9afc29db1177d8e6f67e47be905ba7dfe8f7d5ef0978f72a362a",
+          "bytes": 15582
         },
         {
           "path": "references/cli-inputs.md",
@@ -143,8 +143,8 @@
         },
         {
           "path": "references/minutes.md",
-          "sha256": "904a9cc99cbdbfb0ad90cbf114e10a002600e7ddb89e05b41f276166a78faafc",
-          "bytes": 11855
+          "sha256": "f16de113c2fe830b05bab6697c663e5a4cd8fdd0c93185fef950315b118142a5",
+          "bytes": 11934
         },
         {
           "path": "references/notion.md",
@@ -153,23 +153,23 @@
         },
         {
           "path": "references/parts.md",
-          "sha256": "713035b1ea1ba756587f3054af6bfc80080417393beb80f54f3c867612dc9bb9",
-          "bytes": 9496
+          "sha256": "25ebb98aee7a9d2b29004854a28daafe397a92ca1956e7ead1c60e45aeb0e1b3",
+          "bytes": 9649
         },
         {
           "path": "references/report.md",
-          "sha256": "944f88627ceba98a2b00dc7b1c391cb0b6a87136ac97138f91eff40ec50323a8",
-          "bytes": 2266
+          "sha256": "fcac9c49164bd6f4fa55b6dc10ded94571fc19fc2e8b0d140d1c3eb63e9e30eb",
+          "bytes": 2586
         },
         {
           "path": "references/selection.md",
-          "sha256": "a9c4a67760d2cf7cfa687510094ce32520dd1d0ebba63cfe77aec9e549078a0a",
-          "bytes": 26291
+          "sha256": "bd79b9c436b0a468cf3be8ca496012f7424d343f285442d46b2703e0fdd7a4a0",
+          "bytes": 27316
         },
         {
           "path": "references/sources.md",
-          "sha256": "02a9bb16af0c1a5cadbe7777f6bf59bd59ffe46150ed57fd4152bf65c0411884",
-          "bytes": 32437
+          "sha256": "36c9bc7247ccc67dc7e92c98928aff450f01ead0bd54c22e92d6a614661bf5e3",
+          "bytes": 34245
         },
         {
           "path": "references/task-document.md",
@@ -365,8 +365,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "1923b1e815b88d70e7d16f680edc21762022124e9ec4d9b09f9e7db5888d71c2",
-          "bytes": 22047
+          "sha256": "107d552694d070a57fb27ea23154a6c688dd682828fc3cd57cbe3dba4b214c39",
+          "bytes": 23438
         },
         {
           "path": "references/area-read.md",

@@ -9,7 +9,6 @@ export interface ParsedArgs {
   positionals: string[];
 }
 
-/** Global options accepted by every command (spec/cli.md §3.1). */
 export const GLOBAL_OPTIONS: OptionSpec = {
   brain: "string",
   json: "boolean",
@@ -17,10 +16,6 @@ export const GLOBAL_OPTIONS: OptionSpec = {
   help: "boolean",
 };
 
-/**
- * Parse `--name value`, `--name=value`, boolean flags and `-h` anywhere in argv.
- * Unknown options are a usage error; a repeated string option keeps the last value.
- */
 export function parseArgs(argv: readonly string[], spec: OptionSpec): ParsedArgs {
   const all: OptionSpec = { ...GLOBAL_OPTIONS, ...spec };
   const options: OptionValues = {};

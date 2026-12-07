@@ -42,38 +42,28 @@ export interface LintInput {
   notes: readonly Note[];
   problems: readonly ScanProblem[];
   brainConfig: unknown;
-  /** Current index.md bytes, or null when missing. Undefined skips the index-stale check. */
   indexMarkdown: string | null | undefined;
-  /** Current AGENTS.md bytes (null: missing or a symbolic link) for the structure block's index-stale check (cli §5.8.1); undefined skips it. */
   agentsMarkdown?: string | null;
-  /** Files that exist in memory but not yet on disk (a write being validated, spec/cli.md §3.6.1). */
   pendingPaths?: ReadonlySet<string>;
-  /** Product-owned paths as an upgrade would leave them; undefined reads disk. */
   plannedProductFiles?: ReadonlyMap<string, string | null>;
-  /** The skill pin as a write leaves it (upgrade); undefined reads `skills.lock.json` (spec/skills-delivery.md §6.4). */
   skillsLock?: Lock;
-  /** `HOME` for the global competing-copy checks (§5.2); undefined skips them. */
   home?: string;
 }
 
 const ID = /^(area|dom|gol|prj|per|org|mtg|dec|que|con|ref|src|mem|prp|vw)-[0-9abcdefghjkmnpqrstvwxyz]{8}$/;
-/** Frontmatter keys whose values are references (spec/schema.md §3–§11); `relations` and `timeline` are handled by shape. */
 const REFERENCE_KEYS = new Set([
   "domain", "area", "goal", "client", "org", "projects", "people", "attendees", "decided_in", "raised_in", "deciders",
   "source", "sources", "decisions", "questions", "answer", "target", "supersedes", "merge_into", "project",
   "generated_from", "facts", "notes", "answer_note", "links", "attached_to", "changes", "replaces", "deferred_from", "promoted_from",
 ]);
 
-/** Where each kind of view must live (spec/schema.md §2, 0041, 0043, 0121). */
 const VIEW_FOLDERS: Readonly<Record<string, RegExp>> = {
   area_brief: /^areas\/briefs\/[^/]+\.md$/,
-  // The brain's read of an area, beside its brief (0.19.0, 0121; schema §16.3.1).
   area_read: /^areas\/briefs\/[^/]+\.read\.md$/,
   report: /^reports\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/,
   weekly_review: /^reports\/\d{4}-\d{2}-\d{2}-weekly-review\.md$/,
 };
 
-/** Where each type must live (spec/schema.md §2). */
 const FOLDERS: Readonly<Record<string, RegExp>> = {
   domain: /^domains\/[^/]+\.md$/,
   area: /^areas\/[^/]+\.md$/,
@@ -98,7 +88,6 @@ const FRESHNESS_WORDS = /\b(currently|now|at the moment|this week|recently|soon)
 const HAS_DATE = /\b\d{4}-\d{2}(-\d{2})?\b/;
 const MEMORY_REACH: Readonly<Record<string, string | null>> = { general: null, area: "areas", project: "projects", stack: "stacks" };
 
-/** Run every lint rule of spec/cli.md §5.10 over the brain. Issues are sorted by path, line, rule, message. */
 export function lintBrain(input: LintInput): Issue[] {
   const schemas = loadSchemas();
   const issues: Issue[] = [];
@@ -122,7 +111,7 @@ export function lintBrain(input: LintInput): Issue[] {
 
   let lineageContext: ReturnType<typeof contextFor> | undefined;
   let reportContext: ReturnType<typeof contextFor> | undefined;
-  let viewNotes: Note[] | undefined; // the notes a view may render once suppressions apply (capture-and-review §5.1)
+  let viewNotes: Note[] | undefined;
   const byId = new Map<string, Note>();
   const pathsById = new Map<string, string[]>();
   for (const note of input.notes) {
@@ -133,13 +122,11 @@ export function lintBrain(input: LintInput): Issue[] {
     const others = pathsById.get(note.id)!.filter((path) => path !== note.path);
     if (others.length > 0) add("error", "id-duplicate", note.path, lineOfKey(note, "id"), note.id, `${note.id} is also used by ${others.join(", ")}`);
   }
-  // Every review_notes proposal listing each note id (rule review-notes, 0041).
   const reviewedBy = new Map<string, string[]>();
   for (const note of input.notes) {
     if (note.type !== "proposal" || note.attributes.kind !== "review_notes") continue;
     for (const id of new Set(list(note.attributes.notes).map(String))) reviewedBy.set(id, [...(reviewedBy.get(id) ?? []), note.id]);
   }
-  // Every source replacing each source id (rule source-replaces, 0045).
   const replacedBy = new Map<string, string[]>();
   for (const note of input.notes) {
     if (note.type === "source" && typeof note.attributes.replaces === "string") replacedBy.set(note.attributes.replaces, [...(replacedBy.get(note.attributes.replaces) ?? []), note.id]);
@@ -152,7 +139,6 @@ export function lintBrain(input: LintInput): Issue[] {
     const err = (rule: string, line: number, message: string) => add("error", rule, note.path, line, note.id, message);
     const warn = (rule: string, line: number, message: string) => add("warning", rule, note.path, line, note.id, message);
 
-    // Shape
     const validate = note.type === "proposal" ? schemas.proposal : schemas.note;
     if (!validate(a)) {
       const firstKey = validate.errors?.find((error) => error.instancePath !== "")?.instancePath.split("/")[1];
@@ -184,7 +170,6 @@ export function lintBrain(input: LintInput): Issue[] {
         if (ownDomain !== projectDomain && (ownDomain !== undefined || projectDomain !== undefined)) add("info", "DOCUMENT_DOMAIN_MISMATCH", note.path, lineOfKey(note, "area"), note.id, `Document Area and Project ${String(id)} have different Domains`);
       }
     }
-    // References and links
     const references: Array<[string, unknown]> = Object.entries(a).filter(([key]) => REFERENCE_KEYS.has(key));
     for (const relation of list(a.relations)) references.push(["relations", record(relation).target]);
     for (const entry of list(a.timeline)) references.push(["timeline", record(entry).source]);
@@ -194,13 +179,11 @@ export function lintBrain(input: LintInput): Issue[] {
       }
     }
     const bodyStart = bodyLineOffset(note);
-    // A source and a whole Document are someone else's text, kept as it is: 0002's checks judge only what the brain writes (0091).
     const keptText = note.type === "source" || (note.type === "reference" && a.origin === "whole");
     for (const [index, raw] of proseLines(note.body)) {
       const line = bodyStart + index;
       if (!keptText && raw.includes("[[")) err("wikilink", line, "use a relative Markdown link, not [[wikilinks]] (0002)");
       if (!keptText) for (const match of raw.matchAll(/\^\[([^\]]*)\]/g)) {
-        // `^[src-…#¶n:hash]` is the passage reference of a claim written from an extract (0055, capture-and-review §5.1).
         if (match[1] !== "inferred" && match[1] !== "ambiguous" && !/^src-[0-9a-z]{8}#¶\d+:[0-9a-f]{8}$/.test(match[1] ?? "")) err("unknown-marker", line, `^[${match[1]}] is not a provenance marker (0004)`);
       }
       if (!keptText) for (const target of linkTargets(raw)) {
@@ -214,7 +197,6 @@ export function lintBrain(input: LintInput): Issue[] {
       }
     }
 
-    // Type rules
     if (note.type === "concept") err("concept-retired", lineOfKey(note, "type"), "concepts are learned Documents since 0.9.1; run brain upgrade (0071)");
     if (note.type === "source") {
       const hash = `sha256:${createHash("sha256").update(note.body, "utf8").digest("hex")}`;
@@ -237,7 +219,6 @@ export function lintBrain(input: LintInput): Issue[] {
       }
     }
     if (note.type === "view" && a.view_kind === "report") {
-      // A line that links a note a suppression restricts rests on excluded evidence: flagged, never edited by the brain (capture-and-review §5.1).
       reportContext ??= contextFor(input.notes, loadSuppressions(input.root));
       const bodyStart = note.raw.split(/\r?\n/).length - note.body.split(/\r?\n/).length;
       note.body.split(/\r?\n/).forEach((text, index) => {
@@ -252,7 +233,6 @@ export function lintBrain(input: LintInput): Issue[] {
     for (const [key, value] of Object.entries(facts)) {
       const entries = list(a.timeline).map(record).filter((entry) => entry.field === key);
       const accepted = entries.some((entry) => entry.assessment === "accepted" && entry.value === value);
-      // Unless contested (schema §5): when the latest entry is contested, facts may keep the earlier value.
       const contested = entries.at(-1)?.assessment === "contested" && entries.some((entry) => entry.value === value);
       if (!accepted && !contested) err("fact-timeline", lineOfKey(note, "facts"), `facts.${key} has no accepted timeline entry with value ${JSON.stringify(value)}`);
     }
@@ -303,7 +283,6 @@ export function lintBrain(input: LintInput): Issue[] {
       for (const id of list(a.notes)) {
         const listed = byId.get(String(id));
         if (listed !== undefined && !KNOWLEDGE.has(listed.type)) err("review-notes", lineOfKey(note, "notes"), `${String(id)} is a ${listed.type}, not a knowledge note`);
-        // A deferred row lists again the notes the row it came from excluded (0045).
         const others = (reviewedBy.get(String(id)) ?? []).filter((other) => other !== note.id && !deferredPair(note, byId.get(other), String(id), byId));
         if (others.length > 0) err("review-notes", lineOfKey(note, "notes"), `${String(id)} is also listed by ${others.join(", ")}`);
       }
@@ -318,14 +297,12 @@ export function lintBrain(input: LintInput): Issue[] {
     }
     if (note.type === "proposal" && a.item_decisions !== undefined && !Array.isArray(a.items)) err("proposal-items", lineOfKey(note, "item_decisions"), "item_decisions without items: a decision needs an item to name");
     if (note.type === "proposal" && Array.isArray(a.items)) {
-      // The items of a review_notes: one immutable id per note, link and change, each resolving (capture-and-review §7.2).
       const notes = list(a.notes).map(String), links = list(a.links), changes = list(a.changes);
       const isRecord2 = (value: unknown): boolean => typeof value === "object" && value !== null && !Array.isArray(value);
       const seenIds = new Set<string>(), covered = new Set<string>();
       for (const entry of list(a.items) as Array<{ item_id?: string; kind?: string; ref?: unknown }>) {
         if (typeof entry.item_id !== "string" || seenIds.has(entry.item_id)) err("proposal-items", lineOfKey(note, "items"), `item id ${String(entry.item_id)} is missing or used twice`);
         else seenIds.add(entry.item_id);
-        // A grouped link item (0.15.0, schema §11) covers each of its indexes; they share one target and field.
         if (entry.kind === "link" && Array.isArray(entry.ref)) {
           const refs = entry.ref as unknown[];
           const members = refs.map((ref) => (Number.isInteger(ref) ? links[ref as number] : undefined));
@@ -351,7 +328,6 @@ export function lintBrain(input: LintInput): Issue[] {
     }
     if (note.type === "reference" && typeof a.promoted_from === "string") {
       const from = byId.get(a.promoted_from);
-      // A concept promoted before 0.9.1 is now a learned Document that kept its con- id (0071).
       const formerConcept = from !== undefined && from.id.startsWith("con-") && (from.type === "concept" || (from.type === "reference" && from.attributes.origin === "learned"));
       if (from !== undefined && from.type !== "decision" && !formerConcept) err("promoted-from", lineOfKey(note, "promoted_from"), `promoted_from names ${a.promoted_from}, a ${from.type}, not a decision (0049, 0071)`);
     }
@@ -362,7 +338,6 @@ export function lintBrain(input: LintInput): Issue[] {
       if (others.length > 0) err("source-replaces", lineOfKey(note, "replaces"), `${a.replaces} is also replaced by ${others.join(", ")}`);
     }
     if (note.type === "source" && a.extract === true) {
-      // The passages list and the body's markers agree, and each check hash matches its paragraph (capture-and-review §4.5).
       const found = extractPassages(note.body);
       const listed = list(a.passages) as { n?: number; hash?: string }[];
       if (found.map((entry) => entry.n).join() !== listed.map((entry) => entry.n).join()) err("extract-passages", lineOfKey(note, "passages"), "passages does not list the paragraphs of the body, in order");
@@ -372,8 +347,6 @@ export function lintBrain(input: LintInput): Issue[] {
       }
     }
     if (note.type !== "source" && note.type !== "proposal" && note.type !== "view") {
-      // A source whose input cannot be determined (a meeting with no source, a source chain with no key) is a data defect:
-      // it is never live while any suppression is active (capture-and-review §5.1).
       lineageContext ??= contextFor(input.notes, { suppressions: [] });
       for (const id of list(a.sources).map(String)) {
         const cited = byId.get(id);
@@ -381,13 +354,12 @@ export function lintBrain(input: LintInput): Issue[] {
       }
     }
     if (note.type !== "source" && note.type !== "proposal") {
-      // A passage reference names an existing extract passage with the right hash; a note citing an extract carries one (§5.1).
       const cited = new Set<string>();
       for (const match of note.body.matchAll(PASSAGE_REF)) {
         const [, id, n, hash] = match;
         cited.add(id ?? "");
         const target = byId.get(id ?? "");
-        if (target === undefined) continue; // a missing id is reported as missing-ref where it is declared
+        if (target === undefined) continue;
         const entry = target.attributes.extract === true ? list(target.attributes.passages).find((candidate) => (candidate as { n?: number }).n === Number(n)) as { hash?: string } | undefined : undefined;
         if (entry === undefined) err("passage-ref", 1, `${id}#¶${n} is not a passage of an extract`);
         else if (entry.hash !== hash) err("passage-ref", 1, `${id}#¶${n} has the hash ${entry.hash}, not ${hash}`);
@@ -401,7 +373,6 @@ export function lintBrain(input: LintInput): Issue[] {
       if (problem !== null) err("notion-parts", lineOfKey(note, "notion_parts"), problem);
     }
 
-    // Quality warnings
     if (KNOWLEDGE.has(note.type)) {
       if (typeof a.summary === "string" && a.summary.length > 200) warn("summary-length", lineOfKey(note, "summary"), `summary is ${a.summary.length} characters; aim for 200`);
       if (!["area", "goal", "project", "decision"].includes(note.type) && list(a.sources).length === 0) {
@@ -428,7 +399,6 @@ export function lintBrain(input: LintInput): Issue[] {
     compareCodePoints(x.path, y.path) || x.line - y.line || compareCodePoints(x.rule, y.rule) || compareCodePoints(x.message, y.message));
 }
 
-/** The reflection checks (spec/cli.md §5.10, 0052, 0076): proposal-fingerprint, orphan, note-size and near-duplicate. */
 function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: Add): void {
   const knowledge = input.notes.filter((note) => KNOWLEDGE.has(note.type));
   for (const note of input.notes) {
@@ -441,7 +411,6 @@ function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: 
     const bytes = Buffer.byteLength(note.body, "utf8");
     if (bytes > 10_240) add("warning", "note-size", note.path, bodyLineOffset(note), note.id, `body is ${(bytes / 1024).toFixed(1)} KB, over 10 KB`);
   }
-  // orphan: what other knowledge notes point at, by an id anywhere in their frontmatter or a body link to the file.
   const byPath = new Map(input.notes.map((note) => [note.path, note]));
   const pointedAt = new Set<string>();
   for (const note of knowledge) {
@@ -460,7 +429,6 @@ function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: 
     if ((typeof area === "string" && area !== "") || list(note.attributes.projects).length > 0 || pointedAt.has(note.id)) continue;
     add("warning", "orphan", note.path, 1, note.id, "nothing links to it and it has no project or area");
   }
-  // near-duplicate: the near_duplicate signal of reflect --candidates, unless the pair's merge is held (waiting or skipped).
   const held = heldFingerprints(input.notes);
   const loaded = loadSuppressions(input.root);
   for (const pair of nearDuplicatePairs(reflectedNotes(input.notes, loaded))) {
@@ -470,18 +438,15 @@ function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: 
   }
 }
 
-/** Status/decision agreement (spec/schema.md §11.1). */
 function proposalStatusProblem(a: Record<string, unknown>): string | null {
   const status = a.status;
   const action = record(a.decision).action;
   const stale = a.closed_reason === "stale";
   if (a.closed_reason !== undefined && status !== "closed") return "closed_reason is only allowed on a closed proposal";
-  // A notion_correction or tracked_task that sync no longer reads in Notion is closed with no decision (spec/schema.md §11.1, 0101).
   if (a.closed_reason === "withdrawn") {
     if (a.kind !== "notion_correction" && a.kind !== "tracked_task") return "closed_reason withdrawn is only allowed on a notion_correction or a tracked_task";
     return action === undefined ? null : `a withdrawn proposal has no decision, found ${String(action)}`;
   }
-  // A mechanical clean-up item applied alone, then undone (spec/schema.md §11, cli.md §5.38, 0110 §4).
   if (a.closed_reason === "undone") {
     const by = record(a.decision).decided_by;
     return action === "approve" && by === "cleanup" ? null : `an undone proposal needs decision approve by cleanup, found ${action === undefined ? "none" : String(action)} by ${String(by)}`;
@@ -495,21 +460,18 @@ function proposalStatusProblem(a: Record<string, unknown>): string | null {
     closed: stale ? ["approve", "fix", "edit"] : ["reject"],
   };
   const allowed = expected[String(status)];
-  if (allowed === undefined) return null; // the schema reports unknown statuses
+  if (allowed === undefined) return null;
   if (!allowed.includes(action)) {
     return `status ${String(status)}${stale ? " (stale)" : ""} needs decision ${allowed.map((value) => value ?? "absent").join(" or ")}, found ${action === undefined ? "none" : String(action)}`;
   }
   return null;
 }
 
-/** A deferred row and the row whose excluded note it took over (spec/schema.md §15, 0045). */
 function deferredPair(note: Note, other: Note | undefined, id: string, byId: ReadonlyMap<string, Note>): boolean {
   if (other === undefined) return false;
-  // Left out of a 0045 approval ("all except c"), or deferred item by item (capture-and-review §7.6): the note moved to the proposal that came from it.
   const excluded = (proposal: Note, to: Note) => list(record(proposal.attributes.decision).exclude).some((entry) => record(entry).note === id)
     || list(proposal.attributes.item_decisions).map(record).some((decision) => decision.state === "deferred" && decision.deferred_to === to.id
       && list(proposal.attributes.items).map(record).some((item) => item.item_id === decision.item_id && item.kind === "note" && item.ref === id));
-  // A note can be deferred again from the proposal it was deferred to: follow the chain, every hop having moved this note.
   const descends = (child: Note, ancestor: Note): boolean => {
     for (let current: Note = child, hops = 0; hops < 50; hops += 1) {
       const parent = typeof current.attributes.deferred_from === "string" ? byId.get(current.attributes.deferred_from) : undefined;
@@ -522,7 +484,6 @@ function deferredPair(note: Note, other: Note | undefined, id: string, byId: Rea
   return descends(note, other) || descends(other, note);
 }
 
-/** Every note id a note's frontmatter references, by the fields lint's `missing-ref` checks, plus `relations` targets and `timeline` sources (spec/cli.md §5.14.3). */
 export function referencedIds(attributes: Record<string, unknown>): string[] {
   const values: unknown[] = Object.entries(attributes).filter(([key]) => REFERENCE_KEYS.has(key)).map(([, value]) => value);
   for (const relation of list(attributes.relations)) values.push(record(relation).target);
@@ -541,7 +502,6 @@ function collectIds(value: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Body lines outside fenced code blocks, with inline code removed: [index, text]. */
 export function proseLines(body: string): Array<[number, string]> {
   const out: Array<[number, string]> = [];
   let fence: string | null = null;
@@ -556,7 +516,6 @@ export function proseLines(body: string): Array<[number, string]> {
   return out;
 }
 
-/** File existence with exact case on every segment, so macOS and Linux agree. */
 export function caseSensitiveExists(root: string): (relative: string) => boolean {
   const listings = new Map<string, Set<string> | null>();
   const entries = (dir: string): Set<string> | null => {
@@ -580,7 +539,6 @@ export function caseSensitiveExists(root: string): (relative: string) => boolean
   };
 }
 
-/** 1-based line of a top-level frontmatter key, or 1. */
 function lineOfKey(note: Note, key: string): number {
   const lines = note.raw.split("\n");
   for (let index = 1; index < lines.length; index += 1) {
@@ -591,7 +549,6 @@ function lineOfKey(note: Note, key: string): number {
   return 1;
 }
 
-/** 1-based line number of the first body line. */
 function bodyLineOffset(note: Note): number {
   const head = note.raw.slice(0, note.raw.length - note.body.length);
   return head.split("\n").length;
@@ -623,7 +580,6 @@ function lintProductFiles(input: LintInput, add: Add): void {
   const agents = planned?.get("AGENTS.md") ?? (existsSync(join(root, "AGENTS.md")) ? readFileSync(join(root, "AGENTS.md"), "utf8") : null);
   const actual = agents?.match(/<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/g) ?? null;
   if (block === undefined || actual?.length !== 1 || actual[0] !== block) add("error", "product-file", "AGENTS.md", 1, null, message);
-  // The Ultimate Assistant sub-agent is product-owned as a whole file, always against the package (spec/assistant.md §10).
   const agent = planned?.has(SUB_AGENT) ? planned.get(SUB_AGENT)! : readRegularFile(join(root, SUB_AGENT));
   if (agent !== readFileSync(agentTemplate, "utf8")) add("error", "product-file", SUB_AGENT, 1, null, message);
   lintSkills(input, product, add);
@@ -633,7 +589,6 @@ function readRegularFile(path: string): string | null {
   try { return statSync(path).isFile() ? readFileSync(path, "utf8") : null; } catch { return null; }
 }
 
-/** Skill trees against the pin, or the package while unpinned, and the pin's own rules (spec/skills-delivery.md §6.4). */
 function lintSkills(input: LintInput, product: { root: string; version: string }, add: Add): void {
   const { root, plannedProductFiles: planned } = input;
   const pkg = packageSnapshot(product.root, product.version);
