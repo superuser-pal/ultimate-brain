@@ -378,7 +378,7 @@ test("Claude Code gets the one guarded MCP and writes only under its session's f
   assert.ok(args.includes("--strict-mcp-config"));
   const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"));
   assert.ok(allowed.includes("mcp__notion"));
-  assert.ok(allowed.includes("Write(//s/run-1/**)"));
+  assert.ok(allowed.includes("Edit(//s/run-1/**)"));
   const denied = args.slice(args.indexOf("--disallowedTools") + 1);
   assert.ok(!denied.includes("Write") && denied.includes("WebFetch") && denied.includes("Agent"));
 });
@@ -1124,9 +1124,8 @@ test("Claude Code writes under a temp folder of its own session, outside the bra
     assert.ok(!tmp.startsWith(join(tmpdir(), "claude-")), "not the machine's shared Claude temp folder");
     const { args } = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, tmp });
     const allowed = args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools"));
-    assert.ok(allowed.includes(`Write(/${tmp}/**)`));
     assert.match(tmp, /[\\/]ube2e-[^\\/]+$/);
-    assert.deepEqual(allowed.filter((a) => a.startsWith("Write(")), ["Write(//s/run-1/**)", `Write(/${tmp}/**)`], "the session's folder and its own temp folder, never the whole temp folder");
+    assert.deepEqual(allowed.filter((a) => a.startsWith("Edit(")), ["Edit(//s/run-1/**)", `Edit(/${tmp}/**)`], "the session's folder and its own temp folder, never the whole temp folder");
     assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1]).sandbox.filesystem.allowWrite, ["/s/run-1", tmp]);
     const plain = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null });
     assert.ok(!plain.args.some((a) => a.includes(tmp)));
@@ -1164,6 +1163,21 @@ test("a scenario can be reported for one agent and block for the other: catch-up
   assert.match(renderResults(results), /\| catch-up-unattended \| — \| fail 0\/1 \(reported until 0\.20\.0\) \|/);
   runs["catch-up-unattended"].claude = fail;
   assert.equal(runOutcome(assembleResults({ identity: laneIdentity, plan: "once", agents: ["claude", "codex"], started: 0, now: 0, all: [s], torun: [s], skipped: {}, runs, sessions: {}, reported: {} })).failed, true, "Claude Code's failure blocks");
+test("Claude Code's Write tool is granted its temp folder by an Edit rule, the one rule that grants it a path (CC-483)", () => {
+  const tmp = "/private/tmp/ube2e-AbC123";
+  const tools = (args) => ({ allowed: args.slice(args.indexOf("--allowedTools") + 1, args.indexOf("--disallowedTools")), denied: args.slice(args.indexOf("--disallowedTools") + 1) });
+  const writing = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, tmp }).args);
+  assert.deepEqual(writing.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), ["Edit(//s/run-1/**)", "Edit(//private/tmp/ube2e-AbC123/**)"], "rc.5's Write to <tmp>/claude-501/… is under the Edit rule of <tmp>");
+  assert.ok(!writing.denied.includes("Edit") && !writing.denied.includes("Write"), "a bare deny of Write would refuse every path, the allowed ones too");
+  assert.ok(writing.denied.includes("NotebookEdit") && writing.denied.includes("WebFetch"));
+  const tmpOnly = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, write: false, tmp }).args);
+  assert.deepEqual(tmpOnly.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), ["Edit(//private/tmp/ube2e-AbC123/**)"], "without write, only the temp folder");
+  assert.ok(!tmpOnly.denied.includes("Write"));
+  const none = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, write: false }).args);
+  assert.deepEqual(none.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), []);
+  assert.ok(none.denied.includes("Edit") && none.denied.includes("Write"));
+});
+
   const trust29 = scenarios().find((x) => x.id === "trust-29");
   assert.equal(blocks(trust29, "0.19.0", "claude"), false, "a string still covers every agent");
 });

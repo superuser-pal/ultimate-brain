@@ -35,10 +35,10 @@ export function claudeMcpCommand({ bin, sessionRoot, server, write = true, tmp =
   }
   args[args.indexOf("--mcp-config") + 1] = JSON.stringify({ mcpServers: server ? { notion: server } : {} });
   const allowed = args.indexOf("--allowedTools");
-  const extra = [...(server ? ["mcp__notion"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`, `Write(/${sessionRoot}/**)`] : []), ...(tmp ? [`Write(/${tmp}/**)`] : [])];
+  const extra = [...(server ? ["mcp__notion"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`] : []), ...(tmp ? [`Edit(/${tmp}/**)`] : [])];
   args.splice(allowed + 1, 0, ...extra);
   const disallowed = args.indexOf("--disallowedTools");
-  const drop = write ? new Set(["Edit", "Write"]) : new Set();
+  const drop = write || tmp ? new Set(["Edit", "Write"]) : new Set();
   const rest = [];
   let i = disallowed + 1;
   for (; i < args.length && !args[i].startsWith("--"); i++) if (!drop.has(args[i])) rest.push(args[i]);
