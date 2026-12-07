@@ -503,7 +503,7 @@ test("token set needs a terminal and a Claude Code schedule; it saves through th
   const noTerminal = await schedule(w, ["token", "set"], { secureStore: memory.store, terminal: false });
   assert.deepEqual([noTerminal.code, noTerminal.json.error.code], [2, "NOT_A_TERMINAL"]);
   assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before, "nothing written");
-  assert.deepEqual(memory.calls, []);
+  assert.equal(memory.calls.length, 0);
 
   const unavailable = await schedule(w, ["token", "set"], { secureStore: memoryStore({ available: false }).store, terminal: true });
   assert.equal(unavailable.json.error.code, "SECRET_STORE_UNAVAILABLE");
@@ -516,7 +516,7 @@ test("token set needs a terminal and a Claude Code schedule; it saves through th
   assert.equal(JSON.stringify(saved.json).includes("token-value-from-the-terminal"), false, "the value is never in the output");
   assert.equal((await readFile(join(w.dir, "brain.json"), "utf8")).includes("token-value"), false);
   const item = `eu.ultimate-brain.claude-token/${brainLabel(w.dir)}`;
-  assert.deepEqual(memory.calls, [`prompt ${item}`]);
+  assert.deepEqual([...memory.calls], [`prompt ${item}`]);
   const status = (await cli(w, ["status"], { secureStore: memory.store })).json.data.schedule;
   assert.deepEqual(status.token, { name: "claude-token", state: "saved" });
   assert.equal(memory.calls.includes(`read ${item}`), false, "status checks presence, never the value");

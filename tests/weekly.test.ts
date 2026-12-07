@@ -7,6 +7,7 @@ import { test, type TestContext } from "node:test";
 import { runCli } from "../src/cli.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { area, areaRow, meeting, note, project, projectRow, snapshot, task, world, type NoteSpec } from "./assistant-world.ts";
+import { runProblemLine, withRunSlot } from "../src/lib/run-slot.ts";
 import { brain } from "./helpers.ts";
 import { bodies, configure, decide, homeOf, plan, prepare, proposalFiles, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
 
@@ -351,6 +352,43 @@ test("Notion unreachable: the header says brain only, and the run is not quiet",
   assert.match(await readText(root, REPORT), /\nWeek of 9 Nov 2026 · first review, last 7 days · Notion unreachable: brain only\n/);
 });
 
+test("a failed scheduled run is the header's line 3", async (context) => {
+  const root = await busy(context);
+  await configure(root, (config) => {
+    config.settings = { ...(config.settings ?? {}), schedule: { runner: "system", agent: "claude", model: "claude-sonnet-5-5", catch_up: { at: ["07:30"] }, weekly_review: "off" } };
+  });
+  await mkdir(join(root, "_runs"), { recursive: true });
+  await writeFile(join(root, "_runs", "catch-up.json"), JSON.stringify({ version: 1, job: "catch-up", bound: { since: "2026-11-05T00:00:00Z", slot: { at: ["07:30"], days: null } }, dismissed_to: null, runs: [{ id: "run-a1b2c3d4", slot: "2026-11-07T06:30:00Z", started: "2026-11-07T06:30:05Z", ended: "2026-11-07T08:30:05Z", outcome: "failed", reason: "timeout" }] }));
+  const week = await runWeek(root, busySnapshot(), NOW, { judge });
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  const header = (await readText(root, REPORT)).split("\n## ")[0]!.split("\n").filter((line) => line !== "" && !line.startsWith("---") && !line.startsWith("#"));
+  const line3 = header.find((line) => line.startsWith("Scheduled runs: "));
+  assert.ok(line3 !== undefined, header.join("\n"));
+  assert.match(line3!, /^Scheduled runs: the catch-up at .+ ran out of time\.$/);
+  assert.equal(header.indexOf(line3!), header.findIndex((line) => line.startsWith("Covered: ")) + 1, "line 3 follows the two header lines");
+});
+
+test("runProblemLine orders sign-in, problems and missed runs, keeps three parts and counts the rest; withRunSlot only marks the scheduled job's line", () => {
+  assert.equal(runProblemLine([{ key: "backlog", message: "Backlog growing." }]), null);
+  const line = runProblemLine([
+    { key: "run-missed:catch-up", message: "The catch-up didn't run on Sat 21 Nov at 07:30: say \"catch up\" to run it now, or \"skip it\"." },
+    { key: "repo-not-found:x", message: "Not a run." },
+    { key: "run-problem:weekly-review", message: "The weekly review at Mon 16 Nov 08:00 ran out of time." },
+    { key: "agent-sign-in", message: "Scheduled runs can't sign in to Codex: run codex login." },
+    { key: "run-missed:weekly-review", message: "The weekly review didn't run on Mon 23 Nov at 08:00." },
+  ]);
+  assert.equal(line, "Scheduled runs: scheduled runs can't sign in to Codex: run codex login; the weekly review at Mon 16 Nov 08:00 ran out of time; the catch-up didn't run on Sat 21 Nov at 07:30: say \"catch up\" to run it now, or \"skip it\"; and 1 more.");
+
+  const slot = "2026-11-21T06:30:00Z";
+  const env = { UB_RUN_JOB: "weekly-review", UB_RUN_SLOT: slot };
+  const pairs = [["mode", "unattended"], ["proposals", 2]] as const;
+  assert.deepEqual(withRunSlot("weekly", pairs, env), [["mode", "unattended"], ["proposals", 2], ["slot", slot]]);
+  assert.deepEqual(withRunSlot("catch-up", pairs, env), [...pairs], "another job's slot is not this line's");
+  assert.deepEqual(withRunSlot("weekly", [["mode", "attended"]], env), [["mode", "attended"]]);
+  assert.deepEqual(withRunSlot("weekly", pairs, { ...env, UB_RUN_SLOT: "monday" }), [...pairs]);
+  assert.deepEqual(withRunSlot("ingest", pairs, env), [...pairs]);
+});
+
 test("a damaged state file fails plan with WEEKLY_STATE_UNREADABLE, and lint names it", async (context) => {
   const root = await busy(context);
   assert.equal((await runWeek(root, busySnapshot(), NOW, { judge })).record!.code, 0);
@@ -548,15 +586,17 @@ test("schedule install weekly-review: Monday 08:00 by default, its budget cap ke
   assert.match(cron.json.data.cron[0], /^\*\/15 \* \* \* \* mkdir -p .+ 'run-due' '--brain' .+ >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.run-due\.log" 2>&1$/);
 });
 
-test("upgrade adds the attempt marker to an older brain's .gitignore, once", async (context) => {
+test("upgrade adds the attempt marker and the run log to an older brain's .gitignore, once", async (context) => {
   const root = await world(context, []);
   const ignore = join(root, ".gitignore");
   const shipped = await readFile(ignore, "utf8");
-  await writeFile(ignore, shipped.replace(/^_weekly\/attempt\.json\n/m, "").replace(/# The weekly review.*\n/, ""));
+  assert.match(shipped, /^_runs\/$/m, "a new brain ignores the run log");
+  await writeFile(ignore, shipped.replace(/^_weekly\/attempt\.json\n/m, "").replace(/# The weekly review.*\n/, "").replace(/^_runs\/\n/m, "").replace(/# the local run log.*\n/, ""));
   const run = await brain(["upgrade", "--brain", root, "--json"]);
   assert.equal(run.code, 0, run.stdout);
   assert.ok(run.json.data.files.some((entry: any) => entry.path === ".gitignore" && entry.action === "updated"), JSON.stringify(run.json.data.files));
   assert.match(await readFile(ignore, "utf8"), /^_weekly\/attempt\.json$/m);
+  assert.match(await readFile(ignore, "utf8"), /^_runs\/$/m);
   const again = await brain(["upgrade", "--brain", root, "--json"]);
   assert.equal(again.json.data.files.some((entry: any) => entry.path === ".gitignore"), false);
 });
