@@ -488,7 +488,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** the code and tests for CC-455's contract, nothing it doesn't define; the hook in `templates/brain/`, reaching an existing brain through `brain upgrade` without touching the user's own lines; the surface list's test.
 **Acceptance:** each contract rule has a test named in the PR; upgrade tests cover a replaced skill, two skills with one name, and a removed name a factory uses; the hook's refusal names the way to your own skill; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** a test shows a committed edit to a product skill is never overwritten without the user's answer.
 
-### CC-457 · Switches, the secure-store rule and the brain's secret scan (0123 §3) · `todo`
+### CC-457 · Switches, the secure-store rule and the brain's secret scan (0123 §3) · `in progress`
 **Release:** 0.20.0
 **Changelog:** Nothing that reaches outside your computer runs until you switch it on, and a key pasted into an email or a message is stopped before it reaches your brain's history.
 **Amended by [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) (2026-12-07):** 0123 §3's secure-store rule is built for its first secret, the scheduled Claude Code runs' token, by CC-377's contract (cli.md §5.21.8) and CC-379's code; this task records the general rule as built and reuses that module for any later secret. The switches and the scan are unchanged.
