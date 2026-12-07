@@ -66,7 +66,7 @@ The API can't change a view's name or a page's layout. [../views-guide.md](../vi
 The API can't put a view in a tab or remove one. In each Space your space has ([../views-guide.md](../views-guide.md) §2, §4 and §7):
 1. **Already done?** Tasks has no Questions or Risks tab, Projects has a **Done** tab and no Factories tab, and Knowledge has no Inbox tab. Then change nothing.
 2. **Tasks** *(Tasks module)*: delete the tabs **Questions** and **Risks**, with their views. The tasks they listed stay, with their Kind, in Today, Upcoming, No date and Waiting On (a tracked question mostly waits on someone).
-3. **Projects:** delete the tab **Factories** *(Factories module)*, with its view "Where is work being built?". Your Factories stay in Brain Data, and each Area page's and Domain home's Factories tab lists them. Then add a tab `Done`, last, with a linked view of Projects, List, named `Which projects are done?`: filter **Status is Done**; sort Last edited time, descending; show Name, Area, Dates. *(This filter is proposed: if the author's Done view differs, 0033 is corrected before 0.20.0 is released.)*
+3. **Projects:** delete the tab **Factories** *(Factories module)*, with its view "Where is work being built?". Your Factories stay in Brain Data, and each Area page's and Domain home's Factories tab lists them. Then add a tab `Done`, last, with a linked view of Projects, List, named `Which projects are done?`: filter **Status is Done**; sort Last edited time, descending; show Name, Area, Dates.
 4. **Knowledge:** delete the tab **Inbox**, with its view "What came in?". Home's **Came in** lists what the brain took in, and each project's Inbox tab what came in for it.
 5. **Keep a tab if you use it:** these are views of your rows, and nothing reads them. The design no longer has them; a tab you keep is yours.
 
@@ -130,8 +130,8 @@ The template's Home is its top page (0136 §2). **Nothing depends on it:** the b
 
 The API can't move a block to another page.
 1. **Already done?** Your top page holds Home's two columns, and there is no separate Home page. Then change nothing.
-2. **Move:** on Home, select every block (the two columns and whatever sits below them) → `⋮⋮` → **Move to** → your top page. Linked views keep their filters and names when moved. On the top page, put the blocks where you want them; the Start here callout stays on the top page.
-3. **The left column, top to bottom:** the Domains callout, the navigation, then the **System** callout (C2). **The right column, top to bottom:** the buttons' callout, the tabs block, then the toggle heading "What did the brain take in?".
+2. **Move:** on Home, select every block (the two columns and whatever sits below them) → `⋮⋮` → **Move to** → your top page. Linked views keep their filters and names when moved. On the top page, put the blocks in the two columns below; move the **Start here** callout to the top of the right column.
+3. **The left column, top to bottom:** the Domains callout, the navigation, then the **System** callout (C2). **The right column, top to bottom:** the **Start here** callout, the buttons' callout, the tabs block, then the toggle heading "What did the brain take in?".
 4. **The navigation's Home link:** edit "Tier 1 nav" on System once so **Home** opens your top page.
 5. **The old Home page,** now empty: move it to the trash. Only once it is empty: anything you wrote there, move it first.
 

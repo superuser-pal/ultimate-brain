@@ -17,7 +17,8 @@ Then the navigation, as it is, if the page has one.
 2. A callout "System" holding one line per page, each a link to that page: "First things first", "How it works", "Brain Data", "Archive".
 
 In the right column, top to bottom:
-A callout holding five columns, one button in each:
+First the "Start here" callout, moved here from the top of the page, unchanged.
+Then a callout holding five columns, one button in each:
 3. A button "Quick capture": Add page to "Inbox", set Kind = Capture and Brain Status = Ready, open the page after creation.
 [Reports] 3b. A button "Ask the brain": Add page to "Inbox", set Kind = Ask and Brain Status = New, open the page after creation.
 4. A button "New meeting": Add page to "Meetings", set Date = today, open the page after creation.
@@ -40,13 +41,14 @@ Below that, in the right column, a toggle heading 3 "What did the brain take in?
 9. Tab "Came in": linked view of "Inbox", List, at most 10 rows, named "Came in": filter Brain Status is Done; sort Created descending; show Name, Kind, Project.
 10. Tab "Meetings": linked view of "Meetings", List, at most 10 rows, named "Meetings": filter Brain Status is Done; sort Ingested At descending; show Name, Date, Project.
 
-Rules: only add linked views of the existing databases on "Brain Data"; never create a new database on this page. Name each view exactly as written, and hide its database title. In every view hide the properties "Brain ID", "Last Synced", "Created time" and "Last edited time" unless the view lists them under show. Show only the properties listed. Leave the "Start here" callout, the pages and the navigation as they are. Do not add other content.
+Rules: only add linked views of the existing databases on "Brain Data"; never create a new database on this page. Name each view exactly as written, and hide its database title. In every view hide the properties "Brain ID", "Last Synced", "Created time" and "Last edited time" unless the view lists them under show. Show only the properties listed. Leave the "Start here" callout's text, the pages and the navigation as they are. Do not add other content.
 ```
 
 **By hand, after it:** in the System callout, add a link to **Skills** once [Prompt 9](09-assistant-and-guide.md) has made it (after How it works), and, if you published the Everyday guide as a page ([docs/guide.md](../../docs/guide.md)), the line "**Everyday guide** · Daily actions, buttons and Notion AI prompts." with "Everyday guide" linking it, last. The published template's System callout also ends with its `Template version: NNNN` line (docs/notion-space-design.md §10); a space built here has none.
 
 ## Verify
 - [ ] The top page holds the two columns, and there is no separate Home page. There is no "Needs you" and no "Needs a place": the open rows with no Area are on Sort ([Prompt 7i](07i-sort.md)), and the minutes to review in the Meetings Space's "Which minutes need review?". You decide what the brain proposes in your agent session, and the week's review is an Inbox row, Kind Weekly, in "What's in my inbox?", whose actions and clean-up you tick there (decisions 0096, 0110).
+- [ ] The right column starts with the "Start here" callout, above the buttons' callout.
 - [ ] The left column starts with the "Domains" callout, holding its one line; you add a shortcut to each Domain or Area you want there (type @ and pick its page). Then the navigation, then the "System" callout.
 - [ ] Quick capture creates an Inbox row with Kind Capture and Brain Status **Ready**; New meeting and New project open a page with the default template.
 - [ ] (Tasks) New task sits right after New project and opens a new Tasks row with Kind Task, the default Status (To Do) and no project or due date (decision 0106 §12).

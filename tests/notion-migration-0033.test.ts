@@ -186,7 +186,14 @@ test("Home is the top page: the System callout, the version line read through co
   const homeRow = design.split("\n").find((l) => l.startsWith("| **Home** |"))!;
   assert.match(homeRow, /then the \*\*System\*\* callout \(§10: First things first, How it works, Skills, Brain Data, Archive, the line "\*\*Everyday guide\*\* · Daily actions, buttons and Notion AI prompts\."/);
   assert.match(homeRow, /\*\*Gone from Home in 0\.20\.0\*\*/);
-  assert.match(homeRow, /Where the \*\*Start here\*\* callout \(§10\) sits in this layout is not settled yet/);
+  assert.match(homeRow, /\*\*Right column,\*\* top to bottom: the \*\*Start here\*\* callout \(§10; before 0\.20\.0 the top page's first block\); then a callout holding the buttons/);
+  assert.match(design, /\| \*\*Start here\*\* callout \| [^|]*the callout sits at the top of its \*\*right column\*\*, above the buttons' callout/);
+  assert.match(design, /From 0\.20\.0 \(0136 §2\) the four sentences after the bold "Start here:" are gray\./);
+  assert.match(await read("notion/prompts/01-pages.md"), /add a callout with Notion's info icon\. Its text is "Start here:" in bold, then these sentences, in gray:/);
+  assert.match(await read("notion/prompts/07a-home.md"), /In the right column, top to bottom:\nFirst the "Start here" callout, moved here from the top of the page, unchanged\./);
+  assert.match(await read("notion/TEMPLATE.md"), /at the top of Home's right column, above the buttons' callout/);
+  assert.match(await read(MIGRATION), /\*\*The right column, top to bottom:\*\* the \*\*Start here\*\* callout, the buttons' callout,/);
+  for (const path of ["docs/notion-space-design.md", "notion/views-guide.md", "notion/TEMPLATE.md", MIGRATION, DECISION]) assert.doesNotMatch(await read(path), /not settled|CC-493's open question|is proposed|placeholder:/, path);
   assert.match(await read("spec/setup.md"), /including the blocks inside its callouts and its columns/);
   assert.match(await read("eval/e2e/lib/space.mjs"), /inside callouts and columns/);
   const labels = between(design, "**Labels on Home, the Domain home", "| Database | Template body |");
@@ -198,7 +205,8 @@ test("decision 0136 is recorded, and the decisions it amends point at it", async
   const decision = await read(DECISION);
   assert.match(decision, /^\*\*Status:\*\* Accepted$/m);
   assert.match(decision, /^\*\*Release:\*\* 0\.20\.0$/m);
-  assert.match(decision, /\*\*§4's reason:\*\* \*\[placeholder:/);
+  assert.match(decision, /- \*\*Reason:\*\* a user would have to delete them\. The author would rather show an example another way than make each user delete rows\./);
+  assert.match(decision, /The Done tab's view, "Which projects are done\?", lists the projects whose Status is Done/);
   for (const prefix of ["0084", "0087", "0099", "0119", "0120", "0122"]) {
     const file = (await readdir(join(root, "decisions"))).find((f) => f.startsWith(`${prefix}-`))!;
     assert.match(await read(`decisions/${file}`), /\*\*(?:§[0-9 and§]+ )?[Aa]mended by:\*\* \[0136\]\(0136-[^)]+\) \(2026-12-07; 0\.20\.0\)/, `${prefix} points at 0136`);

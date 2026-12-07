@@ -43,7 +43,7 @@ The top page holds Home's layout, and there is no separate Home page.
   - a toggle heading 3 **"What did the brain take in?"**, holding a tabs block with Came in and Meetings.
 - **Home has no "Needs you" heading and no "To review" view.** The Meetings Space keeps "Which minutes need review?", with the same filter.
 - **Names:** the author keeps those three question names. This amends CC-433's and 0119 §6's rule that every label on Home is one or two words, never a question, for these three only. The Domain home and the Area and Project pages keep the rule.
-- **Start here:** the author is adding the callout to the copy themselves. Its place on the top page is not settled yet and is not recorded here (an open question in CC-493's PR).
+- **Start here:** the callout sits at the top of the top page's **right column**, above the buttons' callout, with Notion's info icon. Its text is docs/notion-space-design.md §10's, unchanged but for its colour: "**Start here:**" in bold, then the four sentences of its first line in gray ("This is the Notion half of Ultimate Brain." to "Then open First things first: create your own Notion Brain Assistant and select it in its buttons.", a 👉 before "Get started"); then a paragraph of its own, "Notion Brain Assistant and its buttons need Notion's Business or Enterprise plan with Notion credits." The links stay: "Get started" to the README's Get started section, "First things first" to the copy's First things first page, "Notion credits" to Notion's help page on them. Before 0.20.0 it was the top page's first block.
 - **The Template version line** is still found on the top page: spec/setup.md §9 reads the top page's text with the blocks inside its callouts and its columns, and the end-to-end run's reader already does (eval/e2e/lib/space.mjs).
 
 ### 3. The Areas page template: five buttons at the top
@@ -71,11 +71,11 @@ The top page holds Home's layout, and there is no separate Home page.
 - The Brain Data callout "These are examples…" (0087 §2) goes. notion/template-examples.md is retired: it is marked historical and kept, not deleted, for a copy of an older template.
 - spec/setup.md §6.5 keeps its step: at step 4 it searches a duplicate's Brain Data for `Example · ` rows, finds none in a duplicate of this template, and goes on. A duplicate of an older template still holds them, and the step still removes them.
 - The guard against `Example · ` rows stays, in the skills and in the CLI's snapshot.
-- **Reason:** *[to come from the author; see Evidence]*.
+- **Reason:** a user would have to delete them. The author would rather show an example another way than make each user delete rows.
 
 ### 5. The Spaces, as in the author's space
 - **Tasks** has no Questions or Risks tabs. This amends 0099 §4's tabs. A task of Kind Question or Risk stays, with its Kind, and shows in the other views (Today, Upcoming, No date, Waiting On).
-- **Projects** has a **Done** tab and no Factories tab. The Factories are on each Area page's and each Domain home's Factories tab, and in Brain Data. The Done tab's view is proposed as "Status is Done", since the author's filter is not known yet (an open question in CC-493's PR).
+- **Projects** has a **Done** tab and no Factories tab. The Factories are on each Area page's and each Domain home's Factories tab, and in Brain Data. The Done tab's view, "Which projects are done?", lists the projects whose Status is Done, as the author's does.
 - **Knowledge** has no Inbox tab. Home's "Came in" covers it, and each project's Inbox tab lists what came in for it.
 
 ### 6. The old gray line on existing Project pages
@@ -112,5 +112,6 @@ Migration 0033 brings an existing space to this design:
 ## Evidence
 
 - The author's decisions of 2026-12-07, relayed by the coordinator with their reasons: Sort as one place to go and put things in place; Home on the top page; the Areas buttons, tested that day on an area made from the template (every row they created got that Area); no Example rows; the Spaces' tabs as the author uses them; the gray line; the MCP faults met while migrating. Nothing from the author's space is written here: no name, page, row or id.
-- **§4's reason:** *[placeholder: the author's reason for a template without Example rows is still to come. It is an open question in CC-493's PR, and is written here when given.]*
+- **§4's reason, the author's answer of 2026-12-07:** each user would have to delete the Example rows; the author would rather show an example another way than make each user delete rows.
+- **Start here's place and text, and the Done tab's filter,** the author's answers of 2026-12-07, relayed by the coordinator: the callout at the top of the right column, above the buttons' callout, Notion's info icon, its first line gray after the bold "Start here:" (§2); the Done tab's filter Status is Done (§5).
 - Read on 2026-12-07: docs/notion-space-design.md §3.15, §4, §4.1, §5, §10; notion/views-guide.md; notion/prompts/; notion/migrations/0003, 0015 and 0032; spec/setup.md §6.5, §8.2, §9; spec/assistant.md §3.3; spec/weekly-review.md §3.3; eval/e2e/lib/space.mjs; src/lib/sync-snapshot.ts and src/lib/weekly-record.ts.

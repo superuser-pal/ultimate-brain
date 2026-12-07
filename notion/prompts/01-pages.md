@@ -15,7 +15,7 @@ Create a top-level page named "Ultimate Brain". Inside it create these pages, in
 "Brain Data"
 "System"
 Inside "System" create two pages: "Archive" and "How it works".
-At the top of "Ultimate Brain", above these pages, add a callout with Notion's default icon. Its text is "Start here:" in bold, then these sentences: "This is the Notion half of Ultimate Brain. Next: install Ultimate Brain, and in your brain folder tell your agent "set up my brain". Get started shows every step. Then open First things first: create your own Notion Brain Assistant and select it in its buttons." Inside the callout, below that text, a paragraph: "Notion Brain Assistant and its buttons need Notion's Business or Enterprise plan with Notion credits."
+At the top of "Ultimate Brain", above these pages, add a callout with Notion's info icon. Its text is "Start here:" in bold, then these sentences, in gray: "This is the Notion half of Ultimate Brain. Next: install Ultimate Brain, and in your brain folder tell your agent "set up my brain". Get started shows every step. Then open First things first: create your own Notion Brain Assistant and select it in its buttons." Inside the callout, below that text, a paragraph: "Notion Brain Assistant and its buttons need Notion's Business or Enterprise plan with Notion credits."
 Leave the pages empty for now. Do not add any databases yet.
 ```
 
