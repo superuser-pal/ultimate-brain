@@ -1,11 +1,12 @@
 # 0033 · 0.20.0: Sort, Home's names, the Spaces' tabs, the Areas buttons, the old gray line, and Home on the top page
 
-**Design change:** decision [0136](../../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md), CC-493 (release 0.20.0; docs/notion-space-design.md §1, §3.15, §4, §4.1, §5 and §10, [../views-guide.md](../views-guide.md) §1, §2, §4, §7, §7a, §9 and §10). It is 0.20.0's one Notion migration. **Applies to:** every space built or migrated before 0.20.0. Needs migration 0032. A step already done changes nothing, so running this again is safe.
+**Design change:** decision [0136](../../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md), CC-493 (release 0.20.0; docs/notion-space-design.md §1, §3.15, §4, §4.1, §5 and §10, [../views-guide.md](../views-guide.md) §1, §2, §3, §4, §7, §7a, §8, §9 and §10; the tabs' order in Projects, Meetings and Archive from CC-443). It is 0.20.0's one Notion migration. **Applies to:** every space built or migrated before 0.20.0. Needs migration 0032. A step already done changes nothing, so running this again is safe.
 
 **What changes:**
 - **Sort** (0136 §1): a new Space, right after Knowledge in the navigation, holding the open rows with no Area in one tabs block: Meetings, Inbox, Documents, Projects, Goals, Tasks. They are 0.19.0's **Needs a place** views, moved from Home, their filters unchanged.
 - **Home's names** (0136 §2): Home loses **Needs you** and its view **To review** (the Meetings Space's "Which minutes need review?" lists the same meetings). Three names are questions again: **What's in my inbox?**, **What's active?** and **What did the brain take in?**. The buttons sit in five columns, with a divider above the Inbox view.
-- **The Spaces' tabs** (0136 §5): Tasks loses Questions and Risks (those tasks stay, with their Kind), Projects loses Factories and gains **Done**, and Knowledge loses Inbox.
+- **The Spaces' tabs** (0136 §5): Tasks loses Questions and Risks (those tasks stay, with their Kind), Projects loses Factories and gains **Done** (its view "What's finished?"), and Knowledge loses Inbox.
+- **The tabs' order** (0136 §5, optional here): Projects, Meetings and Archive in the author's order, and Meetings' tab To review labelled Review.
 - **The Areas page template's buttons** (0136 §3): New project, New task, New meeting, New goal and Quick capture, each making a row already in that area.
 - **The Brain Data callout** about Example rows goes, once none is left (0136 §4).
 - **A Home button on every Space and Archive** (0136 §5): above the navigation in the left column, opening the top page.
@@ -14,12 +15,12 @@
 
 | Part | For | Skip it when |
 |---|---|---|
-| A · Sort, Home's names, the Spaces' tabs, the Areas buttons, the Brain Data callout, the Home button | every space | a step's page, database or module is not in your space: that step alone (each step says) |
+| A · Sort, Home's names, the Spaces' tabs, the Areas buttons, the Brain Data callout, the Home button, the tabs' order | every space (A8 optional) | a step's page, database or module is not in your space: that step alone (each step says); A8 when you like your tabs' order as it is |
 | B · The old gray line on Project pages | every space with Project pages made before 0.19.0 | no Project page holds the old line (B1 finds none) |
 | C · Home on the top page | a space that wants the template's layout | you keep Home as its own page: nothing depends on where it is |
 | The last steps | every space with a Template version line | it has none |
 
-Run it after `brain upgrade` has put 0.20.0 in place, in an attended session (never from a schedule), in this order: A1 to A7, then B1, then C1 and C2 if you want them, then the last steps. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md): its agent steps and the last step; the by-hand steps are left, since no scenario reads them. **The template's copy** (CC-443) is made from the author's space, which has every part already: the agent checks it against this file.
+Run it after `brain upgrade` has put 0.20.0 in place, in an attended session (never from a schedule), in this order: A1 to A8 (A8 if you want it), then B1, then C1 and C2 if you want them, then the last steps. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md): its agent steps and the last step; the by-hand steps are left, since no scenario reads them. **The template's copy** (CC-443) is made from the author's space, which has every part already: the agent checks it against this file.
 
 Who does each step:
 - **agent:** the `brain-notion-change` skill, through your Notion connection, with your yes. Notion's API can answer 200 and still ignore a write, so the agent reads every write back. Before it writes a block, it reads [the agent notes](README.md#notes-for-the-agent-every-migration) in the README: they say how to rename a block without the MCP tool that fails, how not to trash a block by mistake, and which database to pick when two share a name. The last note holds for [migration 0032](0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md)'s A12 too: the Skills pages it edits are those of the Skills database under your top page.
@@ -67,11 +68,11 @@ The API can't change a view's name or a page's layout. [../views-guide.md](../vi
 The API can't put a view in a tab or remove one. In each Space your space has ([../views-guide.md](../views-guide.md) §2, §4 and §7):
 1. **Already done?** Tasks has no Questions or Risks tab, Projects has a **Done** tab and no Factories tab, and Knowledge has no Inbox tab. Then change nothing.
 2. **Tasks** *(Tasks module)*: delete the tabs **Questions** and **Risks**, with their views. The tasks they listed stay, with their Kind, in Today, Upcoming, No date and Waiting On (a tracked question mostly waits on someone).
-3. **Projects:** delete the tab **Factories** *(Factories module)*, with its view "Where is work being built?". Your Factories stay in Brain Data, and each Area page's and Domain home's Factories tab lists them. Then add a tab `Done`, last, with a linked view of Projects, List, named `Which projects are done?`: filter **Status is Done**; sort Last edited time, descending; show Name, Area, Dates.
+3. **Projects:** delete the tab **Factories** *(Factories module)*, with its view "Where is work being built?". Your Factories stay in Brain Data, and each Area page's and Domain home's Factories tab lists them. Then add a tab `Done`, last, with a linked view of Projects, List, named `What's finished?`: filter **Status is Done**; sort Last edited time, descending; show Name, Area, Dates. Archive's Projects view has the same name and a wider filter (Done, Cancelled or Archived): the one in Projects lists your Done projects only.
 4. **Knowledge:** delete the tab **Inbox**, with its view "What came in?". Home's **Came in** lists what the brain took in, and each project's Inbox tab what came in for it.
 5. **Keep a tab if you use it:** these are views of your rows, and nothing reads them. The design no longer has them; a tab you keep is yours.
 
-**Read back** (you): Tasks shows Today, Upcoming, No date, Waiting On, Someday, Done; Projects shows Active, By area, Deadlines, Gone quiet, Done, and Done lists your Done projects; Knowledge shows Documents, People, Orgs (those of your modules).
+**Read back** (you): Tasks shows Today, Upcoming, No date, Waiting On, Someday, Done; Projects shows Active, By area, Deadlines and Gone quiet (in A8's order if you did it), then Done, whose "What's finished?" lists your Done projects; Knowledge shows Documents, People, Orgs (those of your modules).
 
 ### A5 · The Areas page template's buttons (by hand)
 
@@ -111,6 +112,16 @@ Notion's API can't make a button. Do it on Tasks, Meetings, Projects, Plan, Know
 3. **A space that kept Home as its own page** (Part C not done): the button opens that Home page, and once you do C1, edit each button to open the top page.
 
 **Read back** (you): on each of those pages, the left column starts with the Home button, and clicking it opens Home.
+
+### A8 · The tabs' order in Projects, Meetings and Archive (by hand; optional)
+
+The template has the author's order (0136 §5); nothing reads it, so an existing space keeps its own if you like it. The API can't move a tab. [../views-guide.md](../views-guide.md) §3, §4 and §8 hold the views; their names and filters don't change.
+1. **Already done?** Projects' tabs read Active, Deadlines, By area, Gone quiet, Done; Meetings' read Calendar, Review, Upcoming, Ready, Ingested; Archive's read Projects, Documents, Goals, Areas, People, Orgs (those of your modules). Then change nothing.
+2. **Projects:** drag the tab **Deadlines** before **By area**.
+3. **Meetings:** drag the tabs into the order **Calendar**, **To review**, **Upcoming**, **Ready**, **Ingested**, then rename the tab **To review** to `Review` (double-click its label). Its view stays "Which minutes need review?", with its filter.
+4. **Archive:** drag the tab **Documents** *(Documents module)* right after **Projects**.
+
+**Read back** (you): the three pages' tabs read in step 1's order, and each tab opens the view it opened before.
 
 ## Part B · The old gray line on Project pages
 
@@ -181,9 +192,10 @@ Part A:
 - [ ] *(you)* Sort, right after Knowledge in the navigation, holds one tabs block with no heading above it: Meetings, Inbox, Documents, Projects, Goals, Tasks (those of your modules), each listing only open rows with no Area.
 - [ ] *(you)* Home has no Needs you, no To review and no Needs a place; its views read "What's in my inbox?" and "What's active?", and its toggle heading "What did the brain take in?"; the buttons sit in columns above a divider.
 - [ ] *(you)* The Meetings Space's "Which minutes need review?" still lists the meetings Brain Status New, held today or earlier.
-- [ ] *(you)* Tasks has no Questions or Risks tab; Projects has Done and no Factories tab; Knowledge has no Inbox tab.
+- [ ] *(you)* Tasks has no Questions or Risks tab; Projects has Done, its view "What's finished?" listing the Done projects, and no Factories tab; Knowledge has no Inbox tab.
 - [ ] *(you)* A new Area from the template shows the five buttons (those of your modules), and each makes a row in that Area, with the values of A5.
 - [ ] *(you)* Tasks, Meetings, Projects, Plan, Knowledge, Sort (those of your modules) and Archive each start their left column with the Home button, above the navigation; clicking it opens Home.
+- [ ] *(you)* (A8, if you did it) Projects' tabs read Active, Deadlines, By area, Gone quiet, Done; Meetings' Calendar, Review, Upcoming, Ready, Ingested; Archive's Projects, Documents, Goals, Areas, People, Orgs (those of your modules).
 - [ ] *(API)* Brain Data holds no callout starting `These are examples.` once no `Example · ` row is left, and every database block it held.
 
 Part B:
