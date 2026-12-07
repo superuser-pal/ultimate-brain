@@ -7,7 +7,7 @@ import type { Agent, Job } from "./schedule.ts";
 export const AGENT_LIMIT_MS = 2 * 3_600_000;
 const TAIL = 256 * 1024;
 const CLAUDE_SIGN_IN = /Not logged in|Login expired|Login reached its time limit/;
-const CODEX_SIGN_IN = /401 Unauthorized/;
+const CODEX_SIGN_IN = /^(?=.*401 Unauthorized)(?=.*\b(?:api\.openai\.com|chatgpt\.com)\b).*$/m;
 
 export interface AgentCommandInput {
   agent: Agent;

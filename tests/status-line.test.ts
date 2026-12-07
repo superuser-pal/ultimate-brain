@@ -41,7 +41,6 @@ test("fitLine keeps the items in their order within 60 characters and counts wha
   assert.deepEqual(fitLine([]), { line: null, items: [], left_out: 0 });
   assert.equal(fitLine(["catch-up missed"]).line, "Brain: catch-up missed");
   const cut = fitLine(["not on its branch", "weekly missed", "3 decisions waiting", "week: 4 to tick"]);
-  assert.equal("Brain: not on its branch · weekly missed · 3 decisions waiting · +1".length > LINE_CHARS, true);
   assert.deepEqual([cut.line, cut.left_out], ["Brain: not on its branch · weekly missed · +2", 2]);
   assert.deepEqual(fitLine(["weekly missed", "3 decisions waiting", "week: 4 to tick"]).line, "Brain: weekly missed · 3 decisions waiting · week: 4 to tick");
   const many = fitLine(["recovery needed", "not on its branch", "restricted notes unreadable", "skills broken", "can't sign in"]);

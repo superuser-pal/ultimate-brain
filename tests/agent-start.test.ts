@@ -24,8 +24,10 @@ test("startAgent reads each agent's sign-in failure from its own words", async (
   const base = { command: ["x"], root: ".", job: "catch-up" as const, slot: "2026-11-21T06:30:00Z", runId: "run-a1b2c3d4", token: null, env: {}, output: { write: () => undefined } };
   assert.equal((await startAgent({ ...base, agent: "claude", process: fake("", "Not logged in · Please run /login") })).signIn, true);
   assert.equal((await startAgent({ ...base, agent: "claude", process: fake("Login expired", "") })).signIn, true);
-  assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header") })).signIn, true);
-  assert.equal((await startAgent({ ...base, agent: "codex", process: fake("a note about 401 Unauthorized", "") })).signIn, false, "only Codex's standard error counts");
+  assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses") })).signIn, true);
+  assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "ERROR: unexpected status 401 Unauthorized, url: https://chatgpt.com/backend-api/codex/responses") })).signIn, true);
+  assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "mcp client for `notion` failed: 401 Unauthorized, url: https://mcp.notion.com/mcp\nERROR: unexpected status 401 Unauthorized") })).signIn, false, "an MCP server's 401 is not Codex's sign-in");
+  assert.equal((await startAgent({ ...base, agent: "codex", process: fake("401 Unauthorized, url: https://api.openai.com/v1/responses", "") })).signIn, false, "only Codex's standard error counts");
   assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "Not logged in") })).signIn, false);
 });
 
