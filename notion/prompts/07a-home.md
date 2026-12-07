@@ -13,18 +13,18 @@ On this page ("Ultimate Brain"), below what it already holds, in two columns:
 
 In the left column, top to bottom:
 1. A callout "Domains" holding only the text "Put shortcuts to your Domains or Areas here: type @ and pick the page."
-2. The navigation, as it is, if the page has one.
-3. A callout "System" holding one line per page, each a link to that page: "First things first", "How it works", "Brain Data", "Archive".
+Then the navigation, as it is, if the page has one.
+2. A callout "System" holding one line per page, each a link to that page: "First things first", "How it works", "Brain Data", "Archive".
 
 In the right column, top to bottom:
-4. A callout holding five columns, one button in each:
-4a. A button "Quick capture": Add page to "Inbox", set Kind = Capture and Brain Status = Ready, open the page after creation.
-[Reports] 4b. A button "Ask the brain": Add page to "Inbox", set Kind = Ask and Brain Status = New, open the page after creation.
-4c. A button "New meeting": Add page to "Meetings", set Date = today, open the page after creation.
-4d. A button "New project": Add page to "Projects", set Status = Planned, open the page after creation.
-[Tasks] 4e. A button "New task", right after New project: Add page to "Tasks", set Kind = Task, open the page after creation. Set nothing else: Status keeps the database's default, and the task has no Project and no Due.
+A callout holding five columns, one button in each:
+3. A button "Quick capture": Add page to "Inbox", set Kind = Capture and Brain Status = Ready, open the page after creation.
+[Reports] 3b. A button "Ask the brain": Add page to "Inbox", set Kind = Ask and Brain Status = New, open the page after creation.
+4. A button "New meeting": Add page to "Meetings", set Date = today, open the page after creation.
+5. A button "New project": Add page to "Projects", set Status = Planned, open the page after creation.
+[Tasks] 5a. A button "New task", right after New project: Add page to "Tasks", set Kind = Task, open the page after creation. Set nothing else: Status keeps the database's default, and the task has no Project and no Due.
 In the same callout, below the buttons, a divider, then:
-5. A linked view of "Inbox", List, named "What's in my inbox?": filter Brain Status is New or Ready; sort Created ascending; show Name, Kind, Brain Status.
+5b. A linked view of "Inbox", List, named "What's in my inbox?": filter Brain Status is New or Ready; sort Created ascending; show Name, Kind, Brain Status.
 
 Below that callout, in the right column, a tabs block:
 6. Tab "Areas", first: a linked view of "Areas", List, named "Areas": filter Archived is unchecked; sort Name; show Name, At a glance.
