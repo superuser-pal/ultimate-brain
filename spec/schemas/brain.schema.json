@@ -114,7 +114,17 @@
                 "agent": { "description": "The agent every job runs: Claude Code (claude -p) or Codex (codex exec).", "enum": ["claude", "codex"] },
                 "model": { "description": "The model the runs pin, a full id of the agent's models, never a name that moves (decision 0051). For claude it starts with claude- (checked by brain schedule, cli.md §5.21).", "type": "string", "pattern": "^[a-z0-9][a-z0-9.\\-]*$" },
                 "catch_up": { "description": "The daily catch-up's slot, or off. Default when asked: 07:30 every day.", "$ref": "#/$defs/scheduleSlotOrOff" },
-                "weekly_review": { "description": "The weekly review's slot, or off. Default when asked: Monday 08:00.", "$ref": "#/$defs/scheduleSlotOrOff" }
+                "weekly_review": { "description": "The weekly review's slot, or off. Default when asked: Monday 08:00.", "$ref": "#/$defs/scheduleSlotOrOff" },
+                "pause": {
+                  "description": "The schedule's pause (decision 0123 §7, cli.md §5.21.7): slots from since to until are recorded paused and never caught up; until null while paused with no end. Absent: never paused.",
+                  "type": "object",
+                  "required": ["since", "until"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "since": { "$ref": "#/$defs/utc" },
+                    "until": { "oneOf": [{ "$ref": "#/$defs/utc" }, { "type": "null" }] }
+                  }
+                }
               }
             }
           ]
@@ -127,6 +137,15 @@
             "auto": { "description": "on: mechanical items are applied alone, each in its own commit with an undo; off: they are offered as doubtful items.", "enum": ["on", "off"], "default": "on" }
           }
         },
+        "status_line": {
+          "description": "The status line (decision 0112 §6, cli.md §5.42): show on or off (absent: off), and the statusLine value the brain's .claude/settings.json held before brain status-line on wrote its own (null when none).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "show": { "enum": ["on", "off"], "default": "off" },
+            "replaced": { "description": "Any JSON value, put back by brain status-line off." }
+          }
+        },
         "style": {
           "description": "How the agent talks to the user, in its own words (decision 0081, spec/schema.md §12, cli.md §5.3.1). A set dial overrides the preset's value. Absent or {}: Standard.",
           "type": "object",
@@ -137,6 +156,20 @@
             "length": { "description": "How long its answers are.", "enum": ["short", "normal", "full"] },
             "directness": { "description": "What comes first.", "enum": ["answer-first", "context-first"] }
           }
+        }
+      }
+    },
+    "acknowledged": {
+      "description": "Warnings of brain status's attention the user acknowledged (decision 0112 §4, spec/schema.md §12, cli.md §5.41): key to fingerprint and time. Written only by brain ack.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*(:[A-Za-z0-9._-]+)?$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["fingerprint", "at"],
+        "additionalProperties": false,
+        "properties": {
+          "fingerprint": { "$ref": "#/$defs/hash" },
+          "at": { "$ref": "#/$defs/utc" }
         }
       }
     },
