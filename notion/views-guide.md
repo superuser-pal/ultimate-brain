@@ -14,7 +14,7 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 
 1. On the Space page, type `/linked view of database` (or `/linked`) and pick the database. **Always link to the database on Brain Data. Never create a new database on a Space page.**
 2. Choose the layout (Table, Board, List, Gallery, Calendar, Timeline).
-3. Click the view name and rename it to the name in this guide, exactly: in the Spaces a question, with its question mark; on Home, the Domain home and the Area and Project pages one or two words, never a question (docs/notion-space-design.md §4).
+3. Click the view name and rename it to the name in this guide, exactly: in the Spaces a question, with its question mark (Sort keeps "… with no place"); on Home, the Domain home and the Area and Project pages one or two words, never a question, but for Home's three questions (docs/notion-space-design.md §4).
 4. Use **Filter**, **Sort** and **Group** in the view's toolbar (the `•••` menu → *Filter* / *Sort* / *Group*).
 5. **Properties** (in the `•••` menu) controls which columns or card fields are visible. Hide everything not listed under *Show*.
 6. To hide the database title on a linked view: `•••` → turn off *Show database title*. The view's name then acts as the heading.
@@ -36,38 +36,30 @@ It is derived from [docs/notion-space-design.md](../docs/notion-space-design.md)
 
 ## 1. Home (start of day)
 
-**Job:** see in ten seconds what you have to do today, then what the brain needs from you.
+**Job:** see in ten seconds what you have to do today, then what the brain took in.
 
-**One layout, with the Domains module on or off** (0.19.0, the author's layout, CC-433). Every heading, tab and view here is one or two words, never a question (docs/notion-space-design.md §4). Nothing sits above the two columns (#143, decision 0053).
-**Left column:** *(Domains)* a callout **Domains** holding a link to each Domain's page (type `@` and pick each Domain's page, or paste its link; the template's links its Example Domain, and you add one for each Domain you make, since the brain never writes Home); then the synced Spaces navigation callout; then a small heading **Needs you** with one short list (view 2, **To review**); then **Needs a place** as a heading and a tabs block (views 8a to 8f; 0.19.0, [0120](../decisions/0120-every-open-row-has-an-area-and-domain-homes-in-the-author-s-layout.md) §2, its label and views as 0120 §7 settled them). You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox view ([the weekly row](#the-weekly-row)).
-**Right column:** a callout holding the buttons in a row and, inside it below them, the view **Inbox** (view 5b).
-**Below the two columns:** one tabs block, **Areas**, **Projects**, **Tasks**, **Documents**, **Calendar** (views 0, 0b, 5, 3 and 5c to 5e); then a toggle heading **Taken in**, collapsed, holding a tabs block **Came in** and **Meetings** (views 6–7).
+**Home is the top page** (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §2): the page "Ultimate Brain" holds this layout, and there is no separate Home page. A space made before 0.20.0 may keep its Home page, laid out the same: [migration 0033](migrations/0033-sort-home-on-the-top-page-the-areas-buttons-and-no-example-rows.md)'s part C moves it, if you want. **One layout, with the Domains module on or off** (0.19.0, the author's layout, CC-433). Every heading, tab and view here is one or two words, never a question, but three the author keeps: **What's in my inbox?**, **What's active?** and **What did the brain take in?** (docs/notion-space-design.md §4). Where the Start here callout sits in this layout is not settled yet (CC-493's open question).
+**Left column,** top to bottom: a callout **Domains** holding the text "Put shortcuts to your Domains or Areas here: type @ and pick the page." (add a shortcut to each Domain or Area you want at hand, with the module on or off: type `@` and pick its page; the brain never writes Home); then the synced Spaces navigation callout; then the **System** callout: First things first, How it works, Skills, Brain Data, Archive, then the line "**Everyday guide** · Daily actions, buttons and Notion AI prompts." (a link to the Everyday guide page), then, in the published template, `Template version: NNNN` as inline code (docs/notion-space-design.md §10). A space built from the prompts keeps its System page, and the callout links it.
+**Right column,** top to bottom: a callout holding the buttons in five columns, then a divider, then the view **What's in my inbox?** (view 5b); then one tabs block, **Areas**, **Projects**, **Tasks**, **Documents**, **Calendar** (views 0, 0b, 5, 3 and 5c to 5e); then a toggle heading 3 **What did the brain take in?**, collapsed, holding a tabs block **Came in** and **Meetings** (views 6–7). You decide what the brain proposes in your agent session, not here (decision 0096), except the weekly row's actions and clean-up, which you tick in that row (decision 0110); the week's review is an Inbox row, Kind Weekly, in the Inbox view ([the weekly row](#the-weekly-row)).
 
-**Gone in 0.19.0:** the heading "What's on today?" and its Domains tab, with the cards "Which domain?" (the Domains callout replaces them) and "Which areas have no domain?" (now in Plan, §5, view 3b, with the Domains module; every Area is also in the Areas tab); the Meetings tab "Which meetings are today?" (the Calendar tab shows today); and the two variants: the Areas and Projects tabs are there with Domains on too. The views below that were questions before 0.19.0 say their old name in their row.
+**Gone in 0.20.0** (0136 §1, §2): the heading **Needs you** with its view **To review** (view 2; the Meetings Space's "Which minutes need review?" lists the same meetings), and **Needs a place** (views 8a to 8f), which is now the Sort Space (§7a). In 0.19.0 the tabs block and the toggle heading sat below the two columns. **Gone in 0.19.0:** the heading "What's on today?" and its Domains tab, with the cards "Which domain?" (the Domains callout replaces them) and "Which areas have no domain?" (now in Plan, §5, view 3b, with the Domains module; every Area is also in the Areas tab); the Meetings tab "Which meetings are today?" (the Calendar tab shows today); and the two variants: the Areas and Projects tabs are there with Domains on too. The views below that had another name before say it in their row.
 
 | # | Tab | View name | Database | Layout | Filter | Sort | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
-| 2 | — | To review | Meetings | List, 5 rows | Brain Status is New · Date is on or before today | Date, descending | Name | Under "Needs you": minutes to check before the brain may ingest them. Upcoming meetings stay out. "Which minutes need review?" before 0.19.0; the Meetings Space keeps that name |
-| 5b | — | Inbox | Inbox | List | Brain Status is New or Ready | Created, ascending | Name, Kind, Brain Status | In the buttons' callout: rows waiting for the brain, oldest first: set one Ready when it can be taken in. The week's review (Kind Weekly) and a catch-up's summary (Kind Catch-up) show here until they are Done; they are never taken in. On the week's review, tick what you agree with and set it Ready ([the weekly row](#the-weekly-row)). A changed version of a document waiting for your check (Kind Changed) shows here too: read it, edit it if you want, then say *go* in your agent session or set it Ready (decision 0098 §4). The buttons and the boxes they tick are on each row's page (#146). "What's in my inbox?", the last tab of "What's on today?", before 0.19.0 |
+| 5b | — | What's in my inbox? | Inbox | List | Brain Status is New or Ready | Created, ascending | Name, Kind, Brain Status | In the buttons' callout, below the divider: rows waiting for the brain, oldest first: set one Ready when it can be taken in. The week's review (Kind Weekly) and a catch-up's summary (Kind Catch-up) show here until they are Done; they are never taken in. On the week's review, tick what you agree with and set it Ready ([the weekly row](#the-weekly-row)). A changed version of a document waiting for your check (Kind Changed) shows here too: read it, edit it if you want, then say *go* in your agent session or set it Ready (decision 0098 §4). The buttons and the boxes they tick are on each row's page (#146). "What's in my inbox?", the last tab of "What's on today?", before 0.19.0, and "Inbox" in 0.19.0 |
 | 0 | Areas | Areas | Areas | List | Archived is unchecked | Name | Name, At a glance | Your areas, each line readable on its own: "Day job · 1 meeting · 2 due", or "all clear" (#145). Open one for its home (0050). The first tab, with every Area, with or without a Domain. "How are my areas?" before 0.19.0 |
 | 0b | Areas | Due *(Tasks)* | Tasks | List, 5 rows | Status is not Done · Status is not Won't Do · Due is on or before today | Due, ascending | Name, Area, Due | Below the areas: due today or overdue, in every area. "What's due across areas?" before 0.19.0 |
-| 5 | Projects | Active | Projects | Gallery (small cards) | Status is Active · Archived is unchecked | Priority (High→Low), then Name | Name, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | What you're working on, and how far along each is. "What's active?" before 0.19.0, and only with Domains off |
+| 5 | Projects | What's active? | Projects | Gallery (small cards) | Status is Active · Archived is unchecked | Priority (High→Low), then Name | Name, Countdown, *(Orgs)* Client, *(Tasks)* Task Progress | What you're working on, and how far along each is. "Active" in 0.19.0 |
 | 3 | Tasks *(Tasks)* | Due today | Tasks | List | Status is To Do or Doing · Due is on or before today | Due, ascending | Name, Project, Due | Today's work, overdue first. "What's due today?" before 0.19.0; the Tasks Space keeps that name |
 | 5c | Documents *(Documents)* | Recents | Documents | List | Lifecycle is not Archived | Last edited time, descending | Name, Origin, Area | What you and the brain touched lately (decision 0122) |
 | 5d | Documents *(Documents)* | Favorites | Documents | List | Favorite is checked | Name | Name, Origin, Area | The Documents you ticked Favorite on (docs/notion-space-design.md §3.14): yours, and the brain never reads it. A second view of the same linked view as 5c |
 | 5e | Calendar | Calendar | Meetings | Calendar, by Date | — | — | Name | Your meetings by day: today's, and the days around it |
-| 6 | Came in | Came in | Inbox | List, 10 rows | Brain Status is Done | Created, descending | Name, Kind, Project | Under "Taken in": the Brain feed (0043), every document, email and capture the brain took in, newest first (reports are in Documents since 0.9.1). "What came in lately?" before 0.19.0 |
-| 7 | Meetings | Meetings | Meetings | List, 10 rows | Brain Status is Done | Ingested At, descending | Name, Date, Project | Under "Taken in": the meetings the brain ingested, newest first. Together with view 6, everything the brain did. "Which meetings did it take in?" before 0.19.0 |
-| 8a | Tasks *(Tasks)* | Tasks with no place | Tasks | List | Area is empty · Status is not Done · Status is not Won't Do | Due, ascending | Name, Project, Due | Open tasks on no area home. A task with a Project gets its Area at the next catch-up (spec/capture-and-review.md §6.5); the rest wait for you or the review's suggestion |
-| 8b | Meetings | Meetings with no place | Meetings | List | Area is empty · Brain Status is Done · Date is within the past 90 days | Date, descending | Name, Date, Project | Meetings the brain took in and couldn't place. One not taken in yet never shows here |
-| 8c | Inbox | Captures with no place | Inbox | List | Area is empty · Brain Status is Done · Kind is not Ask, Catch-up, Weekly or Changed · Created is within the past 90 days | Created, descending | Name, Kind | What came in with no Area. A fresh capture never shows here |
-| 8d | Documents *(Documents)* | Documents with no place | Documents | List | Area is empty · Origin is not Report · Lifecycle is not Archived | Last edited time, descending | Name, Origin, Project | Documents on no area home |
-| 8e | Projects | Projects with no place | Projects | List | Area is empty · Status is not Done · Status is not Cancelled · Archived is unchecked | Name | Name, Status | A project the brain can't take in until it has an Area (sync's `MISSING_REQUIRED`) |
-| 8f | Goals *(Planning)* | Goals with no place | Goals | List | Area is empty · Status is not Achieved · Status is not Dropped · Archived is unchecked | Name | Name, Status | As for projects: a goal needs an Area to come into the brain |
+| 6 | Came in | Came in | Inbox | List, 10 rows | Brain Status is Done | Created, descending | Name, Kind, Project | Under "What did the brain take in?": the Brain feed (0043), every document, email and capture the brain took in, newest first (reports are in Documents since 0.9.1). "What came in lately?" before 0.19.0 |
+| 7 | Meetings | Meetings | Meetings | List, 10 rows | Brain Status is Done | Ingested At, descending | Name, Date, Project | Under "What did the brain take in?": the meetings the brain ingested, newest first. Together with view 6, everything the brain did. "Which meetings did it take in?" before 0.19.0 |
 
-Each tab holds one linked view with *Show database title* off; the Areas tab holds two (0 and 0b), and the Documents tab one linked view with two views (5c, 5d). Views 8a to 8f keep the names 0120 gave them, "Needs a place" included (decision 0120 §7: a short label).
+Each tab holds one linked view with *Show database title* off; the Areas tab holds two (0 and 0b), and the Documents tab one linked view with two views (5c, 5d). View 2 and views 8a to 8f keep their numbers: view 2, To review, left Home in 0.20.0, and 8a to 8f are Sort's (§7a).
 
-**Buttons** (`/button`, each with *Open page after creation* on):
+**Buttons** (`/button`, each with *Open page after creation* on), in the buttons' callout, one per column:
 
 | Button | Action |
 |---|---|
@@ -77,11 +69,13 @@ Each tab holds one linked view with *Show database title* off; the Areas tab hol
 | New project | Add page to *Projects*, Status = Planned. The default template applies |
 | New task *(Tasks)* | Add page to *Tasks*, Kind = Task. Status keeps the database's default (To Do); no Project, Area or Due is set. The row you would add by hand in Tasks (decision 0106 §12). On your own Tasks database (0018), add the page to it and set your Kind property to Task if you mapped one; set nothing else |
 
+A module that is off loses its button and its column.
+
 ---
 
 ## 2. Tasks (do the work) *(Tasks)*
 
-**Job:** know what to do now, what's coming, what you're waiting on, and what you've done. Waiting On and Someday are Notion-only: the brain creates tasks as To Do and reads Status back only on a task that tracks a question (decision 0101 §6). **Questions** and **Risks** list the questions and risks you follow up (decision 0099 §4): a task the brain creates when you say "track it", or from `Track: Waiting On —` on a question or risk line in the minutes.
+**Job:** know what to do now, what's coming, what you're waiting on, and what you've done. Waiting On and Someday are Notion-only: the brain creates tasks as To Do and reads Status back only on a task that tracks a question (decision 0101 §6). A question or risk you follow up (decision 0099 §4) is a task of Kind Question or Risk, which the brain creates when you say "track it", or from `Track: Waiting On —` on a question or risk line in the minutes: it shows in the tabs below like any task, mostly Waiting On. The tabs **Questions** and **Risks** went in 0.20.0 ([0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5).
 
 | # | Tab | View name | Layout | Filter | Sort | Group | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
@@ -90,11 +84,9 @@ Each tab holds one linked view with *Show database title* off; the Areas tab hol
 | 3 | No date | What has no date? | List | Status is To Do or Doing · Due is empty | — | Project | Name, Meeting | Meeting tasks often arrive without a date. Give each a Due, or move it to Someday |
 | 4 | Waiting On | What am I waiting on? | List | Status is Waiting On | Due, ascending | — | Name, People, Project, Due | Things that depend on someone else. Chase them, or set them back to To Do |
 | 5 | Someday | What could I do someday? | List | Status is Someday | — | Project | Name | Ideas you're not committing to yet |
-| 6 | Questions | Which questions am I following up? | List | Kind is Question · Status is not Done · Status is not Won't Do | Due, ascending | — | Name, Project, Status | The open questions you track, across every project. When one is answered, your agent session asks to record the answer and set the task Done |
-| 7 | Risks | Which risks am I following up? | List | Kind is Risk · Status is not Done · Status is not Won't Do | Due, ascending | — | Name, Project, Status | The risks you act on, across every project |
-| 8 | Done | What did I finish? | List | Status is Done | Last edited time, descending | Last edited time (by week) | Name, Project | Easlo's logbook: what you got done, week by week |
+| 6 | Done | What did I finish? | List | Status is Done | Last edited time, descending | Last edited time (by week) | Name, Project | Easlo's logbook: what you got done, week by week |
 
-All views use the Tasks database. Using your own Tasks database (0018)? Map the same filters to your own properties; without Kind, filter Questions and Risks on a Name that starts with "Question: " or "Risk: ".
+All views use the Tasks database. Using your own Tasks database (0018)? Map the same filters to your own properties.
 
 ---
 
@@ -123,7 +115,7 @@ A space built before 0.16.2 named these Not Reviewed, Reviewed and Ingested; [mi
 
 ## 4. Projects (run projects)
 
-**Job:** keep each project moving, and notice the ones that stall. Finished projects are in Archive (§8).
+**Job:** keep each project moving, notice the ones that stall, and see what you finished. Archive (§8) holds every closed project, Cancelled and archived ones too. The Factories tab (0.18.0) went in 0.20.0 (0136 §5): Factories are in each Area page's and each Domain home's Factories tab (§9, §9a), and in Brain Data (§9b).
 
 | # | Tab | View name | Layout | Filter | Sort | Group | Show | Use case |
 |---|---|---|---|---|---|---|---|---|
@@ -131,7 +123,7 @@ A space built before 0.16.2 named these Not Reviewed, Reviewed and Ingested; [mi
 | 2 | By area | What's in each area? | Board | Archived is unchecked · Status is not Done · Status is not Cancelled | Priority (High→Low) | Area (show "No area") | Name, Status, Countdown | Balance across areas; link projects with no area |
 | 3 | Deadlines | What's due soon? | Timeline (by Dates) | Status is Active or Planned · Archived is unchecked | Dates (end), ascending | — | Name, Countdown | Deadlines in order; the timeline shows overlap |
 | 4 | Gone quiet | Which projects have gone quiet? | Table | Status is Active · Last edited time is **before** *one month ago* (relative) | Last edited time, ascending | — | Name, Last edited time, Last Synced | Active projects nobody has touched in 30 days. Restart, pause (On Hold) or close each one |
-| 5 | Factories *(Factories)* | Where is work being built? | Table of **Factories** | Archived is unchecked | Overview as of, descending | — | Name, Area, Projects, Workflow, Overview as of | Every folder where agents build, the newest overview first. Open one to see what is being built and to write the next task (§9b) |
+| 5 | Done | Which projects are done? | List | Status is Done | Last edited time, descending | — | Name, Area, Dates | Projects you finished, newest first (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §5). The filter is proposed: the author's own is to be confirmed (CC-493's open question). Cancelled and archived ones are in Archive (§8) |
 
 **Key Facts** (for example "Budget: 80000 EUR · Launch date: 2027-02") is kept current by the brain and sits first in the project page's panel.
 
@@ -159,7 +151,7 @@ There is no Review page or Review database since 0.16.0 (decision 0096): the wee
 
 ### The weekly row
 
-Claude Code or Codex writes the row, when the weekly review runs on its schedule or you say "weekly review", and does its clean-up. Nothing to build: the row is an Inbox row of Kind Weekly, shown in Home's Inbox tab (view 5b) until it is Done. It adds no property, option, view or database (decision 0110 §1). The brain writes its page body in two parts:
+Claude Code or Codex writes the row, when the weekly review runs on its schedule or you say "weekly review", and does its clean-up. Nothing to build: the row is an Inbox row of Kind Weekly, shown in Home's view What's in my inbox? (view 5b) until it is Done. It adds no property, option, view or database (decision 0110 §1). The brain writes its page body in two parts:
 - **Your week:** In short, Highlights, Done this week, **Actions** (at most 5 to-dos, `A1 · <what the brain will do on your tick>`), Focus first, and **Waiting for you** (how many decisions wait in your agent session).
 - **Clean-up:** **Already cleaned** (what the weekly run did on its own, each a to-do `U1 · … · tick to undo`), then **For you to tick** (at most 10 to-dos, `C1 · <the change> · recommended: …`).
 - Under each Action and each item to tick: a toggle **Show the change**, with the before and after, and an empty line **Your note:**.
@@ -177,7 +169,7 @@ Example (synthetic): in *Week of 9 Nov 2026*, you tick `A3 · Draft a Document o
 
 ## 7. Knowledge (what the brain knows)
 
-**Job:** find what the brain learned and what you kept, people and organisations, and everything that came in, in Easlo's Notes Dashboard pattern: one tab per database, and inside each tab one linked view with several views (Recent, Current, History).
+**Job:** find what the brain learned and what you kept, and people and organisations, in Easlo's Notes Dashboard pattern: one tab per database, and inside each tab one linked view with several views (Recent, Current, History).
 
 | Tab | View name | Layout | Filter | Sort | Group | Show | Use case |
 |---|---|---|---|---|---|---|---|
@@ -188,9 +180,27 @@ Example (synthetic): in *Week of 9 Nov 2026*, you tick `A3 · Draft a Document o
 | People | Who's disputed? | List | Lifecycle is Disputed | Name | — | Name, Summary | People records you marked as wrong |
 | Orgs *(Orgs)* | Which clients do I have? | Table | Relationship is Client · Archived is unchecked | Name | — | Name, People, Projects | Your clients with their contacts and projects |
 | Orgs *(Orgs)* | Who else do we work with? | Table | Relationship is not Client · Archived is unchecked | Name | Relationship | Name, Relationship, People | Prospects, partners, suppliers and your employer |
-| Inbox | What came in? | Table | Brain Status is Done | Created, descending | — | Name, Kind, Summary, Project | History: every document, email and capture the brain took in, and what it made from each |
 
-There is no Decisions or Questions tab since 0.16.0 (decision 0099): a project's decisions and its open questions and risks are in its Brief and Decision log, and the ones you follow up are in Tasks → Questions and Risks. There is no Notes database on purpose: notes typed there would never reach the brain. Quick notes go to the Inbox, and notes about a record go in its "My notes" toggle.
+There is no Decisions or Questions tab since 0.16.0 (decision 0099): a project's decisions and its open questions and risks are in its Brief and Decision log, and the ones you follow up are tasks of Kind Question or Risk. The Inbox tab (What came in?) went in 0.20.0 (0136 §5): Home's Came in lists what the brain took in, and each project's Inbox tab what came in for it. There is no Notes database on purpose: notes typed there would never reach the brain. Quick notes go to the Inbox, and notes about a record go in its "My notes" toggle.
+
+---
+
+## 7a. Sort (put each row in its place)
+
+**Job:** one place to go and put open rows in their place: fill in the Area, or whatever else a row lacks (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §1). A row with no Area is on no area home and no Domain home (decision 0120 §1).
+
+**Layout:** the Space pattern ([How a Space is arranged](#how-a-space-is-arranged)): the synced navigation in a narrow left column, with no button there, and in the right column one tabs block, with no heading above it. The tabs, in this order, each holding one linked view, List layout, with *Show database title* off. The views keep the numbers and names 0120 gave them (decision 0120 §7); Home's left column held them as **Needs a place** in 0.19.0.
+
+| # | Tab | View name | Database | Layout | Filter | Sort | Show | Use case |
+|---|---|---|---|---|---|---|---|---|
+| 8b | Meetings | Meetings with no place | Meetings | List | Area is empty · Brain Status is Done · Date is within the past 90 days | Date, descending | Name, Date, Project | Meetings the brain took in and couldn't place. One not taken in yet never shows here |
+| 8c | Inbox | Captures with no place | Inbox | List | Area is empty · Brain Status is Done · Kind is not Ask, Catch-up, Weekly or Changed · Created is within the past 90 days | Created, descending | Name, Kind | What came in with no Area. A fresh capture never shows here |
+| 8d | Documents *(Documents)* | Documents with no place | Documents | List | Area is empty · Origin is not Report · Lifecycle is not Archived | Last edited time, descending | Name, Origin, Project | Documents on no area home |
+| 8e | Projects | Projects with no place | Projects | List | Area is empty · Status is not Done · Status is not Cancelled · Archived is unchecked | Name | Name, Status | A project the brain can't take in until it has an Area (sync's `MISSING_REQUIRED`) |
+| 8f | Goals *(Planning)* | Goals with no place | Goals | List | Area is empty · Status is not Achieved · Status is not Dropped · Archived is unchecked | Name | Name, Status | As for projects: a goal needs an Area to come into the brain |
+| 8a | Tasks *(Tasks)* | Tasks with no place | Tasks | List | Area is empty · Status is not Done · Status is not Won't Do | Due, ascending | Name, Project, Due | Open tasks on no area home. A task with a Project gets its Area at the next catch-up (spec/capture-and-review.md §6.5); the rest wait for you or the review's suggestion |
+
+A tab of a module you left off is left out. The Meetings and Inbox filters use Notion's relative date filter, *within the past 90 days*. **Your own tasks database** (0018): the Tasks tab filters on your Area, Done and Won't Do names; with no Area relation, leave the tab out. Each tab is an empty list once every open row has a place. Open a row and set its Area, or let the next review suggest one (spec/assistant.md §3.3, `no_area`).
 
 ---
 
@@ -267,7 +277,7 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 
 ### The Areas page template (0.19.0, the author's layout; CC-433, decision 0121 §7)
 
-Open **Areas** → the **New** arrow (▾) → the default template → **Edit**. In the heading, **At a glance** and, *(Domains)*, **Domain** (the layout above). Then one tabs block (`/tabs`), the tabs in this order, each labelled with its name and holding one linked view with *Show database title* off, filtered by **Area** is **This page** (on Factories, **Area** contains **This page**), with the views the area home's stacked sections had before 0.19.0. Last, a toggle heading 2 **Area brain brief** holding one empty paragraph, outside the tabs.
+Open **Areas** → the **New** arrow (▾) → the default template → **Edit**. In the heading, **At a glance** and, *(Domains)*, **Domain** (the layout above). First, a callout holding five columns of equal width, one button in each (0.20.0, below). Then one tabs block (`/tabs`), the tabs in this order, each labelled with its name and holding one linked view with *Show database title* off, filtered by **Area** is **This page** (on Factories, **Area** contains **This page**), with the views the area home's stacked sections had before 0.19.0. Last, a toggle heading 2 **Area brain brief** holding one empty paragraph, outside the tabs.
 
 | Tab | Database | Views (filter, besides Area is This page) | Sort | Show | Module |
 |---|---|---|---|---|---|
@@ -280,9 +290,20 @@ Open **Areas** → the **New** arrow (▾) → the default template → **Edit**
 
 - **Documents leaves reports out**, as "What do we know?" did: a report is in Knowledge → Documents, "Which reports do I have?", which shows its Area.
 - **Factories** had no section on the area home: its tab takes the Domain home's Factories filter (§9a), without the Area column.
-- **Gone from the template:** "What needs me here?" (Today, Meetings to review and Inbox: what needs you is on Home), "What came in?" (on each project's Inbox tab, and in Knowledge → Inbox), "Reports" and "My notes". Before 0.19.0 the page held them as stacked sections, each under a question heading.
+- **The buttons** (0.20.0, [0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §3; docs/notion-space-design.md §3.15), in the callout above the tabs, in this order, each a button block (`/button`) with *Open page after creation* on, adding a page with **Area** = **This page** (offered while you edit the template; every row a button creates on an area made from the template gets that Area, the author's test of 2026-12-07):
+
+  | Button | Action | Module |
+  |---|---|---|
+  | New project | Add page to *Projects*, Area = This page, Status = Planned | core |
+  | New task | Add page to *Tasks*, Area = This page, Kind = Task; Status keeps the database's default (To Do) | Tasks |
+  | New meeting | Add page to *Meetings*, Area = This page, Date = today; Brain Status stays New | core |
+  | New goal | Add page to *Goals*, Area = This page, Status = Active | Planning |
+  | Quick capture | Add page to *Inbox*, Area = This page, Kind = Capture, Brain Status = **Ready**: the next catch-up takes it in (0048) | core |
+
+  A button of a module you left off is left out, with its column. **Your own Tasks database** (0018): New task adds the page there, sets your Kind to Task if you mapped one and your Area relation to This page.
+- **Gone from the template:** "What needs me here?" (Today, Meetings to review and Inbox: what needs you is on Home), "What came in?" (on each project's Inbox tab, and in Home's Came in), "Reports" and "My notes". Before 0.19.0 the page held them as stacked sections, each under a question heading.
 - A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and your Area relation; with none, leave the Tasks tab out.
-- **An existing Area page** keeps its body: rebuild it by hand from this table, or have the agent apply the template (docs/notion-space-design.md §4.1; migration 0032, B7). Nothing deletes your My notes.
+- **An existing Area page** keeps its body: rebuild it by hand from this table, or have the agent apply the template (docs/notion-space-design.md §4.1; migration 0032, B7). Nothing deletes your My notes. It gets the buttons the same way: by hand, each with Area set to that page, or with the template applied ([migration 0033](migrations/0033-sort-home-on-the-top-page-the-areas-buttons-and-no-example-rows.md), A5).
 
 ### The Projects page template (0.19.0, the author's layout; CC-433)
 
@@ -322,7 +343,7 @@ Open **Projects** → the **New** arrow (▾) → the default template → **Edi
 - **Domain** is the rollup on each database; on Areas it is the relation Areas · Domain. *This page* is offered in the filter's value menu only while you edit a page template: **build the views in the template**, not on a Domain page, or the filter can only name one Domain by hand.
 - A tab of a module you left off is left out. **Your own Tasks database** (0018): use your Status, Done and Won't Do names, and leave the Tasks tab out when it has no Domain.
 
-**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in Home's **Needs a place** (§1, views 8a to 8f). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox view.
+**What is on it:** a row whose Area has this Domain. A row with no Area, or whose Area has no Domain, is on no Domain's home: an open row with no Area is in the **Sort** Space (§7a, views 8a to 8f; Home's Needs a place in 0.19.0). A meeting or Document gets its Area from its projects at the ingest, when they share one (decision 0105 §2), and an unfinished task at a catch-up, from its Project or its Factory (decision 0114). Catch-up and Weekly rows have no Area: they are in Home's Inbox view.
 
 **Add a row where its Area is known:** open the Area from the Areas gallery. A row added in a Domain's home has no Area yet, since the Domain is computed, so it leaves the view.
 
@@ -353,9 +374,9 @@ A Domain page made before the template changed keeps its old body: [migration 00
 
 ## 10. Navigation (instead of Prompt 8)
 
-1. **On the "System" page,** create a synced block named "Tier 1 nav": one line of links, Home · Tasks · Meetings · Projects · Plan · Knowledge · Archive · How it works, unthemed (Tasks with the Tasks module, Plan with Planning). For questions, use Notion Brain Assistant ([brain-assistant.md](brain-assistant.md)).
+1. **On the "System" page,** create a synced block named "Tier 1 nav": one line of links, Home · Tasks · Meetings · Projects · Plan · Knowledge · Sort · Archive · How it works, unthemed (Tasks with the Tasks module, Plan with Planning). **Home** links the top page, which is Home from 0.20.0, and **Sort** comes right after Knowledge (decision 0136 §1, §2). For questions, use Notion Brain Assistant ([brain-assistant.md](brain-assistant.md)).
 2. **Still on "System",** create one synced block per Space, "Tier 2 nav – Plan" and so on. Each lists that Space's view names as links (right-click a view tab → *Copy link to view*), with its own icon and a light background color.
-3. **On each Space page,** add a narrow left column containing: Tier 1 nav, a divider, then that Space's Tier 2 nav. Home gets only Tier 1.
+3. **On each Space page,** Sort included, add a narrow left column containing: Tier 1 nav, a divider, then that Space's Tier 2 nav. Home, the top page, gets only Tier 1, in its left column below the Domains callout (§1).
 4. **Above each page title,** add a small gray text label with the page name. It's a plain block, not synced.
 
 **Check:** edit Tier 1 on System, and the change appears everywhere.
@@ -365,17 +386,19 @@ A Domain page made before the template changed keeps its old body: [migration 00
 ## 11. Done checklist
 
 - [ ] Every Space holds only linked views (plus the buttons on Home); no database lives outside Brain Data.
-- [ ] Home's "To review" leaves out meetings dated after today.
+- [ ] The Meetings Space's "Which minutes need review?" leaves out meetings dated after today.
 - [ ] Tasks has the statuses Waiting On and Someday, and the Done tab groups by week.
 - [ ] Archive is on System and linked from the navigation; "What's finished?" is no longer in Projects.
 - [ ] View names match this guide exactly: question marks included in the Spaces, and no question on Home, the Domain home and the Area and Project pages.
-- [ ] Home has no Review list, and no page or view shows a Review, Decisions or Questions database; Tasks has the tabs Questions and Risks (Tasks module).
+- [ ] Home has no Review list, and no page or view shows a Review, Decisions or Questions database; the Tasks Space has no Questions or Risks tab, and Knowledge no Inbox tab.
 - [ ] Quick capture creates an Inbox row with Kind Capture and Brain Status Ready; New meeting and New project open a page with the default template.
 - [ ] (Tasks) New task, next to New project, opens a new Tasks row with Kind Task, the default Status and no project or due date.
 - [ ] Brain ID and Last Synced are hidden in every view and page layout.
 - [ ] (Domains) A Domain made from the Domains template is that Domain's home: §9a's headings, in order, with that Domain's rows only; no page or view shows a Domains · Type.
-- [ ] Home has one layout with Domains on or off: (Domains) the Domains callout links each Domain; the tabs are Areas, Projects, Tasks, Documents and Calendar; "Taken in" is a collapsed toggle heading; there is no Domains tab and no "What's on today?".
+- [ ] Home is the top page, in one layout with Domains on or off: the Domains callout holds its line and your shortcuts; the System callout follows the navigation; the buttons' callout holds five columns, a divider and "What's in my inbox?"; the tabs are Areas, Projects ("What's active?"), Tasks, Documents and Calendar; "What did the brain take in?" is a collapsed toggle heading; there is no Needs you, no Needs a place, no Domains tab and no "What's on today?".
+- [ ] Sort, after Knowledge in the navigation, holds one tabs block, with no heading above it: Meetings, Inbox, Documents, Projects, Goals, Tasks (those of your modules); a capture you just made is in none of them.
 - [ ] (Domains) (Planning) Plan's Areas tab holds "Which areas have no domain?" below the gallery.
-- [ ] A new Area opens with At a glance (and Domain) in its heading, the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, and the Area brain brief last; a new Project with the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line.
-- [ ] (Factories) A new Factory opens with Overview, the board of its own tasks and My notes; the Projects Space has the tab Factories.
+- [ ] A new Area opens with At a glance (and Domain) in its heading, the callout of five buttons (those of your modules; each new row gets the Area), the tabs Projects, Goals, Tasks, Meetings, Documents, Factories, and the Area brain brief last; a new Project with the tabs Inbox, Tasks, Meetings, People, Documents, then Project brief, Decision log and the gray line.
+- [ ] (Factories) A new Factory opens with Overview, the board of its own tasks and My notes; a new Area has the tab Factories, and the Projects Space has none (0.20.0).
+- [ ] The Projects Space has the tab Done.
 - [ ] Editing Tier 1 nav on System updates every Space.

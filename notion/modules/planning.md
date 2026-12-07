@@ -24,7 +24,7 @@ Goals and key results above your areas and projects (decisions 0020, 0048; docs/
 
 **Notion AI**:
 1. On **Ultimate Brain**, create a page "Plan" right after "Projects". Then, on that page, paste [Prompt 7b](../prompts/07b-plan.md).
-2. On each template in turn, with "Add only these. Don't change anything else.": the Areas template's tab "Goals" (after "Projects") and the Goals template, both from the `[Planning]` lines of [Prompt 6](../prompts/06-templates.md).
+2. On each template in turn, with "Add only these. Don't change anything else.": the Areas template's button "New goal" and tab "Goals" (after "Projects") and the Goals template, all from the `[Planning]` lines of [Prompt 6](../prompts/06-templates.md). On **Sort**: the `[Planning]` line of [Prompt 7i](../prompts/07i-sort.md) (the tab "Goals").
 3. On **Archive**: the `[Planning]` line of [Prompt 7h](../prompts/07h-archive.md) (the Goals tab).
 
 **By hand:** with the Domains module on, put Domain after Area in the Goals layout ([views-guide.md](../views-guide.md) §9; hide it with Domains off), and add the tab "Goals" to the Domains page template (§9a). With Domains on too, add "Which areas have no domain?" below the Areas gallery of Plan ([Prompt 7b](../prompts/07b-plan.md), the `[Domains]` line). Add Plan to the Tier 1 navigation on System ([Prompt 8](../prompts/08-navigation.md)), if you use it.

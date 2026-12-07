@@ -2,7 +2,7 @@
 
 Paste into Notion AI **while you are on the "Projects" page**, after [Prompt 6](06-templates.md). Other Spaces: [index](07-spaces-views.md). Every view, with its use case, is in [../views-guide.md](../views-guide.md).
 
-Finished projects live in Archive (Prompt 7h), not here.
+The Done tab lists the projects you finished; Archive (Prompt 7h) holds every closed one, Cancelled and archived ones too. There is no Factories tab since 0.20.0 (decision 0136 §5): Factories are in each Area page's tab.
 
 First delete the lines of modules you didn't choose ([CHECKLIST](../CHECKLIST.md)).
 
@@ -15,7 +15,7 @@ On this page ("Projects") add these tabs, each a linked view of "Projects" unles
 2. Tab "By area": Board, named "What's in each area?": filter Archived is unchecked and Status is not Done and Status is not Cancelled; group by Area, showing the empty group; sort Priority high to low; show Name, Status, Countdown.
 3. Tab "Deadlines": Timeline by Dates (or Table if Timeline is unavailable), named "What's due soon?": filter Status is Active or Planned and Archived is unchecked; sort Dates (end) ascending; show Name, Countdown.
 4. Tab "Gone quiet": Table, named "Which projects have gone quiet?": filter Status is Active and Last edited time is before one month ago (relative date); sort Last edited time ascending; show Name, Last edited time, Last Synced. (Last Synced is the one exception to the hide rule: show it here.)
-[Factories] 5. Tab "Factories": linked view of "Factories", Table, named "Where is work being built?": filter Archived is unchecked; sort Overview as of descending; show Name, Area, Projects, Workflow, Overview as of.
+5. Tab "Done": List, named "Which projects are done?": filter Status is Done; sort Last edited time descending; show Name, Area, Dates.
 
 Put the views in a tabs block (one view per tab, tab labels as given). If you can't create tabs, add them as separate views of one linked view instead.
 
@@ -23,5 +23,6 @@ Rules: only add linked views of the existing databases on "Brain Data"; never cr
 ```
 
 ## Verify
-- [ ] Four tabs: Active, By area, Deadlines, Gone quiet; with the Factories module, a fifth, Factories. No "What's finished?" view.
+- [ ] Five tabs: Active, By area, Deadlines, Gone quiet, Done. No Factories tab and no "What's finished?" view.
+- [ ] "Which projects are done?" lists the Done projects only: a Cancelled one is in Archive.
 - [ ] "Which projects have gone quiet?" uses a relative date filter, not a fixed date.

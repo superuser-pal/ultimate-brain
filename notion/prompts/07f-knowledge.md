@@ -19,8 +19,6 @@ On this page ("Knowledge") add one tab per numbered item you have. In each tab p
 [Orgs] 3. Tab "Orgs" (database "Orgs"):
 [Orgs]    - Table "Which clients do I have?": Relationship is Client and Archived is unchecked; sort Name; show Name, People, Projects.
 [Orgs]    - Table "Who else do we work with?": Relationship is not Client and Archived is unchecked; sort Name; group by Relationship; show Name, Relationship, People.
-4. Tab "Inbox" (database "Inbox"):
-   - Table "What came in?": Brain Status is Done; sort Created descending; show Name, Kind, Summary, Project.
 
 If you can't create tabs, add one heading 3 per database instead, each followed by its linked view.
 
@@ -28,5 +26,5 @@ Rules: only add linked views of the existing databases on "Brain Data"; never cr
 ```
 
 ## Verify
-- [ ] One tab per database you have (four with every module: Documents, People, Orgs, Inbox), each with its views as view tabs.
+- [ ] One tab per database you have (three with every module: Documents, People, Orgs), each with its views as view tabs. No Inbox tab since 0.20.0 (decision 0136 §5): Home's "Came in" lists what the brain took in, and each project's Inbox tab what came in for it.
 - [ ] No tab shows Decisions or Questions: since 0.16.0 a project's decisions and open questions are in its Brief and Decision log (decision 0099).
