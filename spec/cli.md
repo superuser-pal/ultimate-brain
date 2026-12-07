@@ -2507,7 +2507,7 @@ From 0.20.0 a brain has **one system scheduler entry on a computer**, whatever i
 
 Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.plist.5.html) and the Microsoft pages linked, on 2026-12-07.
 
-**The local run log** (0125 Q10). `_runs/<job>.json` in the brain, **gitignored** (schema §2; `brain upgrade` and `install` add `_runs/` to `.gitignore`, §5.15 step 1c), so it is this computer's and never in Git. It is written only by `install`, `remove`, `dismiss` (its bound) and `run-due` (its runs), atomically, 2-space JSON:
+**The local run log** (0125 Q10). `_runs/<job>.json` in the brain, **gitignored** (schema §2; `brain upgrade` and `install` add `_runs/` to `.gitignore`, §5.15 step 1c), so it is this computer's and never in Git. It is written only by `install` and `remove` (its `bound`), `dismiss` (its `dismissed_to`) and `run-due` (its runs), atomically, 2-space JSON:
 
 ```json
 { "version": 1, "job": "weekly-review",
