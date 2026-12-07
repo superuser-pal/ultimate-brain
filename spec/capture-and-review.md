@@ -806,6 +806,7 @@ What you tag in an app you already use comes into the brain as a capture, and th
 4. A database row (kind `row`) gets no Inbox row: its row in your database is where it lives, and the Inbox gains no Kind (0123 §12).
 5. A change to a row of your database is asked and written in the session, with a `row-write` log line, with no proposal file: nothing waits for it, since an unattended run never writes one (§14.9.6).
 6. A recommendation from a document becomes a question note, never a decision note (§15.2).
+7. The task bound applies to pulled sources only, so a meeting's action items are not cut to 3 (§14.8).
 
 ### 14.1 The way of a connected item (0104 §2)
 
@@ -879,7 +880,7 @@ At a session's catch-up (the read-only pass, for each rule whose `when` is `catc
 1. **Can it run.** `brain switch check <app>` (cli.md §5.44): off → its message, nothing more for that app. A rule whose tag check refused it (below) → "Gmail's rule is refused: this connector can't filter by your tag. Change the tag, or forget the rule", nothing more. The connector missing or not signed in → "Gmail isn't connected in this agent (<why, in a few words>): connect it, then ask again", nothing more; in Claude Code the reason includes an API-key sign-in or a `setup-token` token in the session's environment, which hide claude.ai's connectors.
 2. **List the tagged items** through the connector, metadata only (§14.2): ids, the tags as the connector returned them (Gmail: the label names of the thread's messages, mapped from `labelIds`; Drive: the folder ids from the file's folder up to the rule's folder; Slack: `saved` when the connector says the message is saved; a database row: the tag property's or column's value), the time it changed, its type, and for a file its path under the folder and its MIME type. Nothing of an item's text is in this list beyond what the connector returns as metadata, and the list stays in the run's temporary folder, outside the brain.
 3. **`brain pull plan`** (cli.md §5.46.2) checks the list:
-   - **The tag check (0125 §2).** Every item must carry the rule's tag. If one doesn't, the rule is **refused**: nothing in the list is read further or kept, `pull record` records the refusal, and the session says "This connector can't filter by your tag, so nothing was taken from Slack. Change the tag, or forget the rule." The first pull under a rule is checked this way, as 0125 §2 says, and so is every later one (the first decision of this section). A refused rule stays refused until its tag changes or it is written again (`pull rule`).
+   - **The tag check (0125 §2).** Every item must carry the rule's tag. If one doesn't, the rule is **refused**: nothing in the list is read further or kept, `pull record` records the refusal, and the session says "This connector can't filter by your tag, so nothing was taken from Slack. Change the tag, or forget the rule." The first pull under a rule is checked this way, as 0125 §2 says, and so is every later one (the first decision of this section). A refused rule stays refused until its tag changes (`pull rule`, or `database connect` for a database), or it is forgotten.
    - **Already in, or passed over:** an item whose key the brain holds, unchanged, and a file the pass list holds with the same digest (§14.6), are dropped.
    - **Kinds the brain doesn't read** (images, video, audio, archives, other binaries): dropped, counted by kind.
    - **The run's budget:** at most `budgets.pull_max_items` items (schema §12, default 20) are taken in one pull, in batches by Area (§14.6); the rest is left for the next pull.
@@ -918,7 +919,7 @@ A captured source can't be edited (schema §4 source), so a key that reached one
 
 ### 14.8 Tasks from one source, and the three-way sort
 
-- **The bound** (#550 default 21): an ingest creates **at most 3 tasks from one source** in one run. In a session, the rest are asked in the source's part ("4 more follow-ups: which should be tasks?"); in the scheduled catch-up (a database row, §14.9.5), the rest wait as the source's question for the next session. `sync tasks` holds it (cli.md §5.14.5, `TASK_BOUND`).
+- **The bound** (#550 default 21): an ingest creates **at most 3 tasks from one pulled source** (a source with `pulled_by`) in one run. Meetings, files you drop, captures and pasted text keep today's rules: the bound is 0123 §2's, for what an app sends (the seventh decision of this section). In a session, the rest are asked in the source's part ("4 more follow-ups: which should be tasks?"); in the scheduled catch-up (a database row, §14.9.5), the rest wait as the source's question for the next session. `sync tasks` holds it (cli.md §5.14.5, `TASK_BOUND`).
 - **Each follow-up is sorted as one of three** before it is shown:
   - **work to do:** your task, or Waiting On someone (§6), under the bound;
   - **a decision only you can make:** asked in its part, never a task and never decided by the brain; left open, it is a question note, as today (§6.1);
@@ -948,7 +949,7 @@ A marked row comes in as a capture and passes Select and Agree like any other so
 #### 14.9.5 Read when the brain can reach it (0134 §6; amends 0125 §1 for Notion databases only)
 - **The scheduled catch-up** reads the marked rows of each connected Notion database in source mode whose switch is on, as it reads Meetings and the Inbox, through the same Notion MCP, and queues them (§14.9.4). It reads only listed databases, only their marked rows and only their mapped properties, and writes nothing back. A reference-mode database is never read unattended.
 - **Gmail, Drive, Sheets and Slack stay session-only** (0125 §1); their unattended pull is CC-461's, in 0.21.0. A connected Google Sheet is read in a session only.
-- **The catch-up job's write list** (cli.md §5.21.5) gains only that read and its captures (`sources/`, notes and proposals already in it); it still holds no pull from another app. A row counts as one input of the budget (cli.md §6.1).
+- **The catch-up job's write list** (cli.md §5.21.5) gains only that read, its captures (`sources/`, notes and proposals already in it) and the database's `check` in `brain.json` (`pull record`); it still holds no pull from another app. A row counts as one input of the budget (cli.md §6.1).
 
 #### 14.9.6 No write-back without your yes (0123 §2, 0134 §5)
 - A change to a row of yours is written only when the entry's `write` is `yes`, and then only after your yes in a session to the exact change: the row, the role, the value now and the value after ("Clients · Acme · Stage: Proposal → Won. Write it?"). The agent reads the value again just before writing; if it changed meanwhile, it shows the change again. It writes through the connector, never through the CLI (0015), and logs `row-write` with the database's name, the role and the outcome, never a value or the row's title (cli.md §3.9).
