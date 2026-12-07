@@ -13,7 +13,7 @@ const listCommand: Command = {
   needsBrain: true,
   async run({ brain }) {
     const switches = listSwitches(brain!.config);
-    return { data: { switches }, human: switches.map((entry) => `${entry.state === "on" ? "on " : "off"} ${entry.label}\n`).join("") };
+    return { data: { switches }, human: switches.map((entry) => `${entry.state} ${entry.label}\n`).join("") };
   },
 };
 

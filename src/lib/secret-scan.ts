@@ -151,7 +151,7 @@ export function secretFoundError(findings: readonly SecretFinding[]): BrainError
   const human = [
     head,
     ...findings.map((finding) => `  ${finding.path}:${finding.line}  ${finding.rule}  ${finding.fingerprint}`),
-    "Take the key out of the file, then commit again. A source the brain wrote can't be edited: delete it and capture the message again without the key.",
+    "Take the key out of the file, then commit again. A source the brain wrote can't be edited: delete it and capture the message again without the key. If a brain command was making this commit, it has put its files back as they were, so nothing is left to delete: run it again once the key is out of what it read.",
     "If it isn't a key, allow it: brain secrets allow <fingerprint> --reason \"<why>\"",
   ].join("\n");
   return new BrainError("SECRET_FOUND", head, findings, human);
