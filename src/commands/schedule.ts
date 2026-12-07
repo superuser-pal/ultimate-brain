@@ -1,36 +1,45 @@
 import { execFile } from "node:child_process";
-import { access, constants, lstat, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { access, constants, lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
+import { agentLabel, agentNames } from "../lib/agent-start.ts";
 import type { Command, CommandContext, RunEnvironment, SchedulerProcess, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
+import { isRecord } from "../lib/input.ts";
+import { JOB_TABLE } from "../lib/job-table.ts";
+import { readMyRules } from "../lib/my-rules.ts";
 import { workTreeTop } from "../lib/repos.ts";
+import { RUNS_IGNORE, readRunLog, updateRunLog, writeRunLog } from "../lib/run-log.ts";
 import {
-  AGENTS, DAYS, DAY_ORDER, JOBS, JOB_NAMES, entryJson, entryMatches, entryOfJson, entryOfText, labelFor, launchAgentsDir, localAppData,
+  AGENTS, DAYS, DAY_ORDER, JOBS, JOB_NAMES, RUN_DUE, RUN_DUE_EVERY, entryJson, entryMatches, entryOfJson, isRunDue, labelFor, launchAgentsDir, localAppData,
   localEntries, rawPlatform, platformOf, scheduleSetting, slotOf, storedSlot, windowsTasksDir, xml,
-  type Agent, type Day, type Entry, type Job, type ScheduleObject, type Slot,
+  type Agent, type AnyEntry, type Day, type Job, type RunDueEntry, type ScheduleObject, type Slot,
 } from "../lib/schedule.ts";
+import { pausesOf } from "../lib/schedule-status.ts";
+import { TOKEN_NAME, systemStore, tokenItem, type SecureStore } from "../lib/secure-store.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
+import { LOOKBACK_DAYS, pauseNow, type Pause } from "../lib/slots.ts";
+import { formatTimestamp } from "../lib/time.ts";
 import { weeklySettings } from "../lib/weekly-state.ts";
 
 const SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 const NOT_SET = 'The schedule isn\'t in the brain yet: say "schedule my brain" to choose its times.';
 const NO_CEILING = "Codex has no spend ceiling for a run: the weekly review stops at its own time and judgment budget (settings.weekly).";
+const PER_JOB = (root: string) => JOB_NAMES.map((job) => labelFor(root, job));
 
 export const scheduleInstallCommand: Command = {
   name: "schedule install",
   usage: "brain schedule install [<job>] [--at <HH:MM>[,<HH:MM>…]] [--days <day>[,<day>…]] [--agent claude|codex] [--model <id>] [--max-budget-usd <n>] [--dry-run] [--json]",
-  summary: "Keep a job's slot in settings.schedule and install this computer's entry: a launchd agent on macOS, a Task Scheduler task on Windows, a printed cron line elsewhere. With no job, install every slot the brain holds.",
+  summary: "Keep a job's slot in settings.schedule and install this computer's one entry, which runs brain run-due every 15 minutes: a launchd agent on macOS, a Task Scheduler task on Windows, a printed cron line elsewhere. With no job, install from the schedule the brain holds.",
   options: { at: "string", model: "string", agent: "string", days: "string", "max-budget-usd": "string", "dry-run": "boolean" },
   maxPositionals: 1,
   needsBrain: true,
   async run(context) {
     const { args, brain } = context;
     const root = brain!.root;
-    const env = envOf(context);
     const dryRun = args.options["dry-run"] === true;
     const setting = scheduleSetting(brain!.config);
     const current = typeof setting === "object" ? setting : null;
@@ -41,27 +50,21 @@ export const scheduleInstallCommand: Command = {
         throw new BrainError("USAGE", "brain schedule install with no job installs the schedule kept in the brain and takes only --dry-run");
       }
       if (current === null) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
-      const plans: Plan[] = [];
-      const absent: Job[] = [];
-      for (const job of JOB_NAMES) {
-        const slot = slotOf(current, job);
-        if (slot === null || slot === "off") absent.push(job);
-        else plans.push(await plan(context, job, slot, current.agent, current.model, undefined));
-      }
-      for (const job of absent) await scheduler.preflight(labelFor(root, job));
-      for (const item of plans) await scheduler.preflight(item.label);
+      const withSlot = JOB_NAMES.filter((job) => isSlot(slotOf(current, job)));
       const warnings: Warning[] = [];
-      const installed = [];
-      for (const item of plans) installed.push(await installEntry(context, scheduler, item, dryRun, current, false, warnings));
-      const removed: string[] = [];
-      for (const job of absent) {
-        const label = labelFor(root, job);
-        if (dryRun ? (await scheduler.find(label)) : (await scheduler.remove(label)).removed) removed.push(label);
-      }
+      const entry = withSlot.length === 0 ? null : await plan(context, withSlot, current.agent, warnings);
+      for (const label of [labelFor(root, RUN_DUE), ...PER_JOB(root)]) await scheduler.preflight(label);
+      const removed = await removeOld(scheduler, root, dryRun);
+      let installed: Installed | null = null;
+      if (entry !== null) installed = await scheduler.install(entry, dryRun, context.now);
+      else if (dryRun ? await scheduler.find(labelFor(root, RUN_DUE)) : (await scheduler.remove(labelFor(root, RUN_DUE))).removed) removed.push(labelFor(root, RUN_DUE));
+      if (!dryRun) await bindJobs(root, current, context.now);
+      warnings.push(...(installed?.warnings ?? []));
+      const objects = installed === null || entry === null ? [] : withSlot.map((job) => result(context, job, slotOf(current, job) as Slot, current, entry, installed!, dryRun, false));
       return {
-        data: { installed, removed, setting: current },
+        data: { installed: objects, removed, setting: current },
         warnings: dedupe(warnings),
-        human: `${installed.map((item) => describe(item, dryRun)).join("")}${removed.map((label) => `${dryRun ? "Would remove" : "Removed"} ${label}\n`).join("")}` || "nothing to install\n",
+        human: `${objects.map((item) => describe(item, dryRun)).join("")}${removed.map((label) => `${dryRun ? "Would remove" : "Removed"} ${label}\n`).join("")}` || "nothing to install\n",
       };
     }
 
@@ -83,9 +86,9 @@ export const scheduleInstallCommand: Command = {
       if (!(/^\d+(\.\d+)?$/.test(budgetOption) && Number(budgetOption) > 0)) throw new BrainError("USAGE", "--max-budget-usd needs a positive number, e.g. 3");
     }
 
-    const entries = await localEntries(root, env, home(context));
+    const entries = await localEntries(root, envOf(context), home(context));
     const stored = current === null ? entrySlot(entries, job) : slotOf(current, job);
-    const base: Slot = stored !== null && stored !== "off" ? stored : { at: [...JOBS[job].fallback.at], days: JOBS[job].fallback.days === null ? null : [...JOBS[job].fallback.days] as Day[] };
+    const base: Slot = isSlot(stored) ? stored : { at: [...JOBS[job].fallback.at], days: JOBS[job].fallback.days === null ? null : [...JOBS[job].fallback.days] as Day[] };
     const atOption = args.options.at as string | undefined;
     const daysOption = args.options.days as string | undefined;
     const slot: Slot = {
@@ -93,9 +96,7 @@ export const scheduleInstallCommand: Command = {
       days: daysOption !== undefined ? readDays(daysOption) : atOption === undefined ? base.days : null,
     };
 
-    const main = await plan(context, job, slot, agent, model!, budgetOption === undefined ? undefined : Number(budgetOption));
     const next: ScheduleObject = { runner: "system", agent, model: model! };
-    const others: Plan[] = [];
     for (const other of JOB_NAMES) {
       if (other === job) {
         next[JOBS[job].key] = storedSlot(slot);
@@ -103,23 +104,23 @@ export const scheduleInstallCommand: Command = {
       }
       const otherSlot = current !== null ? slotOf(current, other) : entrySlot(entries, other) ?? "off";
       if (otherSlot !== null) next[JOBS[other].key] = otherSlot === "off" ? "off" : storedSlot(otherSlot);
-      if (current !== null && (agent !== current.agent || model !== current.model) && otherSlot !== null && otherSlot !== "off") {
-        others.push(await plan(context, other, otherSlot, agent, model!, undefined));
-      }
     }
+    if (current?.pauses !== undefined) next.pauses = current.pauses;
+    if (current?.token !== undefined) next.token = current.token;
     const ordered = orderObject(next);
-    validate(brain!.config, ordered);
-    for (const item of [main, ...others]) await scheduler.preflight(item.label);
-
-    if (!dryRun) await writeSchedule(root, brain!.config, ordered);
+    const config = budgetOption === undefined ? brain!.config : withWeeklyBudget(brain!.config, Number(budgetOption));
+    validate(config, ordered);
     const warnings: Warning[] = [];
-    const result = await installEntry(context, scheduler, main, dryRun, ordered, !dryRun, warnings);
-    const reinstalled: string[] = [];
-    for (const item of others) {
-      await installEntry(context, scheduler, item, dryRun, ordered, !dryRun, warnings);
-      reinstalled.push(item.label);
-    }
-    return { data: { ...result, reinstalled }, warnings: dedupe(warnings), human: describe(result, dryRun) + (result.cron === null ? "" : `${result.cron.join("\n")}\n`) };
+    const entry = await plan(context, JOB_NAMES.filter((name) => isSlot(slotOf(ordered, name))), agent, warnings);
+    for (const label of [labelFor(root, RUN_DUE), ...PER_JOB(root)]) await scheduler.preflight(label);
+
+    if (!dryRun) await writeConfig(root, withSchedule(config, ordered));
+    const removed = await removeOld(scheduler, root, dryRun);
+    const installed = await scheduler.install(entry, dryRun, context.now);
+    if (!dryRun) await bindJobs(root, ordered, context.now);
+    warnings.push(...installed.warnings);
+    const data = { ...result(context, job, slot, ordered, entry, installed, dryRun, !dryRun), reinstalled: [] as string[], removed };
+    return { data, warnings: dedupe(warnings), human: describe(data, dryRun) + (data.cron === null ? "" : `${data.cron.join("\n")}\n`) };
   },
 };
 
@@ -135,11 +136,15 @@ export const scheduleListCommand: Command = {
     const scheduler = schedulerFor(context, context.brain!.root);
     if (scheduler.platform === "other") return { data: { setting, schedules: [] }, warnings: [notManaged()], human: "cron lines are yours: crontab -l\n" };
     const schedules = (await scheduler.list())
-      .map(({ label, path, entry }) => ({ job: entry.job, label, path, times: entry.times, days: entry.days, agent: entry.agent, model: entry.model, prompt: entry.prompt, matches: entryMatches(entry, setting) }))
+      .map(({ label, path, entry }) => isRunDue(entry)
+        ? { job: entry.job, label, path, every: entry.every, agent: entry.agent, matches: entryMatches(entry, setting) }
+        : { job: entry.job, label, path, times: entry.times, days: entry.days, agent: entry.agent, model: entry.model, prompt: entry.prompt, matches: entryMatches(entry, setting) })
       .sort((a, b) => a.job.localeCompare(b.job));
     return {
       data: { setting, schedules },
-      human: schedules.map((item) => `${item.job} at ${item.times.join(", ")}${item.days === null ? "" : ` on ${item.days.join(", ")}`} (${item.agent} ${item.model})${item.matches === false ? ", not as the brain records it" : ""}\n`).join("") || "nothing scheduled on this computer\n",
+      human: schedules.map((item) => ("every" in item
+        ? `run-due every ${item.every} minutes (${item.agent})`
+        : `${item.job} at ${item.times.join(", ")}${item.days === null ? "" : ` on ${item.days.join(", ")}`} (${item.agent} ${item.model}), an old entry`) + `${item.matches === false ? ", not as the brain records it" : ""}\n`).join("") || "nothing scheduled on this computer\n",
     };
   },
 };
@@ -147,7 +152,7 @@ export const scheduleListCommand: Command = {
 export const scheduleRemoveCommand: Command = {
   name: "schedule remove",
   usage: "brain schedule remove <job> | --here [--json]",
-  summary: "Remove one job's entry and keep its slot off in settings.schedule, or, with --here, every entry of this brain on this computer.",
+  summary: "Keep one job's slot off in settings.schedule and remove the entry when no job has a slot, or, with --here, remove every entry of this brain on this computer and its saved token.",
   options: { here: "boolean" },
   maxPositionals: 1,
   needsBrain: true,
@@ -158,88 +163,317 @@ export const scheduleRemoveCommand: Command = {
     if (here === (positional !== undefined)) throw new BrainError("USAGE", `remove takes a job (${JOB_NAMES.join(" or ")}) or --here`);
     const setting = scheduleSetting(context.brain!.config);
     const scheduler = schedulerFor(context, root);
+    for (const label of [labelFor(root, RUN_DUE), ...PER_JOB(root)]) await scheduler.preflight(label);
 
     if (here) {
-      const labels = JOB_NAMES.map((job) => labelFor(root, job));
-      for (const label of labels) await scheduler.preflight(label);
       const removed: string[] = [];
-      for (const label of labels) if ((await scheduler.remove(label)).removed) removed.push(label);
+      for (const label of [...PER_JOB(root), labelFor(root, RUN_DUE)]) if ((await scheduler.remove(label)).removed) removed.push(label);
+      for (const job of JOB_NAMES) await dropBound(root, job);
+      const token = await storeOf(context).remove(tokenItem(root));
       return {
-        data: { removed, setting },
+        data: { removed, setting, token_removed: token.removed },
         warnings: scheduler.platform === "other" ? [notManaged()] : [],
-        human: removed.length === 0 ? "nothing scheduled on this computer\n" : removed.map((label) => `Removed ${label}\n`).join(""),
+        human: `${removed.length === 0 ? "nothing scheduled on this computer\n" : removed.map((label) => `Removed ${label}\n`).join("")}${token.removed === "refused" ? "The saved sign-in couldn't be removed: run brain schedule token remove in a terminal.\n" : ""}`,
       };
     }
 
     const job = readJob(positional);
-    const label = labelFor(root, job);
-    await scheduler.preflight(label);
     let next = setting;
     if (setting !== null && typeof setting === "object") {
-      const object: ScheduleObject = { ...setting, [JOBS[job].key]: "off" };
-      next = orderObject(object);
+      next = orderObject({ ...setting, [JOBS[job].key]: "off" });
       validate(context.brain!.config, next);
-      await writeSchedule(root, context.brain!.config, next);
+      await writeConfig(root, withSchedule(context.brain!.config, next));
     }
-    const { path, removed } = await scheduler.remove(label);
+    await dropBound(root, job);
+    const old = await scheduler.remove(labelFor(root, job));
+    const anySlot = typeof next === "object" && next !== null && JOB_NAMES.some((name) => isSlot(slotOf(next, name)));
+    const one = anySlot ? { path: await scheduler.pathOf(labelFor(root, RUN_DUE)), removed: false } : await scheduler.remove(labelFor(root, RUN_DUE));
+    const label = old.removed ? labelFor(root, job) : labelFor(root, RUN_DUE);
     return {
-      data: { job, label, path, removed, setting: next },
+      data: { job, label, path: old.removed ? old.path : one.path, removed: old.removed || one.removed, setting: next },
       warnings: scheduler.platform === "other" ? [notManaged()] : [],
-      human: scheduler.platform === "other" ? "cron lines are yours: crontab -e\n" : removed ? `Removed the ${job} schedule\n` : `${job} was not scheduled on this computer\n`,
+      human: scheduler.platform === "other" ? "cron lines are yours: crontab -e\n" : `The ${job} slot is off${one.removed ? "; the schedule's entry is removed" : ""}.\n`,
     };
   },
 };
 
-interface Plan {
-  job: Job;
+export const scheduleShowCommand: Command = {
+  name: "schedule show",
+  usage: "brain schedule show [--json]",
+  summary: "Say in plain words what each scheduled job does, and the rules from My rules every run applies.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const config = context.brain!.config;
+    const setting = scheduleSetting(config);
+    const object = typeof setting === "object" && setting !== null ? setting : null;
+    const settings = isRecord(config.settings) ? config.settings : {};
+    const unattended = isRecord(settings.unattended) ? settings.unattended : {};
+    const values: Record<string, string> = {
+      publish: settings.publish === "auto" ? "auto" : "ask",
+      max_inputs: String(typeof unattended.max_inputs === "number" ? unattended.max_inputs : 10),
+      weekly_ceiling: object?.agent === "codex"
+        ? "Codex: none, its time and judgment budget only"
+        : object?.agent === "claude"
+          ? `Claude Code: ${weeklySettings(config).max_usd} USD a run (--max-budget-usd)`
+          : `Claude Code: ${weeklySettings(config).max_usd} USD a run (--max-budget-usd); Codex: none, its time and judgment budget only`,
+    };
+    const jobs = JOB_NAMES.map((job) => {
+      const slot = setting === "off" ? "off" : slotOf(setting, job);
+      const fill = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => (key === "slot" ? slotWords(slot) : values[key] ?? `{${key}}`));
+      const words = JOB_TABLE[job].words;
+      const list = JOB_TABLE[job].writeList;
+      return {
+        job,
+        slot: isSlot(slot) ? { at: slot.at, days: slot.days } : "off",
+        when: fill(words.when), reads: fill(words.reads), writes: fill(words.writes), writes_elsewhere: fill(words.writes_elsewhere),
+        never: fill(words.never), ceiling: fill(words.ceiling), off: fill(words.off),
+        write_list: [...list.folders, ...list.files, ...(list.agentsStructure ? ["AGENTS.md (its structure block)"] : []), ...list.brainJson.map(([top, keys]) => `brain.json ${top}[].${keys.join("|")}`)],
+      };
+    });
+    const rules = await readMyRules(context.brain!.root);
+    const paused = pauseNow(pausesOf(config), context.now);
+    const human = [
+      ...jobs.flatMap((item) => [
+        `${item.job === "catch-up" ? "Daily catch-up" : "Weekly review"}: ${item.when}`,
+        `  Reads: ${item.reads}`,
+        `  May write, in the brain: ${item.writes}`,
+        `  May write, elsewhere: ${item.writes_elsewhere}`,
+        `  Never: ${item.never}`,
+        `  Spending ceiling: ${item.ceiling}`,
+        `  To turn it off: ${item.off}`,
+      ]),
+      ...(rules.length === 0 ? [] : ["These rules from My rules apply to every run:", ...rules.map((rule) => `  - ${rule}`)]),
+      ...(paused === null ? [] : [`Paused ${paused.until === null ? "until you resume" : `until ${paused.until}`}.`]),
+    ];
+    return { data: { jobs, rules, paused }, human: `${human.join("\n")}\n` };
+  },
+};
+
+export const schedulePauseCommand: Command = {
+  name: "schedule pause",
+  usage: "brain schedule pause [--until <YYYY-MM-DD>] [--json]",
+  summary: "Pause every scheduled run of this brain, on every computer once it has the commit, until a day or until resume.",
+  options: { until: "string" },
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const object = requireObject(context);
+    const untilOption = context.args.options.until as string | undefined;
+    let until: string | null = null;
+    if (untilOption !== undefined) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(untilOption);
+      const day = match === null ? null : new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      if (day === null || Number.isNaN(day.getTime()) || day.getMonth() !== Number(match![2]) - 1) throw new BrainError("USAGE", "--until needs a date, YYYY-MM-DD");
+      const today = new Date(context.now.getFullYear(), context.now.getMonth(), context.now.getDate());
+      if (day.getTime() < today.getTime()) throw new BrainError("USAGE", "--until is today or later");
+      until = formatTimestamp(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
+    }
+    const pauses = keptPauses(object.pauses ?? [], context.now);
+    const last = pauses.at(-1);
+    if (last !== undefined && (last.until === null || Date.parse(last.until) > context.now.getTime())) last.until = until;
+    else pauses.push({ since: formatTimestamp(context.now), until });
+    const next = orderObject({ ...object, pauses });
+    validate(context.brain!.config, next);
+    await writeConfig(context.brain!.root, withSchedule(context.brain!.config, next));
+    const paused = pauseNow(pauses, context.now);
+    return { data: { pauses, paused }, human: `Scheduled runs are paused ${until === null ? "until you resume them" : `until ${untilOption}`}.\n` };
+  },
+};
+
+export const scheduleResumeCommand: Command = {
+  name: "schedule resume",
+  usage: "brain schedule resume [--json]",
+  summary: "End the pause: the slots inside it are never caught up.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const object = requireObject(context);
+    const pauses = keptPauses(object.pauses ?? [], context.now);
+    const last = pauses.at(-1);
+    const resumed = last !== undefined && (last.until === null || Date.parse(last.until) > context.now.getTime());
+    if (resumed) last!.until = formatTimestamp(context.now);
+    if (resumed || pauses.length !== (object.pauses ?? []).length) {
+      const next = orderObject({ ...object, pauses });
+      if (pauses.length === 0) delete next.pauses;
+      validate(context.brain!.config, next);
+      await writeConfig(context.brain!.root, withSchedule(context.brain!.config, next));
+    }
+    return { data: { pauses, paused: null, resumed }, human: resumed ? "Scheduled runs are on again.\n" : "Scheduled runs weren't paused.\n" };
+  },
+};
+
+export const scheduleDismissCommand: Command = {
+  name: "schedule dismiss",
+  usage: "brain schedule dismiss <job> [--json]",
+  summary: "Skip a job's missed slots so far, on this computer: they are no longer shown or caught up.",
+  options: {},
+  maxPositionals: 1,
+  needsBrain: true,
+  async run(context) {
+    const job = readJob(context.args.positionals[0]);
+    const dismissed = formatTimestamp(context.now);
+    await updateRunLog(context.brain!.root, job, (log) => ({ ...log, dismissed_to: dismissed }));
+    return { data: { job, dismissed_to: dismissed }, human: `Skipped the ${job}'s missed runs.\n` };
+  },
+};
+
+export const scheduleTokenSetCommand: Command = {
+  name: "schedule token set",
+  usage: "brain schedule token set",
+  summary: "In a terminal of your own: save the token from claude setup-token in this computer's secure store, for scheduled Claude Code runs. Running it again replaces it.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const root = context.brain!.root;
+    const object = requireObject(context);
+    if (object.agent !== "claude") throw new BrainError("USAGE", "The token is for scheduled Claude Code runs; with Codex, run codex login");
+    const store = storeOf(context);
+    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): scheduled runs use your agent's own sign-in");
+    const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
+    if (!terminal) throw new BrainError("NOT_A_TERMINAL", "Run brain schedule token set in a terminal of your own, not through an agent: you paste the token there, and it never passes through the session");
+    try {
+      await store.prompt(tokenItem(root));
+    } catch (error) {
+      throw new BrainError("SECRET_STORE_UNAVAILABLE", `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const next = orderObject({ ...object, token: TOKEN_NAME });
+    validate(context.brain!.config, next);
+    await writeConfig(root, withSchedule(context.brain!.config, next));
+    return { data: { name: TOKEN_NAME, state: "saved", setting: next }, human: "Saved. Scheduled Claude Code runs on this computer now sign in with it.\n" };
+  },
+};
+
+export const scheduleTokenRemoveCommand: Command = {
+  name: "schedule token remove",
+  usage: "brain schedule token remove [--json]",
+  summary: "Delete this computer's saved token for scheduled Claude Code runs, and stop using one.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const root = context.brain!.root;
+    const result = await storeOf(context).remove(tokenItem(root));
+    if (result.removed === "refused") throw new BrainError("SECRET_STORE_UNAVAILABLE", `The secure store refused to delete the token: ${result.message}`);
+    const setting = scheduleSetting(context.brain!.config);
+    if (typeof setting === "object" && setting !== null && setting.token !== undefined) {
+      const next = orderObject({ ...setting });
+      delete next.token;
+      validate(context.brain!.config, next);
+      await writeConfig(root, withSchedule(context.brain!.config, next));
+    }
+    return { data: { name: TOKEN_NAME, removed: result.removed }, human: result.removed ? "Removed the saved token.\n" : "No token was saved on this computer.\n" };
+  },
+};
+
+export const SCHEDULE_COMMANDS: readonly Command[] = [
+  scheduleInstallCommand, scheduleListCommand, scheduleRemoveCommand, scheduleShowCommand, schedulePauseCommand, scheduleResumeCommand, scheduleDismissCommand,
+  scheduleTokenSetCommand, scheduleTokenRemoveCommand,
+];
+
+interface EntryPlan {
   label: string;
-  entry: Entry;
+  entry: RunDueEntry;
   command: string[];
   path: string[];
-  warnings: Warning[];
 }
 
-async function plan(context: CommandContext, job: Job, slot: Slot, agent: Agent, model: string, budgetOption: number | undefined): Promise<Plan> {
+function isSlot(value: Slot | "off" | null): value is Slot {
+  return value !== null && value !== "off";
+}
+
+function slotWords(slot: Slot | "off" | null): string {
+  if (!isSlot(slot)) return "off";
+  const days = slot.days === null ? "every day" : `on ${slot.days.map((day) => day[0]!.toUpperCase() + day.slice(1)).join(", ")}`;
+  return `${days} at ${slot.at.join(", ")}`;
+}
+
+async function plan(context: CommandContext, jobs: readonly Job[], agent: Agent, warnings: Warning[]): Promise<EntryPlan> {
   const root = context.brain!.root;
   const env = envOf(context);
-  if (!(await exists(join(root, ".claude", "skills", JOBS[job].skill, "SKILL.md")))) {
-    throw new BrainError("SKILL_MISSING", `This brain has no ${JOBS[job].skill} skill for the ${job} job; run brain upgrade with a version that ships it`);
+  for (const job of jobs) {
+    if (!(await exists(join(root, ".claude", "skills", JOBS[job].skill, "SKILL.md")))) {
+      throw new BrainError("SKILL_MISSING", `This brain has no ${JOBS[job].skill} skill for the ${job} job; run brain upgrade with a version that ships it`);
+    }
   }
   const windows = platformOf(env) === "win32";
-  const executable = await which(windows ? [`${agent}.exe`, `${agent}.cmd`] : [agent], env.PATH);
+  const executable = await which(agentNames(agent, windows), env.PATH);
   if (executable === null) {
-    throw new BrainError("AGENT_NOT_FOUND", `No ${agent === "claude" ? "claude" : "codex"} on PATH: install ${agent === "claude" ? "Claude Code" : "Codex"}, then schedule again`);
+    throw new BrainError("AGENT_NOT_FOUND", `No ${agent} on PATH: install ${agentLabel(agent)}, then schedule again`);
   }
   if (agent === "codex" && (await workTreeTop(root)) === null) {
     throw new BrainError("BRAIN_NOT_GIT", `${root} is not a Git working tree, and codex exec runs only inside one`);
   }
-  const brainBin = await which(windows ? ["brain.cmd", "brain.exe", "brain"] : ["brain"], env.PATH);
-  const prompt = JOBS[job].prompt;
-  const warnings: Warning[] = [];
-  let command: string[];
-  if (agent === "claude") {
-    const budget = job === "weekly-review" ? budgetOption ?? weeklySettings(context.brain!.config).max_usd : undefined;
-    command = [executable, "-p", prompt, "--model", model, ...(budget === undefined ? [] : ["--max-budget-usd", String(budget)])];
-    warnings.push({ code: "FOLDER_TRUST", message: `Open Claude Code in ${root} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` });
-  } else {
-    command = [executable, "exec", "--model", model, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", prompt];
-    if (job === "weekly-review") warnings.push({ code: "NO_SPEND_CEILING", message: NO_CEILING });
-  }
-  const path = unique([dirname(executable), dirname(process.execPath), ...(brainBin === null ? [] : [dirname(brainBin)])]);
-  const entry: Entry = { brain: root, job, times: slot.at, days: slot.days, agent, model, prompt };
-  return { job, label: labelFor(root, job), entry, command, path, warnings };
+  const brainBin = await which(windows ? ["brain.cmd", "brain.exe"] : ["brain"], env.PATH);
+  if (brainBin === null) throw new BrainError("BRAIN_CLI_NOT_FOUND", "Install the brain command first: npm install -g ultimate-brain.");
+  if (agent === "claude") warnings.push({ code: "FOLDER_TRUST", message: `Open Claude Code in ${root} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` });
+  if (agent === "codex" && jobs.includes("weekly-review")) warnings.push({ code: "NO_SPEND_CEILING", message: NO_CEILING });
+  const path = unique([dirname(brainBin), dirname(process.execPath), dirname(executable)]);
+  const entry: RunDueEntry = { brain: root, job: RUN_DUE, every: RUN_DUE_EVERY, agent };
+  return { label: labelFor(root, RUN_DUE), entry, command: [brainBin, "run-due", "--brain", root], path };
 }
 
-async function installEntry(context: CommandContext, scheduler: Scheduler, item: Plan, dryRun: boolean, setting: ScheduleObject, settingWritten: boolean, warnings: Warning[]) {
-  warnings.push(...item.warnings);
-  const installed = await scheduler.install(item, dryRun, context.now);
-  warnings.push(...installed.warnings);
-  const { entry } = item;
+function result(context: CommandContext, job: Job, slot: Slot, setting: ScheduleObject, entry: EntryPlan, installed: Installed, dryRun: boolean, settingWritten: boolean) {
   return {
-    job: item.job, label: item.label, platform: rawPlatform(envOf(context)), path: installed.path,
-    times: entry.times, days: entry.days, agent: entry.agent, model: entry.model, prompt: entry.prompt, command: item.command,
+    job, label: entry.label, platform: rawPlatform(envOf(context)), path: installed.path,
+    times: slot.at, days: slot.days, agent: setting.agent, model: setting.model, prompt: JOBS[job].prompt, command: entry.command,
     setting, setting_written: settingWritten, written: installed.written, replaced: installed.replaced, loaded: installed.loaded, cron: installed.cron, dry_run: dryRun,
   };
+}
+
+async function removeOld(scheduler: Scheduler, root: string, dryRun: boolean): Promise<string[]> {
+  const removed: string[] = [];
+  for (const label of PER_JOB(root)) {
+    if (dryRun ? await scheduler.find(label) : (await scheduler.remove(label)).removed) removed.push(label);
+  }
+  return removed;
+}
+
+async function bindJobs(root: string, setting: ScheduleObject, now: Date): Promise<void> {
+  for (const job of JOB_NAMES) {
+    const slot = slotOf(setting, job);
+    const log = await readRunLog(root, job);
+    if (!isSlot(slot)) {
+      if (log.bound !== null) await writeRunLog(root, { ...log, bound: null });
+      continue;
+    }
+    if (log.bound !== null && JSON.stringify(log.bound.slot) === JSON.stringify(slot)) continue;
+    await writeRunLog(root, { ...log, bound: { since: formatTimestamp(now), slot } });
+  }
+  await ensureIgnored(root, RUNS_IGNORE);
+}
+
+async function dropBound(root: string, job: Job): Promise<void> {
+  const log = await readRunLog(root, job);
+  if (log.bound !== null) await writeRunLog(root, { ...log, bound: null });
+}
+
+export async function ensureIgnored(root: string, line: string): Promise<void> {
+  let text: string | null = null;
+  try {
+    text = await readFile(join(root, ".gitignore"), "utf8");
+  } catch {
+    text = null;
+  }
+  if (text !== null && text.split(/\r?\n/).some((entry) => entry.trim() === line)) return;
+  await atomicWriteFile(root, ".gitignore", text === null ? `${line}\n` : `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`);
+}
+
+function keptPauses(pauses: readonly Pause[], now: Date): Pause[] {
+  return pauses.filter((pause) => pause.until === null || now.getTime() - Date.parse(pause.until) <= LOOKBACK_DAYS * 86_400_000).map((pause) => ({ ...pause }));
+}
+
+function requireObject(context: CommandContext): ScheduleObject {
+  const setting = scheduleSetting(context.brain!.config);
+  if (typeof setting !== "object" || setting === null) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
+  return setting;
+}
+
+function storeOf(context: CommandContext): SecureStore {
+  return context.environment.secureStore ?? systemStore(platformOf(envOf(context)), envOf(context));
 }
 
 function describe(result: { job: string; times: string[]; days: string[] | null }, dryRun: boolean): string {
@@ -258,15 +492,15 @@ interface Installed {
 interface Scheduler {
   platform: "darwin" | "win32" | "other";
   preflight(label: string): Promise<void>;
-  install(plan: Plan, dryRun: boolean, now: Date): Promise<Installed>;
+  install(plan: EntryPlan, dryRun: boolean, now: Date): Promise<Installed>;
   find(label: string): Promise<boolean>;
+  pathOf(label: string): Promise<string | null>;
   remove(label: string): Promise<{ path: string | null; removed: boolean }>;
-  list(): Promise<Array<{ label: string; path: string; entry: Entry }>>;
+  list(): Promise<Array<{ label: string; path: string; entry: AnyEntry }>>;
 }
 
 function schedulerFor(context: CommandContext, root: string): Scheduler {
-  const env = envOf(context);
-  switch (platformOf(env)) {
+  switch (platformOf(envOf(context))) {
     case "darwin": return launchd(context, root);
     case "win32": return taskScheduler(context, root);
     default: return cron(root);
@@ -311,6 +545,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
       return { path: file, written: !dryRun, replaced, loaded, cron: null, warnings };
     },
     find: (label) => exists(fileOf(label)),
+    pathOf: async (label) => fileOf(label),
     async remove(label) {
       const file = fileOf(label);
       if (!(await exists(file))) return { path: file, removed: false };
@@ -363,6 +598,7 @@ function taskScheduler(context: CommandContext, root: string): Scheduler {
       return { path: copy, written: true, replaced: output.trim().split(/\r?\n/).includes("replaced"), loaded: true, cron: null, warnings: [] };
     },
     find: (label) => exists(copyOf(label)),
+    pathOf: async (label) => copyOf(label),
     async remove(label) {
       const copy = copyOf(label);
       const hadCopy = await exists(copy);
@@ -409,51 +645,39 @@ function cron(root: string): Scheduler {
     async install(item) {
       const log = `$HOME/.ultimate-brain/logs/${item.label}.log`;
       const path = unique([...item.path, ...SYSTEM_PATH.split(":")]).join(":");
-      const lines = item.entry.times.map((time) => {
-        const [hour, minute] = time.split(":").map(Number);
-        const dow = item.entry.days === null ? "*" : item.entry.days.map((day) => DAYS.indexOf(day)).join(",");
-        return `${minute} ${hour} * * ${dow} mkdir -p "$HOME/.ultimate-brain/logs" && cd ${shellQuote(root)} && PATH=${shellQuote(path)} ${item.command.map(shellQuote).join(" ")} >> "${log}" 2>&1`;
-      });
-      return { path: null, written: false, replaced: false, loaded: false, cron: lines, warnings: [] };
+      const line = `*/${RUN_DUE_EVERY} * * * * mkdir -p "$HOME/.ultimate-brain/logs" && cd ${shellQuote(root)} && PATH=${shellQuote(path)} ${item.command.map(shellQuote).join(" ")} >> "${log}" 2>&1`;
+      return { path: null, written: false, replaced: false, loaded: false, cron: [line], warnings: [] };
     },
     find: async () => false,
+    pathOf: async () => null,
     remove: async () => ({ path: null, removed: false }),
     list: async () => [],
   };
 }
 
-function plist(item: Plan, path: string, log: string): string {
-  const { entry } = item;
-  const intervals = entry.times.flatMap((time) => {
-    const [hour, minute] = time.split(":").map(Number);
-    return entry.days === null ? [{ Hour: hour!, Minute: minute! }] : entry.days.map((day) => ({ Hour: hour!, Minute: minute!, Weekday: DAYS.indexOf(day) }));
-  });
-  const dict = (pairs: ReadonlyArray<readonly [string, string]>, indent: string) =>
-    `${indent}<dict>\n${pairs.map(([key, value]) => `${indent}  <key>${xml(key)}</key>\n${indent}  ${value}\n`).join("")}${indent}</dict>`;
+function plist(item: EntryPlan, path: string, log: string): string {
   const string = (value: string) => `<string>${xml(value)}</string>`;
-  const body = dict([
+  const pairs: Array<readonly [string, string]> = [
     ["Label", string(item.label)],
     ["ProgramArguments", `<array>\n${item.command.map((part) => `    ${string(part)}\n`).join("")}  </array>`],
-    ["WorkingDirectory", string(entry.brain)],
+    ["WorkingDirectory", string(item.entry.brain)],
     ["EnvironmentVariables", `<dict>\n    <key>PATH</key>\n    ${string(path)}\n  </dict>`],
-    ["StartCalendarInterval", `<array>\n${intervals.map((interval) => `${dict(Object.entries(interval).map(([key, value]) => [key, `<integer>${value}</integer>`] as const), "    ")}\n`).join("")}  </array>`],
+    ["StartInterval", `<integer>${RUN_DUE_EVERY * 60}</integer>`],
     ["StandardOutPath", string(log)],
     ["StandardErrorPath", string(log)],
     ["RunAtLoad", "<false/>"],
-    ["ultimate-brain", string(entryJson(entry))],
-  ], "");
+    ["ultimate-brain", string(entryJson(item.entry))],
+  ];
+  const body = `<dict>\n${pairs.map(([key, value]) => `  <key>${xml(key)}</key>\n  ${value}\n`).join("")}</dict>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${body}\n</plist>\n`;
 }
 
-const WINDOWS_DAYS: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+export function nextQuarterHour(now: Date): string {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), Math.floor(now.getMinutes() / 15) * 15 + 15);
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}:00`;
+}
 
-function taskXml(item: Plan, env: NodeJS.ProcessEnv, log: string, now: Date): string {
-  const { entry } = item;
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const schedule = entry.days === null
-    ? "      <ScheduleByDay>\n        <DaysInterval>1</DaysInterval>\n      </ScheduleByDay>\n"
-    : `      <ScheduleByWeek>\n        <DaysOfWeek>\n${entry.days.map((day) => `          <${WINDOWS_DAYS[day]} />\n`).join("")}        </DaysOfWeek>\n        <WeeksInterval>1</WeeksInterval>\n      </ScheduleByWeek>\n`;
-  const triggers = entry.times.map((time) => `    <CalendarTrigger>\n      <StartBoundary>${date}T${time}:00</StartBoundary>\n      <Enabled>true</Enabled>\n${schedule}    </CalendarTrigger>\n`).join("");
+function taskXml(item: EntryPlan, env: NodeJS.ProcessEnv, log: string, now: Date): string {
   const path = `${item.path.join(";")};%PATH%`;
   const run = `"${item.command[0]}" ${item.command.slice(1).map((part) => `"${part}"`).join(" ")}`;
   const args = `/d /s /c "set "PATH=${path}" && ${run} >> "${log}" 2>&1"`;
@@ -461,10 +685,17 @@ function taskXml(item: Plan, env: NodeJS.ProcessEnv, log: string, now: Date): st
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     "  <RegistrationInfo>",
-    `    <Description>ultimate-brain:${xml(entryJson(entry))}</Description>`,
+    `    <Description>ultimate-brain:${xml(entryJson(item.entry))}</Description>`,
     "  </RegistrationInfo>",
     "  <Triggers>",
-    `${triggers}  </Triggers>`,
+    "    <TimeTrigger>",
+    `      <StartBoundary>${nextQuarterHour(now)}</StartBoundary>`,
+    "      <Enabled>true</Enabled>",
+    "      <Repetition>",
+    `        <Interval>PT${RUN_DUE_EVERY}M</Interval>`,
+    "      </Repetition>",
+    "    </TimeTrigger>",
+    "  </Triggers>",
     "  <Principals>",
     '    <Principal id="Author">',
     `      <UserId>${xml(userId(env))}</UserId>`,
@@ -478,14 +709,14 @@ function taskXml(item: Plan, env: NodeJS.ProcessEnv, log: string, now: Date): st
     "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>",
     "    <StartWhenAvailable>true</StartWhenAvailable>",
     "    <Enabled>true</Enabled>",
-    "    <WakeToRun>true</WakeToRun>",
-    "    <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>",
+    "    <WakeToRun>false</WakeToRun>",
+    "    <ExecutionTimeLimit>PT2H30M</ExecutionTimeLimit>",
     "  </Settings>",
     '  <Actions Context="Author">',
     "    <Exec>",
     "      <Command>%SystemRoot%\\System32\\cmd.exe</Command>",
     `      <Arguments>${xml(args)}</Arguments>`,
-    `      <WorkingDirectory>${xml(entry.brain)}</WorkingDirectory>`,
+    `      <WorkingDirectory>${xml(item.entry.brain)}</WorkingDirectory>`,
     "    </Exec>",
     "  </Actions>",
     "</Task>",
@@ -502,12 +733,20 @@ function orderObject(value: ScheduleObject): ScheduleObject {
   const out: ScheduleObject = { runner: value.runner ?? "system", agent: value.agent, model: value.model };
   if (value.catch_up !== undefined) out.catch_up = value.catch_up;
   if (value.weekly_review !== undefined) out.weekly_review = value.weekly_review;
+  if (value.pauses !== undefined) out.pauses = value.pauses;
+  if (value.token !== undefined) out.token = value.token;
   return out;
 }
 
 function withSchedule(config: Record<string, unknown>, schedule: ScheduleObject): Record<string, unknown> {
-  const settings = typeof config.settings === "object" && config.settings !== null ? config.settings as Record<string, unknown> : {};
+  const settings = isRecord(config.settings) ? config.settings : {};
   return { ...config, settings: { ...settings, schedule } };
+}
+
+function withWeeklyBudget(config: Record<string, unknown>, budget: number): Record<string, unknown> {
+  const settings = isRecord(config.settings) ? config.settings : {};
+  const weekly = isRecord(settings.weekly) ? settings.weekly : {};
+  return { ...config, settings: { ...settings, weekly: { ...weekly, max_usd: budget } } };
 }
 
 function validate(config: Record<string, unknown>, schedule: ScheduleObject): void {
@@ -517,13 +756,13 @@ function validate(config: Record<string, unknown>, schedule: ScheduleObject): vo
   }
 }
 
-async function writeSchedule(root: string, config: Record<string, unknown>, schedule: ScheduleObject): Promise<void> {
-  await atomicWriteFile(root, "brain.json", `${JSON.stringify(withSchedule(config, schedule), null, 2)}\n`);
+async function writeConfig(root: string, config: Record<string, unknown>): Promise<void> {
+  await atomicWriteFile(root, "brain.json", `${JSON.stringify(config, null, 2)}\n`);
 }
 
-function entrySlot(entries: ReadonlyArray<{ entry: Entry }>, job: Job): Slot | null {
+function entrySlot(entries: ReadonlyArray<{ entry: AnyEntry }>, job: Job): Slot | null {
   const found = entries.find((file) => file.entry.job === job)?.entry;
-  return found === undefined ? null : { at: found.times, days: found.days };
+  return found === undefined || isRunDue(found) ? null : { at: found.times, days: found.days };
 }
 
 function readJob(value: string | undefined): Job {
@@ -600,7 +839,7 @@ function processOf(environment: RunEnvironment): SchedulerProcess {
   };
 }
 
-async function which(names: readonly string[], path: string | undefined): Promise<string | null> {
+export async function which(names: readonly string[], path: string | undefined): Promise<string | null> {
   for (const dir of (path ?? "").split(delimiter).filter(Boolean)) {
     for (const name of names) {
       const candidate = resolve(dir, name);

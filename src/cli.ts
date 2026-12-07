@@ -18,7 +18,11 @@ import { linkCommand } from "./commands/link.ts";
 import { upgradeCommand } from "./commands/upgrade.ts";
 import { proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, proposalListCommand, proposalNewCommand } from "./commands/proposal.ts";
 import { reportFixCommand, reportNewCommand } from "./commands/report.ts";
-import { scheduleInstallCommand, scheduleListCommand, scheduleRemoveCommand } from "./commands/schedule.ts";
+import { SCHEDULE_COMMANDS } from "./commands/schedule.ts";
+import { runDueCommand } from "./commands/run-due.ts";
+import { ackCommand } from "./commands/ack.ts";
+import { problemReportCommand } from "./commands/problem-report.ts";
+import { STATUS_LINE_COMMANDS } from "./commands/status-line.ts";
 import { repoAddCommand, repoChangesCommand, repoHealthCommand, repoKitCheckCommand, repoKitWriteCommand, repoNewCommand, repoRecordCommand, repoRefreshCommand, repoShowCommand, repoTasksCommand, repoUnlinkCommand } from "./commands/repo.ts";
 import { recoverCommand, sourceExtractCommand } from "./commands/extract.ts";
 import { sourceCheckCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceFullTextCommand } from "./commands/source.ts";
@@ -36,6 +40,7 @@ import { AREA_COMMANDS } from "./commands/area.ts";
 import { WORKFLOW_COMMANDS } from "./commands/workflow.ts";
 import { runCommand, type CliIo, type Command, type RunEnvironment } from "./lib/command.ts";
 import { exitCodeFor } from "./lib/errors.ts";
+import { setCommandTable } from "./lib/command-table.ts";
 import { installedProduct } from "./lib/skills.ts";
 
 export type { CliIo, OutputWriter } from "./lib/command.ts";
@@ -46,8 +51,10 @@ export const COMMANDS: readonly Command[] = [
   initCommand, statusCommand, configGetCommand, configSetCommand, configUnsetCommand, idNewCommand, indexCommand, lintCommand, logCommand, noteNewCommand, proposalNewCommand, proposalListCommand, proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, sourceFullTextCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceCheckCommand, sourceExtractCommand, minutesCheckCommand, minutesRowCommand, recoverCommand, reportNewCommand, reportFixCommand, repoAddCommand, repoChangesCommand, repoRecordCommand, repoKitCheckCommand, repoKitWriteCommand, repoRefreshCommand, repoShowCommand, repoHealthCommand, repoTasksCommand, repoUnlinkCommand, repoNewCommand, questionDropCommand, applyCommand,
   assistantFindingsCommand, assistantDismissCommand,
   syncTrackedCommand, syncWordingCommand, syncSnapshotCommand, syncPlanCommand, syncApplyCommand, syncRenderCommand, syncTasksCommand, syncRecordCommand, viewsCommand, linkCommand, queryCommand, reflectCommand, recallCommand, upgradeCommand, modulesListCommand, modulesOnCommand, modulesOffCommand,
-  scheduleInstallCommand, scheduleListCommand, scheduleRemoveCommand, ...WEEKLY_COMMANDS, ...CLEANUP_COMMANDS, ...WORKFLOW_COMMANDS, ...FACTORY_COMMANDS, ...AREA_COMMANDS,
+  ...SCHEDULE_COMMANDS, runDueCommand, ackCommand, ...STATUS_LINE_COMMANDS, problemReportCommand, ...WEEKLY_COMMANDS, ...CLEANUP_COMMANDS, ...WORKFLOW_COMMANDS, ...FACTORY_COMMANDS, ...AREA_COMMANDS,
 ];
+
+setCommandTable(COMMANDS);
 
 export const HELP_TEXT = `Usage: brain <command> [options]
 

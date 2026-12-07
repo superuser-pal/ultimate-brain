@@ -1,0 +1,163 @@
+import { execFile, spawn } from "node:child_process";
+
+import type { OutputWriter } from "./command.ts";
+import { cutSays, type FailReason, type Outcome } from "./run-log.ts";
+import type { Agent, Job } from "./schedule.ts";
+
+export const AGENT_LIMIT_MS = 2 * 3_600_000;
+const TAIL = 256 * 1024;
+const CLAUDE_SIGN_IN = /Not logged in|Login expired|Login reached its time limit/;
+
+export interface AgentCommandInput {
+  agent: Agent;
+  executable: string;
+  model: string;
+  prompt: string;
+  budget?: number;
+}
+
+export function agentCommand(input: AgentCommandInput): string[] {
+  if (input.agent === "claude") {
+    return [input.executable, "-p", input.prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)])];
+  }
+  return [
+    input.executable, "exec", "--model", input.model, "--sandbox", "workspace-write",
+    "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all",
+    input.prompt,
+  ];
+}
+
+export function agentNames(agent: Agent, windows: boolean): string[] {
+  return windows ? [`${agent}.exe`, `${agent}.cmd`] : [agent];
+}
+
+export function agentLabel(agent: Agent): string {
+  return agent === "claude" ? "Claude Code" : "Codex";
+}
+
+export interface AgentResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  signIn: boolean;
+}
+
+export interface AgentSpawn {
+  command: string[];
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  timeoutMs: number;
+  output: OutputWriter;
+}
+
+export interface AgentProcess {
+  run(spawnInput: AgentSpawn): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>;
+}
+
+export interface AgentRun {
+  agent: Agent;
+  command: string[];
+  root: string;
+  job: Job;
+  slot: string;
+  runId: string;
+  token: string | null;
+  env: NodeJS.ProcessEnv;
+  timeoutMs?: number;
+  output: OutputWriter;
+  process?: AgentProcess;
+}
+
+export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "token">): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId };
+  delete env.CLAUDE_CODE_OAUTH_TOKEN;
+  if (run.token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = run.token;
+  return env;
+}
+
+export async function startAgent(run: AgentRun): Promise<AgentResult> {
+  const runner = run.process ?? systemAgentProcess();
+  const result = await runner.run({ command: run.command, cwd: run.root, env: agentEnvironment(run), timeoutMs: run.timeoutMs ?? AGENT_LIMIT_MS, output: run.output });
+  const signIn = run.agent === "claude" && (CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout));
+  return { ...result, signIn };
+}
+
+export interface ReadOutcome {
+  outcome: Exclude<Outcome, "running" | "paused">;
+  reason?: FailReason | string;
+  exit?: number;
+  nothing?: boolean;
+  says?: string;
+}
+
+export function readOutcome(result: AgentResult): ReadOutcome {
+  if (result.timedOut) return { outcome: "failed", reason: "timeout" };
+  if (result.signIn) return { outcome: "failed", reason: "sign-in" };
+  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").at(-1) ?? "";
+  const notRun = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/.exec(last);
+  if (notRun !== null) return { outcome: "not-run", reason: notRun[1]! };
+  const outcome = /^Run outcome: (complete|nothing|waiting)\.\s*(.*)$/.exec(last);
+  if (outcome !== null) {
+    const says = cutSays(outcome[2]!);
+    if (outcome[1] === "waiting") return { outcome: "waiting", says };
+    return { outcome: "complete", nothing: outcome[1] === "nothing", says };
+  }
+  if (result.code !== 0) return { outcome: "failed", reason: "exit", exit: result.code ?? -1 };
+  return { outcome: "failed", reason: "no-outcome" };
+}
+
+function tail(current: string, chunk: string): string {
+  const next = current + chunk;
+  return next.length > TAIL ? next.slice(next.length - TAIL) : next;
+}
+
+export function windowsCommandLine(command: readonly string[]): string {
+  return `"${command.map((part) => `"${part}"`).join(" ")}"`;
+}
+
+export function systemAgentProcess(): AgentProcess {
+  return {
+    run({ command, cwd, env, timeoutMs, output }) {
+      return new Promise((resolve, reject) => {
+        const windows = process.platform === "win32";
+        const shim = windows && /\.(cmd|bat)$/i.test(command[0]!);
+        const child = shim
+          ? spawn(env.ComSpec ?? process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", windowsCommandLine(command)], { cwd, env, windowsHide: true, windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "pipe"] })
+          : spawn(command[0]!, command.slice(1), { cwd, env, windowsHide: true, detached: !windows, stdio: ["ignore", "pipe", "pipe"] });
+        let stdout = "";
+        let stderr = "";
+        let timedOut = false;
+        child.stdout!.setEncoding("utf8");
+        child.stderr!.setEncoding("utf8");
+        child.stdout!.on("data", (chunk: string) => { stdout = tail(stdout, chunk); output.write(chunk); });
+        child.stderr!.on("data", (chunk: string) => { stderr = tail(stderr, chunk); output.write(chunk); });
+        const timer = setTimeout(() => {
+          timedOut = true;
+          stop(child.pid, windows);
+        }, timeoutMs);
+        child.on("error", (error) => { clearTimeout(timer); reject(error); });
+        child.on("close", (code) => {
+          clearTimeout(timer);
+          resolve({ code, stdout, stderr, timedOut });
+        });
+      });
+    },
+  };
+}
+
+function stop(pid: number | undefined, windows: boolean): void {
+  if (pid === undefined) return;
+  if (windows) {
+    execFile("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true }, () => undefined);
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch {
+    try { process.kill(pid, "SIGTERM"); } catch {}
+  }
+  setTimeout(() => {
+    try { process.kill(-pid, "SIGKILL"); } catch {}
+  }, 10_000).unref();
+}

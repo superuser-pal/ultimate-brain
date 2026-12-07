@@ -108,7 +108,7 @@ function sandboxLeftover(path: string): boolean {
   return name === ".claude" && entries.length === 1 && entries[0] === ".cc-writes" && folderEntries(join(path, ".cc-writes"))?.length === 0;
 }
 
-export const PIN_EXEMPT = new Set(["status", "lint", "upgrade", "recover"]);
+export const PIN_EXEMPT = new Set(["status", "lint", "upgrade", "recover", "run-due", "status-line"]);
 
 const npm = (version: string) => `npm install -g ultimate-brain@${version}`;
 

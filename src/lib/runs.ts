@@ -51,6 +51,10 @@ function count(line: ParsedLogLine, key: string): number {
 }
 
 export async function logLinesOf(root: string, op: string): Promise<ParsedLogLine[]> {
+  return (await allLogLines(root)).filter((line) => line.op === op);
+}
+
+export async function allLogLines(root: string): Promise<ParsedLogLine[]> {
   let files: string[];
   try {
     files = (await readdir(join(root, "log"))).filter((entry) => /^\d{4}-\d{2}\.md$/.test(entry)).sort();
@@ -67,7 +71,7 @@ export async function logLinesOf(root: string, op: string): Promise<ParsedLogLin
     }
     for (const raw of text.split("\n")) {
       const line = parseLogLine(raw);
-      if (line !== null && line.op === op) lines.push(line);
+      if (line !== null) lines.push(line);
     }
   }
   return lines;

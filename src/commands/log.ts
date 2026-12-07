@@ -1,6 +1,7 @@
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { appendLog, formatLogLine } from "../lib/log.ts";
+import { withRunSlot } from "../lib/run-slot.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { Workspace } from "../lib/workspace.ts";
@@ -14,7 +15,7 @@ export const logCommand: Command = {
   summary: "Append one operation line to log/<YYYY-MM>.md.",
   options: { title: "string" },
   needsBrain: true,
-  async run({ args, brain, now }) {
+  async run({ args, brain, now, environment }) {
     const [op, ...rest] = args.positionals;
     if (op === undefined || !OP.test(op)) {
       throw new BrainError("USAGE", "brain log needs an <op> matching [a-z][a-z0-9-]*");
@@ -51,7 +52,7 @@ export const logCommand: Command = {
       pairs.splice(0, pairs.length, ...others);
     }
 
-    const entry = { op, id, title: title ?? "", pairs };
+    const entry = { op, id, title: title ?? "", pairs: withRunSlot(op, pairs, environment.env ?? process.env) };
     const path = await appendLog(brain!.root, now, [entry]);
     const line = formatLogLine(now, entry);
     return { data: { path, line }, human: `${line}\n` };

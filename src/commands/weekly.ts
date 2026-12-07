@@ -17,6 +17,8 @@ import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
 import { appendLog } from "../lib/log.ts";
+import { collectAttention } from "../lib/brain-attention.ts";
+import { runProblemLine, withRunSlot } from "../lib/run-slot.ts";
 import { reflectionNotes } from "../lib/reflect.ts";
 import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/weekly-corrections.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
@@ -160,7 +162,12 @@ export const weeklyRecordCommand: Command = {
     for (const id of [...row.queuedCarried, ...row.dropped]) setWeekly(id, null);
     for (const line of [...row.A, ...row.C]) row.slots[line.label]!.base = baseOf(workspace, line.proposal);
     const waiting = waitingProposals(workspace, undefined).counts.waiting;
-    const rendered = renderBody(input, row, waiting, byPath);
+    const { attention } = await collectAttention({
+      root: brain!.root, config: brain!.config, env: environment.env ?? process.env, home: environment.homeDirectory ?? homedir(), now,
+      ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }),
+      ...(environment.hostname === undefined ? {} : { host: environment.hostname }),
+    });
+    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings));
     assertNoProblems(rendered.problems);
     if (rendered.words > MAX_WORDS) throw new BrainError("WEEKLY_TOO_LONG", `Your week is ${rendered.words} words, over ${MAX_WORDS} (the header, the to-dos and link targets not counted): shorten In short, Highlights and Focus first`);
 
@@ -220,7 +227,7 @@ export const weeklyRecordCommand: Command = {
       ["targets", counts.targets], ["queued", counts.queued], ["changes", plan.changes.length], ["failed", input.failures.length], ...failures,
       ["published", input.publish ? "yes" : "no"], ["notes_read", input.notes_read], ["seconds", input.seconds],
     ] as const;
-    const result = await workspace.commit([{ op: "weekly", id: "-", title: "", pairs }], now);
+    const result = await workspace.commit([{ op: "weekly", id: "-", title: "", pairs: withRunSlot("weekly", pairs, environment.env ?? process.env) }], now);
     await rm(files.plan, { force: true });
     await rm(files.selection, { force: true });
     return {

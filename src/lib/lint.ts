@@ -88,6 +88,8 @@ const FRESHNESS_WORDS = /\b(currently|now|at the moment|this week|recently|soon)
 const HAS_DATE = /\b\d{4}-\d{2}(-\d{2})?\b/;
 const MEMORY_REACH: Readonly<Record<string, string | null>> = { general: null, area: "areas", project: "projects", stack: "stacks" };
 
+export const AGENTS_MD_WARN_BYTES = 28 * 1024;
+
 export function lintBrain(input: LintInput): Issue[] {
   const schemas = loadSchemas();
   const issues: Issue[] = [];
@@ -391,6 +393,10 @@ export function lintBrain(input: LintInput): Issue[] {
     const block = structureBlock(indexNotes(input.notes, loadSuppressions(input.root)), config);
     if (structureStale(planStructureText(input.agentsMarkdown, block))) {
       add("warning", "index-stale", "AGENTS.md", 1, null, "the structure block of AGENTS.md is out of date; run brain index");
+    }
+    const bytes = input.agentsMarkdown === null ? 0 : Buffer.byteLength(input.agentsMarkdown, "utf8");
+    if (bytes >= AGENTS_MD_WARN_BYTES) {
+      add("warning", "agents-md-size", "AGENTS.md", 1, null, `AGENTS.md is ${Math.floor(bytes / 1024)} KiB; Codex reads only its first 32 KiB, so "My rules", at its end, may be cut: shorten "My rules".`);
     }
   }
 
