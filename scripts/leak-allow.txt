@@ -122,3 +122,15 @@ spec/examples/brain/valid/factories.json:6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b
 spec/examples/workflow/invalid/snapshot-factory-not-boolean.json:6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b
 spec/examples/workflow/invalid/snapshot-partial-settings.json:6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b
 spec/examples/workflow/valid/snapshot-factory.json:(6f|7a)1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b
+spec/examples/brain/valid/databases.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-area-and-project.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-map-on-known.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-no-area.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-no-purpose.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-notion-role-no-id.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-source-no-tag.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-unknown-role.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/brain/invalid/databases-write-maybe.json:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e)
+spec/examples/valid/source-row.md:5e6f7081-92a3-4b4c-8d5e-6f708192a3b4
+spec/examples/invalid/source-row-with-notion.md:5e6f7081-92a3-4b4c-8d5e-6f708192a3b4
+spec/schema.md:4d5e6f70-8192-4a3b-9c4d-5e6f708192a3

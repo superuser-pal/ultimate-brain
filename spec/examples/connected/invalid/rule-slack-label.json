@@ -1,0 +1,10 @@
+{
+  "app": "slack",
+  "take": "Messages about clients",
+  "tag": "brain",
+  "tag_name": "brain",
+  "area": "area-2m7c4h8n",
+  "when": "catch-up",
+  "check": { "state": "new" },
+  "updated": "2026-12-07T09:10:00Z"
+}

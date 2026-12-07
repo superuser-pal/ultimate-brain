@@ -7,7 +7,7 @@
 
 This is the contract for every file in a user's brain repo. The CLI (`src/`) validates against it, and the skills write to it. When this document and the JSON Schemas disagree, the JSON Schemas win and this document is fixed.
 
-Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 0023, 0032, 0041–0043, 0045, 0048–0050, 0064, 0072, 0098, 0100, 0101.
+Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 0023, 0032, 0041–0043, 0045, 0048–0050, 0064, 0072, 0098, 0100, 0101, 0112, 0123, 0125, 0134.
 
 ---
 
@@ -23,7 +23,7 @@ Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 00
 | References in frontmatter | Always by **ID** (`projects: [prj-9x4t1b7e]`), never by path or title |
 | Links in bodies | In every note the brain writes: standard relative Markdown links, `[Maria López](../people/maria-lopez.md)` (0002), and no `[[wikilinks]]`. A source's body and the body of a Document with `origin: whole` are someone else's text, kept as it is: their links, wikilinks included, are never stripped or rewritten (0091) |
 | File names | Kebab-case slug of the title, ASCII only. Dated types prefix `YYYY-MM-DD-` (meeting, decision, source). Renaming a file never changes its `id` |
-| Source keys | External: `notion:<page-id>`, `url:<https-url>`, `agent:<agent>/<session-id>`, `file:sha256:<64 hex>` (the original file's bytes, 0032). Internal: a note ID |
+| Source keys | External: `notion:<page-id>`, `url:<https-url>`, `agent:<agent>/<session-id>`, `file:sha256:<64 hex>` (the original file's bytes, 0032), and from 0.20.0 `app:<app>/<item id>`, an item pulled from a connected app: `app:gmail/<thread id>`, `app:drive/<file id>`, `app:slack/<channel id>/<message ts>`, `app:sheets/<spreadsheet id>/<row key>` (0123 §2; capture-and-review §14.2). A connected Notion database's row is a page: `notion:<row page id>`. Internal: a note ID |
 
 ### ID prefixes
 
@@ -72,6 +72,9 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── sources/notion/YYYY-MM-DD-<slug>.md  type: source (immutable), key notion:
 ├── sources/files/YYYY-MM-DD-<slug>.md   type: source, key file: (0032)
 ├── sources/text/YYYY-MM-DD-<slug>.md    type: source, key url: or agent: (0032)
+├── sources/apps/YYYY-MM-DD-<slug>.md    type: source, key app: (0.20.0; capture-and-review §14)
+├── _connected/<app>.json        a connected app's source rule (JSON, not a note; §4 "Connected sources' files"; 0.20.0)
+├── _connected/passed.json       the pass list of files passed over (JSON, not a note; 0.20.0)
 ├── reports/YYYY-MM-DD-<slug>.md   type: view, view_kind report (0043); Notion: a Documents row, Origin Report (0071)
 ├── reports/YYYY-MM-DD-weekly-review.md   type: view, view_kind weekly_review, one per ISO week, dated by its Monday (0075; weekly-review.md §2)
 ├── memories/YYYY/MM/YYYY-MM-DD-<slug>.md type: memory (v2 loop)
@@ -197,6 +200,7 @@ A work or life context that groups Areas; distinct from an Org.
 | `passage` | `src-…#¶n:<8 hex>` | | the passage of a selected extract the entry rests on (0055, capture-and-review §5.1); present on a claim written from an extract |
 | `decided_in` | ID (`mtg-`) | | brain |
 | `deciders` | list of IDs (`per-`) | | brain |
+| `stance` | `fact`·`conclusion` | | brain (0.20.0, 0112 §10; capture-and-review §15.2): on a decision taken from a document you didn't write, whether the document reports a decision someone took (`fact`) or its author reached it about their own work (`conclusion`); never `recommendation`, which is a question note's. Absent on every other decision |
 | `valid_from` | date | | brain; defaults to `date` when absent (0005) |
 | `valid_until` | date | required when `assessment: superseded` | brain; the superseding decision's `valid_from` (or `date`) |
 | `workflow` | `{id: wf-…, artifact: art-…}` | | brain; the connected workflow and artifact this decision records (connected-workflows.md §6.3). `note new` writes such a decision `reviewed`: the user approved the artifact, so it shows at once in its destination's Decision log or Brief (0071, 0099) |
@@ -208,6 +212,7 @@ A work or life context that groups Areas; distinct from an Org.
 | Field | Type | Req | Owner |
 |---|---|---|---|
 | `kind` | `question`·`risk` | ✔ | brain |
+| `stance` | `recommendation` | | brain (0.20.0, 0112 §10; capture-and-review §15.2): the question carries a recommendation of a document you didn't write, asked of you, never recorded as your decision |
 | `raised_in` | ID (`mtg-`) | | brain |
 | `answer` | string or ID | | brain: set by an applied `answer` proposal (0041), or by the 0.16.0 read-back of a question you had set Answered in Notion (cli.md §5.14.9) |
 | `dropped` | date | | brain: the day it was dropped, by the to-do tidy because it was a to-do, not a question (`brain question drop`, cli.md §5.30, 0071), or by the 0.16.0 read-back of a question you had set Dropped in Notion (cli.md §5.14.9), or by answer (b) to a `tracked_task`, "drop the question", when its task was finished, in the trash or unreadable (0101 §6, §11.2) |
@@ -245,16 +250,16 @@ A **Document** (0049): something the user wants to keep as a readable page and r
 - **The From the brain section (0.16.0, 0100 §3; capture-and-review §13.6).** A `whole` Document kept from a task may end with what the brain holds on its subject: after the source's body, one blank line, the line `<!-- from-the-brain -->`, the heading `## From the brain`, a blank line, then one line per item, `- <text> ([<title>](<relative link>))`, each citing one knowledge note. Only an applied `add_to_note` with `section: from_the_brain` (§11.2) writes it, so the body is always the source's body, byte for byte, then at most this section; the text above it never changes. A changed task page kept again proposes an `update_body` whose `content` is the new text followed by the section as it is (capture-and-review §13.5).
 
 ### source · `sources/<notion|files|text>/YYYY-MM-DD-<slug>.md` · Notion: Inbox (every kind except `minutes`, 0037)
-Immutable snapshot of input. **Its body and the fields above `summary` in the table, `summary` and `digest` are never edited after creation** (lint error if `content_hash` no longer matches the body), with one exception: `area` changes through an applied `set_field`, and only that way (0092; cli.md §5.7); lint doesn't treat a changed `area` as an edit of the snapshot. Only the system fields change later: `notion`, `notion_published`, `last_synced` and `tasks`, written by `sync record` (cli.md §5.14.6). (`notion_text`, `notion_parts` and `notion_text_requested` were written by `source full-text` until 0.6.0, 0049.) The folder follows the key: `notion:` → `sources/notion/`, `file:` → `sources/files/`, `url:` and `agent:` → `sources/text/` (0032).
+Immutable snapshot of input. **Its body and the fields above `summary` in the table, `summary` and `digest` are never edited after creation** (lint error if `content_hash` no longer matches the body), with one exception: `area` changes through an applied `set_field`, and only that way (0092; cli.md §5.7); lint doesn't treat a changed `area` as an edit of the snapshot. Only the system fields change later: `notion`, `notion_published`, `last_synced` and `tasks`, written by `sync record` (cli.md §5.14.6). (`notion_text`, `notion_parts` and `notion_text_requested` were written by `source full-text` until 0.6.0, 0049.) The folder follows the key: `notion:` → `sources/notion/`, `file:` → `sources/files/`, `url:` and `agent:` → `sources/text/` (0032), `app:` → `sources/apps/` (0.20.0).
 | Field | Type | Req |
 |---|---|---|
 | `source_key` | source key | ✔ |
 | `content_hash` | `sha256:<64 hex>` of the body, defined below | ✔ |
 | `captured` | timestamp | ✔ |
 | `origin_edited` | timestamp (Notion `last_edited_time`) | |
-| `kind` | `minutes`·`document`·`email`·`chat`·`note`·`capture`·`task`; absent means `minutes`; `document` with a `url:` key | ✔ with a `file:` or `url:` key (0036) |
-| `file_name` | the original file's name, without its folder (`acme-brief.pdf`) | ✔ with a `file:` key |
-| `converter` | what turned the file into text, with its version: `markitdown 0.1.8`, `claude-read`, `web-fetch <model id>`, or `verbatim` for a text file taken as it is (0042) | ✔ with a `file:` or `url:` key (0036) |
+| `kind` | `minutes`·`document`·`email`·`chat`·`note`·`capture`·`task`·`row`; absent means `minutes`; `document` with a `url:` key; with an `app:` key, `email` for `gmail`, `document` for `drive`, `chat` for `slack` and `row` for `sheets` (0.20.0) | ✔ with a `file:`, `url:` or `app:` key (0036), and on a `row` |
+| `file_name` | the original file's name, without its folder (`acme-brief.pdf`) | ✔ with a `file:` or `app:drive/` key |
+| `converter` | what turned the file into text, with its version: `markitdown 0.1.8`, `claude-read`, `web-fetch <model id>`, or `verbatim` for a text file taken as it is (0042) | ✔ with a `file:`, `url:` or `app:drive/` key (0036) |
 | `repo` | the name of the linked repo the file came from (§12 `repos`, 0042) | with `repo_path` and `commit`, all three or none; only with a `file:` key |
 | `repo_path` | the file's path in that repo, forward slashes | as `repo` |
 | `commit` | the full commit hash (40 hex) the file was read at | as `repo` |
@@ -280,8 +285,10 @@ Immutable snapshot of input. **Its body and the fields above `summary` in the ta
 | `notion_published`, `last_synced` | as §3.2 (system) | |
 | `tasks` | list of Notion task page ids created from the source's owner action items (system, cli.md §5.14.5) | |
 | `task_items` | on an extract: map `{<item id>: <Notion task page id>}`, the Task each item authorized (system, written by `sync record`, capture-and-review §4.8); from 0.14.0 a key may also be a follow-up's `q` id (`q1`), the Task an unticked quick follow-up of lean minutes became (capture-and-review §6.3, decision 0079) | |
+| `pulled_by` | the switch it was pulled under (0.20.0, capture-and-review §14; cli.md §5.44): `gmail`, `drive`, `slack` or `database:<name>` | ✔ with an `app:` key and on a `row`; refused on every other source |
+| `keys_removed` | integer ≥ 1: how many keys or tokens `note new` took out of the body before it was written, each now `[key removed: <rule>]` (0.20.0, capture-and-review §14.7) | only with `pulled_by`; absent means none |
 
-**Kinds (0032):** `minutes` is a meeting (Notion or a minutes file); `document` a converted file or a web page fetched by URL (0036); `email` and `chat` pasted threads; `note` text the user wrote or pasted; `capture` an Inbox row the user created: its `source_key` must be `notion:<row page id>` (the JSON Schema enforces it), and its `notion`, once recorded, is that same id; `task` (0.16.0, 0100 §2) a task page kept as a document: its `source_key` is `notion:<task page id>`, its body the page body as Markdown, word for word, `area` and `projects` the task's; it has no `notion` and no Inbox row (cli.md §5.14.4), never `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`. **A checked row** (0.16.0, 0098 §4) is a `document`, `email`, `chat` or `note` source with `checked_from`: its key is `notion:<row page id>` and its `notion` that same id, as a capture's, and its body the row's text as read when it was taken in (capture-and-review §12.5). The JSON Schemas follow with CC-309: `note.schema.json` gains the kind `task`, `checked_from`, `changes` and a reference's `question`, and `proposal.schema.json` gains `section`. The body is the text verbatim, as the ingest skill defines it per kind; for a file, the converter's output.
+**Kinds (0032):** `minutes` is a meeting (Notion or a minutes file); `document` a converted file or a web page fetched by URL (0036); `email` and `chat` pasted threads; `note` text the user wrote or pasted; `capture` an Inbox row the user created: its `source_key` must be `notion:<row page id>` (the JSON Schema enforces it), and its `notion`, once recorded, is that same id; `task` (0.16.0, 0100 §2) a task page kept as a document: its `source_key` is `notion:<task page id>`, its body the page body as Markdown, word for word, `area` and `projects` the task's; it has no `notion` and no Inbox row (cli.md §5.14.4), never `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`. `row` (0.20.0, capture-and-review §14.9.3) a marked row of a connected database of yours in source mode: its `source_key` is `notion:<row page id>` or `app:sheets/<spreadsheet id>/<row key>`, its body the mapped roles as `<Role>: <value>` lines, it has `pulled_by` and no Inbox row, and never `notion`, `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`. **A pulled item** (0.20.0, capture-and-review §14) is a source with `pulled_by`: an `app:` key, or a `row`. **A checked row** (0.16.0, 0098 §4) is a `document`, `email`, `chat` or `note` source with `checked_from`: its key is `notion:<row page id>` and its `notion` that same id, as a capture's, and its body the row's text as read when it was taken in (capture-and-review §12.5). The JSON Schemas follow with CC-309: `note.schema.json` gains the kind `task`, `checked_from`, `changes` and a reference's `question`, and `proposal.schema.json` gains `section`. The body is the text verbatim, as the ingest skill defines it per kind; for a file, the converter's output.
 
 **Versions (0045).** Fixing an input and setting it back to Ready (a meeting or an Inbox row) makes the next ingest read it again. It writes a **new** source with `replaces` = the version it read before. The earlier version stays as it was (sources are immutable, 0032). A new version of a document (v2 of a requirements file) is linked the same way when the user or the ingest says so; its `only_keep`, when the user gave none, is the earlier version's, and it proposes the changed lines to each brain-owned Document of the earlier version (0049). `brain source diff` (cli.md §5.19) gives the lines that changed, and the ingest proposes only what changed. A meeting's `source` keeps naming the first version; the latest is found by following `replaces` forward. A capture read again keeps its Inbox row: the row's Brain ID moves to the new source, and the replaced one keeps its `notion` (the same page). So does a checked row read again (0098). A task page kept again after it changed is a new `task` source with `replaces` too; it has no row (0100, capture-and-review §13.5).
 
@@ -296,6 +303,41 @@ Immutable snapshot of input. **Its body and the fields above `summary` in the ta
 The part count is fixed by the body, so a range above it is invalid.
 
 **Hash input (normative):** the body is every byte after the newline that ends the closing `---` frontmatter line, up to the end of the file, **including** the final trailing newline. No normalization is applied (files are LF and UTF-8 by §1, so writers write exactly the bytes they hashed). Hash = lowercase hex SHA-256 of those UTF-8 bytes, prefixed `sha256:`. Example: for a file `---\n<frontmatter>\n---\n## Attendees\n…\n`, the hash covers `## Attendees\n…\n`.
+
+### Connected sources' files · `_connected/` · not notes (0.20.0, capture-and-review §14) · see [schemas/connected.schema.json](schemas/connected.schema.json)
+
+JSON files of the brain, committed, never notes (cli.md §3.7) and never published. Written only by `brain pull` (cli.md §5.46); `brain lint` checks them (`connected-record`, cli.md §5.10).
+
+**A source rule**, `_connected/<app>.json`, one per app (`gmail`, `drive`, `slack`; #550 default 19), `$defs/rule`:
+
+```json
+{
+  "app": "gmail",
+  "take": "Client emails about our projects",
+  "tag": "For the brain",
+  "tag_name": "For the brain",
+  "area": "area-2m7c4h8n",
+  "never": ["anything from my bank"],
+  "when": "catch-up",
+  "check": { "state": "passed", "at": "2026-12-07T09:12:00Z" },
+  "updated": "2026-12-07T09:10:00Z"
+}
+```
+
+| Key | Req | Value |
+|---|---|---|
+| `app` | ✔ | `gmail`, `drive` or `slack`, the file's name |
+| `take` | ✔ | what to take, in your words, 1 to 300 characters |
+| `tag` | ✔ | what the connector filters on: the Gmail label's display name; the Drive folder's id; `saved` for Slack |
+| `tag_name` | ✔ | the tag as you see it: the label's or folder's name, `saved items` |
+| `area` | ✔ | the default Area (`area-` id, which must exist) |
+| `areas` | — | `drive` only: `[ { "folder": "<subfolder id>", "area": "area-…" } ]`, an Area per subfolder, each folder once; a file takes the Area of its nearest listed folder, else `area` |
+| `never` | — | what never to take, in your words: up to 20 lines of 1 to 200 characters; absent means none |
+| `when` | ✔ | `catch-up` (each session's catch-up pulls it, and on request) or `asked` (on request only) |
+| `check` | ✔ | the tag check (capture-and-review §14.4): `{ "state": "new" }` until a pull; `{ "state": "passed", "at" }` once a pull found every item tagged; `{ "state": "refused", "at", "untagged" }` once a pull found `untagged` items without the tag. Written by `pull record`; set back to `new` by `pull rule` when the tag changes |
+| `updated` | ✔ | when `pull rule` last wrote it (UTC) |
+
+**The pass list**, `_connected/passed.json` (#550 default 20), `$defs/passList`: `{ "files": [ { "rule", "path", "digest", "reason", "at" } ] }`, sorted by `rule`, then `path`. `rule` the app (`drive`); `path` the file's path under the rule's folder, forward slashes; `digest` `sha256:` and 64 hex of `<key>\n<modifiedTime>` (cli.md §5.46.2), so a file that changes no longer matches; `reason` `transient` (a one-off: a receipt, a draft, a notice), `duplicate` (another file holds the same) or `empty` (no readable text); `at` when it was passed over (UTC). Never the file's content, title or summary. One entry per `rule` and `path`: passing a file again replaces its entry.
 
 ### view · `projects/<slug>/`, `areas/briefs/`, `reports/` · rendered into Notion
 Generated; never evidence (lint error if any note's `sources` cites a view).
@@ -366,6 +408,7 @@ timeline:
 | `source` | ID or source key | ✔ | evidence; `notion-edit` for your corrections in Notion, accepted in the session since 0.16.0 (0023, 0027, 0101 §4); `user-correction:<prp id>` for a value you gave in the session instead of the proposed one (0055, 0096; capture-and-review §7.7) |
 | `assessment` | enum §8 | ✔ | |
 | `note` | string | | e.g. why it is contested |
+| `stance` | `fact`·`conclusion`·`recommendation` | | 0.20.0 (0112 §10; capture-and-review §15): an entry taken from a document you didn't write, as a fact it reports, its author's conclusion or its author's recommendation; an ambiguous one is a `conclusion`. Absent on entries from every other input |
 
 ---
 
@@ -624,7 +667,7 @@ A withheld standalone proposal is closed with `closed_reason: stale` (§11.1). A
 {
   "schema_version": 1,
   "owner": { "name": "Alex", "person": "per-3h8w2n6c" },
-  "budgets": { "ingest_max_notes": 8 },
+  "budgets": { "ingest_max_notes": 8, "pull_max_items": 20 },
   "settings": { "publish": "ask", "push": "auto", "unattended": { "max_inputs": 10 }, "markitdown": "on", "gh": "on",
                 "schedule": { "runner": "system", "agent": "claude", "model": "claude-sonnet-5-5",
                               "catch_up": { "at": ["07:30"] }, "weekly_review": { "at": ["08:00"], "days": ["mon"] } },
@@ -641,6 +684,11 @@ A withheld standalone proposal is closed with `closed_reason: stale` (§11.1). A
     { "id": "fac-7k2m9q4x", "name": "acme-api", "repo": "acme-api" },
     { "id": "fac-3n8w5t2c", "name": "Workshop kit", "path": "~/work/workshop-kit", "area": "area-2m7c4h8n",
       "projects": [], "plan": ["PLAN.md"] }
+  ],
+  "databases": [
+    { "name": "clients", "title": "Clients", "app": "notion", "id": "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3", "area": "area-2m7c4h8n",
+      "purpose": "Our clients: stage and owner", "write": "no", "state": "reference", "offered": "2026-12-07",
+      "map": { "title": { "name": "Name", "id": "title" }, "status": { "name": "Stage", "id": "Xq%3Fv" } } }
   ],
   "notion": {
     "template_version": "0024",
@@ -742,6 +790,29 @@ From 0.18.0 a kit's Projects are copied to **`projects`**, a list of `prj-` ids 
 **What a 0.17.0 entry becomes when the module is turned on:** its `repos` entry is not changed, and `factories` gains `{ id, name, repo }` for it (linked-repos.md §1.1). Its Area and its one `project`, if any, are the row's Area and Projects.
 
 **Checks** (`brain lint`, `BRAIN_CONFIG_INVALID` where a command reads them): `id`, `name`, `repo` and `path` unique as above; an unarchived `repo` names a `repos` entry; `area` and `projects` exist; a non-ended workflow's `destination.factory` names an entry.
+
+**Budgets:** `ingest_max_notes` (1 to 20, default 8), the notes one ingest loads for context; `pull_max_items` (0.20.0, capture-and-review §14.4, §14.6; 1 to 200, default 20), the items one pull of a connected app or database takes in, in batches by Area, none started with less than a quarter of it left. Absent keys take their defaults.
+
+**Databases you keep** (0.20.0, decisions [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) §1 and §7, [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2; capture-and-review §14.9): `databases`, the registry of every database you keep, connected or not, each a database of yours in Notion or a Google Sheet, never one of the product's. It is never a copy of the database: what lasts from one becomes a capture. `databases` absent means none, so every `brain.json` before 0.20.0 is valid as it is. Entries are in the order they were registered and are never deleted; an ignored one stays as `ignored`. `brain index` writes a line in "Your structure" for each entry that has an `id` and is not `ignored` (cli.md §5.8.1). Written only by `brain database` (cli.md §5.47) and, for `check`, `pull record` (§5.46.3); never by hand.
+
+| Key | Req | Value |
+|---|---|---|
+| `name` | ✔ | Its name in the brain: lowercase letters, digits and `-`, unique; the switch is `database:<name>` (cli.md §5.44) |
+| `title` | ✔ | The database's title as you see it, not empty |
+| `app` | ✔ | `notion` or `sheets` (a Google Sheet; Excel waits for 0.21.0, 0125 §2) |
+| `id` | — | `notion`: the database's id (as a Notion id). `sheets`: the spreadsheet's id. Absent only while the agent is about to create it (`database add` before the database exists; a `notion` entry only); then the entry is `known` |
+| `sheet` | with `sheets` | The tab's name |
+| `area` | one of the two, but for `ignored` | The `area-` id it belongs to: its parent page in Notion when the brain made it |
+| `project` | one of the two, but for `ignored` | A `prj-` id instead of an Area, for a database of one project |
+| `purpose` | ✔ but for `ignored` | What it is for, in your words, 1 to 200 characters |
+| `write` | ✔ but for `ignored` | `no` (the default the agent proposes) or `yes`: whether the brain may write to its rows, each change only after your yes in a session (capture-and-review §14.9.6) |
+| `state` | ✔ | `known` (listed, never read), `source` (marked rows come in as captures), `reference` (read live when asked, nothing kept) or `ignored` (never listed, offered or flagged) |
+| `offered` | — | The date the agent made the one offer to connect it (0134 §3); with it, the agent never offers again |
+| `map` | ✔ with `source` or `reference`, refused otherwise | Roles to properties: each of `title` (required), `status`, `due`, `project`, `area`, `owner` (0018's) and `tag` (required with `source`) is `{ "name", "id" }` for `notion` (the property's name and its id in the data source's schema, which a read passes as `filter_properties`) or `{ "name" }` for `sheets` (the column's header). Two roles never name one property |
+| `never` | — | With `source`: what never to take, as a source rule's `never` (above) |
+| `check` | — | With `source`: the tag check, as a source rule's `check` (above) |
+
+An entry other than `ignored` that lacks its Area or Project, its purpose or its write setting fails the schema (0134 §7: `brain lint`'s `brain-config`, and `BRAIN_CONFIG_INVALID` where a command reads it). **Checks** (`brain lint`'s `database-registry`): `name` and (`app`, `id`, `sheet`) unique; `area` and `project` exist; a `database:<name>` switch names an entry in `source` or `reference` (a warning otherwise).
 
 **Template version** (0078, from 0.14.0): `notion.template_version` is the four-digit number of the last Notion migration the user's space includes, as a string (`"0024"`), from the Template version line in the Notion template's System callout, on its top page (decision 0085); absent means unknown, never guessed. `brain upgrade` names the migrations with a higher number (cli.md §5.15, [setup.md](setup.md) §9). The JSON schema gains it, and the `markitdown`, `gh` and `schedule` settings above, with CC-190; `schedule`'s object and `cleanup` with CC-368 (0.17.0).
 
