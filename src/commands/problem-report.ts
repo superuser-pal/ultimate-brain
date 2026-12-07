@@ -33,7 +33,7 @@ const CLOSED: Record<string, readonly string[]> = {
   coverage: ["complete", "partial"],
   report: ["yes", "no"],
   published: ["yes", "no"],
-  result: ["done", "failed", "declined"],
+  result: ["done", "failed", "declined", "applied", "closed", "added", "replaced", "removed", "unchanged"],
   step: SETUP_STEPS,
   by: ["weekly", "session", "catch-up"],
   tidy: ["pair_half", "moved_link", "repeated_value", "exact_duplicate", "stale_draft"],

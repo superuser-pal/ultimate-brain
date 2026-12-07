@@ -69,26 +69,35 @@ function interactive(file: string, args: readonly string[]): Promise<number> {
   });
 }
 
+export function keychainArgs(item: StoreItem): { prompt: string[]; read: string[]; presence: string[]; remove: string[] } {
+  const who = ["-s", item.service, "-a", item.account];
+  return {
+    prompt: ["add-generic-password", "-U", ...who, "-l", item.label, "-w"],
+    read: ["find-generic-password", ...who, "-w"],
+    presence: ["find-generic-password", ...who],
+    remove: ["delete-generic-password", ...who],
+  };
+}
+
 function keychain(): SecureStore {
-  const who = (item: StoreItem) => ["-s", item.service, "-a", item.account];
   return {
     available: true,
     async prompt(item) {
-      const code = await interactive(SECURITY, ["add-generic-password", "-U", ...who(item), "-l", item.label, "-w"]);
+      const code = await interactive(SECURITY, keychainArgs(item).prompt);
       if (code !== 0) throw new Error(`security add-generic-password ended with ${code}`);
     },
     async read(item) {
-      const result = await run(SECURITY, ["find-generic-password", ...who(item), "-w"]);
+      const result = await run(SECURITY, keychainArgs(item).read);
       if (result.code !== 0) return null;
       const value = result.stdout.replace(/\r?\n$/, "");
       return value === "" ? null : value;
     },
     async presence(item) {
-      const result = await run(SECURITY, ["find-generic-password", ...who(item)]);
+      const result = await run(SECURITY, keychainArgs(item).presence);
       return result.code === 0 ? "saved" : "missing";
     },
     async remove(item) {
-      const result = await run(SECURITY, ["delete-generic-password", ...who(item)]);
+      const result = await run(SECURITY, keychainArgs(item).remove);
       if (result.code === 0) return { removed: true, message: "" };
       if (result.code === NOT_FOUND) return { removed: false, message: "" };
       return { removed: "refused", message: result.stderr.trim() || `security delete-generic-password ended with ${result.code}` };

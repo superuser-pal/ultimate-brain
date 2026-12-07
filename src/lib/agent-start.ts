@@ -7,6 +7,7 @@ import type { Agent, Job } from "./schedule.ts";
 export const AGENT_LIMIT_MS = 2 * 3_600_000;
 const TAIL = 256 * 1024;
 const CLAUDE_SIGN_IN = /Not logged in|Login expired|Login reached its time limit/;
+const CODEX_SIGN_IN = /401 Unauthorized/;
 
 export interface AgentCommandInput {
   agent: Agent;
@@ -79,7 +80,7 @@ export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "r
 export async function startAgent(run: AgentRun): Promise<AgentResult> {
   const runner = run.process ?? systemAgentProcess();
   const result = await runner.run({ command: run.command, cwd: run.root, env: agentEnvironment(run), timeoutMs: run.timeoutMs ?? AGENT_LIMIT_MS, output: run.output });
-  const signIn = run.agent === "claude" && (CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout));
+  const signIn = run.agent === "claude" ? CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout) : CODEX_SIGN_IN.test(result.stderr);
   return { ...result, signIn };
 }
 
