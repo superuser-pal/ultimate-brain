@@ -157,9 +157,9 @@ Help me set up Ultimate Brain by following https://github.com/superuser-pal/ulti
 
 Open the Notion template and choose **Duplicate**, into the workspace you'll use for your brain:
 
-**[The Ultimate Brain Notion template](https://sentina.notion.site/TEMPLATE-Ultimate-Brain-419495661e9980859df9ca0c3d836d27)**
+**[The Ultimate Brain Notion template](https://sentina.notion.site/Ultimate-Brain-42f495661e9980bba571d9ca49f44594)**
 
-Leave the copy as it is. Its example rows go away when setup connects it.
+Leave the copy as it is. It starts empty, and setup connects it.
 
 ### 3. Install the CLI
 

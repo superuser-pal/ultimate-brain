@@ -73,7 +73,7 @@ test("Home keeps what the brain and the skills rely on: the Inbox view and the b
   const guide = await read("notion/views-guide.md");
   const view = (id: string) => rows(between(between(guide, "## 1. Home", "## 2. Tasks"), "| # | Tab | View name |", "\n\n")).find(([n]) => n === id)!;
   assert.equal(view("2"), undefined);
-  const meetingsSpace = rows(between(guide, "## 3. Meetings", "## 4. Projects")).find(([, tab]) => tab === "To review")!;
+  const meetingsSpace = rows(between(guide, "## 3. Meetings", "## 4. Projects")).find(([, tab]) => tab === "Review")!;
   assert.equal(meetingsSpace[4], "Brain Status is New · Date is on or before today");
   // The Weekly and Catch-up rows wait in the Inbox view (spec/weekly-review.md §15.7, decision 0110 §4).
   assert.equal(view("5b")[5], "Brain Status is New or Ready");

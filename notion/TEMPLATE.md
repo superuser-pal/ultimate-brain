@@ -6,8 +6,9 @@ Two templates exist; this one is the **Notion template**. The **brain folder** (
 
 | | |
 |---|---|
-| **Link** | https://sentina.notion.site/TEMPLATE-Ultimate-Brain-419495661e9980859df9ca0c3d836d27 |
+| **Link** | https://sentina.notion.site/Ultimate-Brain-42f495661e9980bba571d9ca49f44594 |
 | **Template version** | `0033` |
+| **Made** | 2026-12-07, for 0.20.0, from a copy of the author's space (CC-443; what was checked is below) |
 
 **Template version** is the four-digit number of the last migration in [migrations/](migrations/) the template includes. The template shows the same number as a line of its own in the System callout on its top page (as inline code or plain text, spec/setup.md §9), `Template version: NNNN`, and the connect step stores it in `brain.json` as `notion.template_version`; `brain upgrade` then names the migrations newer than it (spec/setup.md §9, spec/cli.md §5.15).
 
@@ -51,6 +52,16 @@ A duplicate can't carry these; "set up my brain" walks through each and checks i
 4. **Your own Notion Brain Assistant**, step 4b: the duplicate has no configured agent, whatever the template's own space has. You create it, give it access, paste its Instructions, replace the mentions and select it in the Tidy capture, Write up and Refresh report buttons, as **First things first** lists; setup checks each. It is a Custom Agent, which with its buttons needs Business or Enterprise with Notion credits (decision 0101 §7; without them, setup leaves it out and the same skills run from Claude Code or Codex, spec/assistant.md §13) whose Tools and access hold only the duplicate's Brain Data, How it works and Skills, picked by the duplicate's top page (spec/setup.md §6.4), with its Instructions' @mentions pointing at those pages ("Setup" in [brain-assistant.md](brain-assistant.md); its skills are already in the duplicate).
 
 A Custom Agent is not part of a duplicate: each user creates their own (decision 0103 §1). What else survives duplication (whether a button's Send message to keeps any agent, relations, the Home buttons, and whether the First things first link in Start here opens the duplicate's own page) is checked on a fresh duplicate (0078 §5, CC-193; U-37 for 0.16.1), which records the result here. A button never needs to keep the template's agent: First things first has you select your own.
+
+## What was checked (0.20.0, CC-443, 2026-12-07)
+
+The template at the link above was made from a copy of the author's space, as the steps below say, at version `0033`, with the author's yes before each write:
+- **Emptied:** every database on Brain Data holds no row, and there is no Example row and no Brain Data callout about examples ([0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §4).
+- **By the agent, each write read back:** Skills holds the eleven product skills, each Description holding its text block (`scripts/skills-pages-check.mjs`: 11 same, 0 differs, 0 missing, 0 extra); Inbox's retired Kind options and properties removed; the Meetings template's Ready wording; How it works and the Everyday guide republished from the vendored guides; the top page named **Ultimate Brain**; the Domains callout's text; the Archive tab's label; the relation limits Factories → Area and Tasks → Factory, set through the API.
+- **By the author:** Start here, the line `Template version: 0033`, the Factories default template, "Created by" hidden in Skills, the Home buttons; and the checks only a person can make: Tasks' Status defaults to To Do, no page or row has a comment, a fresh duplicate's links open its own pages, duplication is allowed and search engine indexing is off.
+- **The coordinator's read-only scan** (step 10): clean, with no row, nothing personal and no link out of the copy.
+- **Published** by the author, who confirmed that duplication is allowed and search engine indexing is off. The link above was checked by the coordinator through the API on 2026-12-07: the copy's top page is published and reports that link as its public URL.
+- **The layout** is the author's, kept by the author's choice of 2026-12-07: the tabs of Projects, Meetings and Archive in the author's order, recorded in 0136 §5.
 
 ## Building and updating the template
 
