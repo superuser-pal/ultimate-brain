@@ -60,6 +60,7 @@ The template at the link above was made from a copy of the author's space, as th
 - **By the agent, each write read back:** Skills holds the eleven product skills, each Description holding its text block (`scripts/skills-pages-check.mjs`: 11 same, 0 differs, 0 missing, 0 extra); Inbox's retired Kind options and properties removed; the Meetings template's Ready wording; How it works and the Everyday guide republished from the vendored guides; the top page named **Ultimate Brain**; the Domains callout's text; the Archive tab's label; the relation limits Factories → Area and Tasks → Factory, set through the API.
 - **By the author:** Start here, the line `Template version: 0033`, the Factories default template, "Created by" hidden in Skills, the Home buttons; and the checks only a person can make: Tasks' Status defaults to To Do, no page or row has a comment, a fresh duplicate's links open its own pages, duplication is allowed and search engine indexing is off.
 - **The coordinator's read-only scan** (step 10): clean, with no row, nothing personal and no link out of the copy.
+- **Published** by the author, who confirmed that duplication is allowed and search engine indexing is off. The link above was checked by the coordinator through the API on 2026-12-07: the copy's top page is published and reports that link as its public URL.
 - **The layout** is the author's, kept by the author's choice of 2026-12-07: the tabs of Projects, Meetings and Archive in the author's order, recorded in 0136 §5.
 
 ## Building and updating the template
