@@ -134,3 +134,4 @@ spec/examples/brain/invalid/databases-write-maybe.json:(4d5e6f70-8192-4a3b-9c4d-
 spec/examples/valid/source-row.md:5e6f7081-92a3-4b4c-8d5e-6f708192a3b4
 spec/examples/invalid/source-row-with-notion.md:5e6f7081-92a3-4b4c-8d5e-6f708192a3b4
 spec/schema.md:4d5e6f70-8192-4a3b-9c4d-5e6f708192a3
+spec/cli.md:(4d5e6f70-8192-4a3b-9c4d-5e6f708192a3|5e6f7081-92a3-4b4c-8d5e-6f708192a3b4)
