@@ -115,16 +115,20 @@
                 "model": { "description": "The model the runs pin, a full id of the agent's models, never a name that moves (decision 0051). For claude it starts with claude- (checked by brain schedule, cli.md §5.21).", "type": "string", "pattern": "^[a-z0-9][a-z0-9.\\-]*$" },
                 "catch_up": { "description": "The daily catch-up's slot, or off. Default when asked: 07:30 every day.", "$ref": "#/$defs/scheduleSlotOrOff" },
                 "weekly_review": { "description": "The weekly review's slot, or off. Default when asked: Monday 08:00.", "$ref": "#/$defs/scheduleSlotOrOff" },
-                "pause": {
-                  "description": "The schedule's pause (decision 0123 §7, cli.md §5.21.7): slots from since to until are recorded paused and never caught up; until null while paused with no end. Absent: never paused.",
-                  "type": "object",
-                  "required": ["since", "until"],
-                  "additionalProperties": false,
-                  "properties": {
-                    "since": { "$ref": "#/$defs/utc" },
-                    "until": { "oneOf": [{ "$ref": "#/$defs/utc" }, { "type": "null" }] }
+                "pauses": {
+                  "description": "The schedule's pauses, oldest first (decision 0123 §7, cli.md §5.21.7): slots from since to until are never due and never caught up; the last until null while paused with no end. Absent: never paused.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["since", "until"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "since": { "$ref": "#/$defs/utc" },
+                      "until": { "oneOf": [{ "$ref": "#/$defs/utc" }, { "type": "null" }] }
+                    }
                   }
-                }
+                },
+                "token": { "description": "The name of the scheduled Claude Code runs' token in each computer's secure store (decision 0137, cli.md §5.21.8); never the token itself.", "const": "claude-token" }
               }
             }
           ]

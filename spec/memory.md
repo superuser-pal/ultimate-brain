@@ -106,7 +106,7 @@ The user can send a rule to memory instead ("save it as a memory"), or a memory 
 
 **The line.** `- <the rule>`, on its own line, with no date (Git keeps when it was stated; #550 contract default 1), written at the end of the `## My rules` section (before the next `## ` heading, or at the end of the file), never inside the style block or the structure block (cli.md §5.3.1, §5.8.1) and never inside an HTML comment. The placement rules are setup.md §4's: a missing `## My rules` heading is added at the end of the file first; with the rules block's markers missing, nothing is written and the agent says why.
 
-**A rule that contradicts one already there** is not added beside it. Before it writes, the agent reads the rules (§3.5's list, or the file in the brain) and, when the new rule contradicts a line, shows both and asks which stands: the new one replaces that line; the old one stays and nothing is written; or both stay when the user says they don't conflict.
+**A rule that contradicts one already there** is not added beside it. Before it writes, the agent reads the rules with `brain recall --list --json`, whose `rules` holds the brain's "My rules" in every folder (cli.md §5.33), so from a linked folder or a Factory it never opens the brain's files (§3.3), and, when the new rule contradicts a line, shows both and asks which stands: the new one replaces that line; the old one stays and nothing is written; or both stay when the user says they don't conflict.
 
 **"Forget that rule"** shows the line it means and removes it after a yes. Changing a rule is replacing its line, after a yes. "My rules" is the user's section: `brain upgrade` never touches it (cli.md §5.15 step 1).
 
@@ -128,7 +128,7 @@ Asked in any session ("what do you use about me here?", "what do you know about 
 |---|---|---|
 | Response style | the style lines in force (cli.md §5.3.1), or `Standard` | in words, in the brain: "talk to me more simply", "shorter answers" (setup.md §7.1) |
 | The brain's fixed rules | one line saying they exist and where: `The brain's own rules, in AGENTS.md between its rules markers; an upgrade changes them, you don't.` Their text is not shown (#550 contract default 2) | not by the user |
-| My rules | each line (§3.4), in the brain only. In a linked folder the group is one line: `Your rules in My rules steer the brain's own sessions and runs, not this folder.` | "forget that rule", or a new rule stated (§3.4) |
+| My rules | each line (§3.4), when `rules_apply_here` is `true` (a session in the brain). In a linked folder the group is one line: `Your rules in My rules steer the brain's own sessions and runs, not this folder.` | "forget that rule", or a new rule stated (§3.4) |
 | Memories that reach this folder | each memory with its reach (`scope` and its list) and `inferred` or `unverified` beside it when so (§2.2) | say what is wrong: the closing review offers the correction or the supersession (§6.2) |
 | What to track | each Area's `track` list (setup.md §11): every Area that isn't archived, in the brain; the caller's Area, in a linked folder | ask to change it: the Area's `track` proposal (setup.md §11) |
 
