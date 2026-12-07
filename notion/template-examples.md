@@ -1,5 +1,7 @@
 # The template's Example rows
 
+> **Historical, from 0.20.0** ([decision 0136](../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §4). The published template carries no Example rows and no Brain Data callout about them, and its copy is not seeded. This file is kept, unchanged below, as the record of the rows templates published before 0.20.0 carried: a duplicate of such a template still holds them, and setup's step 4 removes them after one yes (spec/setup.md §6.5). Nothing here is a step for the template any more, and no later release updates it.
+
 The exact content of every `Example · ` row in the published Notion template, the Notion AI prompts that create them and the step that relates them, so a maintainer can rebuild them (decisions 0084 §3, 0087). [TEMPLATE.md](TEMPLATE.md) lists the rows; "Building and updating the template", step 7, uses this file.
 
 Every row is invented. They tell one story with synthetic names only: a kickoff meeting with Sam Rivera of Northwind Studio, a client, about refreshing its website. Each title starts with `Example · ` (the word, a space, the middle dot `·`, a space), and each row is left in a state no skill acts on (spec/setup.md §6.5). "Set up my brain" moves them all to Notion's trash after one yes.

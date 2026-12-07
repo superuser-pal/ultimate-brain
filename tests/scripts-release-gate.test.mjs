@@ -1,10 +1,10 @@
 // release.mjs's skills-integration gate (CC-106, decision 0059, skills-delivery §9.8) and its reading of CI runs.
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { PRODUCT, prBody, releaseNotes, sha } from "./fixtures/github-mock.mjs";
-import { test, VENDORED, temporaryRoot, runAsync, integrationMock, gateDryRun, forkChange } from "./scripts-helpers.mjs";
+import { test, VENDORED, temporaryRoot, runAsync, integrationMock, gateDryRun, forkChange, fakeCommands } from "./scripts-helpers.mjs";
 
 test("the release gate passes a current integration and the section ends with the tested skills (CC-106)", async (t) => {
   const root = temporaryRoot();
@@ -158,12 +158,31 @@ test("a release before 0.9.0 has no skills gate", async (t) => {
 
 test("CI passes with skipped jobs, but not with a failure, a running job or nothing that succeeded", async () => {
   const { checksPassed } = await import("../scripts/common.mjs");
-  assert.equal(checksPassed("completed\tsuccess\ncompleted\tskipped\ncompleted\tsuccess\n"), true);
-  assert.equal(checksPassed("completed\tsuccess\ncompleted\tneutral\n"), true);
-  assert.equal(checksPassed("completed\tsuccess\ncompleted\tfailure\n"), false);
-  assert.equal(checksPassed("completed\tsuccess\nin_progress\t\n"), false);
-  assert.equal(checksPassed("completed\tskipped\n"), false);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\nmain-guard\tcompleted\tskipped\ntest-windows\tcompleted\tsuccess\n"), true);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\nother\tcompleted\tneutral\n"), true);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\ntest-windows\tcompleted\tfailure\n"), false);
+  assert.equal(checksPassed("test\tcompleted\tsuccess\ntest-windows\tin_progress\t\n"), false);
+  assert.equal(checksPassed("main-guard\tcompleted\tskipped\n"), false);
   assert.equal(checksPassed(""), false);
+});
+
+test("merge-ready's CI problem names each of test and test-windows that has not passed in every run on the head (decision 0124)", async () => {
+  const { ciJobsProblem } = await import("../scripts/common.mjs");
+  const green = "test\tcompleted\tsuccess\ntest-windows\tcompleted\tsuccess\n";
+  assert.equal(ciJobsProblem(green, "abcdef0123"), undefined);
+  // CI runs on push and on pull_request, so each job runs twice on a PR's head: both runs must pass.
+  assert.equal(ciJobsProblem(`${green}${green}`, "abcdef0123"), undefined);
+  // Other check runs don't count, failed or not: pr-format, compute merge-ready.
+  assert.equal(ciJobsProblem(`${green}pr-format\tcompleted\tfailure\ncompute merge-ready\tin_progress\t\n`, "abcdef0123"), undefined);
+  assert.equal(ciJobsProblem("", "abcdef0123"), "CI at abcdef0: test has not run, test-windows has not run");
+  assert.equal(ciJobsProblem("test\tcompleted\tsuccess\ntest-windows\tqueued\t\n", "abcdef0123"), "CI at abcdef0: test-windows is running");
+  assert.equal(ciJobsProblem(`${green}test\tcompleted\tfailure\n`, "abcdef0123"), "CI at abcdef0: test ended failure");
+  // A skipped, neutral or cancelled job is not a pass: neither job has a condition that skips it on a PR.
+  for (const conclusion of ["skipped", "neutral", "cancelled", "timed_out"]) {
+    assert.equal(ciJobsProblem(`test\tcompleted\tsuccess\ntest-windows\tcompleted\t${conclusion}\n`, "abcdef0123"), `CI at abcdef0: test-windows ended ${conclusion}`);
+  }
+  // A running run beside a failed one reads as running: the failure may still be re-run.
+  assert.equal(ciJobsProblem("test\tin_progress\t\ntest\tcompleted\tfailure\ntest-windows\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test is running");
 });
 
 test("the release gate reads only the newest push run of the CI workflow on main", async () => {
@@ -180,4 +199,26 @@ test("the release gate reads only the newest push run of the CI workflow on main
   // A newer green run for a tag or another branch must not hide main's failed run (main-guard runs only on main).
   assert.equal(ciWorkflowPassed("CI\tpush\tv0.7.0\tcompleted\tsuccess\nCI\tpush\tmain\tcompleted\tfailure\n"), false);
   assert.equal(ciWorkflowPassed("CI\tpush\tother\tcompleted\tsuccess\n"), false);
+});
+
+test("the release gate refuses a planned release that lowers no comment since the last release (decision 0132)", async (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = gateDryRun(root);
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  writeFileSync(join(root, "scripts", "comments-baseline.json"), '{"src/a.ts": 2}\n');
+  const git = fakeCommands(root, {
+    git: `case "$1 $2" in
+      "worktree list") printf 'worktree ${root}\\nbranch refs/heads/main\\n\\n' ;;
+      "branch --show-current") printf main ;;
+      "status --porcelain") ;;
+      "rev-parse HEAD"|"rev-parse origin/main") printf abcdef ;;
+      "tag --merged") printf 'v0.8.0\\nv0.9.0-rc.1\\n' ;;
+      "show v0.8.0:scripts/comments-baseline.json") printf '{"src/a.ts": 2}' ;;
+    esac`,
+  });
+  const { env } = await integrationMock(t);
+  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: `${git.split(":")[0]}:${path}` } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Release refused: .*scripts\/comments-baseline\.json holds 2 comments, 2 at v0\.8\.0: a planned release lowers it \(decision 0132\)/);
 });

@@ -6,8 +6,8 @@
 //
 // <out-dir> is what make-brain.mjs wrote (make-brain.mjs runs this as its last step, so one command gives the finished
 // brain). The steps, each one the product's own command (spec/cli.md §5.14), on <out-dir>/brain:
-//   1. `sync snapshot` and `sync plan` on the seed's rows, then `sync apply` of the plan's `updates` alone: each note gets
-//      its `notion_fields` (what Notion owns: Status, Dates, Email …) and the body baselines of a page whose text is Git's.
+//   1. `sync snapshot`, `sync plan` on the seed's rows and `sync apply` of its `updates` alone (`notion_fields`, a Git page's
+//      body baselines), then `views`, so step 2 renders every brief (CC-477); a view's id is ids.mjs's, not a random one.
 //   2. `sync render --changed`: every rendered property of every item is compared with the seed's row of the same page
 //      (the rules are in `compare`, below). What agrees goes to `sync record`, which writes `notion_published`,
 //      `last_synced` and a Factory entry's `published`.
@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
-import { pageUrls, placeholderPage } from "./ids.mjs";
+import { idFor, pageUrls, placeholderPage } from "./ids.mjs";
 import { DATABASES, MIRRORS } from "./schema.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "cli.ts");
@@ -47,6 +47,19 @@ export function brainCli(brain, now, args, input) {
   let reply;
   try { reply = JSON.parse(run.stdout); } catch { throw new Error(`brain ${args.join(" ")} gave no JSON (exit ${run.status}): ${run.stderr || run.stdout}`); }
   return reply;
+}
+
+export function writeViews(brain, now) {
+  const reply = brainCli(brain, now, ["views"]);
+  if (!reply.ok) throw new Error(`brain views: ${JSON.stringify(reply.error ?? reply.data?.errors)}`);
+  const first = /^---\nid: vw-[0-9a-z]{8}\n/;
+  for (const path of reply.data.created) {
+    const file = join(brain, path);
+    const text = readFileSync(file, "utf8");
+    if (!first.test(text)) throw new Error(`brain views created ${path} with no id line first`);
+    writeFileSync(file, text.replace(first, `---\nid: ${idFor("vw", `view:${path}`)}\n`));
+  }
+  return { written: reply.data.written, created: reply.data.created };
 }
 
 // ---- The seed's rows as Notion holds them --------------------------------------------------------------------------
@@ -114,7 +127,7 @@ const WORDING_ORIGINS = new Set(["Promoted", "Workflow", "Report"]);
  * page id, and the `wording` of each Document whose body may be written in Notion (§5.14.7). `tracked` is `sync tracked`'s
  * list. `edited` is every page's last edit.
  */
-export function snapshotFiles({ records, page, databases, tracked = [], edited }) {
+export function snapshotFiles({ records, page, databases, tracked = [], edited, read = bodyOf }) {
   const files = new Map();
   for (const name of Object.keys(DATABASES)) {
     if (name === "Meetings" || name === "Factories") continue;
@@ -133,7 +146,7 @@ export function snapshotFiles({ records, page, databases, tracked = [], edited }
     const at = r.properties["Accepted at"]?.value;
     rows.push({ database: "documents", page_id: page(r.key), last_edited: edited, properties: { "Brain ID": r.brain_id }, wording: {
       accepted: r.properties.Accepted?.value === true, accepted_at: at ? zoned(at.start) : null, page_edited_at: edited,
-      body_markdown: bodyOf(r, page), unconvertible: false, pending_revision: false, pending_refresh: false,
+      body_markdown: read(r, page), unconvertible: false, pending_revision: false, pending_refresh: false,
     } });
   }
   files.set(`${String(files.size + 1).padStart(2, "0")}-rows.json`, { rows });
@@ -141,12 +154,12 @@ export function snapshotFiles({ records, page, databases, tracked = [], edited }
 }
 
 /** Runs the product's `sync snapshot` and `sync plan` on the records, as a catch-up at `now` would. Returns the plan. */
-export function planOf({ brain, records, page, now, edited }) {
+export function planOf({ brain, records, page, now, edited, read = bodyOf }) {
   const databases = databasesOf(brain);
   const tracked = brainCli(brain, now, ["sync", "tracked"]).data.tracked;
   const work = mkdtempSync(join(tmpdir(), "reference-brain-link-"));
   try {
-    for (const [name, value] of snapshotFiles({ records, page, databases, tracked, edited })) writeFileSync(join(work, name), JSON.stringify(value));
+    for (const [name, value] of snapshotFiles({ records, page, databases, tracked, edited, read })) writeFileSync(join(work, name), JSON.stringify(value));
     const out = join(work, "snapshot");
     const snap = brainCli(brain, now, ["sync", "snapshot", "--input", work, "--output", out]);
     if (!snap.ok) throw new Error(`sync snapshot: ${JSON.stringify(snap.error)}`);
@@ -183,8 +196,8 @@ const fold = (name, v) => (Array.isArray(v) ? [...v].sort() : name === "Lifecycl
  *   `{start, end}`, an empty text as null, Lifecycle whatever its case;
  * - an *if empty* property agrees too when the row already holds something: the skill would have written nothing;
  * - an *add* relation agrees when the row holds every page the brain names;
- * - `@content` of a `body` agrees when the row's page body is that text; with it go `@git_body` and, as the read-back of
- *   that same text, `@notion_body` (§5.14.7);
+ * - `@content` of a `body` agrees when the row's page body is that text; with it go `@git_body` and `@notion_body`, the
+ *   hash of that text as Notion gives it back (§5.14.7);
  * - `@content` of `sections` (a project's Project brief and Decision log toggles, an area's Area brain brief; each "Brief" before 0.19.0) is taken as rendered: a record has
  *   no toggle, and the text inside one is `brain views`' to write (README, "What the linking can't compare");
  * - any other `@` key (`@fixes`) is the brain's own count, taken as rendered.
@@ -205,8 +218,11 @@ export function compare({ items, records, page, map = null, now }) {
         if (item.body === null) { if (item.sections !== null) published[name] = b; continue; }
         const body = bodyOf(row, page);
         if (body.trimEnd() !== item.body.trimEnd()) { remainder.push({ kind: "body", id: item.id, key: row.key, database: item.database, notion: body, brain: item.body }); continue; }
-        published[name] = b;
-        if (Object.hasOwn(item.published, "@git_body")) Object.assign(published, { "@git_body": item.published["@git_body"], "@notion_body": map?.[row.key]?.notion_body ?? sha(body) });
+        if (Object.hasOwn(item.published, "@git_body")) {
+          const notionBody = map ? map[row.key]?.notion_body : sha(body);
+          if (!notionBody) { remainder.push({ kind: "no_read_back", id: item.id, key: row.key, database: item.database }); continue; }
+          Object.assign(published, { [name]: b, "@git_body": item.published["@git_body"], "@notion_body": notionBody });
+        } else published[name] = b;
         continue;
       }
       if (name === "@git_body") continue;
@@ -235,10 +251,20 @@ export function link({ out, anchor, map = null }) {
   const { plan } = planOf({ brain, records, page, now, edited: now });
   // A goal's Key Results are left out of its notion_fields: the next plan brings them in, one update per goal (README).
   const fieldsOf = ({ key_results: _keyResults, ...rest }) => rest;
-  const updates = plan.updates.map((u) => ({ id: u.id, ...(u.notion_fields ? { notion_fields: fieldsOf(u.notion_fields) } : {}), ...(u.published ? { published: u.published } : {}) })).filter((u) => Object.keys(u).length > 1);
+  const byId = new Map(records.rows.filter((r) => r.brain_id).map((r) => [r.brain_id, r.key]));
+  const readBack = (u) => {
+    if (!map || !u.published || !Object.hasOwn(u.published, "@notion_body")) return u.published;
+    const key = byId.get(u.id) ?? null;
+    if (map[key]?.notion_body) return { ...u.published, "@notion_body": map[key].notion_body };
+    remainder.push({ kind: "no_read_back", id: u.id, key, database: "documents" });
+    const { "@notion_body": _notion, "@git_body": _git, ...rest } = u.published;
+    return Object.keys(rest).length ? rest : undefined;
+  };
+  const updates = plan.updates.map((u) => { const published = readBack(u); return { id: u.id, ...(u.notion_fields ? { notion_fields: fieldsOf(u.notion_fields) } : {}), ...(published ? { published } : {}) }; }).filter((u) => Object.keys(u).length > 1);
   for (const u of plan.updates) for (const key of Object.keys(u)) if (!["id", "notion_fields", "published"].includes(key)) remainder.push({ kind: "plan_update", id: u.id, property: key, notion: u[key] });
   const applied = brainCli(brain, now, ["sync", "apply", "--input", "-"], JSON.stringify({ ...Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, Array.isArray(v) ? [] : v])), updates }));
   if (!applied.ok || applied.data.updates.some((u) => u.result === "failed")) throw new Error(`sync apply: ${JSON.stringify(applied.error ?? applied.data.updates.filter((u) => u.result === "failed"))}`);
+  const views = writeViews(brain, now);
 
   // 2. What the brain publishes, compared with the rows; what agrees is recorded by the product.
   const rendered = brainCli(brain, now, ["sync", "render", "--changed"]);
@@ -258,7 +284,7 @@ export function link({ out, anchor, map = null }) {
   const known = new Set(remainder.map((x) => x.id));
   for (const item of again.data.items) if (!known.has(item.id)) remainder.push({ kind: "still_changed", id: item.id, database: item.database, properties: Object.keys(item.properties).filter((p) => p !== "Last Synced") });
 
-  return { now, recorded: compared.records.length, baselines: updates.length, still_changed: again.data.items.length, remainder };
+  return { now, recorded: compared.records.length, baselines: updates.length, views, still_changed: again.data.items.length, remainder };
 }
 
 /** The remainder as counts by kind, database and property, for a short report. */

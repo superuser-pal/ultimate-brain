@@ -21,8 +21,6 @@ import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
 import { localDate, readState } from "../lib/weekly-state.ts";
 import { Workspace } from "../lib/workspace.ts";
 
-// `brain cleanup plan | apply | undo | ticks` (spec/cli.md §5.38; spec/weekly-review.md §15).
-
 const exec = promisify(execFile);
 const MAX_ITEMS = 20;
 const NOTION_KINDS = new Set(["notion_change", "new_task"]);
@@ -34,7 +32,6 @@ async function git(root: string, args: string[]): Promise<string> {
 const sha256 = (text: string): string => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 const logPath = (path: string): boolean => /^log\/\d{4}-\d{2}\.md$/.test(path);
 
-/** `brain cleanup plan [--now <ts>]`: the mechanical items now, written nowhere (cli.md §5.38). */
 export const cleanupPlanCommand: Command = {
   name: "cleanup plan",
   usage: "brain cleanup plan [--now <ts>] [--json]",
@@ -52,11 +49,9 @@ export const cleanupPlanCommand: Command = {
 
 interface Applied { proposal: string; tidy: string; title: string; commit: string }
 
-/** Apply one item in its own journaled commit; the result, or why it failed or waits. */
 async function applyItem(root: string, brain: NonNullable<Parameters<Command["run"]>[0]["brain"]>, item: TidyItem, now: Date, touched: Set<string>): Promise<Applied | { deferred: true } | { title: string; reason: string }> {
   if (item.paths.some((path) => touched.has(path))) return { deferred: true };
   const workspace = await Workspace.open(brain);
-  // A pending proposal of the same item (queued, or written while auto was off) is the one applied: never a second question.
   let id = workspace.notes.find((note) => note.type === "proposal" && note.attributes.fingerprint === item.fingerprint && note.attributes.status === "pending")?.id;
   if (id === undefined) {
     const staged = stageProposals(workspace, [item.proposal_input], now);
@@ -75,7 +70,6 @@ async function applyItem(root: string, brain: NonNullable<Parameters<Command["ru
   return { proposal: id, tidy: item.tidy, title, commit: (await git(root, ["rev-parse", "HEAD"])).trim() };
 }
 
-/** `brain cleanup apply [--max <n>] [--now <ts>]`: each mechanical item alone, in its own commit (cli.md §5.38). */
 export const cleanupApplyCommand: Command = {
   name: "cleanup apply",
   usage: "brain cleanup apply [--max <n>] [--now <ts>] [--json]",
@@ -118,7 +112,6 @@ export const cleanupApplyCommand: Command = {
 
 interface Restoring { proposal: Record<string, unknown> & { id: string }; path: string; title: string; restored: Array<{ path: string; content: string | null }>; changed: string[] }
 
-/** What an undo restores (weekly-review.md §15.3): each path the item's commit wrote, but its proposal and the log, back to the parent. */
 async function undoPlan(root: string, workspace: Workspace, id: string): Promise<Restoring> {
   const note = workspace.get(id);
   if (note === undefined || note.type !== "proposal") throw new BrainError("UNKNOWN_ID", `No proposal with id ${id}`);
@@ -143,7 +136,6 @@ async function undoPlan(root: string, workspace: Workspace, id: string): Promise
   return { proposal: { ...a, id }, path: note.path, title: String(a.title ?? id), restored, changed };
 }
 
-/** Stage an undo into a workspace: the restored files and the proposal closed `undone`. Returns the paths to remove after the write. */
 function stageUndo(workspace: Workspace, plan: Restoring, now: Date): string[] {
   const remove: string[] = [];
   for (const { path, content } of plan.restored) {
@@ -160,7 +152,6 @@ function stageUndo(workspace: Workspace, plan: Restoring, now: Date): string[] {
 
 const staleError = (id: string, changed: string[]): BrainError => new BrainError("UNDO_STALE", `${id} can't be undone alone: ${changed.join(", ")} changed since the clean-up`, changed.map((path) => ({ path, message: "changed since the clean-up" })));
 
-/** `brain cleanup undo <proposal> [--now <ts>]` (cli.md §5.38, weekly-review.md §15.3). */
 export const cleanupUndoCommand: Command = {
   name: "cleanup undo",
   usage: "brain cleanup undo <proposal> [--now <ts>] [--json]",
@@ -190,7 +181,6 @@ interface Outcome { label: string; proposal: string | null; result: TickResult; 
 
 const labelOrder = (label: string): [number, number] => ["A", "C", "U"].indexOf(label[0]!) === -1 ? [3, 0] : [["A", "C", "U"].indexOf(label[0]!), Number(label.slice(1))];
 
-/** `brain cleanup ticks --input <file|-> [--attended] [--now <ts>]`: what the user ticked in a Ready Weekly row (cli.md §5.38, weekly-review.md §15.4). */
 export const cleanupTicksCommand: Command = {
   name: "cleanup ticks",
   usage: "brain cleanup ticks --input <file|-> [--attended] [--now <ts>] [--json]",
@@ -251,7 +241,6 @@ export const cleanupTicksCommand: Command = {
       if (a.status !== "pending" || (typeof a.weekly === "string" && a.weekly !== week)) { results.push({ ...base, result: "already", ...(a.status === "pending" ? { reason: "MOVED" } : {}) }); continue; }
       if (item.note !== "") { results.push({ ...base, result: attended ? "ask" : "waiting", note: item.note }); continue; }
       if (!item.ticked) { unticked.push(item); continue; }
-      // The stale check (§15.4): every file the change would write is as it was when the row was written.
       const changed: string[] = [];
       for (const { path, hash } of slot.base) {
         const staged = workspace.stagedContent(path);
@@ -280,12 +269,10 @@ export const cleanupTicksCommand: Command = {
       const slot = row[item.label]!;
       if (holding) { results.push({ label: item.label, proposal: slot.proposal, result: "open" }); continue; }
       const outcome = decide(slot.proposal, "reject", "unticked when the row was set Ready").decisions[0]!;
-      // A reject ends the proposal `closed` with the reject decision (apply's rule): that is the decline.
       const declined = outcome.result === "closed" && outcome.reason === undefined;
       results.push({ label: item.label, proposal: slot.proposal, result: declined ? "declined" : "failed", ...(declined ? {} : { reason: outcome.reason ?? outcome.result.toUpperCase() }) });
     }
     results.sort((a, b) => { const [x, y] = [labelOrder(a.label), labelOrder(b.label)]; return x[0] - y[0] || x[1] - y[1] || a.label.localeCompare(b.label); });
-    // Done (§15.4): every A and C item of the row decided, closed or moved, and nothing left waiting, asked or open.
     const done = !results.some((result) => ["waiting", "ask", "open", "failed"].includes(result.result)) && Object.entries(row).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
       const a = workspace.get(slot.proposal)?.attributes;
       return a === undefined || a.status !== "pending" || (typeof a.weekly === "string" && a.weekly !== week);

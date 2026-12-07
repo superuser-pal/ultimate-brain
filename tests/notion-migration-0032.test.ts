@@ -46,7 +46,8 @@ test("migration 0032 is 0.19.0's one migration: part A, then part B, in order, a
   assert.ok(migration.indexOf("after Part B, if it reads a lower number") > migration.indexOf("## Part B · "), "the version line waits for part B");
   const readme = await read("notion/migrations/README.md");
   assert.match(readme, new RegExp(`\\[0032\\]\\(${FILE.replace(/\./g, "\\.")}\\)[^\\n]*0\\.19\\.0's one migration[^\\n]*CC-432 \\(release 0\\.19\\.0\\)[^\\n]*CC-433[^\\n]*\\|$`, "m"));
-  assert.equal((await read("notion/TEMPLATE.md")).match(/\| \*\*Template version\*\* \| `(\d{4})` \|/)?.[1], "0032");
+  const newest = (await readdir(join(root, "notion/migrations"))).filter((f) => /^\d{4}-/.test(f)).sort().at(-1)!.slice(0, 4);
+  assert.equal((await read("notion/TEMPLATE.md")).match(/\| \*\*Template version\*\* \| `(\d{4})` \|/)?.[1], newest);
 });
 
 test("every step of part A says who does it, how to tell it is done, and what it reads back", async () => {
@@ -183,7 +184,7 @@ test("A5 to A8 are the design's buttons, views and layouts", async () => {
   const a7 = between(migration, "### A7 · ", "\n###");
   const tabs = [...a7.matchAll(/\*\*(Tasks|Meetings|Inbox|Documents|Projects|Goals)\*\* \((8[a-f])/g)].map((m) => `${m[1]} ${m[2]}`);
   assert.deepEqual(tabs, ["Tasks 8a", "Meetings 8b", "Inbox 8c", "Documents 8d", "Projects 8e", "Goals 8f"]);
-  assert.match(design, /one tab per database in this order, Tasks, Meetings, Inbox, Documents, Projects, Goals/);
+  assert.match(design, /its tabs in this order: \*\*Meetings\*\* · \*\*Inbox\*\* · \*\*Documents\*\* · \*\*Projects\*\* · \*\*Goals\*\* · \*\*Tasks\*\*/);
   for (const view of ["| 8a | Tasks", "| 8b | Meetings", "| 8c | Inbox", "| 8d | Documents", "| 8e | Projects", "| 8f | Goals"]) assert.ok(guide.includes(view), view);
   // A8: Alert first where the design pins it, Archive this where it sits.
   const layouts = between(guide, "| Database | Heading (in order) |", "\n\n");
@@ -246,13 +247,11 @@ test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant
   assert.match(cli, /a page with neither gets an "Area brain brief" toggle heading appended at the \*\*end\*\* of the page, then filled/);
 });
 
-test("brain upgrade names 0032 to a space at 0031, and nothing to a space at 0032", async () => {
+test("brain upgrade names 0032 first to a space at 0031, and not to a space at 0032", async () => {
   const at0031 = await notionMigrations(root, { notion: { template_version: "0031" } });
-  assert.deepEqual(at0031.newer, [FILE]);
-  assert.match(notionMigrationsLine(root, at0031), new RegExp(`1 migration newer than your space: .*${FILE.replace(/\./g, "\\.")}`));
+  assert.equal(at0031.newer?.[0], FILE);
   const at0032 = await notionMigrations(root, { notion: { template_version: "0032" } });
-  assert.deepEqual(at0032.newer, []);
-  assert.match(notionMigrationsLine(root, at0032), /your space has every migration \(template 0032\)/);
+  assert.ok(!at0032.newer?.includes(FILE));
 });
 
 test("the template's examples: People on the two tasks that wait on Sam, an Area on the Inbox row, nothing else", async () => {
@@ -270,16 +269,15 @@ test("the template's examples: People on the two tasks that wait on Sam, an Area
   assert.match(update, /`Example · Send the project plan` \(row 7\) is yours, so its People stays empty/);
   assert.match(await read(MIGRATION), /\[\.\.\/template-examples\.md\]\(\.\.\/template-examples\.md\), "Updating a copy to 0\.19\.0"/);
   const template = await read("notion/TEMPLATE.md");
-  assert.match(template, /Fourteen invented rows/);
-  assert.match(template, /\| Tasks \| `Example · Brand guidelines from Sam` \| Waiting On \| the Project, the Meeting, the Area, People the Person \(0\.19\.0\) \|/);
+  assert.match(template, /carried fourteen invented `Example · ` rows/);
   assert.match(template, /"Updating a copy to 0\.19\.0"/);
 });
 
 test("the build prompts and the module files hold what 0032 adds", async () => {
   assert.match(await read("notion/prompts/02-databases.md"), /Status \(select: Planned, Active, On Hold, Done, Cancelled\)/);
   assert.ok((await read("notion/prompts/03-relations.md")).includes('[Tasks] - Tasks "People" ↔ People "Tasks"'));
-  const home = await read("notion/prompts/07a-home.md");
-  assert.ok(home.indexOf('heading 3 "Needs a place"') > home.indexOf('heading 3 "Needs you"'));
+  assert.doesNotMatch(blocks(await read("notion/prompts/07a-home.md")).join("\n"), /Needs a place|Needs you/);
+  assert.match(await read("notion/prompts/07i-sort.md"), /named "Projects with no place": "Projects" where Area is empty and Status is not Done and Status is not Cancelled/);
   for (const prompt of ["07b-plan", "07c-projects"]) assert.match(await read(`notion/prompts/${prompt}.md`), /Status is not Done and Status is not Cancelled/);
   assert.match(await read("notion/prompts/07h-archive.md"), /Status is Done or Status is Cancelled or Archived is checked/);
   for (const module of ["tasks", "planning", "documents", "orgs"]) assert.ok((await read(`notion/modules/${module}.md`)).includes(`../migrations/${FILE}`), `${module}.md points at 0032`);

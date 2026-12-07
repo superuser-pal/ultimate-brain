@@ -5,6 +5,7 @@
 **Release:** 0.19.0
 **Amends:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §1 (the Alert line asks for an Area on Tasks and Documents, and is added to Meetings, Inbox and Goals) and §6 (the author's Domain home is recorded as the template's); [0113](0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §8 (the Domain home's layout); [0061](0061-roadmap-and-launch-boundary.md) (release scope: an explicit roadmap change after the cutoff, as 0119 was)
 **Keeps:** [0105](0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md) (a Domain holds Areas; every other database reaches its Domain through the Area, as a rollup); [0018](0018-notion-tasks-mapping.md) (a mapped tasks database is never required to change); [0022](0022-architecture-changes-repo-first.md); [0104](0104-product-design-principles.md); [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) (the weekly clean-up does safe changes by itself and asks for the rest)
+**Amended by:** [0136](0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) (2026-12-07; 0.20.0): §2's Needs a place leaves Home for the Sort Space, with its views and filters unchanged and its tabs in the order Meetings, Inbox, Documents, Projects, Goals, Tasks
 
 ## Context
 

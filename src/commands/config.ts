@@ -8,7 +8,6 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { assertPlainPath } from "../lib/skills.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
 
-/** `brain config get [<dot.path>]` (spec/cli.md §5.3). */
 export const configGetCommand: Command = {
   name: "config get",
   usage: "brain config get [<dot.path>] [--json]",
@@ -23,7 +22,6 @@ export const configGetCommand: Command = {
   },
 };
 
-/** `brain config set <dot.path> <json-value>` (spec/cli.md §5.3). */
 export const configSetCommand: Command = {
   name: "config set",
   usage: "brain config set <dot.path> <json-value> [--json]",
@@ -54,7 +52,6 @@ export const configSetCommand: Command = {
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
     }
-    // A settings.style path also rewrites the brain's style block (spec/cli.md §5.3, §5.3.1); a symbolic AGENTS.md refuses before any write.
     const style = segments[0] === "settings" && (segments.length === 1 || segments[1] === "style");
     if (style) await assertPlainPath(brain!.root, "AGENTS.md");
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
@@ -68,7 +65,6 @@ export const configSetCommand: Command = {
   },
 };
 
-/** Write, replace or remove the style block in the brain's AGENTS.md; `skipped` when the file or its markers can't take it. */
 async function writeStyleBlock(root: string, config: Record<string, unknown>, warnings: Warning[]): Promise<string> {
   let text: string;
   try {
@@ -87,7 +83,6 @@ async function writeStyleBlock(root: string, config: Record<string, unknown>, wa
   return written.action;
 }
 
-/** `brain config unset <dot.path>` (spec/cli.md §5.3): plumbing for the 0.16.0 migration's brain.json step, idempotent. */
 export const configUnsetCommand: Command = {
   name: "config unset",
   usage: "brain config unset <dot.path> [--json]",
@@ -106,7 +101,6 @@ export const configUnsetCommand: Command = {
     let parent: unknown = next;
     for (const segment of segments.slice(0, -1)) parent = isRecord(parent) ? parent[segment] : undefined;
     const final = segments[segments.length - 1]!;
-    // Already absent: a rerun of a migration step that stopped partway (cli §5.3).
     if (!isRecord(parent) || !Object.hasOwn(parent, final)) return { data: { path, previous: null }, human: `${path}: already absent\n` };
     const previous = parent[final];
     delete parent[final];

@@ -11,20 +11,16 @@ import { PASSAGE_REF } from "./selection.ts";
 import { contextFor, loadSuppressions, requireSuppressions, restrictionOf, type Loaded } from "./suppressions.ts";
 import type { Workspace } from "./workspace.ts";
 
-// The exclusion cleanup row (capture-and-review §5.2): a review_notes whose items are Remove, Restore and Keep/Remove decisions.
-
 export const CLEANUP_KINDS = ["remove", "restore", "independence"] as const;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
-/** The restricted passage lines of a note are dropped, whatever else the note says. */
 function withoutRestricted(note: Note, lines: ReadonlySet<number>): string {
   return note.body.split(/\r?\n/).filter((_, index) => !lines.has(index)).join("\n").replace(/^\n+|\n+$/g, "");
 }
 
 export interface CleanupWritten { result: "WRITTEN" | "PENDING_EXISTS" | "NOTHING_TO_CLEAN"; proposal?: string; path?: string; items?: number }
 
-/** Write the cleanup row of an input: one pending proposal, or the one that is already waiting. */
 export function proposeCleanup(workspace: Workspace, input: string, today: string): CleanupWritten {
   const loaded = requireSuppressions(workspace.root);
   const waiting = workspace.notes.find((note) => note.type === "proposal" && note.attributes.status === "pending" && isRecord(note.attributes.cleanup) && note.attributes.cleanup.input === input);
@@ -59,7 +55,6 @@ export interface CleanupItemView { heading: string; current: string; proposed: s
 
 const base = (value: unknown): string => JSON.stringify({ v: value });
 
-/** One cleanup item as the session shows it, and its default text. The restricted text is the user's own, so it is shown here (§5.2). */
 export function cleanupItemView(proposal: Note, entry: Record<string, unknown>, workspace: Workspace): CleanupItemView {
   const note = workspace.get(String(entry.ref));
   const cleanup = isRecord(proposal.attributes.cleanup) ? proposal.attributes.cleanup : {};
@@ -102,7 +97,6 @@ function restoredAlready(workspace: Workspace, input: string, note: string, n: n
 interface FileRecords { text: string; file: { input: string; records: Array<Record<string, unknown>> }; restores: Array<{ items: Array<{ note: string; n: number }> }> }
 const recordsPath = (input: string): string => `_suppressions/${input}.json`;
 
-/** The suppression file as the command sees it: staged content first, then the disk. */
 function records(workspace: Workspace, input: string): FileRecords {
   const staged = workspace.stagedContent(recordsPath(input));
   let text = staged;
@@ -116,7 +110,6 @@ export class CleanupSkip extends Error {
   constructor(code: string, message = code) { super(message); this.code = code; }
 }
 
-/** Accept one cleanup item (§5.2). Everything it writes is staged in the workspace, so it is journaled with the rest. */
 export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: Record<string, unknown>, proposed: string, today: string): void {
   const cleanup = isRecord(proposal.attributes.cleanup) ? proposal.attributes.cleanup : {};
   const input = String(cleanup.input);
@@ -146,7 +139,6 @@ export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: R
     workspace.save(note.path, document);
     return;
   }
-  // Remove: the text applied is exactly the text the user accepted. It may not keep any statement that rests on excluded content.
   const before = restrictionOf(note, contextFor(workspace.notes, requireSuppressions(workspace.root)));
   const timeline = Array.isArray(document.attributes.timeline) ? (document.attributes.timeline as unknown[]).filter((_, index) => !before.timeline.has(index)) : undefined;
   if (timeline !== undefined) document.attributes.timeline = timeline;
@@ -161,7 +153,6 @@ export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: R
   workspace.save(note.path, again);
 }
 
-/** After a cleanup item was applied: when no note is restricted by the input any more, its active records become `reconciled` (§5.3). */
 export function reconcile(workspace: Workspace, input: string, now: string): boolean {
   const { file } = records(workspace, input);
   const active = file.records.filter((record) => record.kind !== "restore" && record.status === "active");
@@ -169,12 +160,11 @@ export function reconcile(workspace: Workspace, input: string, now: string): boo
   const loaded: Loaded = { suppressions: [], restores: [], problems: [] };
   const all = loadSuppressions(workspace.root);
   const mine = file.records.filter((record) => record.kind !== "restore").map((record) => ({ ...record, input, status: "active" }) as unknown as Suppression);
-  // Only this input's records count: a note restricted by another input's suppression is that input's cleanup, not this one's (§5.3).
   loaded.suppressions = mine;
   loaded.restores = [...all.restores.filter((entry) => entry.input !== input), ...file.records.filter((record) => record.kind === "restore").map((record) => ({ input, extract_version: record.extract_version as number, items: record.items as Array<{ note: string; n: number }> }))];
   const context = contextFor(workspace.notes, loaded);
   const open = workspace.notes.some((note) => {
-    if (note.type === "source" || note.type === "proposal" || note.type === "view" || note.attributes.lifecycle === "archived") return false; // a removed note is resolved
+    if (note.type === "source" || note.type === "proposal" || note.type === "view" || note.attributes.lifecycle === "archived") return false;
     const restriction = restrictionOf(note, context);
     return restriction.whole || restriction.lines.size > 0 || restriction.timeline.size > 0 || restriction.facts.size > 0;
   });

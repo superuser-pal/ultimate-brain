@@ -3,8 +3,6 @@ import type { Note } from "./notes.ts";
 import { readSummary } from "./lean-minutes.ts";
 import { extractBody, paragraphs, planExtract, type LeanItem, type Plan, type Selection } from "./selection.ts";
 
-// Planning a selected extract (spec/cli.md §5.22, decision 0062): pure, no I/O.
-
 export interface PreviousInfo {
   id: string; kind: "extract" | "full"; version: number | null;
   transcript_changed: boolean; suppressed: number[]; added: number[];
@@ -19,7 +17,6 @@ export interface ExtractPlan {
   copied: { n: number; text: string; items: string[] }[]; unnumbered: Plan["unnumbered"];
   uncovered: number;
   quotes: Plan["quotes"]; unplaced_items: string[]; quick: Plan["quick"]; scopes: Plan["scopes"];
-  /** The lean shape only (decision 0079, cli §5.22): absent for the other shapes, so their output is as before 0.14.0. */
   shape?: "lean"; items?: LeanItem[];
   body: string | null; previous?: PreviousInfo;
 }
@@ -31,7 +28,6 @@ const invalid = (code: string, message: string): never => {
 const belongs = (note: Note, page: string): boolean =>
   note.type === "source" && (note.attributes.extract_of === page || note.attributes.source_key === `notion:${page}`);
 
-/** The `replaces` chain from a source back to its first version. */
 export function chainOf(start: Note, notes: readonly Note[]): Note[] {
   const byId = new Map(notes.map((note) => [note.id, note]));
   const chain: Note[] = [];
@@ -39,7 +35,6 @@ export function chainOf(start: Note, notes: readonly Note[]): Note[] {
   return chain;
 }
 
-/** A follow-up's id: `q` and one or more digits, lower case (capture-and-review §4.1, §6.3). */
 export const FOLLOW_UP = /^q\d+$/;
 
 const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
@@ -75,7 +70,6 @@ export function buildExtractPlan(notes: readonly Note[], input: { page: string; 
     body: plan.ok ? extractBody(plan) : null,
   };
   const chain = previousNote === undefined ? [] : chainOf(previousNote, notes);
-  // A follow-up's `q` id is the only identity of its Task (capture-and-review §6.3): one recorded along the replaces chain gets no second.
   const recorded = new Map<string, string>();
   for (const source of chain) {
     const items = source.attributes.task_items;
@@ -92,7 +86,6 @@ export function buildExtractPlan(notes: readonly Note[], input: { page: string; 
   const mapped = new Set<string>();
   for (const source of chain) {
     const items = source.attributes.task_items;
-    // A Task mapped to an item of the current plan, or to a follow-up's `q` id (always mapped, §6.3), is not a legacy Task.
     if (items !== null && typeof items === "object") for (const [item, task] of Object.entries(items as Record<string, unknown>)) if ((itemIds.has(item) || FOLLOW_UP.test(item)) && typeof task === "string") mapped.add(task);
   }
   const legacy = [...new Set(chain.flatMap((source) => strings(source.attributes.tasks)))].filter((task) => !mapped.has(task));

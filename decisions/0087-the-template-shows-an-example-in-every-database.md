@@ -5,6 +5,7 @@
 **Release:** 0.14.0
 **Amends:** [0084](0084-the-notion-template-is-the-authors-emptied-space-with-example-rows.md) §3, two sentences: "The template carries seven rows" (it now carries fifteen, one or more in every database on Brain Data) and "No other rows: no Review, Inbox, Decisions or Documents rows (nor Questions, Goals, Key Results or Brain Assistant Skills beyond the skills themselves)" (only the skills database has no Example row); and 0084 §4's list of the skills that skip a row (brain-apply, brain-catch-up's Review read and ultimate-assistant are added)
 **Keeps:** every other rule of 0084: the template is the author's emptied space (§1); the scrub list and the coordinator's read-only scan (§2); the prefix `Example · `, matched exactly; setup moves every Example row to Notion's trash at step 4 after one yes, before anything reads Notion; a renamed row is the user's own; nothing in the brain is ever made from an Example row; no CLI change, and the CLI skip in `sync plan` stays 0084's named follow-up
+**§1 and §2 amended by:** [0136](0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) (2026-12-07; 0.20.0): the published template carries no Example rows and no Brain Data callout; §3 and §4 stay, for duplicates of older templates
 
 ## Context
 

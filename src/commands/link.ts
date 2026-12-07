@@ -11,7 +11,6 @@ import { competingCopies } from "../lib/skills-competing.ts";
 import { homeOf, pinState, snapshotInvalid } from "../lib/skills-pin.ts";
 import { packageProblem, packageSnapshot, sha256 } from "../lib/skills-snapshot.ts";
 
-/** `brain link <repo-path>` (spec/cli.md §5.12). */
 export const linkCommand: Command = {
   name: "link",
   usage: "brain link <repo-path> [--project <id>] [--area <id>] [--stack <name>]… [--repo-name <name>] [--json]",
@@ -60,10 +59,6 @@ async function openRepo(requested: string): Promise<string> {
   }
 }
 
-/**
- * The linked skills and their source (spec/skills-delivery.md §6.2): a pinned brain's own `.agents/skills` copy, each file checked against
- * the lock before any write; an unpinned brain's package snapshot, which must be compatible.
- */
 async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkSource> {
   const product = installedProduct();
   const pin = pinState(brainRoot, () => product.version, { drift: false });
@@ -74,7 +69,7 @@ async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkS
       for (const file of skill.files) {
         const path = `.agents/skills/${skill.name}/${file.path}`;
         let bytes: Buffer | null = null;
-        try { if ((await lstat(join(brainRoot, path))).isFile()) bytes = await readFile(join(brainRoot, path)); } catch { /* missing */ }
+        try { if ((await lstat(join(brainRoot, path))).isFile()) bytes = await readFile(join(brainRoot, path)); } catch {}
         if (bytes === null || bytes.length !== file.bytes || sha256(bytes) !== file.sha256) {
           throw new BrainError("SKILLS_SNAPSHOT_MISSING", `${path} differs from the pinned skills (${manifest.name} ${manifest.version}). Run brain upgrade in the brain, then brain link again.`, {
             state: pin.state, name: manifest.name, version: manifest.version, cli: manifest.cli, running: product.version, installed_by: pin.lock.installed_by, path,

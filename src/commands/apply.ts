@@ -4,7 +4,6 @@ import { readJsonInput } from "../lib/input.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 
-/** `brain apply [--input <file|->] [--record-only] [--dry-run]` (spec/cli.md §5.7). */
 export const applyCommand: Command = {
   name: "apply",
   usage: "brain apply [--input <file|->] [--record-only] [--dry-run] [--json]",

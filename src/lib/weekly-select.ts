@@ -5,20 +5,15 @@ import { claimParts, type Claim, type Target } from "./weekly-corrections.ts";
 import { criticalPending, itemShape, repetitionOf, type PlanData, type Repetition } from "./weekly-plan.ts";
 import { hashOf, isoWeek, LIMIT, type Counts, type OldCounts, type WeeklyState } from "./weekly-state.ts";
 
-// `brain weekly select` (spec/cli.md §5.34; spec/weekly-review.md §5 to §7). Writes nothing.
-
 export interface JudgedFinding { cluster: string; kind: "contradiction" | "stale" | "promotion" | "duplicate" | "theme"; fingerprint: string; targets: string[]; evidence: string[]; subject: string; decide: string }
-/** A next step the skill wrote from a project's own notes (weekly-review.md §6.1): only such a `project_no_next_step` becomes an Action. */
 export interface NextStep { key: string; task_title: string; why: string }
 export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[] } }
-/** Where an item goes (§6.1): an Action (A), a doubtful item (C), or a session item counted in T. */
 export type Part = "A" | "C" | "T";
 export interface Item {
   n: number; part: Part; key: string; stream: "work" | "knowledge" | "correction" | "cleanup"; kind: string; category: string; subject: string; decide: string;
   write: boolean; proposal: string | null; targets: string[];
   because: string; evidence_hash: string; days_late?: number; days_idle?: number; shown_of?: { k: number; size: number };
   recommendation: { action: string; value: unknown; label: string } | null; finding: JudgedFinding | null;
-  /** The week of the row it was carried from (§15.6). */
   carried_from?: string;
   proposal_input?: Array<Record<string, unknown>>;
 }
@@ -28,37 +23,28 @@ export interface Selection {
   corrections?: Array<{ claim: string; open: string[]; clarify: number }>;
 }
 
-/** The caps of §5: A Actions, C doubtful items, T targets of new session items. */
 export const CAPS = { A: 5, C: 10, T: LIMIT } as const;
 const WORK_LABEL: Record<string, string> = {
   project_stalled: "Stalled", project_no_next_step: "No next step", project_done_but_open: "Done but open",
   project_misplaced: "Misplaced", project_duplicate: "Duplicate project", task_no_project: "No project", area_no_domain: "No Domain", area_empty: "Empty Area", no_area: "No Area",
 };
 const KNOWLEDGE_LABEL: Record<JudgedFinding["kind"], string> = { contradiction: "Contradiction", stale: "Stale fact", promotion: "Promotion", duplicate: "Duplicate", theme: "Theme" };
-/** §5.2: Actions take these work signals, in the assistant's rank; doubtful items these structure signals. */
 const ACTION_SIGNALS = new Set(["project_stalled", "project_no_next_step", "project_done_but_open"]);
 const DOUBTFUL_SIGNALS = new Set(["project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area"]);
 
-/** A `no_area` finding is a doubtful item only with exactly one suggested Area; else it is counted in Needs a place (§3.3, §6.1; 0.19.0). */
 export const oneSuggestedArea = (finding: { signal: string; evidence?: unknown }): boolean =>
   finding.signal === "no_area" && suggestedAreas(finding.evidence as NoAreaEvidence).length === 1;
-/** Order within C (§5.2): stale facts, promotions, duplicates (0052's severity), then structure, then mechanical items. */
 const DOUBTFUL_ORDER: Record<string, number> = { stale: 1, promotion: 2, duplicate: 3 };
 
 interface Candidate {
   key: string; part: Part; order: [number, number, number]; category: string; repetition: Repetition;
   item: Omit<Item, "n" | "because" | "evidence_hash" | "write" | "proposal">;
-  /** The proposal it already has, carried from an earlier row (§15.6). */
   carried?: { week: string; proposal: string };
-  /** A correction group (weekly-review.md §8.4): its restatements by note id, admitted in part when only some fit (§5.2). */
   group_?: { claim: Claim; drafted: Target[]; uncertain: Target[] };
-  /** Links the waiting group of this week's item for the claim (a rerun, §8.4). */
   link?: string;
-  /** A new item whose proposal select already words (a next step, a mechanical item while auto is off). */
   input?: Array<Record<string, unknown>>;
 }
 
-/** The cross-field checks of cli.md §5.34 that the schema can't make. */
 export function selectProblems(input: SelectInput, notes: ReadonlyMap<string, Note>): InputProblem[] {
   const problems: InputProblem[] = [];
   const { plan, judged } = input;
@@ -99,7 +85,6 @@ export function selectProblems(input: SelectInput, notes: ReadonlyMap<string, No
   return problems;
 }
 
-/** A week's counts in the 0.17.0 shape: an entry written before keeps its targets and queued, and had no Actions or doubtful items. */
 export function currentCounts(counts: Counts | OldCounts): Counts {
   return "actions" in counts ? { ...counts } : { actions: 0, doubtful: 0, cleaned: 0, targets: counts.targets, queued: counts.queued };
 }
@@ -111,13 +96,10 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
   const carriedProposals = new Set(plan.carry.map((entry) => entry.proposal));
   const thisWeek = new Set(plan.week_state.items);
   const candidates: Candidate[] = [];
-  // A finding whose note this run's clean-up merged or archived is retired (§5.2): an archived or missing target drops it.
   const retired = (targets: readonly string[]): boolean => targets.some((id) => /^[a-z]+-[0-9a-z]{8}$/.test(id) && !id.startsWith("notion:") && (notes.get(id) === undefined || notes.get(id)!.attributes.lifecycle === "archived"));
-  // A finding whose proposal another row offers, and that isn't carried from it, stays that row's (§15.6).
   const otherRow = (proposal: string | null): boolean => proposal !== null && !carriedProposals.has(proposal) && rowOf.get(proposal) !== null && rowOf.get(proposal) !== undefined && rowOf.get(proposal) !== plan.week;
   const steps = new Map((judged.next_steps ?? []).map((step) => [step.key, step]));
 
-  // Carried items first (§15.6), in their earlier order.
   plan.carry.forEach((entry, index) => {
     const repetition: Repetition = { show: true, because: "carried", shown: entry.week, pending: entry.proposal, evidence_hash: hashOf([entry.proposal]) };
     candidates.push({
@@ -127,7 +109,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
   });
   const carriedKeys = new Set(plan.carry.map((entry) => entry.key));
 
-  // The work stream: Actions and doubtful structure changes (§6.1, §7).
   for (const finding of plan.findings) {
     if (!finding.repetition.show || carriedKeys.has(finding.key) || otherRow(finding.repetition.pending)) continue;
     const signal = finding.signal;
@@ -137,14 +118,14 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     if (signal === "project_no_next_step") {
       const step = steps.get(finding.key);
       const project = typeof subject.id === "string" ? subject.id : null;
-      if (step === undefined || project === null) continue; // Focus first only (§6.1)
+      if (step === undefined || project === null) continue;
       const proposal = { kind: "new_task", title: cut(`Add the next step "${step.task_title}" to ${title}`), target: project, task_title: step.task_title, why: step.why, source: plan.source, finding: finding.key, ...(typeof finding.area === "string" ? { area: finding.area } : {}) };
       candidates.push({ key: finding.key, part: "A", order: [1, Number(finding.rank), 0], category: finding.category, repetition: finding.repetition, input: [proposal],
         item: { ...base, part: "A", decide: `add the next step "${step.task_title}"`, targets: [project], recommendation: null } });
       continue;
     }
     if (!ACTION_SIGNALS.has(signal) && !DOUBTFUL_SIGNALS.has(signal)) continue;
-    if (signal === "no_area" && !oneSuggestedArea(finding)) continue; // Needs a place only (§6.1)
+    if (signal === "no_area" && !oneSuggestedArea(finding)) continue;
     const shape = itemShape(finding as unknown as { signal: string; subject: unknown; recommendations: unknown });
     if (shape === null || shape.lives !== "session" || shape.recommendation === null) continue;
     if (retired(shape.targets)) continue;
@@ -153,7 +134,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       item: { ...base, part, decide: `${shape.recommendation.label}?`, targets: shape.targets, recommendation: shape.recommendation } });
   }
 
-  // The knowledge stream: the findings the skill drew from the clusters it judged (§6.2, §7).
   const rankOf = new Map(plan.clusters.map((cluster) => [cluster.key, Number(cluster.rank)]));
   for (const finding of judged.findings) {
     if (carriedKeys.has(finding.fingerprint) || retired(finding.targets)) continue;
@@ -167,7 +147,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       item: { part, key: finding.fingerprint, stream: "knowledge", kind: KNOWLEDGE_LABEL[finding.kind], category: finding.kind, subject: finding.subject, decide: finding.decide, targets: [...finding.targets], recommendation: null, finding } });
   }
 
-  // §7 rule 4: an unresolved contradiction on a reviewed note found in an earlier week, linking its pending proposal.
   const judgedKeys = new Set(judged.findings.map((finding) => finding.fingerprint));
   for (const { key, proposal, target } of criticalPending(plan.pending, notes)) {
     if (judgedKeys.has(key)) continue;
@@ -178,7 +157,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       item: { part: "T", key, stream: "knowledge", kind: KNOWLEDGE_LABEL.contradiction, category: "contradiction", subject: String(proposal.attributes.title ?? key).slice(0, 120), decide: `${field.replace(/^facts\./, "")} now ${JSON.stringify(proposal.attributes.after ?? null)}?`.slice(0, 120), targets: [target], recommendation: null, finding: null } });
   }
 
-  // Mechanical items while settings.cleanup.auto is off (§15.2): doubtful items, last in C.
   if (!plan.cleanup_auto) {
     plan.cleanup.forEach((tidy, index) => {
       if (carriedKeys.has(tidy.fingerprint) || otherRow(pending.get(tidy.fingerprint) ?? null)) return;
@@ -189,8 +167,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     });
   }
 
-  // The correction stream (§8.4): one group per claim of its restatements not yet proposed, oldest claim first; or, on a rerun, the link to
-  // the group this week's item wrote.
   const outcomes = new Map<string, { open: string[]; clarify: number }>();
   let omittedTargets = 0;
   plan.corrections.forEach((claim, index) => {
@@ -232,7 +208,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
   const partOrder: Record<Part, number> = { T: 0, A: 1, C: 2 };
   candidates.sort((a, b) => partOrder[a.part] - partOrder[b.part] || a.order[0] - b.order[0] || a.order[1] - b.order[1] || a.order[2] - b.order[2] || compareCodePoints(a.key, b.key));
 
-  // The walk (§5.2): each list is filled once, in its order, within its cap; this week's items cost nothing again (§5.1).
   const counts: Counts = { ...currentCounts(plan.week_state.counts), queued: 0 };
   const items: Item[] = [];
   const queued: Selection["queued"] = [];
@@ -242,7 +217,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     if (seen.has(candidate.key)) continue;
     seen.add(candidate.key);
     if (candidate.group_ !== undefined) {
-      // A correction group admits its first restatements by note id that fit the T left (§5.2, §8.4); the rest stay queued under its claim.
       const room = Math.min(candidate.group_.drafted.length, CAPS.T - counts.targets);
       if (room < 1) { queue(candidate); continue; }
       const { claim, drafted, uncertain } = candidate.group_;
@@ -264,7 +238,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     }
     const again = thisWeek.has(candidate.key);
     const proposal = candidate.carried?.proposal ?? candidate.repetition.pending;
-    // An item of this week whose proposal was decided since stays counted and isn't shown again (§5.1).
     if (again && proposal === null && candidate.carried === undefined) continue;
     const write = proposal === null;
     const cost = again ? 0 : candidate.part === "T" ? candidate.item.targets.length : 1;
@@ -289,7 +262,6 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
 
 const cut = (text: string): string => (text.length > 120 ? `${text.slice(0, 119)}…` : text);
 
-/** The exact `proposal new` input of a correction group (weekly-review.md §8.4): its review_notes, then one change per admitted target. */
 export function groupInput(claim: Claim, admitted: readonly Target[], uncertain: readonly Target[], size: number): Array<Record<string, unknown>> {
   const parts = claimParts(claim.claim);
   const field = parts.kind === "fact" ? parts.field! : parts.kind === "supersede" ? "decision" : parts.kind;

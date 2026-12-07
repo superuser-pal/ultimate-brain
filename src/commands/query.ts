@@ -8,13 +8,11 @@ import { readCaller, shownMemories } from "../lib/recall.ts";
 import { answerNote, contextFor, requireSuppressions, viewDependencies, withheldView } from "../lib/suppressions.ts";
 import { queryContext, queryTerms, queryTypes, readIds, readNotes, searchCandidates } from "../lib/query.ts";
 
-/** `brain query --candidates <question>` and `brain query --read <id>[,<id>…]` (spec/cli.md §5.13, §5.13.1). Read-only. */
 export const queryCommand: Command = {
   name: "query",
   usage: "brain query --candidates <question> [--limit <n>] [--types <t>[,<t>…]] [--repo <path>] | --read <id>[,<id>…] [--historical] [--repo <path>] [--json]",
   summary: "Return ranked note candidates for the brain-query skill, or the full text of notes as retrieval may use it.",
   options: { candidates: "string", read: "string", limit: "string", types: "string", repo: "string", historical: "boolean" },
-  // A bare question is refused below with the skill's name, not as an unexpected argument (§5.13).
   needsBrain: true,
   async run({ args, brain }) {
     const question = args.options.candidates as string | undefined;
@@ -26,7 +24,6 @@ export const queryCommand: Command = {
     if (args.positionals.length > 0) throw new BrainError("USAGE", `Unexpected argument: ${args.positionals[0]}`);
     const foreign = read === undefined ? undefined : (["limit", "types"] as const).find((name) => args.options[name] !== undefined);
     if (foreign !== undefined) throw new BrainError("USAGE", `--${foreign} doesn't go with --read`);
-    // The historical read is a full read only (eligibility.md §5): a search returns current memories.
     const historical = args.options.historical === true;
     if (historical && read === undefined) throw new BrainError("USAGE", "--historical doesn't go with --candidates");
     const limit = parseLimit(args.options.limit as string | undefined);
@@ -37,17 +34,13 @@ export const queryCommand: Command = {
     const loaded = requireSuppressions(brain!.root);
     const eligibility = contextFor(scanned.notes, loaded);
     const warnings = scanned.problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path }));
-    // A memory is returned only as `brain recall` would return it to this folder (memory.md §2): approval and reach, besides the evidence rule.
     const memories = async (superseded: boolean): Promise<Map<string, Note>> => shownMemories(scanned.notes, loaded, (await readCaller(repo)).caller, superseded);
-    // A view has no passage references: it is returned whole or withheld whole, judged with what it rests on to any depth; it never rests on
-    // a memory (§5.13.1, "Views"; eligibility.md §8). Any other note in its answer form (§5.13).
     const current = await memories(false);
     const dependencies = viewDependencies(scanned.notes, (path) => existsSync(join(brain!.root, path)));
     const viewWithheld = (note: Note) => withheldView(note, dependencies, eligibility);
     const eligibleOf = (note: Note): Note | null => note.type === "view" ? (viewWithheld(note) === null ? note : null) : answerNote(note, eligibility);
 
     if (read !== undefined) {
-      // A superseded memory only in the explicit historical read (eligibility.md §5, 0077 §2).
       const notes = readNotes(scanned.notes, ids, eligibleOf, historical ? await memories(true) : current, viewWithheld);
       const withheld = notes.filter((note) => note.status === "withheld").length;
       return { data: { context, notes }, warnings, human: `${notes.length - withheld} read, ${withheld} withheld.\n` };

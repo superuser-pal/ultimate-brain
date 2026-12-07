@@ -2,6 +2,68 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.19.0 — 2026-12-07
+
+- CC-423 (#518): development only: decision 0118 plans one release per planned set, a reference brain, one test space and one end-to-end run before each release.
+- CC-424 (#523): development only: one large made-up brain, generated from a seed, with planted faults that the tests know by id.
+- CC-425 (#524): development only: one kept test space holds the reference brain, a reset returns it to the seed, and a guard keeps every test inside it.
+- CC-426 (#538): development only: one end-to-end run on the reference brain and the test space replaces the smoke run before a release.
+- CC-427 (#539): development only: the release steps are the freeze, a candidate, the end-to-end run, the release, the template and the author's space.
+- CC-429 (#520): development only: decision 0119 plans five Notion changes, the author's views and the test setup for 0.19.0, and moves the planned features one version up.
+- CC-430 (#521): development only: the checks and the contract for the Alert line, Archive asking first, Projects Cancelled, People on Tasks and Countdown in time bands.
+- CC-431 (#522): The brain treats a Cancelled project as closed, and fills in who a task is for when it creates the task and the person is clear.
+- CC-432 (#534): Your Notion space gains an Alert line that says what an open row still needs, an Archive button that asks first, Cancelled for projects, who a task is for, Countdown in time bands, Home's "Needs a place" for open rows with no Area, and the brain's briefs named "Project brief" and "Area brain brief".
+- CC-433 (#536): The views and page layouts the author rearranged come to every space.
+- CC-434 (#537): Your agent knows a Cancelled project is closed, says who a task is for when it creates one, asks where a row with no Area goes ("place them"), and writes each Area's read at the top of its brief every week ("refresh this area's brief").
+- CC-435 (#525): development only: decision 0120 plans "Needs a place" on Home, the Alert asking for an Area, a "no Area" signal and the author's Domain home for 0.19.0.
+- CC-436 (#528): development only: the contract for "Needs a place", the Alert asking for an Area, the "no Area" signal and the Domain home's layout.
+- CC-437 (#530): The review names an open task, meeting, Document or Inbox row with no Area and proposes one from its projects or related notes; the weekly row offers one clear suggestion as a tick and counts the rest under Needs a place.
+- CC-438 (#526): development only: decision 0121 plans the brain's weekly read in each area's Brief for 0.19.0.
+- CC-439 (#532): development only: the contract for the brain's weekly read in each area's Brief.
+- CC-440 (#533): Each area's Brief opens with the brain's read of the week: what matters, one suggestion for how the area is organised, and what its clean-up did and left for you.
+- CC-428 (#519): development only: U-47 is closed, with what the 0.18.0 template got and what it left for 0.19.0.
+- CC-441 (#529): development only: two document tests read the Domain home in 0120's layout, so `main`'s tests pass again.
+- CC-442 (#531): development only: decision 0122 makes the 0.19.0 template again from a copy of the author's space.
+- CC-444 (#540): In Claude Code, the brain asks its memory before it tells you it found nothing, so a lesson it inferred is no longer missed.
+- CC-445 (#541): development only: the end-to-end run's tests pass on Windows.
+- CC-446 (#542): Migration 0032's checks hold right after it is applied, and it names the skill pages as your space names them.
+- CC-448 (#543): In Claude Code, a question about your work reads the brain's notes the way the question skill does, so a contested fact isn't missed.
+- CC-447 (#544): development only: the end-to-end run's runner, checks and test data fixed after its first full run.
+- CC-458 (#546): A goal's Key Results changed in Notion reach the brain again: sync groups them in one update per goal instead of failing each one.
+- CC-459 (#547): An unattended catch-up in Claude Code checks a report's and a Document's published wording through the brain, never by reading its file, and `brain lint` no longer reports the empty folder Claude Code's sandbox leaves in a skill folder.
+- CC-464 (#552): An ingest finds an earlier version of a page or a source through the brain, never by searching its files; an ingest nobody answers skips only the row that needs you and takes in the others; a checked document that changes a value the brain holds asks you about it; and each block of a meeting transcript is read as its own paragraph.
+- CC-463 (#551): development only: the reference brain's body baselines are Notion's read-back, and the end-to-end run's no-file-read check no longer counts git's bookkeeping, a jq filter, the weekly attempt marker, a script the shell can't parse or the brain's folder named to the CLI as a note read.
+- CC-470 (#561): development only: the test guard gives up on a Notion call after 60 s and retries a timeout, a network error, a 500 or a 503 without ever creating a page twice; the end-to-end run keeps the Mac awake, skips an agent after its usage limit, marks a session whose reset failed incomplete and always writes its results; and rc.2's second triage's runner and test fixes (catch-up-unattended's budget, an indexed reference brain, Claude Code's own temp folder, the log-op lookup, Codex's catch-up-unattended reported until 0.20.0).
+- CC-471 (#564): A scheduled weekly review and an unattended catch-up always run to their last step and name what they couldn't do, a weekly review in Codex reads its plan, and an ingest commits the index it rebuilt before it takes in a meeting, so it no longer stops on uncommitted changes.
+- CC-477 (#567): development only: the reference brain's linking builds its project and area briefs before it records what is published, so they count as published, and the end-to-end run only checks them before its commit; `sync-push` selects nothing again.
+- CC-478 (#569): development only: the end-to-end run's no-file-read check no longer counts `git add -u`, `git var`, `git reset`, `git show --stat` or a look at the weekly review's run state as a read of the brain, and still counts a patch, a path or a note read of the same shape.
+- CC-479 (#568): An ingest without you takes in every input that has nothing to ask before it reports, never leaving one "for the next session"; a value that differs from the brain's waits as a question instead of holding the document back; and a forwarded capture that repeats a source is found by its name.
+- CC-480 (#572): A Ready Inbox row with nothing in it (no text, no file, and no name but Notion's default) is no longer taken in as an empty source: the brain sets it Done with the Summary "Empty: nothing to take in" and names it under Check, so it doesn't come back at the next catch-up; a row with only a title is taken in as a one-line capture.
+- CC-481 (#573): development only: the end-to-end run's no-file-read check no longer counts `git -C <brain> status`, `git checkout -- <path>`, `rm` or a script a session writes to a file (that only names the brain's folder) as a read of the brain, and still counts a patch, a note's text or a listing of the same shape; the weekly scenario's brain has room in its budget for every Area's read, and its check names each Area left without one.
+- CC-483 (#577): development only: the end-to-end run's Claude Code sessions can use the Write tool in their own temp folder (and, as before, the session's folder), and the no-file-read check no longer counts a plain `ls` of the brain's top folder as a read, while it now counts `git ls-files` of the brain's notes as one.
+- CC-405 (#509): development only: decision 0115 plans Obsidian as an optional reading room for the brain in 0.19.0.
+- CC-412 (#513): development only: the follow-up of 0.18.0's smoke-run reviewed reading is planned as CC-413.
+- CC-414 (#514): development only: decision 0117 plans a factory starter for `brain repo new` in 0.19.0, from dogfood #502.
+- CC-418 (#516): development only: CC-413 also takes trust-34 and trust-14 from the smoke run 0.18.0 was released on, and comes first in 0.19.0.
+- CC-419 (#517): development only: the 0.18.0 section moves to the build history, and three follow-ups of 0.18.0 get rows in 0.19.0.
+
+Skills: ultimate-brain-skills 1.14.5 (sha256-a0f9f16329100ae5760a3e39cfcf192c5910878efec32249a380658eccd77b10)
+
+## 0.19.0-rc.5 — 2026-12-06
+
+
+Skills: ultimate-brain-skills 1.14.5 (sha256-a0f9f16329100ae5760a3e39cfcf192c5910878efec32249a380658eccd77b10)
+
+## 0.19.0-rc.4 — 2026-12-06
+
+
+Skills: ultimate-brain-skills 1.14.4 (sha256-ab76e215fc40a2720c61877cca8efee919660b202f853707a67302572e7cb952)
+
+## 0.19.0-rc.3 — 2026-12-02
+
+
+Skills: ultimate-brain-skills 1.14.3 (sha256-17b0cba5ec3f497d3e12f5c7d70fd7639a525ea8f6379a8a6550cf46147501c8)
+
 ## 0.19.0-rc.2 — 2026-12-02
 
 

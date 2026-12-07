@@ -26,7 +26,6 @@ import { openWorkflowForRepo } from "../lib/workflow-store.ts";
 const exec = promisify(execFile);
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Write brain.json with `repos` (and `factories`, when given) replaced, after checking the whole file against its schema. */
 async function writeRepos(brain: Brain, repos: LinkedRepo[], factories?: Factory[]): Promise<void> {
   const next: Record<string, unknown> = { ...structuredClone(brain.config), repos, ...(factories === undefined ? {} : { factories }) };
   const schemas = loadSchemas();
@@ -39,7 +38,6 @@ async function hubOf(brain: Brain, home?: string): Promise<HubContext> {
   return { notes, config: brain.config, repos: linkedRepos(brain.config), home };
 }
 
-/** The bytes of `--input <file|->`, unparsed: the kit's hash is of these bytes (linked-repos.md §2.1). */
 async function readInputBytes(path: string): Promise<Buffer> {
   try {
     if (path !== "-") return await readFile(path);
@@ -51,7 +49,6 @@ async function readInputBytes(path: string): Promise<Buffer> {
   }
 }
 
-/** The kit a write command was given: parsed, or KIT_INVALID when the bytes aren't JSON. */
 async function inputKit(path: string | undefined, command: string): Promise<Record<string, unknown>> {
   if (path === undefined) throw new BrainError("USAGE", `brain ${command} needs --input <file|->`);
   const read = parseKitBytes(await readInputBytes(path));
@@ -59,7 +56,6 @@ async function inputKit(path: string | undefined, command: string): Promise<Reco
   return read.kit as Record<string, unknown>;
 }
 
-/** CONFIRMATION_REQUIRED or CONFIRMATION_MISMATCH unless `--confirm` names exactly these bytes (linked-repos.md §3). */
 function assertConfirmed(confirm: string | undefined, bytes: string): void {
   const hash = kitHash(bytes);
   if (confirm === undefined) throw new BrainError("CONFIRMATION_REQUIRED", `Writing ${KIT_FILE} needs --confirm with the hash of the content the user said yes to (${hash})`);
@@ -71,7 +67,6 @@ const ensureAbsolute = (path: string, home?: string): string => {
   return expandPath(path, home);
 };
 
-/** A kit-linked `repos` entry: the kit's copies, in schema order (linked-repos.md §5). */
 function kitEntry(name: string, path: string, kit: Kit, commit: string, sha256: string): LinkedRepo {
   return {
     name, path, area: kit.placement.area, patterns: kit.knowledge.patterns,
@@ -81,7 +76,6 @@ function kitEntry(name: string, path: string, kit: Kit, commit: string, sha256: 
   };
 }
 
-/** `brain repo add <name> --path <path> (--area <area-id> --pattern <glob>… | --kit)` (spec/cli.md §5.16, §5.29). */
 export const repoAddCommand: Command = {
   name: "repo add",
   usage: "brain repo add <name> --path <path> (--area <area-id> --pattern <glob> [--pattern <glob>]… | --kit) [--json]",
@@ -119,11 +113,9 @@ export const repoAddCommand: Command = {
       if (target.type !== "area") throw new BrainError("INPUT_INVALID", `${area} is a ${target.type}, not an area`);
       repo = { name, path, area: area!, patterns, commit: "" };
       const top = await openRepo(repo, environment.homeDirectory);
-      // Compared after resolving symbolic links, so a link to the brain is refused too.
       if (top === (await realpath(brain!.root))) throw new BrainError("REPO_IS_BRAIN", `${path} is the brain itself; link another repo`);
     }
 
-    // With Factories on, the repo gets its Factory in the same write (§5.16, 0113 §1).
     const linked = factoriesOn(brain!.config) ? linkFactory(await readFactories(brain!, undefined, environment.homeDirectory), repo, environment.homeDirectory) : null;
     await writeRepos(brain!, [...repos, repo], linked?.factories);
     await appendLog(brain!.root, now, [{ op: "repo-add", id: "-", title: name }]);
@@ -131,7 +123,6 @@ export const repoAddCommand: Command = {
   },
 };
 
-/** `brain repo changes <name>` (spec/cli.md §5.16): the files to ingest since the recorded commit. */
 export const repoChangesCommand: Command = {
   name: "repo changes",
   usage: "brain repo changes <name> [--json]",
@@ -150,7 +141,6 @@ export const repoChangesCommand: Command = {
       await assertAncestor(path, repo.commit, to);
     }
     const changes = await repoChanges(path, repo.patterns, repo.commit, to);
-    // Never read: the entry's never_read paths, and the kit itself (cli.md §5.29).
     const readable = (file: string) => file !== KIT_FILE && !matchesAny(repo.never_read, file);
     const files = changes.files.filter((file) => readable(file.path));
     const deleted = changes.deleted.filter(readable);
@@ -163,7 +153,6 @@ export const repoChangesCommand: Command = {
   },
 };
 
-/** `brain repo record <name> (--commit <sha> | --reset)` (spec/cli.md §5.16). */
 export const repoRecordCommand: Command = {
   name: "repo record",
   usage: "brain repo record <name> (--commit <sha> | --reset) [--json]",
@@ -190,7 +179,6 @@ export const repoRecordCommand: Command = {
   },
 };
 
-/** Open the brain when one resolves (linked-repos.md §2.2: `kit check` skips the hub checks otherwise), with the same refusals as any command. */
 async function optionalBrain(args: { options: Record<string, unknown> }, environment: { env?: NodeJS.ProcessEnv; homeDirectory?: string }): Promise<Brain | null> {
   let brain: Brain;
   try {
@@ -204,7 +192,6 @@ async function optionalBrain(args: { options: Record<string, unknown> }, environ
   return brain;
 }
 
-/** `brain repo kit check (--path <path> | --input <file|->) [--name <name>]` (spec/cli.md §5.29). */
 export const repoKitCheckCommand: Command = {
   name: "repo kit check",
   usage: "brain repo kit check (--path <path> | --input <file|->) [--name <name>] [--json]",
@@ -228,7 +215,6 @@ export const repoKitCheckCommand: Command = {
     } else read = parseKitBytes(await readInputBytes(input!));
     const name = args.options.name as string | undefined;
     const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, hub, { name, entry }))];
-    // The hash `kit write` confirms is of the bytes it writes (cli §5.29, CC-129), so a hand-formatted draft is confirmed by this one.
     const confirm = read.kit !== null && typeof read.kit === "object" && !Array.isArray(read.kit) ? kitHash(serializeKit(read.kit as Record<string, unknown>)) : null;
     return {
       data: { kit: read.kit, sha256: read.sha256, confirm_sha256: confirm, canonical: confirm === read.sha256, problems },
@@ -238,13 +224,11 @@ export const repoKitCheckCommand: Command = {
   },
 };
 
-/** The refusals of `kit write` and `new` for a target folder (cli.md §5.29 step 1). */
 async function assertWritableRepo(brain: Brain, top: string): Promise<void> {
   if (top === (await realpath(brain.root))) throw new BrainError("REPO_IS_BRAIN", `${top} is the brain itself; it has no link kit`);
   if (await isProductRepository(top)) throw new BrainError("OUTSIDE_ROOT", `${top} is the Ultimate Brain product repo, whose contents are public: it gets no link kit`);
 }
 
-/** `brain repo kit write --path <path> --input <file|-> --confirm <sha256> [--replace <sha256>]` (spec/cli.md §5.29, linked-repos.md §3). */
 export const repoKitWriteCommand: Command = {
   name: "repo kit write",
   usage: "brain repo kit write --path <path> --input <file|-> --confirm <sha256> [--replace <sha256>] [--json]",
@@ -286,7 +270,6 @@ export const repoKitWriteCommand: Command = {
   },
 };
 
-/** Read and check the kit of a kit-linked entry (NO_KIT for a legacy one). */
 async function entryKit(brain: Brain, repo: LinkedRepo, home?: string): Promise<{ top: string; read: KitRead; kit: Kit }> {
   if (repo.kit === undefined) throw new BrainError("NO_KIT", `${repo.name} is linked without a kit (0042): write one with the brain-repos skill`);
   const top = await openRepo(repo, home);
@@ -294,16 +277,13 @@ async function entryKit(brain: Brain, repo: LinkedRepo, home?: string): Promise<
   return { top, read, kit: await validKit(read, await hubOf(brain, home), { entry: repo }) };
 }
 
-/** The working tree at a new `--path` for `repo refresh` (cli.md §5.29): the checks of `repo add`. */
 async function movedRepo(brain: Brain, repo: LinkedRepo, path: string, home?: string): Promise<string> {
   if (!isAbsoluteOrHome(path)) throw new BrainError("INPUT_INVALID", `--path ${path} must be absolute or start with ~/`);
   const top = await openRepo({ ...repo, path }, home);
-  // Compared after resolving symbolic links, so a link to the brain is refused too.
   if (top === (await realpath(brain.root))) throw new BrainError("REPO_IS_BRAIN", `${path} is the brain itself; link another repo`);
   return top;
 }
 
-/** REPO_COMMIT_UNKNOWN unless the recorded commit is in the repo at `top` and an ancestor of its HEAD: the same repo. */
 async function assertSameRepo(repo: LinkedRepo, top: string, path: string): Promise<void> {
   if (repo.commit === "") return;
   try {
@@ -315,7 +295,6 @@ async function assertSameRepo(repo: LinkedRepo, top: string, path: string): Prom
   }
 }
 
-/** `brain repo refresh <name> [--path <path>] [--dry-run]` (spec/cli.md §5.29): copy a changed kit, a legacy link's first kit, or a moved repo's path into brain.json, keeping `commit`. */
 export const repoRefreshCommand: Command = {
   name: "repo refresh",
   usage: "brain repo refresh <name> [--path <path>] [--dry-run] [--json]",
@@ -331,7 +310,6 @@ export const repoRefreshCommand: Command = {
     const given = args.options.path as string | undefined;
     const top = given === undefined ? await openRepo(repo, home) : await movedRepo(brain!, repo, given, home);
 
-    // A kit-linked entry needs its kit (KIT_MISSING); a legacy one adopts a kit when its repo has one (CC-118).
     let read: KitRead | null = null;
     if (repo.kit !== undefined) read = await readKitFile(top);
     else {
@@ -356,7 +334,6 @@ export const repoRefreshCommand: Command = {
     };
     data.reingest = data.added_patterns.length > 0 || data.removed_never_read.length > 0;
     if (data.changed && args.options["dry-run"] !== true) {
-      // `commit` is never changed here: the next `repo changes` lists only what changed since the last ingest.
       const next = kit === null ? { ...repo, path } : kitEntry(name, path, kit, repo.commit, read!.sha256);
       await writeRepos(brain!, linkedRepos(brain!.config).map((entry) => (entry.name === name ? next : entry)));
       const pairs: [string, string][] = [];
@@ -372,7 +349,6 @@ export const repoRefreshCommand: Command = {
   },
 };
 
-/** `brain repo show <name>` (spec/cli.md §5.29). */
 export const repoShowCommand: Command = {
   name: "repo show",
   usage: "brain repo show <name> [--json]",
@@ -389,7 +365,7 @@ export const repoShowCommand: Command = {
     let status: "current" | "changed" | "missing" | "invalid" | "none" = "none";
     if (repo.kit !== undefined) {
       let bytes: Buffer | null = null;
-      try { bytes = await kitBytesIfAny(await openRepo(repo, environment.homeDirectory)); } catch { /* path missing */ }
+      try { bytes = await kitBytesIfAny(await openRepo(repo, environment.homeDirectory)); } catch {}
       if (bytes === null) status = "missing";
       else {
         const read = parseKitBytes(bytes);
@@ -405,7 +381,6 @@ export const repoShowCommand: Command = {
   },
 };
 
-/** `brain repo health [<name>] [--input <file|->] [--rollup-as-of <timestamp>]` (spec/cli.md §5.29, linked-repos.md §6). */
 export const repoHealthCommand: Command = {
   name: "repo health",
   usage: "brain repo health [<name>] [--input <file|->] [--rollup-as-of <timestamp>] [--json]",
@@ -437,7 +412,6 @@ export const repoHealthCommand: Command = {
   },
 };
 
-/** `brain repo tasks <name> [--input <file|->]` (spec/cli.md §5.29, linked-repos.md §4): the read-only rollup. */
 export const repoTasksCommand: Command = {
   name: "repo tasks",
   usage: "brain repo tasks <name> [--input <file|->] [--json]",
@@ -474,7 +448,6 @@ export const repoTasksCommand: Command = {
     return {
       data: {
         name,
-        // One page: the Project when the repo serves exactly one, else its Area (linked-repos.md §4).
         target: projectsOf(kit.placement).length === 1 ? { project: projectsOf(kit.placement)[0] } : { area: kit.placement.area },
         as_of: asOf.toISOString().replace(/\.\d{3}Z$/, "Z"),
         counts,
@@ -489,7 +462,6 @@ export const repoTasksCommand: Command = {
   },
 };
 
-/** `brain repo unlink <name>` (spec/cli.md §5.29, linked-repos.md §9): the knowledge stays. */
 export const repoUnlinkCommand: Command = {
   name: "repo unlink",
   usage: "brain repo unlink <name> [--json]",
@@ -503,7 +475,6 @@ export const repoUnlinkCommand: Command = {
     const removed = findRepo(brain!.config, name);
     const { notes } = await scanNotes(brain!.root);
     const sources = notes.filter((note) => note.type === "source" && note.attributes.repo === name).length;
-    // Its Factory is archived in the same write, with the module on or off (§5.29, linked-repos.md §9).
     const factories = factoriesOf(brain!.config);
     const archived = unlinkFactory(factories, removed);
     const workflow = openWorkflowForRepo(brain!.root, name, factories.find((entry) => entry.repo === name)?.id);
@@ -514,7 +485,6 @@ export const repoUnlinkCommand: Command = {
 };
 
 const STARTER = new URL("../../templates/repo/generic/", import.meta.url);
-/** The generic starter's files (linked-repos.md §7): repo path → template file. `.gitignore` is stored as `gitignore`, which npm keeps. */
 const STARTER_FILES: ReadonlyArray<readonly [string, string]> = [
   [".gitignore", "gitignore"], ["AGENTS.md", "AGENTS.md"], ["CLAUDE.md", "CLAUDE.md"], ["README.md", "README.md"], ["TASKS.md", "TASKS.md"],
   ["decisions/_template.md", "decisions/_template.md"], ["docs/README.md", "docs/README.md"],
@@ -526,7 +496,6 @@ const TASK_LINES: Record<string, string> = {
   none: "This repo tracks no tasks.",
 };
 
-/** OUTSIDE_ROOT when `target` would sit inside the brain (compared through the nearest existing folder's real path). */
 async function assertOutsideBrain(brain: Brain, target: string): Promise<void> {
   let existing = target;
   while (!existsSync(existing) && dirname(existing) !== existing) existing = dirname(existing);
@@ -535,7 +504,6 @@ async function assertOutsideBrain(brain: Brain, target: string): Promise<void> {
   if (real === root || real.startsWith(`${root}${sep}`)) throw new BrainError("OUTSIDE_ROOT", `${target} is inside the brain; start the repo elsewhere`);
 }
 
-/** `brain repo new --path <path> --starter generic --input <file|-> --confirm <sha256>` (spec/cli.md §5.29, linked-repos.md §7). */
 export const repoNewCommand: Command = {
   name: "repo new",
   usage: "brain repo new --path <path> --starter generic --input <file|-> --confirm <sha256> [--json]",
@@ -555,7 +523,6 @@ export const repoNewCommand: Command = {
     }
 
     const value = await inputKit(args.options.input as string | undefined, "repo new");
-    // The command sets `starter` (§7), so the confirmed bytes are the kit as written.
     const kitValue: Record<string, unknown> = { ...value, starter: { name: "generic", version: installedProduct().version } };
     const problems = await kitProblems(kitValue, await hubOf(brain!, environment.homeDirectory), { forPath: target });
     const kit = kitValue as unknown as Kit;
