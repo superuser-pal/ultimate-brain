@@ -5,7 +5,7 @@
 **Release:** 0.20.0
 **Amends:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) §7 (adds: before the agent registers a database it is asked to make, it offers once the smaller thing that would carry the work, §1); [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §8 (adds: the part of the checked mark that code can decide, a quote against its passage, is a `brain lint` rule, §2)
 **Keeps:** [0003](0003-proposal-review-flow.md) (a change to existing knowledge is a proposal); [0015](0015-notion-access-via-mcp.md) (the brain's program calls no Notion); [0022](0022-architecture-changes-repo-first.md) (the structure of the product's own databases is designed in this repo first); [0077](0077-trust-repair-in-0-13-0.md) (one eligibility rule for every read); [0104](0104-product-design-principles.md); [0113](0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) (a Factory is a working folder); [0133](0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §4 (one clear request is the yes) and §8 (the rules block's 2,500-word cap); trust rule 4 of the brain's rules (names, numbers, dates and quotes are copied verbatim); every other rule of 0123 and 0134
-**Amended by:** —
+**Amended by:** [0140](0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) (2026-12-08; 0.20.0): the check of a quote against its passage also covers numbers and dates, and the ingest finds a value in the source before writing it (§2)
 
 ## Context
 
