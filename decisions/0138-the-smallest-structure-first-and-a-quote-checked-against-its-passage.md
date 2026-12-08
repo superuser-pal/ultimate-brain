@@ -18,6 +18,8 @@ The study compared its method with the contracts and the 0.20.0 plan. Most of it
 
 The author agreed to record both ("sure. record them").
 
+The same day the author asked for the same study of a second repository, a personal-assistant course project (a chat application over synthetic emails, read from a clone, none of its code run). One idea was kept from it: its tests include requests where the right result is to do nothing, or to ask. The scenarios planned for 0133 (CC-473) and the smoke run for 0112 §1 (CC-381) covered only clear requests. Adding such cases changes no rule, so it is recorded in those rows and in §3 below, not as a rule of this decision.
+
 ## Decision
 
 ### 1. The smallest structure first
@@ -56,6 +58,7 @@ The author agreed to record both ("sure. record them").
 - **A list of phrases to keep out:** the eligibility rule and the suppression records already do more (0077).
 - **A graph view and wikilinks:** 0002, 0123 §9.
 - **A map of an organisation's teams and processes:** a team product, outside one person's loop (0116 §10).
+- **No new rule from the second study.** Its restraint cases (a request that reads two ways gets one question; small talk and a hypothetical write nothing; a maybe gets no offer; a passing remark is not saved as a rule) test rules 0133 §4 and §5 and 0112 §1 already hold. They are added to CC-473's scenarios and CC-381's smoke run. Its other ideas (search that returns snippets first, memories saved without asking, an approval before a tool that changes something, tools grouped by app) the brain already has or has decided against (0003, 0080).
 - **The word "factory" as it uses it** (stable reference material): here a Factory is a working folder (0113).
 
 ### 4. Design principles (0104)
@@ -78,5 +81,7 @@ The author agreed to record both ("sure. record them").
 ## Evidence
 
 - The author's request of 2026-12-08 for the study, and the answer to its two recommendations the same day: "sure. record them".
+- The author's second answer of 2026-12-08, to "Do you want the restraint scenarios added to CC-473 and CC-381?": "yes you can".
+- The course project, read from a clone on 2026-12-08 (its application's memory, search, approval and eval files, and nine exercise explainers), with none of its code run; none of its text, code or data is copied.
 - icm-architect, read from a clone on 2026-12-08 at commit `8bc2f56` (its `SKILL.md`, four reference files, fourteen templates and the headers of four Python scripts), with none of its code run. Its ideas are described here in the brain's terms; none of its text or code is copied.
 - The comparison with: `templates/brain/AGENTS.md` (the rules block, 2,226 words at `main` c8937576); `docs/design-principles.md` §3; 0133 §1, §4 and §8; 0134 §2 and §7; 0123 §6 and §8; `spec/cli.md`'s lint rules (`passage-ref`, `extract-passages`, `source-hash`; none compares a quote with its passage); `spec/capture-and-review.md` §5.1; CC-455's accepted defaults.
