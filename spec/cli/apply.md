@@ -32,7 +32,7 @@ Applies **decided** proposals (schema §11.1–11.2), your corrections from Noti
 | Proposal state | Result |
 |---|---|
 | `applied` or `closed` | `skipped`, reason `ALREADY_TERMINAL` (no-op, schema §11.1) |
-| `pending` | write `decision` and the matching status, then apply, in one item operation |
+| `pending` | write `decision` (with its record, schema §11.6) and the matching status, then apply, in one item operation |
 | `approved`/`edited`/`rejected` with the same decision (same `action`, `value`, `fixes` and `exclude`; `note`, `decided_at` and `decided_by` are not compared) | apply |
 | `approved`/`edited`/`rejected` with a different decision | the decision with the later `decided_at` is kept (the user changed their mind before it was applied), then apply |
 
