@@ -29,6 +29,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "switch on", "switch off",
   "secrets allow",
   "database add", "database connect", "database known", "database ignore",
+  "pull rule", "pull record",
 ];
 
 export const READING_COMMANDS: readonly string[] = [
@@ -57,6 +58,7 @@ export const READING_COMMANDS: readonly string[] = [
   "switch", "switch check",
   "secrets scan",
   "database list", "database show",
+  "pull plan",
 ];
 
 export const GOVERNING_COMMANDS: readonly string[] = [
@@ -73,4 +75,5 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "switch on", "switch off",
   "secrets allow",
   "database add", "database connect", "database known", "database ignore",
+  "pull rule",
 ];
