@@ -161,8 +161,8 @@ Two kinds of uncommitted files look alike, and are told apart first:
 
 *Forty pages to send. After two groups the connection drops in the middle of the third.*
 
-- **This run.** Twenty pages are recorded. The ten of the third group have no reply. The run reads Notion once; that fails too, so it stops sending. It doesn't work through the other ten pages. It finishes what is local: the log line with "Notion unreachable", the commit, the push. It makes no Catch-up row, as cli §6.1 says for a failed read.
-- **What is on disk.** Ten entries `sending`. The last ten pages have no entry, because they were never tried; Git still knows they are due.
+- **This run.** Twenty pages are recorded. The ten of the third group have no reply. The run reads Notion once; that fails too, so it stops sending. It doesn't work through the other 10 pages. It finishes what is local: the log line with "Notion unreachable", the commit, the push. It makes no Catch-up row, as cli §6.1 says for a failed read.
+- **What is on disk.** Ten entries `sending`. The last 10 pages have no entry, because they were never tried; Git still knows they are due.
 - **The next run.** It pulls first. If Notion is still away, it sends nothing. If it is back, the ten are settled by that pull, and then everything still due is sent in one publication.
 - **Why nothing is duplicated.** The first twenty have their page and their baseline. The next ten are looked up. The last ten were never sent.
 - **When the next run comes** ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §3): the run is tried once more about an hour later, then waits for the next scheduled run. The same holds for a run that ran out of time or was cut off by the computer shutting down. It doesn't cover a run that needs you, such as an expired sign-in: that one keeps today's behaviour, every Notion write skipped, `Notion login` in the log line, and the next session opening with it (spec/cli.md §6.1, "A failed Notion read").
