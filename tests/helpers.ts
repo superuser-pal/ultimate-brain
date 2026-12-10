@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 
 import { runCli, type CliIo } from "../src/cli.ts";
@@ -186,4 +186,14 @@ export function withPassages<T>(input: T): T {
     return { ...record, passages: cited.length > 0 ? [...new Set(cited)] : [record.source] };
   });
   return { ...(input as object), proposals } as T;
+}
+
+export async function brainOnPath(root: string): Promise<NodeJS.ProcessEnv> {
+  const bin = join(root, "bin");
+  await mkdir(bin, { recursive: true });
+  const node = process.execPath.replaceAll("\\", "/");
+  const cli = join(REPO, "src", "cli.ts").replaceAll("\\", "/");
+  await writeFile(join(bin, "brain"), `#!/bin/sh\nexec "${node}" --experimental-strip-types --no-warnings "${cli}" "$@"\n`);
+  await chmod(join(bin, "brain"), 0o755);
+  return { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
 }

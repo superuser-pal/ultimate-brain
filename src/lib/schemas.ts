@@ -17,6 +17,7 @@ export interface SchemaSet {
   assistant(def: string): ValidateFunction;
   weekly(def: string): ValidateFunction;
   agreed: ValidateFunction;
+  connected(def: string): ValidateFunction;
   knownKeys(type: string): ReadonlySet<string> | undefined;
 }
 
@@ -39,6 +40,7 @@ export function loadSchemas(): SchemaSet {
   const assistant = read("assistant.schema.json");
   const weekly = read("weekly.schema.json");
   const agreed = read("agreed.schema.json");
+  const connected = read("connected.schema.json");
 
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   ajv.addSchema(note);
@@ -51,6 +53,7 @@ export function loadSchemas(): SchemaSet {
   ajv.addSchema(assistant);
   ajv.addSchema(weekly);
   ajv.addSchema(agreed);
+  ajv.addSchema(connected);
 
   const keys = (schema: JsonObject | undefined): string[] => [
     ...Object.keys(schema?.properties ?? {}),
@@ -75,6 +78,7 @@ export function loadSchemas(): SchemaSet {
     assistant: (def) => ajv.getSchema(`${assistant.$id}#/$defs/${def}`)!,
     weekly: (def) => ajv.getSchema(`${weekly.$id}#/$defs/${def}`)!,
     agreed: ajv.getSchema(agreed.$id)!,
+    connected: (def) => ajv.getSchema(`${connected.$id}#/$defs/${def}`)!,
     knownKeys: (type) => known.get(type),
   };
   return cached;

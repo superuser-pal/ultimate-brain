@@ -70,6 +70,7 @@ try {
   await access(join(temp, "brain", ".gitignore"));
   // The Ultimate Assistant sub-agent ships in the template (spec/assistant.md §10).
   await access(join(temp, "brain", ".claude", "agents", "ultimate-assistant.md"));
+  await access(join(temp, "brain", ".claude", "agents", "brain-reader.md"));
   for (const skill of ["brain-ingest", "brain-apply", "brain-query", "brain-connect-notion", "brain-sync", "brain-notion-change"]) {
     await access(join(temp, "brain", ".agents", "skills", skill, "SKILL.md"));
   }

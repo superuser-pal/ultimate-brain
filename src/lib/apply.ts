@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 
+import { heldOnlyAsContested } from "./contested.ts";
 import { contentLines, sectionLine, withSectionLines } from "./from-the-brain.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import type { NoteInput } from "./note-new.ts";
@@ -737,7 +738,12 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
   const a = document.attributes;
   const field = String(p.field);
 
-  if (kind === "update_fact" || kind === "contradiction") {
+  const contested = (kind === "update_fact" || kind === "contradiction") && Array.isArray(p.before)
+    ? heldOnlyAsContested(target, field, contextFor(workspace.notes, requireSuppressions(workspace.root)))
+    : undefined;
+  if ((kind === "update_fact" || kind === "contradiction") && Array.isArray(p.before)) {
+    if (!isDeepStrictEqual(contested?.entries, p.before)) return `the contested entries of facts.${field} changed after the proposal was written`;
+  } else if (kind === "update_fact" || kind === "contradiction") {
     const current = record(a.facts)[field];
     if (!isDeepStrictEqual(current, p.before)) {
       const shown = (value: unknown) => (value === undefined ? "absent" : JSON.stringify(value));
@@ -768,13 +774,14 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
 
   switch (kind) {
     case "update_fact":
+      if (contested !== undefined) supersedeEntries(a, contested.positions, String(p.from));
       if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after) && sourceExcluded) setFact(a, field, V, String(p.from), D, `user-correction:${correctedBy}`);
       else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy);
       else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source));
       break;
     case "contradiction":
       if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source));
-      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id));
+      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions);
       break;
     case "add_to_note": {
       if (p.section === "from_the_brain") {
@@ -949,6 +956,10 @@ function setFact(a: Record<string, unknown>, field: string, value: unknown, from
   a.facts = { ...record(a.facts), [field]: value };
 }
 
+function supersedeEntries(a: Record<string, unknown>, positions: ReadonlySet<number>, until: string): void {
+  a.timeline = list(a.timeline).map((entry, position) => positions.has(position) ? entryWith(record(entry), { until, assessment: "superseded" }) : entry);
+}
+
 function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
@@ -971,11 +982,11 @@ function contest(a: Record<string, unknown>, field: string, value: unknown, from
   else a.facts = facts;
 }
 
-function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string): void {
+function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>): void {
   const timeline = list(a.timeline);
   const live = timeline
     .map((entry, index) => ({ entry, index }))
-    .filter(({ entry }) => isRecord(entry) && entry.field === field && (entry.assessment === "accepted" || entry.assessment === "contested"));
+    .filter(({ entry, index }) => isRecord(entry) && entry.field === field && (entry.assessment === "accepted" || (entry.assessment === "contested" && (named === undefined || named.has(index)))));
   const matches = live.filter(({ entry }) => isDeepStrictEqual(record(entry).value, value));
   const keep = matches.reduce<(typeof live)[number] | undefined>((latest, candidate) =>
     latest === undefined || String(record(candidate.entry).learned) >= String(record(latest.entry).learned) ? candidate : latest, undefined);

@@ -239,6 +239,7 @@ To undo an upgrade, or to remove Ultimate Brain from your computer: [Going back 
 | Document | What it is |
 |---|---|
 | [docs/vision.md](docs/vision.md) | Product intent, v1 scope and success criterion |
+| [docs/roadmap.md](docs/roadmap.md) | Pillars, what the product does today, and the roadmap |
 | [synthesis/synthesis.md](synthesis/synthesis.md) | The v1 design: schema, meeting-ingest workflow, Notion bridge |
 | [docs/notion-space-design.md](docs/notion-space-design.md) | Notion databases, views, and the Notion AI prompts to build them |
 | [decisions/](decisions/) | Every accepted architecture decision |
