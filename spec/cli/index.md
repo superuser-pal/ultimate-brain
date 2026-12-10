@@ -44,7 +44,7 @@ Regenerates `index.md` exactly as schema §13 specifies (CX-04), and from 0.14.0
   | decision | `date`, `assessment` |
   | question | `kind`, `status` (`answered`, `dropped`, `tracked` or `open`, derived as in schema §13; `notion_fields.status` until 0.16.0) |
   | meeting | `date` |
-  | source | `source_key` |
+  | source | `source_key`, and from 0.20.0 `file_name` and `attached_to` (schema §4): a file attached to a row or a meeting is found by an exact match on both |
   | view | `view_kind`, `project` |
   | proposal | `kind`, `status`, `target` |
   | memory | `scope` |
@@ -58,7 +58,7 @@ Regenerates `index.md` exactly as schema §13 specifies (CX-04), and from 0.14.0
 **Restricted evidence (0055, capture-and-review §5.1; eligibility.md §6 rule 5, §8).** The index is a published surface: it describes each note in the form the exclusion rule leaves it, and every note stays listed, since it may be independently supported.
 - **A note restricted whole, or with a restricted claim** (a blanked body line, a dropped timeline entry or fact: the awaiting-cleanup form of §5.13) keeps no title, alias, summary or tags. In `index.md` its line is `- (title withheld: awaiting cleanup) — <id>` followed by its per-type fields that name no content (dates, enumerations, `notion_fields` values, a live fact, and references rendered as schema §13 says), with no link, so the file name, which repeats the title, isn't shown either; it sorts as an empty title, before the titled notes of its section. A reference from another note's line to it renders its id, not its title. In the JSON index its `title`, `path` and `summary` are `null` (the file name repeats the title), its `aliases` and `tags` `[]`, and a restricted fact is left out of `fields`; the list keeps its order by the file's path.
 - **A note whose only change is a dropped `summary`** (it rests on a changed input it isn't resolved for, but every claim it makes is live) keeps its title, path and aliases and loses its summary (eligibility.md §6 rule 3, last sentences).
-- **A source** keeps its title, the name of the input it records (a file name, the page's title in Notion), in the JSON index; one restricted whole loses its `summary`. Sources are not listed in `index.md`.
+- **A source** keeps its title, the name of the input it records (a file name, the page's title in Notion), in the JSON index; one restricted whole loses its `summary`. One restricted whole or with a restricted line also has no `file_name` in `fields` (0.20.0), since a file name can repeat a title (eligibility.md §6); `source_key` and `attached_to` name no content and stay. Sources are not listed in `index.md`.
 - **A view the derived-content rule withholds** (§5.13.1, "Views", judged with no caller as §5.14.4 says) has `title` and `summary` `null` in the JSON index. Views are not listed in `index.md`.
 
 The entry comes back in full at the next `brain index` once the note has no restricted claim. `brain lint` and `brain status` compute `index-stale` the same way, so an exclusion or a cleanup makes `index.md` stale until `brain index` runs. A damaged suppression record fails the command with `SUPPRESSIONS_UNREADABLE`.
