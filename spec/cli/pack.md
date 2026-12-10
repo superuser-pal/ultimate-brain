@@ -14,7 +14,7 @@ In order, the command:
 3. runs the private-content scan on each text (§5.43.1). A hit in any of them refuses the whole pack with `PACK_NOT_SAFE`: no file is written, and an earlier pack stays as it was;
 4. writes the destination's files, all or none, replacing the earlier ones.
 
-It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <destination>`) and pushes per `settings.push`. No scheduled job makes a pack.
+It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <destination>`) and pushes per `settings.push`. No scheduled job makes a pack: the command is refused while one runs (`NOT_IN_A_JOB`, §4.2).
 
 ```json
 { "data": {
@@ -57,7 +57,21 @@ The key layer is what matters day to day ([design principle 8](../../docs/design
 
 #### 5.48.2 The text
 
-One description for every destination; only the limits of §5.48.3 differ. Every title and summary is on one line. The text holds no link, path or id of the brain, no frontmatter and no email of a person (`notion_fields.email` is never read).
+One description for every destination; only the limits of §5.48.3 differ. Every title and summary is on one line. The pack writes no link, path or id of the brain, no frontmatter and no email of a person (`notion_fields.email` is never read).
+
+**What the text carries from a note or a rule** (every value the pack shows: a title, a summary, a fact's key and value, a role, a status, a priority, a date, an assessment, a memory, a rule) is as the user wrote it, except for these, changed before a memory is cut, the size is counted and the scan runs:
+1. A Markdown link to a file of the brain becomes its text, or `a note` when its target is a note the eligibility rule keeps out or its text is itself a path.
+2. A bare path to a file of the brain becomes `a note`: a file name repeats the note's title (eligibility.md §3).
+3. A passage mark (`^[src-…#¶n:<hash>]`) is dropped. An id of the brain stays.
+4. A link to the web stays, and the scan judges it as any other text.
+
+**A file of the brain**, linked or bare, is:
+- a path that ends in `.md` and resolves inside the brain, from the note's folder or from the brain's root, whether the file still exists or not (`ana.md`, `../people/ana.md`); or
+- any other path whose first folder, once resolved, is one of the brain's own (schema §2's tree): `sources/files/plan.pdf`, `projects/acme-website`. It resolves from the brain's root, or from the note's folder when it starts with `./` or `../` or names a note there. A path made only of the tree's folder names (`knowledge/decisions`) names no file and stays.
+
+A path that climbs out of the brain is one too when its first folder, after any leading `./` or `../`, is one of the brain's own (`../knowledge/people/ana.md` in `AGENTS.md`); a path to somewhere else (`../../../../etc/ana.md`) stays. `\` separates folders as `/` does. A bare path ends at a space, unless a real file or folder of the brain has that name: the longest such name goes whole (`sources/files/secret plan.pdf`).
+
+So `src/index.ts` and `React/Node.js` stay as the user wrote them. The targets kept out are found through the answer module.
 
 **In both forms, no line names an Area or a project that isn't in (§5.48.1), or any note the eligibility rule keeps out.** The name is left out with its label or brackets, and the rest of the item stays: the full form's project has no `Area:` line, and the short form's is `- {title}`. This covers the names the pack writes; an excluded note's title restated in another note's own prose (a summary, a fact) is the limit eligibility.md §9.6 already states.
 

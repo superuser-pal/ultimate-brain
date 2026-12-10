@@ -330,6 +330,10 @@ function judgeView(view: Note, dependencies: ViewDependencies, context: Context,
 function dependencyEligible(note: Note, dependencies: ViewDependencies, context: Context, judging: Set<string>): boolean {
   if (note.type === "proposal" || note.type === "memory") return false;
   if (note.type === "view") return judging.has(note.id) || judgeView(note, dependencies, context, judging) === null;
+  return nothingRestricted(note, context);
+}
+
+export function nothingRestricted(note: Note, context: Context): boolean {
   const restriction = restrictionOf(note, context);
   return !(restriction.whole || restriction.lines.size > 0 || restriction.timeline.size > 0 || restriction.facts.size > 0 || restriction.summary);
 }
@@ -353,7 +357,7 @@ const CONTENT_FREE = new Set([
   "passages", "replaces", "task_items", "repo", "commit", "converter", "notion_text", "notion_parts",
 ]);
 const FREE_TEXT = new Set(["title", "summary", "aliases", "tags", "why", "digest", "only_keep", "keep", "file_name", "repo_path", "notion_published", "answer"]);
-const NOTE_ID = /^(?:area|dom|gol|prj|per|org|mtg|dec|que|con|ref|src|mem|prp|vw)-[0-9a-z]{8}$/;
+export const NOTE_ID = /^(?:area|dom|gol|prj|per|org|mtg|dec|que|con|ref|src|mem|prp|vw)-[0-9a-z]{8}$/;
 const DATE = /^\d{4}-\d{2}(?:-\d{2}(?:T[0-9:.]+Z)?)?$/;
 const FIXED_SECTIONS: Readonly<Record<string, readonly string[]>> = { decision: ["## Decision", "## Context", "## Consequences", "## Sources"] };
 const HEADING = /^ {0,3}#{1,6}(?:\s|$)/;

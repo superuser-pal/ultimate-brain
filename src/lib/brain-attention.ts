@@ -6,6 +6,7 @@ import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
+import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
 import { logLinesOf, unattendedRuns } from "./runs.ts";
 import { scheduleFacts, type ScheduleFacts } from "./schedule-status.ts";
@@ -81,6 +82,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     changedHook: await changedSecretScanHook(root),
     repos,
     tasksStatusNote: context.tasksStatusNote ?? null,
+    packs: await packsOf({ root, config }, now),
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
   };

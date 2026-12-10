@@ -87,6 +87,7 @@ export const EXIT_CODES = {
   NOT_A_TERMINAL: 2,
   SECRET_STORE_UNAVAILABLE: 3,
   REPORT_NOT_SAFE: 5,
+  PACK_NOT_SAFE: 5,
   INTERNAL: 10,
 } as const;
 

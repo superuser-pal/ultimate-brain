@@ -31,6 +31,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "secrets allow",
   "database add", "database connect", "database known", "database ignore",
   "pull rule", "pull record",
+  "pack",
 ];
 
 export const READING_COMMANDS: readonly string[] = [
@@ -79,4 +80,5 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "secrets allow",
   "database add", "database connect", "database known", "database ignore",
   "pull rule",
+  "pack",
 ];
