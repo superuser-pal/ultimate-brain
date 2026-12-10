@@ -36,7 +36,7 @@ Three renders need no pull:
 `--plan` with `--first`, two of `--first`, `--preview` and `--pending` together, or `--pending` with `--changed`, `--ids` or `--row-state` → `USAGE`.
 
 **What the plan holds back.** An edit of yours that the pull saw is never overwritten, whether the plan was applied or not, and whatever the brain writes after the plan was made. Left out of `properties`, `published` and `pending_relations` is every property of a note that the plan names in:
-- a `conflicts` item with that `property` (`BOTH_CHANGED`, until the skill has your answer, and from 0.20.0 `UNRESOLVED_RELATION`, `REQUIRED_EMPTY` and `AMBIGUOUS_PERSON`);
+- a `conflicts` item with that `property` (`BOTH_CHANGED`, until the skill has your answer, and from 0.20.0 `UNRESOLVED_RELATION`, `REQUIRED_EMPTY`, `AMBIGUOUS_PERSON` and `MULTIPLE_DOMAINS`);
 - a `corrections` item, or Lifecycle in an `updates` item, until this plan's apply settled it (any outcome but `failed` and `skipped` with `ROW_CONFLICTED` or `BASELINE_CHANGED`). From then on a correction's own proposal holds the property (below), and a Lifecycle is in the brain;
 - an `ignored` item with reason `NOT_CORRECTABLE` or `UNKNOWN_OPTION`.
 
