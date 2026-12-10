@@ -12,7 +12,7 @@ brain inputs finish --run <ledger id> [--failed <step>]…
 
 The program, not the agent, lists what a run has to take in, and each input is closed against something the program can see, or set aside with a reason. A catch-up, attended or not, and an ingest run on its own use the same ledger: `list` after the pull, `close` after each input, `finish` before the report. No command calls Notion or an app (0015), and none commits.
 
-`list`, `close` and `finish` are writing commands (cli.md §4.1) and are allowed while a job runs (cli.md §4.2): the ledger is the job's own state, and they write nothing else. CC-513 adds them to both lists.
+`list`, `close` and `finish` are writing commands (cli.md §4.1) and are allowed while a job runs (cli.md §4.2): the ledger is the job's own state, and they write nothing else, except that `list` first adds the `_runs/` line to a `.gitignore` without one, as `sync snapshot` does (§5.14.10).
 
 #### 5.50.1 The ledger file
 
@@ -29,6 +29,8 @@ The program, not the agent, lists what a run has to take in, and each input is c
 
 - **What it never holds:** a title, a file name, a path, a property's value, or any text of a source or a note. It holds ids, keys, hashes, times, counts, and the states, kinds, outcomes, reasons and codes of this section. A linked repo and a database are named as `brain.json` names them. `list` returns a file's name or path in its reply, for the session; it is not kept.
 - **Unreadable.** A file that is missing, or not of this shape and version, is no ledger: `close` and `finish` → `LEDGER_NOT_OPEN`, and the next `list` replaces it. It is never read as a pass.
+- **An input's other keys.** An open input has `outcome` `null`. A closed one has what its outcome names: `source`, `notes` and, with `--no-notes`, `no_notes`; `proposal`; `code`; `reason`. For the checks of §5.50.4 an input also keeps, as listed: `bare` (a row that may be empty), `fresh` (edited less than 2 minutes before the read), `original` (a checked row's `{ "pages", "file" }`: the page ids of Changed from, and the SHA-256 of the name on its `File:` line or `null`), and `digests` (a pulled item's digest and never digest).
+- **Two writers.** `list` puts the ledger it starts or resumes last. On Windows, a file another program holds open for a moment is tried again, then is `WRITE_CONFLICT` too.
 - `slot` is `UB_RUN_SLOT` when `UB_RUN_JOB` is `catch-up` (§5.21.4), else `null`. A listing is **unattended** with `--unattended`, or when `UB_RUN_JOB` is set.
 
 #### 5.50.2 The places, and what is an input
@@ -60,18 +62,19 @@ The program, not the agent, lists what a run has to take in, and each input is c
 
 #### 5.50.3 `inputs list`
 
-1. **The checks.** The snapshot is refused as `sync plan` refuses it (§5.14.2), so it is this run's pull. An unattended listing refuses `--only` and `--file` (`USAGE`): it always covers every expected place, so a scheduled run can't be complete by listing one empty place. `--notion-failed` with `--snapshot`, or an unknown place → `USAGE` too. A `--pull` file that isn't a `pull plan` reply's `data` → `INPUT_INVALID`. With `--file` and no `--only`, only `named` is listed.
-2. **Resume, or start.** The ledger last `touched` with the same `mode` and `only` is **resumed** when it isn't logged and either isn't finished, or is an unattended one that finished with a count above 0: that run stopped before its log line, and its counts would be lost. `finished` and `steps_failed` are cleared, `attempts` gains now, `slot` becomes this run's, and its inputs keep their ids, `kind` and `before`. Otherwise a new one is started. A session doesn't resume a scheduled run's ledger, or the reverse: the budget and the counts of one are not the other's.
+1. **The checks.** The snapshot is refused as `sync plan` refuses it (§5.14.2), so it is this run's pull. An unattended listing refuses `--only` and `--file` (`USAGE`): it always covers every expected place, so a scheduled run can't be complete by listing one empty place. `--notion-failed` with `--snapshot`, an unknown place, a `--pull` plan whose place this listing doesn't cover, `--only named` without `--file`, or `--only` with an app's pull or a Google Sheet's and no plan for it → `USAGE` too. A `--file` that can't be read → `INPUT_UNREADABLE`. A `--pull` file that isn't a `pull plan` reply's `data` → `INPUT_INVALID`. With `--file` and no `--only`, only `named` is listed.
+2. **Resume, or start.** The ledger last `touched` with the same `mode` and `only` is **resumed** when it isn't logged and either isn't finished, or is an unattended one that finished with a count above 0: that run stopped before its log line, and its counts would be lost. A scheduled run's ledger isn't resumed by a run of another slot, or of none, while the first is still going (step 5): a new one is started. `finished` and `steps_failed` are cleared, `attempts` gains now, `slot` becomes this run's, and its inputs keep their ids, `kind` and `before`. Otherwise a new one is started. A session doesn't resume a scheduled run's ledger, or the reverse: the budget and the counts of one are not the other's.
 3. **The inputs.** Each place is listed. A new input gets `before`: the newest source with its key (the end of its `replaces` chain), or `null`. It is the ledger's mark of what the brain held before the run.
 4. **What an earlier attempt did** is read again from the brain, never from the ledger's word:
    - **taken in, proposed, a duplicate or dropped,** and its effect is still there (§5.50.4): it stays closed, and isn't taken twice;
    - **written, not closed:** its key has a source newer than `before`, and the input is open. The run stopped between the two. It stays open with `written`: `{ "source", "notes" }`, and the skill finishes that input from what is there: what `note new` wrote is not written again, and only what is missing is added. The program doesn't close it, since it can't know which proposals were still to come;
    - **anything else** (set aside, failed, blocked, empty, or an effect that is gone, such as a source that Git took away) is open again;
-   - **no longer listed,** its place `listed` and nothing written: it closes as `gone` (you moved the file, or took Ready off the row).
-5. **Written by another ledger's run.** A new ledger looks for step 4's second case in the older ledgers too, and takes that input's `before` from there, unless a later ledger closed it. When that run is still **going**, the input has `busy: true` and is set aside with `OTHER_RUN`. A scheduled run is going while its lock is alive (§5.21.3 step 4); any other, while its ledger isn't finished and `touched` is less than 3 hours old.
+   - **no longer listed,** its place not `failed` and nothing written: it closes as `gone` (you moved the file, took Ready off the row, or unlinked the place);
+   - **its place is `failed` now:** an input that was set aside, blocked, empty or failed stays so, since the place can't say more about it.
+5. **Written by another ledger's run.** A new ledger looks for step 4's second case in the older ledgers too, and takes that input's `before` from there, unless a later ledger closed it as taken in, proposed, a duplicate or dropped. An input that was set aside or failed after its source was written is therefore still `written` in the next run, never a duplicate of its own unfinished source. When that run is still **going**, the input has `busy: true` and is set aside with `OTHER_RUN`. A scheduled run is going while its lock is alive (§5.21.3 step 4); any other, while its ledger isn't finished and `touched` is less than 3 hours old.
 6. **A file the brain already has.** A `file` or `repo-file` whose `before` isn't `null` holds the same bytes as that source: it closes as `duplicate`. A row or a meeting doesn't, since it may have been edited: the skill's dry run says (`DUPLICATE_SOURCE`).
 
-`data` = `{ "run": "<ledger id>", "resumed": false, "places": { … }, "open": [ … ], "closed": [ … ], "budget": 10 }`. `open` is sorted by `at`, then id, with the `pulled` after the others (§6.1): `{ "id", "kind", "key", "place", "at", "before", "written"?, "busy"?, "files"? }`. `closed` has each closed input with its outcome. `budget` is `null` in a session. Listing again at once gives the same ids, states and order.
+`data` = `{ "run": "<ledger id>", "resumed": false, "places": { … }, "open": [ … ], "closed": [ … ], "budget": 10 }`. `open` is sorted by `at`, then id, with the `pulled` after the others (§6.1): `{ "id", "kind", "key", "place", "at", "before", "written"?, "busy"?, "files"? }`. `closed` has each closed input in the same form, with its outcome. `files` names each file of this listing as `{ "place", "path" }`: its name in the drop folder, its path in the repo, or the path you gave. `budget` is `null` in a session. Listing again at once gives the same ids, states and order.
 
 #### 5.50.4 `inputs close`
 
@@ -79,7 +82,7 @@ One outcome per call. The program checks it, and an outcome it can't see is refu
 
 | Outcome | Closes when the program sees | Counted as |
 |---|---|---|
-| `--taken` | a source with the input's key since the listing; **and** no `draft` note of that source, or of a file attached to it, that `proposal backlog` would claim (§5.6): each is in a `review_notes`; **and** at least one note or proposal that rests on the source. `--no-notes` stands in for the last one, for an input that held nothing to keep beyond its text or a task: it is recorded with `notes: 0` | `inputs` |
+| `--taken` | a source with the input's key since the listing; **and** no `draft` note of that source, or of a file attached to it, that `proposal backlog` would claim (§5.6): each is in a `review_notes`; **and** at least one note or proposal that rests on the source, its meeting or a file attached to it. `--no-notes` stands in for the last one, for an input that held nothing to keep beyond its text or a task: it is recorded with `notes: 0` | `inputs` |
 | `--proposed <prp id>` | that proposal, created on the day of the listing or later, whose `source` is a source with the input's key, or its meeting: a re-read that changed no text and led to a proposal | `inputs` |
 | `--duplicate <src id>` | that source, and it isn't one written for this input since the listing. The program sees that it exists; that it says the same is the skill's dry run, or its comparison for a capture that repeats a source | nothing |
 | `--dropped` | for a `pulled` item, its digest or never digest in `_connected/passed.json`, not as `failed`, once `pull record` ran (§5.46.3); for a `file`, a `meeting-file` log line with its hash (you marked it a meeting, §5.37) | nothing |
@@ -142,13 +145,13 @@ Each input is in one row only, except a failed one, which is in `inputs` and `fa
 
 #### 5.50.6 What a scheduled run's ledger does to its outcome
 
-`run-due` reads the ledger once the write list is checked (§5.21.3 step 9) and before it records the end, for a `catch-up` whose outcome is still `complete`, `nothing` included. It looks for the ledger with the run's `slot` whose last attempt is at or after the run's `started`. With none, or one that isn't complete, the run is recorded as `failed`, reason `incomplete`, with `open` (the count) and `places` (the failed ones; `["all"]` with no ledger). So an agent that skips a row and prints `Run outcome: complete.` doesn't pass.
+`run-due` reads the ledger once the write list is checked (§5.21.3 step 9) and before it records the end, for a `catch-up` whose outcome is still `complete`, `nothing` included. It looks for the ledger with the run's `slot` whose last attempt is at or after the run's `started`. With none, or one that isn't complete, the run is recorded as `failed`, reason `incomplete`, with `open` (the count) and `places` (the failed ones, Notion's with its reason, as `notion:login`; `["all"]` with no ledger). So an agent that skips a row and prints `Run outcome: complete.` doesn't pass.
 
 Every other outcome stands, and is read first (§5.21.4, §5.21.3 step 9):
 - **`failed`** for any reason (the agent's exit code, `timeout`, `died`, `wrote-outside`, or a Git that can't be read) keeps its reason. The ledger isn't touched: what it closed stays closed while its effect is in the brain's files, which the ledger reads without Git, and the next scheduled run resumes the rest.
 - **`waiting`** keeps its question. An input left open still shows in the log line's `open`.
 
-`run-due` never writes the ledger. `status` says it in `run-problem:catch-up` (§5.2), `<words>` being `didn't account for everything: ` and, joined by `, `, `<n> inputs left out` and each failed place in the words of `failures`; with no ledger, `didn't list its inputs`. When the run's log line also has `failures`, this is the one line shown.
+`run-due` never writes the ledger. `status` says it in `run-problem:catch-up` (§5.2), `<words>` being `didn't account for everything: ` and, joined by `, `, `<n> inputs left out` (`1 input left out`; nothing for 0) and each failed place in the words of `failures`; with no ledger, `didn't list its inputs`. When the run's log line also has `failures`, this is the one line shown.
 
 #### 5.50.7 What stays with the skill, and the limits
 
