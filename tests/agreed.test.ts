@@ -15,7 +15,7 @@ import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import { area, meeting, note, project, snapshot, world, type NoteSpec } from "./assistant-world.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
 import { agreeAllNotes, brain, withPassages } from "./helpers.ts";
-import { bodies, configure, decide, plan, proposalFiles, readText, runWeek, tree } from "./weekly-world.ts";
+import { bodies, configure, decide, plan, proposalFiles, readText, record, runWeek, tree } from "./weekly-world.ts";
 
 const NOW = "2026-11-09T08:00:00Z";
 const NEXT = "2026-11-16T08:00:00Z";
@@ -490,13 +490,17 @@ test("the weekly row names at most three notes, counts the rest, and they come n
   assert.deepEqual(await findings(root), []);
 });
 
-test("the line counts toward Your week's 450 words", async (context) => {
+test("the line counts toward Your week's 450 words, and record refuses an unreadable state", async (context) => {
   const root = await reviewedWorld(context);
   const long = (words: number) => (planData: any) => ({ in_short: `${Array.from({ length: words }, () => "word").join(" ")}.`, highlights: ["- Nothing new this week."], focus_first: ["- No overdue, stalled or blocked work."], planData: undefined });
   await replace(root, PER_PATH, "Works on Harbor", "Works on Quarry");
   const refused = await runWeek(root, snapshot({ as_of: NOW }), NOW, { prose: long(415) } as any);
   assert.equal(refused.record!.json.error.code, "WEEKLY_TOO_LONG", refused.record!.stdout);
   assert.deepEqual(await named(root), [`${PER}:body`], "a refused row names nothing");
+  await writeFile(join(root, AGREED_PATH), "{");
+  const before = await tree(root);
+  assert.equal((await record(root, refused.input, NOW)).json.error.code, "AGREED_UNREADABLE");
+  assert.deepEqual(await tree(root), before);
 });
 
 test("the record of a decision: the proposal's fingerprint, the same before and after; a later decision replaces it; a given one is refused", async (context) => {
@@ -589,4 +593,21 @@ test("a withheld note whose title was changed by hand is in the row by type and 
   const week = await runWeek(root, snapshot({ as_of: NOW }), NOW);
   assert.equal(week.record!.code, 0, week.record!.stdout);
   assert.ok((await readText(root, week.record!.json.data.path)).includes(`**Changed without your yes:** decision ${target.id} (title). If`));
+});
+
+test("recover undoes the note and the state together when a journaled write can't be committed", async (context) => {
+  const root = await reviewedWorld(context);
+  await replace(root, PER_PATH, /^title: .*$/m, "title: Lena Hart\naliases: [Lena, Lena]");
+  await agreeAllNotes(root);
+  commitAll(root);
+  const before = [await readText(root, PER_PATH), await readText(root, AGREED_PATH)];
+  await mkdir(join(root, ".git/hooks"), { recursive: true });
+  git(root, "config", "core.hooksPath", ".git/hooks");
+  await writeFile(join(root, ".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const cleaned = await run(root, ["cleanup", "apply"]);
+  assert.notEqual(cleaned.json.data?.applied?.length, 1, cleaned.stdout);
+  assert.deepEqual([await readText(root, PER_PATH), await readText(root, AGREED_PATH)], before);
+  assert.equal(git(root, "status", "--porcelain"), "");
+  await rm(join(root, ".git/hooks/pre-commit"));
+  assert.equal((await run(root, ["cleanup", "apply"])).json.data.applied.length, 1);
 });
