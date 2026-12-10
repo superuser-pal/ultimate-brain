@@ -217,7 +217,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-514 | An edit nobody agreed, a record of each decision: the contract | `spec/cli/`, `spec/schema.md`, `spec/weekly-review.md` | wave 1 | `done` (#600) |
 | CC-515 | An edit nobody agreed, a record of each decision: the CLI | `src/`, `tests/` | after CC-514 | `todo` |
 | CC-516 | Backup signals in `brain status`: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1 | `todo` |
-| CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `todo` |
+| CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `done` (#638) |
 | CC-518 | The secret scan stops a commit when it can't run | `spec/setup.md`, `spec/cli/`, `src/`, `templates/brain/`, `tests/` | wave 1 | `done` (#613) |
 | CC-520 | Staged publication for unattended runs: the design and its decision | a design document, a decision | wave 1 | `todo` |
 | CC-521 | Context packs: the contract | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md` | wave 1 | `todo` |
@@ -626,7 +626,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.9, in `status`'s file after CC-505. Three signals, each its own line and its own field in `--json`: notes changed and not committed (a count, no names of withheld notes); commits ahead of the last known upstream (from the local record, with no fetch); a push the program saw fail (recorded by the command that pushed, cleared by the next push that works). "No upstream" keeps its own message. The status line and the unattended run's report carry the worst one. The program commits and pushes nothing new by itself.
 **Acceptance:** tests cover each signal alone, all three, a brain with no upstream, and a clean brain (no line); the status makes no network call; a withheld note's title is never printed; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-517 · A quote, a number and a date are checked against the passage they cite (0138 §2, 0140 §2) · `todo`
+### CC-517 · A quote, a number and a date are checked against the passage they cite (0138 §2, 0140 §2) · `done` (#638)
 **Release:** 0.20.0
 **Changelog:** `brain lint` reports a quote, a number or a date in a note that is not in the passage the note cites.
 **Output:** contract first, then code. Taken out of CC-378 and CC-380 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §2 so that it ships in 0.20.0: the "From 0138" and "From 0140" parts of those two rows are this row's rules, word for word, with [0138](../decisions/0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) §2 and [0140](../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §2. The contract in `lint`'s file and `spec/schema.md`; then the lint rule and its tests. It reads what today's extract schema gives a passage; passage ids for other kinds of source are not part of it.
