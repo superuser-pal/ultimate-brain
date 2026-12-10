@@ -83,6 +83,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
 ├── _runs/<job>.json, _runs/lock   this computer's scheduled runs, their bound and the run lock (JSON, not a note; gitignored, never in Git; cli.md §5.21.1; 0.20.0)
 ├── _runs/sync.json       this computer's newest Notion pull and the plans applied from it (JSON, not a note; gitignored, never in Git; cli.md §5.14; 0.20.0)
+├── _runs/inputs.json     the run ledger: what this computer's runs had to take in, and how each input ended, by id (JSON, not a note; gitignored, never in Git; cli.md §5.50; 0.20.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
 └── .claude/agents/brain-reader.md   the sub-agent that reads source text, with reading tools only (product-owned; capture-and-review §16; 0.20.0)
 ```

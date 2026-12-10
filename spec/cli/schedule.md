@@ -159,6 +159,8 @@ Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.
 | `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11) |
 | `paused` | its slot fell while the schedule was paused | — |
 
+`failed` also has the reason `incomplete`, with the keys `open` and `places` (§5.50.6; CC-512).
+
 `says` is at most 200 characters, cut at a word with `…`. The log stays on this computer and is read by `status` and the status line only; the problem report reads only `outcome`, `reason` and the times (§5.43).
 
 **A slot counts as run** when this computer's log has a run for it, or a log line in Git has `slot=` with it for that job (§3.9): a run on another computer that did work commits its line; one that found nothing writes no line, and this computer then runs the slot itself, which finds nothing too.
