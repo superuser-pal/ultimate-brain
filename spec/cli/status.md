@@ -40,7 +40,7 @@ Read-only health summary; the first call of every skill.
       "drop_folder": { "proposed": "~/Documents/brain-dropbox/", "exists": false, "default_read_by": null, "others": [] }
     },
     "branch": { "working": "main", "from": "origin-head", "current": "add-notes", "on_working": false, "unmerged": [ { "branch": "add-notes", "commits": 2 } ] },
-    "backup": { "working": "main", "uncommitted": 0, "upstream": null, "ahead": null, "push_failed": null, "worst": "backup-none" }
+    "backup": { "working": "main", "uncommitted": 0, "upstream": null, "ahead": null, "push_failed": null, "unreadable": [], "worst": "backup-none" }
 } }
 ```
 
@@ -94,7 +94,8 @@ A run that **found nothing** has `last.outcome` `complete` with `nothing: true`:
 | `schedule-old-entries` | `entry.old` isn't empty | `Your schedule still uses its old entries on this computer: say "schedule my brain" to update them.` | yes |
 | `repo-not-found:<name>` | a `repos` entry with `found` `false` | `The linked repo <name> isn't at its path on this computer.` | yes |
 | `backup-push-failed` | `backup.push_failed` isn't `null` (below) | `Not backed up: <reason>. Say "fix my backup".` | **never** (0112 §4: data loss) |
-| `backup-none` | `backup.working` is set, `backup.upstream` is `null` and `setup.finished` is `true` (until then the setup line says it) | `Your brain has no backup on this computer: say "fix my backup".` | yes |
+| `backup-unreadable` | `backup.unreadable` isn't empty (below) | `Can't tell whether your brain is backed up: its history couldn't be read. Say "fix my backup".` | **never** (0142 §3.1: not being able to see is never a clean result) |
+| `backup-none` | `backup.working` is set, `backup.upstream` was read and is `null`, and `setup.finished` is `true` (until then the setup line says it) | `Your brain has no backup on this computer: say "fix my backup".` | yes |
 | `backup-ahead` | `backup.ahead` above 0 | `<n> changes not backed up yet: say "fix my backup".` (`1 change`) | yes: quiet until the last known upstream moves (below) |
 | `backup-uncommitted` | `backup.uncommitted` above 0 | `<n> changed notes not saved in your brain's history yet, so no backup has them: say "save my changes".` (`1 changed note`, `has it`) | yes |
 | `skills-drift` | `skills.state` is `drift` (§5.28) | that state's message | yes |
@@ -110,19 +111,20 @@ A key is **withdrawn** when its condition no longer holds: the next good run of 
 
 **Off by your choice.** `off_by_choice` lists what the user turned off, each **never** a warning and never a `setup.next` (0112 §4): `schedule:<job>` (a slot `off`, or `settings.schedule` `off`: `Daily catch-up: off by your choice.`, `Weekly review: off by your choice.`), `paused` (`Scheduled runs: paused by you until <D Mon>.`, or `until you resume them`), `module:<name>` (each module off: `<Module>: off by your choice.`, the module's name capitalised, `Orgs: off by your choice.`), `gh` and `markitdown` (`off`: `The GitHub CLI: off by your choice.`, `MarkItDown: off by your choice.`), `notion-credits` (the latest `prerequisites` line has `credits=no`: `Notion Brain Assistant: not set up (no Notion credits).`) and `minutes-prompt` (its `meetings` lacks `notion-ai`: `The minutes prompt: not set up (your meetings don't use Notion AI).`). A skill shows them only when the user asks what is off.
 
-**The backup (0.20.0, decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.9).** `backup` says whether the brain's work has reached its backup. It is `null` when `branch` is. It is computed offline: no fetch and no other network call, only read-only Git commands in the brain folder and one local file. `status` commits, pushes and writes nothing.
+**The backup (0.20.0, decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.9).** `backup` says whether the brain's work has reached its backup. It is `null` when `branch` is and the brain folder has no `.git` of its own: **a brain inside a larger repository has no `branch`, so it has no backup signal.** It is computed offline: no fetch and no other network call, only read-only Git commands in the brain folder and one local file. `status` commits, pushes and writes nothing.
 
 ```json
 "backup": { "working": "main", "uncommitted": 2, "upstream": { "name": "origin/main", "commit": "<full hash>" }, "ahead": 3,
-            "push_failed": { "at": "2026-12-03T10:22:00Z", "reason": "GitHub sign-in needed" }, "worst": "backup-push-failed" }
+            "push_failed": { "at": "2026-12-03T10:22:00Z", "reason": "GitHub sign-in needed" }, "unreadable": [], "worst": "backup-push-failed" }
 ```
 
 - `working`: `branch.working`. The backup is that branch's: work on another branch is `branch.unmerged`'s.
-- `uncommitted`: how many note files (`.md` files in the note folders, schema §2, `_proposals/` included) `git status` lists as changed, new or deleted; a moved note counts as two. A count only: no path or title, so a withheld note is counted and never named. `null` when Git can't be read.
+- `uncommitted`: how many note files (`.md` files in the note folders, schema §2, `_proposals/` included) `git status` lists as changed, new or deleted; a moved note counts as two. A count only: no path or title, so a withheld note is counted and never named.
 - `upstream`: the working branch's upstream as this computer last saw it (its remote-tracking ref), or `null` when it has none or the ref doesn't exist.
 - `ahead`: how many commits the working branch has that `upstream` lacks; `null` when `upstream` is. What another computer pushed since is not known here.
 - `push_failed`: the failed push the program recorded in `_runs/push.json` (this computer's, gitignored), `{ "at", "reason" }`, or `null`. Only a command that pushes writes the record, and `brain upgrade` is the only one (§5.15 step 8); a skill's own failed push isn't seen, and shows as `ahead`. The record no longer counts once a push has worked, by whoever made it: `upstream` contains the record's commit, or `ahead` is 0. `status` leaves the file; the next push by a command that works removes it. **A record that exists and can't be read counts as a failed push**, `{ "at": null, "reason": "the push failed" }`, until `ahead` is 0.
-- `worst`: the first of `backup-push-failed`, `backup-none`, `backup-ahead`, `backup-uncommitted` that `attention.warnings` holds, or `null`. An acknowledged one is passed over. The status line (§5.42) and an unattended run's report (§6.1) carry this one.
+- `unreadable`: which of `branch`, `uncommitted`, `upstream` and `ahead` a Git command failed to read, in that order; each such field, and what depends on it, is `null`, which then means unknown. `branch` is there when the brain folder has a `.git` and `branch` (above) is still `null`; nothing else of Git is then read. A failed check of whether `upstream` contains a record's commit isn't listed: it leaves `push_failed` standing.
+- `worst`: the first of `backup-push-failed`, `backup-unreadable`, `backup-none`, `backup-ahead`, `backup-uncommitted` that `attention.warnings` holds, or `null`. An acknowledged one is passed over. The status line (§5.42) and an unattended run's report (§6.1) carry this one.
 
 **How a session uses it.** The next attended session (any skill that opens with `status`) says each `attention.warnings` message in one line, run problems and missed runs first, **at most 3 lines** (#550 default 3), then `<k> more: say "show my brain's warnings".` It never repeats an acknowledged one or an off-by-choice one. Human output (without `--json`) prints the same lines after the setup line. This replaces the schedule line above, whose three cases are `schedule-not-installed:<job>`, `schedule-mismatch` and `schedule-not-recorded`.
 
