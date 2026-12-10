@@ -51,8 +51,8 @@ export type UnsafeItem = { kind: ScanKind } & Origin;
 
 export async function readPackContent(brain: Brain): Promise<PackContent> {
   const caller = { folder: brain.root };
-  const reach = await listReach(brain, caller);
-  const opening = await openingPack(brain, caller, { budget: Infinity, unrestricted: true });
+  const reach = await listReach(brain, caller, { toCarry: true });
+  const opening = await openingPack(brain, caller, { budget: Infinity, toCarry: true });
   const layer = await keyLayer(brain, caller);
   return {
     rules: reach.data.rules.map((text, index) => ({ rule: index + 1, text })).filter(({ text }) => !text.startsWith(DROP_FOLDER)),

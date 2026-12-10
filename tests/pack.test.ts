@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { runCli } from "../src/cli.ts";
 import { keyLayer } from "../src/lib/answers.ts";
 import { openBrain } from "../src/lib/brain.ts";
+import { carriedText } from "../src/lib/carried-text.ts";
 import { buildForms, DESTINATIONS, readPackContent, type PackContent } from "../src/lib/pack.ts";
 import { estimateTokens } from "../src/lib/recall.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
@@ -457,4 +458,59 @@ test("status compares the short form when it is there, and reads a file whose da
   await edit(dir, "areas/clients.md", "title: Clients", "title: Customers");
   const changed = await cli(dir, ["status"]);
   assert.ok(changed.json.data.attention.warnings.some((entry: { message: string }) => entry.message === 'Your context pack for ChatGPT is older than what your brain holds now: say "make my context pack for ChatGPT".'));
+});
+
+const DECISION_FILE = "2026-12-03-use-supabase-for-auth.md";
+const MARK = `^[src-ex1a3b4c#¶1:${"0a".repeat(4)}]`;
+
+test("carried text: a link to a file of the brain becomes its text, a bare path a note, a passage mark goes, and an id and a web link stay (§5.48.2)", () => {
+  const root = join(import.meta.dirname, "no-such-brain");
+  const carried = carriedText(root, ["knowledge/people/ana.md", "projects/acme/project.md"], ["knowledge/decisions/quokka.md", "projects/quokka/project.md"]);
+  const cases: Array<[string, string]> = [
+    ["Follow [the auth decision](../../knowledge/decisions/use-auth.md), see dec-7k2m9q4x", "Follow the auth decision, see dec-7k2m9q4x"],
+    ['[Ana [the PM]](<knowledge/people/ana.md> "Ana") leads', "Ana [the PM] leads"],
+    ["[Ana](./ana.md#role) and [gone](../gone/x.md)", "Ana and gone"],
+    ["Not [The quokka](../decisions/quokka.md) or [Quokka [x]](knowledge/decisions/Quokka.md?a#b)", "Not a note or a note"],
+    ["[Quokka](../../projects/quokka/) and [../decisions/use-auth.md](../decisions/use-auth.md)", "a note and a note"],
+    ["Read knowledge/decisions/use-auth.md, `ana.md`. And **../decisions/gone.md**—now", "Read a note, `a note`. And **a note**—now"],
+    ["See knowledge\\decisions\\use-auth.md:12, sources/files/plan.pdf and projects/acme", "See a note, a note and a note"],
+    ["knowledge/decisions/salary-is-95k and knowledge/decisions/use%2Dauth.md", "a note and a note"],
+    [`${join(root, "knowledge/decisions/use-auth.md")} is it`, "a note is it"],
+    [`Launch in May. ${MARK} Then rest${MARK}`, "Launch in May. Then rest"],
+    ["See [the docs](https://example.invalid/knowledge/ana.md) or https://example.invalid/a/b.md", "See [the docs](https://example.invalid/knowledge/ana.md) or https://example.invalid/a/b.md"],
+    ["Design and/or build 24/7, CI/CD, 10/12/2026, areas/projects ^[inferred]", "Design and/or build 24/7, CI/CD, 10/12/2026, areas/projects ^[inferred]"],
+    ["~/notes/x.md, /srv/shared/x.md and x@example.md", "~/notes/x.md, /srv/shared/x.md and x@example.md"],
+  ];
+  for (const [text, expected] of cases) assert.equal(carried(text, "knowledge/people/maria.md"), expected);
+});
+
+test("an excluded note that is linked and named by a bare path leaves neither its title nor its slug in either form", async (context) => {
+  const dir = await excludedWorld(context);
+  const path = "knowledge/decisions/2026-12-01-quokka-budget.md";
+  const naming = (up: string) => `Follow [The quokka budget](${up}${path}) and ${up}${path}`;
+  await rules(dir, `- ${naming("")}`, `- See [auth](knowledge/decisions/${DECISION_FILE})`);
+  await memory(dir, "mem-cccc0001", naming("../../../"));
+  const long = `${"word ".repeat(57)}[The quokka budget is very long and is cut](../../../${path})`;
+  await memory(dir, "mem-cccc0002", long);
+  await put(dir, "memories/2026/12/mem-cccc0003.md", { id: "mem-cccc0003", type: "memory", title: "Body", lifecycle: "reviewed", scope: "general", confidence: "verified", origin: "acme-api", sources: ["agent:claude-code/2026-12-01-session"], ...dates }, `Body: ${naming("../../../")}\n`);
+  await area(dir, "area-cccc0001", `Area of ${path}`, { summary: naming("../") });
+  await person(dir, "per-cccc0001", "Rosa", { facts: { role: naming("../../") } });
+  await project(dir, "prj-cccc0001", "Roadmap", { status: "Active" }, { people: ["per-cccc0001"], facts: { plan: naming("../../") } });
+  await decision(dir, "dec-cccc0001", naming("../../"), { projects: ["prj-cccc0001"] });
+  const run = await cli(dir, ["pack", "chatgpt"]);
+  assert.equal(run.code, 0, run.text);
+  const full = await read(dir, FULL);
+  const said = full + await read(dir, SHORT) + run.text + await run.human();
+  assert.equal(said.toLowerCase().includes(EXCLUDED_WORD), false, said);
+  for (const line of ["- Follow a note and a note", "- See auth", "- Body: Follow a note and a note", "### Area of a note", "- Plan: Follow a note and a note", "- Rosa — Follow a note and a note · Roadmap", "- Decision 2026-12-01: Follow a note and a note (accepted)"]) assert.ok(full.split("\n").includes(line), `${line}\n${full}`);
+  assert.ok(full.includes(`${"word ".repeat(57)}a note\n`), "changed before the memory is cut");
+});
+
+test("a web link that is private still refuses the pack, and one that isn't stays", async (context) => {
+  const dir = await fixtureCopy(context);
+  await rules(dir, "- Read [the guide](https://example.invalid/guide.md)");
+  assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
+  assert.match(await read(dir, SHORT), /^- Read \[the guide\]\(https:\/\/example\.invalid\/guide\.md\)$/m);
+  await rules(dir, `- Read [the page](https://www.notion.so/Plan-${NOTION_PAGE})`);
+  assert.deepEqual((await cli(dir, ["pack", "chatgpt"])).json.error.details, [{ kind: "id", item: "rule", rule: 2 }]);
 });

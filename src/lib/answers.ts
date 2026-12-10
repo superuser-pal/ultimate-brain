@@ -3,6 +3,7 @@ import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Brain } from "./brain.ts";
+import { carriedText, type CarriedText } from "./carried-text.ts";
 import type { Warning } from "./command.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
 import { selectKeyLayer, type KeyLayer } from "./key-layer.ts";
@@ -48,10 +49,11 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   return { data: { context, notes: readNotes(notes, args.ids, rule.eligible, rule.viewWithheld) }, warnings };
 }
 
-export async function openingPack(brain: Brain, caller: AnswerCaller, args: { budget: number; task?: string; unrestricted?: boolean }): Promise<Answer<Pack>> {
-  const { notes, loaded, warnings, root, identity } = await openBrainFor(brain, caller);
+export async function openingPack(brain: Brain, caller: AnswerCaller, args: { budget: number; task?: string; toCarry?: boolean }): Promise<Answer<Pack>> {
+  const opened = await openBrainFor(brain, caller);
+  const { notes, loaded, warnings, root, identity } = opened;
   const work = await readWork(root, notes, brain.config);
-  return { data: buildPack({ notes, loaded, caller: identity, work, ...args }), warnings };
+  return { data: buildPack({ notes, loaded, caller: identity, work, budget: args.budget, ...(args.task === undefined ? {} : { task: args.task }), ...(args.toCarry === true ? { carried: carriedFrom(brain, opened) } : {}) }), warnings };
 }
 
 export async function findMemories(brain: Brain, caller: AnswerCaller, args: { query: string; limit: number; includeSuperseded: boolean }): Promise<Answer<Search>> {
@@ -59,15 +61,18 @@ export async function findMemories(brain: Brain, caller: AnswerCaller, args: { q
   return { data: searchMemories(notes, loaded, identity, args.query, args.limit, args.includeSuperseded), warnings };
 }
 
-export async function listReach(brain: Brain, caller: AnswerCaller): Promise<Answer<Reach>> {
-  const { notes, loaded, warnings, root, identity } = await openBrainFor(brain, caller);
+export async function listReach(brain: Brain, caller: AnswerCaller, args: { toCarry?: boolean } = {}): Promise<Answer<Reach>> {
+  const opened = await openBrainFor(brain, caller);
+  const { notes, loaded, warnings, root, identity } = opened;
+  const rules = await readMyRules(brain.root);
+  const carried = args.toCarry === true ? carriedFrom(brain, opened) : null;
   const inBrain = (await realpath(root)) === (await realpath(brain.root));
   return {
     data: {
       caller: { ...identity, brain: inBrain },
       style: styleLines(brain.config),
       rules_block: RULES_BLOCK_LINE,
-      rules: await readMyRules(brain.root),
+      rules: carried === null ? rules : rules.map((rule) => carried(rule, "AGENTS.md")),
       rules_apply_here: inBrain,
       memories: listMemories(notes, loaded, identity),
       track: trackLists(notes, loaded, identity, inBrain),
@@ -77,9 +82,17 @@ export async function listReach(brain: Brain, caller: AnswerCaller): Promise<Ans
 }
 
 export async function keyLayer(brain: Brain, caller: AnswerCaller): Promise<Answer<KeyLayer>> {
-  const { notes, loaded, warnings } = await openBrainFor(brain, caller);
+  const opened = await openBrainFor(brain, caller);
+  const { notes, loaded, warnings } = opened;
   const exclusions = contextFor(notes, loaded);
-  return { data: selectKeyLayer(notes, (note) => nothingRestricted(note, exclusions), brain.config), warnings };
+  return { data: selectKeyLayer(notes, (note) => nothingRestricted(note, exclusions), brain.config, carriedFrom(brain, opened)), warnings };
+}
+
+function carriedFrom(brain: Brain, { notes, loaded, identity, unread }: Awaited<ReturnType<typeof openBrainFor>>): CarriedText {
+  const { eligible } = ruleFor(brain.root, notes, loaded, identity, false);
+  const exclusions = contextFor(notes, loaded);
+  const keptOut = notes.filter((note) => eligible(note) === null || !nothingRestricted(note, exclusions)).map((note) => note.path);
+  return carriedText(brain.root, notes.map((note) => note.path), [...keptOut, ...unread]);
 }
 
 function guard(brain: Brain): void {
@@ -91,7 +104,7 @@ async function openBrainFor(brain: Brain, caller: AnswerCaller) {
   guard(brain);
   const { root, caller: identity } = await readCaller(caller.folder);
   const { notes, problems } = await scanNotes(brain.root);
-  return { notes, loaded: requireSuppressions(brain.root), warnings: leftOutCounts(problems), root, identity };
+  return { notes, loaded: requireSuppressions(brain.root), warnings: leftOutCounts(problems), unread: problems.map((problem) => problem.path), root, identity };
 }
 
 async function openWithRule(brain: Brain, caller: AnswerCaller, historical: boolean) {
