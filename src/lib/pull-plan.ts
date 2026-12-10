@@ -147,7 +147,7 @@ function dashed(pageId: string): string {
 function keyOf(rule: PullRule, item: ListedItem): string {
   if (!isRow(rule)) return `app:${rule.kind}/${item.id!}`;
   if (rule.kind === "notion") return `notion:${dashed(item.id!)}`;
-  return `app:sheets/${rule.entry.id!}/${sha256(`${rule.entry.sheet!}\n${item.values!.title!}`).slice(0, 16)}`;
+  return `app:sheets/${rule.entry.id!}/${sha256(`${rule.entry.sheet!}\n${withoutKeys(item.values!.title!)}`).slice(0, 16)}`;
 }
 
 function judge(rule: PullRule, listed: ListedItem): JudgedItem {

@@ -2,6 +2,7 @@ import type { PassedFile, PassList, SkippedItem } from "./connected.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import type { LogEntry } from "./log.ts";
 import { UNREAD_KINDS, type PlannedItem, type PullPlan } from "./pull-plan.ts";
+import { withoutKeys } from "./pulled-keys.ts";
 
 const LISTS = ["taken", "never", "same", "failed"] as const;
 const REASONS = ["transient", "duplicate", "empty"];
@@ -31,7 +32,7 @@ function planProblems(plan: unknown, rule: string): InputProblem[] {
   check("repeated", Array.isArray(plan.repeated));
   check("unread", isRecord(plan.unread) && Object.entries(plan.unread).every(([kind, count]) => (UNREAD_KINDS as readonly string[]).includes(kind) && isCount(count)));
   check("stale", Array.isArray(plan.stale) && plan.stale.every((digest) => typeof digest === "string" && DIGEST.test(digest)));
-  const isItem = (item: unknown) => isRecord(item) && typeof item.key === "string" && [item.digest, item.never_digest].every((digest) => typeof digest === "string" && DIGEST.test(digest));
+  const isItem = (item: unknown) => isRecord(item) && typeof item.key === "string" && (plan.rule !== "drive" || typeof item.path === "string") && [item.digest, item.never_digest].every((digest) => typeof digest === "string" && DIGEST.test(digest));
   check("batches", Array.isArray(plan.batches) && plan.batches.every((batch) => isRecord(batch) && Array.isArray(batch.items) && batch.items.every(isItem)));
   return problems;
 }
@@ -80,7 +81,7 @@ export function checkResult(input: unknown, rule: string, sourceKeys: ReadonlySe
 export function updatedPassList(before: PassList, result: PullResult, at: string, liveRules: ReadonlySet<string>): { list: PassList; skippedAdded: number } {
   const { plan } = result;
   const items = plannedItems(plan);
-  const passedFiles = result.passed.map(({ key, reason }): PassedFile => ({ rule: "drive", key, path: items.get(key)!.path!, digest: items.get(key)!.digest, reason, at }));
+  const passedFiles = result.passed.map(({ key, reason }): PassedFile => ({ rule: "drive", key, path: withoutKeys(items.get(key)!.path!), digest: items.get(key)!.digest, reason, at }));
   const passedKeys = new Set(passedFiles.map((file) => file.key));
   const settled = new Set([...result.taken, ...result.never, ...result.same, ...passedKeys].map((key) => items.get(key)!.digest));
   const stale = new Set(plan.refused ? [] : plan.stale);

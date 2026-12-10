@@ -447,6 +447,35 @@ test("Sheet rows: keyed by tab and title; of two with one title the first in the
   assert.doesNotMatch(line, /Acme/);
 });
 
+test("a key in a file's name is not kept in the pass list, and the file still stays out until it changes", async (context) => {
+  const w = await world(context);
+  await w.connected("drive");
+  const token = FAKE["anthropic-key"]!;
+  const items = [file(1, { path: `Keys/${token}.pdf` }), file(2, { path: `${FAKE["private-key"]} old.pdf` })];
+  const plan = await w.ok(w.plan("drive", { items }));
+  await w.ok(w.record("drive", { plan, passed: keys(plan).map((key: string) => ({ key, reason: "empty" })) }));
+  assert.deepEqual((await w.json("_connected/passed.json")).files.map((entry: any) => entry.path), ["Keys/[key removed: anthropic-key].pdf", "[key removed: private-key]"]);
+  for (const name of await readdir(w.dir, { recursive: true, withFileTypes: true })) {
+    if (name.isFile()) assert.equal((await readFile(join(name.parentPath, name.name), "utf8")).includes(token), false, name.name);
+  }
+  assert.equal((await w.run("lint")).json.data.issues.some((issue: any) => issue.rule === "connected-record"), false);
+  const again = await w.ok(w.plan("drive", { items }));
+  assert.deepEqual([again.passed, again.taken], [2, 0]);
+  const changed = await w.ok(w.plan("drive", { items: [{ ...items[0], changed: "2026-12-06T00:00:00Z" }, items[1]] }));
+  assert.deepEqual([changed.passed, keys(changed)], [1, ["app:drive/file001"]]);
+});
+
+test("a Sheet row's key is computed from its title without the key in it, and the row comes in once", async (context) => {
+  const w = await world(context);
+  await w.database("sheet", "sheets");
+  const listing = { items: [{ row: 2, tags: ["checked"], values: { title: `Acme ${FAKE["slack-token"]}` } }] };
+  const [item] = planned(await w.ok(w.plan("database:sheet", listing)));
+  assert.equal(item.key, `app:sheets/${SHEET}/${sha("Clients\nAcme [key removed: slack-token]").slice(7, 23)}`);
+  await w.ok(w.source({ source_key: item.key, kind: "row", pulled_by: "database:sheet" }, item.body));
+  const again = await w.ok(w.plan("database:sheet", listing));
+  assert.deepEqual([again.duplicate, again.taken], [1, 0]);
+});
+
 test("pull record refuses a key outside the plan, one given twice, a taken item with no source, and a plan of another rule, and writes nothing", async (context) => {
   const w = await world(context);
   await w.connected("gmail");
