@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { parse } from "yaml";
+
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
@@ -301,10 +303,40 @@ test("the merge-ready workflow recomputes when CI completes and may read check r
   assert.match(workflow, /^  workflow_run:\n    workflows: \[CI\]\n    types: \[completed\]$/m);
   assert.match(workflow, /^      checks: read$/m);
   assert.match(workflow, /github\.event\.workflow_run\.pull_requests\[0\]\.number/);
-  // The CI workflow's job ids are the check-run names the status waits for.
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(ci, /^name: CI$/m);
   for (const job of ["test", "test-windows"]) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
+});
+
+test("CI tests a PR's push once, whatever the PR's base, and every push to main (decision 0143)", () => {
+  const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  assert.deepEqual(ci.on, { push: { branches: ["main"] }, pull_request: null });
+  for (const job of ["test", "test-windows"]) assert.equal(ci.jobs[job].if, undefined, job);
+  assert.deepEqual(ci.concurrency, {
+    group: "ci-${{ github.event.pull_request.number || github.run_id }}",
+    "cancel-in-progress": "${{ github.event.action == 'synchronize' }}",
+  });
+});
+
+test("merge-ready's runs for one PR wait for each other, and none is cancelled (decision 0143)", () => {
+  const { concurrency } = parse(readFileSync(new URL("../.github/workflows/merge-ready.yml", import.meta.url), "utf8"));
+  assert.match(concurrency.group, /^merge-ready-\$\{\{ github\.event\.pull_request\.number \|\| github\.event\.issue\.number /);
+  assert.deepEqual([concurrency["cancel-in-progress"], concurrency.queue], [false, "max"]);
+});
+
+test("merge-ready turns green on a done row below later fixes once CI passes after the reviewer's pass, and never on another commit's pass (decision 0143)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const status = (options) => {
+    assert.equal(run("merge-ready.mjs", ["12"], { root, env: { PATH: mergeReadyPath(root, options) } }).status, 0);
+    return readFileSync(join(root, "status"), "utf8");
+  };
+  const listed = JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude Code): pass at abcdef0\n\nSmall findings, for an issue:\n- P2 docs/x.md:3: a typo" }]]);
+  const running = status({ review: listed, checks: "test\\tin_progress\\t\\ntest-windows\\tqueued\\t\\n" });
+  assert.match(running, /^state=failure$/m);
+  assert.match(running, /^description=CI at abcdef0: test is running, test-windows is running$/m);
+  assert.match(status({ review: listed }), /^state=success$/m);
+  assert.match(status({ review: JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude Code): pass at 1234567" }]]) }), /^state=failure$/m);
 });
 
 test("merge refuses while test-windows failed on the head commit (decision 0124)", (t) => {
