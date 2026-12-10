@@ -479,6 +479,8 @@ test("carried text: a link to a file of the brain becomes its text, a bare path 
     [`Launch in May. ${MARK} Then rest${MARK}`, "Launch in May. Then rest"],
     ["See [the docs](https://example.invalid/knowledge/ana.md) or https://example.invalid/a/b.md", "See [the docs](https://example.invalid/knowledge/ana.md) or https://example.invalid/a/b.md"],
     ["Design and/or build 24/7, CI/CD, 10/12/2026, areas/projects ^[inferred]", "Design and/or build 24/7, CI/CD, 10/12/2026, areas/projects ^[inferred]"],
+    ["Start at src/index.ts on React/Node.js, see [the code](src/index.ts) and knowledge/decisions", "Start at src/index.ts on React/Node.js, see [the code](src/index.ts) and knowledge/decisions"],
+    ["[The plan](../../sources/files/plan.pdf), ../files/plan.pdf, log/salary and src/salary.md", "The plan, a note, a note and a note"],
     ["~/notes/x.md, /srv/shared/x.md and x@example.md", "~/notes/x.md, /srv/shared/x.md and x@example.md"],
   ];
   for (const [text, expected] of cases) assert.equal(carried(text, "knowledge/people/maria.md"), expected);

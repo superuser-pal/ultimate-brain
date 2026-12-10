@@ -15,11 +15,17 @@ const WEB = /^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|www\.)/i;
 const FILE_URL = /^file:\/\//i;
 const DRIVE_OR_SERVER = /^(?:[A-Za-z]:[\\/]|\\\\)/;
 const MARKDOWN_FILE = /\.md(?![a-z0-9])/i;
-const FILE_NAME = /\.[A-Za-z][A-Za-z0-9]{0,7}$/;
+const FROM_HERE = /^\.\.?\//;
 const HOST = /^[\w-]+(?:\.[\w-]+)+$/;
 
 const folded = (path: string): string => path.normalize("NFC").toLowerCase();
-const inNoteFolder = (path: string): boolean => (NOTE_FOLDERS as readonly string[]).includes(folded(path.split("/")[0]!));
+const OWN_FOLDERS = new Set<string>([...NOTE_FOLDERS, "log", "packs", "_connected", "_assistant", "_weekly", "_runs", ".claude"]);
+const FOLDER_NAMES = new Set<string>([...OWN_FOLDERS, "briefs", "people", "orgs", "meetings", "decisions", "questions", "references", "notion", "files", "text", "apps", "agents"]);
+
+function inOwnFolder(path: string): boolean {
+  const segments = folded(path).split("/");
+  return segments.length > 1 && OWN_FOLDERS.has(segments[0]!) && !segments.every((segment) => FOLDER_NAMES.has(segment));
+}
 
 export function carriedText(root: string, paths: readonly string[], keptOut: readonly string[]): CarriedText {
   const known = new Set([...paths, ...keptOut].map(folded));
@@ -27,30 +33,29 @@ export function carriedText(root: string, paths: readonly string[], keptOut: rea
   const among = (places: readonly string[], set: ReadonlySet<string>) =>
     places.map(folded).some((place) => [place, `${place}.md`, `${place}/project.md`].some((path) => set.has(path)));
 
-  const namesFile = (word: string, fromPath: string): boolean => {
-    if (WEB.test(word) && !FILE_URL.test(word)) return false;
-    const path = plainPath(word);
+  const isFileOfBrain = (target: string, fromPath: string): boolean => {
+    if (WEB.test(target) && !FILE_URL.test(target)) return false;
+    const path = plainPath(target);
     const segments = path.split("/");
-    if (segments.length === 1 && (path.includes("@") || !MARKDOWN_FILE.test(path))) return false;
-    if (segments.length > 1 && HOST.test(segments[0]!)) return false;
-    const places = insideBrain(root, word, fromPath);
+    if (segments.length === 1 ? path.includes("@") : HOST.test(segments[0]!)) return false;
+    const places = insideBrain(root, target, fromPath);
     if (places.length === 0) return false;
-    if (MARKDOWN_FILE.test(path) || FILE_NAME.test(path) || among(places, known)) return true;
-    return segments.at(-1)!.includes("-") && (path.startsWith(".") || inNoteFolder(path)) && places.some(inNoteFolder);
+    if (MARKDOWN_FILE.test(path)) return true;
+    if (segments.length === 1) return false;
+    if (among(places, known)) return true;
+    return (isAbsolute(path) || FROM_HERE.test(path) ? places : [posix.normalize(path)]).some(inOwnFolder);
   };
 
   return (text, fromPath) => oneLine(text)
     .replace(new RegExp(`\\s*(?:${PASSAGE_REF.source})`, "g"), "")
     .replace(LINK, (link: string, label: string, inside: string) => {
       const target = inside.trim().replace(LINK_TITLE, "").replace(/^<(.*)>$/, "$1");
-      if (target === "" || target.startsWith("#") || (WEB.test(target) && !FILE_URL.test(target))) return link;
-      const places = insideBrain(root, target, fromPath);
-      if (places.length === 0) return link;
-      return among(places, hidden) ? A_NOTE : label;
+      if (!isFileOfBrain(target, fromPath)) return link;
+      return among(insideBrain(root, target, fromPath), hidden) ? A_NOTE : label;
     })
     .replace(WORD, (word) => {
       const bare = word.replace(/[.:!?_]+$/, "");
-      return namesFile(bare, fromPath) ? `${A_NOTE}${word.slice(bare.length)}` : word;
+      return isFileOfBrain(bare, fromPath) ? `${A_NOTE}${word.slice(bare.length)}` : word;
     });
 }
 
@@ -72,7 +77,7 @@ function insideBrain(root: string, target: string, fromPath: string): string[] {
     const place = relative(root, path).replaceAll("\\", "/");
     if (isWithin(place)) return [place];
     const fromRoot = path.replace(/^\/+/, "");
-    return path.startsWith("/") && (inNoteFolder(fromRoot) || !fromRoot.includes("/")) ? [fromRoot] : [];
+    return path.startsWith("/") && (inOwnFolder(fromRoot) || !fromRoot.includes("/")) ? [fromRoot] : [];
   }
   return [posix.join(posix.dirname(fromPath), path), posix.normalize(path)].filter(isWithin);
 }
