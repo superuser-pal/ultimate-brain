@@ -15,7 +15,8 @@ import { unmatchedLine } from "../src/lib/weekly-record.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import { area, meeting, note, project, snapshot, world, type NoteSpec } from "./assistant-world.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { agreeAllNotes, brain, brainOnPath, fixtureCopy, withPassages } from "./helpers.ts";
+import { agreeAllNotes, brainOnPath, fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { bodies, configure, decide, plan, proposalFiles, readText, record, runWeek, tree } from "./weekly-world.ts";
 
 const NOW = "2026-11-09T08:00:00Z";
