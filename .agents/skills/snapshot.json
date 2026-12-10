@@ -5,13 +5,13 @@
   "cli": ">=0.20.0-0 <0.21.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "0fdb74b15f3eb8dc2c7ad3d6e2a2be1fddb89db6"
+    "commit": "5b0f1cf898485fd2461118ee1d968808f1e9aaa8"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-c67b18837dbc08095926b50397dbdbe650ff666f53b672bb0f921a99c63ee48c",
+  "integrity": "sha256-2219a51aee0082c73f310066f62132d84d6da21938f2e5686261b1fb3e50ae7b",
   "skills": [
     {
       "name": "brain-apply",
@@ -44,8 +44,8 @@
         },
         {
           "path": "references/publish.md",
-          "sha256": "1f45710c11f0cf74b2cc60a813c724daf0541396e6fb1323c336eea2d8c33b26",
-          "bytes": 15104
+          "sha256": "b7124cad5027f21207d290c06003903141d3494afa13abd3eab639d5ae840145",
+          "bytes": 15304
         },
         {
           "path": "references/read-only-pass.md",
@@ -198,8 +198,8 @@
         },
         {
           "path": "references/sources.md",
-          "sha256": "e11a6e81ad2bc9e710d705ffe1c6b79ce885b76f3430c7ea4c0b17d93fb17693",
-          "bytes": 35089
+          "sha256": "20f65a1d5ea810ac2d19e8fc6c522f3faa24e837b9aa9cdede531e761de0fb37",
+          "bytes": 35168
         },
         {
           "path": "references/task-document.md",
