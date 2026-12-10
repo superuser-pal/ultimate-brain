@@ -282,7 +282,7 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 - `pull rule` logs `pull-rule - rule=<app> action=<created|changed|removed>`.
 - The skill logs a write to a row of your database (capture-and-review §14.9.6) with `brain log row-write - database=<name> role=<role> outcome=<written|changed|declined|failed>`: `changed` when the value moved since you saw it and the write was asked again, `declined` when you said no.
 
-**The mark's line (0.20.0).** `brain mine` logs its line as §5.48 gives it: ids and field names only.
+**The mark's line (0.20.0).** `brain mine` logs its line as §5.49 gives it: ids and field names only.
 
 **The run's slot (0.20.0, §5.21.1).** When the CLI writes a `catch-up` line with `mode=unattended` (`brain log`, §5.11) or a `weekly` line with `mode=unattended` (`brain weekly record`, or `brain log weekly`, weekly-review.md §9.2), and the environment has `UB_RUN_SLOT` holding a UTC timestamp and `UB_RUN_JOB` naming that line's job (`catch-up`, or `weekly-review` for `weekly`), it adds `slot=<that timestamp>` as the line's last pair. A `slot` in the arguments is replaced. So a run that did work on any computer marks its slot in Git, and `status` and `run-due` count that slot as run (§5.2, §5.21.3). A run that found nothing writes no line, as before.
 
@@ -414,7 +414,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.2 | `pull plan` | [pull.md](cli/pull.md) |
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
-| 5.48 | `brain mine` | [mine.md](cli/mine.md) |
+| 5.49 | `brain mine` | [mine.md](cli/mine.md) |
 
 ## 6. Standard sequences (for skills)
 

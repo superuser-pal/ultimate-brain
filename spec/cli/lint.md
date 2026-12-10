@@ -115,7 +115,7 @@ A note is compared when it has an agreed state, whatever its `lifecycle` says no
 **What counts as agreed.** Three things, and nothing else:
 1. **An applied proposal**, whoever applied it under its rules: `chat`, `tick` or `cleanup` (schema §11.6).
 2. **Any other write by a command of the program**: a note created, a Lifecycle you set in Notion, accepted wording, a relation's other half. A skill or an agent that edits the file itself is no command.
-3. **A change you marked as yours** (§5.48).
+3. **A change you marked as yours** (§5.49).
 
 **How a command keeps it.** Every command that writes a knowledge note updates `_agreed/state.json` in the same operation (§3.6, and its journal when it has one), and lists it among the paths it changed, so it goes in the same commit:
 - **The note becomes `reviewed`**, or is created so: its entry is the whole note as written. Your yes covers the draft as it was, hand edits included.
@@ -125,7 +125,7 @@ A note is compared when it has an agreed state, whatever its `lifecycle` says no
 
 The file is no part of a Weekly row item's base, nor of the files an undo checks for changes: every command touches it.
 
-**Once.** A finding ends, and lint stops naming it, when a weekly row has named it ([weekly-review.md](../weekly-review.md) §3.2), when you mark it (§5.48), or when the field has its agreed value again. Until then each lint names it; lint writes nothing. A later edit of a field a row has named is a new finding, since the value differs from `reported`.
+**Once.** A finding ends, and lint stops naming it, when a weekly row has named it ([weekly-review.md](../weekly-review.md) §3.2), when you mark it (§5.49), or when the field has its agreed value again. Until then each lint names it; lint writes nothing. A later edit of a field a row has named is a new finding, since the value differs from `reported`.
 
 **The baseline.** `init` writes the file with no notes. `upgrade` writes it when it is missing, from every reviewed note as it is that day, uncommitted edits included (§5.15 step 5b): nothing that happened before is ever a finding. With no file, lint reports nothing of this rule and no other command creates it.
 
