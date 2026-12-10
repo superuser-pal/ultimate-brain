@@ -3,11 +3,18 @@ import type { Job } from "./schedule.ts";
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const JOB_OF_OP: Record<string, Job> = { "catch-up": "catch-up", weekly: "weekly-review" };
 
+function slotOfJob(env: NodeJS.ProcessEnv, job: Job): string | null {
+  const slot = env.UB_RUN_SLOT;
+  return env.UB_RUN_JOB !== job || slot === undefined || !UTC.test(slot) || Number.isNaN(Date.parse(slot)) ? null : slot;
+}
+
+export const catchUpSlot = (env: NodeJS.ProcessEnv): string | null => slotOfJob(env, "catch-up");
+
 export function withRunSlot<T extends ReadonlyArray<readonly [string, string | number]>>(op: string, pairs: T, env: NodeJS.ProcessEnv): Array<readonly [string, string | number]> {
   const job = JOB_OF_OP[op];
   const unattended = pairs.some(([key, value]) => key === "mode" && value === "unattended");
-  const slot = env.UB_RUN_SLOT;
-  if (job === undefined || !unattended || env.UB_RUN_JOB !== job || slot === undefined || !UTC.test(slot) || Number.isNaN(Date.parse(slot))) return [...pairs];
+  const slot = job === undefined ? null : slotOfJob(env, job);
+  if (slot === null || !unattended) return [...pairs];
   return [...pairs.filter(([key]) => key !== "slot"), ["slot", slot]];
 }
 

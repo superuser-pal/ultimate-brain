@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 
 import { isRecord } from "./input.ts";
+import { leftOutWords } from "./inputs-counts.ts";
 import { logLinesOf } from "./runs.ts";
 import { JOB_NAMES, scheduleSetting, type Job } from "./schedule.ts";
 import type { ScheduleFacts } from "./schedule-status.ts";
@@ -74,6 +75,7 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     const reason = last.reason ?? "exit";
     let words = PROBLEM_WORDS[reason];
     if (reason === "wrote-outside") words = `changed files it may not: ${(last.paths ?? []).join(", ")}; check them in a session`;
+    if (reason === "incomplete") words = leftOutWords(last.open ?? 0, last.places ?? ["all"]);
     if (reason === "agent-not-found") words = `didn't find ${agent}: say "schedule my brain"`;
     if (words === undefined) words = last.outcome === "not-run" ? "didn't run" : "stopped with an error";
     return { words, when: last.slot };
