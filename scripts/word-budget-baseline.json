@@ -1,0 +1,90 @@
+{
+  "block": 2396,
+  "operations": [
+    {
+      "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
+      "skill": "brain-setup",
+      "words": 2552
+    },
+    {
+      "operation": "connect the brain to Notion, or turn a module on or off",
+      "skill": "brain-connect-notion",
+      "words": 3280
+    },
+    {
+      "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
+      "skill": "brain-catch-up",
+      "words": 3618
+    },
+    {
+      "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
+      "skill": "brain-ingest",
+      "words": 4518
+    },
+    {
+      "operation": "turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071)",
+      "skill": "brain-ingest",
+      "words": 4518
+    },
+    {
+      "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",
+      "skill": "brain-apply",
+      "words": 3191
+    },
+    {
+      "operation": "pull Notion edits and new rows, republish notes",
+      "skill": "brain-sync",
+      "words": 3205
+    },
+    {
+      "operation": "answer a question from the brain, or write a report on a subject",
+      "skill": "brain-query",
+      "words": 2992
+    },
+    {
+      "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
+      "skill": "brain-repos",
+      "words": 2431
+    },
+    {
+      "operation": "track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it",
+      "skill": "brain-workflow",
+      "words": 2270
+    },
+    {
+      "operation": "take an existing project's plans and tasks (a Markdown plan, issues, Notion tasks) into a connected workflow",
+      "skill": "brain-workflow-adopt",
+      "words": 1072
+    },
+    {
+      "operation": "review the structure of your work: what's overdue, stalled, missing a next step or misplaced, and turn your thoughts into tasks, projects and captures",
+      "skill": "ultimate-assistant",
+      "words": 2218
+    },
+    {
+      "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",
+      "skill": "brain-reflect",
+      "words": 2104
+    },
+    {
+      "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
+      "skill": "brain-weekly-review",
+      "words": 3804
+    },
+    {
+      "operation": "learn how the system works (\"how do I…\", \"why didn't…\")",
+      "skill": "brain-howto",
+      "words": 1560
+    },
+    {
+      "operation": "change the Notion structure (databases, properties, views)",
+      "skill": "brain-notion-change",
+      "words": 1873
+    },
+    {
+      "operation": "change how the brain talks to them (\"talk to me more simply\", \"shorter answers\", \"go back to normal\")",
+      "skill": "brain-setup",
+      "words": 2552
+    }
+  ]
+}
