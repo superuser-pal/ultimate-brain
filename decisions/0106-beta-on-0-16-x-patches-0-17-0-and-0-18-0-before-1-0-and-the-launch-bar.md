@@ -11,6 +11,7 @@
 **Amended by:** [0112](0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) (2026-11-22): §5's Español ships in 0.19.0, its rules unchanged; 0.18.0 holds fourteen features from the LifeOS study; three feature releases come before 1.0.0, which is cut after 0.19.0 (§6 to §8 unchanged)
 **Amended by:** [0113](0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) (2026-11-23): §5's Español ships in 0.20.0, its rules unchanged; 0.18.0 holds Factories and Domain homes and 0.19.0 the fourteen features; 1.0.0 is cut after 0.20.0 (§6 to §8 unchanged)
 **Amended by:** [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) (2026-11-27): §5's Español ships in 0.21.0, its rules unchanged, after the access layer in 0.20.0; 1.0.0 is cut after 0.21.0 (§6 to §8 unchanged); §2's invitations (U-31, U-32, U-28) go ahead on the latest release
+**Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §5's Español ships in 0.24.0, its rules unchanged; 1.0.0 is cut after 0.24.0 (§6 to §8 unchanged)
 
 ## Context
 

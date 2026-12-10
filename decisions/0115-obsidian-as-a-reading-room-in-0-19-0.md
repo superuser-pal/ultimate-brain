@@ -7,6 +7,7 @@
 **Keeps:** Markdown and Git canonical, Notion as the human interface and the place where you act ([0101](0101-where-notion-ai-and-the-brain-each-write.md)); [0002](0002-link-syntax.md) (standard relative Markdown links and no `[[wikilinks]]` in a note the brain writes; Obsidian an optional viewer); the vision's "Obsidian is never required"; [0015](0015-notion-access-via-mcp.md) (the brain's program reads no Notion); [0049](0049-documents.md) and [0100](0100-keep-a-task-as-a-document.md) (your own text is kept as a Document); [0091](0091-other-peoples-text-keeps-its-links.md); [0103](0103-first-things-first-and-upgrades-with-unrelated-work.md) (an upgrade works around unrelated uncommitted work); [0104](0104-product-design-principles.md); every rule of 0112 and 0113
 **Amended by:** [0117](0117-a-factory-starter-for-repo-new-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also holds a factory starter for `brain repo new`; this decision's rules don't change
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): Obsidian ships in 0.20.0, its rules unchanged
+**Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): Obsidian ships in 0.23.0, its rules unchanged
 
 ## Context
 
