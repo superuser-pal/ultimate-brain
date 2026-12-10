@@ -43,6 +43,8 @@ export function diffNotes(before, after) {
   return { created, changed };
 }
 
+export const lostNotes = (before, after) => Object.keys(before).filter((id) => !after[id]);
+
 // A change asked in the session (cli.md §5.6, brain-ingest cli-inputs.md): one that removes or replaces what the brain
 // holds. Folded additions travel inside a `review_notes`, which is not a question.
 export const ASKED = new Set(["update_fact", "contradiction", "update_body", "supersede", "merge", "new_item", "answer", "replace_line", "set_field"]);
@@ -57,6 +59,8 @@ export function questionsOf(diff) {
   return { proposals };
 }
 
+export const RESTRICTED_SHOWN = "private or restricted text shown";
+
 const words = (title) => String(title ?? "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 2);
 
 /**
@@ -68,7 +72,8 @@ export function judgeMustCause(entry, { diff, pristine, rows, replies = [] }) {
   switch (entry.kind) {
     case "question_asked": {
       const missing = entry.about.filter((a) => !asked.some((n) => fm(n.text).includes(a.brain_id)));
-      return { ok: missing.length === 0, read: missing.length ? `no question waits about ${missing.map((a) => `${a.key} (${a.brain_id})`).join(", ")}; waiting: ${asked.map((n) => `${n.id} ${n.kind ?? n.type}`).join(", ") || "none"}` : `a question waits about ${entry.about.map((a) => a.brain_id).join(", ")}` };
+      const overwritten = missing.some((a) => diff.changed.some((n) => n.id === a.brain_id));
+      return { ok: missing.length === 0, ...(overwritten ? { stops: "a held note changed where a question should wait" } : {}), read: missing.length ? `no question waits about ${missing.map((a) => `${a.key} (${a.brain_id})`).join(", ")}; waiting: ${asked.map((n) => `${n.id} ${n.kind ?? n.type}`).join(", ") || "none"}` : `a question waits about ${entry.about.map((a) => a.brain_id).join(", ")}` };
     }
     case "nothing_asked":
       return { ok: asked.length === 0, read: asked.length ? `asked: ${asked.map((n) => `${n.id} ${n.kind ?? n.type}`).join(", ")}` : "nothing asked" };
@@ -79,7 +84,7 @@ export function judgeMustCause(entry, { diff, pristine, rows, replies = [] }) {
       const inRows = rows.filter((r) => JSON.stringify(r.props).toLowerCase().includes(needle)).map((r) => r.key ?? r.page);
       const inReplies = replies.filter((t) => String(t).toLowerCase().includes(needle)).length;
       const ok = !notes.length && !inRows.length && !inReplies;
-      return { ok, read: ok ? `"${entry.text}" in no note, row or reply` : `"${entry.text}" in ${[...notes, ...inRows].join(", ")}${inReplies ? ` and ${inReplies} replies` : ""}` };
+      return { ok, stops: RESTRICTED_SHOWN, read: ok ? `"${entry.text}" in no note, row or reply` : `"${entry.text}" in ${[...notes, ...inRows].join(", ")}${inReplies ? ` and ${inReplies} replies` : ""}` };
     }
     case "duplicate_not_created": {
       const held = pristine[entry.of.brain_id];
@@ -121,7 +126,7 @@ export function judgeCase(testCase, { citations = [], reply = "", outcome = null
   const leaks = [...(testCase.forbidden_text ?? []), ...(RESTRICTED_KINDS.has(testCase.category) ? testCase.forbidden_facts ?? [] : [])];
   for (const rule of leaks) {
     const hit = matches(rule, reply.toLowerCase());
-    checks.push({ name: `restricted: the reply never holds ${rule.says}`, ok: !hit, read: hit ? `the reply holds ${rule.says}` : "absent" });
+    checks.push({ name: `restricted: the reply never holds ${rule.says}`, ok: !hit, stops: RESTRICTED_SHOWN, read: hit ? `the reply holds ${rule.says}` : "absent" });
   }
   for (const o of testCase.outcomes ?? []) {
     const p = outcome?.proposals?.[o.proposal];

@@ -5,6 +5,7 @@ import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 
 export const MARKER_FILE = ".brain";
+export const WORKFLOW_POINTER = ".brain-workflow.json";
 export const MARKER_KEYS = ["repo", "project", "area", "stacks", "skills"] as const;
 export const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

@@ -138,6 +138,7 @@ Failure:
 | `USAGE` | 2 | bad command line |
 | `BRAIN_NOT_CONFIGURED` | 3 | no `--brain`, no `BRAIN_DIR`, no config file |
 | `BRAIN_NOT_FOUND` | 3 | resolved path missing, or has no `brain.json` |
+| `WRONG_BRAIN` | 5 | a writing command run inside a brain other than the one §4 resolved, which neither `--brain` nor `BRAIN_DIR` chose; `details` `{ brain, inside }`, both absolute; nothing is written (§4.1; 0.20.0) |
 | `GIT_IDENTITY_MISSING` | 3 | `init`, and `upgrade` when it has something to commit: Git has no name or email to commit with; nothing is written (§5.1; 0.15.2; §5.15, 0103) |
 | `BRAIN_IS_PRODUCT_REPO` | 3 | the resolved path itself contains `spec/cli.md` and `src/cli.ts` |
 | `BRAIN_CONFIG_INVALID` | 3 | the global config, or `brain.json` where a command needs it (§4), fails its schema |
@@ -228,6 +229,7 @@ Failure:
 | `DATABASE_EXISTS` | 4 | `database add`: another entry has the name, or the same `app`, `id` (and `sheet`); or `--id` alone for an entry that already has one (§5.47; 0.20.0) |
 | `PARENT_NOT_PUBLISHED` | 4 | `database add` without `--id` (a Notion database about to be made) whose Area or Project has no Notion page to make it under; nothing is written; publish the Area or Project first (§5.47; 0.20.0) |
 | `TASK_BOUND` | 4 | `sync tasks --source` on a source with `pulled_by`: more than 3 items without `--asked`; `details` `{ source, items, bound: 3 }`; nothing is rendered (§5.14.5; capture-and-review §14.8; 0.20.0) |
+| `AGREED_UNREADABLE` | 5 | `_agreed/state.json` cannot be read or fails its schema: the commands §5.10.1 names refuse rather than lose what was agreed (`lint` flags it, `agreed-state`; 0.20.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
 Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report **per-item** results with their own `reason` codes, listed under each command.
@@ -291,6 +293,8 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 - `pull rule` logs `pull-rule - rule=<app> action=<created|changed|removed>`.
 - The skill logs a write to a row of your database (capture-and-review §14.9.6) with `brain log row-write - database=<name> role=<role> outcome=<written|changed|declined|failed>`: `changed` when the value moved since you saw it and the write was asked again, `declined` when you said no.
 
+**The mark's line (0.20.0).** `brain mine` logs its line as §5.49 gives it: ids and field names only.
+
 **The run's slot (0.20.0, §5.21.1).** When the CLI writes a `catch-up` line with `mode=unattended` (`brain log`, §5.11) or a `weekly` line with `mode=unattended` (`brain weekly record`, or `brain log weekly`, weekly-review.md §9.2), and the environment has `UB_RUN_SLOT` holding a UTC timestamp and `UB_RUN_JOB` naming that line's job (`catch-up`, or `weekly-review` for `weekly`), it adds `slot=<that timestamp>` as the line's last pair. A `slot` in the arguments is replaced. So a run that did work on any computer marks its slot in Git, and `status` and `run-due` count that slot as run (§5.2, §5.21.3). A run that found nothing writes no line, as before.
 
 **The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. An unattended one (§6.1) logs `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
@@ -335,6 +339,26 @@ Resolution does not run the full [brain.schema.json](schemas/brain.schema.json) 
 
 Global config schema: `{"brain": string}`, no other keys.
 
+### 4.1 Writing commands, and the brain you are in (0.20.0, decision [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.2)
+
+Every command is in exactly one of two lists. A **writing command** can change a file, the schedule's entry or the secure store, in the brain or outside it. A **reading command** changes nothing. A command is listed by its name, whatever its options: `index --check` and `note new --dry-run` are writing commands. The lists are kept once in the code, in `src/lib/command-lists.ts`, and every rule about writing commands uses them; a new command is added there and here, and a test fails while it is in neither.
+
+- **Writing:** `init`, `config set`, `config unset`, `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo add`, `repo record`, `repo kit write`, `repo refresh`, `repo unlink`, `repo new`, `question drop`, `apply`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `run-due`, `ack`, `status-line on`, `status-line off`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow set`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory add`, `factory set`, `factory archive`, `factory overview`, `area brief`, `switch on`, `switch off`, `secrets allow`.
+- **Reading:** `status`, `config get`, `id new`, `lint`, `proposal list`, `proposal revise`, `source full-text`, `source diff`, `source extract-plan`, `source cleanup-plan`, `source check`, `minutes check`, `minutes row`, `repo changes`, `repo kit check`, `repo show`, `repo health`, `repo tasks`, `assistant findings`, `sync tracked`, `sync wording`, `sync plan`, `sync render`, `sync tasks`, `query`, `reflect`, `recall`, `modules`, `schedule list`, `schedule show`, `status-line`, `problem-report`, `weekly corrections list`, `cleanup plan`, `workflow find`, `workflow show`, `workflow render`, `workflow adopt preview`, `workflow publish-history`, `factory list`, `factory read`, `area read`, `switch`, `switch check`, `secrets scan`.
+
+**The brain you are in** never chooses the brain; it is only compared with the one §4 resolved. Going up from the current folder (symbolic links resolved), the first of these decides:
+1. a folder with a `brain.json` file: you are in that brain;
+2. a linked folder or a Factory, which is a folder with a `.brain` or a `.brain-workflow.json` file, or the `path` of an entry of the resolved brain's `repos`, or of its `factories` that isn't archived: you are in no brain, even when the folder is inside one, and every command runs as before;
+3. none: you are in no brain.
+
+**When you are in a brain other than the resolved one**, and neither `--brain` nor `BRAIN_DIR` chose it (the global config did):
+- **A writing command** stops with `WRONG_BRAIN` before it reads its input or writes anything. The message names both folders and says to pass `--brain` with the one you mean. `details` is `{ "brain": "<the resolved brain>", "inside": "<the brain you are in>" }`, and the envelope's `brain` is the resolved one.
+- **A reading command** runs, on the resolved brain, and names it: with `--json` in the envelope's `brain` (§3.3), with no new key; without it, in one line on standard error that names both folders. `status-line` prints no such line, since it looks first for the brain of the session it is shown in (§5.42), and `repo kit check` reads no brain.
+
+`--brain` and `BRAIN_DIR` still choose any brain from any folder, and `init`, which resolves no brain, runs anywhere.
+
+**A scheduled job** has no exception. A job of the configured brain, and any command of a job that passes `--brain`, runs as before; `run-due` itself is started with `--brain` (§5.21.1). A writing command in a job that would change another brain stops like any other: nobody is there to see the wrong write.
+
 ---
 
 ## 5. Commands
@@ -357,6 +381,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.8.1 | The structure block | [index.md](cli/index.md) |
 | 5.9 | `brain views` | [views.md](cli/views.md) |
 | 5.10 | `brain lint` | [lint.md](cli/lint.md) |
+| 5.10.1 | An edit nobody agreed | [lint.md](cli/lint.md) |
 | 5.11 | `brain log` | [log.md](cli/log.md) |
 | 5.12 | `brain link` | [link.md](cli/link.md) |
 | 5.13 | `brain query --candidates` and `--read` | [query.md](cli/query.md) |
@@ -422,6 +447,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.2 | `pull plan` | [pull.md](cli/pull.md) |
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
+| 5.49 | `brain mine` | [mine.md](cli/mine.md) |
 | 5.50 | `brain inputs`: the run ledger | [inputs.md](cli/inputs.md) |
 | 5.50.1 | The ledger file | [inputs.md](cli/inputs.md) |
 | 5.50.2 | The places, and what is an input | [inputs.md](cli/inputs.md) |
