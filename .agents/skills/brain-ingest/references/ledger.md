@@ -21,7 +21,7 @@ When Notion can't be read, pass `--notion-failed login` or `--notion-failed unre
 **The user asked for only some of what the place holds** (one meeting, the Inbox without the meetings): take those in, then close the rest with `LEFT_BY_USER` (section 2). They stay Ready (a file stays in the queue). The report doesn't call them skipped or list them under Needs you: at most one short line says how many still wait ("3 more are Ready").
 
 The reply's `data` has `run` (the id every later command takes), `resumed` (an earlier run was left open: go on with it), `open` (the inputs to take, in order) and `closed` (those already settled; a file closed as `duplicate` moves to `processed/` as sources.md says). For an input in `open`:
-- **`written: { source, notes }`:** an earlier run stopped after writing it. Finish from what is there: write no note again, add only the proposals, log line and commit that are missing, then close it `--taken`. Never `--duplicate`.
+- **`written: { source, notes }`:** an earlier run wrote its source and didn't finish it (it stopped, or set it aside, or failed after that). Finish from what is there: write no note again, add only the proposals, log line and commit that are missing, then close it `--taken`. Never `--duplicate`.
 - **`busy: true`:** another run has it. Leave it, and close it `--deferred question --code OTHER_RUN`.
 
 **Closed, but still Ready, with subjects and ids:** it still goes through [selection.md](selection.md) §6, since a task can be missing for a note that is already in.
@@ -56,4 +56,4 @@ For all that are left at once: `brain inputs close --rest --run <run> --deferred
 
 - **`complete: true`:** write the report.
 - **`complete: false` with inputs in `open`:** go back for each one, as SKILL.md step 13 says, in a catch-up too (the same inputs still open after a second try: stop and name them). An input that can't be taken in is closed with the reason that applies (section 2), never left open.
-- **`failed_places`** (Notion, the drop folder, a linked repo, a database) can't be closed: name each under Needs you. With nothing in `open`, the report follows.
+- **`failed_places`** (Notion, the drop folder, a linked repo, a database) can't be closed: name each under Needs you. With nothing in `open`, the answer stays `complete: false` (exit code 1) however often you finish: don't run it again, and go on to the report.

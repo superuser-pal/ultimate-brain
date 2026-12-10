@@ -129,7 +129,7 @@ A meeting's Tasks are created once, by its ingest, from the meeting's own items 
    2. **Get paths:** run the batch with `--dry-run`, with bodies that contain **no links** between notes of this batch. Read each note's `path` from the result. Never guess a path: long titles are shortened, and taken names get `-2`.
       **A person or org skipped as `WITHHELD_MATCH`**: never write them again under another title; read [references/cli-inputs.md](references/cli-inputs.md), "A person or org skipped as WITHHELD_MATCH", before the next dry run.
    3. **Add the links** between batch notes using those paths (relative to each note's own folder), and run the dry run again until it passes.
-   4. **On `INPUT_INVALID`:** read each detail's pointer and message, fix the item, and retry. Never drop a note silently to get past an error.
+   4. **On `INPUT_INVALID`:** read each detail's pointer and message, fix the item, and retry. The next try may name another problem: fix that too. Never drop a note silently to get past an error.
 
    **A meeting's or Document's Area follows its projects** (decision 0105 §2): when the meeting note, or a Document this run writes, has `projects` and no `area`, read [references/cli-inputs.md](references/cli-inputs.md), "A meeting's or Document's Area", before the next dry run. An `area` the user set stays.
 
@@ -156,9 +156,9 @@ A meeting's Tasks are created once, by its ingest, from the meeting's own items 
 
     **Push** after the run's last commit, per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
 
-13. **Report** in three lines (decision 0037), once per run however many inputs it took. **First, the gate: `brain inputs finish --run <run>`** (references/ledger.md; inside a catch-up, the catch-up runs it). **The run ends only when it answers `complete: true`.** Until then, the next thing you do is a command, never a closing message: one that says what is left, or asks the user to run it again, ends the run with that work undone.
+13. **Report** in three lines (decision 0037), once per run however many inputs it took. **First, the gate: `brain inputs finish --run <run>`** (references/ledger.md; inside a catch-up, the catch-up runs it). **The run ends only when it answers `complete: true`, or only `failed_places` are left.** Until then, the next thing you do is a command, never a closing message: one that says what is left, or asks the user to run it again, ends the run with that work undone.
     - **`complete: false`:** go back for each input in `open` now. Take it in (step 3 for a meeting, references/sources.md for the rest), or close it with the reason that applies. Publish what that wrote, then finish again. "Not processed yet" is never a reason.
-    - **The same inputs still open after a second try:** stop, and name each with what was refused. Don't loop. A place that couldn't be read (`failed_places`) is named too, and doesn't hold the report.
+    - **The same inputs still open after a second try:** stop, and name each with what was refused. Don't loop. A place in `failed_places` is named too.
     - **A question to the user** (the pre-check, a part) still ends the turn; their answer goes on with the same run.
     - **An input with no ledger** (pasted text, a web page) is done when it has its `ingest:` commit, or one named reason: a blocker above, `DUPLICATE_SOURCE`, its checked row written instead, a failure with its error, or the user's "stop" or "skip".
     - **Keep replies short, so there is room for every input:** when you need a few fields of a long `--json` reply, filter it (`jq`, or a short `python3 -c`), and print no input's text beyond the one reading it needs.

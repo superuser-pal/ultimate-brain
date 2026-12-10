@@ -67,7 +67,7 @@ Detail for the catch-up's steps 1 and 2. Read only the sections of the steps tha
 
 ## Step 1.15: The run's inputs
 
-15. `brain inputs list --snapshot <snapshot.json>`, with `--pull <file>` for each `pull plan` reply of step 1.14 (its `data`, saved) and `--unattended` in an unattended run. When Notion couldn't be read, `--notion-failed login` or `--notion-failed unreachable` in place of the snapshot. Keep `run`: every later `inputs` command takes it.
+15. `brain inputs list --snapshot <snapshot.json>`, with `--pull <file>` for each `pull plan` reply of step 1.14 (its `data`, saved) and `--unattended` in an unattended run. When Notion couldn't be read, `--notion-failed login` or `--notion-failed unreachable` in place of the snapshot; when a reply couldn't be saved, so there is no snapshot, neither. Keep `run`: every later `inputs` command takes it.
 - `open` is what this run accounts for, oldest first. An input in it that steps 1.3 to 1.7 didn't find is read now.
 - What `written`, `busy` and `closed` ask of the run is in brain-ingest references/ledger.md, section 1, with the one case of a closed row that is still Ready.
 

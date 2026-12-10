@@ -5,13 +5,13 @@
   "cli": ">=0.20.0-0 <0.21.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "dcd33b3650812de52737a1fcf08db01bf5158f15"
+    "commit": "3b185f897100865869c76692408f52c5ba0d1820"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-a321116cd6a9a67725441a43bc1d65d99995c835f36cf491bbc982c05db6f37c",
+  "integrity": "sha256-2241cd081480f2565ace4dfc6bb2b941f89547ab42bd5c82af150174b83a6b43",
   "skills": [
     {
       "name": "brain-apply",
@@ -49,8 +49,8 @@
         },
         {
           "path": "references/read-only-pass.md",
-          "sha256": "d4582d0448526e4795410a5ae586333ff37912b8e75fb8edd32c158c3b517784",
-          "bytes": 15198
+          "sha256": "95fed16a00d50fd6512a4dda7063f43b65f60649af2ef41e58162a1b07bc5c61",
+          "bytes": 15264
         },
         {
           "path": "references/run-steps.md",
@@ -64,8 +64,8 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "12ddc178eb41672e3445e4640827b35f6bce34bb1b01a34679b4913d92e08ef2",
-          "bytes": 22898
+          "sha256": "1fa211dd91c5db6f5da75cc463761903d6bd06fc997f9de8435d0bc7bedc5be7",
+          "bytes": 23246
         },
         {
           "path": "references/weekly-ticks.md",
@@ -133,8 +133,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "81e88186b72434de7daafb3ea9ddb9cae5b139b65d11e63ea6fb108d35a79b5e",
-          "bytes": 28410
+          "sha256": "7d60fa457080024d367e79b888b296cc025a48346f84ff149e94aa9f5c53799b",
+          "bytes": 28447
         },
         {
           "path": "references/checked.md",
@@ -158,8 +158,8 @@
         },
         {
           "path": "references/ledger.md",
-          "sha256": "ed4c036db60a71e0886a3d831cec6c2de256179cd9f94afeefe2315da66cd2a8",
-          "bytes": 5259
+          "sha256": "61159d367a6b63403fbc18cd2a44b7dff9ee5f02d64be054bd55ed75a2d64fe8",
+          "bytes": 5424
         },
         {
           "path": "references/minutes.md",
