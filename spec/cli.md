@@ -3517,7 +3517,7 @@ brain status-line on --agent <claude|codex>
 brain status-line off
 ```
 
-Prints **one short line naming what waits**, or nothing when nothing does. Offline: no network, no Notion and no agent; it reads the brain as `status` does, and it is exempt from the pin guard and the journal guard, since it names them. Its test bounds its time: under 1 second on the test fixture. It runs the same on macOS and Windows, with no script of any shell (0112 §6). It prints nothing at all while `settings.status_line.show` isn't `on`.
+Prints **one short line naming what waits**, or nothing when nothing does. Offline: no network, no Notion and no agent; it reads the brain as `status` does, and it is exempt from the pin guard and the journal guard, since it names them. It takes under 1 second on the test fixture on a quiet machine. Its test holds the work that takes the time, not the clock, so a busy machine can't fail it (decision 0143 §4): on the fixture as a Git repository, at most 8 processes, all `git`, no file read more than 4 times, no connection and no wait on a timer (the 200 ms for standard input, below, aside). It runs the same on macOS and Windows, with no script of any shell (0112 §6). It prints nothing at all while `settings.status_line.show` isn't `on`.
 
 **The line** (#550 contract default 6). `Brain: ` and the items, joined by ` · `, at most **60 characters**. The items, in this order of priority:
 

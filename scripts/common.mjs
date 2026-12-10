@@ -98,11 +98,6 @@ export function checksPassed(tsv) {
 /** The CI jobs `merge-ready` waits for on a PR's head commit (decision 0124). */
 export const REQUIRED_CI_JOBS = ["test", "test-windows"];
 
-/**
- * What keeps `REQUIRED_CI_JOBS` from having passed at `sha`, as one problem naming each job, or undefined (decision 0124). `tsv` is `checkRunsAt`'s.
- * Every run of a job counts (CI runs on `push` and on `pull_request`), and each must end `success`: unlike `checksPassed`, a skipped or neutral job
- * is no pass, since neither job has a condition that skips it on a PR. A job still running is named as running even beside a failed run of it.
- */
 export function ciJobsProblem(tsv, sha) {
   const runs = checkRuns(tsv);
   const states = REQUIRED_CI_JOBS.map((job) => {

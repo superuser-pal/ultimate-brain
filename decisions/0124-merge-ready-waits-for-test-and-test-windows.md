@@ -5,6 +5,7 @@
 **Release:** 0.20.0 (CC-460)
 **Amends:** [0040](0040-web-merges-and-merge-ready.md) ("CI and mergeability are shown by GitHub itself, so `merge-ready` leaves them out"; the events that recompute it); [0073](0073-main-requires-merge-ready.md) ("Keeps … what `merge-ready` checks"; "The PR page still shows CI")
 **Keeps:** 0073's ruleset as it is (only `merge-ready` is required, the Repository admin bypass, "Require branches to be up to date" off); 0040's web merge and `main-guard`; 0063's reviewers and their pass lines; 0046's stacks; 0038's `pre-push` hook and deny rules
+**Amended by:** [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) (2026-12-10; 0.20.0): CI runs once per push to a PR (`pull_request`), and on `push` only for `main`; `merge-ready`'s runs queue
 
 ## Context
 Decision 0040 left CI out of `merge-ready`, since the PR page shows it, and 0073 kept that when the ruleset began to require `merge-ready`. In 0.19.0 three PRs merged with `merge-ready` green and CI red on their head: #528 with the doc-shape tests failing, and #538 and #540 with `test-windows` failing. `release.mjs` refuses while CI on `main` is red, so the release candidate waited for fixes (CC-445). Showing CI beside a green `merge-ready` was not enough: the green status read as "ready". The author agreed on 2026-12-02 that `merge-ready` should wait for the test jobs.

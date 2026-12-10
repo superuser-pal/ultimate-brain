@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-10-22
 **Amends:** 0038, 0044
+**Amended by:** [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) (2026-12-10; 0.20.0): each PR's row is set to `done` right after the PR opens, before the review
 
 ## Context
 Since 0044, Claude Code builds every task and Codex reviews every PR. Each task branches from `main` (0038), so a task that builds on another one waits until that PR is reviewed and merged. The 0.4.1 tasks and the 0.5.0 contracts all build on decision 0045, which is itself still in review (#123). One review per task, each waiting for the previous merge, means many short development runs and many short reviews.

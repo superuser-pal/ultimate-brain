@@ -4,6 +4,7 @@
 **Date:** 2026-10-20
 **Amended by:** [0073](0073-main-requires-merge-ready.md) (a ruleset on `main` requires `merge-ready`; the repo admin bypasses it for the release commit and, with a PR comment, when no reviewer can run)
 **Amended by:** [0124](0124-merge-ready-waits-for-test-and-test-windows.md) (2026-12-02; 0.20.0): `merge-ready` also requires CI's `test` and `test-windows` jobs to have passed on the head commit, and is recomputed when the `CI` workflow completes
+**Amended by:** [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) (2026-12-10; 0.20.0): the author may turn on auto-merge, which merges once `merge-ready` is green
 
 Amends 0038 ("Merge, without paid branch protection").
 

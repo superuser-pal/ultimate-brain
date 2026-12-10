@@ -6,6 +6,7 @@
 **Amends:** [0040](0040-web-merges-and-merge-ready.md) ("it informs, it doesn't block")
 **Keeps:** 0040's web merge, what `merge-ready` checks and `main-guard`; 0038's `pre-push` hook and deny rules; 0063's reviewers and their pass lines; 0046's stacks
 **Amended by:** [0124](0124-merge-ready-waits-for-test-and-test-windows.md) (2026-12-02; 0.20.0): what `merge-ready` checks gains CI's `test` and `test-windows` jobs on the head commit; the ruleset still requires only `merge-ready`
+**Amended by:** [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) (2026-12-10; 0.20.0): the author may turn on auto-merge on a PR; agents never do
 
 ## Context
 Decision 0040 made `merge-ready` a commit status that informs and can't block. The repository was private on GitHub's free plan, and that plan enforces no required check there. PRs then merged while `merge-ready` was red. Some had no reviewer's pass, which was accepted at the time (0063). Others were red for a real reason: #195 merged without its own task row, and CC-115 (#199) had to restore it (CC-116). The repository is public now, and on a public repository a free ruleset can require a status. Asked on CC-116, the user answered on 2026-11-05 that `main` should require `merge-ready`.
