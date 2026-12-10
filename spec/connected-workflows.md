@@ -170,7 +170,7 @@ Part 1 is shown only while `modules.factories` is absent; with the module on, th
 
 **On the yes, in this order:**
 1. For a folder that is not a linked repo, `brain factory add` (cli.md §5.39) writes its entry. A linked repo has one already (linked-repos.md §1.1).
-2. The row is published (`sync render --ids <fac>`, the MCP, `sync record`), after looking up its Brain ID (§10.3).
+2. The row is published (the pull, when the session has no current one, cli.md §5.14.4; `sync render --ids <fac> --plan plan.json`, the MCP, `sync record`), after looking up its Brain ID (§10.3).
 3. The skill sets the row's `Workflow` to Connected through the MCP.
 4. `brain workflow new` with `destination: { factory }` writes the record and the pointer.
 5. `brain link <folder>` writes the link back, with the Factory paragraph (linked-repos.md §8). The skill tells the user to commit what it wrote when the folder is a Git repo.
@@ -337,7 +337,7 @@ A `publish_artifact` operation (§7.3) is carried out by the skill, in this orde
    - **Every other category:** a Document (`reference` note) with `origin: workflow` and `workflow: { id, artifact }`, which `note new` writes `lifecycle: reviewed` (the user approved it; the input never carries `lifecycle`, which `note new` refuses as set by the CLI), the same placement, and **no `sources`**. Its summary is the artifact's first sentence, cut to 200 characters. Its body:
      - a text artifact: the file's text at `sha256`;
      - a binary artifact: the line `File: {name} ({size})`, then the link when there is a `location.url`. With a `location.path`, the skill also attaches the file to the Document page through the MCP's file upload. If the upload isn't available, the operation fails with the lasting code `upload_unsupported`, and the user can give a URL instead.
-2. **Publish it** with the existing `sync render`, the MCP create or update, and `sync record`, then commit. Before creating, the skill looks up Brain ID (§10.3). **A decision has no page of its own** (0.16.0, 0099 §9; schema §4): `brain views` puts it in the destination's Decision log and Brief (a Project destination) or the Area's Brief (an Area destination), and the skill publishes that destination with `sync render --ids <the destination's id>`, the MCP update and `sync record`. Up to 0.15.x the decision got a Decisions row.
+2. **Publish it** with the existing `sync render --plan plan.json`, behind the session's current pull (cli.md §5.14.4), the MCP create or update, and `sync record`, then commit. Before creating, the skill looks up Brain ID (§10.3). **A decision has no page of its own** (0.16.0, 0099 §9; schema §4): `brain views` puts it in the destination's Decision log and Brief (a Project destination) or the Area's Brief (an Area destination), and the skill publishes that destination with `sync render --ids <the destination's id> --plan plan.json`, the MCP update and `sync record`. Up to 0.15.x the decision got a Decisions row.
 3. **Close the operation:** `op state … done --page <page id>`: the Document's page, or, for a decision, the destination's page, where it now shows. The CLI sets `published_sha256` and `publication: published`.
 
 **A new version of an approved artifact** (a new `sha256` approved by `artifact put`) opens a new `publish_artifact`.

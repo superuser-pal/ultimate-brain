@@ -321,7 +321,7 @@ Part A:
 - [ ] *(you)* A new project from the template shows **Project brief** and **Decision log** and the new gray line (below its tabs once B6 is done); a new area shows **Area brain brief** (last, once B6 is done).
 - [ ] *(API)* Where Skills is shared with the integration, Prep's, Write Up's and Refresh Report's (each found by its name ignoring case, A12) Description and body, read together, hold `"Project brief"`, and none holds `"Brief" and "Decision log" toggles`.
 - [ ] *(you)* In the agent's chat, ask "change the Project brief of a project": it refuses in one line and says to tell Claude Code or Codex.
-- [ ] *(with a brain)* `brain config get notion.tasks` shows `owner` People and `owner_type` relation (default database); `brain sync render --changed` then writes an area's brief into its **Area brain brief** toggle and a project's into **Project brief**, and adds no second toggle.
+- [ ] *(with a brain)* `brain config get notion.tasks` shows `owner` People and `owner_type` relation (default database); `brain sync render --changed --plan plan.json`, after a pull, then writes an area's brief into its **Area brain brief** toggle and a project's into **Project brief**, and adds no second toggle.
 
 Part B:
 - [ ] *(API)* (Documents) Documents · Favorite is a checkbox described `Owner: you.`, and no Document has it ticked.
