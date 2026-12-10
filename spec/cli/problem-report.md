@@ -46,7 +46,7 @@ Errors: `USAGE`, `REPORT_NOT_SAFE`, `INPUT_UNREADABLE` (`--check`).
 
 #### 5.43.1 The private-content scan (0123 §4)
 
-**One scan for everything that leaves the computer:** the problem report and the setup report here, and the context packs and MCP answers of CC-453, which reference this section. One module runs it; a caller passes the text and its own **fixed text**: the words of its template, the CLI's command and option names and its codes, which come from the product, never from the brain. **A name match is ignored only when it lies wholly inside one word or phrase of the fixed text**, so a project named like a word of the template can't block every report; a match that reaches outside it is a hit, so `May Archer` is one although `May` is a word of the template (CC-379). The kinds:
+**One scan for everything that leaves the computer:** the problem report and the setup report here, the context packs of §5.48, and the MCP answers of CC-453, which reference this section. **The two reports check every kind below; a context pack checks every kind except `name`** (the author's answer of 2026-12-10, 0142 §5.1): a pack is about the user's own people and projects, so names pass. One module runs it; a caller passes the text and its own **fixed text**: the words of its template, the CLI's command and option names and its codes, which come from the product, never from the brain. **A name match is ignored only when it lies wholly inside one word or phrase of the fixed text**, so a project named like a word of the template can't block every report; a match that reaches outside it is a hit, so `May Archer` is one although `May` is a word of the template (CC-379). The kinds:
 
 | Kind | A hit is |
 |---|---|
@@ -54,7 +54,7 @@ Errors: `USAGE`, `REPORT_NOT_SAFE`, `INPUT_UNREADABLE` (`--check`).
 | `email` | an email address |
 | `home-path` | the user's home folder, as given or as `~` |
 | `path` | an absolute path (`/` followed by two or more segments, a drive letter `C:\`, a `\\server` path), or any path `brain.json` holds |
-| `id` | a Notion id (32 hex digits, with or without dashes), or any id `brain.json` holds under `notion` |
+| `id` | a Notion id (32 hex digits, with or without dashes), also after the title in a Notion link (`…/Acme-website-<id>`), or any id `brain.json` holds under `notion` |
 | `name` | the owner's name, and the title and every alias of each person, organisation, project, Area, Domain and goal note; each repo and Factory name; the brain folder's name; the backup's owner and name |
 
-A `name` matches as whole words after NFKD folding (combining marks dropped, lowercase), and also as its slug (§3.8), so `María López`, `maria lopez` and `maria-lopez` are each a hit. A name or title shorter than 3 characters after folding is neither matched nor redacted, since it would match common words of any text (CC-379). The result lists `{ line, kind }` and never the value: a refusal must not print what it found. Any hit refuses (exit 5); there is no allow list.
+A `name` matches as whole words after NFKD folding (combining marks dropped, lowercase), and also as its slug (§3.8), so `María López`, `maria lopez` and `maria-lopez` are each a hit. A name or title shorter than 3 characters after folding is neither matched nor redacted, since it would match common words of any text (CC-379). The result lists `{ line, kind }` and never the value: a refusal must not print what it found (a pack's refusal names the note in place of the line, §5.48). Any hit refuses (exit 5); there is no allow list.

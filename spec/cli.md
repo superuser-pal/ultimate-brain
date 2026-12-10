@@ -52,6 +52,7 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | "show my brain in the status line", "remove it" (0.20.0, 0112 §6) | setup (setup.md §7 item 14), or any session in the brain | `status-line on`, `status-line off` |
 | "report this problem" (0.20.0, 0112 §14) | the session | `problem-report`, then `gh issue create` (§5.43) |
 | "bring in my emails labelled For the brain", "pull what I tagged" (0.20.0, 0123 §2, 0125 §1 and §2) | the session, at its catch-up or on request (capture-and-review §14.4; the skills' words are CC-381's) | `switch check`, `switch on`, `pull rule`, `pull plan`, `pull record`, and the ingest's calls (`note new` takes the keys out, §5.5) |
+| "make my context pack for ChatGPT", "… for Claude" (0.20.0, 0142 §5.1) | the session (the skill's words are CC-381's) | `pack` (§5.48) |
 | making a database, a database met in the session, "connect it", "ignore it" (0.20.0, 0134 §2, §3, §7) | the session (capture-and-review §14.9) | `database add`, `database connect`, `database known`, `database ignore`, `database list`, `switch on`, `index` |
 | "what stage is Acme in?" on a connected database; a change to one of its rows (0.20.0, 0123 §2) | the session (capture-and-review §14.9.3, §14.9.6) | `switch check`, `database show`, and `log` (`row-write`) after a write |
 
@@ -209,6 +210,7 @@ Failure:
 | `NOT_A_TERMINAL` | 2 | `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
 | `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
+| `PACK_NOT_SAFE` | 5 | `pack`: the private-content scan found something private in the pack; `details` names the note or rule and the kind, never the value; no file is written (§5.48; 0.20.0) |
 | `SWITCH_OFF` | 4 | what the command was asked to do reaches outside the computer through a switch that is off; `details` `{ switch, label, turn_on }`; nothing is read or written (§5.44; 0.20.0) |
 | `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0) |
 | `RULE_NOT_FOUND` | 4 | `pull plan` or `pull record` for an app with no source rule (`_connected/<app>.json`), or `pull rule --remove` with none (§5.46; 0.20.0) |
@@ -410,6 +412,10 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.2 | `pull plan` | [pull.md](cli/pull.md) |
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
+| 5.48 | `brain pack` | [pack.md](cli/pack.md) |
+| 5.48.1 | The key layer, as a pack reads it | [pack.md](cli/pack.md) |
+| 5.48.2 | The text | [pack.md](cli/pack.md) |
+| 5.48.3 | The destinations | [pack.md](cli/pack.md) |
 
 ## 6. Standard sequences (for skills)
 
