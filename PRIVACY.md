@@ -7,7 +7,7 @@ Your notes are Markdown files in a Git repository on your computer. They leave y
 | Where | What goes there | When |
 |---|---|---|
 | Your AI agent's provider (Anthropic for Claude Code, OpenAI for Codex) | Everything the agent reads while it works: meeting minutes, documents, notes, Notion pages, the emails you label for your brain | Every session, and every scheduled run if you set one up |
-| Notion | What your brain publishes: your areas, projects, goals, people, organisations and documents, with their summaries and briefs; a summary of each file, email or note you take in; tasks; reports and the weekly review | When you say yes to a publish, or without asking if you set publishing to auto |
+| Notion | What your brain publishes. Some of it goes with its full text, such as a document you keep whole: see [What Notion gets](#what-notion-gets) | When you say yes to a publish or to one change, or without asking if you set publishing to auto. If you connect a folder you work in, its tasks, overview and approved documents go as you work there |
 | Notion AI | The meeting transcripts and pages that the minutes prompt or Notion Brain Assistant reads | Only when you use those features |
 | GitHub, or the Git host that holds your backup | A private copy of your whole brain and its history: every note, the full text of what you took in, what you excluded later, and your context packs. Each change carries your Git name and email | Each time your brain is pushed: after each run, or when you do it yourself, as your push setting says. `brain upgrade` pushes its own change whatever that setting says |
 | The Claude or ChatGPT app (Anthropic or OpenAI) | A context pack, if you make one | Only when you upload or paste it yourself |
@@ -15,9 +15,27 @@ Your notes are Markdown files in a Git repository on your computer. They leave y
 
 Each of these processes your content under your own account and plan with that company. Read their terms before you put client material in your brain.
 
+## What Notion gets
+
+**The full text:**
+- A document, email or note you ask to keep as a document, and a task page you keep as one.
+- Every other document your brain publishes: one it wrote itself, once you have reviewed it, and one you approve while working in a connected folder. If that one isn't a text file, the file itself can be attached.
+- The text you are asked to check, when you want a document changed or only a part of it kept.
+- A transcript file you put in your drop folder as a meeting, and the minutes your agent writes.
+- Reports, the weekly review with the changes it proposes, and the notice a scheduled run leaves when it needs you.
+
+**A part or a summary:**
+- Any other file, email or pasted text you take in: its name or web address, a summary and the key points.
+- Projects and areas: a summary, the main facts, and a brief that names people, meetings, documents, decisions and open questions. A project's list of decisions also names ones you haven't reviewed yet.
+- Goals, people and organisations: a few fields, such as a summary, the reason for a goal, or a person's role.
+- Tasks: the title and fields such as the status and date. A task from a connected folder also gets its scope, what was agreed and its progress.
+- A folder you linked or connected: a short overview of its plan, with the titles of its tasks.
+
+A meeting or note you wrote in Notion is already there. Your brain adds links and a status to it.
+
 ## Mail and databases you connect
 
-- **Gmail.** In a session, your agent can bring in the emails you gave a label you chose. It reads them through its own Gmail connection, so their text goes to your agent's provider. What it saves becomes part of your brain, and so of your backup; a summary goes to Notion when you publish. A scheduled run's instructions are never to read your mail.
+- **Gmail.** In a session, your agent can bring in the emails you gave a label you chose. It reads them through its own Gmail connection, so their text goes to your agent's provider. What it saves becomes part of your brain, and so of your backup; when you publish, Notion gets a summary and the key points, or the full text if you asked to keep the email as a document. A scheduled run's instructions are never to read your mail.
 - **The label is checked on every pull.** If one listed email doesn't carry it, the `brain` command refuses the whole list. The check relies on the list your agent gives it. It doesn't limit what your agent's Gmail connection can open: that is set by the access you gave the connection.
 - **Keys in an email.** A key or token in a format the brain knows is taken out before the email is saved. Your agent and its provider have already read it by then. An ordinary password isn't recognised, so don't label an email that has one.
 - **Your own Notion databases.** Your brain keeps a list of the ones you and your agent have talked about: the name, where it belongs and what it is for. Your agent's instructions are to read one only after you connect it, and then only the columns you chose. You can have the rows you mark taken into your brain, and a scheduled run may read those too. Your agent's instructions are to change a row only if you allowed it for that database, and only after your yes to that change.
@@ -74,7 +92,7 @@ It can also hold instructions written to trick an agent. Your agent's instructio
 
 Everything is yours to delete: your brain folder, its backup on GitHub and your Notion space. Deleting one note is not enough to erase it: earlier versions stay in your brain's history and in the backup.
 
-Delete an uploaded context pack in the app you gave it to. Remove the Gmail connection in your agent. `brain schedule remove --here` removes this brain's scheduled runs and their sign-in token from this computer. What these companies already received is kept or deleted under their own terms.
+Delete an uploaded context pack in the app you gave it to. Remove the Gmail connection in your agent. `brain schedule remove --here` removes this brain's scheduled runs and their sign-in token from this computer. If it says the saved sign-in couldn't be removed, the runs are gone but the token is still there: run `brain schedule token remove` in a terminal. What these companies already received is kept or deleted under their own terms.
 
 What else setup put on your computer, and how to remove it: [Uninstalling](docs/setup.md#uninstalling).
 

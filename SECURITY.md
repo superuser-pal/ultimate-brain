@@ -13,7 +13,7 @@ Please don't open a public issue for a security problem. Use **Report a vulnerab
 
 ## Sign-ins and tokens
 
-- The `brain` command contacts no service of ours. It pushes your brain to your backup with your own Git sign-in.
+- The `brain` command contacts no service of ours. It pushes to your backup only after an upgrade, with your own Git sign-in. Your agent does the other pushes.
 - Your sign-ins to Notion, Gmail and GitHub belong to your agent, Git and the GitHub CLI (`gh`). The `brain` command doesn't store them.
 - It can store one secret, and only if you save it: the token that lets scheduled Claude Code runs sign in. You paste it in a terminal of your own, not in the agent session. It is kept in the Keychain on a Mac, or in the Credential Manager on Windows. Your brain's settings hold only its name.
 - Only the command that starts a scheduled run reads that token, and it passes it to Claude Code. The secure store doesn't hide it from everything: another program running under your own user account may be able to read it.
