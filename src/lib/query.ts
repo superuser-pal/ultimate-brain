@@ -9,12 +9,12 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import { citeLabel, titleWithheld, type WithheldView } from "./suppressions.ts";
 
 export const QUERY_TYPES = [
-  "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "source", "view", "memory", "proposal",
+  "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "source", "view", "memory",
 ] as const;
 
-type QueryType = typeof QUERY_TYPES[number];
+export type QueryType = typeof QUERY_TYPES[number];
 
-const DEFAULT_TYPES = new Set<QueryType>(QUERY_TYPES.filter((type) => !["view", "proposal", "memory"].includes(type)));
+const DEFAULT_TYPES = new Set<QueryType>(QUERY_TYPES.filter((type) => !["view", "memory"].includes(type)));
 export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does", "for", "from", "has", "have", "how", "in", "is", "it", "of", "on", "or", "that", "the", "this", "to", "was", "we", "what", "when", "where", "which", "who", "why", "will", "with",
   "al", "como", "con", "de", "del", "el", "en", "es", "la", "las", "lo", "los", "para", "por", "que", "se", "su", "un", "una", "y",
@@ -61,13 +61,13 @@ export function queryTerms(value: string): string[] {
   return withCjkNgrams(value, queryWords);
 }
 
-export function queryTypes(value: string | undefined): ReadonlySet<string> {
+export function queryTypes(value: string | undefined): ReadonlySet<QueryType> {
   if (value === undefined) return DEFAULT_TYPES;
   const types = value.split(",");
   if (types.some((type) => !QUERY_TYPES.includes(type as QueryType))) {
     throw new BrainError("USAGE", `--types must contain only: ${QUERY_TYPES.join(", ")}`);
   }
-  return new Set(types);
+  return new Set(types as QueryType[]);
 }
 
 export async function queryContext(repoPath: string | undefined): Promise<QueryContext> {

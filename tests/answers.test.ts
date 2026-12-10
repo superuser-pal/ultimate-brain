@@ -75,3 +75,13 @@ test("the files left out are counted by kind, none of them named", async (contex
     ...(linked ? [{ code: "SKIPPED_SYMLINK", message: "1 file left out: symbolic links are not followed. Run brain index --check to see which." }] : []),
   ]);
 });
+
+test("query doesn't search proposals: --types proposal is USAGE, alone or in a list (eligibility.md §2)", async (context) => {
+  const { dir } = await answersWorld(context);
+  for (const types of ["proposal", "decision,proposal"]) {
+    const run = await brain(["query", "--candidates", "supabase auth", "--types", types, "--brain", dir, "--json"]);
+    assert.equal(run.code, 2, run.stdout);
+    assert.equal(run.json.error.code, "USAGE");
+    assert.equal(run.json.error.message, "--types must contain only: area, goal, project, person, org, meeting, decision, question, concept, reference, source, view, memory");
+  }
+});
