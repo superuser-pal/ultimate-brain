@@ -280,7 +280,7 @@ The rule for every secret the product holds: a token, a key or a password the CL
 - **Typed only by the user,** in a terminal of their own: the command that saves it refuses without a terminal (`NOT_A_TERMINAL`), and the store's own prompt reads the value, so neither the CLI's arguments nor the agent session ever hold it. An agent sees a name and a state (saved, missing), never the value.
 - **Read only by the one command that uses it,** at the moment it is used, and passed only in the environment of the one process that needs it; dropped from memory once that process has started. Nothing else reads it: `status` checks that the item exists, without its value.
 - **A store that can't be read never falls back** to a file, to a value in the environment or to another sign-in: the use fails with a keyed problem (§5.2), which the next good use withdraws.
-- **Replaced** by saving again; **removed** by the feature's remove command, which also removes the name from the brain's settings, and on one computer by `brain schedule remove --here` for the brain's items there. A store that refuses the delete fails with `SECRET_STORE_UNAVAILABLE` and changes nothing.
+- **Replaced** by saving again; **removed** by the feature's remove command, which also removes the name from the brain's settings, and on one computer by `brain schedule remove --here` for the brain's items there. When the store refuses the delete, the feature's remove command fails with `SECRET_STORE_UNAVAILABLE` and changes nothing; `schedule remove --here` still removes the entries and reports the item as `refused` (§5.21).
 
 | Secret | Its name in the brain | Saved, removed | Read by |
 |---|---|---|---|
