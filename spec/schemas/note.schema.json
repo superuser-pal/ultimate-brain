@@ -285,6 +285,10 @@
           "pattern": "^agent:[a-z0-9-]+/\\S+$"
         },
         {
+          "description": "An item pulled from a connected app (0.20.0, decision 0123 §2; capture-and-review §14.2).",
+          "pattern": "^app:(gmail/[0-9A-Za-z_-]+|drive/[0-9A-Za-z_-]+|slack/[0-9A-Z]+/[0-9]+\\.[0-9]+|sheets/[A-Za-z0-9_-]{20,}/[0-9a-f]{16})$"
+        },
+        {
           "pattern": "^notion-edit$"
         },
         {
@@ -386,6 +390,14 @@
         },
         "note": {
           "type": "string"
+        },
+        "stance": {
+          "description": "0.20.0 (decision 0112 §10; capture-and-review §15): an entry taken from a document you didn't write, as a fact it reports, its author's conclusion or its author's recommendation.",
+          "enum": [
+            "fact",
+            "conclusion",
+            "recommendation"
+          ]
         }
       }
     },
@@ -794,6 +806,13 @@
             "$ref": "#/$defs/personId"
           }
         },
+        "stance": {
+          "description": "0.20.0 (decision 0112 §10; capture-and-review §15.2): a decision taken from a document you didn't write: reported by it (fact) or reached by its author about their own work (conclusion); a recommendation is a question note's.",
+          "enum": [
+            "fact",
+            "conclusion"
+          ]
+        },
         "valid_from": {
           "$ref": "#/$defs/date"
         },
@@ -854,6 +873,10 @@
         },
         "raised_in": {
           "$ref": "#/$defs/meetingId"
+        },
+        "stance": {
+          "description": "0.20.0 (decision 0112 §10; capture-and-review §15.2): the question carries a recommendation of a document you didn't write, asked of you, never recorded as your decision.",
+          "const": "recommendation"
         },
         "answer": {
           "type": "string"
@@ -1076,7 +1099,8 @@
             "chat",
             "note",
             "capture",
-            "task"
+            "task",
+            "row"
           ]
         },
         "file_name": {
@@ -1229,6 +1253,16 @@
               }
             }
           }
+        },
+        "pulled_by": {
+          "description": "0.20.0 (decision 0123 §2; capture-and-review §14): the switch the item was pulled under.",
+          "type": "string",
+          "pattern": "^(gmail|drive|slack|database:[a-z0-9][a-z0-9-]*)$"
+        },
+        "keys_removed": {
+          "description": "0.20.0 (capture-and-review §14.7): how many keys or tokens note new took out of the body before it was written.",
+          "type": "integer",
+          "minimum": 1
         },
         "task_items": {
           "description": "On an extract: the Notion task page each item authorized (system, 0055); from 0.14.0 a key may also be a follow-up's q id, the Task an unticked quick follow-up became (0079).",
@@ -1632,6 +1666,54 @@
               ]
             }
           }
+        },
+        {
+          "description": "A pulled item (0.20.0, capture-and-review §14): an app: key or a row has pulled_by, and only they do; keys_removed only with pulled_by.",
+          "if": {
+            "anyOf": [
+              { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:" } } },
+              { "required": ["kind"], "properties": { "kind": { "const": "row" } } }
+            ]
+          },
+          "then": { "required": ["pulled_by", "kind"] },
+          "else": { "not": { "anyOf": [{ "required": ["pulled_by"] }, { "required": ["keys_removed"] }] } }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:gmail/" } } },
+          "then": { "properties": { "kind": { "const": "email" }, "pulled_by": { "const": "gmail" } } }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:drive/" } } },
+          "then": { "required": ["file_name", "converter"], "properties": { "kind": { "const": "document" }, "pulled_by": { "const": "drive" } } }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:slack/" } } },
+          "then": { "properties": { "kind": { "const": "chat" }, "pulled_by": { "const": "slack" } } }
+        },
+        {
+          "description": "A marked row of a connected database (0.20.0, capture-and-review §14.9.3): a notion: or app:sheets/ key, pulled under its database's switch, no Inbox row and nothing a converted input carries.",
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "row" } } },
+          "then": {
+            "properties": {
+              "source_key": { "pattern": "^(notion:|app:sheets/)" },
+              "pulled_by": { "pattern": "^database:" }
+            },
+            "not": {
+              "anyOf": [
+                { "required": ["notion"] },
+                { "required": ["digest"] },
+                { "required": ["only_keep"] },
+                { "required": ["attached_to"] },
+                { "required": ["extract"] },
+                { "required": ["checked_from"] },
+                { "required": ["file_name"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:sheets/" } } },
+          "then": { "properties": { "kind": { "const": "row" } } }
         }
       ]
     },

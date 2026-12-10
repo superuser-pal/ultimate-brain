@@ -1,0 +1,10 @@
+{
+  "app": "slack",
+  "take": "Messages I save about clients",
+  "tag": "saved",
+  "tag_name": "saved items",
+  "area": "area-2m7c4h8n",
+  "when": "catch-up",
+  "check": { "state": "refused", "at": "2026-12-07T09:14:00Z", "untagged": 1 },
+  "updated": "2026-12-07T09:10:00Z"
+}

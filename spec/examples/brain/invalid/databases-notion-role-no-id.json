@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "owner": {
+    "name": "Alex"
+  },
+  "budgets": {
+    "ingest_max_notes": 8,
+    "pull_max_items": 20
+  },
+  "modules": {
+    "orgs": true,
+    "documents": false,
+    "reports": false,
+    "tasks": true,
+    "planning": false
+  },
+  "notion": {
+    "databases": {
+      "areas": "",
+      "projects": "",
+      "meetings": "",
+      "people": "",
+      "inbox": "",
+      "orgs": "",
+      "documents": "",
+      "factories": ""
+    },
+    "tasks": {
+      "database": "",
+      "properties": {
+        "title": "Name",
+        "meeting": "Meeting",
+        "brain_id": "Brain ID",
+        "factory": "Factory"
+      },
+      "new_task_status": "To Do"
+    }
+  },
+  "settings": {
+    "unattended": {
+      "max_inputs": 10
+    }
+  },
+  "repos": [
+    {
+      "name": "acme-api",
+      "path": "~/code/acme-api",
+      "area": "area-2m7c4h8n",
+      "patterns": [
+        "decisions/**"
+      ],
+      "commit": ""
+    },
+    {
+      "name": "acme-web",
+      "path": "~/code/acme-web",
+      "area": "area-2m7c4h8n",
+      "patterns": [
+        "docs/**"
+      ],
+      "commit": "9f3c2b1a0d4e5f60718293a4b5c6d7e8f9012345",
+      "never_read": [
+        ".env*",
+        "docs/clients/**"
+      ],
+      "kit": {
+        "sha256": "sha256:abababababababababababababababababababababababababababababababab"
+      },
+      "projects": [
+        "prj-9x4t1b7e",
+        "prj-4k2r8m6t"
+      ]
+    }
+  ],
+  "databases": [
+    {
+      "name": "clients",
+      "title": "Clients",
+      "app": "notion",
+      "id": "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3",
+      "area": "area-2m7c4h8n",
+      "purpose": "Our clients: stage and owner",
+      "write": "no",
+      "state": "reference",
+      "offered": "2026-12-07",
+      "map": {
+        "title": {
+          "name": "Name",
+          "id": "title"
+        },
+        "status": {
+          "name": "Stage"
+        }
+      }
+    },
+    {
+      "name": "reading-list",
+      "title": "Reading list",
+      "app": "sheets",
+      "id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
+      "sheet": "Books",
+      "project": "prj-9x4t1b7e",
+      "purpose": "Books to read for the launch",
+      "write": "yes",
+      "state": "source",
+      "offered": "2026-12-07",
+      "map": {
+        "title": {
+          "name": "Book"
+        },
+        "tag": {
+          "name": "For the brain"
+        }
+      },
+      "never": [
+        "anything marked private"
+      ],
+      "check": {
+        "state": "passed",
+        "at": "2026-12-07T09:30:00Z"
+      }
+    },
+    {
+      "name": "briefs",
+      "title": "Briefs",
+      "app": "notion",
+      "area": "area-2m7c4h8n",
+      "purpose": "Client briefs, one row each",
+      "write": "no",
+      "state": "known"
+    },
+    {
+      "name": "old-crm",
+      "title": "Old CRM",
+      "app": "notion",
+      "id": "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+      "state": "ignored",
+      "offered": "2026-12-07"
+    }
+  ]
+}

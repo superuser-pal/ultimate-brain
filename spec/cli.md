@@ -51,6 +51,9 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | "what runs on its own?", "pause my brain", "resume", "skip it" (0.20.0, 0112 §5, 0123 §7) | setup's step 8 and the skills' "Run on a schedule" sections | `schedule show`, `schedule pause`, `schedule resume`, `schedule dismiss`; the entry runs `run-due` (§5.21.1) |
 | "show my brain in the status line", "remove it" (0.20.0, 0112 §6) | setup (setup.md §7 item 14), or any session in the brain | `status-line on`, `status-line off` |
 | "report this problem" (0.20.0, 0112 §14) | the session | `problem-report`, then `gh issue create` (§5.43) |
+| "bring in my emails labelled For the brain", "pull what I tagged" (0.20.0, 0123 §2, 0125 §1 and §2) | the session, at its catch-up or on request (capture-and-review §14.4; the skills' words are CC-381's) | `switch check`, `switch on`, `pull rule`, `pull plan`, `pull record`, and the ingest's calls (`note new` takes the keys out, §5.5) |
+| making a database, a database met in the session, "connect it", "ignore it" (0.20.0, 0134 §2, §3, §7) | the session (capture-and-review §14.9) | `database add`, `database connect`, `database known`, `database ignore`, `database list`, `switch on`, `index` |
+| "what stage is Acme in?" on a connected database; a change to one of its rows (0.20.0, 0123 §2) | the session (capture-and-review §14.9.3, §14.9.6) | `switch check`, `database show`, and `log` (`row-write`) after a write |
 
 ---
 
@@ -208,6 +211,13 @@ Failure:
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
 | `SWITCH_OFF` | 4 | what the command was asked to do reaches outside the computer through a switch that is off; `details` `{ switch, label, turn_on }`; nothing is read or written (§5.44; 0.20.0) |
 | `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0) |
+| `RULE_NOT_FOUND` | 4 | `pull plan` or `pull record` for an app with no source rule (`_connected/<app>.json`), or `pull rule --remove` with none (§5.46; 0.20.0) |
+| `RULE_REFUSED` | 4 | `pull plan` under a rule, or a connected database, whose tag check refused it; `details` `{ rule, at, untagged }`; nothing is planned until `pull rule` (or `database connect`) gives it a new tag (§5.46.2; 0.20.0) |
+| `CONNECTED_UNREADABLE` | 5 | a file of `_connected/` cannot be read or fails its schema: `pull` refuses rather than read the rule wrongly or replace the file (`lint` flags it, `connected-record`; §5.46; 0.20.0) |
+| `DATABASE_NOT_FOUND` | 4 | a `database` or `pull` command names no entry of `brain.json` `databases`, or, for `pull plan` and `pull record`, one whose `state` isn't `source`; `details` `{ name, state }` (§5.46, §5.47; 0.20.0) |
+| `DATABASE_EXISTS` | 4 | `database add`: another entry has the name, or the same `app`, `id` (and `sheet`); or `--id` alone for an entry that already has one (§5.47; 0.20.0) |
+| `PARENT_NOT_PUBLISHED` | 4 | `database add` without `--id` (a Notion database about to be made) whose Area or Project has no Notion page to make it under; nothing is written; publish the Area or Project first (§5.47; 0.20.0) |
+| `TASK_BOUND` | 4 | `sync tasks --source` on a source with `pulled_by`: more than 3 items without `--asked`; `details` `{ source, items, bound: 3 }`; nothing is rendered (§5.14.5; capture-and-review §14.8; 0.20.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
 Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report **per-item** results with their own `reason` codes, listed under each command.
@@ -243,7 +253,7 @@ Path by type (schema §2). Dated types use the note's `date`, else `file_date` f
 | project | `projects/<slug>/project.md` |
 | person, org, question | `knowledge/people/<slug>.md`, `knowledge/orgs/…`, `knowledge/questions/…` (concepts are learned references since 0.9.1, 0071) |
 | meeting, decision | `knowledge/meetings/<date>-<slug>.md`, `knowledge/decisions/<date>-<slug>.md` |
-| source | `sources/notion/<date>-<slug>.md` for a `notion:` key, `sources/files/…` for `file:`, `sources/text/…` for `url:` and `agent:` (0032) |
+| source | `sources/notion/<date>-<slug>.md` for a `notion:` key (a Notion database row included), `sources/files/…` for `file:`, `sources/text/…` for `url:` and `agent:` (0032), `sources/apps/…` for `app:` (0.20.0, capture-and-review §14.2) |
 | memory | `memories/<YYYY>/<MM>/<date>-<slug>.md` |
 | view | `projects/<slug>/brief.md` and `decision-log.md`; `areas/briefs/<area file slug>.md` (`area_brief`); `reports/<date of generated_at>-<slug of title>.md` (`report`) |
 | proposal | `_proposals/<created>-<slug>.md` |
@@ -265,6 +275,11 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 **The area read line (0.19.0, §5.40).** `area brief` logs `area-read - "<area title>" area=<area id> by=<weekly|session>` when it writes a read; an unchanged read logs nothing.
 
 **The Factory lines (0.18.0, §5.39).** `factory-add`, `factory-set` and `factory-archive` log `<op> - "<name>" factory=<fac id>`; `factory overview --written` logs `factory-overview - "<name>" factory=<fac id> by=<session|catch-up>` when it records a new text. `repo add`, `repo unlink` and `modules on factories` log their own lines only.
+
+**The connected-source lines (0.20.0, capture-and-review §14).** Counts and codes only: never an item's text, subject, sender, file name or a value (#550 default 18).
+- `pull record` (§5.46.3) logs `pull - rule=<gmail|drive|slack|database:<name>> listed=<n> taken=<n> duplicate=<n> passed=<n> left_out=<n> repeated=<n> unread="<kind>:<n>,…" left=<n> failed=<n> refused=no`, `unread` left out when nothing was unread; `duplicate` counts what was already in, unchanged items found on reading included, `passed` the files passed over in this pull or before it, and `left_out` what a never line dropped, in this pull or before it; a refused rule logs `pull - rule=<rule> listed=<n> untagged=<n> refused=yes`.
+- `pull rule` logs `pull-rule - rule=<app> action=<created|changed|removed>`.
+- The skill logs a write to a row of your database (capture-and-review §14.9.6) with `brain log row-write - database=<name> role=<role> outcome=<written|changed|declined|failed>`: `changed` when the value moved since you saw it and the write was asked again, `declined` when you said no.
 
 **The run's slot (0.20.0, §5.21.1).** When the CLI writes a `catch-up` line with `mode=unattended` (`brain log`, §5.11) or a `weekly` line with `mode=unattended` (`brain weekly record`, or `brain log weekly`, weekly-review.md §9.2), and the environment has `UB_RUN_SLOT` holding a UTC timestamp and `UB_RUN_JOB` naming that line's job (`catch-up`, or `weekly-review` for `weekly`), it adds `slot=<that timestamp>` as the line's last pair. A `slot` in the arguments is replaced. So a run that did work on any computer marks its slot in Git, and `status` and `run-due` count that slot as run (§5.2, §5.21.3). A run that found nothing writes no line, as before.
 
@@ -338,7 +353,7 @@ Creates a brain from `templates/brain/` (CC-02, CX-03).
 2. If `<path>` exists and is non-empty: refuse with `TARGET_NOT_EMPTY` unless `--force`. With `--force`, template files whose path already exists are **left untouched** and listed in `skipped`; nothing is ever overwritten.
    Then the package snapshot (skills-delivery §2.3) must be compatible with the running CLI, else `SKILLS_SNAPSHOT_INVALID` (§5.28) and nothing is written. A `<path>` that doesn't exist yet is refused before it is created.
 3. Copy the template. npm never packs files named `.gitignore`, so the template stores it as `templates/brain/gitignore` and `init` writes it to the new brain as `.gitignore` (reported in `created` under that name; a `--force` run skips it like any other existing file). `templates/brain/gitattributes` is written as `.gitattributes` the same way (0.15.2, decision 0097): its line `* text=auto eol=lf` keeps every text file LF in the working tree on every system, as §3.6 rule 5 requires, so Git on Windows doesn't check notes out with CRLF. Write `brain.json` from the template with `schema_version: 1` and `owner.name` = `--owner` (default: the `user.name` from `git config`, else `"Owner"`).
-   The template includes `.claude/agents/ultimate-assistant.md`, the Ultimate Assistant sub-agent ([assistant.md](assistant.md) §10): product-owned, copied like every template file.
+   The template includes `.claude/agents/ultimate-assistant.md`, the Ultimate Assistant sub-agent ([assistant.md](assistant.md) §10): product-owned, copied like every template file; and from 0.20.0 `.claude/agents/brain-reader.md`, the sub-agent that reads source text with reading tools only (capture-and-review §16.3), copied the same way.
    Copy every skill of the package snapshot, its listed files only, to `<path>/.agents/skills/` (Codex) and to `<path>/.claude/skills/` (Claude Code) (0029, 0038, 0059); `snapshot.json` and the snapshot's optional top-level files are not copied. Write `skills.lock.json` (skills-delivery §3) with `installed_by` = the running version. All are product-owned and listed in `created`; with `--force`, existing files, the lock included, are skipped like template files, and the result can be any pin state.
 4. Run `index` (an empty index).
 5. Log `- <timestamp> init - "<owner name>" schema=1` (no machine paths in the log).
@@ -668,6 +683,15 @@ The CLI sets `created` = `updated` = today, `lifecycle: draft` (knowledge types;
 - `area` isn't an existing area, or an entry of `projects` isn't an existing project (`UNKNOWN_ID`) (0050);
 - **a checked row's source** (0.16.0, 0098 §4 and §5, capture-and-review §12.5): `checked_from` doesn't name an existing source (or one earlier in the batch) of kind `document`, `email`, `chat` or `note`; or the key isn't `notion:`, or `kind` isn't `checked_from`'s; or `changes` is absent, empty, or has an entry that isn't one line starting `Dropped: ` or `Altered: ` with text after it; or `changes` is given without `checked_from`. `only_keep` is refused on it: its Document, when asked, is a whole one;
 - **a task source** (0.16.0, 0100 §2, capture-and-review §13.3): `kind: task` with a key that isn't `notion:`, or with `notion`, `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`.
+- **a pulled item** (0.20.0, capture-and-review §14.5, schema §4 source): a key `app:` without `pulled_by`, or whose app isn't `pulled_by`'s (`app:gmail/` with `gmail`, `app:drive/` with `drive`, `app:slack/` with `slack`, `app:sheets/` with a `database:<name>` whose entry has `app` `sheets`); `pulled_by` on a key that is neither `app:` nor a row's `notion:`; `keys_removed` given (only the CLI writes it); `replaces` on an `app:slack/` source (a message is never a version);
+- **a database row** (kind `row`): its key isn't `notion:` or `app:sheets/`; `pulled_by` isn't `database:<name>` of an entry of `brain.json` `databases` whose `state` is `source` and whose `app` fits the key; or it has `notion`, `digest`, `only_keep`, `attached_to`, `extract`, `checked_from` or `file_name`.
+- **its switch is off:** a source with `pulled_by` is refused with `SWITCH_OFF` while that switch is off (§5.44, `requireSwitch`), checked before anything is written.
+
+**Keys and tokens in a pulled item (0.20.0, capture-and-review §14.7).** For each source with `pulled_by`, before dedupe and before `content_hash`, the slug and the path are computed, the CLI takes out what the secret rules find (§5.45.1, `src/lib/secret-rules.ts`) in the body, in `title` and in every other string of its frontmatter; the brain's `secret_scan.allowed` fingerprints don't apply. In this order:
+1. **Private-key blocks,** over the whole text, not line by line. From the start of a `private-key` match to the end of the next END marker (`-----END `, optional words, `PRIVATE KEY`, ` BLOCK` for PGP, `-----`), on the same line or a later one, everything is replaced by one `[key removed: private-key]`; with no END marker after it, everything to the end of the text is. What is before the block and after its END marker stays. The rule itself is §5.45.1's and doesn't change: this is what removal does with its match.
+2. **Every other rule,** line by line: each match is replaced by `[key removed: <rule>]`.
+
+It writes `keys_removed: <n>` when `n` > 0, a block counting once, and the item's entry in `created` gains `keys_removed: [ { "rule", "count" } ]`, sorted by rule, with `"to_end": true` on `private-key` when a block had no END marker. The value is never printed, logged or hashed. A `whole` Document of such a source holds the body as written, keys removed. Other sources are not changed: a key in text you paste is the commit scan's (§5.45).
 
 **The original of a checked row is not taken in (`CHECKED_ORIGINAL`, capture-and-review §12.7).** Once a source with `checked_from` = X exists (in the brain or earlier in the batch), a knowledge note of the batch whose `sources` lists X is refused: `INPUT_INVALID`, pointer `/notes/<i>/frontmatter/sources`, message `CHECKED_ORIGINAL: <X> was taken in as its checked version <id>; cite that`. A `whole` Document of X, written before its checked version, is not a new note and isn't touched.
 
@@ -682,7 +706,7 @@ The CLI sets `created` = `updated` = today, `lifecycle: draft` (knowledge types;
 
 The CLI writes `lifecycle: reviewed` for `origin: whole` (the source's own text needs no decision), for `origin: workflow` (the user approved the artifact) and for a decision with `workflow` (the same approval, 0071), the note's current `lifecycle` for `origin: promoted`, and `draft` otherwise (`learned`). A second `whole` Document of the same source is not written: it is reported in `skipped` with reason `ALREADY_KEPT` and the existing id, like a duplicate source.
 
-**Source dedupe:** a source is a duplicate if an existing source, or one earlier in the same batch, has the same `content_hash`, **or** the same `source_key` when that key is `file:` (the same original file, whatever the converter produced) or the source's `kind` is `capture` (the same Inbox row, even after an edit) (0032), `task` (the same task page, 0100) or it has `checked_from` (the same checked row, 0098). **A version (0045):** a source with `replaces` is compared by `content_hash` only, so a corrected capture or file can be read again; the same text is still a `DUPLICATE_SOURCE`. A duplicate is not written and is reported in `skipped` with the existing id. This is how the ingest skips minutes it has already ingested (synthesis §5 step 2). Other items in the batch that reference the skipped source's input `id` are an error, so the skill must check `skipped` with `--dry-run` first, or snapshot the source in its own batch.
+**Source dedupe:** a source is a duplicate if an existing source, or one earlier in the same batch, has the same `content_hash`, **or** the same `source_key` when that key is `file:` (the same original file, whatever the converter produced) or the source's `kind` is `capture` (the same Inbox row, even after an edit) (0032), `task` (the same task page, 0100) or it has `checked_from` (the same checked row, 0098), or, from 0.20.0, its key is `app:` or its `kind` is `row` (the same item of an app or row of a database: capture-and-review §14.5). **A version (0045):** a source with `replaces` is compared by `content_hash` only, so a corrected capture or file can be read again; the same text is still a `DUPLICATE_SOURCE`. A duplicate is not written and is reported in `skipped` with the existing id. This is how the ingest skips minutes it has already ingested (synthesis §5 step 2). Other items in the batch that reference the skipped source's input `id` are an error, so the skill must check `skipped` with `--dry-run` first, or snapshot the source in its own batch.
 
 **A person or org the brain withholds (CC-207; eligibility.md §6, §7).** The ingest finds the people and orgs a new input names through `brain query`, which returns no name it withholds: a note restricted whole shows nothing, a note in the awaiting-cleanup form (§5.13) shows no title or aliases, and a note whose only change is a dropped summary shows no aliases. Without this rule the ingest would write a second note for the same person (`dana-whitfield-2.md`) on every input that names them. So a `person` or `org` item is **not written** when the slug (§3.8) of its `title`, or of one of its `frontmatter.aliases`, equals the slug of a **withheld name** of an existing note of the same type: its title and aliases when an answer surface leaves it out whole or returns it in the awaiting-cleanup form, and otherwise each alias the answer surface leaves out. It is reported in `skipped`:
 
@@ -713,7 +737,7 @@ Each written note logs `note-new <id> "<title>"`.
 ```
 Skipped item: `{ "input_index": 0, "reason": "DUPLICATE_SOURCE", "existing": "src-7w3c9k5m" }` (or `ALREADY_KEPT` with a `ref-` id, or `WITHHELD_MATCH` with a `per-` or `org-` id and, when its title is withheld, `cite`).
 
-Errors: `INPUT_UNREADABLE`, `INPUT_INVALID` (incl. refused type, forbidden key, missing reference, lint error in a new file, a bad `distinct_from`), `ID_IN_USE`, `SUPPRESSIONS_UNREADABLE` (exit 5; a batch with a `person` or `org` item).
+Errors: `INPUT_UNREADABLE`, `INPUT_INVALID` (incl. refused type, forbidden key, missing reference, lint error in a new file, a bad `distinct_from`), `ID_IN_USE`, `SUPPRESSIONS_UNREADABLE` (exit 5; a batch with a `person` or `org` item), `SWITCH_OFF` (a source with `pulled_by`, 0.20.0).
 
 ### 5.6 `brain proposal new` / `brain proposal list`
 
@@ -1041,10 +1065,11 @@ The brain's Domains, Areas and active Projects reach every session as a **struct
 - **Areas:** every live area.
 - **Projects:** every live project whose `notion_fields.status` is `Active` or absent (absent: written and not yet synced). `Planned`, `On Hold`, `Done` and any other status are left out.
 - Nothing else: no goal, task, Document, person or other type.
+- **The databases you keep** (0.20.0, 0134 §1, §2; 0133 §2): each entry of `brain.json` `databases` that has an `id` and whose `state` isn't `ignored`, in the registry's order; and, with the Tasks module on and `notion.tasks.database` set, the Tasks database (0018). They are listed apart from the notes, under `Databases you keep:` (below).
 
 **Where each one goes.** With the Domains module on, an Area is under its `domain` when that is a listed Domain, else under the entry `No domain`, last among the Domains. With it off there is no Domain level: the Areas are at the top. A Project is under its `area` when that is a listed Area, else under the entry `No area`, last at the top level. A Domain with no listed Area, and an Area with no listed Project, are still listed. Within each level, entries are sorted as `index.md` sorts a section (schema §13 item 3; a note in the awaiting-cleanup form as an empty title), then by id.
 
-**No block.** When nothing is listed (no live Area, no listed Project, and no live Domain with the module on), there is no block, and a command that writes it removes one written before.
+**No block.** When nothing is listed (no live Area, no listed Project, no live Domain with the module on, and no database line), there is no block, and a command that writes it removes one written before.
 
 **The block** (normative; `{entries}` are the nested list lines, two spaces of indent per level):
 
@@ -1056,12 +1081,15 @@ Written by `brain index` from your Domain, Area and Project notes (active Projec
 
 {entries}
 
+{databases}
+
 For what belongs to an Area or a Project, read its brief: find it with `brain query --candidates "<its title>" --types view --json` and read it with `brain query --read <id> --json`. For its tasks, query the Notion Tasks database filtered by its Notion page id, every time: never act on a task list from an earlier session.
 <!-- ultimate-brain:structure:end -->
 ```
 
 - **An entry** is `- <title> — <id>`, followed by ` · Notion <page id>` when the note has `notion`. `<title>` is the title on one line, as schema §13 item 4 turns line breaks into spaces; nothing is escaped. A note in the awaiting-cleanup form is `- (title withheld: awaiting cleanup) — <id>`, with its Notion page id.
 - **The grouping entries** are `- No domain` and `- No area`, with no id.
+- **`{databases}`** (0.20.0) is the line `Databases you keep (write to one only where its line says "may write", and only after the user's yes; never create a database outside an Area or a Project: brain database add):` and then one line per database; with no database line, `{databases}` and the blank line before it are left out. A registry line is `- <title> (<name>) — <app> <id>[ · tab <sheet>] · under <Area or Project title> — <its id> · <state> · <write> · <purpose>`, where `<state>` is `known only, never read`, `connected: the rows you mark come in` (`source`) or `connected: read when asked, nothing kept` (`reference`), and `<write>` is `may write` (`write: yes`) or `read-only`. An Area or Project in the awaiting-cleanup form is `(title withheld: awaiting cleanup)`. The Tasks line is `- Tasks — notion <id> · your tasks (0018) · may write: the tasks an ingest creates (capture-and-review §6)`. Titles and purposes are on one line, as for an entry.
 
 Example, Domains on:
 
@@ -1071,6 +1099,9 @@ Example, Domains on:
     - Acme website — prj-9x4t1b7e · Notion 2c4e6a80-1b3d-4f50-9a7c-8e6d4b2a0f13
 - No domain
   - Health — area-5t2v8k1m
+
+Databases you keep (write to one only where its line says "may write", and only after the user's yes; never create a database outside an Area or a Project: brain database add):
+- Clients (clients) — notion 4d5e6f70-8192-4a3b-9c4d-5e6f708192a3 · under Clients — area-2m7c4h8n · known only, never read · read-only · Our clients: stage and owner
 ```
 
 **Where:** after the rules block's end marker and, when there is one, after the style block's end marker (§5.3.1); never inside either block or below `## My rules`. A new block is inserted as one blank line and then the block, directly after the line of the last of those end markers. An existing block (both structure markers, once each, in order, after those end markers) is replaced in place. Removing a block deletes its lines and the one blank line before its start marker, so adding then removing restores the bytes. Writing the style block keeps a structure block after it (§5.3.1).
@@ -1135,7 +1166,7 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 | `brain-config` | error | `brain.json` fails its schema (lint runs even then, §4) |
 | `id-format` | error | malformed ID, or a prefix that is not one of schema §1 (the prefix may differ from the current `type`, which can change) |
 | `id-duplicate` | error | same ID in two files |
-| `wrong-folder` | error | type outside its folder (schema §2); a source outside the folder of its key (`sources/notion/`, `sources/files/`, `sources/text/`); a view outside the folder of its `view_kind` |
+| `wrong-folder` | error | type outside its folder (schema §2); a source outside the folder of its key (`sources/notion/`, `sources/files/`, `sources/text/`, from 0.20.0 `sources/apps/`); a view outside the folder of its `view_kind` |
 | `missing-ref` | error | frontmatter reference or relation target does not exist |
 | `broken-link` | error | relative Markdown link to a missing file, in a note the brain writes: not checked in a source or a Document with `origin: whole` (0091) |
 | `wikilink` | error | `[[…]]` in the body of a note the brain writes (0002): not checked in a source or a Document with `origin: whole`, whose text is kept as it is (0091) |
@@ -1157,6 +1188,8 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 | `report-source-excluded` | warning | a line of a report links a note that a suppression restricts (whole, or some of its lines, timeline entries or facts): flagged "(source excluded)" at that line, never edited by the brain; the next refresh is written from `brain query`, which leaves the restricted claims out (capture-and-review §5.1) |
 | `workflow-record` | error | a record under `_workflows/` that isn't readable JSON or fails its `spec/schemas/workflow.schema.json` definition, a record whose id isn't its file name, or an item's `depends_on`, an artifact's `item`, an operation's `target` or an adoption map entry naming a record that doesn't exist (connected-workflows.md §12) |
 | `factory-record` | error | an entry of `brain.json` `factories` that breaks a check of schema §12 (a repeated id, name, repo or path; a repo, Area or Project that doesn't exist), or a non-ended workflow whose `destination.factory` is no entry (0.18.0). One issue per problem, at `brain.json`, line 1 |
+| `connected-record` | error | a file of `_connected/` (when present) that isn't readable JSON or fails `spec/schemas/connected.schema.json` (`$defs/rule` for `<app>.json`, whose `app` must be its file name; `$defs/passList` for `passed.json`), a rule's `area` or an `areas` entry naming no Area, a `files` entry whose `rule` has no rule file, a `files` entry repeated (`key`) or a `skipped` one (`rule` and `digest`) (0.20.0, capture-and-review §14.3, §14.6); `pull` refuses with `CONNECTED_UNREADABLE`. Any other file in `_connected/` is an error too. One issue per problem, at that path, line 1 |
+| `database-registry` | error | an entry of `brain.json` `databases` that breaks a check of schema §12 (a repeated `name`, or `app`, `id` and `sheet`; an `area` or `project` that doesn't exist); a warning for a `database:<name>` switch that is `on` with no entry in `source` or `reference` (0.20.0, 0134 §7). One issue per problem, at `brain.json`, line 1 |
 | `assistant-dismissals` | error | `_assistant/dismissals.json` (when present) isn't readable JSON, fails `$defs/dismissals` of `spec/schemas/assistant.schema.json`, or repeats a `key` ([assistant.md](assistant.md) §8); `assistant findings` refuses with `DISMISSALS_UNREADABLE`. One issue per problem, at that path, line 1 |
 | `weekly-state` | error | `_weekly/state.json` (when present) isn't readable JSON, fails the state schema of `spec/schemas/weekly.schema.json`, or repeats a `key` in `shown` or `queued` or a week in `weeks` ([weekly-review.md](weekly-review.md) §9.5; 0.15.0); `weekly plan` refuses with `WEEKLY_STATE_UNREADABLE`. One issue per problem, at that path, line 1 |
 | `suppression-record` | error | a file of `_suppressions/` (or the folder) cannot be read or is malformed (0055, capture-and-review §5.3); retrieval commands refuse with `SUPPRESSIONS_UNREADABLE` |
@@ -1366,7 +1399,7 @@ There is no key when the question names a project, an area or a person, or the c
 
 **The awaiting-cleanup form (eligibility.md §6 rules 2 to 4, 0077).** A note with a **restricted claim** (a body line blanked, a timeline entry or a fact dropped, by the rule above) is returned with its eligible lines and without the metadata that carries no passage reference, since none of it can be told apart from the excluded claim (a decision titled "Budget cut to 40k" whose budget line is excluded):
 - no `title`, `tags`, `summary` or `aliases`, and no `path`: in the output `title`, `path` and `summary` are `null`, and `cite` is the label an answer cites it by: `<type> <id>, title withheld: awaiting cleanup` (`decision dec-7k2m9q4x, title withheld: awaiting cleanup`);
-- of the rest of its frontmatter, only what names no content: `id`, `type`, `created`, `updated`, `lifecycle`, `assessment`, `date`, `valid_from`, `valid_until`, `lineage_cleared`, `area`, `projects`, `sources`, `relations`, `facts` and `timeline` (as the rule above leaves them; a timeline entry's free-text `note` is dropped), `notion`, `last_synced`, `notion_fields` (the Notion fields you set), and the ids, dates and enumerations of schema §4 (`domain`, `org`, `goal`, `client`, `people`, `attendees`, `source`, `decisions`, `questions`, `tasks`, `passage`, `decided_in`, `deciders`, `workflow`, `kind`, `raised_in`, `dropped`, `task`, `origin`, `promoted_from`, `scope`, `areas`, `stacks`, `confidence`, and a source's `source_key`, `content_hash`, `captured`, `origin_edited`, `attached_to`, `extract`, `extract_of`, `extract_version`, `transcript_hash`, `selection`, `passages`, `replaces`, `task_items`, `repo`, `commit`, `converter`, `notion_text`, `notion_parts`); a question's `answer` only when it is an id. Every other field is left out: the free text the ingest wrote (`why`, `digest`, `only_keep`, `keep`, `file_name`, `repo_path`, `notion_published`, which holds the published title) and any field the schema doesn't define, unless each of its values is a number, a boolean, an id or a date;
+- of the rest of its frontmatter, only what names no content: `id`, `type`, `created`, `updated`, `lifecycle`, `assessment`, `date`, `valid_from`, `valid_until`, `lineage_cleared`, `area`, `projects`, `sources`, `relations`, `facts` and `timeline` (as the rule above leaves them; a timeline entry's free-text `note` is dropped), `notion`, `last_synced`, `notion_fields` (the Notion fields you set), and the ids, dates and enumerations of schema §4 (`domain`, `org`, `goal`, `client`, `people`, `attendees`, `source`, `decisions`, `questions`, `tasks`, `passage`, `decided_in`, `deciders`, `workflow`, `kind`, `raised_in`, `dropped`, `task`, `origin`, `promoted_from`, `scope`, `areas`, `stacks`, `confidence`, `stance` (0.20.0, on a decision, a question and a timeline entry), and a source's `source_key`, `pulled_by`, `keys_removed`, `content_hash`, `captured`, `origin_edited`, `attached_to`, `extract`, `extract_of`, `extract_version`, `transcript_hash`, `selection`, `passages`, `replaces`, `task_items`, `repo`, `commit`, `converter`, `notion_text`, `notion_parts`); a question's `answer` only when it is an id. Every other field is left out: the free text the ingest wrote (`why`, `digest`, `only_keep`, `keep`, `file_name`, `repo_path`, `notion_published`, which holds the published title) and any field the schema doesn't define, unless each of its values is a number, a boolean, an id or a date;
 - its body's **headings** (a line matching `^ {0,3}#{1,6}(\s|$)`) and **comments** (a line starting with `<!--`, through the line that closes it) are returned as spaces of the same length, as a restricted line is (line numbers hold), except a heading that is exactly one of the fixed sections schema §4 defines for the type, which names no content: a decision's `## Decision`, `## Context`, `## Consequences` and `## Sources`. A meeting's sections are the ingest skill's, not the schema's, and are withheld.
 
 **A link to such a note** (the user's answer of 2026-11-11 to CC-176's question 4, extending eligibility.md §6 rule 3). In the body of every note an answer surface returns, a relative Markdown link whose target, resolved from the linking note's folder, is the file of a note in the awaiting-cleanup form or of a note restricted whole keeps its link text and loses its target: `See [the decision](../decisions/2026-10-11-budget-cut-to-40k.md).` is returned as `See the decision.`, since the file name repeats the title. Every form of such a link names no file: an inline link or image, with or without a title or angle brackets, is its text alone (an image's `!` goes too); a reference definition (`[p]: ../decisions/….md "…"`) is spaces of the same length, so its uses (`[the decision][p]`) name nothing; a target in angle brackets on its own (`<../decisions/….md>`) is removed. A path written as plain text is the line's own text and is kept. The rest of the line is as the rule above leaves it, and a link to any other note, a file that isn't a note, a URL or an anchor is kept as written. The linking note is not restricted by it. A source, a proposal and a view are never such a target.
@@ -1785,7 +1818,7 @@ Each item:
 #### 5.14.5 `brain sync tasks`
 
 ```text
-brain sync tasks (--meeting <mtg-id> | --source <src-id> | --direct | --question <que-id>) --input <file|->
+brain sync tasks (--meeting <mtg-id> | --source <src-id> [--asked] | --direct | --question <que-id>) --input <file|->
 ```
 
 Renders Notion task payloads for a meeting's action items, or for the **owner's** action items in any other source (`--source`, 0037), or for tasks the user dictated in a live chat (`--direct`, 0072, below), or for the task that tracks a question or risk (`--question`, 0099, below), using the `brain.json` Tasks mapping (0018, schema §12); writes nothing. Exactly one of `--meeting`, `--source`, `--direct` and `--question` (`USAGE` otherwise).
@@ -1819,6 +1852,7 @@ Unmapped (empty) properties are left out. After creating the tasks, the skill re
 - the backlink: the `source` relation to the source's Inbox row, when mapped and the source has `notion` (else left out and listed in `pending_relations` as `{ "property": "source", "ids": ["src-…"] }`, so the skill publishes the Inbox row first). No `meeting` or `meeting_url`.
 - brain_id = the source id.
 - `owner` is left out: these tasks are yours.
+- **The bound for a pulled source** (0.20.0, 0123 §2, #550 default 21; capture-and-review §14.8): when the source has `pulled_by`, at most 3 items are rendered in one run without `--asked`. The count is the items of this input plus the page ids already in the source's `tasks` (a source is ingested once, so its tasks are one run's; a new version is a new source with its own count): above 3 → `TASK_BOUND`, nothing rendered. An item rendered again after `pending_relations` held it back is not counted twice, since it was never recorded. `--asked` says the user chose these items in the session, so the bound doesn't apply; an unattended run never passes it (§6.1). `--asked` with any other source, or another form → `USAGE`.
 
 **With `--direct`** (0072, [assistant.md](assistant.md) §7: a task the user said yes to in a live chat; there is no meeting or source), the same rules apply with these differences:
 - an item may carry `area` (an existing `area-` id: `UNKNOWN_ID` when no note has it, `INPUT_INVALID` when the note isn't an Area); `item` is refused (`INPUT_INVALID`);
@@ -2164,7 +2198,7 @@ Brings the product-owned files of an existing brain up to the installed version 
 1c. **`.gitignore`** (0.15.0, [weekly-review.md](weekly-review.md) §9.5): the line `_weekly/attempt.json` is appended when no line of the file is exactly that (trimmed), after a line break when the file doesn't end in one (`updated`); a missing `.gitignore` is written with that line alone (`created`). Every other line is kept. So the weekly review's attempt marker is never committed in a brain made before 0.15.0. From 0.20.0 the line `_runs/` is added the same way, so the local run log (§5.21.1) is never committed either; `brain schedule install` adds it too.
 1d. **`.gitattributes`** (0.15.2, decision 0097): the line `* text=auto eol=lf` is put first when no line of the file is exactly that (trimmed), followed by the file as it was (`updated`): in `.gitattributes` a later line wins, so the user's own, more specific rules (`*.pdf binary`) keep their effect; a missing `.gitattributes` is written with the template's file (`created`). Every other line is kept, and the files in the working tree aren't rewritten: a Windows checkout made before keeps its line endings until Git checks the files out again. A path that is a symbolic link or a folder is `OUTSIDE_ROOT` before any write.
 2. **`CLAUDE.md`:** written as `@AGENTS.md` only if missing. One that exists in any form (a file, or a link to `AGENTS.md`) is left alone.
-2a. **The sub-agent (0.10.0, [assistant.md](assistant.md) §10).** `.claude/agents/ultimate-assistant.md` is written from `templates/brain/.claude/agents/ultimate-assistant.md` (creating `.claude/agents/` when needed) when it is missing (`created`) or its bytes differ (`updated`): the whole file is product-owned. A path that is a symbolic link or a folder is `OUTSIDE_ROOT` before any write. Other files in `.claude/agents/` are the user's and are left alone.
+2a. **The sub-agent (0.10.0, [assistant.md](assistant.md) §10).** `.claude/agents/ultimate-assistant.md` is written from `templates/brain/.claude/agents/ultimate-assistant.md` (creating `.claude/agents/` when needed) when it is missing (`created`) or its bytes differ (`updated`): the whole file is product-owned. A path that is a symbolic link or a folder is `OUTSIDE_ROOT` before any write. From 0.20.0 the same holds for `.claude/agents/brain-reader.md`, the sub-agent that reads source text with reading tools only (0140 §3, capture-and-review §16.3), which `init` copies and lint checks (`product-file`) the same way. Other files in `.claude/agents/` are the user's and are left alone.
 3. **Skills (0029, 0038, 0059).** For each skill of the package snapshot, in **both** `.agents/skills/<name>/` (Codex) and `.claude/skills/<name>/` (Claude Code):
    - write every listed file whose content differs (`created` or `updated`);
    - remove every other file inside that skill's folder (`removed`), then its emptied folders.
@@ -2617,10 +2651,10 @@ The job table holds, per job, what `schedule show` prints (§5.21.6) and the **w
 | | `catch-up` | `weekly-review` |
 |---|---|---|
 | When | its slot (default 07:30 every day) | its slot (default Monday 08:00) |
-| Reads | the Notion rows you set Ready, New meetings with a transcript, the drop folder, your linked repos' changes, the ticks of a Ready Weekly row; **no pull from your email, chat or file apps** (0125 Q1) | what changed in the brain this week, your Notion tasks and projects, the Weekly rows |
-| May write, in the brain | notes (`domains/`, `areas/`, `goals/`, `projects/`, `archive/`, `knowledge/`, `sources/`, `reports/`), `_proposals/`, `_suppressions/`, `_journal/` while a write runs, `index.md`, `log/`, `AGENTS.md` inside its structure block, and in `brain.json` only `repos[].commit` and a Factory's `overview`, `notion`, `last_synced` and `published` | `reports/` (the week's report), `_proposals/`, `_weekly/state.json`, the notes the clean-up changes alone and their views (`domains/`, `areas/` with `areas/briefs/` and its reads, `goals/`, `projects/`, `archive/`, `knowledge/`), `_journal/` while a write runs, `index.md`, `log/`, `AGENTS.md` inside its structure block; nothing in `brain.json`, `sources/` or `_suppressions/` |
+| Reads | the Notion rows you set Ready, New meetings with a transcript, the drop folder, your linked repos' changes, the ticks of a Ready Weekly row; from 0.20.0 the rows you marked in each connected Notion database in source mode whose switch is on, only their mapped properties (0134 §6, capture-and-review §14.9.5); **no pull from your email, chat, file or sheet apps** (0125 Q1) | what changed in the brain this week, your Notion tasks and projects, the Weekly rows |
+| May write, in the brain | notes (`domains/`, `areas/`, `goals/`, `projects/`, `archive/`, `knowledge/`, `sources/`, `reports/`), `_proposals/`, `_suppressions/`, `_journal/` while a write runs, `index.md`, `log/`, `AGENTS.md` inside its structure block, and in `brain.json` only `repos[].commit`, a Factory's `overview`, `notion`, `last_synced` and `published`, and a connected database's `check`; `_connected/passed.json` (both by `pull record`, §5.46.3) | `reports/` (the week's report), `_proposals/`, `_weekly/state.json`, the notes the clean-up changes alone and their views (`domains/`, `areas/` with `areas/briefs/` and its reads, `goals/`, `projects/`, `archive/`, `knowledge/`), `_journal/` while a write runs, `index.md`, `log/`, `AGENTS.md` inside its structure block; nothing in `brain.json`, `sources/` or `_suppressions/` |
 | May write, elsewhere | Notion, only with `settings.publish: auto`; a drop-folder file moved to `processed/` | its snapshot under `~/.ultimate-brain/weekly/`; Notion (the week's row and Area reads), only with `settings.publish: auto` |
-| Never | applies a change you haven't decided; writes a memory, "My rules" or a setting; changes a skill; touches a linked repo's files; creates a branch | applies a proposal other than a mechanical clean-up item; reads or applies a tick; ingests; asks you anything |
+| Never | applies a change you haven't decided; writes a memory, "My rules" or a setting; changes a skill; touches a linked repo's files; creates a branch; writes to a database of yours, or offers to connect one (capture-and-review §14.9) | applies a proposal other than a mechanical clean-up item; reads or applies a tick; ingests; asks you anything |
 | Spending ceiling | none with either agent; at most `settings.unattended.max_inputs` inputs a run | Claude Code: `settings.weekly.max_usd` (`--max-budget-usd`); Codex: none, its time and judgment budget only (weekly-review.md §10) |
 | How to turn it off | "stop the daily catch-up" (`brain schedule remove catch-up`) | "stop the weekly review" (`brain schedule remove weekly-review`) |
 
@@ -2803,6 +2837,9 @@ A request that asks no question runs as attended: a re-read, a `document_request
 | Reports module off | reports not touched, as attended |
 | A Ready Weekly row (0.17.0, weekly-review.md §15.4) | read for its ticks, not an input and not counted in the budget: each plain tick **applied** after the stale check (`decided_by: tick`), a stale item **closed** and named under Check, an unticked item **declined**, a ticked `U` item **undone**; an item with text on its Your note line **waits** for an attended catch-up and is named under Needs you; a ticked `notion_change` or `new_task` applied only with `settings.publish: auto`, else it **waits** and is named. With `publish: auto` the row is published after, `Done` when nothing in it waits |
 | A Weekly row still New | nothing: not read for ticks (weekly-review.md §15.4) |
+| A marked row of a connected Notion database in source mode, its switch on (0.20.0, 0134 §5, §6; capture-and-review §14.9.4, §14.9.5) | listed with its mapped properties only, checked by `pull plan` (`database:<name>`), and **ingested** as an input: a source of kind `row`, its notes `draft`, its parts waiting, as for a Ready row; at most 3 tasks without a question (`sync tasks` without `--asked`), the rest waiting as the source's question; nothing written back, the mark left ticked; `pull record` logs it. Each row counts in the budget, after the Ready meetings and rows. A rule refused or a mapping out of date (`validation_error`): nothing read, named under Needs you. Its switch off (`SWITCH_OFF`, §5.44): nothing read and nothing named, since what you turned off is never a warning (§5.2) |
+| An unmarked row, a reference-mode database, a Google Sheet, Gmail, Drive and Slack | nothing: not read (0125 §1; the unattended pull from an app is CC-461's, 0.21.0) |
+| A database of yours met for the first time, or one not in the registry | nothing: never offered unattended (0133 §5); the weekly review names it (capture-and-review §14.9.7) |
 
 0051 also lists "an Edit with a value" as applied. Since 0.16.0 every decision is given in the session (capture-and-review §7.6), so nothing of that kind reaches an unattended run: an `edit` with a `value` is passed to `brain apply` only in chat, by an attended run.
 
@@ -3591,7 +3628,7 @@ The list is closed: a new app's switch comes with the release that brings the ap
 
 - **`brain switch`** lists every name of the table, each `database:<name>` that `settings.switches` holds included, with its state. `data` = `{ "switches": [ { "name", "label", "state" } ] }`, in the table's order, the databases by name. Human output: one `<on|off> <label>` line each.
 - **`on <name>`** and **`off <name>`** write `settings.switches.<name>` (`on`, or `off`), the only commands that do (`config set` and `config unset` refuse a change to `settings.switches`, §5.3), validated against brain.schema.json as `config set` does; they write nothing else and log nothing, and the skill commits `brain.json`. Turning a switch on is the user's yes in the session, or the user running the command; an unattended run never turns one on: no job's write list holds `settings.switches` (§5.21.5). Turning one off stops the next pull or read; nothing already taken in is removed. `data` = `{ "name", "label", "state", "changed" }`, `changed` `false` when it already had that state, and then nothing is written (a switch absent is already `off`).
-- **`check <name>`** reads only: `data` = `{ "name", "label", "state": "on" }` while it is on; while it is off, `SWITCH_OFF` (exit 4), the message `<Label> is switched off, so nothing is read from it or sent to it. To switch it on, say "switch on <Label>" in your agent session, or run: brain switch on <name>`, and `details` `{ "switch": <name>, "label", "turn_on": "brain switch on <name>" }`. A skill runs it before anything that reaches outside through that switch and, on the refusal, says the message and does nothing more for that source. In 0.20.0 a pull happens only in a session (0125 Q1); the scheduled pull of 0.21.0 (CC-461) says what an unattended run does on the refusal.
+- **`check <name>`** reads only: `data` = `{ "name", "label", "state": "on" }` while it is on; while it is off, `SWITCH_OFF` (exit 4), the message `<Label> is switched off, so nothing is read from it or sent to it. To switch it on, say "switch on <Label>" in your agent session, or run: brain switch on <name>`, and `details` `{ "switch": <name>, "label", "turn_on": "brain switch on <name>" }`. A skill runs it before anything that reaches outside through that switch and, on the refusal, says the message and does nothing more for that source. In 0.20.0 a pull from an app happens only in a session (0125 Q1), and the scheduled catch-up reads only the marked rows of connected Notion databases (0134 §6), where §6.1 says what it does on the refusal; the scheduled pull of 0.21.0 (CC-461) says it for the apps.
 - **The same check in code** (`requireSwitch`, `src/lib/switches.ts`): every command a later task adds that takes or reads anything through a switch calls it first, and fails with the same `SWITCH_OFF`.
 
 An unknown name → `USAGE`, listing the names. macOS and Windows: no difference; the switches are a file of the brain.
@@ -3609,7 +3646,7 @@ brain secrets allow <fingerprint> --reason "<why>"
 
 #### 5.45.1 The rules
 
-Keys and tokens only (#550 default 26): formats that a provider issues and that a person rarely writes by chance, so that a finding is nearly always a real key. Emails, ids, names and paths are not this scan's: a brain holds them by design, and the private-content scan (§5.43.1) checks them in what leaves the computer. One module holds the rules (`src/lib/secret-rules.ts`), read by this scan and by the private-content scan's `key` kind.
+Keys and tokens only (#550 default 26): formats that a provider issues and that a person rarely writes by chance, so that a finding is nearly always a real key. Emails, ids, names and paths are not this scan's: a brain holds them by design, and the private-content scan (§5.43.1) checks them in what leaves the computer. One module holds the rules (`src/lib/secret-rules.ts`), read by this scan, by the private-content scan's `key` kind and by `note new`, which takes keys out of a pulled item (§5.5).
 
 | Rule | A match is |
 |---|---|
@@ -3649,7 +3686,7 @@ Scans **what is being committed**: the lines that the staged changes add, read f
 
 **Who meets it, and what is left on disk.** A commit the agent makes itself (a capture written with `note new`, a note it edited) is stopped with its files left as they are, so the key can be taken out, or the source deleted. A commit a brain command makes through its journal (§3.6; `cleanup apply` and `undo`, `factory overview --written`, `sync apply` with review decisions, `source extract`, a workflow write) is stopped the same way, and the command then puts back every file it wrote and removes its journal, as for any refused commit, so nothing of it is left on disk; it fails with the error it gives for a refused commit (`INTERNAL`, `The write failed and was rolled back: …`, `The extract write failed and was rolled back: …` for `source extract`, whose text holds the hook's finding lines and never the value). Running it again once the key is out of what it read is the way through.
 
-**What the session does with a finding** (the skills' words, CC-381): it names the file, the line and the rule, never quotes the line, and offers the two ways out above. An unattended run whose commit the hook stops ends `waiting` (0123 §7): its first sentence says a key or token is in an item it took in, and the next session asks. Nothing is committed with the key, and the item stays for the session. Keeping the key out of the source when it is first written is left to the connected-sources contract (CC-451).
+**What the session does with a finding** (the skills' words, CC-381): it names the file, the line and the rule, never quotes the line, and offers the two ways out above. An unattended run whose commit the hook stops ends `waiting` (0123 §7): its first sentence says a key or token is in an item it took in, and the next session asks. Nothing is committed with the key, and the item stays for the session. A pulled item's keys are taken out when its source is first written (§5.5, capture-and-review §14.7), so this scan meets only what came in another way.
 
 #### 5.45.3 The hook, installed by `init` and `upgrade`
 
@@ -3681,3 +3718,122 @@ exit 0
 `allow <fingerprint> --reason "<why>"` adds `{ "fingerprint", "reason", "at": <now> }` to `brain.json` `secret_scan.allowed` (replacing an entry with the same fingerprint), validated against brain.schema.json; it writes nothing else, and the skill commits `brain.json`. The skill runs it only after the user says the finding is not a key, with the user's reason. `fingerprint` must be `sha256:` and 64 lowercase hex digits, and `reason` 1 to 200 characters (`USAGE` otherwise). `data` = `{ "fingerprint", "reason", "at" }`.
 
 Errors: `USAGE`, `SECRET_FOUND` (`scan`), `BRAIN_NOT_GIT` (`scan`), `BRAIN_CONFIG_INVALID` (`allow`).
+
+### 5.46 `brain pull` (0.20.0, decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 and §2, [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) §5 and §6; capture-and-review §14)
+
+```text
+brain pull rule <app> --input <file|-> [--dry-run]
+brain pull rule <app> --remove
+brain pull plan <rule> --input <file|->
+brain pull record <rule> --input <file|->
+```
+
+The CLI's part of a pull: it writes the source rule, checks what the agent listed, and records the result. It calls no app (0015, §1): the agent lists and reads each item through the app's own connector and writes the sources with `note new` (§5.5). `<app>` is `gmail`, `drive` or `slack`; `<rule>` is an `<app>` or `database:<name>`, a connected database in source mode, whose rule is its registry entry (schema §12). Anything else → `USAGE`. A file of `_connected/` that can't be read or fails its schema → `CONNECTED_UNREADABLE`, and nothing is written. macOS and Windows: no difference; Claude Code and Codex call the same commands (capture-and-review §14.2).
+
+#### 5.46.1 `pull rule`
+
+Writes `_connected/<app>.json` (schema §4 "Connected sources' files"). Input: `{ "take", "tag", "tag_name", "area", "areas"?, "never"?, "when" }`, the rule's keys but `app`, `check` and `updated`, which the CLI sets. Checks: the rule fits `$defs/rule` (`INPUT_INVALID`, `details` with pointers); `area` and each `areas[].area` name an existing Area (`UNKNOWN_ID`); `areas` only with `drive`. `check` is `{ "state": "new" }` for a new rule or when `tag` changed, else kept as it was, so a rule refused stays refused until its tag changes; `updated` is now. It doesn't switch the app on: the skill runs `switch on <app>` after the same yes (§5.44). Logs `pull-rule` (§3.9).
+
+`--remove` deletes the rule's file and its entries in `_connected/passed.json`, both lists, (`RULE_NOT_FOUND` when there is no file); the switch is left as it is. The skill commits.
+
+```json
+{ "data": { "app": "gmail", "path": "_connected/gmail.json", "action": "created", "check": { "state": "new" }, "dry_run": false } }
+```
+`action` is `created`, `changed`, `unchanged` (nothing written) or `removed`.
+
+#### 5.46.2 `pull plan`
+
+Reads only. In order: the switch (`requireSwitch`, §5.44: `SWITCH_OFF`); the rule (`RULE_NOT_FOUND`; for `database:<name>`, `DATABASE_NOT_FOUND` unless the entry's `state` is `source`); a rule whose `check` is `refused` → `RULE_REFUSED`. Then the input, the agent's listing (capture-and-review §14.4 step 2), metadata only:
+
+```json
+{ "items": [
+  { "id": "18c2f0a1b2c3d4e5", "tags": ["For the brain"], "changed": "2026-12-06T18:02:00Z" },
+  { "id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "tags": ["1FoLdErIdAbCdEfGhIjKlMnOpQrSt", "1RoOtFoLdErIdAbCdEfGhIjKlMn"], "changed": "2026-11-30T09:00:00Z", "mime": "application/pdf", "path": "Invoices/2026-11.pdf" },
+  { "id": "C0123ABCD/1733500000.000100", "tags": ["saved"], "changed": "2026-12-05T16:40:00Z" },
+  { "id": "C0123ABCD/1733500100.000200", "tags": ["saved"], "changed": "2026-12-05T16:42:00Z", "never": true },
+  { "id": "5e6f7081-92a3-4b4c-8d5e-6f708192a3b4", "tags": ["checked"], "values": { "title": "Acme", "status": "Proposal", "owner": "Sam" } }
+] }
+```
+
+- **`id`**: the app's own id: a Gmail thread id, a Drive file id, a Slack `<channel id>/<message ts>`, a Notion row's page id. A Sheet row has none: it gives `row`, its row number in the tab (required for a Sheet row, refused otherwise), and `values.title`, from which the plan computes its row key (below).
+- **`tags`**: the tags as the connector returned them: Gmail, the label names of every message of the thread (from `labelIds`, by `list_labels`), read whole when the search returned only some of them (capture-and-review §14.4 step 2); Drive, the folder ids from the file's folder up to the rule's folder; Slack, `saved` when the connector says the message is saved; a row, `checked` when the mapped `tag` is a ticked checkbox (Notion) or a cell that is not empty and not `FALSE` in any case (Sheet), else `unchecked`.
+- **`changed`**: when the item last changed (UTC), as the connector gives it: a Gmail thread's newest labelled message, a Drive file's `modifiedTime`, a Slack message's `ts`. Required for `gmail`, `drive` and `slack`; absent for a row.
+- **`mime`** and **`path`**: a Drive file's MIME type, and its path under the rule's folder with forward slashes; required for `drive`, refused otherwise. A folder (`application/vnd.google-apps.folder`) is not an item: the agent leaves it out.
+- **`values`**: a row's mapped roles (`title` required, `tag` left out), each a string on one line, a relation as its pages' titles joined by `, `; required for a row, refused otherwise. A role the entry doesn't map → `INPUT_INVALID`.
+- **`never`**: `true` when a never line matched what is listed (capture-and-review §14.3); absent otherwise.
+
+An item breaking these → `INPUT_INVALID` with its pointer. Then:
+
+1. **The tag check**, on every pull (0125 §2, 0141; capture-and-review §14.4 step 3). An item carries the tag when its `tags` holds the rule's `tag` (Gmail: the label name; Drive: the folder id; Slack: `saved`; a row: `checked`). If any item doesn't, the plan is **refused**: `refused: true`, `untagged` its count, and no item is returned. The skill then runs `pull record` with the plan, which records the refusal. An item with `never` is checked like the others.
+2. **The key** of each item: `app:gmail/<id>`, `app:drive/<id>`, `app:slack/<id>`, `notion:<id>` for a Notion row, `app:sheets/<spreadsheet id>/<row key>` for a Sheet row, the row key being the first 16 hex digits of the SHA-256 of `<the entry's sheet>\n<values.title>`. An `id` listed twice (two pages of one search) is one item, with the later `changed`. **Two Sheet rows with one key** have the same title in one tab: the one with the lowest `row` goes on, and each other is `repeated`, returned as `{ "row", "title", "first" }` (`first` the row that went on) for the session to name, and not read. The plan never fails for it.
+
+   An item's **digest** is `sha256:` of `<key>\n<stamp>`, the stamp being its `changed`, or for a row the `content_hash` of its body (below). Its **never digest** is `sha256:` of `<key>\n<stamp>\n` and the rule's never lines, one per line.
+3. **Never, and already in.** An item with `never`, or whose never digest is in `skipped` with `why` `never` (schema §4 "Connected sources' files"), is `left_out`: a changed item or a changed never line no longer matches, and the item is judged again. An item whose digest is in `skipped` with `why` `same` is `duplicate`. Then the newest source with the key (the end of its `replaces` chain): a Slack message is `duplicate` whenever there is one; a Gmail thread or a Drive file is `duplicate` when its `changed` is not after that source's `captured`, else it is taken as a version, with `replaces` that source's id; a row is `duplicate` when the body the plan builds for it (below), with keys taken out as §5.5 does, has that source's `content_hash`, else it is a version.
+4. **Passed over** (`drive`): a file whose key has an entry in the pass list with the file's digest is `passed`. With another digest, the file changed, and it is listed again. The path is never compared: two files of one name in one folder are two files.
+5. **Kinds not read** (`drive`): by `mime`, `image/*` is `image`, `video/*` `video`, `audio/*` `audio`, an archive (`application/zip`, `x-tar`, `gzip`, `x-7z-compressed`, `vnd.rar`) `archive`, and any type not in the readable list `other`. The readable list: `text/*`, `application/pdf`, `application/json`, `application/rtf`, Google Docs, Sheets and Slides (`application/vnd.google-apps.document`, `.spreadsheet`, `.presentation`), Word, Excel and PowerPoint (`application/msword`, `application/vnd.ms-excel`, `application/vnd.ms-powerpoint`, `application/vnd.openxmlformats-officedocument.*`) and EPUB (`application/epub+zip`): what the drop folder's converters read. Not-read items are counted by kind, never listed.
+6. **Batches by Area and the budget** (capture-and-review §14.6). Each remaining item's Area: a Drive file's nearest folder in `tags` that the rule's `areas` lists, else the rule's `area`; for a row, the entry's `area` or `project`; otherwise the rule's `area`. The budget counts only the items still here, after steps 2 to 5. Items are grouped by Area; groups go oldest first by their oldest `changed` (rows, which have none, in the order listed), and items within a group oldest first. The budget is `budgets.pull_max_items` (schema §12, default 20). Groups are taken in order, each one batch, and a batch is cut when the budget is spent; **no group starts with fewer than `ceil(pull_max_items / 4)` items of the budget left**. What isn't taken is `left`. An item whose digest is in `skipped` with `why` `failed` goes into a group after all the others, so an item that fails each time can't hold the rest back.
+
+A row's **body** is its `values` as lines `<Role>: <value>`, in the order Title, Status, Due, Project, Area, Owner, a role without a value left out, ending with one newline; the skill writes it as the source's body unchanged, so the next plan can compare it.
+
+```json
+{ "data": {
+    "rule": "drive", "refused": false, "untagged": 0,
+    "listed": 40, "left_out": 0, "duplicate": 0, "passed": 0, "repeated": [], "unread": { "image": 3 }, "stale": [],
+    "batches": [
+      { "area": "area-2m7c4h8n", "items": [
+        { "key": "app:drive/1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "path": "Invoices/2026-11.pdf", "mime": "application/pdf", "changed": "2026-11-30T09:00:00Z", "digest": "sha256:…", "never_digest": "sha256:…", "replaces": null }
+      ] }
+    ],
+    "taken": 20, "left": 17
+} }
+```
+A row's item has `body` and no `path`, `mime` or `changed`. `stale` is the digests of the rule's `skipped` entries that match no listed item, by its digest or its never digest: the item is gone or no longer tagged, it changed, or the never line that dropped it did. The list must therefore be whole, every page of it; an entry dropped because an item was missing from one list costs one more read of that item. The plan is the skill's to keep in the run's temporary folder, outside the brain, until `pull record`.
+
+#### 5.46.3 `pull record`
+
+Input: `{ "plan": <the data of pull plan>, "taken": [ "<key>" ], "never": [ "<key>" ], "same": [ "<key>" ], "failed": [ "<key>" ], "passed": [ { "key", "reason" } ] }`, every list optional. `taken` is the items written as sources; `never` those a never line dropped by their text; `same` those `note new` skipped as `DUPLICATE_SOURCE` (the brain already has that text: a thread or a file whose time changed and whose words didn't, or a copy of another file); `failed` those whose read or write failed; `passed` (`drive` only) the files passed over, with a `reason` of `transient`, `duplicate` or `empty`. Checks, each `INPUT_INVALID`: every key is one of the plan's items and is given once; a `taken` key has a source in the brain. An item given in no list (the session stopped) is listed again next time. With a refused plan every list is empty. The switch and the rule are checked as `pull plan` does; `RULE_REFUSED` doesn't apply to a refused plan.
+
+It writes, as one operation (§3.6, all or nothing):
+- the tag check: the rule's `check` (`_connected/<app>.json`, or the entry's `check` in `brain.json` `databases`) becomes `{ "state": "refused", "at", "untagged" }` for a refused plan, else `{ "state": "passed", "at" }`, `at` being now;
+- the pass list, `files`: each `passed` entry, with the plan's `path` and `digest`, `rule` and `at`, replacing the entry of the same `key`;
+- what isn't to be planned first again, `skipped`: each `never` key as its never digest, each `same` and `failed` key as its digest, with `rule` and `why`; a `failed` entry goes when its item is given in another list. It also takes out of `skipped` the plan's `stale` digests for this rule (none with a refused plan), and every entry whose rule is gone: an app with no rule file, or a database whose `state` isn't `source`. So the list holds entries only for items each rule's last pull still listed, and can't grow past them. Every item a plan returned and the skill settled is in the brain, in the pass list or here, and the next plan reaches the items behind it;
+- one `pull` log line of counts (§3.9).
+
+```json
+{ "data": { "rule": "drive", "check": { "state": "passed", "at": "2026-12-07T09:20:00Z" }, "passed_added": 11, "skipped_added": 2, "log": "log/2026-12.md" } }
+```
+
+Errors: `USAGE`, `INPUT_UNREADABLE`, `INPUT_INVALID`, `UNKNOWN_ID` (`pull rule`), `SWITCH_OFF`, `RULE_NOT_FOUND`, `RULE_REFUSED`, `DATABASE_NOT_FOUND`, `CONNECTED_UNREADABLE`.
+
+### 5.47 `brain database` (0.20.0, decisions [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) §1 to §3 and §7, [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §2; capture-and-review §14.9)
+
+```text
+brain database add <name> --title "<title>" --app notion|sheets (--area <id> | --project <id>) --purpose "<text>" --write no|yes [--id <id>] [--sheet "<tab>"] [--offered]
+brain database add <name> --id <id>
+brain database connect <name> --mode source|reference --input <file|->
+brain database known <name>
+brain database ignore <name> [--app notion|sheets --id <id> --title "<title>" [--sheet "<tab>"]]
+brain database list
+brain database show <name>
+```
+
+The registry of the databases you keep, `brain.json` `databases` (schema §12), is written only by these commands (and `pull record` for `check`). Each write is validated against brain.schema.json as `config set` does, writes nothing else and logs nothing; the skill commits `brain.json` and runs `brain index`, which writes the database's line in "Your structure" (§5.8.1). The CLI never creates a database, reads one or calls Notion (0015): the skill does that through the MCP. `<name>` is lowercase letters, digits and `-` (the switch is `database:<name>`, §5.44): `USAGE` otherwise. macOS and Windows: no difference.
+
+- **`add`, the one door** (0134 §7). It registers a database as `known`, with `offered` today when `--offered` is given (the agent's one offer was made, capture-and-review §14.9.2). `--area` or `--project`, `--purpose` and `--write` are required (`USAGE` naming each one missing: "a database needs an Area or a Project, what it is for, and whether the brain may write to it"); `--area` and `--project` together are `USAGE`; an id that names no Area or Project → `UNKNOWN_ID`. `--purpose` is 1 to 200 characters and `--title` not empty. `sheets` needs `--id` and `--sheet`; `--sheet` with `notion` is `USAGE`. A name taken, or the same `app`, `id` (and `sheet`) registered → `DATABASE_EXISTS`.
+  - **Without `--id`** (`notion` only), the database is about to be made: the command refuses with `PARENT_NOT_PUBLISHED` when the Area or Project has no `notion` page, and otherwise writes the entry and returns `parent`, the page to make it under. The skill makes the database there through the MCP, titled as the entry, then runs **`add <name> --id <id>`**, which records the id and nothing else (`DATABASE_EXISTS` when the entry has one; any other option beside it is `USAGE`).
+  - **With `--id`**, it registers a database that exists: one the agent met (the offer's "keep it known"), or made and recorded at once.
+- **`connect`** maps a registered database and sets its mode (0123 §2). Input: `{ "map": { "<role>": { "name", "id" } | { "name" } }, "never": ["…"] }`, `never` only with `--mode source`. The entry needs an `id` (`INPUT_INVALID` otherwise). Checks, each `INPUT_INVALID` with its pointer: the roles are 0018's (`title`, `status`, `due`, `project`, `area`, `owner`) and `tag`; `title` is present, and `tag` with `source`; a `notion` role has a property `name` and `id`, a `sheets` role a column `name` only; two roles never name one property. It sets `state` to the mode and writes `map`; with `source` it writes `never` and sets `check` to `{ "state": "new" }` when the entry had no `check` or its `tag` changed; with `reference` it removes `never` and `check`. It sets `offered` to today when absent. It doesn't switch the database on: the skill runs `switch on database:<name>` after the same yes.
+- **`known`** sets `state` to `known` and removes `map`, `never` and `check`: the database stays listed, never read. The skill switches it off; `lint` warns while the switch is on (`database-registry`).
+- **`ignore`** sets `state` to `ignored` and `offered` to today when absent, and removes `map`, `never` and `check`; the rest is kept. For a database not registered yet (the offer's "ignore it", or a weekly finding, capture-and-review §14.9.7) it takes `--app`, `--id`, `--title` (and `--sheet` for `sheets`) and writes an entry of those keys, `state` and `offered` only (`USAGE` when one is missing; `DATABASE_EXISTS` as for `add`). An ignored entry has no line in "Your structure" and is never offered again.
+- **`list`** reads only: `data` = `{ "databases": [ { "name", "title", "app", "id", "sheet", "area", "project", "state", "write", "offered" } ] }` in the registry's order, ignored ones included, absent keys `null`. The weekly review's comparison with the databases in your space reads it (CC-378, CC-380).
+- **`show <name>`** reads only: the entry as `brain.json` holds it, plus `read`, what a read of it may ask for (capture-and-review §14.9.3, eligibility.md §16): for `notion`, `filter_properties`, the mapped properties' ids, `title`'s first, then in role order; for `sheets`, `columns`, the mapped headers in the same order, and the `sheet`. `read` is `null` for an entry that isn't connected. The skill runs `switch check database:<name>` before any read (§5.44).
+
+```json
+{ "data": {
+    "name": "clients", "action": "added", "state": "known",
+    "parent": { "type": "area", "id": "area-2m7c4h8n", "notion": "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d" }
+} }
+```
+`action` is `added`, `id-recorded`, `connected`, `known`, `ignored` or `unchanged` (nothing written); `parent` only for `add` without `--id`.
+
+Errors: `USAGE`, `INPUT_UNREADABLE`, `INPUT_INVALID`, `UNKNOWN_ID`, `DATABASE_NOT_FOUND`, `DATABASE_EXISTS`, `PARENT_NOT_PUBLISHED`, `BRAIN_CONFIG_INVALID` (`brain.json` would fail its schema).

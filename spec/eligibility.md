@@ -259,3 +259,11 @@ Text on `main` that already agrees: memory.md §2 (one rule for `recall` and `qu
 | Plan 6 the coordinated upgrade | §11 | CC-184 |
 | Plan 7 final acceptance | §12 | CC-185, CC-186 |
 | Out of scope | §14 | — |
+
+## 16. Connected sources and reference reads (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2; #550 default 23; capture-and-review §14)
+
+- **A pull is initial intake** (§10). An item the agent reads from Gmail, Drive, a Sheet, Slack or a connected database's marked row, before it is a source, is the new input being ingested: not retrieval, and not filtered by this rule. Once written (`note new`, keys taken out, cli.md §5.5), it is a source like any other, and every rule of this file applies to it and to the notes that cite it.
+- **What a pull may read** is the rule's: only items that carry its tag, under a switch that is on, never what a never line drops (capture-and-review §14.3, §14.4). A listing of tagged items is metadata for `pull plan`, kept outside the brain, and never answer evidence.
+- **A reference read is not brain evidence.** Reading a connected database in reference mode (capture-and-review §14.9.3) reads, live, only the mapped roles of the one database named, under its switch (`brain database show`'s `read`, cli.md §5.47), and keeps nothing: no source, no note, no file, no log line of what it read. It may answer the question it was asked, named as read live from that database ("your Clients database says Proposal, read now"), and it is never a citation, a proposal's evidence or a fallback for a note `query` withholds. What should last from it becomes a capture, after your yes, and is then evidence as a source is.
+- **A withheld note stays withheld.** A reference read never brings back what the brain withholds: if the database holds a name or a passage a suppression covers, the agent says the brain holds a restricted claim on it (§6) and doesn't repeat the database's value as the brain's.
+- **Administrative.** `brain database list` and `show`, `pull plan` and `pull record` are administrative access (§7): ids, names, mappings, keys, digests, counts and codes, never an item's content.

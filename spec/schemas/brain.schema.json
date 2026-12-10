@@ -41,6 +41,13 @@
           "minimum": 1,
           "maximum": 20,
           "default": 8
+        },
+        "pull_max_items": {
+          "description": "The items one pull of a connected app or database takes in, in batches by Area (decision 0123 §2, spec/capture-and-review.md §14.4, §14.6).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 20
         }
       }
     },
@@ -351,6 +358,80 @@
         "then": { "not": { "anyOf": [{ "required": ["area"] }, { "required": ["projects"] }] } }
       }
     },
+    "databases": {
+      "description": "The databases you keep, connected or not (decisions 0134 §1, §7 and 0123 §2; spec/schema.md §12; spec/capture-and-review.md §14.9). Absent: none. Uniqueness, that the Area or Project exists and that two roles never name one property are lint's (database-registry). Written only by brain database and, for check, brain pull record.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "title", "app", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "description": "Its name in the brain; the switch is database:<name>.", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "title": { "type": "string", "pattern": "\\S" },
+          "app": { "enum": ["notion", "sheets"] },
+          "id": { "description": "notion: the database's id; sheets: the spreadsheet's id. Absent only while the agent is about to create it in Notion.", "type": "string", "minLength": 1 },
+          "sheet": { "description": "sheets: the tab's name.", "type": "string", "minLength": 1 },
+          "area": { "type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+          "project": { "type": "string", "pattern": "^prj-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+          "purpose": { "description": "What it is for, in your words.", "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+          "write": { "description": "Whether the brain may write to its rows, each change only after your yes in a session; the agent proposes no.", "enum": ["no", "yes"] },
+          "state": { "enum": ["known", "source", "reference", "ignored"] },
+          "offered": { "description": "The day the one offer to connect it was made (0134 §3).", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "map": {
+            "description": "0018's roles and the tag, each naming one property (notion: its name and id) or column (sheets: its header).",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "enum": ["title", "status", "due", "project", "area", "owner", "tag"] },
+            "required": ["title"]
+          },
+          "never": { "type": "array", "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+          "check": { "$ref": "#/$defs/tagCheck" }
+        },
+        "allOf": [
+          {
+            "description": "Every entry but an ignored one has its Area or Project, its purpose and its write setting (0134 §7).",
+            "if": { "properties": { "state": { "not": { "const": "ignored" } } } },
+            "then": {
+              "required": ["purpose", "write"],
+              "oneOf": [
+                { "required": ["area"], "not": { "required": ["project"] } },
+                { "required": ["project"], "not": { "required": ["area"] } }
+              ]
+            },
+            "else": { "required": ["id"] }
+          },
+          {
+            "description": "A connected entry has its id and its mapping; only a connected entry has a mapping.",
+            "if": { "properties": { "state": { "enum": ["source", "reference"] } } },
+            "then": { "required": ["id", "map"] },
+            "else": { "not": { "required": ["map"] } }
+          },
+          {
+            "description": "A source entry maps its tag; only a source entry has never lines and a tag check.",
+            "if": { "properties": { "state": { "const": "source" } } },
+            "then": { "properties": { "map": { "required": ["title", "tag"] } } },
+            "else": { "not": { "anyOf": [{ "required": ["never"] }, { "required": ["check"] }] } }
+          },
+          {
+            "if": { "properties": { "app": { "const": "notion" } } },
+            "then": {
+              "not": { "required": ["sheet"] },
+              "properties": {
+                "id": { "pattern": "^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$" },
+                "map": { "additionalProperties": { "$ref": "#/$defs/notionRole" } }
+              }
+            },
+            "else": {
+              "required": ["id", "sheet"],
+              "properties": {
+                "id": { "pattern": "^[A-Za-z0-9_-]{20,}$" },
+                "map": { "additionalProperties": { "$ref": "#/$defs/sheetRole" } }
+              }
+            }
+          }
+        ]
+      }
+    },
     "notion": {
       "type": "object",
       "required": [
@@ -596,6 +677,28 @@
     },
     "utc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
     "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "notionRole": {
+      "description": "A Notion property a role names: its name and its id in the data source's schema, which a read passes as filter_properties.",
+      "type": "object",
+      "required": ["name", "id"],
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string", "minLength": 1 }, "id": { "type": "string", "minLength": 1 } }
+    },
+    "sheetRole": {
+      "description": "A Google Sheet's column a role names, by its header.",
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string", "minLength": 1 } }
+    },
+    "tagCheck": {
+      "description": "The tag check of a pull (spec/capture-and-review.md §14.4): new until a pull; passed when every item carried the tag; refused when one didn't.",
+      "oneOf": [
+        { "type": "object", "required": ["state"], "additionalProperties": false, "properties": { "state": { "const": "new" } } },
+        { "type": "object", "required": ["state", "at"], "additionalProperties": false, "properties": { "state": { "const": "passed" }, "at": { "$ref": "#/$defs/utc" } } },
+        { "type": "object", "required": ["state", "at", "untagged"], "additionalProperties": false, "properties": { "state": { "const": "refused" }, "at": { "$ref": "#/$defs/utc" }, "untagged": { "type": "integer", "minimum": 1 } } }
+      ]
+    },
     "dbId": {
       "description": "Notion database id; empty string until `brain connect-notion` fills it.",
       "type": "string",
