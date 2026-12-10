@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { AGREED_PATH, fieldHashes, parseAgreed, serializeAgreed, type AgreedNotes } from "../src/lib/agreed.ts";
+import { recordFailedPush } from "../src/lib/backup.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { parseNote, type Note } from "../src/lib/notes.ts";
 import { decisionFingerprint } from "../src/lib/proposals.ts";
@@ -14,7 +15,7 @@ import { unmatchedLine } from "../src/lib/weekly-record.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import { area, meeting, note, project, snapshot, world, type NoteSpec } from "./assistant-world.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { agreeAllNotes, brain, withPassages } from "./helpers.ts";
+import { agreeAllNotes, brain, brainOnPath, fixtureCopy, withPassages } from "./helpers.ts";
 import { bodies, configure, decide, plan, proposalFiles, readText, record, runWeek, tree } from "./weekly-world.ts";
 
 const NOW = "2026-11-09T08:00:00Z";
@@ -421,6 +422,9 @@ test("an unreadable state: lint names it, and every command that would write a k
 
 test("upgrade with an unreadable state leaves it alone with a warning, and refuses before converting a concept", async (context) => {
   const root = await reviewedWorld(context);
+  const savedPath = process.env.PATH;
+  context.after(() => { process.env.PATH = savedPath; });
+  process.env.PATH = (await brainOnPath(dirname(root))).PATH;
   await writeFile(join(root, AGREED_PATH), "<<<<<<<\n");
   commitAll(root);
   const left = await run(root, ["upgrade"]);
@@ -610,4 +614,42 @@ test("recover undoes the note and the state together when a journaled write can'
   assert.equal(git(root, "status", "--porcelain"), "");
   await rm(join(root, ".git/hooks/pre-commit"));
   assert.equal((await run(root, ["cleanup", "apply"])).json.data.applied.length, 1);
+});
+
+test("source rules, databases, pulled items, a file attached to a capture and a failed push are no edit to a reviewed note; a settled contested fact is agreed, a hand edit beside them is not", async (context) => {
+  const root = await fixtureCopy(context);
+  const [harbor, studio, sync] = ["prj-9x4t1b7e", "area-2m7c4h8n", "mtg-8c4n2p7w"];
+  const projectPath = "projects/acme-website/project.md";
+  const contested = (value: string, source: string) => `  - field: quote_total\n    value: ${value}\n    from: 2026-11-01\n    learned: 2026-11-01\n    source: ${source}\n    assessment: contested\n`;
+  await replace(root, projectPath, /^created: /m, `${contested("12800 EUR", "mtg-5r2k8v3a")}${contested("13900 EUR", sync!)}created: `);
+  await agreeAllNotes(root);
+  const before = await readText(root, AGREED_PATH);
+  const ok = async (args: string[], input?: unknown) => {
+    const path = join(dirname(root), "writer.json");
+    if (input !== undefined) await writeFile(path, JSON.stringify(input));
+    const result = await run(root, input === undefined ? args : [...args, "--input", path]);
+    assert.equal(result.json.ok, true, result.stdout);
+    return result.json.data;
+  };
+
+  await ok(["pull", "rule", "gmail"], { take: "Client emails", tag: "For the brain", tag_name: "For the brain", area: studio, when: "asked" });
+  await ok(["switch", "on", "gmail"]);
+  const pulled = await ok(["pull", "plan", "gmail"], { items: [{ id: "thread001", tags: ["For the brain"], changed: "2026-11-01T00:01:00Z" }] });
+  const capture = "src-4h7k2m9p";
+  await ok(["note", "new"], { notes: [
+    { type: "source", title: "A mail", frontmatter: { source_key: "app:gmail/thread001", kind: "email", pulled_by: "gmail" }, body: "Hello\n" },
+    { type: "source", id: capture, title: "Scan", frontmatter: { source_key: "notion:5e6f7081-92a3-4b4c-8d5e-6f708192a3b4", kind: "capture" }, body: "" },
+    { type: "source", title: "scan.pdf", frontmatter: { source_key: `file:sha256:${"c".repeat(64)}`, kind: "document", file_name: "scan.pdf", converter: "markitdown 0.1.8", attached_to: capture }, body: "The scanned text.\n" },
+  ] });
+  await ok(["pull", "record", "gmail"], { plan: pulled });
+  await ok(["database", "add", "clients", "--title", "Clients", "--app", "notion", "--area", studio!, "--purpose", "Our clients", "--write", "no", "--id", "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3"]);
+  await ok(["database", "connect", "clients", "--mode", "source"], { map: { title: { name: "Name", id: "title" }, tag: { name: "For the brain", id: "t" } } });
+  await recordFailedPush(root, new Date(NOW), new Error("rejected"));
+  assert.equal(await readText(root, AGREED_PATH), before, "none of them writes a knowledge note");
+  assert.deepEqual(await findings(root), []);
+
+  await replace(root, projectPath, /^summary: .*$/m, "summary: By hand");
+  await applied(root, { kind: "update_fact", target: harbor, field: "quote_total", after: "14500 EUR", from: "2026-11-05", source: sync, subject: harbor });
+  assert.notEqual(await readText(root, AGREED_PATH), before);
+  assert.deepEqual(await named(root), [`${harbor}:summary`]);
 });
