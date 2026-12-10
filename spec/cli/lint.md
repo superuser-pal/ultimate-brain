@@ -103,7 +103,7 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 - **What the brain stores with an input counts as part of it:** its title and its date, and a meeting's title, date and attendees (names and aliases).
 
 **Kept-out text.** A finding never depends on text that eligibility.md §2 rule 3 keeps out, so it can't be used to guess what that text holds:
-- a line that cites a passage that is not live, with a value no live passage of the line holds, always gets the finding "was not compared" below, whatever the passage holds;
+- on a line that cites a passage that is not live, a quote that no live passage of the line holds always gets the finding "was not compared" below, whatever the kept-out passage holds; a number or a date there gets none;
 - a line with no reference is not compared when any input, meeting or attendee it would be read with is restricted, wholly or in part;
 - while a suppression record can't be read, nothing is compared (`suppression-record` reports it).
 
