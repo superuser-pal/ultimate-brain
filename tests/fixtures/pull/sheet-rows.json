@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "row": 9,
+      "tags": [
+        "checked"
+      ],
+      "values": {
+        "title": "Acme",
+        "status": "Won"
+      }
+    },
+    {
+      "row": 4,
+      "tags": [
+        "checked"
+      ],
+      "values": {
+        "title": "Acme",
+        "status": "Proposal"
+      }
+    },
+    {
+      "row": 5,
+      "tags": [
+        "checked"
+      ],
+      "values": {
+        "title": "Borealis",
+        "status": ""
+      }
+    }
+  ]
+}
