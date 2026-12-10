@@ -201,7 +201,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-489 | A contested field's contradiction is a question; a checked file's original by its index fields | `spec/cli.md`, `spec/capture-and-review.md`, `src/`, `tests/`, the fork | contract first; its fork text in CC-381's release | `done` (#623) |
 | CC-490 | What the weekly review recommends for a task with no project | `spec/assistant.md` §3.4, `spec/weekly-review.md` §6.1, `src/`, `tests/` | the author's answer first | `todo` |
 | CC-491 | The test space's reset brings Area and Project page bodies back to the seed | `eval/reference-brain/reset.mjs`, `tests/` | before 0.20.0's first candidate | `todo` |
-| CC-492 | The CLI refuses an empty capture as a source | `spec/cli.md`, `src/`, `tests/` | contract first | `todo` |
+| CC-492 | The CLI refuses an empty capture as a source | `spec/cli.md`, `src/`, `tests/` | contract first | `done` (#632) |
 | CC-493 | Sort, Home on the top page, the Areas buttons and a template without Example rows: decision 0136 and migration 0033 | decisions, `docs/notion-space-design.md`, `notion/`, `spec/setup.md`, `tests/` | the author's decisions of 2026-12-07 | `done` (#580) |
 | CC-494 | The skills for 0136's layout, in 0.20.0's fork release | the fork, then `.agents/skills/` | after CC-493; in CC-381's release | `todo` |
 | CC-503 | Record 0142: 0.20.0 re-cut, and the releases to 1.0.0 | decision and amendment pointers, this plan, vision, v2-ideas, AGENTS.md | the author's answers of 2026-12-10 | `done` (#592) |
@@ -518,7 +518,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** (1) **A check under Scratch** (0118 §2), through the guard: how a templated page's body can be brought back, the brain's toggle headings ("Area brain brief", "Project brief") emptied or removed and the template's own blocks kept; the PR names what it wrote and trashed. (2) **The reset:** for each Area and Project row of the seed, its body's brain sections back to the seed's (none when the seed has none), only inside the test space; a body that already matches is left alone; the counts in the reset's summary. The guard and the space check are unchanged.
 **Acceptance:** tests hold, on the guard's test double, that the reset removes a brain section from an Area's and a Project's page and keeps the template's blocks, writes nothing to a body that matches, and nothing outside the space; on 0.20.0's first candidate, the reset before the scenarios leaves no "Area brain brief" or "Project brief" content the seed lacks (the reset's line in the results); `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-492 · The CLI refuses an empty capture as a source · `todo`
+### CC-492 · The CLI refuses an empty capture as a source · `done` (#632)
 **Release:** 0.20.0
 **Changelog:** An empty Inbox row can never become a source in your brain, even when a skill takes it in by mistake.
 **Found by:** 0.19.0-rc.4's end-to-end run (2026-12-06), Claude Code, `ingest-captures` 0 of 3: an empty Inbox row (a default name, Ready, no text and no file) became a source note. CC-480 (#572) fixed it in the skills, and spec/capture-and-review.md §8 says an empty row is no input "until the CLI guard that refuses an empty source (0.20.0)", by the author's answer of 2026-12-06; no row held that guard.
