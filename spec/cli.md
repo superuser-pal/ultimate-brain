@@ -198,6 +198,7 @@ Failure:
 | `SKILLS_DOWNGRADE` | 5 | `upgrade` would lower the pin's version under the same snapshot name (§5.28) |
 | `RECOVERY_NEEDED` | 5 | an interrupted multi-file write left `_journal/<op>.json`: every command except `recover` refuses until `brain recover` ran (capture-and-review §7.11) |
 | `DISMISSALS_UNREADABLE` | 5 | `_assistant/dismissals.json` cannot be read or fails its schema: `assistant findings`, `assistant dismiss` and `area read`/`area brief` (§5.40) refuse rather than show skipped findings again or replace the file (`lint` flags it; [assistant.md](assistant.md) §8) |
+| `LOG_UNREADABLE` | 5 | `log find`: `log/` or a month's file exists and can't be read; `details` `{ path }`; no line is shown, so a log that can't be read is never taken for one with no such line (§5.51; 0.20.0) |
 | `WEEKLY_STATE_UNREADABLE` | 5 | `_weekly/state.json` cannot be read or fails its schema: `weekly plan` and `weekly record` refuse rather than show every finding again or replace the file (`lint` flags it; [weekly-review.md](weekly-review.md) §9.5; 0.15.0) |
 | `WEEKLY_TOO_LONG` | 4 | `weekly record`: the report's body is over 450 words, the header and link targets not counted; nothing is written, and the skill shortens its own prose ([weekly-review.md](weekly-review.md) §3.4; 0.15.0) |
 | `SUPPRESSIONS_UNREADABLE` | 5 | a `_suppressions/` record cannot be read or is malformed: `query`, `views`, `source extract` and `source cleanup-plan` refuse rather than treat the brain as unrestricted, and never replace the damaged file (`status` reports it, `lint` flags it; capture-and-review §5.3) |
@@ -410,6 +411,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.2 | `pull plan` | [pull.md](cli/pull.md) |
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
+| 5.51 | `brain log find` | [log-find.md](cli/log-find.md) |
 
 ## 6. Standard sequences (for skills)
 
