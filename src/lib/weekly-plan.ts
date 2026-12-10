@@ -15,6 +15,7 @@ const BULLETS = 6;
 const WEIGHT = { decided: 4, changed: 3, open: 2, answered: 2, next: 1 } as const;
 type ChangeKind = keyof typeof WEIGHT;
 const TASK_SIGNALS = new Set(["task_overdue", "task_stalled", "task_no_project"]);
+const leftAlone = (finding: { signal: string; recommendations: readonly unknown[] }): boolean => finding.signal === "task_no_project" && finding.recommendations.length === 0;
 const COUNTERS = new Set(["days_late", "days_idle"]);
 
 export interface Change {
@@ -322,7 +323,7 @@ export function computePlan(input: PlanInput): PlanData {
   });
   const critical = criticalPending(pending, new Map([...proposals, ...eligible].map((note) => [note.id, note])));
   const queuedTargets = corrections.some((claim) => claim.targets.some((target) => target.pending === null));
-  const nothing = changes.length === 0 && !findings.some((finding) => finding.repetition.show) && ordered.length === 0 && critical.length === 0 && !queuedTargets
+  const nothing = changes.length === 0 && !findings.some((finding) => finding.repetition.show && !leftAlone(finding)) && ordered.length === 0 && critical.length === 0 && !queuedTargets
     && cleanup.length === 0 && carry.length === 0 && done.length === 0;
   const unchanged = thisWeek !== undefined && thisWeek.input_hash === input_hash;
   const quiet = live && (nothing || unchanged);

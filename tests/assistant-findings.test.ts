@@ -263,7 +263,7 @@ test("project_duplicate: alike titles after the spelling step, or a title equal 
   assert.match(run.json.data.report, /Structure · Backyard storage and Garden shed \(projects\) · look like the same project\n/);
 });
 
-test("task_no_project: no project, or every project it names closed; the recommendation is the Area's only Active project", async (context) => {
+test("task_no_project: no project, or every project it names closed; the Area's only Active project is no recommendation by itself", async (context) => {
   const finance = area("area-aaaaaaa3", "Finance", { domain: "dom-aaaaaaa1", notion: areaPage(3) });
   const root = await world(context, [
     WORK, finance,
@@ -289,18 +289,12 @@ test("task_no_project: no project, or every project it names closed; the recomme
   // Tasks 3 and 4 name only projects outside the brain, so they have no Area either (no_area, 0.19.0); task 2's closed project gives it one.
   assert.deepEqual(keys(run), [`task_no_project:notion:${taskPage(3)}`, `task_no_project:notion:${taskPage(2)}`, `task_no_project:notion:${taskPage(1)}`, `no_area:notion:${taskPage(3)}`, `no_area:notion:${taskPage(4)}`]);
   const byTitle = Object.fromEntries(run.json.data.findings.filter((f: { signal: string }) => f.signal === "task_no_project").map((f: { subject: { title: string } }) => [f.subject.title, f]));
-  assert.deepEqual(byTitle["Renew the domain"].evidence, { projects: [] });
-  assert.deepEqual(byTitle["Renew the domain"].recommendations, [
-    { letter: "a", action: "set_task_project", value: "prj-fffffff1", label: "put it in Budget" },
-    { letter: "b", action: "set_task_status", value: "Won't Do", label: "mark it Won't Do" },
-  ]);
+  assert.deepEqual(byTitle["Renew the domain"].evidence, { projects: [], named: null });
+  for (const title of ["Renew the domain", "File the receipts", "Ask the old client"]) assert.deepEqual(byTitle[title].recommendations, [], title);
   assert.equal(byTitle["Renew the domain"].area, "area-aaaaaaa3");
-  assert.deepEqual(byTitle["File the receipts"].evidence, { projects: [projectPage(8)] });
-  assert.equal(byTitle["File the receipts"].recommendations[0].value, "prj-fffffff1");
-  assert.equal(byTitle["Ask the old client"].recommendations[0].value, null);
-  assert.equal(byTitle["Ask the old client"].recommendations[0].label, "put it in a project");
+  assert.deepEqual(byTitle["File the receipts"].evidence, { projects: [projectPage(8)], named: null });
   assert.deepEqual(run.json.data.read, { tasks: 6, projects: 3, areas: 1, projects_not_in_brain: 1, areas_not_in_brain: 0 });
-  assert.match(run.json.data.report, /Structure · "Renew the domain" \(task\) · no project\n/);
+  assert.match(run.json.data.report, /Structure · "Renew the domain" \(task\) · no project\n {3}no change I can make here: skip it, or say what to do\n/);
   assert.match(run.json.data.report, /Structure · "File the receipts" \(task in Last year's taxes\) · its project is closed\n/);
 });
 
