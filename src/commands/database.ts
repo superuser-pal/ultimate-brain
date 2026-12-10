@@ -83,6 +83,10 @@ function refusePlaceTaken(databases: readonly DatabaseEntry[], place: Pick<Datab
   if (same !== undefined) throw new BrainError("DATABASE_EXISTS", `That database is registered already, as ${same.name}`);
 }
 
+function ignoredUnregistered(entry: DatabaseEntry | undefined): entry is DatabaseEntry {
+  return entry?.state === "ignored" && entry.area === undefined && entry.project === undefined;
+}
+
 async function placeNote(brain: Brain, options: Options): Promise<Note> {
   const type = options.area !== undefined ? "area" : "project";
   const id = String(options[type]);
@@ -120,9 +124,11 @@ const databaseAddCommand: Command = {
     const options = context.args.options as Options;
     const databases = registry(brain);
     const others = ["title", "app", "area", "project", "purpose", "write", "sheet", "offered"].filter((key) => options[key] !== undefined);
-    const waiting = databases.find((entry) => entry.name === name && entry.id === undefined);
-    if (options.id !== undefined && others.length === 0) return recordId(brain, databases, registered(databases, name), String(options.id));
-    if (options.id !== undefined && waiting !== undefined) throw new BrainError("USAGE", `${name} is registered and waits for its id only: brain database add ${name} --id <id>`);
+    const named = databases.find((entry) => entry.name === name);
+    const waiting = named !== undefined && named.id === undefined;
+    const unregistered = ignoredUnregistered(named) ? named : undefined;
+    if (options.id !== undefined && others.length === 0 && unregistered === undefined) return recordId(brain, databases, registered(databases, name), String(options.id));
+    if (options.id !== undefined && waiting) throw new BrainError("USAGE", `${name} is registered and waits for its id only: brain database add ${name} --id <id>`);
 
     if (options.area !== undefined && options.project !== undefined) throw new BrainError("USAGE", "a database is under an Area or a Project, not both: give --area or --project");
     const missing = missingForAdd(options);
@@ -138,7 +144,9 @@ const databaseAddCommand: Command = {
       area: options.area as string | undefined, project: options.project as string | undefined, purpose, write: options.write,
       state: "known", offered: options.offered === true ? formatDate(context.now) : undefined,
     };
-    refuseTaken(databases, entry);
+    const filled = unregistered !== undefined && entry.id !== undefined && samePlace([unregistered], entry) !== undefined;
+    if (filled) entry.offered = unregistered.offered;
+    refuseTaken(filled ? databases.filter((other) => other !== unregistered) : databases, entry);
     const place = await placeNote(brain, options);
     if (entry.id !== undefined) return save(brain, databases, entry, "added");
     if (typeof place.attributes.notion !== "string") {
