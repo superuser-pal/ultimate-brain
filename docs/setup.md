@@ -382,7 +382,7 @@ A context pack is a file with what matters in your work now: your rules, what yo
 Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder.
 
 - **ChatGPT:** in your ChatGPT project, delete the old `chatgpt.md` first, since a new file doesn't replace it. Add `packs/chatgpt.md` to the project's files. Then copy the text of `packs/chatgpt-short.md`, a short form of at most 1,500 characters, into ChatGPT's custom instructions.
-- **Claude:** in your claude.ai project, remove the old `claude.md`, then add `packs/claude.md` to its files. If Claude refuses the file, upload a copy named `claude.txt`.
+- **Claude:** in your claude.ai project, remove the old `claude.md` or `claude.txt`, then add `packs/claude.md` to its files. If Claude refuses the file, upload a copy named `claude.txt`.
 
 **What stays out:** tasks, meetings, drafts you haven't reviewed, and anything you excluded. **What is in:** people's names, and whatever you wrote in your rules and summaries, so read the file before you upload it. If the pack would hold an email address, a key, a folder path of your computer or a Notion id, it isn't made, and your agent names the note to correct.
 
