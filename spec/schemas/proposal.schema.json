@@ -377,6 +377,11 @@
             "tick",
             "cleanup"
           ]
+        },
+        "proposed_hash": {
+          "description": "0.20.0 (spec/schema.md §11.6): the fingerprint of the proposal as it was when decided; absent on a decision made before 0.20.0.",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
         }
       },
       "allOf": [
