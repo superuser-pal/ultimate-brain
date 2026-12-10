@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { runCli } from "../src/cli.ts";
 import { reduceCommand } from "../src/commands/problem-report.ts";
 import { brainTerms, MIN_NAME_CHARS, redactText, scanText, type PrivateTerms } from "../src/lib/private-scan.ts";
-import { hasSecret } from "../src/lib/secret-patterns.ts";
+import { findSecrets, secretFingerprint } from "../src/lib/secret-rules.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
@@ -21,7 +21,7 @@ const terms = (extra: Partial<PrivateTerms> = {}): PrivateTerms => ({
 });
 
 test("the scan finds each kind on its line and never returns the value", () => {
-  const key = ["sk", "ant", "a".repeat(30)].join("-");
+  const key = ["sk", "ant", "api03", "a".repeat(40)].join("-");
   const text = [
     "Ultimate Brain problem report",
     `token ${key}`,
@@ -61,12 +61,6 @@ test("redaction runs in its order and leaves placeholders and fixed text alone",
   const text = "home /Users/someone/x · mail a.b@example.invalid · https://www.notion.so/page-0123456789abcdef0123456789abcdef · María Lopez · tools · Acmé website";
   assert.equal(redactText(text, terms(), []), "home <home>/x · mail <email> · <notion-link> · <owner> · <repo> · <title>");
   assert.equal(redactText("id 01234567-89ab-cdef-0123-456789abcdef", terms(), []), "id <notion-id>");
-});
-
-test("the CLI's secret shapes are the stand-in for CC-457's rules", () => {
-  assert.equal(hasSecret(["ghp", "A".repeat(36)].join("_")), true);
-  assert.equal(hasSecret(["AKIA", "ABCDEFGHIJKLMNOP"].join("")), true);
-  assert.equal(hasSecret("a plain sentence with sk words"), false);
 });
 
 test("reduceCommand keeps command words and option names, and writes every value <value>", async () => {
@@ -219,4 +213,22 @@ test("a private name that shares a word with the fixed text is refused and redac
   const names = terms({ owner: ["May Archer"], repos: [], titles: ["Jan Novak", "Brain Orchard", "Schedule", "pending"], names: ["Brain Orchard"] });
   assert.equal(redactText("Brain: May Archer · Jan Novak · Brain Orchard · Schedule: 6 May · proposals pending 3", names, fixed), "Brain: <owner> · <title> · <title> · Schedule: 6 May · proposals pending 3");
   assert.deepEqual(scanText("Brain Schedule", terms({ names: ["Brain Schedule"] }), fixed), [{ line: 1, kind: "name" }], "two fixed words side by side are not one phrase");
+});
+
+test("a key is refused by the brain's secret-scan rules, and a fingerprint the brain allows is still refused", async (context) => {
+  const { dir, home } = await brain(context);
+  const file = join(home, "with-key.txt");
+  const keys = [["sk", "ant", "api03", "Zx9".repeat(16)].join("-"), ["sk", "live", "4eC39HqLyjWDarjtT1zdp7dc"].join("_"), ["npm", "Wx7yZ9".repeat(6)].join("_")];
+  for (const key of keys) {
+    const [match] = findSecrets(key);
+    assert.ok(match !== undefined);
+    for (const path of [file, "with-key.txt"]) {
+      const allowed = await cli(home, ["secrets", "allow", secretFingerprint(match.rule, path, match.value), "--reason", "a synthetic key", "--brain", dir]);
+      assert.equal(allowed.code, 0, JSON.stringify(allowed.json));
+    }
+    await writeFile(file, `Setup report\npasted ${key} here\n`);
+    const refused = await cli(home, ["problem-report", "--check", file, "--brain", dir]);
+    assert.deepEqual([refused.code, refused.json.error.code, refused.json.error.details], [5, "REPORT_NOT_SAFE", [{ line: 2, kind: "key" }]], match.rule);
+    assert.equal(JSON.stringify(refused.json).includes(key), false, "the value is never printed");
+  }
 });

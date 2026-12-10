@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { isRecord } from "./input.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { slugify } from "./paths.ts";
-import { hasSecret } from "./secret-patterns.ts";
+import { findSecrets } from "./secret-rules.ts";
 
 const exec = promisify(execFile);
 
@@ -158,7 +158,7 @@ export function scanText(text: string, terms: PrivateTerms, fixed: readonly stri
   const hits: ScanHit[] = [];
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     const kinds = new Set<ScanKind>();
-    if (hasSecret(line)) kinds.add("key");
+    if (findSecrets(line).length > 0) kinds.add("key");
     if (regexRanges(line, [EMAIL]).length > 0) kinds.add("email");
     if ((terms.home !== null && literalRanges(line, [terms.home], process.platform === "win32").length > 0) || regexRanges(line, [TILDE]).length > 0) kinds.add("home-path");
     if (literalRanges(line, terms.paths, false).length > 0 || regexRanges(line, [POSIX_PATH, DRIVE_PATH, UNC_PATH]).length > 0) kinds.add("path");
