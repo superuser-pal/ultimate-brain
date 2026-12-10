@@ -9,6 +9,8 @@
 **Amended by:** [0133](0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) (2026-12-02; 0.20.0): a database of yours, connected, gets one line in "Your structure" saying what it is for and whether the brain may write to it (§2)
 **Amended by:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) (2026-12-06; 0.20.0): every database you keep is registered, connected or not; one the agent creates lives under its Area; the agent offers once to connect it; a Notion database's mark is a "For the brain" checkbox (§2)
 **Amended by:** [0137](0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) (2026-12-07; 0.20.0): §3's secure-store rule is built for its first secret, the scheduled Claude Code runs' token; §7's one entry wakes no computer
+**Amended by:** [0138](0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) (2026-12-08; 0.20.0): the part of §8's checked mark that code can decide, a quote against the passage its line cites, is a `brain lint` rule (§2)
+**Amended by:** [0140](0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) (2026-12-08; 0.20.0): how the local server's tools are shaped (§4); a sub-agent that reads source text has no shell, no file writing and no network (§2)
 
 ## Context
 

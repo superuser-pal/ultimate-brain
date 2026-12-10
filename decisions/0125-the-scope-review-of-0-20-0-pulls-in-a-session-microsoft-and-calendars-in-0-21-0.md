@@ -7,6 +7,7 @@
 **Keeps:** every other rule of 0112 and 0123, including 0123 §1's waves (the author kept the upgrade guard of §6 in wave 2); [0015](0015-notion-access-via-mcp.md) (the brain's program calls no app); [0051](0051-unattended-catch-up-and-schedules.md) as amended; [0077](0077-trust-repair-in-0-13-0.md); [0104](0104-product-design-principles.md); 0106 §5 and §6 (Español's rules and the release-candidate bar)
 **Amended by:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) (2026-12-06; 0.20.0): the scheduled catch-up also reads the marked rows of your connected Notion databases and queues them; Gmail, Drive, Sheets and Slack stay session-only (§1)
 **Amended by:** [0137](0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) (2026-12-07; 0.20.0): §4's secure-store rule is built for the first secret, the `claude setup-token` token of Q3, kept in the Keychain or the Credential Manager and read only by `brain run-due`
+**Amended by:** [0141](0141-the-tag-is-checked-on-every-pull.md) (2026-12-07; 0.20.0): the tag check runs on every pull, not only the first one under a source rule (§2)
 
 ## Context
 
