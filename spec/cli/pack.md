@@ -9,7 +9,7 @@ brain pack <claude|chatgpt>
 Writes a **context pack**: what matters to the user now, as one Markdown file that the user uploads by hand to a project in that app and, for ChatGPT, a short form to paste. The brain sends nothing (0015). A pack is not `recall --pack`, the agent's opening context, which keeps its own budget ([memory.md](../memory.md) §5.2).
 
 In order, the command:
-1. reads the key layer (§5.48.1) through the answer module ([eligibility.md](../eligibility.md) §3), with the brain itself as the caller;
+1. reads the key layer (§5.48.1) through the answer module ([eligibility.md](../eligibility.md) §3), with the brain itself as the caller: the rules from `listReach`, the memories from `openingPack`, and the rest from one new function there, `keyLayer(brain, caller)`, which returns the Areas, projects and people that are in, the decisions, questions and goal each one shows, and the `withheld` count, all under the eligibility rule. The command reads no note around that module;
 2. builds each form's text (§5.48.2) within the destination's limits (§5.48.3);
 3. runs the private-content scan on each text (§5.43.1). A hit in any of them refuses the whole pack with `PACK_NOT_SAFE`: no file is written, and an earlier pack stays as it was;
 4. writes the destination's files, all or none, replacing the earlier ones.
@@ -24,12 +24,12 @@ It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <de
       { "form": "full", "path": "packs/chatgpt.md", "size": 2140, "limit": 12000, "unit": "tokens" },
       { "form": "short", "path": "packs/chatgpt-short.md", "size": 1462, "limit": 1500, "unit": "characters" }
     ],
-    "left_out": [ { "form": "short", "item": "person", "id": "per-9t2c6m4a", "text": "Carlos Ruiz" } ],
+    "left_out": [ { "form": "short", "item": "person", "id": "per-9t2c6m4a", "title": "Carlos Ruiz" } ],
     "withheld": 1
 } }
 ```
 
-- `left_out`: every item that didn't fit a form, in the pack's order. `item` is `rule`, `memory`, `area`, `project` or `person`; `text` is its title, or the line itself for a rule or a memory; a rule has no `id`. Human output lists them by name too.
+- `left_out`: every item that didn't fit a form, in the pack's order. `item` is `rule`, `memory`, `area`, `project` or `person`; An Area, a project or a person has its `id` and `title`; a memory its `id` only; a rule only `rule`, its number as in `details` below. A rule's or a memory's text is never printed, since the scan reads only what goes in the pack. Human output lists the same.
 - `withheld`: how many Area, project, person, decision and question notes §5.48.1 would take in and the eligibility rule keeps out. A count only: no id, title or path, in either output. Memories are not counted, as `recall` doesn't count them.
 - With nothing in the key layer, `files` is `[]`, nothing is written and the human output says `Nothing to put in a pack yet.`
 
@@ -59,7 +59,9 @@ The key layer is what matters day to day ([design principle 8](../../docs/design
 
 One description for every destination; only the limits of §5.48.3 differ. Every title and summary is on one line. The text holds no link, path or id of the brain, no frontmatter and no email of a person (`notion_fields.email` is never read).
 
-**The full form** (normative; `{…}` filled in; a line, a part of one or a section with nothing to show is left out, and so is the name of an Area that isn't in):
+**In both forms, no line names an Area or a project that isn't in (§5.48.1), or any note the eligibility rule keeps out.** The name is left out with its label or brackets, and the rest of the item stays: the full form's project has no `Area:` line, and the short form's is `- {title}`. This covers the names the pack writes; an excluded note's title restated in another note's own prose (a summary, a fact) is the limit eligibility.md §9.6 already states.
+
+**The full form** (normative; `{…}` filled in; a line, a part of one or a section with nothing to show is left out):
 
 ```markdown
 # My context
