@@ -285,3 +285,28 @@ export function searchMemories(notes: readonly Note[], loaded: Loaded, caller: R
   const results = [...eligible, ...superseded].slice(0, limit);
   return { caller, query, tokens: estimateTokens(results.map((result) => result.text).join("\n")), results };
 }
+
+export interface ListedMemory extends PackMemory { projects?: string[]; areas?: string[]; stacks?: string[] }
+
+export function listMemories(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): ListedMemory[] {
+  return memoriesInReach(notes, loaded, caller)
+    .filter(isEligible)
+    .map(({ note }) => {
+      const listed: ListedMemory = packMemory(note);
+      const reach = ({ project: "projects", area: "areas", stack: "stacks" } as const)[String(note.attributes.scope) as "project" | "area" | "stack"];
+      if (reach !== undefined) listed[reach] = list(note.attributes[reach]);
+      return listed;
+    })
+    .sort((a, b) => compareCodePoints(b.updated, a.updated) || compareCodePoints(a.id, b.id));
+}
+
+const archivedArea = (note: Note): boolean => (typeof note.attributes.notion_fields === "object" && note.attributes.notion_fields !== null && (note.attributes.notion_fields as Record<string, unknown>).archived === true)
+  || note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
+
+export function trackLists(notes: readonly Note[], caller: RecallCaller, inBrain: boolean): Array<{ area: string; title: string; track: string[] }> {
+  const wanted = inBrain ? null : new Set(callerAreas(caller, notes));
+  return notes
+    .filter((note) => note.type === "area" && !archivedArea(note) && list(note.attributes.track).length > 0 && (wanted === null || wanted.has(note.id)))
+    .map((note) => ({ area: note.id, title: String(note.attributes.title ?? ""), track: list(note.attributes.track) }))
+    .sort((a, b) => compareCodePoints(a.title, b.title) || compareCodePoints(a.area, b.area));
+}

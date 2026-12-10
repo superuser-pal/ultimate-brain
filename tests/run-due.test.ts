@@ -1,0 +1,402 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { promisify } from "node:util";
+
+import { runCli } from "../src/cli.ts";
+import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import type { SecureStore } from "../src/lib/secure-store.ts";
+import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { fixtureCopy, testPackageRoot } from "./helpers.ts";
+
+const exec = promisify(execFile);
+const CLAUDE_MODEL = "claude-sonnet-5-5";
+const CODEX_MODEL = "gpt-5.2-codex";
+const HOST = "this-host";
+
+const iso = (year: number, month: number, day: number, hour: number, minute: number) => new Date(year, month - 1, day, hour, minute).toISOString().replace(/\.\d{3}Z$/, "Z");
+const BOUND = iso(2026, 11, 20, 12, 0);
+const SLOT_21 = iso(2026, 11, 21, 7, 30);
+
+interface World {
+  dir: string;
+  home: string;
+  bin: string;
+  env: NodeJS.ProcessEnv;
+}
+
+async function git(dir: string, ...args: string[]) {
+  return exec("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: dir });
+}
+
+async function world(context: TestContext, options: { agent?: "claude" | "codex"; job?: "catch-up" | "weekly-review"; extra?: string[] } = {}): Promise<World> {
+  const dir = await realpath(await fixtureCopy(context));
+  const home = await realpath(await mkdtemp(join(tmpdir(), "run-due-home-")));
+  context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const bin = join(home, "bin");
+  await mkdir(bin);
+  for (const name of ["claude", "codex", "brain"]) {
+    await writeFile(join(bin, name), "#!/bin/sh\n");
+    await chmod(join(bin, name), 0o755);
+  }
+  await git(dir, "init", "-q");
+  await git(dir, "add", "-A");
+  await git(dir, "commit", "-q", "-m", "start");
+  const w = { dir, home, bin, env: { PATH: bin, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents") } as NodeJS.ProcessEnv };
+  const agent = options.agent ?? "claude";
+  const installed = await cli(w, ["schedule", "install", options.job ?? "catch-up", "--agent", agent, "--model", agent === "claude" ? CLAUDE_MODEL : CODEX_MODEL, ...(options.extra ?? [])], { now: BOUND });
+  assert.equal(installed.code, 0, JSON.stringify(installed.json));
+  await git(dir, "add", "-A");
+  await git(dir, "commit", "-q", "-m", "schedule");
+  return w;
+}
+
+interface Extra {
+  now?: string;
+  agent?: AgentProcess;
+  store?: SecureStore;
+  env?: NodeJS.ProcessEnv;
+}
+
+async function cli(w: World, args: string[], extra: Extra = {}) {
+  setInstalledProductRootForTests(await testPackageRoot());
+  const out: string[] = [];
+  const code = await runCli([...args, "--brain", w.dir, ...(extra.now === undefined ? [] : ["--now", extra.now]), "--json"], {
+    io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } },
+    env: extra.env ?? w.env, homeDirectory: w.home, hostname: HOST,
+    ...(extra.agent === undefined ? {} : { agentProcess: extra.agent }),
+    secureStore: extra.store ?? store(),
+  });
+  return { code, json: JSON.parse(out.join("")) };
+}
+
+function store(value: string | null = null): SecureStore {
+  return {
+    available: true,
+    async prompt() {},
+    async read() { return value; },
+    async presence() { return value === null ? "missing" : "saved"; },
+    async remove() { return { removed: false, message: "" }; },
+  };
+}
+
+function fakeAgent(answer: Partial<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> = {}, effect?: (spawn: AgentSpawn) => Promise<void>) {
+  const calls: AgentSpawn[] = [];
+  const process: AgentProcess = {
+    async run(spawn) {
+      calls.push(spawn);
+      if (effect !== undefined) await effect(spawn);
+      return { code: answer.code ?? 0, stdout: answer.stdout ?? "", stderr: answer.stderr ?? "", timedOut: answer.timedOut ?? false };
+    },
+  };
+  return { process, calls };
+}
+
+const runDue = (w: World, now: string, extra: Omit<Extra, "now"> = {}) => cli(w, ["run-due"], { ...extra, now });
+const runLogOf = async (w: World, job = "catch-up") => JSON.parse(await readFile(join(w.dir, "_runs", `${job}.json`), "utf8"));
+
+test("run-due starts the due job through the agent-start module, with the slot in its environment, and records it complete", async (context) => {
+  const w = await world(context);
+  const agent = fakeAgent({ stdout: "working\n\nRun outcome: complete. Three notes and a report to read.\n" });
+  const ran = await runDue(w, iso(2026, 11, 21, 7, 40), { agent: agent.process });
+  assert.equal(ran.code, 0, JSON.stringify(ran.json));
+  const data = ran.json.data;
+  assert.deepEqual([data.done, data.job, data.slot], ["ran", "catch-up", SLOT_21]);
+  assert.deepEqual([data.run.outcome, data.run.nothing, data.run.says], ["complete", false, "Three notes and a report to read."]);
+  assert.equal(agent.calls.length, 1);
+  const spawn = agent.calls[0]!;
+  assert.deepEqual(spawn.command, [join(w.bin, "claude"), "-p", "catch up unattended", "--model", CLAUDE_MODEL]);
+  assert.equal(spawn.cwd, w.dir);
+  assert.deepEqual([spawn.env.UB_RUN_JOB, spawn.env.UB_RUN_SLOT, spawn.env.UB_RUN_ID], ["catch-up", SLOT_21, data.run.id]);
+  assert.match(data.run.id, /^run-[0-9a-z]{8}$/);
+  assert.equal("CLAUDE_CODE_OAUTH_TOKEN" in spawn.env, false);
+  assert.equal(spawn.timeoutMs, 2 * 3_600_000);
+  const log = await runLogOf(w);
+  assert.equal(log.runs.length, 1);
+  assert.deepEqual([log.runs[0].outcome, log.runs[0].slot, log.runs[0].ended], ["complete", SLOT_21, iso(2026, 11, 21, 7, 40)]);
+  await assert.rejects(readFile(join(w.dir, "_runs", "lock")), "the lock is removed");
+  const { stdout } = await git(w.dir, "status", "--porcelain");
+  assert.equal(stdout, "", "_runs/ is ignored by Git");
+
+  const again = await runDue(w, iso(2026, 11, 21, 7, 55), { agent: agent.process });
+  assert.equal(again.json.data.done, "nothing-due");
+  assert.equal(agent.calls.length, 1);
+});
+
+test("run-due prints one line and exits 0 for each way it stops", async (context) => {
+  const fresh = await realpath(await fixtureCopy(context));
+  const lines: string[] = [];
+  setInstalledProductRootForTests(await testPackageRoot());
+  const code = await runCli(["run-due", "--brain", fresh, "--now", SLOT_21], { io: { stdout: { write: (value) => lines.push(String(value)) }, stderr: { write: () => undefined } }, env: { PATH: "" } });
+  assert.deepEqual([code, lines.join("")], [0, "Nothing scheduled here.\n"]);
+  await assert.rejects(readdir(join(fresh, "_runs")), "nothing recorded");
+
+  const w = await world(context);
+  const before = await runDue(w, iso(2026, 11, 21, 7, 0), { agent: fakeAgent().process });
+  assert.equal(before.json.data.done, "nothing-due", "no slot yet after the bound");
+  const out: string[] = [];
+  await runCli(["run-due", "--brain", w.dir, "--now", iso(2026, 11, 21, 7, 40)], { io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } }, env: w.env, homeDirectory: w.home, hostname: HOST, agentProcess: fakeAgent({ stdout: "Run outcome: nothing. Nothing waited.\n" }).process, secureStore: store() });
+  assert.equal(out.join(""), `Ran the catch-up for ${SLOT_21}: complete.\n`);
+  assert.deepEqual([(await runLogOf(w)).runs[0].nothing, (await runLogOf(w)).runs[0].says], [true, "Nothing waited."]);
+});
+
+test("only the latest missed slot is caught up, and none before the job was bound", async (context) => {
+  const w = await world(context);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 24, 9, 0) })).json.data;
+  assert.deepEqual(status.schedule.jobs["catch-up"].missed, [iso(2026, 11, 24, 7, 30), iso(2026, 11, 23, 7, 30), iso(2026, 11, 22, 7, 30), SLOT_21]);
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-missed:catch-up" && /\(and 3 earlier\)/.test(warning.message)));
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  const ran = await runDue(w, iso(2026, 11, 24, 9, 0), { agent: agent.process });
+  assert.equal(ran.json.data.slot, iso(2026, 11, 24, 7, 30));
+  assert.equal((await runDue(w, iso(2026, 11, 24, 9, 15), { agent: agent.process })).json.data.done, "nothing-due", "a later run covers every slot before it");
+  assert.equal(agent.calls.length, 1);
+  const after = (await cli(w, ["status"], { now: iso(2026, 11, 24, 9, 20) })).json.data;
+  assert.deepEqual(after.schedule.jobs["catch-up"].missed, []);
+  assert.equal(after.attention.warnings.some((warning: any) => warning.key.startsWith("run-missed")), false);
+});
+
+test("a sign-in failure is one keyed problem in Claude Code and Codex, withdrawn by the next good run; a found-nothing run reads as ran", async (context) => {
+  for (const [agentName, answer, message] of [
+    ["claude", { code: 1, stderr: "Not logged in · Please run /login" }, "Scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set."],
+    ["codex", { code: 1, stderr: "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses" }, "Scheduled runs can't sign in to Codex: run codex login."],
+  ] as const) {
+    const w = await world(context, { agent: agentName });
+    const failed = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent(answer).process });
+    assert.deepEqual([failed.json.data.run.outcome, failed.json.data.run.reason], ["failed", "sign-in"], agentName);
+    const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+    const keys = status.attention.warnings.map((warning: any) => warning.key);
+    assert.deepEqual(keys.filter((key: string) => key === "agent-sign-in" || key.startsWith("run-problem")), ["agent-sign-in"], "one keyed problem, not also a run problem");
+    assert.equal(status.attention.warnings.find((warning: any) => warning.key === "agent-sign-in").message, message);
+
+    const nothing = await runDue(w, iso(2026, 11, 22, 8, 0), { agent: fakeAgent({ stdout: "Run outcome: nothing. Nothing new since yesterday." }).process });
+    assert.deepEqual([nothing.json.data.run.outcome, nothing.json.data.run.nothing], ["complete", true]);
+    const after = (await cli(w, ["status"], { now: iso(2026, 11, 22, 8, 5) })).json.data;
+    assert.equal(after.attention.warnings.some((warning: any) => warning.key === "agent-sign-in"), false, "withdrawn by the next good run");
+    assert.equal(after.schedule.jobs["catch-up"].last.outcome, "complete");
+    assert.deepEqual(after.schedule.jobs["catch-up"].missed, []);
+  }
+});
+
+test("a slot turned off is never missed and is off by your choice", async (context) => {
+  const w = await world(context);
+  const config = JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8"));
+  config.settings.schedule.catch_up = "off";
+  await writeFile(join(w.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 24, 9, 0) })).json.data;
+  assert.deepEqual(status.schedule.jobs["catch-up"].missed, []);
+  assert.equal(status.attention.warnings.some((warning: any) => warning.key.startsWith("run-missed")), false);
+  assert.ok(status.attention.off_by_choice.some((item: any) => item.message === "Daily catch-up: off by your choice."));
+  const agent = fakeAgent();
+  assert.equal((await runDue(w, iso(2026, 11, 24, 9, 0), { agent: agent.process })).json.data.done, "nothing-scheduled", "no job has a slot");
+  assert.equal(agent.calls.length, 0);
+});
+
+test("the outcome is read from the last line, the exit code, a timeout and a sign-in message", async (context) => {
+  const cases: Array<[Partial<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }>, Record<string, unknown>]> = [
+    [{ stdout: "Run outcome: waiting. Which Acme project is this meeting for?" }, { outcome: "waiting", says: "Which Acme project is this meeting for?" }],
+    [{ stdout: "Not run: off-working-branch. The brain isn't on its working branch." }, { outcome: "not-run", reason: "off-working-branch" }],
+    [{ code: 2, stdout: "something broke" }, { outcome: "failed", reason: "exit", exit: 2 }],
+    [{ code: 0, stdout: "all fine, no outcome line" }, { outcome: "failed", reason: "no-outcome" }],
+    [{ code: null, timedOut: true, stdout: "Run outcome: complete. Late." }, { outcome: "failed", reason: "timeout" }],
+    [{ code: 1, stderr: "Not logged in · Please run /login" }, { outcome: "failed", reason: "sign-in" }],
+    [{ code: 1, stdout: "Login expired" }, { outcome: "failed", reason: "sign-in" }],
+  ];
+  for (const [answer, expected] of cases) {
+    const w = await world(context);
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent(answer).process });
+    const run = ran.json.data.run;
+    for (const [key, value] of Object.entries(expected)) assert.deepEqual(run[key], value, `${JSON.stringify(answer)}: ${key}`);
+  }
+  const long = await world(context);
+  const says = `${"word ".repeat(80)}end`;
+  const cut = (await runDue(long, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ stdout: `Run outcome: complete. ${says}` }).process })).json.data.run.says;
+  assert.ok(cut.length <= 200 && cut.endsWith("…"), cut);
+});
+
+test("preflight: a journal, a missing skill, a missing agent and an unreadable saved sign-in stop the run before the agent starts", async (context) => {
+  const journal = await world(context);
+  await mkdir(join(journal.dir, "_journal"), { recursive: true });
+  await writeFile(join(journal.dir, "_journal", "op-1.json"), "{}\n");
+  const agent = fakeAgent();
+  const recovery = await runDue(journal, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.equal(recovery.code, 0, "run-due is exempt from the journal guard");
+  assert.deepEqual([recovery.json.data.run.outcome, recovery.json.data.run.reason], ["not-run", "recovery-needed"]);
+
+  const skill = await world(context);
+  await rm(join(skill.dir, ".claude", "skills", "brain-catch-up"), { recursive: true });
+  assert.equal((await runDue(skill, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run.reason, "skill-missing");
+
+  const missing = await world(context);
+  const gone = (await runDue(missing, iso(2026, 11, 21, 8, 0), { agent: agent.process, env: { ...missing.env, PATH: join(missing.home, "nowhere") } })).json.data.run;
+  assert.deepEqual([gone.outcome, gone.reason], ["failed", "agent-not-found"]);
+
+  const token = await world(context);
+  const config = JSON.parse(await readFile(join(token.dir, "brain.json"), "utf8"));
+  config.settings.schedule.token = "claude-token";
+  await writeFile(join(token.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  const unread = (await runDue(token, iso(2026, 11, 21, 8, 0), { agent: agent.process, store: store(null) })).json.data.run;
+  assert.deepEqual([unread.outcome, unread.reason], ["failed", "secret-store"]);
+  assert.equal(agent.calls.length, 0, "no agent started by any preflight failure");
+  const status = (await cli(token, ["status"], { now: iso(2026, 11, 21, 8, 5), store: store(null) })).json.data;
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "agent-sign-in" && warning.message === "Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set."));
+
+  const next = await world(context);
+  const nextConfig = JSON.parse(await readFile(join(next.dir, "brain.json"), "utf8"));
+  nextConfig.settings.schedule.token = "claude-token";
+  await writeFile(join(next.dir, "brain.json"), `${JSON.stringify(nextConfig, null, 2)}\n`);
+  const signed = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  const ran = await runDue(next, iso(2026, 11, 21, 8, 0), { agent: signed.process, store: store("sk-ant-oat01-fake-token-for-the-test") });
+  assert.equal(ran.json.data.run.outcome, "complete");
+  assert.equal(signed.calls[0]!.env.CLAUDE_CODE_OAUTH_TOKEN, "sk-ant-oat01-fake-token-for-the-test", "given to the agent's environment");
+  assert.equal(JSON.stringify(ran.json).includes("fake-token"), false);
+  assert.equal((await readFile(join(next.dir, "_runs", "catch-up.json"), "utf8")).includes("fake-token"), false, "never in _runs/");
+});
+
+test("a live lock makes a second runner leave without doing anything; a stale lock's running run becomes died", async (context) => {
+  const w = await world(context);
+  await mkdir(join(w.dir, "_runs"), { recursive: true });
+  await writeFile(join(w.dir, "_runs", "lock"), JSON.stringify({ job: "catch-up", slot: SLOT_21, pid: process.pid, host: HOST, started: iso(2026, 11, 21, 7, 31) }));
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  const busy = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.equal(busy.json.data.done, "locked");
+  assert.equal(agent.calls.length, 0);
+  assert.equal((await runLogOf(w)).runs.length, 0, "records nothing");
+
+  const log = await runLogOf(w);
+  log.runs.push({ id: "run-aaaaaaaa", slot: SLOT_21, started: iso(2026, 11, 21, 7, 31), ended: null, outcome: "running" });
+  await writeFile(join(w.dir, "_runs", "catch-up.json"), JSON.stringify(log));
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 0) })).json.data.schedule.jobs["catch-up"];
+  assert.deepEqual(status.running, { slot: SLOT_21, started: iso(2026, 11, 21, 7, 31) });
+  await writeFile(join(w.dir, "_runs", "lock"), JSON.stringify({ job: "catch-up", slot: SLOT_21, pid: process.pid, host: "another-host", started: iso(2026, 11, 21, 7, 31) }));
+  const stale = await runDue(w, iso(2026, 11, 22, 8, 0), { agent: agent.process });
+  assert.equal(stale.json.data.done, "ran");
+  const runs = (await runLogOf(w)).runs;
+  assert.deepEqual([runs[0].outcome, runs[0].reason], ["failed", "died"]);
+  assert.deepEqual([runs[1].slot, runs[1].outcome], [iso(2026, 11, 22, 7, 30), "complete"]);
+});
+
+test("a lock that can't be read is held until its file is 3 hours old, then removed as stale", async (context) => {
+  const now = iso(2026, 11, 21, 12, 0);
+  const aged = (minutes: number) => new Date(Date.parse(now) - minutes * 60_000);
+  for (const content of ["", '{ "job": "catch-up", "sl', '{ "job": "catch-up" }']) {
+    const w = await world(context);
+    const lock = join(w.dir, "_runs", "lock");
+    const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+    await writeFile(lock, content);
+    await utimes(lock, aged(179), aged(179));
+    assert.equal((await runDue(w, now, { agent: agent.process })).json.data.done, "locked", JSON.stringify(content));
+    assert.equal(agent.calls.length, 0);
+    assert.equal(await readFile(lock, "utf8"), content, "the other runner's lock stays");
+    assert.equal((await runLogOf(w)).runs.length, 0, "records nothing");
+
+    await utimes(lock, aged(181), aged(181));
+    assert.equal((await runDue(w, now, { agent: agent.process })).json.data.done, "ran", JSON.stringify(content));
+    assert.equal(agent.calls.length, 1);
+    await assert.rejects(readFile(lock), "the lock is removed after the run");
+  }
+});
+
+test("a pause starts nothing, records the paused slot, and after resume a slot inside the pause is never caught up", async (context) => {
+  const w = await world(context);
+  await cli(w, ["schedule", "pause"], { now: iso(2026, 11, 21, 6, 0) });
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  const paused = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.equal(paused.json.data.done, "paused");
+  assert.deepEqual((await runLogOf(w)).runs.map((run: any) => [run.slot, run.outcome]), [[SLOT_21, "paused"]]);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 9, 0) })).json.data;
+  assert.deepEqual(status.schedule.jobs["catch-up"].missed, [], "a paused slot is not missed");
+  await cli(w, ["schedule", "resume"], { now: iso(2026, 11, 21, 9, 0) });
+  assert.equal((await runDue(w, iso(2026, 11, 21, 9, 15), { agent: agent.process })).json.data.done, "nothing-due");
+  assert.equal(agent.calls.length, 0);
+});
+
+test("dismiss skips the missed slots so far, and a slot= line in Git counts a slot as run", async (context) => {
+  const w = await world(context);
+  await cli(w, ["schedule", "dismiss", "catch-up"], { now: iso(2026, 11, 22, 9, 0) });
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  assert.equal((await runDue(w, iso(2026, 11, 22, 9, 15), { agent: agent.process })).json.data.done, "nothing-due");
+  assert.deepEqual((await cli(w, ["status"], { now: iso(2026, 11, 22, 9, 15) })).json.data.schedule.jobs["catch-up"].missed, []);
+
+  const other = await world(context);
+  const slot = iso(2026, 11, 22, 7, 30);
+  const logged = await cli(other, ["log", "catch-up", "-", "mode=unattended", "inputs=1", "left=0", "skipped=0", "failed=0", "report=no", "notes_read=3", "seconds=40"], { now: iso(2026, 11, 22, 7, 50), env: { ...other.env, UB_RUN_JOB: "catch-up", UB_RUN_SLOT: slot } });
+  assert.match(logged.json.data.line, new RegExp(` slot=${slot}$`));
+  assert.equal((await runDue(other, iso(2026, 11, 22, 8, 0), { agent: agent.process })).json.data.done, "nothing-due", "another computer ran it");
+  assert.equal(agent.calls.length, 0);
+});
+
+test("the write list: a run that writes outside its job's list is failed with the paths; inside it stays complete", async (context) => {
+  const outside = await world(context);
+  const ran = await runDue(outside, iso(2026, 11, 21, 8, 0), {
+    agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async (spawn) => {
+      await writeFile(join(spawn.cwd, "knowledge", "new-note.md"), "# new\n");
+      await writeFile(join(spawn.cwd, "secret-plan.txt"), "outside\n");
+      const config = JSON.parse(await readFile(join(spawn.cwd, "brain.json"), "utf8"));
+      config.settings.publish = "auto";
+      await writeFile(join(spawn.cwd, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+    }).process,
+  });
+  assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.reason, ran.json.data.run.paths], ["failed", "wrote-outside", ["brain.json", "secret-plan.txt"]]);
+  const status = (await cli(outside, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.includes("changed files it may not: brain.json, secret-plan.txt")));
+
+  const inside = await world(context);
+  await writeFile(join(inside.dir, "notes-of-mine.txt"), "uncommitted before the run\n");
+  const kept = await runDue(inside, iso(2026, 11, 21, 8, 0), {
+    agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async (spawn) => {
+      await writeFile(join(spawn.cwd, "knowledge", "new-note.md"), "# new\n");
+      await git(spawn.cwd, "add", "knowledge");
+      await git(spawn.cwd, "commit", "-q", "-m", "catch-up");
+      await writeFile(join(spawn.cwd, "log", "2026-11.md"), `${await readFile(join(spawn.cwd, "log", "2026-11.md"), "utf8").catch(() => "")}- 2026-11-21T07:59:00Z catch-up - "" mode=unattended\n`);
+    }).process,
+  });
+  assert.deepEqual([kept.json.data.run.outcome, kept.json.data.run.reason], ["complete", undefined], "the user's uncommitted work isn't the run's");
+});
+
+test("codex gets every variable of the run's environment, and the weekly review's Claude Code budget comes from settings.weekly.max_usd", async (context) => {
+  const codex = await world(context, { agent: "codex" });
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", "catch up unattended"]);
+
+  const weekly = await world(context, { job: "weekly-review", extra: ["--max-budget-usd", "1.5"] });
+  const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
+  const ran = await runDue(weekly, iso(2026, 11, 23, 8, 10), { agent: monday.process });
+  assert.equal(ran.json.data.job, "weekly-review");
+  assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", "weekly review unattended", "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5"]);
+});
+
+test("a real agent process reads UB_RUN_SLOT back from its environment, under each agent", async (context) => {
+  for (const agentName of ["claude", "codex"] as const) {
+    const w = await world(context, { agent: agentName });
+    const windows = process.platform === "win32";
+    const bin = join(w.home, "real-bin");
+    await mkdir(bin);
+    if (windows) {
+      await writeFile(join(bin, `${agentName}.cmd`), "@echo off\r\necho Run outcome: complete. slot %UB_RUN_SLOT% job %UB_RUN_JOB%\r\n");
+    } else {
+      await writeFile(join(bin, agentName), "#!/bin/sh\necho \"Run outcome: complete. slot $UB_RUN_SLOT job $UB_RUN_JOB\"\n");
+      await chmod(join(bin, agentName), 0o755);
+    }
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: bin, UB_SCHEDULE_PLATFORM: windows ? "win32" : "darwin" };
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { env });
+    assert.equal(ran.json.data.run.outcome, "complete", `${agentName}: ${JSON.stringify(ran.json)}`);
+    assert.equal(ran.json.data.run.says, `slot ${SLOT_21} job catch-up`, agentName);
+  }
+});
+
+test("no file of src/ but the agent-start module builds an agent's command line", async () => {
+  const root = join(import.meta.dirname, "..", "src");
+  const files = (await readdir(root, { recursive: true })).filter((path) => path.endsWith(".ts"));
+  const offenders: string[] = [];
+  for (const path of files) {
+    if (path.endsWith("agent-start.ts")) continue;
+    const text = await readFile(join(root, path), "utf8");
+    if (!/from "node:child_process"/.test(text)) continue;
+    if (/"-p"|"exec"|"--sandbox"|"--max-budget-usd"|approval_policy|shell_environment_policy/.test(text)) offenders.push(path);
+  }
+  assert.deepEqual(offenders, []);
+});

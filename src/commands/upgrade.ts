@@ -30,6 +30,7 @@ import {
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
+import { RUNS_IGNORE } from "../lib/run-log.ts";
 import { hookLine, hookWarnings, installSecretScanHook } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
@@ -114,9 +115,10 @@ export const upgradeCommand: Command = {
     await assertPlainPath(root, ".gitignore");
     const ignoreBefore = await readOptionalBuffer(join(root, ".gitignore"));
     const ignoreText = ignoreBefore?.toString("utf8") ?? null;
-    if (ignoreText === null) changes.push({ path: ".gitignore", action: "created", content: `${WEEKLY_IGNORE}\n` });
-    else if (ignoreText.split(/\r?\n/).some((line) => line.trim() === WEEKLY_IGNORE)) unchanged += 1;
-    else changes.push({ path: ".gitignore", action: "updated", content: `${ignoreText}${ignoreText === "" || ignoreText.endsWith("\n") ? "" : "\n"}${WEEKLY_IGNORE}\n` });
+    const ignoreMissing = [WEEKLY_IGNORE, RUNS_IGNORE].filter((entry) => !(ignoreText ?? "").split(/\r?\n/).some((line) => line.trim() === entry));
+    if (ignoreText === null) changes.push({ path: ".gitignore", action: "created", content: ignoreMissing.map((entry) => `${entry}\n`).join("") });
+    else if (ignoreMissing.length === 0) unchanged += 1;
+    else changes.push({ path: ".gitignore", action: "updated", content: `${ignoreText}${ignoreText === "" || ignoreText.endsWith("\n") ? "" : "\n"}${ignoreMissing.map((entry) => `${entry}\n`).join("")}` });
 
     await assertPlainPath(root, ".gitattributes");
     const attributesText = (await readOptionalBuffer(join(root, ".gitattributes")))?.toString("utf8") ?? null;

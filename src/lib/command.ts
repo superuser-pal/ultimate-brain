@@ -1,10 +1,14 @@
+import type { AgentProcess } from "./agent-start.ts";
 import { parseArgs, type OptionSpec, type ParsedArgs } from "./args.ts";
 import { openBrain, type Brain } from "./brain.ts";
 import { BrainError, exitCodeFor } from "./errors.ts";
 import { journalExists } from "./journal.ts";
 import { guardPin, PIN_EXEMPT } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
+import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
+
+const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line", "secrets scan"]);
 
 export interface OutputWriter {
   write(value: string): unknown;
@@ -52,14 +56,22 @@ export interface RunEnvironment {
   env?: NodeJS.ProcessEnv;
   homeDirectory?: string;
   scheduler?: SchedulerProcess;
+  agentProcess?: AgentProcess;
+  secureStore?: SecureStore;
+  hostname?: string;
+  terminal?: boolean;
+  stdin?: InputSource;
+}
+
+export interface InputSource {
+  isTTY?: boolean;
+  read(limitBytes: number, timeoutMs: number): Promise<string>;
 }
 
 export interface SchedulerProcess {
   launchctl(args: readonly string[]): Promise<void>;
   powershell(script: string): Promise<string>;
 }
-
-const JOURNAL_EXEMPT = new Set(["recover", "secrets scan"]);
 
 export async function runCommand(
   command: Command,

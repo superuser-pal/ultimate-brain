@@ -37,6 +37,7 @@ Each operation has a skill; follow it end to end:
 - **Know where things go.** "Your structure", below this block when the brain has any, lists your Domains, Areas and active Projects with their ids; `brain index` keeps it current. Place what you write with it. For what belongs to an Area or a Project, read its brief; for its tasks, query the Notion Tasks database by its Notion page id each time, never a task list from an earlier session.
 - **Change only what was named.** Touch the note the request is about and nothing else; a change to existing knowledge is a proposal (decision 0003). Something you notice elsewhere is mentioned, not fixed.
 - **Say what you checked.** A run that wrote ends by saying what it wrote and what `brain lint` reported. A check you couldn't run is named as not run.
+- In Codex, at the start of a session, run brain status-line --brain . and, when it prints a line, give that line first in your first reply.
 
 ## How to reply
 

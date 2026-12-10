@@ -29,7 +29,23 @@ export interface ScheduleObject {
   model: string;
   catch_up?: { at: string[]; days?: Day[] } | "off";
   weekly_review?: { at: string[]; days?: Day[] } | "off";
+  pauses?: Array<{ since: string; until: string | null }>;
+  token?: "claude-token";
 }
+
+export const RUN_DUE = "run-due";
+export const RUN_DUE_EVERY = 15;
+
+export interface RunDueEntry {
+  brain: string;
+  job: typeof RUN_DUE;
+  every: number;
+  agent: Agent;
+}
+
+export type AnyEntry = Entry | RunDueEntry;
+
+export const isRunDue = (entry: AnyEntry): entry is RunDueEntry => entry.job === RUN_DUE;
 
 export interface Entry {
   brain: string;
@@ -62,8 +78,9 @@ export function storedSlot(slot: Slot): { at: string[]; days?: Day[] } {
   return slot.days === null ? { at: slot.at } : { at: slot.at, days: slot.days };
 }
 
-export function entryMatches(entry: Entry | null, setting: ReturnType<typeof scheduleSetting>): boolean | null {
+export function entryMatches(entry: AnyEntry | null, setting: ReturnType<typeof scheduleSetting>): boolean | null {
   if (entry === null) return null;
+  if (isRunDue(entry)) return typeof setting === "object" && setting !== null ? entry.agent === setting.agent : null;
   const slot = slotOf(setting, entry.job);
   if (slot === null || slot === "off" || typeof setting !== "object" || setting === null) return null;
   return entry.agent === setting.agent && entry.model === setting.model && same(entry.times, slot.at) && same(entry.days, slot.days);
@@ -96,17 +113,20 @@ export function windowsTasksDir(env: NodeJS.ProcessEnv, home: string): string {
   return env.UB_WINDOWS_TASKS_DIR ?? join(localAppData(env, home), "ultimate-brain", "tasks");
 }
 
-export function entryOfText(text: string): Entry | null {
+export function entryOfText(text: string): AnyEntry | null {
   const match = /<key>ultimate-brain<\/key>\s*<string>([^<]*)<\/string>/.exec(text) ?? /<Description>ultimate-brain:([^<]*)<\/Description>/.exec(text);
   return match === null ? null : entryOfJson(unxml(match[1]!));
 }
 
-export function entryOfJson(json: string): Entry | null {
+export function entryOfJson(json: string): AnyEntry | null {
   let value: unknown;
   try {
     value = JSON.parse(json);
   } catch {
     return null;
+  }
+  if (isRecord(value) && value.job === RUN_DUE && typeof value.brain === "string") {
+    return { brain: value.brain, job: RUN_DUE, every: typeof value.every === "number" ? value.every : RUN_DUE_EVERY, agent: value.agent === "codex" ? "codex" : "claude" };
   }
   if (!isRecord(value) || typeof value.brain !== "string" || typeof value.job !== "string" || !Object.hasOwn(JOBS, value.job)) return null;
   if (!Array.isArray(value.times) || typeof value.model !== "string") return null;
@@ -121,7 +141,8 @@ export function entryOfJson(json: string): Entry | null {
   };
 }
 
-export function entryJson(entry: Entry): string {
+export function entryJson(entry: AnyEntry): string {
+  if (isRunDue(entry)) return JSON.stringify({ brain: entry.brain, job: entry.job, every: entry.every, agent: entry.agent });
   const { brain, job, times, days, agent, model, prompt } = entry;
   return JSON.stringify({ brain, job, times, days, agent, model, prompt });
 }
@@ -129,7 +150,7 @@ export function entryJson(entry: Entry): string {
 export const xml = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const unxml = (value: string) => value.replaceAll("&quot;", '"').replaceAll("&gt;", ">").replaceAll("&lt;", "<").replaceAll("&amp;", "&");
 
-async function entryFiles(folder: string, prefix: string, suffix: string): Promise<Array<{ path: string; label: string; entry: Entry }>> {
+async function entryFiles(folder: string, prefix: string, suffix: string): Promise<Array<{ path: string; label: string; entry: AnyEntry }>> {
   let names: string[];
   try {
     names = (await readdir(folder)).filter((name) => name.startsWith(prefix) && name.endsWith(suffix)).sort();
@@ -147,7 +168,7 @@ async function entryFiles(folder: string, prefix: string, suffix: string): Promi
   return out;
 }
 
-export async function localEntries(root: string, env: NodeJS.ProcessEnv, home: string): Promise<Array<{ path: string; label: string; entry: Entry }>> {
+export async function localEntries(root: string, env: NodeJS.ProcessEnv, home: string): Promise<Array<{ path: string; label: string; entry: AnyEntry }>> {
   const prefix = labelFor(root, "");
   switch (platformOf(env)) {
     case "darwin": return entryFiles(launchAgentsDir(env, home), prefix, ".plist");
@@ -162,24 +183,4 @@ export async function scheduledBrains(env: NodeJS.ProcessEnv, home: string): Pro
     ...await entryFiles(windowsTasksDir(env, home), "eu.ultimate-brain.", ".xml"),
   ];
   return files.map((file) => file.entry.brain).filter((brain) => brain !== "");
-}
-
-export async function scheduleStatus(root: string, config: Record<string, unknown>, env: NodeJS.ProcessEnv, home: string) {
-  const setting = scheduleSetting(config);
-  const recorded = setting !== null && typeof setting === "object";
-  const platform = platformOf(env);
-  const entries = await localEntries(root, env, home);
-  const jobs = Object.fromEntries(JOB_NAMES.map((job) => {
-    const entry = entries.find((file) => file.entry.job === job)?.entry ?? null;
-    const slot = slotOf(setting, job);
-    return [job, { slot, installed: platform === "other" ? null : entry !== null, matches: platform === "other" ? null : entryMatches(entry, setting) }];
-  }));
-  return {
-    recorded,
-    runner: recorded ? setting.runner ?? "system" : null,
-    agent: recorded ? setting.agent : null,
-    model: recorded ? setting.model : null,
-    platform,
-    jobs,
-  };
 }

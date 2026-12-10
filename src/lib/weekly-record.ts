@@ -210,9 +210,9 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
   return row;
 }
 
-export interface Rendered { body: string; header: [string, string]; problems: InputProblem[]; words: number }
+export interface Rendered { body: string; header: string[]; problems: InputProblem[]; words: number }
 
-export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>): Rendered {
+export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null): Rendered {
   const { plan, selection } = input;
   const problems: InputProblem[] = [];
   const monday = mondayOf(plan.local_date);
@@ -309,8 +309,9 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   if (new Set(labels).size !== labels.length) problems.push({ pointer: "/selection/items", message: "a label is used twice" });
   for (const line of cleanUp) if (line.replace(/\]\([^)]*\)/g, "]()").length > LINE_CHARS) problems.push({ pointer: "/cleaned", message: `a Clean-up line is over ${LINE_CHARS} characters` });
   const sections = ["## Your week", ...yourWeek, "", "## Clean-up", ...cleanUp];
-  const body = `${line1}\n${line2}\n\n${sections.join("\n")}\n`;
-  return { body, header: [line1, line2], problems, words: wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n")) };
+  const header = runLine === null ? [line1, line2] : [line1, line2, runLine];
+  const body = `${header.join("\n")}\n\n${sections.join("\n")}\n`;
+  return { body, header, problems, words: wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n")) };
 }
 
 export function wordCount(text: string): number {
