@@ -5,6 +5,7 @@
 **Release:** 0.16.2
 **Amends:** [0106](0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §2 (when the beta starts: on 0.16.2, no longer 0.16.1)
 **Keeps:** everything else in 0106, §2 included: U-31, then U-32, then U-28; five testers, reached directly by the author, English-speaking only, each with Notion Business and Notion credits (0078 §6's rule); testers without Notion AI join after 0.17.0
+**Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 1.0.0): the invitations wait for 1.0.0-rc.1
 
 ## Context
 

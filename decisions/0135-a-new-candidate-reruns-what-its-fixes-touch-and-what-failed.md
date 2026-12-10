@@ -5,6 +5,7 @@
 **Release:** 0.20.0
 **Amends:** [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §6 step 4 (after a fix, the new candidate reruns part of the run, not all of it)
 **Keeps:** every other rule of 0118: one release per planned set, the reference brain, the one test space with its reset and guard, the run's scenarios and pass rules (§5: a trust scenario passes at 3 of 3 in both agents, the others by CC-426's rule), and "a failure is never released on a reading"
+**Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10): §1 and §2 apply from 0.23.0, the first release that gets the whole run; a short check that stops a release reruns the scenarios without a model, the one that failed and those the fix touches
 
 ## Context
 

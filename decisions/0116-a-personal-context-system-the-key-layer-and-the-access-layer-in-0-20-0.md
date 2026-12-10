@@ -8,6 +8,7 @@
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): §7's access layer ships in 0.21.0 and §8's Español in 0.22.0; 1.0.0 follows 0.22.0
 **Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): §7's access layer ships in 0.20.0, led by connected sources, which with Select by a tag leave §9's first candidates after 1.0 (§3 gains them as captures); the MCP server is local, for Claude Desktop, and packs serve ChatGPT and claude.ai; §8's Español ships in 0.21.0 and 1.0.0 follows it
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §7's access layer is split: context packs and connected sources from Gmail in 0.20.0, the local server, the key layer shown and your own skills in 0.21.0; §8's Español ships in 0.24.0; the rest of the direction is unchanged, and organisations stay out
+**Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 1.0.0): §9 item 2: the beta opens with 1.0.0-rc.1, not now
 
 ## Context
 
