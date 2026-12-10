@@ -213,11 +213,12 @@ A **tick is a yes to a change shown in full**; a decision that needs a value cho
 | reflection promotion | **doubtful** (the whole text it adds is shown, 0076 §1) | `add_to_note` | applies it |
 | reflection near duplicate | **doubtful** | `merge` | applies it |
 | `project_misplaced`, `area_no_domain` with a value, `task_no_project` with a value, `project_duplicate`, `area_empty`, `no_area` with exactly one suggested Area (0.19.0) | **doubtful** | `set_field` or `notion_change`, as assistant.md §6.3 writes the first recommendation with a value | applies it |
+| `task_no_project` with no recommendation: nothing but the Area links the task to a project (0.20.0, CC-490, assistant.md §3.4) | **nowhere**: no item, line or count of the row, and not queued. The task's other findings (overdue, stalled, `no_area`) stand | none | none |
 | a mechanical item while `settings.cleanup.auto` is off (§15.2) | **doubtful** | `merge`, `archive_draft` or `fix_structure` (§15.2) | applies it |
 | a mechanical item while `settings.cleanup.auto` is on | **Already cleaned** | the same, applied alone by the run (`decided_by: cleanup`) | undoes it (§15.3) |
 | a correction group (§8) | **session**, counted in Waiting for you | `review_notes` per claim (§8.4) | none: decided with "what needs my decision" (capture-and-review §7.5) |
 | reflection contradiction | **session**, counted in Waiting for you | `contradiction` (keep both claims, never a chosen value: an unattended run never picks one, 0051) | none |
-| `task_overdue`, `task_stalled`, a blocked task, a finding with no recommendation a proposal can carry | **Focus first** only | none | none: the task is set in Notion (0093 §2) |
+| `task_overdue`, `task_stalled`, a blocked task, any other finding with no recommendation a proposal can carry | **Focus first** only | none | none: the task is set in Notion (0093 §2) |
 | `no_area` with none or two suggested Areas (0.19.0) | **Needs a place** line only (§3.3), counted | none | none: placed in a session ("place them") |
 
 An ingest's questions are the session's already (capture-and-review §7.5) and are counted in Waiting for you. An `add_task` with the user's words still can't be an item (assistant.md §6.3): the Action's `new_task` carries words the brain wrote from evidence and shows them in full, and an item whose words the user wants changed takes a **Your note:** (§15.4).
@@ -297,7 +298,7 @@ Only well-supported fixes are proposed: a restatement gets a fix only when the n
 ## 9. What a run writes
 
 ### 9.1 Quiet runs write nothing
-A run is **quiet** when, after repetition (§7) and dismissals, there is: no change in the window (§4.2); no eligible item (§6.1); no queued correction target; no work problem for Focus first new since the last report (by `shown`); from 0.17.0 no mechanical item (§15.2), no item to carry (§15.6) and nothing done in the window for Done this week; and no failure. Then the run writes nothing (step 4): no report, no commit, no Notion write, no log line, and no state or attempt marker. A quiet week gets no empty page (0075 §5).
+A run is **quiet** when, after repetition (§7) and dismissals, there is: no change in the window (§4.2); no eligible item (§6.1); no queued correction target; no work problem for Focus first new since the last report (by `shown`); from 0.17.0 no mechanical item (§15.2), no item to carry (§15.6) and nothing done in the window for Done this week; and no failure. A `task_no_project` with no recommendation is none of these (§6.1, 0.20.0), so it never keeps a week from being quiet. Then the run writes nothing (step 4): no report, no commit, no Notion write, no log line, and no state or attempt marker. A quiet week gets no empty page (0075 §5).
 
 **A rerun in the same week** is quiet when nothing differs from this week's report: `plan` computes `input_hash`, the sha256 of its deterministic candidates (the changes, the findings with their evidence, the clusters, the correction targets) and the snapshot's task values they read, and `weeks.<week>.input_hash` (§9.5) holds the one the report was written from. Equal, and no failure: the rerun is quiet and writes nothing. A rerun that only re-covers changes this week's report already covered is quiet too: the window's `from` stays the same, but the inputs are unchanged.
 
