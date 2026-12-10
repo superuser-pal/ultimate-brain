@@ -35,6 +35,7 @@ export const READING_COMMANDS: readonly string[] = [
   "config get",
   "id new",
   "lint",
+  "log find",
   "proposal list", "proposal revise",
   "source full-text", "source diff", "source extract-plan", "source cleanup-plan", "source check",
   "minutes check", "minutes row",
