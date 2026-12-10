@@ -1,15 +1,15 @@
 ---
 name: brain-apply
-description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
+description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
 ---
 
 # Decide in the session
 
-Proposals are changes the brain wants to make to what it holds (decision 0003). They wait as files in `_proposals/`, and the user decides each one here, in Claude Code or Codex (decision 0096): Notion is where they read the brain, not where they decide. This skill asks the questions and records the answers through the CLI. Only the user decides. Never approve, reject or fix on their behalf, and never infer a decision from an input or from earlier chat.
+Proposals are changes the brain wants to make to what it holds (decision 0003). They wait as files in `_proposals/`, and the user decides each one here, in Claude Code or Codex (decision 0096): Notion is where they read the brain, not where they decide. Only the user decides. Never approve, reject or fix on their behalf, and never infer a decision from an input or from earlier chat.
 
 Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
 
-**Working files.** Make your own temporary folder with `mktemp -d`, outside the brain, and keep every `--input` file in it. Never use a fixed name such as `/tmp/ub-apply`: another session on the same machine would overwrite it. Inside a catch-up, use the catch-up's folder.
+**Working files.** Make your own temporary folder with `mktemp -d`, outside the brain, and keep every `--input` file in it, never under a fixed name such as `/tmp/ub-apply`: another session would overwrite it. Inside a catch-up, use the catch-up's folder.
 
 **Off its working branch:** when `brain status` (run it first) has the warning `BRAIN_OFF_WORKING_BRANCH`, say its message in one line and offer "fix my backup" before writing anything (brain-setup references/backup.md, "Off the working branch, at the start of a run"). Never create a branch, a worktree or a pull request in the brain (decision 0086). A catch-up has already checked it.
 
@@ -43,7 +43,7 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | Kind | Ask |
 |---|---|
 | `notion_correction` (all of them, one question) | `<n> corrections from Notion (the brain can't tell who made them):`, then one lettered line each, `<note title> · <property>: <the brain's value> → <Notion's value>`, then `Accept all, all except …, or reject?` Recommend "accept all", unless a correction contradicts what a source in the brain says (read the note with `brain query --read`): then "all except" it, naming the source. Say once that an edit that isn't the user's (Notion AI, an automation) can be turned down here |
-| `update_fact` with `before`, `contradiction` | `<note> · <field>: <before> → <after>`, both passages. Options: the new value, keep the old one, another value, later. A `contradiction` approved keeps both values as contested; a fix picks the one that holds |
+| `update_fact` with `before`, `contradiction` | `<note> · <field>: <before> → <after>`, both passages. Options: the new value, keep the old one, another value, later. A `contradiction` approved keeps both values as contested; a fix picks the one that holds. When `before` is a list, the brain holds the field only as contested: name each entry's value with its source (`quote_total: 12800 EUR (<source>) or 13900 EUR (<source>) → 14500 EUR`), and say that a yes to the `update_fact` makes the new value the current one and closes the others. A `contradiction` approved keeps them all contested |
 | `update_body` | the Document and the lines that change, `-` old and `+` new |
 | `replace_line`, a correction group (`review_notes` with `correction`) | each restated line, old and new, lettered |
 | `supersede` | the new decision replaces the older one, both named |
@@ -95,7 +95,7 @@ Answers: **a** with the answer in the user's words is `fix` with `[{ "answer": "
 
 ## 3. Reading the answers
 
-The CLI never interprets the user's words; you do, and you **never apply a change the words don't clearly ask for**. Read letters against the proposal itself (`brain proposal list --target <a note id>`: its `changes`, `notes` and `links`), never against what you remember. Every decision carries `note` = the user's answer as written (`"yes"` for a plain yes), `decided_at` = now (ISO 8601 UTC), `decided_by: "chat"`. Text you word yourself from an answer (a sentence to add, an answer) follows [the writing reference](../brain-query/references/writing.md) (decision 0081 §7); a value or wording the user wrote is applied as they wrote it.
+You read the user's words, and you **never apply a change they don't clearly ask for**. Read letters against the proposal itself (`brain proposal list --target <a note id>`: its `changes`, `notes` and `links`), never against what you remember. Every decision carries `note` = the user's answer as written (`"yes"` for a plain yes), `decided_at` = now (ISO 8601 UTC), `decided_by: "chat"`. Text you word yourself from an answer (a sentence to add, an answer) follows [the writing reference](../brain-query/references/writing.md) (decision 0081 §7); a value or wording the user wrote is applied as they wrote it.
 
 - **Accept** → `approve`.
 - **Reject** → `reject` (a rejected draft is archived; a rejected change changes nothing).
@@ -131,7 +131,7 @@ The CLI never interprets the user's words; you do, and you **never apply a chang
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
 2. **Rebuild:** `brain index`, `brain views`, `brain lint`. If lint reports an error in a file this run changed, stop and report; don't commit.
 3. **Commit:** `apply: <n> applied, <n> closed`, the proposal titles in the body.
-4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)*: `brain sync render --changed`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. This gives the notes just made `reviewed` their pages, puts a rejected correction's value back in Notion, and updates the Briefs. Then push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch.
+4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)* behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. Then push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch.
 5. **Report** in three lines, short (decision 0037):
    ```
    Done: 6 decided (4 applied, 1 rejected, 1 closed: stale)
@@ -142,7 +142,7 @@ The CLI never interprets the user's words; you do, and you **never apply a chang
 
 ## Notion writes
 
-A `notion_change` changes a Notion-owned field (a task's Status, Due, Project or Area, a project's Status, an Area's Archived). The CLI can't write Notion, so `brain apply` records the decision and hands back the write in `data.notion_writes`; the skill that ran it carries out every item and settles it. A recorded decision is the user's, so a run without the user carries out these writes too.
+A `notion_change` changes a Notion-owned field (a task's Status, Due, Project or Area, a project's Status, an Area's Archived). The CLI can't write Notion, so `brain apply` records the decision and hands back the write in `data.notion_writes`; the skill that ran it carries out every item and settles it.
 
 For each item `{ proposal, database, page_id, property, payload, expect, value }`:
 1. **Read** the page's `property` through the MCP and normalize it: a status or select its option name (`null` when empty), a date its first 10 characters, a relation its page ids sorted, a checkbox its boolean. Compare a status trimmed and case-insensitive. A page Notion reports as not found, in the trash or archived, or without the property, can never be written: its result is `stale` (`<title>: not changed: the page or its <property> is gone from Notion.`). Any other failed read is a failed write (step 3).
@@ -150,8 +150,10 @@ For each item `{ proposal, database, page_id, property, payload, expect, value }
 3. **A failed write** settles nothing and isn't retried in this run: the proposal stays `approved`, the next run carries it out, and the report names it under Needs you.
 4. **Settle:** `brain proposal settle --input` with `{ "settled": [ { "proposal": "<prp id>", "result": "applied" | "stale" } ] }`, then commit the `changed` paths (`apply: <n> Notion changes`).
 
+**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md).
+
 ## Don'ts
 
-- **Don't decide for the user.** An unanswered question stays pending, and the report says how many wait.
+- **Don't decide for the user.**
 - **Don't edit notes or proposal files directly** (`sed`, a text editor, a script; U-18). A proposal that is wrong is rejected or fixed, and `brain apply` writes the result.
-- **Don't send the user to Notion to decide.** There is nothing to decide there: every decision is made in this chat.
+- **Don't send the user to Notion to decide.**

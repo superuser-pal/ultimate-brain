@@ -22,7 +22,7 @@ Detail for SKILL.md step 5 and "Turning a module on or off". Decisions 0113 and 
 
 In "turn on domains", and for setup's seeding, after the module is on:
 1. "Domain on Tasks", above.
-2. In a space duplicated from the template, say this line, and check nothing (the brain never writes Home): "On Home, put a link to each of your Domains in the Domains callout, in place of the Example one." In any other space, the module's Home step (`notion/modules/domains.md`, step 4) adds the callout.
+2. In a space duplicated from the template, say this line, and check nothing (the brain never writes Home): "On Home, add a shortcut to each of your Domains or Areas in the Domains callout: type @ and pick its page." With `notion.template_version` below `"0033"`, the callout still links the Example Domain: end the line with ", in place of the Example one." In any other space, the module's Home step (`notion/modules/domains.md`, step 4) adds the callout.
 
 ## The Factories module
 
@@ -31,7 +31,7 @@ Off in a new space, and never in the module checklist of step 0 or in setup: lin
 1. **Say what it does, and ask** (a link's or a connection's message is that yes): "Turn on Factories in Notion: each linked folder gets a row with your tasks for it and an overview of what is being built. A repo's Repo tasks list on its Project or Area page goes: the overview holds its counts. Yes or no?" A no from a link's or a connection's message is recorded as those skills say.
 2. `brain modules on factories`, committed (`modules: factories on`). Every linked repo gets its Factory (`data.factories`); run again, only the missing ones.
 3. **Its Notion steps:** `<product.path>/notion/modules/factories.md`, from its first step that isn't done, each by whom it says (agent, Notion AI, by hand). A space duplicated from a template that has them needs none. Then `brain config set notion.databases.factories '"<id>"'` and "Factory on Tasks", and `brain modules` (its `factories` item's `missing` is empty). Commit (`connect: Factories`).
-4. **The rows:** `brain sync render --ids <fac id>,…` gives each Factory its `create`; write them as brain-sync's references/writes.md says (Brain ID looked up first, the trash too), `brain sync record`, commit (`publish: factories`). With a page of the row's Area or Project not in Notion yet, publish that first (`pending_relations`).
+4. **The rows,** behind a current pull (brain-sync references/publishing.md): `brain sync render --ids <fac id>,… --plan <plan.json>` gives each Factory its `create`; write them as brain-sync's references/writes.md says (Brain ID looked up first, the trash too), `brain sync record`, commit (`publish: factories`). With a page of the row's Area or Project not in Notion yet, publish that first (`pending_relations`).
 5. **The first overviews:** each Factory, by brain-workflow's references/overview.md. Each repo's `Repo tasks · <name>` toggle goes with its first overview.
 
 The steps that stay by hand (the limits, the template, the layouts, the tab) may wait: the rows and overviews work without them. Stopped halfway, "turn on factories" goes on from the first thing missing.

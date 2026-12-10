@@ -21,7 +21,7 @@ After `brain weekly record` and before `brain index`:
 
 A recommendation is words only. The weekly run decides nothing: it writes no proposal for it and applies nothing.
 
-**Publishing** (SKILL.md, "Publishing"): the Areas whose read was written go out with the week's row, under `settings.publish`: `brain sync render --ids <their ids>`, written as brain-sync's Push says (the read, then the facts, into the area page's **Area brain brief** toggle), then `sync record`. Unattended with `publish: ask`, none is published: the next attended publish sends them.
+**Publishing** (SKILL.md, "Publishing"): the Areas whose read was written go out with the week's row, under `settings.publish`: `brain sync render --ids <their ids> --plan <plan.json>` with the same pull's plan ([pull.md](pull.md)), written as brain-sync's Push says (the read, then the facts, into the area page's **Area brain brief** toggle), then `sync record`. Unattended with `publish: ask`, none is published: the next attended publish sends them.
 
 ## "Refresh this area's brief" (in a session)
 
@@ -29,8 +29,8 @@ A recommendation is words only. The weekly run decides nothing: it writes no pro
 1. **Read Notion live** into the assistant snapshot as step 2 does (ultimate-assistant references/snapshot.md, with `meetings_to_review`), written to `<base>.area-snapshot.json` beside `weekly_snapshot`.
 2. `brain area read <the Area's title or id> --snapshot <that file>` (no `--week`: this week's report is used, when there is one). `INPUT_INVALID` naming two ids: two Areas share the title; ask which. `changed: false`: say `The brief of <Area> is up to date (as of <D Mon>).` and write nothing.
 3. Write the Highlights and the Recommendation as above, then `brain area brief <area id> --input <base>.area.json --snapshot <that file> --by session`.
-4. **Commit** only the read's `path` and the month's log file `log/<YYYY-MM>.md`: `area: read <area title>`. **Publish** that Area (`brain sync render --ids <area id>`, brain-sync's Push, `sync record`, commit `publish: <area title> brief`): the request covers it. Push per `settings.push`.
-5. **Say** two lines: `Refreshed the brief of <Area> (as of <D Mon>); <published | not published: Notion unreachable>.`, then `Recommendation: <its sentence>` when there is one. Then the backup line (brain-setup references/backup.md, "The report's last line").
+4. **Commit** only the read's `path` and the month's log file `log/<YYYY-MM>.md`: `area: read <area title>`. **Publish** that Area behind a current pull (brain-sync references/publishing.md; `brain sync render --ids <area id> --plan <plan.json>`, brain-sync's Push, `sync record`, commit `publish: <area title> brief`): the request covers it. Push per `settings.push`.
+5. **Say** two lines: `Refreshed the brief of <Area> (as of <D Mon>); <published | not published: Notion couldn't be read>.`, then `Recommendation: <its sentence>` when there is one. Then the backup line (brain-setup references/backup.md, "The report's last line").
 
 ## A recommendation, after a yes
 

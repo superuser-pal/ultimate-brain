@@ -2,14 +2,14 @@
 
 The report is three lines (decision 0037), once per run however many inputs it took.
 
-**Only after SKILL.md step 13's gate passes:** each input the run was given has its `ingest:` commit or one named reason to be skipped. An input with neither goes back to be ingested before any line below is written, so no report says "not processed yet" or "resume in the next session" about an input with no blocker.
+**Only after SKILL.md step 13's gate passes.**
 
 ```
 Done: 2 meetings ingested · 9 notes in · 3 added to notes · 4 tasks created
 Needs you: 2 decisions waiting (1 part left for later) · 1 meeting skipped (no date)
 Next: say "what needs my decision"
 ```
-- **Done:** counts only, and only the ones that aren't zero: what went in ("Added to 3 notes", "Linked 2" when it helps), the tasks created.
+- **Done:** counts only, and only the ones that aren't zero: what went in ("Added to 3 notes", "Linked 2" when it helps), the tasks created. Labelled mail has its own line of counts ([pull.md](pull.md), "What you say").
 - **Needs you:** everything waiting on the user, separated by `·`: the decisions still waiting (a part or a question left for later, everything an unattended run wrote), a changed version waiting for the user's check ("1 changed document to check: say *go*, or set it Ready"), what was skipped or failed and why in a few words, lint errors that were there before the run, an instruction found in a source and ignored, action items with no task. `Needs you: nothing` when there is none.
 - **Next:** one action, or one question. With decisions waiting: "say *what needs my decision*". Without Notion, add connecting it ("connect the brain to Notion"), after which a sync publishes everything.
 

@@ -22,7 +22,7 @@ First look for `.brain-workflow.json` in the working folder, with a plain file r
   - `destination.factory`, in either open state: [references/factory.md](references/factory.md), "A session", which runs section 4 with its own start, taking of tasks and close.
   - `paused`: work locally (section 4), publish nothing, and say once how to resume: set **Workflow** to Connected on the Project or Area in Notion.
   - `connected`: section 4.
-  - The brain doesn't resolve (exit 3): stop, and tell the user this folder is connected to a workflow but no brain is found on this machine (set `BRAIN_DIR`, or run from the brain). Never switch to another tracker on your own.
+  - The brain doesn't resolve (exit 3): stop, and tell the user this folder is connected to a workflow but no brain is found on this machine (set `BRAIN_DIR`, or pass `--brain`). Never switch to another tracker on your own.
 - **The user asks to connect** a folder that is standard: setup (section 3).
 
 ## 2. Standard

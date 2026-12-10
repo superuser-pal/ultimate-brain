@@ -39,7 +39,7 @@ After Run step 1's `sync apply` and its questions, for each Ready Weekly row, in
    - `kept` (an unticked `U`: the clean-up stays), `already` (decided before), `open` (unticked while something else in the row waits), `skipped` (`UNKNOWN_LABEL`, a to-do the row's state doesn't know: name it under Check), `failed` (a failure of the run: name it, and the item stays pending).
 2. Once every `ask` item has its decision, run `brain cleanup ticks` again with the **same file** and `--attended`: the items now decided are `already`, and an item still unticked is `declined` (rejected with `decided_by: tick`; it comes back only on new evidence).
 3. **Notion writes:** carry out the `notion_writes` of both runs and of each `brain apply` through the MCP and settle them (brain-apply, "Notion writes"): a ticked new task is created in Tasks (with Tasks off, an Inbox capture instead), a project status is set.
-4. `brain index`, `brain views`, `brain lint`, and commit the paths written: `catch-up: weekly ticks <week> (<n> applied)`. A lint error in a file this step wrote stops the run, as everywhere.
+4. `brain index`, `brain views`, `brain lint`, and commit the paths written, `_agreed/state.json` included when it changed: `catch-up: weekly ticks <week> (<n> applied)`. A lint error in a file this step wrote stops the run, as everywhere.
 
 `done` true in the last answer means nothing in the row waits: the publish sets it Done.
 
