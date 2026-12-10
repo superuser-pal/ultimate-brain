@@ -72,7 +72,7 @@ async function changeNotes(dir: string) {
 test("a clean, backed-up brain has no backup line", async (context) => {
   const brain = await world(context);
   const { backup, keys, item } = await backupOf(brain);
-  assert.deepEqual(backup, { working: "main", uncommitted: 0, upstream: { name: "origin/main", commit: await git(brain.dir, "rev-parse", "HEAD") }, ahead: 0, push_failed: null, worst: null });
+  assert.deepEqual(backup, { working: "main", uncommitted: 0, upstream: { name: "origin/main", commit: await git(brain.dir, "rev-parse", "HEAD") }, ahead: 0, push_failed: null, unreadable: [], worst: null });
   assert.deepEqual([keys, item], [[], []]);
 });
 
@@ -163,7 +163,7 @@ test("all three signals are three lines, the failed push first, and the status l
 test("a brain with no upstream has its own message, once setup is finished, and no count of commits ahead", async (context) => {
   const brain = await world(context, { upstream: false });
   const none = await backupOf(brain);
-  assert.deepEqual(none.backup, { working: "main", uncommitted: 0, upstream: null, ahead: null, push_failed: null, worst: "backup-none" });
+  assert.deepEqual(none.backup, { working: "main", uncommitted: 0, upstream: null, ahead: null, push_failed: null, unreadable: [], worst: "backup-none" });
   assert.deepEqual([none.messages, none.item], [['Your brain has no backup on this computer: say "fix my backup".'], ["no backup"]]);
   assert.equal((await cli(brain, ["ack", "backup-none"])).code, 0);
   await git(brain.dir, "commit", "-qam", "acknowledged");
@@ -171,6 +171,43 @@ test("a brain with no upstream has its own message, once setup is finished, and 
 
   const unfinished = await backupOf(await world(context, { upstream: false, finished: false }));
   assert.deepEqual([unfinished.keys, unfinished.backup.upstream, unfinished.backup.worst], [[], null, null]);
+});
+
+const UNREADABLE = 'Can\'t tell whether your brain is backed up: its history couldn\'t be read. Say "fix my backup".';
+
+test("a broken Git index is a backup that can't be read, never a clean one, right after a failed push", async (context) => {
+  const brain = await world(context);
+  await writeFile(join(brain.dir, ".git", "index"), "broken");
+  const broken = await backupOf(brain);
+  assert.deepEqual([broken.backup.uncommitted, broken.backup.ahead, broken.backup.unreadable, broken.backup.worst], [null, 0, ["uncommitted"], "backup-unreadable"]);
+  assert.deepEqual([broken.messages, broken.item], [[UNREADABLE], ["backup unreadable"]]);
+  const ack = await cli(brain, ["ack", "backup-unreadable"]);
+  assert.equal(ack.json.error.code, "NOT_ACKNOWLEDGEABLE");
+  assert.match(ack.json.error.message, /fix my backup/);
+
+  await git(brain.dir, "update-ref", "refs/heads/main", await git(brain.dir, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "one"));
+  await recordFailedPush(brain.dir, new Date(NOW), AUTH_FAILURE);
+  assert.deepEqual((await backupOf(brain)).keys, ["backup-push-failed", "backup-unreadable", "backup-ahead"]);
+});
+
+test("an upstream whose commit can't be read, and a repository Git can't open, are unreadable too", async (context) => {
+  const brain = await world(context);
+  await writeFile(join(brain.dir, ".git", "refs", "remotes", "origin", "main"), `${"1".repeat(40)}\n`);
+  const upstream = await backupOf(brain);
+  assert.deepEqual([upstream.backup.ahead, upstream.keys], [null, ["backup-unreadable"]]);
+
+  await rm(join(brain.dir, ".git", "HEAD"));
+  const closed = await backupOf(brain);
+  assert.deepEqual(closed.backup, { working: null, uncommitted: null, upstream: null, ahead: null, push_failed: null, unreadable: ["branch"], worst: "backup-unreadable" });
+  assert.deepEqual([closed.keys, closed.messages], [["backup-unreadable"], [UNREADABLE]]);
+});
+
+test("a brain inside a larger repository has no backup signal", async (context) => {
+  const brain = await world(context);
+  await rm(join(brain.dir, ".git"), { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  await exec("git", ["init", "-q", join(brain.dir, "..")]);
+  const inside = await backupOf(brain);
+  assert.deepEqual([inside.backup, inside.keys, inside.item], [null, [], []]);
 });
 
 test("the backup is the working branch's, whatever is checked out", async (context) => {

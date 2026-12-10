@@ -238,6 +238,7 @@ function backupItem(backup: BackupFacts | null, warnings: ReadonlyArray<{ key: s
   const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
   switch (worstBackup(warnings)) {
     case "backup-push-failed": return ["backup failed"];
+    case "backup-unreadable": return ["backup unreadable"];
     case "backup-none": return ["no backup"];
     case "backup-ahead": return [`${counted(backup!.ahead!, "change")} not backed up`];
     case "backup-uncommitted": return [`${counted(backup!.uncommitted!, "note")} not saved`];

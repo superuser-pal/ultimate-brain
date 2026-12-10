@@ -45,7 +45,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
   "weekly-review": { name: "weekly review", say: "weekly review" },
 };
 
-const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|agent-sign-in|run-problem:.*|run-missed:.*)$/;
+const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|run-problem:.*|run-missed:.*)$/;
 const COMPUTER = /^(schedule-.*|repo-not-found:.*|backup-.*)$/;
 const FACTS_ONLY = /^backup-ahead$/;
 
@@ -103,9 +103,10 @@ function signInWarning(input: AttentionInput): string | null {
 function backupWarnings({ backup, setupFinished }: AttentionInput): Array<{ key: BackupKey; message: string; facts: string[] }> {
   if (backup === null) return [];
   const out: ReturnType<typeof backupWarnings> = [];
-  const { working, push_failed: failed, upstream, ahead, uncommitted } = backup;
+  const { working, push_failed: failed, upstream, ahead, uncommitted, unreadable } = backup;
   if (failed !== null) out.push({ key: "backup-push-failed", message: `Not backed up: ${failed.reason}. Say "fix my backup".`, facts: [] });
-  if (working !== null && upstream === null && setupFinished) out.push({ key: "backup-none", message: 'Your brain has no backup on this computer: say "fix my backup".', facts: [] });
+  if (unreadable.length > 0) out.push({ key: "backup-unreadable", message: 'Can\'t tell whether your brain is backed up: its history couldn\'t be read. Say "fix my backup".', facts: [] });
+  if (working !== null && upstream === null && !unreadable.includes("upstream") && setupFinished) out.push({ key: "backup-none", message: 'Your brain has no backup on this computer: say "fix my backup".', facts: [] });
   if (upstream !== null && ahead !== null && ahead > 0) out.push({ key: "backup-ahead", message: `${ahead} change${ahead === 1 ? "" : "s"} not backed up yet: say "fix my backup".`, facts: [upstream.commit] });
   if (uncommitted !== null && uncommitted > 0) {
     out.push({ key: "backup-uncommitted", message: `${uncommitted} changed note${uncommitted === 1 ? "" : "s"} not saved in your brain's history yet, so no backup has ${uncommitted === 1 ? "it" : "them"}: say "save my changes".`, facts: [] });
