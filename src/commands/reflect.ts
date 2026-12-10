@@ -2,6 +2,7 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { reflectCandidates } from "../lib/reflect.ts";
+import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 
 export const reflectCommand: Command = {
@@ -19,7 +20,7 @@ export const reflectCommand: Command = {
     const data = reflectCandidates(scanned.notes, requireSuppressions(brain!.root), now, limit, offset);
     return {
       data,
-      warnings: scanned.problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path })),
+      warnings: leftOutCounts(scanned.problems),
       human: `${data.total} cluster${data.total === 1 ? "" : "s"}${data.held === 0 ? "" : `, ${data.held} held`}.\n`,
     };
   },

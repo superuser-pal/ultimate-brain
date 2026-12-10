@@ -153,6 +153,22 @@ export function titleTokens(title: string): string[] {
   return title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((token) => token !== "" && !STOP_WORDS.has(token));
 }
 
+const wordsOf = (text: string): string[] => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+export function namesProject(taskTitle: string, names: readonly string[]): boolean {
+  const title = ` ${wordsOf(taskTitle).join(" ")} `;
+  return names.map(wordsOf).some((name) => {
+    const tooVague = name.length === 0 || (name.length === 1 && ([...name[0]!].length < 3 || /^\p{N}+$/u.test(name[0]!)));
+    return !tooVague && title.includes(` ${name.join(" ")} `);
+  });
+}
+
+function linkedProject(taskTitle: string, areaId: string | null, projects: readonly Project[]): Project | null {
+  const named = projects.filter((project) => project.live && namesProject(taskTitle, [project.title, ...project.aliases]));
+  const only = named.length === 1 ? named[0]! : null;
+  return only !== null && areaId !== null && only.area === areaId && only.status === "Active" ? only : null;
+}
+
 function spell(a: readonly string[], b: readonly string[]): [Set<string>, Set<string>] {
   const all = [...new Set([...a, ...b])];
   const one = (token: string) => {
@@ -384,13 +400,10 @@ export function computeFindings(input: FindingsInput): FindingsResult {
           const fromProjects = new Set(closed.map((pageId) => projectByPage.get(pageId)?.area ?? null).filter((id): id is string => id !== null));
           areaId = fromProjects.size === 1 ? [...fromProjects][0]! : null;
         }
-        const candidates = areaId === null ? [] : [...projects.values()].filter((project) => project.area === areaId && project.live && project.status === "Active");
-        const target = candidates.length === 1 ? candidates[0]! : null;
-        const recommendations = finish([
-          { action: "set_task_project", value: target?.id ?? null, label: target === null ? "put it in a project" : `put it in ${target.title}`, notionOwned: true, keep: target === null || target.page !== null },
-          taskStatus(droppedStatus),
-        ]);
-        taskFinding(task, "task_no_project", { projects: closed }, task.row.projects.length === 0 ? "no project" : "its project is closed", recommendations, [], null);
+        const linked = linkedProject(task.row.title, areaId, [...projects.values()]);
+        const recommendations = linked === null ? [] : finish([{ action: "set_task_project", value: linked.id, label: `put it in ${linked.title}`, notionOwned: true }]);
+        const gap = task.row.projects.length === 0 ? "no project" : "its project is closed";
+        taskFinding(task, "task_no_project", { projects: closed, named: linked?.id ?? null }, linked === null ? gap : `${gap}; the task names ${linked.title}`, recommendations, [], null);
       }
     }
   }

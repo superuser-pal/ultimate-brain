@@ -1,0 +1,744 @@
+[
+  {
+    "args": [
+      "query",
+      "--candidates",
+      "what did we decide about auth with Acme",
+      "--limit",
+      "3"
+    ],
+    "code": 0,
+    "stdout": "3 candidates.\n",
+    "stderr": "",
+    "data": {
+      "query": "what did we decide about auth with Acme",
+      "tokens": [
+        "decide",
+        "about",
+        "auth",
+        "acme"
+      ],
+      "context": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n"
+      },
+      "candidates": [
+        {
+          "id": "que-8n3v5x1d",
+          "type": "question",
+          "title": "Who owns the Acme mobile app?",
+          "path": "knowledge/questions/who-owns-the-acme-mobile-app.md",
+          "summary": "Unclear whether Carlos still owns mobile now that Maria is PM.",
+          "lifecycle": "draft",
+          "assessment": null,
+          "date": null,
+          "score": 8.4239,
+          "snippets": [
+            {
+              "line": 23,
+              "text": "Raised at the [3 Dec sync](../meetings/2026-12-03-acme-sync.md); no answer given. ^[ambiguous]"
+            }
+          ]
+        },
+        {
+          "id": "dec-7k2m9q4x",
+          "type": "decision",
+          "title": "Use Supabase for auth",
+          "path": "knowledge/decisions/2026-12-03-use-supabase-for-auth.md",
+          "summary": "Acme switches auth from Firebase to Supabase, agreed at the 3 Dec sync.",
+          "lifecycle": "draft",
+          "assessment": "accepted",
+          "date": "2026-12-03",
+          "score": 6.3249,
+          "snippets": [
+            {
+              "line": 24,
+              "text": "Use Supabase for authentication on the Acme website."
+            },
+            {
+              "line": 30,
+              "text": "Auth migration added to the project scope. Supersedes [Use Firebase for auth](2026-10-01-use-firebase-for-auth.md)."
+            },
+            {
+              "line": 33,
+              "text": "- [Acme sync, 3 Dec](../meetings/2026-12-03-acme-sync.md)"
+            }
+          ]
+        },
+        {
+          "id": "dec-2p9f6h1r",
+          "type": "decision",
+          "title": "Use Firebase for auth",
+          "path": "knowledge/decisions/2026-10-01-use-firebase-for-auth.md",
+          "summary": "Original auth choice for the Acme website, replaced by Supabase on 3 Dec.",
+          "lifecycle": "archived",
+          "assessment": "superseded",
+          "date": "2026-10-01",
+          "score": 6.2674,
+          "snippets": [
+            {
+              "line": 24,
+              "text": "Use Firebase for authentication on the Acme website."
+            },
+            {
+              "line": 27,
+              "text": "Carlos had used Firebase on earlier Acme projects. ^[inferred]"
+            },
+            {
+              "line": 30,
+              "text": "Auth built on Firebase until the switch."
+            }
+          ],
+          "superseded_by": "dec-7k2m9q4x"
+        }
+      ]
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "query",
+      "--candidates",
+      "vendor database",
+      "--types",
+      "decision,view,memory,source",
+      "--limit",
+      "8"
+    ],
+    "code": 0,
+    "stdout": "7 candidates.\n",
+    "stderr": "",
+    "data": {
+      "query": "vendor database",
+      "tokens": [
+        "vendor",
+        "database"
+      ],
+      "context": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n"
+      },
+      "candidates": [
+        {
+          "id": "mem-aaaaaaa2",
+          "type": "memory",
+          "title": "The staging database resets nightly",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md",
+          "summary": "The staging database resets nightly",
+          "lifecycle": "reviewed",
+          "assessment": null,
+          "date": null,
+          "score": 5.5541,
+          "snippets": [],
+          "confidence": "inferred"
+        },
+        {
+          "id": "dec-7k2m9q4x",
+          "type": "decision",
+          "title": "Use Supabase for auth",
+          "path": "knowledge/decisions/2026-12-03-use-supabase-for-auth.md",
+          "summary": "Acme switches auth from Firebase to Supabase, agreed at the 3 Dec sync.",
+          "lifecycle": "draft",
+          "assessment": "accepted",
+          "date": "2026-12-03",
+          "score": 4.0881,
+          "snippets": [
+            {
+              "line": 27,
+              "text": "Firebase pricing changed; the team already uses Supabase for the database. ^[inferred]"
+            }
+          ]
+        },
+        {
+          "id": "src-ex2a3b4c",
+          "type": "source",
+          "title": "Vendor extract v2",
+          "path": "sources/notion/2026-12-01-vendor-extract-v2.md",
+          "summary": null,
+          "lifecycle": null,
+          "assessment": null,
+          "date": null,
+          "score": 3.1457,
+          "snippets": [
+            {
+              "line": 22,
+              "text": "The vendor stays Acme."
+            }
+          ]
+        },
+        {
+          "id": "dec-2p9f6h1r",
+          "type": "decision",
+          "title": "Use Firebase for auth",
+          "path": "knowledge/decisions/2026-10-01-use-firebase-for-auth.md",
+          "summary": "Original auth choice for the Acme website, replaced by Supabase on 3 Dec.",
+          "lifecycle": "archived",
+          "assessment": "superseded",
+          "date": "2026-10-01",
+          "score": 3,
+          "snippets": [],
+          "superseded_by": "dec-7k2m9q4x"
+        },
+        {
+          "id": "mem-aaaaaaa1",
+          "type": "memory",
+          "title": "Ask before a database migration",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md",
+          "summary": "Ask before a database migration",
+          "lifecycle": "reviewed",
+          "assessment": null,
+          "date": null,
+          "score": 2.5665,
+          "snippets": [],
+          "confidence": "verified"
+        },
+        {
+          "id": "dec-bbbb0001",
+          "type": "decision",
+          "title": null,
+          "path": null,
+          "summary": null,
+          "lifecycle": "reviewed",
+          "assessment": "accepted",
+          "date": "2026-12-01",
+          "score": 2.1998,
+          "snippets": [
+            {
+              "line": 16,
+              "text": "The vendor stays Acme. ^[src-ex1a3b4c#¶1:11539dc2]"
+            }
+          ],
+          "cite": "decision dec-bbbb0001, title withheld: awaiting cleanup"
+        },
+        {
+          "id": "vw-8esz9yhb",
+          "type": "view",
+          "title": "Clients — brief",
+          "path": "areas/briefs/clients.md",
+          "summary": null,
+          "lifecycle": null,
+          "assessment": null,
+          "date": null,
+          "score": 2,
+          "snippets": []
+        }
+      ]
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "query",
+      "--read",
+      "dec-7k2m9q4x,dec-bbbb0001,prp-1q5w8e3r,dec-zzzzzzzz,mem-aaaaaaa1,mem-aaaaaaa2,mem-aaaaaaa3,mem-aaaaaaa4,mem-aaaaaaa5"
+    ],
+    "code": 0,
+    "stdout": "4 read, 5 withheld.\n",
+    "stderr": "",
+    "data": {
+      "context": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n"
+      },
+      "notes": [
+        {
+          "id": "dec-7k2m9q4x",
+          "status": "ok",
+          "type": "decision",
+          "title": "Use Supabase for auth",
+          "path": "knowledge/decisions/2026-12-03-use-supabase-for-auth.md",
+          "lifecycle": "draft",
+          "assessment": "accepted",
+          "date": "2026-12-03",
+          "restricted": false,
+          "frontmatter": {
+            "id": "dec-7k2m9q4x",
+            "type": "decision",
+            "title": "Use Supabase for auth",
+            "summary": "Acme switches auth from Firebase to Supabase, agreed at the 3 Dec sync.",
+            "lifecycle": "draft",
+            "date": "2026-12-03",
+            "assessment": "accepted",
+            "decided_in": "mtg-8c4n2p7w",
+            "deciders": [
+              "per-3h8w2n6c",
+              "per-9t2c6m4a"
+            ],
+            "area": "area-2m7c4h8n",
+            "projects": [
+              "prj-9x4t1b7e"
+            ],
+            "sources": [
+              "mtg-8c4n2p7w"
+            ],
+            "relations": [
+              {
+                "type": "supersedes",
+                "target": "dec-2p9f6h1r"
+              },
+              {
+                "type": "related_to",
+                "target": "con-1s6t8e2b"
+              }
+            ],
+            "created": "2026-12-03",
+            "updated": "2026-12-04"
+          },
+          "body": "\n## Decision\nUse Supabase for authentication on the Acme website.\n\n## Context\nFirebase pricing changed; the team already uses Supabase for the database. ^[inferred]\n\n## Consequences\nAuth migration added to the project scope. Supersedes [Use Firebase for auth](2026-10-01-use-firebase-for-auth.md).\n\n## Sources\n- [Acme sync, 3 Dec](../meetings/2026-12-03-acme-sync.md)\n"
+        },
+        {
+          "id": "dec-bbbb0001",
+          "status": "ok",
+          "type": "decision",
+          "title": null,
+          "path": null,
+          "cite": "decision dec-bbbb0001, title withheld: awaiting cleanup",
+          "lifecycle": "reviewed",
+          "assessment": "accepted",
+          "date": "2026-12-01",
+          "restricted": true,
+          "frontmatter": {
+            "id": "dec-bbbb0001",
+            "type": "decision",
+            "lifecycle": "reviewed",
+            "date": "2026-12-01",
+            "assessment": "accepted",
+            "sources": [
+              "src-ex1a3b4c"
+            ],
+            "created": "2026-12-01",
+            "updated": "2026-12-01",
+            "lineage_cleared": [
+              "11111111-2222-4333-8444-555555555555"
+            ]
+          },
+          "body": "\n## Decision\nThe vendor stays Acme. ^[src-ex1a3b4c#¶1:11539dc2]\n                                                     \n"
+        },
+        {
+          "id": "prp-1q5w8e3r",
+          "status": "withheld",
+          "reason": "not_eligible"
+        },
+        {
+          "id": "dec-zzzzzzzz",
+          "status": "withheld",
+          "reason": "unknown"
+        },
+        {
+          "id": "mem-aaaaaaa1",
+          "status": "ok",
+          "type": "memory",
+          "title": "Ask before a database migration",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md",
+          "lifecycle": "reviewed",
+          "assessment": null,
+          "date": null,
+          "restricted": false,
+          "frontmatter": {
+            "id": "mem-aaaaaaa1",
+            "type": "memory",
+            "title": "Ask before a database migration",
+            "summary": "Ask before a database migration",
+            "lifecycle": "reviewed",
+            "scope": "general",
+            "confidence": "verified",
+            "origin": "acme-api",
+            "sources": [
+              "agent:claude-code/2026-12-01-session"
+            ],
+            "created": "2026-12-01",
+            "updated": "2026-12-01"
+          },
+          "body": "\nLearned in a session.\n"
+        },
+        {
+          "id": "mem-aaaaaaa2",
+          "status": "ok",
+          "type": "memory",
+          "title": "The staging database resets nightly",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md",
+          "lifecycle": "reviewed",
+          "assessment": null,
+          "date": null,
+          "restricted": false,
+          "frontmatter": {
+            "id": "mem-aaaaaaa2",
+            "type": "memory",
+            "title": "The staging database resets nightly",
+            "summary": "The staging database resets nightly",
+            "lifecycle": "reviewed",
+            "scope": "project",
+            "projects": [
+              "prj-9x4t1b7e"
+            ],
+            "confidence": "inferred",
+            "origin": "acme-api",
+            "sources": [
+              "agent:claude-code/2026-12-01-session"
+            ],
+            "created": "2026-12-01",
+            "updated": "2026-12-01"
+          },
+          "body": "\nLearned in a session.\n"
+        },
+        {
+          "id": "mem-aaaaaaa3",
+          "status": "withheld",
+          "reason": "not_eligible"
+        },
+        {
+          "id": "mem-aaaaaaa4",
+          "status": "withheld",
+          "reason": "not_eligible"
+        },
+        {
+          "id": "mem-aaaaaaa5",
+          "status": "withheld",
+          "reason": "not_eligible"
+        }
+      ]
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "query",
+      "--read",
+      "mem-aaaaaaa5,mem-aaaaaaa4,dec-2p9f6h1r",
+      "--historical"
+    ],
+    "code": 0,
+    "stdout": "2 read, 1 withheld.\n",
+    "stderr": "",
+    "data": {
+      "context": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n"
+      },
+      "notes": [
+        {
+          "id": "mem-aaaaaaa5",
+          "status": "ok",
+          "type": "memory",
+          "title": "Migrate the database on Fridays",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa5.md",
+          "lifecycle": "reviewed",
+          "assessment": null,
+          "date": null,
+          "restricted": false,
+          "superseded_by": "mem-aaaaaaa1",
+          "historical": true,
+          "frontmatter": {
+            "id": "mem-aaaaaaa5",
+            "type": "memory",
+            "title": "Migrate the database on Fridays",
+            "summary": "Migrate the database on Fridays",
+            "lifecycle": "reviewed",
+            "scope": "general",
+            "confidence": "verified",
+            "origin": "acme-api",
+            "sources": [
+              "agent:claude-code/2026-12-01-session"
+            ],
+            "relations": [
+              {
+                "type": "superseded_by",
+                "target": "mem-aaaaaaa1"
+              }
+            ],
+            "created": "2026-12-01",
+            "updated": "2026-12-01"
+          },
+          "body": "\nLearned in a session.\n"
+        },
+        {
+          "id": "mem-aaaaaaa4",
+          "status": "withheld",
+          "reason": "not_eligible"
+        },
+        {
+          "id": "dec-2p9f6h1r",
+          "status": "ok",
+          "type": "decision",
+          "title": "Use Firebase for auth",
+          "path": "knowledge/decisions/2026-10-01-use-firebase-for-auth.md",
+          "lifecycle": "archived",
+          "assessment": "superseded",
+          "date": "2026-10-01",
+          "restricted": false,
+          "superseded_by": "dec-7k2m9q4x",
+          "frontmatter": {
+            "id": "dec-2p9f6h1r",
+            "type": "decision",
+            "title": "Use Firebase for auth",
+            "summary": "Original auth choice for the Acme website, replaced by Supabase on 3 Dec.",
+            "lifecycle": "archived",
+            "date": "2026-10-01",
+            "assessment": "superseded",
+            "decided_in": "mtg-5r2k8v3a",
+            "deciders": [
+              "per-9t2c6m4a"
+            ],
+            "valid_from": "2026-10-01",
+            "valid_until": "2026-12-03",
+            "area": "area-2m7c4h8n",
+            "projects": [
+              "prj-9x4t1b7e"
+            ],
+            "sources": [
+              "mtg-5r2k8v3a"
+            ],
+            "relations": [
+              {
+                "type": "superseded_by",
+                "target": "dec-7k2m9q4x"
+              }
+            ],
+            "created": "2026-10-01",
+            "updated": "2026-12-04"
+          },
+          "body": "\n## Decision\nUse Firebase for authentication on the Acme website.\n\n## Context\nCarlos had used Firebase on earlier Acme projects. ^[inferred]\n\n## Consequences\nAuth built on Firebase until the switch.\n\n## Sources\n- [Acme kickoff, 1 Oct](../meetings/2026-10-01-acme-kickoff.md)\n"
+        }
+      ]
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "recall",
+      "--pack",
+      "--task",
+      "migrate the database"
+    ],
+    "code": 0,
+    "stdout": "Brain context for acme-api (prj-9x4t1b7e).\n- The staging database resets nightly (inferred)\n- Ask before a database migration\n",
+    "stderr": "",
+    "data": {
+      "caller": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n",
+        "stacks": []
+      },
+      "budget": 800,
+      "tokens": 42,
+      "work": [],
+      "memories": [
+        {
+          "id": "mem-aaaaaaa2",
+          "text": "The staging database resets nightly",
+          "scope": "project",
+          "confidence": "inferred",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md"
+        },
+        {
+          "id": "mem-aaaaaaa1",
+          "text": "Ask before a database migration",
+          "scope": "general",
+          "confidence": "verified",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md"
+        }
+      ],
+      "omitted": {
+        "memories": 0,
+        "work": 0
+      },
+      "work_unread": null,
+      "text": "Brain context for acme-api (prj-9x4t1b7e).\n- The staging database resets nightly (inferred)\n- Ask before a database migration"
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "recall",
+      "--pack",
+      "--budget",
+      "200"
+    ],
+    "code": 0,
+    "stdout": "Brain context for acme-api (prj-9x4t1b7e).\n- The staging database resets nightly (inferred)\n- Ask before a database migration\n",
+    "stderr": "",
+    "data": {
+      "caller": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n",
+        "stacks": []
+      },
+      "budget": 200,
+      "tokens": 42,
+      "work": [],
+      "memories": [
+        {
+          "id": "mem-aaaaaaa2",
+          "text": "The staging database resets nightly",
+          "scope": "project",
+          "confidence": "inferred",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md"
+        },
+        {
+          "id": "mem-aaaaaaa1",
+          "text": "Ask before a database migration",
+          "scope": "general",
+          "confidence": "verified",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md"
+        }
+      ],
+      "omitted": {
+        "memories": 0,
+        "work": 0
+      },
+      "work_unread": null,
+      "text": "Brain context for acme-api (prj-9x4t1b7e).\n- The staging database resets nightly (inferred)\n- Ask before a database migration"
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "recall",
+      "--search",
+      "database"
+    ],
+    "code": 0,
+    "stdout": "2 results.\n",
+    "stderr": "",
+    "data": {
+      "caller": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n",
+        "stacks": []
+      },
+      "query": "database",
+      "tokens": 23,
+      "results": [
+        {
+          "id": "mem-aaaaaaa2",
+          "text": "The staging database resets nightly",
+          "scope": "project",
+          "confidence": "inferred",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md",
+          "score": 3.3492
+        },
+        {
+          "id": "mem-aaaaaaa1",
+          "text": "Ask before a database migration",
+          "scope": "general",
+          "confidence": "verified",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md",
+          "score": 0.352
+        }
+      ]
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "recall",
+      "--search",
+      "database",
+      "--include-superseded",
+      "--limit",
+      "5"
+    ],
+    "code": 0,
+    "stdout": "3 results.\n",
+    "stderr": "",
+    "data": {
+      "caller": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n",
+        "stacks": []
+      },
+      "query": "database",
+      "tokens": 33,
+      "results": [
+        {
+          "id": "mem-aaaaaaa2",
+          "text": "The staging database resets nightly",
+          "scope": "project",
+          "confidence": "inferred",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md",
+          "score": 3.3492
+        },
+        {
+          "id": "mem-aaaaaaa1",
+          "text": "Ask before a database migration",
+          "scope": "general",
+          "confidence": "verified",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md",
+          "score": 0.352
+        },
+        {
+          "id": "mem-aaaaaaa5",
+          "text": "Migrate the database on Fridays",
+          "scope": "general",
+          "confidence": "verified",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa5.md",
+          "score": 0.5532,
+          "superseded_by": "mem-aaaaaaa1"
+        }
+      ]
+    },
+    "warnings": []
+  },
+  {
+    "args": [
+      "recall",
+      "--list"
+    ],
+    "code": 0,
+    "stdout": "2 memories, 0 rules in My rules.\n",
+    "stderr": "",
+    "data": {
+      "caller": {
+        "repo": "acme-api",
+        "project": "prj-9x4t1b7e",
+        "area": "area-2m7c4h8n",
+        "stacks": [],
+        "brain": false
+      },
+      "style": [],
+      "rules_block": "The brain's own rules, in AGENTS.md between its rules markers; an upgrade changes them, you don't.",
+      "rules": [],
+      "rules_apply_here": false,
+      "memories": [
+        {
+          "id": "mem-aaaaaaa1",
+          "text": "Ask before a database migration",
+          "scope": "general",
+          "confidence": "verified",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa1.md"
+        },
+        {
+          "id": "mem-aaaaaaa2",
+          "text": "The staging database resets nightly",
+          "scope": "project",
+          "confidence": "inferred",
+          "updated": "2026-12-01",
+          "path": "memories/2026/12/2026-12-01-mem-aaaaaaa2.md",
+          "projects": [
+            "prj-9x4t1b7e"
+          ]
+        }
+      ],
+      "track": []
+    },
+    "warnings": []
+  }
+]
