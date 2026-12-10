@@ -158,7 +158,7 @@ test("query replies of each database give the snapshot the skill writes today, a
   // Sorted by database, then page id.
   today.rows.sort((a, b) => a.database === b.database ? a.page_id.localeCompare(b.page_id) : a.database.localeCompare(b.database));
   const { digest, ...written } = await read();
-  assert.deepEqual(written, { version: 2, brain: brainLabel((await openBrain({ brainFlag: dir, env: {} })).root), read_from: NOW, reads: READS, ...today });
+  assert.deepEqual(written, { version: 2, brain: brainLabel((await openBrain({ brainFlag: dir, env: {} })).root), read_from: NOW, reads: READS, inputs: { databases: [], rows: [] }, ...today });
   assert.match(digest, /^sha256:[0-9a-f]{64}$/);
 
   const plan = async (file: string) => { const result = await brain(["sync", "plan", "--brain", dir, "--input", file, "--json"]); assert.equal(result.code, 0, result.stdout); return result.json.data; };

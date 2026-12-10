@@ -1,8 +1,9 @@
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "../lib/input.ts";
-import { applyTransition, buildPlan, notesOfRows, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
+import { applyTransition, buildPlan, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
 import type { RenderItem, RowStates, SyncPlan } from "../lib/sync.ts";
 import { applyBoundPlan, checkWordingArguments, parseVerified } from "../lib/sync-apply.ts";
-import { baselineOf, bindPlan, bindTransition, expectedDatabases, isTransition, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireEveryRead, requireNothingPublishedSince, requireOwnPlan, requirePublishable, requireRecordedSnapshot, requireSamePull, snapshotDigest, type Binding } from "../lib/sync-pull.ts";
+import { baselineOf, bindPlan, bindTransition, expectedDatabases, isTransition, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
+import { requireCurrentSnapshot } from "../lib/current-snapshot.ts";
 import type { Command, CommandResult } from "../lib/command.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { commitJournaled } from "../lib/journal.ts";
@@ -100,12 +101,7 @@ export const syncPlanCommand: Command = {
 };
 
 async function planOfPull(workspace: Workspace, raw: unknown): Promise<SyncPlan & { binding: Binding }> {
-  const digest = isRecord(raw) ? snapshotDigest(raw) : "";
-  const snapshot = parseSnapshot(raw);
-  const { pull, snapshot: bound } = requireRecordedSnapshot(raw, digest, await readPull(workspace.root));
-  const matched = notesOfRows(workspace, snapshot);
-  requireNothingPublishedSince(pull, matched);
-  requireEveryRead(expectedDatabases(workspace.config), bound.reads);
+  const { digest, snapshot, pull, bound, matched } = await requireCurrentSnapshot(workspace, raw);
   const plan = buildPlan(workspace, snapshot);
   const compared = [...new Set([...matched.map((note) => note.id), ...plan.updates.map((item) => String(item.id))])].sort(compareCodePoints);
   return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: { review_transition: false, questions_transition: false } });
