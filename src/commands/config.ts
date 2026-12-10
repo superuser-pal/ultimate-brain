@@ -7,6 +7,7 @@ import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { assertPlainPath } from "../lib/skills.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
+import { storedSwitches } from "../lib/switches.ts";
 
 export const configGetCommand: Command = {
   name: "config get",
@@ -48,6 +49,7 @@ export const configSetCommand: Command = {
 
     const next = structuredClone(brain!.config);
     const previous = setPath(next, segments, value);
+    refuseSwitchChange(brain!.config, next);
     const schemas = loadSchemas();
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
@@ -64,6 +66,12 @@ export const configSetCommand: Command = {
     };
   },
 };
+
+function refuseSwitchChange(before: Record<string, unknown>, after: Record<string, unknown>): void {
+  const sorted = (config: Record<string, unknown>) => JSON.stringify(Object.entries(storedSwitches(config)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  if (sorted(before) === sorted(after)) return;
+  throw new BrainError("INPUT_INVALID", "settings.switches is written only by brain switch on and off: a switch is turned on only by the user's yes");
+}
 
 async function writeStyleBlock(root: string, config: Record<string, unknown>, warnings: Warning[]): Promise<string> {
   let text: string;
@@ -104,6 +112,7 @@ export const configUnsetCommand: Command = {
     if (!isRecord(parent) || !Object.hasOwn(parent, final)) return { data: { path, previous: null }, human: `${path}: already absent\n` };
     const previous = parent[final];
     delete parent[final];
+    refuseSwitchChange(brain!.config, next);
     const schemas = loadSchemas();
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);

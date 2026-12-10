@@ -59,6 +59,8 @@ export interface SchedulerProcess {
   powershell(script: string): Promise<string>;
 }
 
+const JOURNAL_EXEMPT = new Set(["recover", "secrets scan"]);
+
 export async function runCommand(
   command: Command,
   argv: readonly string[],
@@ -87,7 +89,7 @@ export async function runCommand(
         homeDirectory: environment.homeDirectory,
       }, command.allowInvalidBrainConfig);
       brainRoot = brain.root;
-      if (command.name !== "recover" && journalExists(brain.root)) throw new BrainError("RECOVERY_NEEDED", "An interrupted operation left a journal: run `brain recover` first");
+      if (!JOURNAL_EXEMPT.has(command.name) && journalExists(brain.root)) throw new BrainError("RECOVERY_NEEDED", "An interrupted operation left a journal: run `brain recover` first");
       if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
     }
 
