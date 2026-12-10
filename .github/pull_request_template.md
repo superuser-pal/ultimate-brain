@@ -13,11 +13,11 @@
 ## Checks
 - [ ] Applicable design principles have evidence in the task, specs and PR; departures are recorded and reconciled with accepted decisions
 - [ ] Manual Windows acceptance coverage is recorded, or not applicable; any outstanding release testing has a Notion follow-up and a visible warning (completion is not a publication gate)
-- [ ] `npm test`, `npm run typecheck`, `npm run test:package` pass
+- [ ] The tests this change touches pass locally (CI's `test` and `test-windows` run the full suite, and `merge-ready` waits for them)
 - [ ] End-to-end scenario: the one this task adds is named here and is in `eval/e2e/lib/scenarios.mjs` with `since` set to its release, or the PR says why it needs none; no live Notion check of its own, copy of the template or new connection (decision 0118 §2)
 - [ ] The task row has a non-empty `**Changelog:**` line
 - [ ] Leak check passes: no real names, client text, Notion ids or emails (fixtures are synthetic)
 - [ ] Spec questions, if any, are written under the task in build/TASKS.md
-- [ ] After the review finds nothing left: the task row says `done` (#N)
+- [ ] The task row says `done` (#N), set right after opening this PR
 
-<!-- Last step, after the done commit: the reviewer posts "Review (Claude reviewer): pass at <sha>" (or Codex: "Review (Codex): …"), naming the PR's head commit (decisions 0044, 0063). -->
+<!-- Only serious findings block (decision 0143). Last step: the reviewer posts "Review (Claude reviewer): pass at <sha>" (or Codex: "Review (Codex): …"), naming the PR's head commit, with any small findings below it (decisions 0063, 0143). -->
