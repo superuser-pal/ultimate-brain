@@ -62,9 +62,9 @@ export const statusLineCommand: Command = {
   async run(context) {
     const brain = await findBrain(context);
     const empty: StatusLine = { line: null, items: [], left_out: 0 };
-    if (brain === null || showOf(brain.config) !== "on") return { data: empty, human: "" };
+    if (brain === null || showOf(brain.config) !== "on") return { data: empty, resolvedBrain: brain?.root ?? null, human: "" };
     const result = fitLine(await itemsOf(context, brain));
-    return { data: result, human: result.line === null ? "" : `${result.line}\n` };
+    return { data: result, resolvedBrain: brain.root, human: result.line === null ? "" : `${result.line}\n` };
   },
 };
 

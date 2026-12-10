@@ -1,5 +1,6 @@
 import type { AgentProcess } from "./agent-start.ts";
 import { parseArgs, type OptionSpec, type ParsedArgs } from "./args.ts";
+import { brainWasChosen } from "./brain-path.ts";
 import { openBrain, type Brain } from "./brain.ts";
 import { BrainError, exitCodeFor } from "./errors.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
@@ -7,6 +8,7 @@ import { guardPin, PIN_EXEMPT } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
+import { guardWrongBrain, otherBrainAround } from "./wrong-brain.ts";
 
 const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line", "secrets scan"]);
 
@@ -55,6 +57,7 @@ export interface Command {
 export interface RunEnvironment {
   env?: NodeJS.ProcessEnv;
   homeDirectory?: string;
+  currentFolder?: string;
   scheduler?: SchedulerProcess;
   agentProcess?: AgentProcess;
   secureStore?: SecureStore;
@@ -95,12 +98,18 @@ export async function runCommand(
     const now = resolveNow(args.options.now as string | undefined);
     let brain: Brain | null = null;
     if (command.needsBrain) {
-      brain = await openBrain({
+      const resolution = {
         brainFlag: args.options.brain as string | undefined,
         env: environment.env,
         homeDirectory: environment.homeDirectory,
-      }, command.allowInvalidBrainConfig);
+      };
+      brain = await openBrain(resolution, command.allowInvalidBrainConfig);
       brainRoot = brain.root;
+      const inside = brainWasChosen(resolution) ? null : otherBrainAround(brain, environment.currentFolder, environment.homeDirectory);
+      if (inside !== null) {
+        const note = guardWrongBrain(command.name, brain, inside);
+        if (!json) io.stderr.write(note);
+      }
       if (!JOURNAL_EXEMPT.has(command.name)) refuseInterruptedWrite(brain.root);
       if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
     }
