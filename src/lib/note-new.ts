@@ -7,6 +7,7 @@ import { generateId, TYPE_PREFIX } from "./ids.ts";
 import { assertNoProblems, escapePointer, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { newNotePath, slugify } from "./paths.ts";
+import { citedTextFindings, QUOTE_RULE } from "./quote-check.ts";
 import { databasesOf } from "./databases.ts";
 import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
 import { requireSwitch } from "./switches.ts";
@@ -52,6 +53,7 @@ export const NO_LIFECYCLE_PROPERTY = new Set(["domain", "area", "goal", "project
 const NEW_NOTE_TYPES = new Set([...KNOWLEDGE_TYPES, "source"].filter((type) => type !== "concept"));
 const FORBIDDEN_KEYS = ["id", "type", "title", "created", "updated", "lifecycle"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const BLANK_LINE_BEFORE_BODY = 1;
 const DATED_BY_FIELD = new Set(["meeting", "decision"]);
 
 function isDate(value: unknown): boolean {
@@ -460,5 +462,14 @@ export function assertStagedValid(workspace: Workspace, pointers: ReadonlyMap<st
       ? { pointer: root, message: `${issue.path}: ${issue.rule}: ${issue.message}` }
       : { pointer, message: `${issue.rule}: ${issue.message}` };
   });
+  assertNoProblems(problems);
+}
+
+export function assertQuotesInPassages(workspace: Workspace, pointers: ReadonlyMap<string, string>): void {
+  const drafts = new Set(workspace.notes.filter((note) => pointers.has(note.path) && note.attributes.lifecycle === "draft").map((note) => note.path));
+  if (drafts.size === 0) return;
+  const problems = citedTextFindings(workspace.root, workspace.notes, drafts)
+    .filter((finding) => finding.kind === "quote" && finding.basis === "passage")
+    .map((finding) => ({ pointer: `${pointers.get(finding.path)!}/body`, message: `${QUOTE_RULE}: line ${finding.bodyLine - BLANK_LINE_BEFORE_BODY} of the body: a quote is not in ${finding.cited.join(", ")}` }));
   assertNoProblems(problems);
 }
