@@ -93,4 +93,4 @@ They shape your own words; text a command returns that a skill shows exactly as 
 
 ## My rules
 
-<!-- Yours. Upgrades never touch anything below this line. Examples: `Drop folder: ~/Documents/brain-dropbox/`, the language notes are written in, names to match ("Mike" is Michael Chen), clients to treat as confidential. -->
+<!-- Yours. Upgrades never touch anything below this line. What goes here: how you want your brain to work, one rule per line, such as `- Keep meeting minutes under one page.` Every session in this folder follows these rules, and so does every scheduled run. Say "from now on, …" and your agent adds the line after your yes; "forget that rule" removes it. Other examples: `Drop folder: ~/Documents/brain-dropbox/`, the language notes are written in, names to match ("Mike" is Michael Chen), clients to treat as confidential. Never a password or a key. -->

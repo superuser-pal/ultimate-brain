@@ -103,6 +103,28 @@ test("Reading notes sends a fact question to its project, person or org note, an
   assert.equal(await readFile(agentsPath, "utf8"), shipped);
 });
 
+test("a new brain's My rules says what goes there and that a scheduled run follows it, and upgrade leaves an older brain's section byte for byte", async (context) => {
+  const { root, target } = await freshBrain(context);
+  const agentsPath = join(target, "AGENTS.md");
+  const shipped = await readFile(agentsPath, "utf8");
+  const seeded = shipped.slice(shipped.indexOf("\n## My rules\n"));
+  assert.match(seeded, /What goes here: how you want your brain to work, one rule per line/);
+  assert.match(seeded, /Every session in this folder follows these rules, and so does every scheduled run\./);
+  const listed = await brain(["recall", "--list", "--brain", target, "--json"], root);
+  assert.deepEqual(listed.json.data.rules, [], "the section's comment is no rule");
+
+  const mine = "\n## My rules\n\n<!-- Yours. Upgrades never touch anything below this line. -->\n\nDrop folder: ~/Documents/acme-dropbox/\n- Keep minutes under one page.\n\n## Notes to self\n\n  odd   spacing stays\n";
+  const oldBlock = "<!-- ultimate-brain:rules:start v0 -->\nold rules\n<!-- ultimate-brain:rules:end -->";
+  await writeFile(agentsPath, shipped.slice(0, shipped.search(START)) + oldBlock + "\n" + mine);
+  const dry = await brain(["upgrade", "--brain", target, "--dry-run", "--now", NOW, "--json"], root);
+  assert.deepEqual(dry.json.data.files, [{ path: "AGENTS.md", action: "updated" }]);
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.code, 0, run.stdout);
+  const upgraded = await readFile(agentsPath, "utf8");
+  assert.ok(!upgraded.includes("old rules"));
+  assert.equal(upgraded.slice(upgraded.indexOf(END) + END.length), `\n${mine}`);
+});
+
 test("upgrade leaves an AGENTS.md without its markers alone and warns", async (context) => {
   const { root, target } = await freshBrain(context);
   await writeFile(join(target, "AGENTS.md"), "My own rules only.\n");
