@@ -15,7 +15,7 @@ export const SAYS_CHARS = 200;
 export const LOCK_HOURS = 3;
 
 export type Outcome = "running" | "complete" | "waiting" | "failed" | "not-run" | "paused";
-export type FailReason = "sign-in" | "secret-store" | "agent-not-found" | "skill-missing" | "timeout" | "exit" | "no-outcome" | "died" | "wrote-outside";
+export type FailReason = "sign-in" | "secret-store" | "agent-not-found" | "skill-missing" | "timeout" | "exit" | "no-outcome" | "died" | "wrote-outside" | "git-unreadable";
 
 export interface Run {
   id: string;
