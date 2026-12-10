@@ -55,7 +55,7 @@ const TEMPLATE_WORDS = [
   "no Notion credits", "meetings without Notion AI", "weekly review", "Notion AI", "Custom Agents", "markitdown", "gh", "orgs", "documents", "reports", "tasks",
   "planning", "domains", "factories", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
   "Nov", "Dec", "darwin", "win32", "linux", "value", "sign-in", "secret-store", "agent-not-found", "skill-missing", "timeout", "exit", "no-outcome", "died",
-  "wrote-outside", "recovery-needed", "off-working-branch",
+  "wrote-outside", "git-unreadable", "recovery-needed", "off-working-branch",
 ];
 
 export async function fixedText(): Promise<string[]> {
