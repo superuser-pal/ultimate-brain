@@ -23,6 +23,7 @@ import { build } from "./build.mjs";
 import { DATABASES } from "./schema.mjs";
 import { createGuard, defaultState, loadSpace } from "../guard/guard.mjs";
 import { convertMarkdown } from "../e2e/lib/pull.mjs";
+import { hasSections, putSectionsBack } from "./sections.mjs";
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i === -1 ? null : process.argv[i + 1]; };
 const flag = (name) => process.argv.includes(name);
@@ -122,8 +123,8 @@ function properties(record, map, withRelations) {
 // Each line inside a toggle is its own paragraph, as Notion AI writes the minutes.
 export const markdown = (body) => body.replace(/<details>\n<summary>(.*?)<\/summary>\n([\s\S]*?)<\/details>/g, (_, title, inner) => `<toggle>\n${title}\n\n${inner.trim().split("\n").join("\n\n")}\n</toggle>`);
 // These databases have a default page template that carries the page's views and layout (a Domain's home, a
-// Factory's page). A row there is created from that template and its body is left to it: writing a body would
-// replace the template's content.
+// Factory's page). A row there is created from that template and its body is left to it, the brain's sections
+// aside (sections.mjs): writing a whole body would replace the template's content.
 // A body names another row's page as {{page:<seed key>}}: here it becomes that page's address in the space.
 const withPages = (body, map) => body.replace(/\{\{page:([^}]+)\}\}/g, (_, key) => { if (!map[key]?.page) throw new Error(`a body names ${key}, which has no page yet`); return `https://www.notion.so/${map[key].page.replace(/-/g, "")}`; });
 const TEMPLATED = new Set(["Domains", "Areas", "Goals", "Projects", "People", "Orgs", "Factories"]);
@@ -189,6 +190,10 @@ map.__root = ROOT;
 const save = () => { if (!DRY) writeFileSync(MAP, JSON.stringify(map, null, 1) + "\n"); };
 const stats = { created: 0, updated: 0, unchanged: 0, trashed: 0, read_back: 0 };
 const createdOrUpdatedKeys = new Set();
+const createdKeys = new Set();
+const sections = { set_back: 0, removed: 0, matched: 0, not_found: 0 };
+const TEMPLATE_READS = 7;
+const betweenTemplateReads = () => new Promise((r) => setTimeout(r, LOCAL.base ? 0 : 5000));
 
 // What is there now. A page the map does not know is not in the seed: it goes to the trash. So does a page the map
 // knows under a key the seed no longer has (a row an earlier seed wrote), and its key leaves the map.
@@ -261,14 +266,20 @@ for (const record of records.rows) {
   } else {
     const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: f.source }, properties: properties(record, map, true), ...(TEMPLATED.has(record.database) ? { template: { type: "default" } } : record.body ? { markdown: markdown(withPages(record.body, map)), markdown_version: "v2" } : {}) }, `${record.database} ${record.key}`, { recover: madeRow(record, f) });
     map[record.key] = { page: page.id, database: record.database, brain_id: record.brain_id, hash: h };
-    stats.created++; createdOrUpdatedKeys.add(record.key);
+    stats.created++; createdOrUpdatedKeys.add(record.key); createdKeys.add(record.key);
     if (selfRelation) later.push(record);
   }
   if ((stats.created + stats.updated) % 20 === 0) { save(); console.log(`  ${stats.created} created, ${stats.updated} updated…`); }
 }
 if (!DRY) for (const record of later) await api("PATCH", `/pages/${map[record.key].page}`, { properties: properties(record, map, true) }, `${record.database} ${record.key} relations`);
+for (const record of records.rows.filter((r) => hasSections(r.database))) {
+  const isNew = createdKeys.has(record.key);
+  if (DRY && isNew) continue;
+  const counts = await putSectionsBack({ api, children, page: map[record.key].page, record, tries: isNew ? TEMPLATE_READS : 1, wait: betweenTemplateReads });
+  for (const name of Object.keys(sections)) sections[name] += counts[name];
+}
 // What Notion now gives as each row's last edited time (a write to one row can touch the row it links to).
-if (!DRY && stats.created + stats.updated + stats.trashed > 0) {
+if (!DRY && stats.created + stats.updated + stats.trashed + sections.set_back + sections.removed > 0) {
   const pages = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => [v.page.replace(/-/g, ""), v]));
   for (const f of Object.values(found)) for (const page of await rowsOf(f.source)) { const v = pages.get(page.id.replace(/-/g, "")); if (v) v.edited = page.last_edited_time; }
 }
@@ -289,4 +300,4 @@ if (extraScratch.length) console.log(`Scratch: ${extraScratch.length} more page$
 if (scratch) for (const b of await children(scratch)) { await api("DELETE", `/blocks/${b.id}`, null, "Scratch, emptied"); scratchLeft++; }
 else await api("POST", "/pages", { parent: { type: "page_id", page_id: ROOT }, properties: { title: { title: text("Scratch") } } }, "Scratch, created", { recover: madeScratch });
 console.log(`Scratch: ${scratch ? `${scratchLeft} blocks removed` : "created"}`);
-console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${stats.read_back} bodies read back · ${guard.calls()} calls · log ${LOG}`);
+console.log(`${expected.total} rows in the seed · created ${stats.created} · updated ${stats.updated} · unchanged ${stats.unchanged} · trashed ${stats.trashed} · ${stats.read_back} bodies read back · brain sections: ${sections.set_back} set back, ${sections.removed} removed, ${sections.matched} already the seed's, ${sections.not_found} not found · ${guard.calls()} calls · log ${LOG}`);
