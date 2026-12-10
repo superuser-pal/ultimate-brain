@@ -21,6 +21,7 @@ What the user reads calls the remote **the backup** and uses no Git word (decisi
 | 11 | GitHub CLI (`gh`) | `on`: step 1 checked it is signed in | required for early access: shown, not changed |
 | 12 | The schedule: the weekly review and the daily catch-up | asked after the first-value check (step 8), on macOS and Windows: the weekly review Monday 08:00, the catch-up 07:30 | optional |
 | 13 | How the brain talks to you | the current `settings.style` (below); absent: Standard | optional |
+| 14 | The status line | the current `settings.status_line`; absent: `off` | optional |
 
 ## The screen
 
@@ -53,6 +54,8 @@ Your brain's settings. Say "keep these", or change any line ("drop folder ~/Inbo
     The weekly review and a catch-up run on their own at these times, with your agent; a catch-up only takes in what you've marked ready.
 13. How the brain talks to you: Standard
     Standard, Simple (plain words, short answers, the answer first) or Custom (you choose how much it explains, how long and how direct it is); change it any time by asking.
+14. The status line: off
+    A short line under the prompt naming what waits for you: a failed or missed run, decisions to make, the week's row to tick.
 
 Still to do after this screen:
  - Duplicate the Notion template and connect your agent to Notion
@@ -68,7 +71,7 @@ Still to do after this screen:
 - Item 8 is changed with the words shown ("back up: remind me", "back up: on"); the setting keeps its values `auto` and `remind`.
 - Item 11 is not a choice in early access: asked to turn it off, say "Early access needs the GitHub CLI: it keeps your backup working." and write nothing.
 - Item 10 is not a choice in early access either: asked to turn it off, say "Early access needs MarkItDown: it keeps quotes from your documents exact." and write nothing.
-- **Item 12 on Windows** (decision 0110 §9): shown and asked as on a Mac; the schedule runs as Task Scheduler tasks (references/first-value.md, "Step 8").
+- **Item 12 on Windows** (decision 0110 §9): shown and asked as on a Mac; the schedule runs as a Task Scheduler task (references/first-value.md, "Step 8").
 - An item the user can't leave empty (an email, a language) is asked for before the yes: "Item 2 needs your email."
 - **The two answers** (SKILL.md, "The two answers"): leave out of "Still to do" each step they leave out, the minutes prompt without `notion-ai` and Notion Brain Assistant with `credits=no`. With `credits=no`, add under the screen the buttons' line, word for word as SKILL.md gives it. Without `notion-ai`, add one line on where the minutes come from: "Your agent writes the minutes of a meeting that has a transcript, for you to check before you set it Ready." A brain whose `prerequisites` line is from before 0.17.0 with `notion_ai=no` leaves out both, as before.
 
@@ -108,6 +111,15 @@ The response style (decision 0081, spec/setup.md §7). It shapes only what you w
 - **The value written,** in "Applying it" step 5: Standard `'{ "preset": "standard" }'`, Simple `'{ "preset": "simple" }'`, Custom the three dials with no preset (`'{ "explain": "plain", "length": "normal", "directness": "answer-first" }'`).
 - **From the next message of the setup,** answer in the new style: the brain's `AGENTS.md` now has it (or, for Standard, no longer has a style block).
 
+## Item 14: the status line
+
+Off unless the user turns it on, here or with "show my brain in the status line". Offer it nowhere else. In Codex, the item's second line reads: `The same line, first in each session.`
+
+- **On a yes:** `brain status-line on --agent <claude|codex>`, the agent you are running in, then commit `brain.json`, and with Claude Code the brain's `.claude/settings.json`.
+- **Claude Code** shows it under the prompt, only in sessions in the brain folder, and only once the folder is trusted: until the user accepts the trust question, it stays blank. The user's own settings aren't touched.
+- **Codex** has no such line: the session's first line says it instead.
+- **"Remove it"** ("turn off the status line"): `brain status-line off`, which puts back what was there. Commit the same files.
+
 ## Changing the response style
 
 The user asks in their own words, in any session in the brain: "talk to me more simply", "shorter answers", "more detail", "skip the jargon", "get to the point", "go back to normal". This is not a setup step: it writes no `setup` log line, and it works whether or not setup has finished (spec/setup.md §7.1).
@@ -140,10 +152,10 @@ In this order; a failure stops the step with its fix, and logs `step=settings re
    - **The privacy check,** before anything more is pushed: `gh repo view --json isPrivate` must say `true`. `false`: reason `remote-public`; say "Your backup is a public repository. Make it private? I'll run `gh repo edit --visibility private --accept-visibility-change-consequences`." On a yes, run it and check again; on a no, stop at step 2. An `origin` that `gh` can't read (another host, no access): reason `remote-failed`, and stop: another host is 1.0's path.
 3. **The drop folder:** create it (`mkdir -p`, with `~` expanded).
 4. **The two `AGENTS.md` lines** (below).
-5. **Settings:** `brain config set settings.<key> '"<value>"'` for `publish`, `push` and `recall`, and `markitdown` and `gh` (both always `on`), each one the screen shows, whether changed or not, so the choice is recorded, then `brain config set settings.style '<value>'` for item 13 ("Item 13" above), which also writes the style block in `AGENTS.md`. `settings.schedule` waits for step 8.
+5. **Settings:** `brain config set settings.<key> '"<value>"'` for `publish`, `push` and `recall`, and `markitdown` and `gh` (both always `on`), each one the screen shows, whether changed or not, so the choice is recorded, then `brain config set settings.style '<value>'` for item 13 ("Item 13" above), which also writes the style block in `AGENTS.md`. Item 14, when turned on: `brain status-line on` ("Item 14" above). `settings.schedule` waits for step 8.
 6. **Modules:** `brain modules on|off <module>` for each change.
 7. **Check** with `brain status`: `checks` `git_identity`, `remote`, `drop_folder` and `language` must pass. One that doesn't is fixed now.
-8. **Log, commit and push:** commit `rules: drop folder and language` for the `AGENTS.md` lines, on their own (with the style block too when step 5 changed it: `rules: drop folder, language and response style`); log `step=settings result=done`; commit `setup: settings` with `brain.json` and the `setup` log lines not yet committed (`started`, `prerequisites`, this one); then `git push -u origin <working branch>`, which creates `origin/<working branch>`, and after it succeeds `git remote set-head origin <working branch>`, so `brain status` finds the working branch from `origin/HEAD` from then on (it writes only in `.git`). A failed push is reported with [backup.md](backup.md)'s words ("Not backed up: <reason>. Say "fix my backup".") and reason `push-failed`; setup goes on.
+8. **Log, commit and push:** commit `rules: drop folder and language` for the `AGENTS.md` lines, on their own (with the style block too when step 5 changed it: `rules: drop folder, language and response style`); log `step=settings result=done`; commit `setup: settings` with `brain.json`, `.claude/settings.json` when item 14 changed it, and the `setup` log lines not yet committed (`started`, `prerequisites`, this one); then `git push -u origin <working branch>`, which creates `origin/<working branch>`, and after it succeeds `git remote set-head origin <working branch>`, so `brain status` finds the working branch from `origin/HEAD` from then on (it writes only in `.git`). A failed push is reported with [backup.md](backup.md)'s words ("Not backed up: <reason>. Say "fix my backup".") and reason `push-failed`; setup goes on.
 
 ## The `AGENTS.md` lines
 

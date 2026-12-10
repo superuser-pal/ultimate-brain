@@ -1,6 +1,6 @@
 import type { Command } from "../lib/command.ts";
 import { assertNoProblems, isRecord, readJsonInput, unknownKeys } from "../lib/input.ts";
-import { assertStagedValid, checkNoteInput, stageNotes, type NoteInput, type SkippedNote } from "../lib/note-new.ts";
+import { assertQuotesInPassages, assertStagedValid, checkNoteInput, stageNotes, type NoteInput, type SkippedNote } from "../lib/note-new.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 
@@ -24,6 +24,8 @@ export const noteNewCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const staged = stageNotes(workspace, record.notes as NoteInput[], (index) => `/notes/${index}`, { now, withheldMatch: true });
     assertStagedValid(workspace, staged.pointers, "/notes");
+    assertQuotesInPassages(workspace, staged.pointers);
+    workspace.refuseUnreadableAgreed();
     const warnings = lintWarnings(workspace.warnings());
 
     if (!dryRun) {

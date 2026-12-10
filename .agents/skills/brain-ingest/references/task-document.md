@@ -19,7 +19,7 @@ What a task gathers (the research done for it, the answer to the question it tra
    - its title the task's Name. The CLI writes it `reviewed`: it is the user's own text, not the brain's claim.
 
    In Notion the Documents row's **Task** relation points back to the task when it is published (Tasks off: no relation).
-4. **Publish** the Document (`sync render --changed`, MCP, `sync record`), then untick Document asked on the task through the MCP. Nothing else of the task is read or changed: its status, due date and relations stay the user's.
+4. **Publish** the Document behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, MCP, `sync record`. Then untick Document asked on the task through the MCP. Nothing else of the task is read or changed: its status, due date and relations stay the user's.
 
 ## Kept again
 

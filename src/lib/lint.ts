@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
+import { AGREED_PATH, fieldLine, readAgreed, unmatchedFields } from "./agreed.ts";
 import { installedProduct, SUB_AGENTS } from "./skills.ts";
 import { competingCopies, competingMessage } from "./skills-competing.ts";
-import { checkedNames, incompatibleMessage, LOCK, pinState, skillDrift, type Lock, type Pin } from "./skills-pin.ts";
+import { checkedNames, incompatibleMessage, LOCK, pinState, readLock, skillDrift, type Lock, type Pin } from "./skills-pin.ts";
 import { comparePrecedence, satisfies } from "./skills-range.ts";
 import { packageSnapshot, type Manifest } from "./skills-snapshot.ts";
 
@@ -26,6 +27,7 @@ import { connectedProblems } from "./connected.ts";
 import { databaseProblems, strayDatabaseSwitches } from "./databases.ts";
 import { listWorkflows, workflowRecordProblems } from "./workflow-store.ts";
 import { decodePath, linkTargets } from "./lint-links.ts";
+import { citedTextFindings, citedTextMessage, QUOTE_RULE } from "./quote-check.ts";
 import { fingerprintProblem, heldFingerprints, holdsWholeText, mergeFingerprint, nearDuplicatePairs, reflectedNotes } from "./reflect.ts";
 
 export type Severity = "error" | "warning" | "info";
@@ -50,6 +52,7 @@ export interface LintInput {
   plannedProductFiles?: ReadonlyMap<string, string | null>;
   skillsLock?: Lock;
   home?: string;
+  checkAgreed?: boolean;
 }
 
 const ID = /^(area|dom|gol|prj|per|org|mtg|dec|que|con|ref|src|mem|prp|vw)-[0-9abcdefghjkmnpqrstvwxyz]{8}$/;
@@ -90,6 +93,8 @@ const FRESHNESS_WORDS = /\b(currently|now|at the moment|this week|recently|soon)
 const HAS_DATE = /\b\d{4}-\d{2}(-\d{2})?\b/;
 const MEMORY_REACH: Readonly<Record<string, string | null>> = { general: null, area: "areas", project: "projects", stack: "stacks" };
 
+const FIRST_WITH_AGREED = "0.20.0-0";
+
 export const AGENTS_MD_WARN_BYTES = 28 * 1024;
 
 export function lintBrain(input: LintInput): Issue[] {
@@ -101,6 +106,7 @@ export function lintBrain(input: LintInput): Issue[] {
   for (const message of loadSuppressions(input.root).problems) add("error", "suppression-record", "_suppressions", 1, null, message);
   for (const message of readDismissals(input.root).problems) add("error", "assistant-dismissals", DISMISSALS_PATH, 1, null, message);
   for (const message of stateFileProblems(input.root)) add("error", "weekly-state", WEEKLY_STATE_PATH, 1, null, message);
+  if (input.checkAgreed === true) lintAgreed(input, add);
   for (const problem of connectedProblems(input.root, input.notes)) add("error", "connected-record", problem.path, 1, null, problem.message);
   for (const problem of workflowRecordProblems(input.root)) add("error", "workflow-record", problem.path, 1, null, `${problem.path} ${problem.message}`);
   for (const problem of input.problems) {
@@ -121,6 +127,7 @@ export function lintBrain(input: LintInput): Issue[] {
   let viewNotes: Note[] | undefined;
   const byId = new Map<string, Note>();
   const pathsById = new Map<string, string[]>();
+  const byPath = new Map(input.notes.map((note) => [note.path, note]));
   for (const note of input.notes) {
     if (!byId.has(note.id)) byId.set(note.id, note);
     pathsById.set(note.id, [...(pathsById.get(note.id) ?? []), note.path]);
@@ -388,6 +395,10 @@ export function lintBrain(input: LintInput): Issue[] {
     }
   }
 
+  for (const finding of citedTextFindings(input.root, input.notes)) {
+    add("warning", QUOTE_RULE, finding.path, bodyLineOffset(byPath.get(finding.path)!) + finding.bodyLine - 1, finding.id, citedTextMessage(finding));
+  }
+
   lintReflection(input, byId, add);
 
   if (input.indexMarkdown !== undefined && input.indexMarkdown !== buildIndex(indexNotes(input.notes, loadSuppressions(input.root))).markdown) {
@@ -408,6 +419,23 @@ export function lintBrain(input: LintInput): Issue[] {
   lintProductFiles(input, add);
   return issues.sort((x, y) =>
     compareCodePoints(x.path, y.path) || x.line - y.line || compareCodePoints(x.rule, y.rule) || compareCodePoints(x.message, y.message));
+}
+
+function lintAgreed(input: LintInput, add: Add): void {
+  const file = readAgreed(input.root);
+  if (file.kind === "unreadable") add("error", "agreed-state", AGREED_PATH, 1, null, `${file.reason}: finish the merge that left it so, or remove it and run brain upgrade`);
+  if (file.kind === "missing") {
+    const lock = readLock(input.root);
+    if (lock.kind === "valid" && comparePrecedence(lock.lock.installed_by, FIRST_WITH_AGREED) >= 0) {
+      add("warning", "agreed-state", AGREED_PATH, 1, null, "missing, so no change to a reviewed note is checked: put it back from Git, or run brain upgrade, which takes today's notes as agreed");
+    }
+  }
+  if (file.kind !== "ready") return;
+  for (const note of input.notes) {
+    for (const { field, reported } of unmatchedFields(note, file.notes[note.id])) {
+      if (reported === null) add("warning", "unmatched-edit", note.path, fieldLine(note, field), note.id, `${field} changed without your yes: say "that change is mine" if it is`);
+    }
+  }
 }
 
 function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: Add): void {

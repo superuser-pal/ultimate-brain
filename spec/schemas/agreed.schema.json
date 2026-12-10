@@ -43,7 +43,7 @@
             "additionalProperties": false,
             "properties": {
               "hash": { "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
-              "week": { "type": "string", "pattern": "^\\d{4}-W\\d{2}$" }
+              "week": { "description": "null: the value was uncommitted when the baseline was taken, and no row named it.", "anyOf": [{ "type": "string", "pattern": "^\\d{4}-W\\d{2}$" }, { "type": "null" }] }
             }
           }
         }

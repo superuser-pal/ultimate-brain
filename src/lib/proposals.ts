@@ -17,6 +17,7 @@ import type { Context } from "./eligibility.ts";
 import { linkRefs, passageProblems, proposalWithheld } from "./passages.ts";
 import { contextFor, publishableNote, publishedTitle, requireSuppressions, withheldSupport } from "./suppressions.ts";
 import { formatDate } from "./time.ts";
+import { hashOf } from "./weekly-state.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const PROPOSAL_KINDS = ["update_fact", "add_to_note", "update_body", "add_link", "supersede", "contradiction", "merge", "new_item", "review_notes", "answer", "notion_change", "set_field", "replace_line", "archive_draft", "fix_structure", "new_task"] as const;
@@ -280,7 +281,7 @@ function laterVersion(workspace: Workspace, source: string, earlier: string): bo
   return false;
 }
 
-function reviewedIds(workspace: Workspace): Map<string, string> {
+export function reviewedIds(workspace: Workspace): Map<string, string> {
   const listed = new Map<string, string>();
   for (const note of workspace.notes) {
     if (note.type !== "proposal" || note.attributes.kind !== "review_notes" || !Array.isArray(note.attributes.notes)) continue;
@@ -328,6 +329,12 @@ export function bodyOf(content: string): string {
 
 export function bodyHash(body: string): string {
   return `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
+}
+
+const CHANGES_AFTER_WRITING = new Set(["updated", "status", "decision", "closed_reason", "undone_at", "dropped", "item_decisions", "revisions", "weekly", "notion", "notion_published", "last_synced"]);
+
+export function decisionFingerprint(proposal: Record<string, unknown>): string {
+  return hashOf(Object.fromEntries(Object.entries(proposal).filter(([key]) => !CHANGES_AFTER_WRITING.has(key))));
 }
 
 function listOf(value: unknown): unknown[] {
@@ -843,6 +850,15 @@ function heldForm(note: Note, workspace: Workspace, context: Context): Record<st
   return out;
 }
 
+export function unreviewedDrafts(workspace: Workspace, source: Note, listed: ReadonlyMap<string, string>): { provenance: string; drafts: Note[] } {
+  const minutes = (source.attributes.kind ?? "minutes") === "minutes";
+  const meeting = minutes ? workspace.notes.find((note) => note.type === "meeting" && note.attributes.source === source.id) : undefined;
+  const provenance = meeting?.id ?? source.id;
+  const drafts = workspace.notes.filter((note) => KNOWLEDGE_TYPES.has(note.type) && note.attributes.lifecycle === "draft" && !listed.has(note.id)
+    && (note.id === meeting?.id || (Array.isArray(note.attributes.sources) && note.attributes.sources.includes(provenance))));
+  return { provenance, drafts };
+}
+
 export function stageBacklog(workspace: Workspace, now: Date): CreatedProposal[] {
   const today = formatDate(now);
   const listed = reviewedIds(workspace);
@@ -855,12 +871,9 @@ export function stageBacklog(workspace: Workspace, now: Date): CreatedProposal[]
   const start = workspace.checkpoint();
   try {
     for (const source of sources) {
-      const minutes = (source.attributes.kind ?? "minutes") === "minutes";
-      const meeting = minutes ? workspace.notes.find((note) => note.type === "meeting" && note.attributes.source === source.id) : undefined;
-      const provenance = meeting?.id ?? source.id;
-      const notes = workspace.notes
-        .filter((note) => KNOWLEDGE_TYPES.has(note.type) && note.attributes.lifecycle === "draft" && !listed.has(note.id) && !claimed.has(note.id)
-          && (note.id === meeting?.id || (Array.isArray(note.attributes.sources) && note.attributes.sources.includes(provenance))))
+      const { provenance, drafts } = unreviewedDrafts(workspace, source, listed);
+      const notes = drafts
+        .filter((note) => !claimed.has(note.id))
         .sort((a, b) => compareCodePoints(String(a.attributes.created), String(b.attributes.created)) || compareCodePoints(a.id, b.id));
       if (notes.length === 0) continue;
       for (const note of notes) claimed.add(note.id);

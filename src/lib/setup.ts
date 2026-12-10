@@ -6,7 +6,8 @@ import { promisify } from "node:util";
 
 import { isRecord } from "./input.ts";
 import { databaseId, MODULES, missingFor, modulesOf, TASKS_FACTORY } from "./modules.ts";
-import type { Note } from "./notes.ts";
+import type { ParsedLogLine } from "./log.ts";
+import { scanNotes, type Note } from "./notes.ts";
 import { slugify } from "./paths.ts";
 import { scheduledBrains } from "./schedule.ts";
 import { expandPath, workTreeTop } from "./repos.ts";
@@ -109,9 +110,18 @@ export async function setupStatus(root: string, config: Record<string, unknown>,
     template_version: typeof notion.template_version === "string" ? notion.template_version : null,
     required: { done: required.filter(doneOf).length, total: required.length },
     next: items.find((item) => !doneOf(item)) ?? null,
-    finished: lines.some((line) => line.pairs.step === "finished") || (lines.length === 0 && checks.databases && checks.owner_person),
+    finished: finishedBy(lines, config, checks.owner_person),
     drop_folder: await dropFolderProposal(root, home ?? homedir(), env),
   };
+}
+
+export async function setupFinished(root: string, config: Record<string, unknown>, lines: readonly ParsedLogLine[]): Promise<boolean> {
+  const notes = lines.length === 0 && databasesConnected(config) ? (await scanNotes(root)).notes : [];
+  return finishedBy(lines, config, ownerPerson(config, notes));
+}
+
+function finishedBy(lines: readonly ParsedLogLine[], config: Record<string, unknown>, hasOwnerPerson: boolean): boolean {
+  return lines.some((line) => line.pairs.step === "finished") || (lines.length === 0 && databasesConnected(config) && hasOwnerPerson);
 }
 
 export function stepsTaken(pairs: Readonly<Record<string, string>> | undefined): { "minutes-prompt": boolean; "brain-assistant": boolean } {
@@ -187,6 +197,10 @@ function dropFolderOf(rules: readonly string[], root: string, home?: string): st
   if (line === undefined) return null;
   const path = line.slice("Drop folder:".length).replaceAll("`", "").trim();
   return path === "" ? null : resolve(root, expandPath(path, home));
+}
+
+export async function dropFolder(root: string, home?: string): Promise<string | null> {
+  return dropFolderOf(await myRules(root), root, home);
 }
 
 async function dropFolderExists(rules: readonly string[], root: string, home?: string): Promise<boolean> {

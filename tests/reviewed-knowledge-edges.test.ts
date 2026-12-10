@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Edge cases of decision 0071 (0.9.1, CC-125) that reviewed-knowledge.test.ts leaves out: spec/cli.md §5.14.4 and §5.14.6.
 // Since 0.16.0 a decision or question has no page (0099): the cases run on Documents, and a decision or question is never selected.

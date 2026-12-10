@@ -96,7 +96,7 @@ The source records what the user asked to keep in `only_keep` (cli-inputs.md §1
 
 #### Promote to document (decision 0099 §9; SKILL.md)
 
-*(Documents)* "Promote the decision on … to a document" is asked here, in the session. Find the decision with `brain query --candidates "<the words>" --types decision` and `brain query --read`, say which one and that its Document will be seeded from it, and on the user's yes write one `promoted` Document as references/extraction.md "Documents" says. Then rebuild, commit (`documents: promote <title>`) and publish.
+*(Documents)* "Promote the decision on … to a document" is asked here, in the session. Find the decision with `brain query --candidates "<the words>" --types decision` and `brain query --read`, say which one and that its Document will be seeded from it, and on the user's yes write one `promoted` Document as references/extraction.md "Documents" says. Then rebuild, commit (`documents: promote <title>`) and publish ([notion.md](notion.md), "Publish").
 
 ### Re-reads: only what changed (decision 0045)
 
@@ -151,7 +151,7 @@ Anything smaller ("send the deck on Friday", "use the blue logo") stays a line i
 Compare each fact with the loaded notes' current `facts`, as step 5's `brain query --read` returned them (a fact the read left out is not there: it is not compared, proposed against or mentioned):
 - **Same value:** nothing to do.
 - **The minutes state a new value as a change** ("launch moves to February"): `update_fact`, with `after` copied verbatim and `from` = the meeting date (the CLI fills `before`).
-- **No current value:** `update_fact` without `before`.
+- **No current value:** `update_fact` without `before`. If the field is held only as `contested` entries, the CLI sets `before` to them and the item is asked on its own. Send no `unsure` or `repeat` on it: they are only for folded items.
 - **The minutes disagree without saying it changed** (e.g. "budget is 70k" while the note says 80k and nobody said it was cut): `contradiction`. The user decides which is true.
 - **It may be the same thing in other words** (a role written "Product lead" where the note says "Product Manager"): ask in the pre-check whether it changed. Without an answer, leave it out rather than raise a `contradiction`.
 
@@ -166,8 +166,33 @@ Fact keys are lowercase `snake_case` and stable: `launch_date`, `budget`, `deadl
 ## Subject boundary and verbatim (AGENTS.md rule 4)
 
 - Every claim stays on the note of the thing it is about. Carlos's new role goes on Carlos, not on the project. A client's budget goes on the project, not on the client contact.
+- **Find it, then write it** (decision 0140 §2): before you write a number, a date or a quote, find it in the source, and write it as the source does. A value you worked out (a sum, a difference, a share) carries `^[inferred]`.
 - Copy names, numbers, dates and quotes exactly as written. "February 2027" stays "February 2027" in prose; in `facts`, convert only to the schema's form (`2027-02`) and keep the prose verbatim.
 - Never merge two statements into one claim, and never extend a statement beyond what was said: each claim must trace to the words of its source. What you conclude from two statements is a separate sentence marked `^[inferred]`.
+
+### A quote the CLI can't find in its passage
+
+- **`note new` refuses the batch** (`INPUT_INVALID` at `/notes/<i>/body`, `quote-not-in-passage`): read the passage it names. Use its exact words, or take the quote marks off and paraphrase. Then send the whole batch again: nothing of it was written. An extract `brain source extract` wrote before it stays: don't extract again, and never close the input `--taken --no-notes` because its notes were refused. A run without the user does the same.
+- **A `QUOTE_NOT_IN_PASSAGE` warning** on a new note: check the line against the source before its part is shown, and correct the batch when the line is wrong.
+- **An old note** is never rewritten for it: its fix is a proposal.
+
+## Whose claim it is: facts, conclusions and recommendations (decision 0112 §10)
+
+**Only for a document the user didn't write:** a source of kind `document` (a converted file, an attachment, a drop-folder file, a web page). It is someone else's unless the user says they wrote it, or its author is the owner. Never for an email, a chat, a meeting, a capture, a note, a task or a database row: those carry no `stance`.
+
+Mark each statement you take from it:
+
+| `stance` | It is | Goes in as |
+|---|---|---|
+| `fact` | what the document reports as so ("the contract runs to 31 March") | a fact, as usual. A decision it reports someone took: a decision note with `stance: fact`, through the decision gate |
+| `conclusion` | what its author concludes ("the vendor is the cheapest option"), and **anything ambiguous** | never a `facts` value. On a new note, a `timeline` entry with `stance: conclusion`, or text that says whose it is. A decision its author reached about their own work: a decision note with `stance: conclusion` |
+| `recommendation` | what its author recommends ("move the launch to April") | a **question note** with `stance: recommendation`: "Move the launch to April? The Q3 review recommends it". Never a decision |
+
+- **In text** (a learned Document, an `add_to_note`), say whose it is: "the Q3 review concludes that…".
+- **On a note the brain already has,** a fact is an `update_fact` as usual, and a conclusion is an `add_to_note` in such words. `proposal new` takes no `stance`.
+- **The user's own value,** given in the session, carries no `stance`. A correction of an entry keeps the entry's.
+
+The part shows the three groups before its yes ([parts.md](parts.md)); the fields are in [cli-inputs.md](cli-inputs.md) §2.
 
 ## Provenance (decision 0004)
 

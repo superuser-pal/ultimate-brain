@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { approveNote, brain, fixtureCopy, withoutReviewSections, withPassages } from "./helpers.ts";
+import { approveNote, fixtureCopy, withoutReviewSections, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";

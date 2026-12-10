@@ -18,17 +18,18 @@ Read-only. Compares each row with the brain and returns a plan. Notes are matche
 
 ```json
 "binding": { "version": 1, "id": "sha256:…", "brain": "acme-brain-3f9a1c7e", "snapshot": "sha256:…", "read_from": "2026-12-05T08:57:12Z",
-             "baseline": "sha256:…", "options": { "review_transition": false, "questions_transition": false } }
+             "compared": ["area-2m7c4h8n", "per-3h8w2n6c"], "baseline": "sha256:…", "options": { "review_transition": false, "questions_transition": false } }
 ```
 
 - `id`: the SHA-256 of the whole plan without `id` (each `wording_waiting` row's `adopt` included, §5.14.7), as JSON with sorted keys and no spaces. Saving the plan reformatted keeps it; changing any value doesn't. **The plan file is never edited**, by a person or an agent: what a run decides about an item is an argument of `sync apply`.
 - `brain`, `snapshot` and `read_from`: the snapshot's `brain`, `digest` and `read_from`.
-- `baseline`: one hash over what the comparison read in the brain: the bytes of each note a row matched and of each pending `notion_correction` and `tracked_task`, by id, and the `id` of the last plan in the pull record's `plans` (none → `null`).
+- `compared`: the ids of the notes the rows matched, sorted, those with nothing to do included. `sync apply` never sees the rows, so this is how it knows which notes to hash again.
+- `baseline`: one hash over what the comparison read in the brain: the bytes of each note in `compared` (one that is gone counts as changed) and of each pending `notion_correction` and `tracked_task`, by id, and the `id` of the last plan in the pull record's `plans` (none → `null`).
 - `options`: the options `sync plan` ran with.
 
 Planning the same snapshot again is free until the brain publishes: it needs no new Notion read, and gives a new plan with its own `id`.
 
-**The two transition plans** (`--review-transition`, §5.14.8; `--questions-transition`, §5.14.9) are the 0.16.0 migration's one read of databases nothing else reads. They take a snapshot that isn't recorded or complete, holding rows of that one database only (any other → `INPUT_INVALID`), and their `binding` has `snapshot`, `read_from` and `baseline` `null`. `sync apply` applies them by their own rules, which already skip what a first run decided, and records no plan for them. The Review one is the exception to "never edited": §5.14.8 has the skill add `verified` to its items, so its `id` isn't checked. `sync render` refuses one (§5.14.4).
+**The two transition plans** (`--review-transition`, §5.14.8; `--questions-transition`, §5.14.9) are the 0.16.0 migration's one read of databases nothing else reads. They take a snapshot that isn't recorded or complete, holding rows of that one database only (any other → `INPUT_INVALID`), and their `binding` has `snapshot`, `read_from` and `baseline` `null` and `compared` empty. `sync apply` applies them by their own rules, which already skip what a first run decided, and records no plan for them. The Review one is the exception to "never edited": §5.14.8 has the skill add `verified` to its items, so its `id` isn't checked. `sync render` refuses one (§5.14.4).
 
 **Modules (0048).** A row of a database whose module is off is `ignored`, `MODULE_OFF`, whatever it holds: no create, update, correction or request. So is a Report row while Reports is off, in Documents as on the Inbox: a Documents row whose Brain ID names a report follows the Reports module, not Documents (0071).
 
@@ -118,7 +119,7 @@ Other brain-owned properties (Project and Area on Documents) are not correctable
 ```
 
 - `observed_at` of a correction is the row's `last_edited`; `property` and `notion_value` (N, normalized) let the decision on it set S (§5.7). For Key Facts, `notion_value` is the key's value in N, and S changes for that key only.
-- An `updates` item is `{id, notion?, lifecycle?, notion_fields?, published?}`: each optional key is set only when it changes; `published` is a map of S values to set (the converged case of the three-way table).
+- An `updates` item is `{id, notion?, lifecycle?, notion_fields?, published?}`, **one per note** (a Document's body baselines, §5.14.7, join the item of its properties): each optional key is set only when it changes; `published` is a map of S values to set (the converged case of the three-way table).
 - A conflict item is `{database, page_id, brain_id, code, message, property?, notion_value?, brain_value?}`.
 - Every array is sorted by database (in the order of the snapshot `database` list above, `tasks` last), then `page_id`, then `field` or `property`; `withdrawn` by `proposal`, `tracked_tasks` by `question`, `task_documents`, `task_areas` and `task_areas_unset` by `page_id`. `sync apply` echoes `document_requests`, `task_documents`, `task_areas`, `task_areas_unset`, `refresh_requests` and `report_fixes` without executing them.
 

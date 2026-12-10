@@ -72,13 +72,17 @@ When the attempt's checks are done, or the user stops, write one line with each 
 
 Offered only once first value passes (decision 0078 §2), on macOS and on Windows alike (decision 0110 §8, §9; before 0.17.0 Windows wasn't offered it). A brain whose `schedule` line says `declined` with `reason=schedule-unsupported` (Windows before 0.17.0) is offered it once now.
 
+**In Codex,** say first: "A scheduled run in Codex isn't ready yet: use Claude Code for the schedule." Offer the schedule with Claude Code as its agent, when it is installed. Install one with Codex only if the user still asks, and turn off nothing already set up.
+
 Follow brain-catch-up's [schedule reference](../../brain-catch-up/references/schedule.md) for **both jobs at once**, in one message:
-1. **The two slots, with their defaults:** `Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either.` A changed time or day is taken as said; a slot the user declines is `off`.
-2. **The agent and its model:** the agent is the one you are running setup in (Claude Code or Codex); offer its model as the reference says (with Claude Code a Sonnet full id, with Codex the model you are running as, by its full name); the user may name another.
-3. **The offers,** once each: `settings.publish: auto` when it is `ask`, and with Claude Code the allow list for the jobs kept, then the folder-trust step.
-4. **What the computer needs,** by platform, and that the schedule runs on this computer only.
+1. **What each job does, then the two slots.** Run `brain schedule show` and show its list: when each job runs, what it reads, what it may write, what it never does, its spending ceiling, how to turn it off, and the lines of "My rules" it will apply. The yes is given to that list. Then ask, with the defaults: `Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either.` A changed time or day is taken as said; a slot the user declines is `off`.
+2. **The agent and its model:** Claude Code (Codex only as said above); offer its model as the reference says (with Claude Code a Sonnet full id, with Codex the model you are running as, by its full name); the user may name another.
+3. **The offers,** once each: `settings.publish: auto` when it is `ask`, and with Claude Code the allow list for the jobs kept, then the folder-trust step and the sign-in that lasts.
+4. **What the computer needs,** the same on macOS and Windows: `Your computer runs these while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back.` And that the schedule runs on this computer only.
 
 Then install as the reference's step 4 says: `brain schedule install <job> --at … [--days …] --agent <agent> --model <id>` for each kept slot (the first with `--agent` and `--model`), `brain schedule remove <job>` for a declined one once the object exists, and with both declined `brain config set settings.schedule '"off"'`. Commit `brain.json` (and `.claude/settings.json` when it changed).
+
+**The sign-in that lasts** (`claude setup-token`, then `brain schedule token set`) needs the schedule installed first, and is typed only in the user's own terminal, as the reference's section 2 says. When the user says it is done, check that `brain status`'s `schedule.token.state` is `saved`, and commit `brain.json`.
 
 - **Done** (one slot or both installed): log `step=schedule result=done`, commit.
 - **Both declined:** log `step=schedule result=declined`, commit. Never asked again; "schedule my brain" turns it on later.

@@ -12,6 +12,7 @@ import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { note, snapshot, world } from "./assistant-world.ts";
 import { committedFixture, tempRepo } from "./fixture-templates.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
+import { emptyPlan } from "./pull-fixture.ts";
 import { homeOf, prepare, prose } from "./weekly-world.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -36,6 +37,7 @@ const ARGUMENTS: Record<string, string[]> = {
   "schedule remove": ["catch-up"],
   "schedule dismiss": ["catch-up"],
   "status-line on": ["--agent", "claude"],
+  pack: ["chatgpt"],
 };
 
 async function cli(args: readonly string[], env: NodeJS.ProcessEnv, home: string) {
@@ -183,7 +185,9 @@ test("exception: a Factory's publication fields are recorded, and nothing else o
   };
   const overview = ["factory", "overview", FACTORY, "--input", await inputFile(root, { by: "catch-up", plan: "One thing." })];
   await run(...overview, "--written", (await run(...overview)).sha256);
-  const [row] = (await run("sync", "render", "--ids", FACTORY)).items;
+  const plan = join(dirname(root), "plan.json");
+  await emptyPlan(root, NOW, plan);
+  const [row] = (await run("sync", "render", "--ids", FACTORY, "--plan", plan)).items;
   const recorded = await run("sync", "record", "--input", await inputFile(root, { records: [{ id: FACTORY, notion: PAGE, synced_at: NOW, published: row.published }] }));
   assert.deepEqual(recorded.records, [{ id: FACTORY, result: "recorded", changed: ["brain.json"] }]);
   const after = await configOf(root);

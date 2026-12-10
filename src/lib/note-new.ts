@@ -7,6 +7,7 @@ import { generateId, TYPE_PREFIX } from "./ids.ts";
 import { assertNoProblems, escapePointer, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { newNotePath, slugify } from "./paths.ts";
+import { citedTextFindings, QUOTE_RULE } from "./quote-check.ts";
 import { databasesOf } from "./databases.ts";
 import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
 import { requireSwitch } from "./switches.ts";
@@ -52,6 +53,7 @@ export const NO_LIFECYCLE_PROPERTY = new Set(["domain", "area", "goal", "project
 const NEW_NOTE_TYPES = new Set([...KNOWLEDGE_TYPES, "source"].filter((type) => type !== "concept"));
 const FORBIDDEN_KEYS = ["id", "type", "title", "created", "updated", "lifecycle"];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const BLANK_LINE_BEFORE_BODY = 1;
 const DATED_BY_FIELD = new Set(["meeting", "decision"]);
 
 function isDate(value: unknown): boolean {
@@ -115,7 +117,7 @@ export function stageNotes(
   pointerOf: (index: number) => string,
   options: StageOptions,
 ): StagedNotes {
-  assertNoProblems(pulledProblems(workspace, given, pointerOf));
+  assertNoProblems([...pulledProblems(workspace, given, pointerOf), ...emptyCaptureProblems(given, pointerOf)]);
   for (const name of new Set(given.flatMap((item) => (isPulled(item) ? [String(item.frontmatter.pulled_by)] : [])))) requireSwitch(workspace.config, name);
   const { items, removals } = takeKeysOut(workspace, given);
   if (!modulesOf(workspace.config).domains && items.some((item) => item.type === "domain")) throw new BrainError("MODULE_OFF", "The Domains module is off: brain modules on domains");
@@ -240,6 +242,25 @@ export function stageNotes(
     result.pointers.set(path, pointerOf(index));
   });
   return result;
+}
+
+export const DEFAULT_CAPTURE_NAMES = ["Untitled", "Untitled capture", "New page"];
+const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
+
+function visibleText(text: string): string {
+  return text.replace(/\p{Cf}/gu, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
+}
+
+const NO_TEXT = new Set(["", ...DEFAULT_CAPTURE_NAMES.map(visibleText)]);
+
+function emptyCaptureProblems(items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
+  return items.flatMap((item, index) => {
+    const { kind, extract, file_name: fileName } = item.frontmatter;
+    if (item.type !== "source" || kind !== "capture" || extract === true || !NO_TEXT.has(visibleText(item.body))) return [];
+    const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
+    const hasFileInBatch = item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id);
+    return namesFile || hasFileInBatch ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
+  });
 }
 
 function isPulled(item: NoteInput): boolean {
@@ -441,5 +462,14 @@ export function assertStagedValid(workspace: Workspace, pointers: ReadonlyMap<st
       ? { pointer: root, message: `${issue.path}: ${issue.rule}: ${issue.message}` }
       : { pointer, message: `${issue.rule}: ${issue.message}` };
   });
+  assertNoProblems(problems);
+}
+
+export function assertQuotesInPassages(workspace: Workspace, pointers: ReadonlyMap<string, string>): void {
+  const drafts = new Set(workspace.notes.filter((note) => pointers.has(note.path) && note.attributes.lifecycle === "draft").map((note) => note.path));
+  if (drafts.size === 0) return;
+  const problems = citedTextFindings(workspace.root, workspace.notes, drafts)
+    .filter((finding) => finding.kind === "quote" && finding.basis === "passage")
+    .map((finding) => ({ pointer: `${pointers.get(finding.path)!}/body`, message: `${QUOTE_RULE}: line ${finding.bodyLine - BLANK_LINE_BEFORE_BODY} of the body: a quote is not in ${finding.cited.join(", ")}` }));
   assertNoProblems(problems);
 }

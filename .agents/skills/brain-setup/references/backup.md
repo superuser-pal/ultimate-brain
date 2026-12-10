@@ -13,6 +13,7 @@ Every skill that writes to the brain ends its report with this line, by what hap
 | `settings.push` `auto`, and the push succeeded | none about the backup |
 | `settings.push` `remind` | `<n> changes not backed up yet (Back up after each run: remind me).` |
 | a push that failed, or wasn't made because the brain is off its working branch | `Not backed up: <reason>. Say "fix my backup".` |
+| an unattended run that did its work (brain-catch-up, brain-weekly-review) | run `brain status` again after the push: `Not backed up: …` when this run's push failed, else the message of `backup.worst`, else none. The `Run outcome:` line comes after it |
 | an unattended run that stopped off the working branch (brain-catch-up, "Unattended") | `Not run: off-working-branch. The brain is not on its working branch; say "fix my backup" in a session in the brain.` |
 
 `<n>` is `git rev-list --count @{u}..HEAD`, or every commit (`git rev-list --count HEAD`) when the branch has no upstream. `<reason>` is the **first** row that matches, in these words:
@@ -71,3 +72,36 @@ Ask **one yes for the whole of it**, naming what will happen: "Your work on add-
 One line: `Backup fixed: <n> changes backed up.` (`<n>` the commits the push sent), or `Backup checked: nothing to fix.` when every check passed at once. Give the details (the branches merged, the commands run) only when asked.
 
 "Fix my backup" writes **no log line and no `setup` line**: it is not a setup step, and Git's history holds what it did.
+
+## The brain's warnings, and "I know"
+
+`brain status` lists what needs the user in `attention.warnings`, the backup's lines among them. An attended session that opens with `brain status` says each `message` as it is, one line each, in the order given (run problems and missed runs come first), **at most 3 lines**, then `<k> more: say "show my brain's warnings".` Add no warning of your own about the schedule or the backup. What the user turned off by choice, or already said "I know" to, is shown only when they ask.
+
+| The user says | Do |
+|---|---|
+| "show my brain's warnings" | every message of `attention.warnings` |
+| "I know", about a warning with `acknowledgeable` `true` | `brain ack <key>`, then commit `brain.json` (`ack: <key>`). It stays quiet until the thing it names changes |
+| "I know", about one with `acknowledgeable` `false` (a failed push, a run that can't sign in, a missed run) | nothing is written: say the step its message names |
+| "skip it", about a missed run | `brain schedule dismiss <job>` (`catch-up` or `weekly-review`). It is this computer's record: nothing to commit |
+| "catch up" or "weekly review", about a missed run | run it now |
+| "save my changes" | below |
+
+The backup's five lines:
+
+| Key | What it means | "I know" |
+|---|---|---|
+| `backup-push-failed` | the last push by `brain upgrade` failed | no: "fix my backup" |
+| `backup-unreadable` | the brain's history couldn't be read, so nobody can tell | no: "fix my backup" |
+| `backup-none` | this computer's brain has no backup | yes |
+| `backup-ahead` | saved changes the backup doesn't have yet | yes, until the backup moves |
+| `backup-uncommitted` | changed notes that aren't saved in the brain's history | yes |
+
+**"Save my changes"** commits the changed notes:
+1. `git status --porcelain --untracked-files=all` in the brain. Name the changed files, and ask when one isn't the user's to save (a file that isn't a note, a change they don't recognise). The request is the yes for the notes.
+2. `brain index`, `brain views`, `brain lint`. A lint error in a changed note: name it and ask whether to fix it first.
+3. Commit the notes, the index and the views by their paths (`notes: save my changes`), never `git add -A`. Saving a note by hand doesn't mark its change as agreed: `brain lint` may still name it (brain-apply references/edits-without-your-yes.md).
+4. Push per `settings.push`, and end with the backup line.
+
+**A commit the secret scan stops.** Never skip the check (`--no-verify`).
+- **A key or token was found:** name the file, the line and the rule, never quote the line. Two ways on: take the key out and commit again, or, when it isn't a key, `brain secrets allow <fingerprint> --reason "<why>"` after the user says so.
+- **The scan couldn't run:** offer the fix its message names first. Only when the user asks to pass this one commit, run `git config brain.secretScan pass-once` in the brain's folder and commit again. An unattended run never does.

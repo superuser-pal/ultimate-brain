@@ -15,7 +15,7 @@ No property, option or database changes: nothing for Notion AI to do.
 Draft pages made before 0.9.1 show each draft twice: as a Draft row and as an item in its Review row. This step removes the Draft rows that a Review row still holds, so each comes back as a new page when you approve it.
 
 1. Run an attended `brain sync` up to its apply first, so a Lifecycle you set in Notion (a Draft you marked Reviewed, say) is read before anything is trashed.
-2. Run `brain sync render --unpublish-drafts`. It lists the pages of decisions, questions, concepts and Documents that are still `draft` **and** listed by a pending Review notes row. It leaves out a promoted Document (its page is yours), a draft no pending Review row holds (it keeps its page: nothing would bring it back), and every Reviewed, Disputed or Archived page.
+2. Run `brain sync render --unpublish-drafts --plan plan.json`, with the plan of the sync of step 1. It lists the pages of decisions, questions, concepts and Documents that are still `draft` **and** listed by a pending Review notes row. It leaves out a promoted Document (its page is yours), a draft no pending Review row holds (it keeps its page: nothing would bring it back), and every Reviewed, Disputed or Archived page.
 3. Show the count per database with a few titles ("12 decisions, 7 questions, 3 Documents: Use Supabase for auth, …") and ask once.
 4. After the yes, move each page to Notion's trash (`PATCH /v1/pages/{id}` with `in_trash: true`), then `brain sync record` each one with its item's `published`. The record removes the page from the note, so approving it later creates a fresh page. Commit in the brain: `notion: Draft pages moved to the trash`.
 
@@ -35,7 +35,7 @@ Any other view of yours that filters Decisions, Questions, Concepts or Documents
 - **Archived pages stay**, including drafts you rejected before 0.9.1: they are in the Archive tab.
 
 ## Verify
-- [ ] `brain sync render --unpublish-drafts` returns no item (every Draft page a Review row holds was trashed, or you said no).
+- [ ] `brain sync render --unpublish-drafts --plan plan.json` returns no item (every Draft page a Review row holds was trashed, or you said no).
 - [ ] After the next ingest, a new decision appears only in its Review notes row, and no Draft row is added to Decisions.
 - [ ] Approving that row and running "catch up" creates the decision's page as Reviewed, linked to its meeting.
 - [ ] Rejecting a row's draft leaves no page in its database.

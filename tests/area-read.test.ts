@@ -8,7 +8,8 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { passageHash } from "../src/lib/selection.ts";
 import { AS_OF, area, areaPage, areaRow, daysAgo, domain, findings, meeting, note, page, project, projectPage, projectRow, snapshot, task, world } from "./assistant-world.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { approveNote, brain, fixtureCopy, type CliRun } from "./helpers.ts";
+import { approveNote, fixtureCopy, type CliRun } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Decision 0121 §1 to §5 (0.19.0, CC-440): `brain area read` and `brain area brief` (spec/cli.md §5.40), the `area_read` view (schema §16.3.1),
 // the snapshot's `meetings_to_review` (assistant.md §2.1), render's Area brain brief and Project brief (cli.md §5.14.4), and `brain views`

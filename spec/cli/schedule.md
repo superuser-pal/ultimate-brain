@@ -159,6 +159,8 @@ Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.
 | `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11) |
 | `paused` | its slot fell while the schedule was paused | — |
 
+`failed` also has the reason `incomplete`, with the keys `open` and `places` (§5.50.6; CC-512).
+
 `says` is at most 200 characters, cut at a word with `…`. The log stays on this computer and is read by `status` and the status line only; the problem report reads only `outcome`, `reason` and the times (§5.43).
 
 **A slot counts as run** when this computer's log has a run for it, or a log line in Git has `slot=` with it for that job (§3.9): a run on another computer that did work commits its line; one that found nothing writes no line, and this computer then runs the slot itself, which finds nothing too.
@@ -208,7 +210,7 @@ The job table holds, per job, what `schedule show` prints (§5.21.6) and the **w
 | Spending ceiling | none with either agent; at most `settings.unattended.max_inputs` inputs a run | Claude Code: `settings.weekly.max_usd` (`--max-budget-usd`); Codex: none, its time and judgment budget only (weekly-review.md §10) |
 | How to turn it off | "stop the daily catch-up" (`brain schedule remove catch-up`) | "stop the weekly review" (`brain schedule remove weekly-review`) |
 
-A tool that needs an approval is assumed to fail when nobody is there (0123 §7): the run has only the tools the brain's allow list gives (Claude Code) or the command's sandbox (Codex), as above. A job that would write outside its list stops and leaves the write for a session (the skill's rule, CC-381); `run-due`'s check is the record when it doesn't. A command that changes what governs the brain refuses by itself while a job runs (cli.md §4.2).
+A tool that needs an approval is assumed to fail when nobody is there (0123 §7): the run has only the tools the brain's allow list gives (Claude Code) or the command's sandbox (Codex), as above. A job that would write outside its list stops and leaves the write for a session (the skill's rule, CC-381); `run-due`'s check is the record when it doesn't. A command that is only for the user to ask for refuses by itself while a job runs (cli.md §4.2).
 
 #### 5.21.6 `brain schedule show`
 

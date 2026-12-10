@@ -5,7 +5,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
 import { passageHash } from "../src/lib/selection.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Your Notion edits to brain-owned values are asked in the session (0.16.0, decision 0101 §4; cli §5.14.2, §5.14.3, §5.14.4, §5.7).
 // Synthetic brain (tests/fixtures/brain-acme) and a simulated Notion snapshot.

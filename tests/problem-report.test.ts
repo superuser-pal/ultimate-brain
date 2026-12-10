@@ -90,7 +90,7 @@ async function cli(home: string, args: string[]) {
 test("problem-report builds the fields from status, keeps only fixed-grammar log pairs, and gives a link without a label", async (context) => {
   const { dir, home } = await brain(context);
   await appendFile(join(dir, "log", "2026-12.md"), [
-    '- 2026-12-06T06:31:12Z catch-up run-a1b2c3d4 "A private title" mode=unattended inputs=2 left=0 failures="Acme website" slot=2026-12-06T06:30:00Z report=no seconds=210',
+    '- 2026-12-06T06:31:12Z catch-up run-a1b2c3d4 "A private title" mode=unattended inputs=2 left=0 open=1 failures="Acme website" complete=no slot=2026-12-06T06:30:00Z report=no seconds=210',
     "- 2026-12-06T06:40:00Z madeup-op - \"\" inputs=1",
     "",
   ].join("\n"));
@@ -107,7 +107,7 @@ test("problem-report builds the fields from status, keeps only fixed-grammar log
   assert.ok(lines.some((line) => line.startsWith("Warnings: ")));
   const log = lines.slice(lines.indexOf("Log:") + 1).filter((line) => line !== "");
   assert.ok(log.length <= 20);
-  assert.equal(log.at(-1), "- 2026-12-06T06:31:12Z catch-up mode=unattended inputs=2 left=0 report=no seconds=210");
+  assert.equal(log.at(-1), "- 2026-12-06T06:31:12Z catch-up mode=unattended inputs=2 left=0 open=1 complete=no report=no seconds=210");
   assert.equal(data.text.includes("madeup-op"), false);
   assert.ok(log.includes("- 2026-12-05T08:31:00Z apply result=applied"), data.text);
   assert.equal(data.text.includes("private title"), false);
@@ -174,6 +174,7 @@ test("the refusing pass fails closed on each kind of private string the brain ho
     ["home", `kept at ${join(home, "brain")}`, "home-path"],
     ["Notion id", "row a1000000-0000-4000-8000-000000000004", "id"],
     ["Notion id without dashes", "row a1000000000040008000000000000004", "id"],
+    ["Notion id after a title in a link", "see https://www.notion.so/Orchard-plan-0123456789abcdef0123456789abcdef", "id"],
     ["email", "from someone@example.invalid", "email"],
     ["key", ["github", "pat", "A".repeat(50)].join("_"), "key"],
   ];

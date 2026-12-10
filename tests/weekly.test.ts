@@ -8,7 +8,7 @@ import { runCli } from "../src/cli.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { area, areaRow, meeting, note, project, projectRow, snapshot, task, world, type NoteSpec } from "./assistant-world.ts";
 import { runProblemLine, withRunSlot } from "../src/lib/run-slot.ts";
-import { brain } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { bodies, configure, decide, homeOf, plan, prepare, proposalFiles, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
 
 // CC-253: `brain weekly plan`, `select` and `record` on synthetic weeks (spec/weekly-review.md §14, cli.md §5.34). Every name is invented.

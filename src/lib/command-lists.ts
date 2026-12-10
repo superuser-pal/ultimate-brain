@@ -11,6 +11,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "repo add", "repo record", "repo kit write", "repo refresh", "repo unlink", "repo new",
   "question drop",
   "apply",
+  "mine",
   "assistant dismiss",
   "sync snapshot", "sync apply", "sync record",
   "views",
@@ -30,6 +31,8 @@ export const WRITING_COMMANDS: readonly string[] = [
   "secrets allow",
   "database add", "database connect", "database known", "database ignore",
   "pull rule", "pull record",
+  "pack",
+  "inputs list", "inputs close", "inputs finish",
 ];
 
 export const READING_COMMANDS: readonly string[] = [
@@ -37,6 +40,7 @@ export const READING_COMMANDS: readonly string[] = [
   "config get",
   "id new",
   "lint",
+  "log find",
   "proposal list", "proposal revise",
   "source full-text", "source diff", "source extract-plan", "source cleanup-plan", "source check",
   "minutes check", "minutes row",
@@ -65,6 +69,7 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "init",
   "config set", "config unset",
   "repo add", "repo refresh", "repo unlink", "repo new",
+  "mine",
   "upgrade",
   "modules on", "modules off",
   "schedule install", "schedule remove", "schedule pause", "schedule resume", "schedule dismiss", "schedule token set", "schedule token remove",
@@ -76,4 +81,5 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "secrets allow",
   "database add", "database connect", "database known", "database ignore",
   "pull rule",
+  "pack",
 ];

@@ -6,7 +6,7 @@ Writing the minutes takes nothing in. Nothing on the page is read for the brain 
 
 ## 1. Find the pages (read-only)
 
-Query the Meetings data source for **Brain Status = New** or empty (Not Reviewed in a space not yet migrated to 0.16.2, decision 0109), oldest Date first, never an `Example · ` row, and read each page ([notion.md](notion.md), "What counts as minutes", for the template's parts). Leave out every page the brain has already written minutes on: its id is in a `minutes-written` log line (`grep -h ' minutes-written ' <brain>/log/*.md`, an administrative lookup that gives page ids; compare ids without dashes and case). Sort what is left:
+Query the Meetings data source for **Brain Status = New** or empty (Not Reviewed in a space not yet migrated to 0.16.2, decision 0109), oldest Date first, never an `Example · ` row, and read each page ([notion.md](notion.md), "What counts as minutes", for the template's parts). Leave out every page the brain has already written minutes on: its id is the `page` of a line of `brain log find minutes-written --json` (compare ids without dashes and case; for one page, add `page=<id>`, which compares them so). On `LOG_UNREADABLE`, write no minutes and say so: it never means "no line". Sort what is left:
 
 - **Minutes in the format** (an id tag such as `[s1.i1]` or `[q1]`, escaped or not, or a For the brain toggle) outside the meeting-notes block: not this file's. The page waits for the user's review and Ready, as today.
 - **A transcript and no minutes in the format:** the page is **offered** (attended) or **written** (scheduled), §3. A transcript is:

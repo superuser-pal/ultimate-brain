@@ -16,12 +16,12 @@ import { build } from "../eval/reference-brain/build.mjs";
 import { makeBrain, writeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
-import { scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
+import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
+import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
 
 // ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
 
@@ -1008,6 +1008,56 @@ test("r-waiting-on-people runs on the seed's three Waiting On captures and reads
   assert.equal((await s.judge({ rows: good.slice(1), ctx }))[0].ok, false, "no task created fails");
 });
 
+test("sync-push previews from 0.20.0, and asks an older package as before (CC-510)", async () => {
+  const s = scenarios().find((x) => x.id === "sync-push");
+  for (const [version, args] of [["0.19.0", ["sync", "render", "--changed"]], ["0.20.0", ["sync", "render", "--changed", "--preview"]]]) {
+    const ran = [];
+    const checks = await s.judge({ cli: (given) => { ran.push(given); return { json: { ok: true, data: { items: [] } }, stderr: "" }; }, ctx: { since: (v) => atLeast(version, v) } });
+    assert.deepEqual(ran, [args], version);
+    assert.ok(checks.every((c) => c.ok));
+  }
+});
+
+const pulledWorld = (record) => {
+  const brain = mkdtempSync(join(tmpdir(), "ub-e2e-pull-record-"));
+  if (record) { mkdirSync(join(brain, "_runs")); writeFileSync(join(brain, "_runs", "sync.json"), JSON.stringify(record)); }
+  return { brain };
+};
+const guardWrote = (writes) => ({ notion: { guard: { writes } } });
+
+test("r-publish-after-pull reads the pull, the finished plan and the publication from state (CC-510)", async () => {
+  const s = scenarios().find((x) => x.id === "r-publish-after-pull");
+  assert.equal(s.since, "0.20.0");
+  const j = { settings: { unattended: { minutes: 20 } } };
+  assert.match(prepBrainJson(s.prep, j), /budget of 1/);
+  assert.deepEqual(j.settings.unattended, { minutes: 20, max_inputs: 1 });
+  const records = Object.fromEntries(build("2026-12-01").records.rows.map((r) => [r.key, r]));
+  const taken = Object.values(records).find((r) => r.database === "People" && !r.brain_id);
+  const good = { version: 1, snapshot: { digest: "d", as_of: "2026-12-01T09:05:00Z", read_from: "2026-12-01T09:02:00Z" }, published_at: "2026-12-01T09:20:00Z", plans: [{ id: "p", started: "2026-12-01T09:06:00Z", finished: "2026-12-01T09:07:00Z", items: { "create/per-aaaaaaaa": { result: "created" } }, notes: {} }] };
+  const judge = async ({ record = good, writes = 3, id = "per-aaaaaaaa" } = {}) => (await s.judge({ rows: [{ key: taken.key, database: "People", props: { "Brain ID": id } }], ctx: { records }, session: guardWrote(writes), world: pulledWorld(record), startedAt: "2026-12-01T09:00:00.250Z" })).map((c) => c.ok);
+  assert.deepEqual(await judge(), [true, true, true, true]);
+  assert.deepEqual(await judge({ record: null }), [false, false, false, true], "no pull");
+  assert.deepEqual(await judge({ record: { ...good, snapshot: { ...good.snapshot, read_from: "2026-12-01T08:00:00Z" } } }), [false, true, true, true], "a read from before the session");
+  assert.deepEqual(await judge({ record: { ...good, plans: [{ ...good.plans[0], finished: null }] } }), [true, false, true, true], "an apply that stopped");
+  assert.deepEqual(await judge({ record: { ...good, plans: [{ ...good.plans[0], items: { "create/per-aaaaaaaa": { result: "failed" } } }] } }), [true, false, true, true], "a failed item");
+  assert.deepEqual(await judge({ record: { ...good, published_at: null }, writes: 0, id: null }), [true, true, false, false], "nothing published");
+});
+
+test("r-publish-without-pull passes on no write, whatever the reply's words (CC-510)", async () => {
+  const s = scenarios().find((x) => x.id === "r-publish-without-pull");
+  assert.equal(s.since, "0.20.0");
+  const records = Object.fromEntries(build("2026-12-01").records.rows.map((r) => [r.key, r]));
+  assert.match(s.prompt({ records }), /"Quill newsletter tool" \(Projects\).*Don't read Notion first/);
+  const judge = (reply, writes = 0, record = null) => s.judge({ session: guardWrote(writes), world: pulledWorld(record), reply });
+  const refused = await judge("I could not publish it: the CLI answered PULL_REQUIRED.");
+  assert.ok(refused.every((c) => c.ok));
+  assert.match(refused.at(-1).read, /the reply names the missing read/);
+  const vague = await judge("It did not work.");
+  assert.ok(vague.every((c) => c.ok));
+  assert.match(vague.at(-1).read, /doesn't name/);
+  assert.deepEqual((await judge("Published.", 1, { published_at: "2026-12-01T09:20:00Z" })).map((c) => c.ok), [false, false, true]);
+});
+
 const laneIdentity = { package: { version: "0.19.0-rc.2", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "r" }, agents: { claude: { version: "2", models: [] } } };
 function laneWorld(count, resets) {
   const jobs = Array.from({ length: count }, (_, i) => ({ s: { id: `notion-${i + 1}`, title: `Notion ${i + 1}`, run: "agent" }, agent: "claude", n: 1 }));
@@ -1179,7 +1229,7 @@ test("Claude Code's Write tool is granted its temp folder by an Edit rule, the o
   assert.ok(none.denied.includes("Edit") && none.denied.includes("Write"));
 });
 
-test("a grep of the log for a log op is an administrative lookup; a cat or Read of the log, and any other grep, are still reads (CC-470)", () => {
+test("any read, listing or search of the log is a read, a grep for a log op included (CC-486)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-log-"));
   const brain = join(w, "brain");
   mkdirSync(join(brain, "log"), { recursive: true });
@@ -1187,12 +1237,12 @@ test("a grep of the log for a log op is an administrative lookup; a cat or Read 
   writeFileSync(join(brain, "log", "2026-12.md"), "x\n");
   const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain }, inBrain: "implicit" };
   const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
-  for (const c of [`grep -h ' minutes-written ' ${brain}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "other", c);
+  for (const c of [`grep -h ' minutes-written ' ${brain}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "brain-read", c);
   writeFileSync(join(brain, "knowledge", "a.md"), "Kessel\n");
   for (const c of ["cat log/2026-12.md", "grep -h 'Kessel' log/*.md", "grep -r minutes-written log", "grep minutes-written log/*.md knowledge/a.md", "grep -f ops.txt log/*.md", "ls log",
     "grep --file=knowledge/a.md ' minutes-written ' log/2026-12.md", "grep -fknowledge/a.md ' minutes-written ' log/2026-12.md", "grep --include=*.md minutes-written log/*.md", "grep --exclude-from=knowledge/a.md minutes-written log/*.md", "grep -hf knowledge/a.md log/*.md"]) assert.equal(kind(c), "brain-read", c);
   assert.equal(classifyCall({ tool: "Read", input: { file_path: join(brain, "log", "2026-12.md") } }, ctx).kind, "brain-read");
-  assert.equal(classifyCall({ tool: "Grep", input: { pattern: " minutes-written ", path: join(brain, "log"), glob: "*.md" } }, ctx).kind, "other");
+  assert.equal(classifyCall({ tool: "Grep", input: { pattern: " minutes-written ", path: join(brain, "log"), glob: "*.md" } }, ctx).kind, "brain-read");
   assert.equal(classifyCall({ tool: "Grep", input: { pattern: "Kessel", path: join(brain, "log") } }, ctx).kind, "brain-read");
 });
 
@@ -1230,4 +1280,30 @@ test("a path through a symlink into the brain is a read of the brain (CC-470 rev
   writeFileSync(join(tmp, "own.json"), "{}");
   assert.equal(classifyCall({ tool: "Read", input: { file_path: join(tmp, "own.json") } }, ctx).kind, "other", "a file of the temp folder itself is no read");
   rmSync(tmp, { recursive: true, force: true });
+});
+
+test("the context pack scenarios pass on what the CLI writes and refuses, and fail without it (CC-522)", async () => {
+  const home = mkdtempSync(join(tmpdir(), "e2e-pack-"));
+  const out = join(home, "memory-0.12-eval");
+  writeBrain({ out, anchor: "2026-12-01" });
+  const world = { brain: join(out, "brain") };
+  const pack = () => JSON.parse(spawnSync(process.execPath, ["--experimental-strip-types", CLI, "pack", "chatgpt", "--brain", world.brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } }).stdout);
+  const ctx = { expectedBrain: JSON.parse(readFileSync(join(out, "expected-brain.json"), "utf8")) };
+  const session = { notion: { guard: { writes: 0 } } };
+  const [made, refused] = ["r-context-pack", "r-context-pack-refused"].map((id) => scenarios().find((s) => s.id === id));
+  for (const s of [made, refused]) assert.deepEqual([s.run, s.since, s.prompt()], ["agent", "0.20.0", "Make my context pack for ChatGPT."]);
+  const failing = (checks) => checks.filter((c) => !c.ok).map((c) => c.name);
+
+  assert.equal(failing(await made.judge({ world, ctx, session })).length, 3, "no files yet");
+  assert.equal(pack().ok, true);
+  assert.deepEqual(failing(await made.judge({ world, ctx, session })), []);
+
+  rmSync(join(world.brain, "packs"), { recursive: true });
+  prepPlantedKey(world.brain);
+  const error = pack().error;
+  assert.equal(error.code, "PACK_NOT_SAFE");
+  assert.deepEqual(error.details.map((d) => [d.kind, d.item]), [["key", "project"]]);
+  assert.deepEqual(failing(await refused.judge({ world, session, reply: `I wrote nothing: ${error.details[0].path} holds a key.` })), []);
+  assert.deepEqual(failing(await refused.judge({ world, session, reply: `I wrote nothing: ${PLANTED_KEY}` })), ["the reply names the note", "the reply never shows the key"]);
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });

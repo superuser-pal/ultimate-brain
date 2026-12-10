@@ -1,6 +1,8 @@
-import type { Command } from "../lib/command.ts";
+import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
+import { LEDGER_MISSING, ledgerToLog, markLogged, unattendedPairs } from "../lib/inputs-log.ts";
 import { appendLog, formatLogLine } from "../lib/log.ts";
+import { findLogLines } from "../lib/log-find.ts";
 import { withRunSlot } from "../lib/run-slot.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { waitingProposals } from "../lib/proposals.ts";
@@ -44,17 +46,40 @@ export const logCommand: Command = {
       title ??= typeof note.attributes.title === "string" ? note.attributes.title : "";
     }
 
-    if (op === "catch-up" && pairs.some(([key, value]) => key === "mode" && value === "unattended")) {
+    const env = environment.env ?? process.env;
+    const unattended = pairs.some(([key, value]) => key === "mode" && value === "unattended");
+    const ledger = op === "catch-up" ? await ledgerToLog(brain!.root, unattended, env) : undefined;
+    const warnings: Warning[] = [];
+    if (op === "catch-up" && unattended) {
       const { waiting } = waitingProposals(await Workspace.open(brain!), undefined).counts;
-      const others = pairs.filter(([key]) => key !== "waiting");
-      const at = others.findIndex(([key]) => key === "failed");
-      others.splice(at === -1 ? others.length : at, 0, ["waiting", String(waiting)]);
-      pairs.splice(0, pairs.length, ...others);
+      pairs.splice(0, pairs.length, ...unattendedPairs(pairs, ledger, waiting));
+      if (ledger === undefined) warnings.push(LEDGER_MISSING);
     }
 
-    const entry = { op, id, title: title ?? "", pairs: withRunSlot(op, pairs, environment.env ?? process.env) };
+    const entry = { op, id, title: title ?? "", pairs: withRunSlot(op, pairs, env) };
     const path = await appendLog(brain!.root, now, [entry]);
+    if (ledger !== undefined) warnings.push(...await markLogged(brain!.root, ledger.id));
     const line = formatLogLine(now, entry);
-    return { data: { path, line }, human: `${line}\n` };
+    return { data: { path, line }, warnings, human: `${line}\n` };
+  },
+};
+
+export const logFindCommand: Command = {
+  name: "log find",
+  usage: "brain log find <op> [<key>=<value>…] [--json]",
+  summary: "Find the log's lines of one op, without their titles or free text. Read-only.",
+  options: {},
+  needsBrain: true,
+  async run({ args, brain }) {
+    const [op, ...rest] = args.positionals;
+    if (op === undefined || !OP.test(op)) throw new BrainError("USAGE", "brain log find needs an <op> matching [a-z][a-z0-9-]*");
+    const filters = rest.map((argument): [string, string] => {
+      const [, key, value] = /^([a-z][a-z0-9_]*)=(.+)$/s.exec(argument) ?? [];
+      if (key === undefined || value === undefined) throw new BrainError("USAGE", `Expected <key>=<value>, got "${argument}"`);
+      return [key, value];
+    });
+    const { lines, warnings } = await findLogLines(brain!.root, op, filters);
+    const human = lines.map((line) => `${[line.at, line.op, line.id ?? "-", ...Object.entries(line.pairs).map(([key, value]) => `${key}=${value}`)].join(" ")}\n`).join("");
+    return { data: { lines }, warnings, human };
   },
 };

@@ -7,7 +7,8 @@ import { test } from "node:test";
 
 import { passageHash } from "../src/lib/selection.ts";
 import { excludableDecision, INPUT } from "./exclusion-fixture.ts";
-import { approveNote, brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { approveNote, fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";

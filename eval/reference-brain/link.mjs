@@ -6,9 +6,9 @@
 //
 // <out-dir> is what make-brain.mjs wrote (make-brain.mjs runs this as its last step, so one command gives the finished
 // brain). The steps, each one the product's own command (spec/cli.md §5.14), on <out-dir>/brain:
-//   1. `sync snapshot`, `sync plan` on the seed's rows and `sync apply` of its `updates` alone (`notion_fields`, a Git page's
-//      body baselines), then `views`, so step 2 renders every brief (CC-477); a view's id is ids.mjs's, not a random one.
-//   2. `sync render --changed`: every rendered property of every item is compared with the seed's row of the same page
+//   1. `sync snapshot`, `sync plan` on the rows the brain had read by then (`heldAtLastSync`) and `sync apply` of that plan
+//      (`notion_fields`, body baselines), then `views`, so step 2 renders every brief (CC-477); a view's id is ids.mjs's.
+//   2. A pull with no rows, then `sync render --changed` with its plan: every rendered property of every item is compared with the seed's row of the same page
 //      (the rules are in `compare`, below). What agrees goes to `sync record`, which writes `notion_published`,
 //      `last_synced` and a Factory entry's `published`.
 //   3. `sync render --changed` again: what it still selects is part of the remainder.
@@ -18,7 +18,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -115,7 +115,7 @@ function pageObject(record, page, databases, edited) {
     else if (type === "relation") properties[name] = { type, relation: v.map((id) => ({ id })), has_more: false };
     else properties[name] = { type, [type]: v }; // checkbox, date, number, email, url
   }
-  return { object: "page", id: page(record.key), last_edited_time: edited, parent: { type: "database_id", database_id: databases[databaseKey(record.database)] }, properties };
+  return { object: "page", id: page(record.key), created_time: edited, last_edited_time: edited, parent: { type: "database_id", database_id: databases[databaseKey(record.database)] }, properties };
 }
 
 const STATUS_GROUP = { Someday: "todo", "To Do": "todo", "Waiting On": "in_progress", Doing: "in_progress", Done: "complete", "Won't Do": "complete" };
@@ -132,7 +132,7 @@ export function snapshotFiles({ records, page, databases, tracked = [], edited, 
   for (const name of Object.keys(DATABASES)) {
     if (name === "Meetings" || name === "Factories") continue;
     const results = records.rows.filter((r) => r.database === name).map((r) => pageObject(r, page, databases, edited));
-    files.set(`${String(files.size + 1).padStart(2, "0")}-${databaseKey(name)}.json`, { object: "list", results, has_more: false, next_cursor: null });
+    files.set(`${databaseKey(name)}.1.json`, { object: "list", results, has_more: false, next_cursor: null });
   }
   const byPage = new Map(records.rows.map((r) => [page(r.key), r]));
   const rows = [];
@@ -149,17 +149,19 @@ export function snapshotFiles({ records, page, databases, tracked = [], edited, 
       body_markdown: read(r, page), unconvertible: false, pending_revision: false, pending_refresh: false,
     } });
   }
-  files.set(`${String(files.size + 1).padStart(2, "0")}-rows.json`, { rows });
+  files.set("rows.json", { rows });
   return files;
 }
 
 /** Runs the product's `sync snapshot` and `sync plan` on the records, as a catch-up at `now` would. Returns the plan. */
-export function planOf({ brain, records, page, now, edited, read = bodyOf }) {
+export function planOf({ brain, records, page, now, edited, read = bodyOf, tracked = brainCli(brain, now, ["sync", "tracked"]).data.tracked }) {
   const databases = databasesOf(brain);
-  const tracked = brainCli(brain, now, ["sync", "tracked"]).data.tracked;
   const work = mkdtempSync(join(tmpdir(), "reference-brain-link-"));
   try {
-    for (const [name, value] of snapshotFiles({ records, page, databases, tracked, edited, read })) writeFileSync(join(work, name), JSON.stringify(value));
+    for (const [name, value] of snapshotFiles({ records, page, databases, tracked, edited, read })) {
+      writeFileSync(join(work, name), JSON.stringify(value));
+      utimesSync(join(work, name), new Date(now), new Date(now));
+    }
     const out = join(work, "snapshot");
     const snap = brainCli(brain, now, ["sync", "snapshot", "--input", work, "--output", out]);
     if (!snap.ok) throw new Error(`sync snapshot: ${JSON.stringify(snap.error)}`);
@@ -239,6 +241,10 @@ export function compare({ items, records, page, map = null, now }) {
   return { records: out, remainder };
 }
 
+const heldAtLastSync = (records) => ({ ...records, rows: records.rows.filter((r) => r.database !== "Key Results" && (r.database !== "People" || r.brain_id)) });
+
+const EXECUTED = ["create", "updates", "corrections", "withdrawn", "tracked_tasks", "accepted_wording"];
+
 /** Links the brain at `<out>/brain` to the seed's rows. Returns `{ now, recorded, baselines, remainder }`. */
 export function link({ out, anchor, map = null }) {
   const brain = join(out, "brain");
@@ -247,44 +253,57 @@ export function link({ out, anchor, map = null }) {
   const page = (key) => map?.[key]?.page ?? placeholderPage(key);
   const remainder = [];
 
+  const ownFiles = [".gitignore", "_runs"].filter((name) => !existsSync(join(brain, name)));
+
   // 1. What Notion owns, and the body baselines of the pages already in step, from the product's own plan.
-  const { plan } = planOf({ brain, records, page, now, edited: now });
-  // A goal's Key Results are left out of its notion_fields: the next plan brings them in, one update per goal (README).
-  const fieldsOf = ({ key_results: _keyResults, ...rest }) => rest;
-  const byId = new Map(records.rows.filter((r) => r.brain_id).map((r) => [r.brain_id, r.key]));
-  const readBack = (u) => {
-    if (!map || !u.published || !Object.hasOwn(u.published, "@notion_body")) return u.published;
-    const key = byId.get(u.id) ?? null;
-    if (map[key]?.notion_body) return { ...u.published, "@notion_body": map[key].notion_body };
-    remainder.push({ kind: "no_read_back", id: u.id, key, database: "documents" });
-    const { "@notion_body": _notion, "@git_body": _git, ...rest } = u.published;
-    return Object.keys(rest).length ? rest : undefined;
-  };
-  const updates = plan.updates.map((u) => { const published = readBack(u); return { id: u.id, ...(u.notion_fields ? { notion_fields: fieldsOf(u.notion_fields) } : {}), ...(published ? { published } : {}) }; }).filter((u) => Object.keys(u).length > 1);
+  // A goal's Key Results are left out (README): the next plan brings them in, one update per goal.
+  const { plan } = planOf({ brain, records: heldAtLastSync(records), page, now, edited: now, tracked: [] });
+  const more = EXECUTED.filter((name) => name !== "updates" && plan[name].length > 0);
+  if (more.length) throw new Error(`the plan of the last sync would apply more than updates: ${more.join(", ")}`);
   for (const u of plan.updates) for (const key of Object.keys(u)) if (!["id", "notion_fields", "published"].includes(key)) remainder.push({ kind: "plan_update", id: u.id, property: key, notion: u[key] });
-  const applied = brainCli(brain, now, ["sync", "apply", "--input", "-"], JSON.stringify({ ...Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, Array.isArray(v) ? [] : v])), updates }));
+  const applied = brainCli(brain, now, ["sync", "apply", "--input", "-"], JSON.stringify(plan));
   if (!applied.ok || applied.data.updates.some((u) => u.result === "failed")) throw new Error(`sync apply: ${JSON.stringify(applied.error ?? applied.data.updates.filter((u) => u.result === "failed"))}`);
+  const record = (entries) => {
+    const reply = brainCli(brain, now, ["sync", "record", "--input", "-"], JSON.stringify({ records: entries }));
+    if (!reply.ok || reply.data.records.some((r) => r.result === "failed")) throw new Error(`sync record: ${JSON.stringify(reply.error ?? reply.data.records.filter((r) => r.result === "failed"))}`);
+  };
+  const byId = new Map(records.rows.filter((r) => r.brain_id).map((r) => [r.brain_id, r.key]));
+  const recordReadBacks = () => {
+    const entries = [];
+    for (const u of map ? plan.updates : []) {
+      if (!u.published || !Object.hasOwn(u.published, "@notion_body")) continue;
+      const key = byId.get(u.id);
+      const hash = map[key]?.notion_body;
+      if (!hash) remainder.push({ kind: "no_read_back", id: u.id, key, database: "documents" });
+      entries.push({ id: u.id, notion: page(key), synced_at: now, published: hash ? { "@notion_body": hash } : { "@notion_body": null, "@git_body": null } });
+    }
+    if (entries.length) record(entries);
+  };
   const views = writeViews(brain, now);
 
   // 2. What the brain publishes, compared with the rows; what agrees is recorded by the product.
-  const rendered = brainCli(brain, now, ["sync", "render", "--changed"]);
+  const { plan: behind } = planOf({ brain, records: { rows: [] }, page, now, edited: now, tracked: [] });
+  const render = () => brainCli(brain, now, ["sync", "render", "--changed", "--plan", "-"], JSON.stringify(behind));
+  recordReadBacks();
+  const rendered = render();
   if (!rendered.ok) throw new Error(`sync render: ${JSON.stringify(rendered.error)}`);
   for (const e of rendered.data.errors) remainder.push({ kind: "render_error", ...e });
   for (const w of rendered.warnings ?? []) remainder.push({ kind: "render_warning", ...w });
   const compared = compare({ items: rendered.data.items, records, page, map, now });
   remainder.push(...compared.remainder);
-  const recorded = brainCli(brain, now, ["sync", "record", "--input", "-"], JSON.stringify({ records: compared.records }));
-  if (!recorded.ok || recorded.data.records.some((r) => r.result === "failed")) throw new Error(`sync record: ${JSON.stringify(recorded.error ?? recorded.data.records.filter((r) => r.result === "failed"))}`);
+  record(compared.records);
   // A row the brain is said to hold, in a database it publishes to, that no item named.
   const named = new Set(rendered.data.items.map((i) => i.page_id));
   for (const r of records.rows) if (r.brain_id && !["Tasks", "Key Results"].includes(r.database) && !named.has(page(r.key))) remainder.push({ kind: "no_item", key: r.key, database: databaseKey(r.database), id: r.brain_id });
 
   // 3. What is still to publish after that.
-  const again = brainCli(brain, now, ["sync", "render", "--changed"]);
+  const again = render();
+  if (!again.ok) throw new Error(`sync render: ${JSON.stringify(again.error)}`);
   const known = new Set(remainder.map((x) => x.id));
   for (const item of again.data.items) if (!known.has(item.id)) remainder.push({ kind: "still_changed", id: item.id, database: item.database, properties: Object.keys(item.properties).filter((p) => p !== "Last Synced") });
 
-  return { now, recorded: compared.records.length, baselines: updates.length, views, still_changed: again.data.items.length, remainder };
+  for (const name of ownFiles) rmSync(join(brain, name), { recursive: true, force: true });
+  return { now, recorded: compared.records.length, baselines: plan.updates.length, views, still_changed: again.data.items.length, remainder };
 }
 
 /** The remainder as counts by kind, database and property, for a short report. */

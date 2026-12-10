@@ -7,7 +7,8 @@ import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Decision 0051, spec/cli.md §3.9, §5.2, §5.14, §5.21, §6.1 (CC-63).
 
@@ -60,7 +61,7 @@ test("status sums the unattended catch-ups since the last attended one, and flag
   await log("2026-12-03T07:00:00Z", ["mode=unattended", "inputs=1", "left=2", "skipped=1", "failed=1", "failures=Notion login; lint error", "report=yes"]);
   const status = (await run(dir, ["status"])).json.data.unattended;
   assert.deepEqual(status, {
-    catch_up: { since: "2026-11-30T18:00:00Z", runs: 3, inputs: 6, failed: 2, failures: ["Notion login", "lint error"], left: 2, skipped: 1, waiting: 1, last: "2026-12-03T07:00:00Z" },
+    catch_up: { since: "2026-11-30T18:00:00Z", runs: 3, inputs: 6, failed: 2, failures: ["Notion login", "lint error"], left: 2, skipped: 1, waiting: 1, open: 0, complete: false, last: "2026-12-03T07:00:00Z" },
     backlog: false,
     weekly: null,
   });
@@ -77,15 +78,15 @@ test("log counts an unattended catch-up's waiting itself (spec/cli.md §5.11)", 
   assert.deepEqual({ waiting, held, in_weekly_row }, { waiting: 1, held: 0, in_weekly_row: 0 });
   const line = async (args: string[]) => { const result = await run(dir, ["log", ...args]); assert.equal(result.code, 0, result.stdout); return result.json.data.line as string; };
   assert.equal(await line(["catch-up", "-", "mode=unattended", "inputs=2", "left=0", "skipped=1", "failed=0", "report=yes", "notes_read=3", "seconds=90"]),
-    `- ${NOW} catch-up - "" mode=unattended inputs=2 left=0 skipped=1 waiting=1 failed=0 report=yes notes_read=3 seconds=90`);
-  assert.equal(await line(["catch-up", "-", "mode=unattended", "inputs=2", "waiting=9", "failed=0", "report=no"]), `- ${NOW} catch-up - "" mode=unattended inputs=2 waiting=1 failed=0 report=no`, "a count given by an older skill is replaced");
-  assert.equal(await line(["catch-up", "-", "mode=unattended", "inputs=2"]), `- ${NOW} catch-up - "" mode=unattended inputs=2 waiting=1`);
+    `- ${NOW} catch-up - "" mode=unattended inputs=2 left=0 skipped=1 waiting=1 failed=0 complete=no report=yes notes_read=3 seconds=90`);
+  assert.equal(await line(["catch-up", "-", "mode=unattended", "inputs=2", "waiting=9", "failed=0", "report=no"]), `- ${NOW} catch-up - "" mode=unattended inputs=2 waiting=1 failed=0 complete=no report=no`, "a count given by an older skill is replaced");
+  assert.equal(await line(["catch-up", "-", "mode=unattended", "inputs=2"]), `- ${NOW} catch-up - "" mode=unattended inputs=2 waiting=1 complete=no`);
   assert.equal(await line(["catch-up", "-", "notes_read=3", "seconds=90"]), `- ${NOW} catch-up - "" notes_read=3 seconds=90`, "an attended line has no waiting");
   assert.equal(await line(["weekly", "-", "mode=unattended", "waiting=4"]), `- ${NOW} weekly - "" mode=unattended waiting=4`, "another op keeps its own");
 
   const pending = (await run(dir, ["proposal", "list", "--waiting"])).json.data.waiting[0];
   assert.equal((await run(dir, ["apply"], { decisions: [{ proposal: pending.id, action: "reject", decided_at: NOW, decided_by: "chat", note: "no" }] })).code, 0);
-  assert.match(await line(["catch-up", "-", "mode=unattended", "inputs=0", "failed=0"]), / inputs=0 waiting=0 failed=0$/, "the count is of now");
+  assert.match(await line(["catch-up", "-", "mode=unattended", "inputs=0", "failed=0"]), / inputs=0 waiting=0 failed=0 complete=no$/, "the count is of now");
 });
 
 // --- sync: --skip-conflicted and NOT_A_REPORT ------------------------------------------------------

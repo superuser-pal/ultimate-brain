@@ -4,7 +4,7 @@
 
 This repo is a second brain: Markdown notes in Git, operated by agents through the `brain` CLI, with Notion as the human view. Its value is trust: every claim traces to a source, and history is kept, never overwritten.
 
-`brain` is the Ultimate Brain CLI. If it is not installed (`command not found`), run `npm install -g ultimate-brain`. To update, run `npm install -g ultimate-brain@latest`, then `brain upgrade` (it refreshes this block, `.agents/skills/`, `.claude/skills/` and `.claude/agents/ultimate-assistant.md`, never your notes or the text below the block, then commits and pushes). From this repo run it as `brain <command> --brain . --json` and read the JSON it prints; `brain --help` lists the commands. Exit codes: 1 means findings to act on; 2 or 4 means your command or input was wrong, so fix it and retry; 3 or 5 means the brain or a write was refused, so stop and report to the user; 10 is a bug, so report it.
+`brain` is the Ultimate Brain CLI. If it is not installed (`command not found`), run `npm install -g ultimate-brain`. To update, run `npm install -g ultimate-brain@latest`, then `brain upgrade` (it refreshes this block, `.agents/skills/`, `.claude/skills/` and `.claude/agents/ultimate-assistant.md`, never your notes or the text below the block, then commits and pushes). From this repo run it as `brain <command> --brain . --json` and read the JSON it prints; `brain --help` lists the commands. Exit codes: 1 means findings to act on; 2 or 4 means your command or input was wrong, so fix it and retry; 3 or 5 means the brain or a write was refused, so stop and report to the user, unless the skill names that code's next step; 10 is a bug, so report it.
 
 ## Operations
 
@@ -19,14 +19,14 @@ Each operation has a skill; follow it end to end:
 | turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071) | `brain-ingest` |
 | decide what the brain is waiting for (proposals, questions), in the session, and apply the answers | `brain-apply` |
 | pull Notion edits and new rows, republish notes | `brain-sync` |
-| answer a question from the brain, or write a report on a subject | `brain-query` |
+| answer a question from the brain, write a report on a subject, or "make my context pack" | `brain-query` |
 | link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo | `brain-repos` |
 | track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it | `brain-workflow` |
 | take an existing project's plans and tasks (a Markdown plan, issues, Notion tasks) into a connected workflow | `brain-workflow-adopt` |
 | review the structure of your work: what's overdue, stalled, missing a next step or misplaced, and turn your thoughts into tasks, projects and captures | `ultimate-assistant` (delegated to the sub-agent: say `report only`) |
 | tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes | `brain-reflect` |
 | review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row ("weekly review"); the rest that waited, the notes that still say a corrected value, or its schedule | `brain-weekly-review` |
-| learn how the system works ("how do I…", "why didn't…") | `brain-howto` |
+| learn how the system works ("how do I…", "why didn't…"), or "report this problem" | `brain-howto` |
 | change the Notion structure (databases, properties, views) | `brain-notion-change`; structure is changed in the product repo first, never edited directly in Notion (0022) |
 | change how the brain talks to them ("talk to me more simply", "shorter answers", "go back to normal") | `brain-setup` ("Changing the response style") |
 
@@ -35,6 +35,7 @@ Each operation has a skill; follow it end to end:
 - **Ask when a request reads two ways.** A capture that could be a task or a note, or could belong to two projects, gets one question naming the choices before anything is written.
 - **Add only what was asked for.** Create no Area, Project, tag or note that neither the user nor a source calls for. Structure you think is missing is a suggestion in your reply, not a write.
 - **Know where things go.** "Your structure", below this block when the brain has any, lists your Domains, Areas and active Projects with their ids; `brain index` keeps it current. Place what you write with it. For what belongs to an Area or a Project, read its brief; for its tasks, query the Notion Tasks database by its Notion page id each time, never a task list from an earlier session.
+- **A database the user keeps** is known, never synced. Before making one, run `brain database add`: it goes under its Area or Project. Offer to connect it once. Only rows marked For the brain come in, after a yes (`brain-connect-notion`).
 - **Change only what was named.** Touch the note the request is about and nothing else; a change to existing knowledge is a proposal (decision 0003). Something you notice elsewhere is mentioned, not fixed.
 - **Say what you checked.** A run that wrote ends by saying what it wrote and what `brain lint` reported. A check you couldn't run is named as not run.
 - In Codex, at the start of a session, run brain status-line --brain . and, when it prints a line, give that line first in your first reply.

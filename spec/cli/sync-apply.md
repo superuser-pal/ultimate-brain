@@ -6,7 +6,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain sync apply --input <plan|-> [--verified <file>] [--hold <note id>]… [--record-only] [--skip-conflicted] [--dry-run]
 ```
 
-**Which plan it takes (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.4).** Checked in this order, before anything is written:
+**Which plan it takes (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.4).** A plan of the wrong shape is `INPUT_INVALID` first. Then, checked in this order, before anything is written:
 
 | The plan | Refused with | What to do |
 |---|---|---|
@@ -17,9 +17,9 @@ brain sync apply --input <plan|-> [--verified <file>] [--hold <note id>]… [--r
 | is in the record's `plans` and fully applied | `PLAN_APPLIED`, `details` `{ "plan", "finished" }` | nothing: its outcomes stand. For a new edit, pull again |
 | is in `plans`, and a later plan was started | `PLAN_STALE`, `OTHER_PLAN` | use the later plan |
 | is in `plans`, started with other `--record-only` or `--skip-conflicted` | `PLAN_INVALID`, `OTHER_OPTIONS` | run it with the options it was started with (`details.options`) |
-| is not in `plans`, and its `baseline` isn't what the brain gives now: a note it compared changed, or another plan of this snapshot was started | `PLAN_STALE`, `BASELINE_CHANGED` | `sync plan` again on the same snapshot |
+| is not in `plans`, and its `baseline` isn't what the brain gives now: a note it compared changed or is gone, or another plan of this snapshot was started | `PLAN_STALE`, `BASELINE_CHANGED` | `sync plan` again on the same snapshot |
 
-The reason is in `details.reason`. A refusal writes nothing, in the brain or in the record. Of these, a transition plan (§5.14.2) is checked for `NO_BINDING` and `OTHER_BRAIN` only; one that holds any item the transitions don't make (§5.14.8, §5.14.9) is `INPUT_INVALID`.
+The reason is in `details.reason`. A refusal writes nothing, in the brain or in the record. `BASELINE_CHANGED` names two things: here, under `PLAN_STALE`, the refusal of a whole plan that wasn't started; below, the reason one item of a started plan is `skipped`. Of these, a transition plan (§5.14.2) is checked for `NO_BINDING` and `OTHER_BRAIN` only; one that holds any item the transitions don't make (§5.14.8, §5.14.9) is `INPUT_INVALID`.
 
 **An outcome per item.** Before its first item, `sync apply` adds the plan to `plans` with its options, `started`, and the hash of each note its items name; if the record can't be written, nothing is applied. Then each item in turn: its files, its log line, its outcome in `items` (`result`, with `reason` and `proposal` when it has them) and the new hash of the note it wrote, all before the next item starts. After the last one it sets `finished`. An item's key is its list and what it names: `create/<id>`, `updates/<id>`, `corrections/<target>/<field>`, `withdrawn/<proposal>`, `tracked_tasks/<question>`, `accepted_wording/<note>`, and `adopt/<note>` for a row's `adopt` that `--verified` asked for. The lists that are only echoed have no outcome here, and neither has an `adopt` nobody asked for: the plan is fully applied without it.
 
