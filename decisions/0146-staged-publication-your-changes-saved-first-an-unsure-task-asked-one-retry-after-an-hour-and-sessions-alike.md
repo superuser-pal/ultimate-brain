@@ -15,19 +15,19 @@ Four of its choices were the author's. Each was asked with an example and a reco
 
 1. **Your unsaved changes when a scheduled run starts.** *Last night you changed two notes in your editor and didn't commit them; the catch-up starts at 07:30.* (a) Save them first in a commit of their own and go on; (b) leave them alone and take in only what doesn't touch them; (c) do nothing until you have saved them.
 2. **When the brain can't tell whether a task it made arrived.** *The catch-up created "Send Ana the deck", the reply was lost, and you renamed the task before the next run.* (a) Ask you; (b) make it again, and risk two; (c) leave it, and risk none.
-3. **When Notion fails halfway through a scheduled run.** *Forty pages to send; the connection drops in the third group of ten.* (a) Try once more about an hour later; (b) wait for the next scheduled time; (c) try every 15 minutes until it works.
+3. **When Notion fails halfway through a scheduled run.** *Forty pages to send; the connection drops in the third group of ten.* (a) Try once more about an hour later; (b) wait for the next scheduled time; (c) try every 15 minutes until it works. The question added: "This also covers a run that ran out of time or was cut off by the computer shutting down. It doesn't cover one that needs you, such as an expired sign-in."
 4. **Sessions too.** *You say "catch up" in a session.* (a) The same steps as a scheduled run; (b) scheduled runs only.
 
 ## Decision
 
 ### 1. Your unsaved changes are saved first
-When a scheduled run starts on a brain with changes you haven't committed, it saves them first, in a commit of their own, "Your changes, saved before the catch-up", then works as usual. When they can't be saved safely (a broken note, a password in the text, a half-finished merge), the run does nothing and names the files.
+When a scheduled run starts on a brain with changes you haven't committed, it saves them first, in a commit of their own, then works as usual. When they can't be saved safely, the run does nothing and names the files. The commit's message ("Your changes, saved before the catch-up" is a working wording) and what counts as not safe (a broken note, a password in the text and a half-finished merge are examples) are the build's contract.
 
 ### 2. A task the brain can't place is asked
 When the brain can't tell whether a task it made arrived (it was made, no answer came, and you renamed it before the next run), it asks in the next session whether that task is the one it made, and makes nothing until then.
 
 ### 3. One retry, about an hour later
-When Notion fails halfway through a scheduled run, and for a run that ran out of time or was cut off, the run is tried once more about an hour later, then waits for the next run. A run that needs you is not tried again.
+When Notion fails halfway through a scheduled run, and for a run that ran out of time or was cut off, the run is tried once more about an hour later, then waits for the next run. This retry doesn't cover a run that needs you, such as an expired sign-in: that run keeps today's behaviour (spec/cli.md §6.1, "A failed Notion read").
 
 ### 4. Sessions follow the same steps
 A session, when you say "catch up", follows the same steps as a scheduled run.
@@ -35,7 +35,7 @@ A session, when you say "catch up", follows the same steps as a scheduled run.
 ## Consequences
 
 - The design's §3 and §4 follow these answers; its build is planned by 0.22.0's scope review (CC-528), with what the spike of 0142 §9 (CC-529) finds.
-- Tasks that no later run makes ([#624](https://github.com/superuser-pal/ultimate-brain/issues/624)) are fixed in full by this design. A stopgap in 0.20.0 (CC-551) comes first if #624 is real.
+- Tasks that no later run makes ([#624](https://github.com/superuser-pal/ultimate-brain/issues/624)) are fixed in full by this design. 0.20.0's skills already make, at an input's first publish, the tasks of a meeting or source an earlier run ingested and didn't publish (brain-catch-up references/publish.md step 4.1.2, "Tasks an earlier run didn't make"; CC-551). A meeting or row published before its tasks were made is left to this design.
 
 ## Evidence
 
