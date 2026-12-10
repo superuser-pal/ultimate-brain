@@ -172,7 +172,7 @@ Fact keys are lowercase `snake_case` and stable: `launch_date`, `budget`, `deadl
 
 ### A quote the CLI can't find in its passage
 
-- **`note new` refuses the batch** (`INPUT_INVALID` at `/notes/<i>/body`, `quote-not-in-passage`): read the passage it names. Use its exact words, or take the quote marks off and paraphrase. Then send the whole batch again: nothing was written. A run without the user does the same.
+- **`note new` refuses the batch** (`INPUT_INVALID` at `/notes/<i>/body`, `quote-not-in-passage`): read the passage it names. Use its exact words, or take the quote marks off and paraphrase. Then send the whole batch again: nothing of it was written. An extract `brain source extract` wrote before it stays: don't extract again, and never close the input `--taken --no-notes` because its notes were refused. A run without the user does the same.
 - **A `QUOTE_NOT_IN_PASSAGE` warning** on a new note: check the line against the source before its part is shown, and correct the batch when the line is wrong.
 - **An old note** is never rewritten for it: its fix is a proposal.
 
