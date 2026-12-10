@@ -217,7 +217,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-515 | An edit nobody agreed, a record of each decision: the CLI | `src/`, `tests/` | after CC-514 | `todo` |
 | CC-516 | Backup signals in `brain status`: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1 | `todo` |
 | CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `todo` |
-| CC-518 | The secret scan stops a commit when it can't run | `spec/setup.md`, `spec/cli/`, `src/`, `templates/brain/`, `tests/` | wave 1 | `todo` |
+| CC-518 | The secret scan stops a commit when it can't run | `spec/setup.md`, `spec/cli/`, `src/`, `templates/brain/`, `tests/` | wave 1 | `done` (#613) |
 | CC-520 | Staged publication for unattended runs: the design and its decision | a design document, a decision | wave 1 | `todo` |
 | CC-521 | Context packs: the contract | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md` | wave 1 | `todo` |
 | CC-522 | Context packs: the CLI | `src/`, `tests/`, `eval/e2e/` | after CC-521 and CC-502 | `todo` |
@@ -628,7 +628,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** contract first, then code. Taken out of CC-378 and CC-380 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §2 so that it ships in 0.20.0: the "From 0138" and "From 0140" parts of those two rows are this row's rules, word for word, with [0138](../decisions/0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) §2 and [0140](../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §2. The contract in `lint`'s file and `spec/schema.md`; then the lint rule and its tests. It reads what today's extract schema gives a passage; passage ids for other kinds of source are not part of it.
 **Acceptance:** each rule of 0138 §2 and 0140 §2 is in exactly one contract place (a table in the PR); the reviewer walks the five cases of CC-378's "From 0138" part and the four of its "From 0140" part; the tests are the ones CC-380's "From 0138" and "From 0140" parts name, an input with no paragraph identities among them; no finding's text holds the quote or the passage; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-518 · The secret scan stops a commit when it can't run (0142 §4.1) · `in progress`
+### CC-518 · The secret scan stops a commit when it can't run (0142 §4.1) · `done` (#613)
 **Release:** 0.20.0
 **Changelog:** When the check for keys and tokens can't run, the commit stops and says how to fix it, instead of going through with a warning.
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.1, which changes 0123 §3 as CC-457 built it: today the brain's hook warns and lets the commit through when `brain` is not found or the scan fails to run. The contract (`spec/setup.md` and the scan's file): the hook stops the commit with one message that names the cause and two ways on (fix the path, or pass this one commit by a named, logged option); what an app that commits with no `brain` on PATH sees; a hook the user changed is left alone and named by `brain status`; how an existing brain gets the new hook at `brain upgrade`, with the change said once. Then the hook, the code and tests, and the guide's lines in CC-382.
