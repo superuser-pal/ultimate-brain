@@ -14,7 +14,7 @@ const MIGRATION = "notion/migrations/0030-your-fields-after-your-yes-the-path-wi
 // the contracts and guides beside them. Not checked, by the task's acceptance: the migrations before 0.17.0's (0030),
 // decisions, build/ and CHANGELOG.md (history); .agents/skills, the vendored fork release, which says the new name once
 // 0.17.0's skills release is vendored.
-const SHIPPED_DIRS = ["notion", "templates", "src"];
+const SHIPPED_DIRS = ["notion", "templates", "src", "spec/cli"];
 const SHIPPED_FILES = [
   "docs/notion-space-design.md", "docs/setup.md", "docs/meetings-from-other-tools.md", "docs/chatgpt.md", "docs/guide.md", "README.md", "PRIVACY.md",
   "spec/setup.md", "spec/assistant.md", "spec/weekly-review.md", "spec/cli.md", "spec/capture-and-review.md",
@@ -89,7 +89,7 @@ test("the button messages name no agent: Send message to selects it", async () =
 });
 
 test("setup's status line says set up Notion Brain Assistant, in the spec and the CLI", async () => {
-  assert.match(await read("spec/cli.md"), /`set up Notion Brain Assistant`/);
+  assert.match(await read("spec/cli/status.md"), /`set up Notion Brain Assistant`/);
   assert.match(await read("src/lib/setup.ts"), /\["brain-assistant", "set up Notion Brain Assistant"\]/);
 });
 

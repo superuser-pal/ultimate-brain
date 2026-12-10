@@ -2,7 +2,7 @@
 // Project page templates as one tabs block, the label rule, Favorite on Documents, and migration 0032's part B. The design,
 // the views guide, the prompts and the migration describe the same pages, view by view. Text checks only.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -101,8 +101,8 @@ test("Documents · Favorite is yours and Notion-only, in the design, the prompts
   assert.match(b1, /\*\*Read back\*\* the data source: Favorite is a `checkbox`/);
   assert.match(b1, /Never rename or replace a property of yours/);
   // The CLI reads no property its table doesn't name (cli.md §5.14.2, "Not read"), so the brain never maps it.
-  assert.match(await read("spec/cli.md"), /\*\*Not read \(0\.16\.1,[^\n]*A property this table and the rules above don't name is not read/);
-  assert.doesNotMatch(await read("spec/cli.md"), /Favorite/);
+  assert.match(await read("spec/cli/sync-plan.md"), /\*\*Not read \(0\.16\.1,[^\n]*A property this table and the rules above don't name is not read/);
+  for (const path of ["spec/cli.md", ...(await readdir(join(root, "spec/cli"))).map((name) => `spec/cli/${name}`)]) assert.doesNotMatch(await read(path), /Favorite/, path);
 });
 
 test("the Areas and Projects page templates: the design, the views guide and Prompt 6 hold the same tabs, the toggles outside them", async () => {

@@ -1,0 +1,83 @@
+Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4, §6) and the index of every section (§5).
+
+### 5.10 `brain lint`
+
+```text
+brain lint [<path>…] [--strict]
+```
+
+Validates the brain against schema §15 (CX-05). With paths (relative to the brain), only issues **in those files** are reported, but cross-file checks still read the whole brain. `brain.json` is always checked. Exit 1 if any error, or any warning with `--strict`.
+
+```json
+{ "data": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 24,
+    "issues": [
+      { "severity": "error", "rule": "missing-ref", "path": "knowledge/decisions/2026-12-03-use-supabase-for-auth.md", "line": 9, "id": "dec-7k2m9q4x", "message": "decided_in mtg-0000aaaa does not exist" },
+      { "severity": "warning", "rule": "freshness", "path": "knowledge/people/maria-lopez.md", "line": 18, "id": "per-3h8w2n6c", "message": "\"currently\" in an undated note without (as of YYYY-MM-DD)" }
+    ]
+} }
+```
+
+The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1 and `id` `null`, and are reported at the path the table names; a path filter keeps them only when it matches that path. Issues have severity `error`, `warning`, or `info`. Information is listed in `issues` but is counted as neither an error nor a warning, and does not make `--strict` fail. Domains remain linted even while their module is off. Issues are sorted by `path`, `line`, `rule`, then `message`. `line` is 1-based: the line of the offending frontmatter key or body line, or 1 when not locatable. `id` is `null` when the file has no readable id.
+
+| Rule | Sev | Schema §15 item |
+|---|---|---|
+| `not-a-note` | error | `.md` in a note folder without frontmatter `id` (§3.7) |
+| `unparseable` | error | frontmatter is not valid YAML |
+| `schema` | error | frontmatter fails the JSON Schema (incl. missing required field, summary > 400) |
+| `brain-config` | error | `brain.json` fails its schema (lint runs even then, §4) |
+| `id-format` | error | malformed ID, or a prefix that is not one of schema §1 (the prefix may differ from the current `type`, which can change) |
+| `id-duplicate` | error | same ID in two files |
+| `wrong-folder` | error | type outside its folder (schema §2); a source outside the folder of its key (`sources/notion/`, `sources/files/`, `sources/text/`, from 0.20.0 `sources/apps/`); a view outside the folder of its `view_kind` |
+| `missing-ref` | error | frontmatter reference or relation target does not exist |
+| `broken-link` | error | relative Markdown link to a missing file, in a note the brain writes: not checked in a source or a Document with `origin: whole` (0091) |
+| `wikilink` | error | `[[…]]` in the body of a note the brain writes (0002): not checked in a source or a Document with `origin: whole`, whose text is kept as it is (0091) |
+| `unknown-marker` | error | `^[…]` other than `^[inferred]`, `^[ambiguous]`, in a note the brain writes: not checked in a source or a Document with `origin: whole` (0091) |
+| `source-hash` | error | source body does not match `content_hash` |
+| `view-cited` | error | a note's `sources` cites a view |
+| `fact-timeline` | error | `facts` key without matching accepted timeline entry (unless contested) |
+| `supersession-pair` | error | one side of `supersedes`/`superseded_by` missing |
+| `meeting-backref` | error | `decided_in`/`raised_in` disagree with the meeting's lists |
+| `superseded-valid-until` | error | superseded decision without `valid_until` |
+| `superseded-unlinked` | error | superseded decision without a `superseded_by` relation (0005) |
+| `decision-sources` | error | decision without `sources` (0005) |
+| `memory-scope` | error | memory reach lists do not match `scope` |
+| `proposal-status` | error | proposal `status` and `decision` do not match schema §11.1 |
+| `notion-parts` | error | a source's `notion_parts` names a part above its body's part count (schema §4) |
+| `review-notes` | error | a `review_notes` lists a note that isn't a knowledge note, or a note another `review_notes` also lists (0041), unless one excluded it and the other has `deferred_from` = that one (0045) |
+| `source-replaces` | error | a source's `replaces` names a note that isn't a source (a missing id is `missing-ref`), or a source two others replace (0045) |
+| `unknown-lineage` | warning | a knowledge note's `sources` names a source or meeting whose input cannot be determined (no `source_key`, `extract_of` or meeting `source`): its evidence is never live while any suppression is active (0055, capture-and-review §5.1) |
+| `report-source-excluded` | warning | a line of a report links a note that a suppression restricts (whole, or some of its lines, timeline entries or facts): flagged "(source excluded)" at that line, never edited by the brain; the next refresh is written from `brain query`, which leaves the restricted claims out (capture-and-review §5.1) |
+| `workflow-record` | error | a record under `_workflows/` that isn't readable JSON or fails its `spec/schemas/workflow.schema.json` definition, a record whose id isn't its file name, or an item's `depends_on`, an artifact's `item`, an operation's `target` or an adoption map entry naming a record that doesn't exist (connected-workflows.md §12) |
+| `factory-record` | error | an entry of `brain.json` `factories` that breaks a check of schema §12 (a repeated id, name, repo or path; a repo, Area or Project that doesn't exist), or a non-ended workflow whose `destination.factory` is no entry (0.18.0). One issue per problem, at `brain.json`, line 1 |
+| `connected-record` | error | a file of `_connected/` (when present) that isn't readable JSON or fails `spec/schemas/connected.schema.json` (`$defs/rule` for `<app>.json`, whose `app` must be its file name; `$defs/passList` for `passed.json`), a rule's `area` or an `areas` entry naming no Area, a `files` entry whose `rule` has no rule file, a `files` entry repeated (`key`) or a `skipped` one (`rule` and `digest`) (0.20.0, capture-and-review §14.3, §14.6); `pull` refuses with `CONNECTED_UNREADABLE`. Any other file in `_connected/` is an error too. One issue per problem, at that path, line 1 |
+| `database-registry` | error | an entry of `brain.json` `databases` that breaks a check of schema §12 (a repeated `name`, or `app`, `id` and `sheet`; an `area` or `project` that doesn't exist); a warning for a `database:<name>` switch that is `on` with no entry in `source` or `reference` (0.20.0, 0134 §7). One issue per problem, at `brain.json`, line 1 |
+| `assistant-dismissals` | error | `_assistant/dismissals.json` (when present) isn't readable JSON, fails `$defs/dismissals` of `spec/schemas/assistant.schema.json`, or repeats a `key` ([assistant.md](../assistant.md) §8); `assistant findings` refuses with `DISMISSALS_UNREADABLE`. One issue per problem, at that path, line 1 |
+| `weekly-state` | error | `_weekly/state.json` (when present) isn't readable JSON, fails the state schema of `spec/schemas/weekly.schema.json`, or repeats a `key` in `shown` or `queued` or a week in `weeks` ([weekly-review.md](../weekly-review.md) §9.5; 0.15.0); `weekly plan` refuses with `WEEKLY_STATE_UNREADABLE`. One issue per problem, at that path, line 1 |
+| `suppression-record` | error | a file of `_suppressions/` (or the folder) cannot be read or is malformed (0055, capture-and-review §5.3); retrieval commands refuse with `SUPPRESSIONS_UNREADABLE` |
+| `proposal-items` | error | a `review_notes` `items` list that does not give every note, link and change exactly one immutable `it-` id, an item that refers to something the proposal does not hold, or an `item_decisions` entry that names no item or repeats one (0055, capture-and-review §7.2) |
+| `proposal-fingerprint` | error | a proposal's `fingerprint` that doesn't match it (schema §11.4): its `target`, `field`, merge pair (`target` and `merge_into`, different and sorted), a promotion's `source`, a theme's one learned Document; or an `evidence` id that names no meeting or source (0052, 0076) |
+| `extract-passages` | error | an extract source's `passages` does not list the `<!-- passage ¶n -->` paragraphs of its body in order, or a paragraph no longer matches its 8-hex hash (0055, capture-and-review §4.5) |
+| `passage-ref` | error | a `^[src-…#¶n:hash]` in a note body names a source that is not an extract, a passage it does not hold, or the wrong hash; or a note lists an extract in `sources` but cites none of its passages (0055, capture-and-review §5.1) |
+| `update-body` | error | an `update_body` proposal, or an `update_body` entry of a `review_notes`'s `changes`, whose target isn't a `reference` (0045) or is a `promoted` one (0049); an `update_body` entry is folded only in a proposal written before 0.16.0 (§5.6) |
+| `promoted-from` | error | a Document's `promoted_from` names a note that isn't a decision, or a learned Document with a `con-` id (a concept promoted before 0.9.1) (a missing id is `missing-ref`; set without `origin: promoted` is `schema`) (0049, 0071) |
+| `concept-retired` | error | a `type: concept` note: `concepts are learned Documents since 0.9.1; run brain upgrade` (0071, §5.15 step 5a) |
+| `product-file` | error | product-owned content differs from the installed package (§5.15, 0038) or, for skills, from the pin (0059, skills-delivery §6.4). Skills are compared against the lock (`pinned`, `drift`, `missing`, `incompatible`), against the package snapshot while `unpinned`, and not at all while `invalid`. One issue per case: a pinned skill's folder missing from `.agents/skills/` or `.claude/skills/` (path = the folder); a listed file in it missing, not a regular file or with different bytes; an entry in it the snapshot doesn't list (an unlisted folder is one issue; **Claude Code's sandbox leftover is not an entry**: an empty folder `.cc-writes`, or a folder `.claude` that holds nothing but an empty `.cc-writes`, which Claude Code's OS sandbox leaves wherever its shell stood; a `.cc-writes` that holds anything is reported, CC-459); `AGENTS.md` missing, its rules markers missing, out of order or duplicated, or its block differing from the template's (path `AGENTS.md`; always against the package); `.claude/agents/ultimate-assistant.md` missing or differing from the template's (that path; always against the package, [assistant.md](../assistant.md) §10). Folders the snapshot doesn't name are not checked. The message names the snapshot (`ultimate-brain-skills 1.2.0`; `ultimate-brain <version>` for `AGENTS.md`) and says: run `brain upgrade`, or file a finding. While `unpinned`, an invalid package snapshot is the broken-install case (§5.15) |
+| `skills-lock` | error | `skills.lock.json` is invalid (§5.28): `skills.lock.json is invalid (<reason>); run brain upgrade to rewrite it` |
+| `skills-incompatible` | error | the pin excludes the running CLI: the `SKILLS_INCOMPATIBLE` message (§5.28) |
+| `skills-unpinned` | info | no `skills.lock.json`: `skills are not pinned; run brain upgrade to pin them` |
+| `skills-update-available` | info | the pin is `pinned` or `drift` (lint doesn't tell them apart) and the package snapshot is compatible and has the pin's name with a higher version, or another name: `<package name> <version> is available (pinned: <name> <version>); run brain upgrade` |
+| `skill-duplicate` | error | a folder of a tree other than `N/` whose `SKILL.md` names a checked skill `N` (skills-delivery §5.2): `<path> also defines skill <N>; remove it, the pinned copy is <tree>/<N>` |
+| `skill-competing` | warning | a global copy (`~/.claude/skills/N`, `~/.agents/skills/N`, `~/.codex/skills/N`, any entry type) or the retired plugin enabled in `~/.claude/settings.json` or the brain's `.claude/settings.json` (skills-delivery §5.2). Paths keep the literal `~/`; without `HOME` the home checks are skipped |
+| `orphan` | warning | a `reviewed` knowledge note other than a domain, area, goal, project, meeting or memory, with no `area` and no `projects`, that no other knowledge note references or links (its id in any frontmatter field, a relation, or a body link to its file); proposals, views and sources don't count: `nothing links to it and it has no project or area` (0052) |
+| `note-size` | warning | a knowledge note whose body is over 10 KB (10,240 bytes of UTF-8): every knowledge type except Documents (`reference`) whose `origin` is `whole`, `part` (or absent) or `workflow`, which hold whole texts on purpose; learned and promoted Documents are checked, since they hold the brain's or the user's own text (0076 §7). Sources aren't knowledge notes and aren't checked |
+| `near-duplicate` | warning | a pair the `near_duplicate` signal finds (§5.32: one type, `draft` or `reviewed`, the same types left out, a name of one matching a name of the other), unless the pair's `merge:` fingerprint is held (schema §11.4: waiting for a decision, or skipped): one warning per pair, at the path of the note whose path sorts first, `may be the same <type> as "<title>" (<path>)` naming the other (0052) |
+| `unknown-key` | warning | frontmatter key that the type's schema does not declare: the core fields, plus the knowledge fields (knowledge types), plus the type's own fields. `why` on a person is unknown |
+| `freshness` | warning | schema §10 |
+| `summary-length` | warning | summary longer than 200 characters |
+| `no-sources` | warning | knowledge note without `sources`, except area, goal and project (often created in Notion) and decisions (an error, above) |
+| `view-stale` | warning | a view's generated block is out of date |
+| `index-stale` | warning | `index.md` would change on `brain index` (path `index.md`), or the structure block of `AGENTS.md` would (path `AGENTS.md`, §5.8.1) |
+| `agents-md-size` | warning | the brain's `AGENTS.md` is 28 KiB (28,672 bytes) or more: `AGENTS.md is <n> KiB; Codex reads only its first 32 KiB, so "My rules", at its end, may be cut: shorten "My rules".` (0.20.0, 0125 §4; [memory.md](../memory.md) §3.4) |

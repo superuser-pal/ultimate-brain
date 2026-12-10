@@ -22,7 +22,7 @@ test("brain-sync step 2 reads every database sync plan accepts (CC-131)", async 
 
 test("brain-sync formats.md and spec/cli.md §5.14.1 list every snapshot database key (CC-131)", async () => {
   const formats = (await readFile(".agents/skills/brain-sync/references/formats.md", "utf8")).split("\n").find((line) => line.startsWith("- `database`:"))!;
-  const spec = (await readFile("spec/cli.md", "utf8")).split("\n").find((line) => line.startsWith("- `database`: a key of `brain.json` `notion.databases`"))!;
+  const spec = (await readFile("spec/cli/sync-snapshot-format.md", "utf8")).split("\n").find((line) => line.startsWith("- `database`: a key of `brain.json` `notion.databases`"))!;
   for (const database of DATABASES) {
     assert.ok(formats.includes(`\`${database}\``), `formats.md doesn't list ${database}`);
     assert.ok(spec.includes(`\`${database}\``), `spec/cli.md §5.14.1 doesn't list ${database}`);

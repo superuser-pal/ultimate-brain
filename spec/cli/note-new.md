@@ -1,0 +1,112 @@
+Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4, §6) and the index of every section (§5).
+
+### 5.5 `brain note new`
+
+```text
+brain note new --input <file|-> [--dry-run]
+```
+
+Writes **new** notes (lifecycle `draft`, 0003; an attended ingest's notes become `reviewed` when their part's yes approves the part's `review_notes`, capture-and-review §7.3). Used by the ingest skill, by `apply` for `new_item` (written `reviewed`: the approval is the review, 0071), and by `sync apply` for Notion-created rows (which keep the lifecycle set in Notion). Never modifies an existing note; changes go through `proposal new`. Types `view` and `proposal` are refused (use `views` and `proposal new`).
+
+**Input:**
+```json
+{
+  "notes": [
+    {
+      "type": "decision",
+      "id": "dec-3f7k9m2q",
+      "title": "Use Supabase for auth",
+      "file_date": "2026-12-03",
+      "frontmatter": {
+        "summary": "Acme moves auth from Firebase to Supabase, agreed at the 3 Dec sync.",
+        "date": "2026-12-03",
+        "assessment": "provisional",
+        "area": "area-2m7c4h8n",
+        "projects": ["prj-9x4t1b7e"],
+        "sources": ["mtg-8c4n2p7w"]
+      },
+      "body": "## Decision\nUse Supabase for auth.\n\n## Context\n…\n"
+    }
+  ]
+}
+```
+
+| Key | Req | Rule |
+|---|---|---|
+| `type` | ✔ | any v1 type except `view`, `proposal` and `concept` (retired in 0.9.1: write a `reference` with `origin: learned`, 0071) |
+| `id` | | from `id new`; must match the type's prefix and be unused. Generated if absent |
+| `title` | ✔ | |
+| `file_date` | | for dated types without `date` (sources) |
+| `frontmatter` | ✔ | every other field. Must not contain `id`, `type`, `title`, `created`, `updated`, `lifecycle`, or for sources `content_hash` |
+| `body` | ✔ | Markdown; a trailing newline is added if missing |
+
+The CLI sets `created` = `updated` = today, `lifecycle: draft` (knowledge types; `reviewed` for domain, area, goal, project and org, 0070; a `whole` or `promoted` reference is the exception, see "Documents" below), and for sources `content_hash` (schema §4, over the body as written) and `captured` (default now). Files are laid out as §3.6.5 says. References in `frontmatter` may point to existing notes **or to other notes in the same batch**. The batch is validated as if written: schema, IDs, folder, references, and every lint error rule (§5.10) that concerns the new files. So a new decision whose `decided_in` names an *existing* meeting fails `meeting-backref`: put the meeting in the same batch, or use a `new_item` proposal, whose apply updates the meeting. Any error → `INPUT_INVALID`, with `details` pointing into the input (a reference to a missing note included), and nothing is written.
+
+**Source fields (0042, 0043).** A source item is also refused (`INPUT_INVALID`) when:
+- `repo`, `repo_path` and `commit` are not all present or all absent; `repo` doesn't name an entry of `brain.json` `repos`; `commit` isn't 40 lowercase hex; or the key isn't `file:`;
+- `attached_to` isn't the id of an existing source (or one earlier in the batch) that has no `attached_to` itself, or the key isn't `file:`;
+- `digest`, `notion_text` or `notion_parts` is given on a `minutes` or `capture` source or one with `attached_to`;
+- `notion_parts` is given without `notion_text: full`, or breaks schema §4 (malformed, out of order, overlapping, or above the body's part count);
+- `notion_text_requested` is given (only `source full-text` writes it);
+- `replaces` doesn't name an existing source (or one earlier in the batch), or names one that another source already replaces (0045);
+- `only_keep` is given on a `minutes` or `capture` source, or is empty (0049). An attached file may carry it: it takes its row's Only keep;
+- `keep` is given: it is the name before 0.6.0, still read on existing sources, never written again (use `only_keep`);
+- `notion_text` or `notion_parts` is given: retired in 0.6.0 (0049). The CLI no longer writes `notion_text` by the kind;
+- `area` isn't an existing area, or an entry of `projects` isn't an existing project (`UNKNOWN_ID`) (0050);
+- **a checked row's source** (0.16.0, 0098 §4 and §5, capture-and-review §12.5): `checked_from` doesn't name an existing source (or one earlier in the batch) of kind `document`, `email`, `chat` or `note`; or the key isn't `notion:`, or `kind` isn't `checked_from`'s; or `changes` is absent, empty, or has an entry that isn't one line starting `Dropped: ` or `Altered: ` with text after it; or `changes` is given without `checked_from`. `only_keep` is refused on it: its Document, when asked, is a whole one;
+- **a task source** (0.16.0, 0100 §2, capture-and-review §13.3): `kind: task` with a key that isn't `notion:`, or with `notion`, `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`.
+- **a pulled item** (0.20.0, capture-and-review §14.5, schema §4 source): a key `app:` without `pulled_by`, or whose app isn't `pulled_by`'s (`app:gmail/` with `gmail`, `app:drive/` with `drive`, `app:slack/` with `slack`, `app:sheets/` with a `database:<name>` whose entry has `app` `sheets`); `pulled_by` on a key that is neither `app:` nor a row's `notion:`; `keys_removed` given (only the CLI writes it); `replaces` on an `app:slack/` source (a message is never a version);
+- **a database row** (kind `row`): its key isn't `notion:` or `app:sheets/`; `pulled_by` isn't `database:<name>` of an entry of `brain.json` `databases` whose `state` is `source` and whose `app` fits the key; or it has `notion`, `digest`, `only_keep`, `attached_to`, `extract`, `checked_from` or `file_name`.
+- **its switch is off:** a source with `pulled_by` is refused with `SWITCH_OFF` while that switch is off (§5.44, `requireSwitch`), checked before anything is written.
+
+**Keys and tokens in a pulled item (0.20.0, capture-and-review §14.7).** For each source with `pulled_by`, before dedupe and before `content_hash`, the slug and the path are computed, the CLI takes out what the secret rules find (§5.45.1, `src/lib/secret-rules.ts`) in the body, in `title` and in every other string of its frontmatter; the brain's `secret_scan.allowed` fingerprints don't apply. In this order:
+1. **Private-key blocks,** over the whole text, not line by line. From the start of a `private-key` match to the end of the next END marker (`-----END `, optional words, `PRIVATE KEY`, ` BLOCK` for PGP, `-----`), on the same line or a later one, everything is replaced by one `[key removed: private-key]`; with no END marker after it, everything to the end of the text is. What is before the block and after its END marker stays. The rule itself is §5.45.1's and doesn't change: this is what removal does with its match.
+2. **Every other rule,** line by line: each match is replaced by `[key removed: <rule>]`.
+
+It writes `keys_removed: <n>` when `n` > 0, a block counting once, and the item's entry in `created` gains `keys_removed: [ { "rule", "count" } ]`, sorted by rule, with `"to_end": true` on `private-key` when a block had no END marker. The value is never printed, logged or hashed. A `whole` Document of such a source holds the body as written, keys removed. Other sources are not changed: a key in text you paste is the commit scan's (§5.45).
+
+**The original of a checked row is not taken in (`CHECKED_ORIGINAL`, capture-and-review §12.7).** Once a source with `checked_from` = X exists (in the brain or earlier in the batch), a knowledge note of the batch whose `sources` lists X is refused: `INPUT_INVALID`, pointer `/notes/<i>/frontmatter/sources`, message `CHECKED_ORIGINAL: <X> was taken in as its checked version <id>; cite that`. A `whole` Document of X, written before its checked version, is not a new note and isn't touched.
+
+**Documents (0049, schema §4 reference).** A `reference` item is also refused (`INPUT_INVALID`) when:
+- `origin` is absent;
+- `origin: whole` and `sources` isn't exactly one source id (`src-`), or the body isn't byte for byte that source's body (its hash isn't the source's `content_hash`);
+- `origin: promoted` and `promoted_from` doesn't name an existing decision, or another `promoted` Document already names it, or names one whose `lifecycle` isn't `reviewed` or `disputed` (Promote is on decisions only since 0.9.1, and only reviewed knowledge is promoted, since the Document of a draft or archived note would get no page: 0071). **Promote to document is asked in the session** (0.16.0, 0099 §9): "promote the decision on … to a document"; the skill resolves the decision by title and alias, as for any value, and writes the Document with this command after the user's yes. Up to 0.15.x it came from a ticked Promote asked on a Decisions row (§5.14.2);
+- `promoted_from` is set without `origin: promoted`;
+- `origin: workflow` without `workflow: { id, artifact }`, or `workflow` set with another `origin` (connected-workflows.md §6.3);
+- `origin: part` (0.16.0, 0098 §4): a part of an input is a checked row now (capture-and-review §12.2), whose Document is a whole one; a `part` Document written before stays valid;
+- `question` is given and isn't an existing question (`UNKNOWN_ID`, `INPUT_INVALID`), or the Document isn't `whole` with a `task` source (0100 §2, capture-and-review §13.4).
+
+The CLI writes `lifecycle: reviewed` for `origin: whole` (the source's own text needs no decision), for `origin: workflow` (the user approved the artifact) and for a decision with `workflow` (the same approval, 0071), the note's current `lifecycle` for `origin: promoted`, and `draft` otherwise (`learned`). A second `whole` Document of the same source is not written: it is reported in `skipped` with reason `ALREADY_KEPT` and the existing id, like a duplicate source.
+
+**Source dedupe:** a source is a duplicate if an existing source, or one earlier in the same batch, has the same `content_hash`, **or** the same `source_key` when that key is `file:` (the same original file, whatever the converter produced) or the source's `kind` is `capture` (the same Inbox row, even after an edit) (0032), `task` (the same task page, 0100) or it has `checked_from` (the same checked row, 0098), or, from 0.20.0, its key is `app:` or its `kind` is `row` (the same item of an app or row of a database: capture-and-review §14.5). **A version (0045):** a source with `replaces` is compared by `content_hash` only, so a corrected capture or file can be read again; the same text is still a `DUPLICATE_SOURCE`. A duplicate is not written and is reported in `skipped` with the existing id. This is how the ingest skips minutes it has already ingested (synthesis §5 step 2). Other items in the batch that reference the skipped source's input `id` are an error, so the skill must check `skipped` with `--dry-run` first, or snapshot the source in its own batch.
+
+**A person or org the brain withholds (CC-207; eligibility.md §6, §7).** The ingest finds the people and orgs a new input names through `brain query`, which returns no name it withholds: a note restricted whole shows nothing, a note in the awaiting-cleanup form (§5.13) shows no title or aliases, and a note whose only change is a dropped summary shows no aliases. Without this rule the ingest would write a second note for the same person (`dana-whitfield-2.md`) on every input that names them. So a `person` or `org` item is **not written** when the slug (§3.8) of its `title`, or of one of its `frontmatter.aliases`, equals the slug of a **withheld name** of an existing note of the same type: its title and aliases when an answer surface leaves it out whole or returns it in the awaiting-cleanup form, and otherwise each alias the answer surface leaves out. It is reported in `skipped`:
+
+```json
+{ "input_index": 2, "reason": "WITHHELD_MATCH", "existing": "per-3k8m2q7x", "cite": "person per-3k8m2q7x, title withheld: awaiting cleanup" }
+```
+
+- `existing` is the matching note's id (when several match, the lowest id), and `cite` the label an answer cites it by (eligibility.md §6 rules 3 and 4), present only when its title is withheld. A note whose title is shown (only an alias matched) has no `cite`: `brain query --read <existing>` returns its title and path. The skip never carries the note's title, path, aliases or any other field, and the human output names it by id: `skipped notes[2]: matches person per-3k8m2q7x, whose name the brain withholds; not created again`.
+- **Administrative, not an answer** (eligibility.md §7). The rule runs only on this write path, against a name the caller supplied, and returns an id and a label, as a lookup by `source_key` returns a location. It is no wider than the `-2` a taken slug already gives a title. `brain query` does not change, and the skip is never answer evidence: an agent that asks "is Dana Whitfield in the brain?" reads `query`, which still shows nothing.
+- **Names the brain shows are not compared.** A person `brain query` returns by name is the ingest's to match and judge (a namesake at another org is a question for the user); this rule doesn't refuse a duplicate of it.
+- **`distinct_from`** (optional item key, a list of ids): the user said the new person or org is not that note ("that's another Dana"). A note it lists is not a match, so the item is written (with the usual `-2` path when the slug is taken). Each entry must be the id of an existing note of the item's type (`INPUT_INVALID` otherwise); it goes only with `person` and `org` and is not written to the file. A `new_item`'s `note` (§5.6) does not take it.
+- **Where it applies:** `brain note new` only. A `new_item` the user approved (§5.7) and a Notion row the user created (`sync apply`, §5.14) are the user's own and are written as before.
+- As for a duplicate source, other items in the batch that reference the skipped item's input `id` are an error: the skill runs `--dry-run` first and uses `existing` in their place (a meeting's `attendees`, a project's `people`). With no suppression record in the brain nothing is withheld and nothing is compared. A batch with a `person` or `org` item reads `_suppressions/`, and an unreadable record fails it with `SUPPRESSIONS_UNREADABLE` (eligibility.md §3).
+
+Input ids are checked (`ID_IN_USE`) before dedupe, so re-running a batch that supplies its own ids fails instead of being skipped; skills that re-run should let the CLI generate ids or check with `--dry-run`. A body's CRLF line endings are written as LF, except in a source, where they are an `INPUT_INVALID` error (its hash covers the exact bytes). The batch is refused if it adds a lint error to **any** note, not only the new ones (for example a new meeting whose id an existing question already names in `raised_in`).
+
+Each written note logs `note-new <id> "<title>"`.
+
+```json
+{ "data": {
+    "created": [
+      { "id": "src-4m9q2x7c", "type": "source", "title": "Acme sync (Notion minutes)", "path": "sources/notion/2026-12-03-acme-sync-notion-minutes.md" },
+      { "id": "dec-3f7k9m2q", "type": "decision", "title": "Use Supabase for auth", "path": "knowledge/decisions/2026-12-03-use-supabase-for-auth.md" }
+    ],
+    "skipped": [],
+    "dry_run": false
+} }
+```
+Skipped item: `{ "input_index": 0, "reason": "DUPLICATE_SOURCE", "existing": "src-7w3c9k5m" }` (or `ALREADY_KEPT` with a `ref-` id, or `WITHHELD_MATCH` with a `per-` or `org-` id and, when its title is withheld, `cite`).
+
+Errors: `INPUT_UNREADABLE`, `INPUT_INVALID` (incl. refused type, forbidden key, missing reference, lint error in a new file, a bad `distinct_from`), `ID_IN_USE`, `SUPPRESSIONS_UNREADABLE` (exit 5; a batch with a `person` or `org` item), `SWITCH_OFF` (a source with `pulled_by`, 0.20.0).

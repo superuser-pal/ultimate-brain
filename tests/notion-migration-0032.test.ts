@@ -198,7 +198,7 @@ test("A5 to A8 are the design's buttons, views and layouts", async () => {
 
 test("the brief toggles: A9 to A12 rename what cli.md finds, and brain-assistant.md says the new names only", async () => {
   const migration = await read(MIGRATION);
-  const cli = await read("spec/cli.md");
+  const cli = await read("spec/cli/sync-render.md");
   assert.match(cli, /else of a toggle heading named "Brief" \(its name before 0\.19\.0; migration 0032 renames it, and the skill never does\)/);
   const a9 = between(migration, "### A9 · ", "\n###");
   assert.match(a9, /\*\*Area brain brief\*\* on an Area page and \*\*Project brief\*\* on a Project page/);
