@@ -24,6 +24,10 @@ export function journalExists(root: string): boolean {
   try { return readdirSync(join(root, DIR)).some((name) => name.endsWith(".json")); } catch { return false; }
 }
 
+export function refuseInterruptedWrite(root: string): void {
+  if (journalExists(root)) throw new BrainError("RECOVERY_NEEDED", "An interrupted operation left a journal: run `brain recover` first");
+}
+
 async function git(root: string, args: string[]): Promise<string> {
   const { stdout } = await exec("git", args, { cwd: root, maxBuffer: 16 * 1024 * 1024 });
   return stdout;

@@ -2,7 +2,7 @@ import type { AgentProcess } from "./agent-start.ts";
 import { parseArgs, type OptionSpec, type ParsedArgs } from "./args.ts";
 import { openBrain, type Brain } from "./brain.ts";
 import { BrainError, exitCodeFor } from "./errors.ts";
-import { journalExists } from "./journal.ts";
+import { refuseInterruptedWrite } from "./journal.ts";
 import { guardPin, PIN_EXEMPT } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import type { SecureStore } from "./secure-store.ts";
@@ -101,7 +101,7 @@ export async function runCommand(
         homeDirectory: environment.homeDirectory,
       }, command.allowInvalidBrainConfig);
       brainRoot = brain.root;
-      if (!JOURNAL_EXEMPT.has(command.name) && journalExists(brain.root)) throw new BrainError("RECOVERY_NEEDED", "An interrupted operation left a journal: run `brain recover` first");
+      if (!JOURNAL_EXEMPT.has(command.name)) refuseInterruptedWrite(brain.root);
       if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
     }
 

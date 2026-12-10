@@ -132,7 +132,7 @@ Asked in any session ("what do you use about me here?", "what do you know about 
 | Memories that reach this folder | each memory with its reach (`scope` and its list) and `inferred` or `unverified` beside it when so (§2.2) | say what is wrong: the closing review offers the correction or the supersession (§6.2) |
 | What to track | each Area's `track` list (setup.md §11): every Area that isn't archived, in the brain; the caller's Area, in a linked folder | ask to change it: the Area's `track` proposal (setup.md §11) |
 
-- Only what `brain recall --list` returns is listed: the CLI computes reach and eligibility (§2), so the skill never rebuilds them, and a memory §2 excludes is never named. A memory in the awaiting-cleanup form is listed by its `cite` (§5.3).
+- Only what `brain recall --list` returns is listed: the CLI computes reach and eligibility (§2), so the skill never rebuilds them, and a memory §2 excludes is never named. A memory in the awaiting-cleanup form is listed by its `cite` (§5.3), and so is an Area whose title is withheld, with no `track` line (cli.md §5.33).
 - **Never stored and never published:** the list is an answer in chat only, never a view, a report or a Document, and never sent to Notion (0008, CC-345). It is the one answer that rests on memories by design (0112's rules for every feature).
 - Both agents give the same list; nothing in it differs between Claude Code and Codex.
 

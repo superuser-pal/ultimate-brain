@@ -27,9 +27,10 @@ function note(id: string, type: string, attributes: Record<string, unknown>, bod
   const raw = `---\n${Object.entries(all).map(([k, v]) => yaml(k, v)).join("\n")}\n---\n${body}`;
   return { id, type, path: `knowledge/${id}.md`, attributes: all, body, raw, ...extra } as unknown as Note;
 }
-const search = (notes: readonly Note[], question: string, context = NONE, eligible?: (note: Note) => Note | null) =>
+const all = (note: Note): Note | null => note;
+const search = (notes: readonly Note[], question: string, context = NONE, eligible = all) =>
   searchCandidates(notes, queryTerms(question), TYPES, context, eligible);
-const ids = (notes: readonly Note[], question: string, context = NONE, eligible?: (note: Note) => Note | null) =>
+const ids = (notes: readonly Note[], question: string, context = NONE, eligible = all) =>
   search(notes, question, context, eligible).candidates.map((candidate) => candidate.id);
 
 const world = () => [
@@ -69,7 +70,7 @@ test("the named subject's notes rank on the other terms; the most specific name 
 
 test("recall's ranking is unchanged: rankCandidates has no word forms, no vocabulary and no subject (retrieval.md §1)", () => {
   const memories = [note("mem-aaaa0001", "memory", { title: "Budgets are approved monthly" }, "budget money\n"), note("mem-aaaa0002", "memory", { title: "Money" }, "spend\n")];
-  const ranked = rankCandidates(memories, queryTerms("budgets"), queryTypes("memory"), NONE).map((candidate) => candidate.id);
+  const ranked = rankCandidates(memories, queryTerms("budgets"), queryTypes("memory"), NONE, all).map((candidate) => candidate.id);
   assert.deepEqual(ranked, ["mem-aaaa0001"], "budgets matches only its own prefix, not money or spend");
 });
 
@@ -264,7 +265,7 @@ test("a memory candidate carries its schema confidence; no other type and no mem
     note("dec-conf0006", "decision", { title: "Screenshots in every review", confidence: "inferred" }, "We attach screenshots.\n"),
   ];
   const types = new Set(["memory", "decision"]);
-  const by = Object.fromEntries(searchCandidates(notes, queryTerms("screenshots"), types, NONE).candidates.map((c) => [c.id, c]));
+  const by = Object.fromEntries(searchCandidates(notes, queryTerms("screenshots"), types, NONE, all).candidates.map((c) => [c.id, c]));
   assert.equal(by["mem-conf0001"]!.confidence, "inferred");
   assert.equal(by["mem-conf0002"]!.confidence, "verified");
   assert.equal(by["mem-conf0003"]!.confidence, "unverified");
