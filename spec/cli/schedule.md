@@ -153,9 +153,9 @@ Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.
 | `outcome` | When | Extra keys |
 |---|---|---|
 | `running` | from the start until it ends | — |
-| `complete` | the run ended with `Run outcome: complete.` or `Run outcome: nothing.` (§5.21.4) | `nothing` (`true` for `nothing`), `says`: the line's sentence |
-| `waiting` | the run ended with `Run outcome: waiting.`: it needs the user before its work can go on | `says`: the question |
-| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `timeout`, `exit`, `no-outcome`, `died`, `wrote-outside`; `exit` (the code) with `exit`; `paths` (at most 10, relative) with `wrote-outside` |
+| `complete` | the run exited 0 and ended with `Run outcome: complete.` or `Run outcome: nothing.` (§5.21.4) | `nothing` (`true` for `nothing`), `says`: the line's sentence |
+| `waiting` | the run exited 0 and ended with `Run outcome: waiting.`: it needs the user before its work can go on | `says`: the question |
+| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `timeout`, `exit`, `no-outcome`, `died`, `wrote-outside`, `git-unreadable` (§5.21.3 step 9); `exit` (the code) with `exit`; `paths` (at most 10, relative) with `wrote-outside` |
 | `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11) |
 | `paused` | its slot fell while the schedule was paused | — |
 
@@ -186,7 +186,7 @@ The output keeps its shape: `label` and `path` are the one entry's, `removed` li
 - `Run outcome: waiting. <the question>`: it needs the user before its work can go on; a question the user could answer is never `failed`;
 - `Not run: <reason>. <sentence>`: it stopped before its work, as §6.1 says for `off-working-branch`.
 
-The module reads, in this order: a sign-in failure (below) → `failed`, `sign-in`; a `Not run:` line → `not-run`; a `Run outcome:` line → its outcome; a non-zero exit code → `failed`, `exit`; else `failed`, `no-outcome`. Only the last non-empty line of standard output is read for the outcome; the whole output goes to the entry's log file, as before.
+The module reads, in this order: a sign-in failure (below) → `failed`, `sign-in`; a non-zero exit code, or none (the agent was ended by a signal) → `failed`, `exit`, whatever was printed (0142 §3.1); a `Not run:` line → `not-run`; a `Run outcome:` line → its outcome; else `failed`, `no-outcome`. Only the last non-empty line of standard output is read for the outcome; the whole output goes to the entry's log file, as before.
 
 **The sign-in failure** (0125 Q3). The run could not sign in to its agent:
 - **Claude Code:** standard error or output holds `Not logged in`, `Login expired` or `Login reached its time limit` (the messages of [authentication](https://code.claude.com/docs/en/authentication), read 2026-12-07). Its credentials are in the macOS Keychain on macOS and in `%USERPROFILE%\.claude\.credentials.json` on Windows (same page). Whether a launchd job and a Task Scheduler job read them is not stated, and **CC-379's check closes it**: one scheduled run on each system, signed in, its outcome named in its PR.
@@ -196,7 +196,7 @@ The module reads, in this order: a sign-in failure (below) → `failed`, `sign-i
 
 #### 5.21.5 Each job's write list, in plain words
 
-The job table holds, per job, what `schedule show` prints (§5.21.6) and the **write list** that `run-due` checks (§5.21.3 step 9), from the same entries, so the words and the behaviour can't drift (0112 §5, 0123 §7). A path is **changed by the run** when it is in a commit made after the baseline (`git diff --name-only <baseline>..HEAD`), or it is listed by `git status --porcelain` at the end and either wasn't listed in the baseline or now has other content (§5.21.3 step 5). Work the user left uncommitted before the run is therefore not the run's. A file the user commits or edits in the brain while a run is going can't be told from the run's own and counts; the warning names its paths (§5.2), so the user can tell. `brain.json` is compared key by key, and `AGENTS.md` outside its structure block (§5.8.1) byte by byte.
+The job table holds, per job, what `schedule show` prints (§5.21.6) and the **write list** that `run-due` checks (§5.21.3 step 9), from the same entries, so the words and the behaviour can't drift (0112 §5, 0123 §7). A path is **changed by the run** when it is in a commit made after the baseline (`git diff --name-only <baseline>..HEAD`), or it is listed by `git status --porcelain` at the end and wasn't listed in the baseline, or it was listed in the baseline and now has other content (§5.21.3 step 5), whether or not `git status` still lists it: a file edited before the run and put back to `HEAD`, deleted or edited again during it is changed by the run (0142 §3.1). Work the user left uncommitted before the run, and the run left as it was, is therefore not the run's. Each of these Git commands must succeed, or the check fails (§5.21.3 step 9); a repository with no commit yet is read, not a failure. A file the user commits or edits in the brain while a run is going can't be told from the run's own and counts; the warning names its paths (§5.2), so the user can tell. `brain.json` is compared key by key, and `AGENTS.md` outside its structure block (§5.8.1) byte by byte.
 
 | | `catch-up` | `weekly-review` |
 |---|---|---|
