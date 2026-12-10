@@ -8,7 +8,7 @@ import type { Workspace } from "./workspace.ts";
 const CLEANUP_KINDS = new Set(["remove", "restore", "independence"]);
 const NOTE_ID = /^[a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8}$/;
 const NO_INPUT_KEY = /^(?:agent:[a-z0-9-]+\/\S+|notion-edit|user-correction:prp-[0-9a-hjkmnp-tv-z]{8})$/;
-const SOURCE_KEY = /^(?:notion:[0-9a-f-]{32,36}|url:https:\/\/\S+|file:sha256:[0-9a-f]{64})$/;
+const SOURCE_KEY = /^(?:notion:[0-9a-f-]{32,36}|url:https:\/\/\S+|file:sha256:[0-9a-f]{64}|app:(?:gmail|drive|slack|sheets)\/\S+)$/;
 
 export interface Withheld { whole: boolean; changes: Set<number>; notes: Set<string>; links: Set<number> }
 

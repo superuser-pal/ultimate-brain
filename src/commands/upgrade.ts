@@ -16,7 +16,7 @@ import { storedBlock, storedModules, withModules } from "../lib/modules.ts";
 import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "../lib/notes.ts";
 import { planStructureText, readAgentsMarkdown, structureBlock } from "../lib/structure.ts";
 import { indexNotes, loadSuppressions, type Loaded } from "../lib/suppressions.ts";
-import { assertPlainPath, installedProduct, SUB_AGENT } from "../lib/skills.ts";
+import { assertPlainPath, installedProduct, SUB_AGENTS } from "../lib/skills.ts";
 import { notionMigrations, notionMigrationsLine } from "../lib/notion-migrations.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
@@ -106,12 +106,14 @@ export const upgradeCommand: Command = {
     else changes.push({ path: "AGENTS.md", action: "updated", content: agentsText! });
     if (!(await exists(join(root, "CLAUDE.md")))) changes.push({ path: "CLAUDE.md", action: "created", content: "@AGENTS.md\n" });
     else unchanged += 1;
-    const agentTemplate = await readFile(join(product.root, "templates/brain", SUB_AGENT));
-    await assertPlainPath(root, SUB_AGENT);
-    const agentBefore = await readOptionalBuffer(join(root, SUB_AGENT));
-    if (agentBefore === null) changes.push({ path: SUB_AGENT, action: "created", content: agentTemplate });
-    else if (agentBefore.equals(agentTemplate)) unchanged += 1;
-    else changes.push({ path: SUB_AGENT, action: "updated", content: agentTemplate });
+    for (const path of SUB_AGENTS) {
+      const agentTemplate = await readFile(join(product.root, "templates/brain", path));
+      await assertPlainPath(root, path);
+      const agentBefore = await readOptionalBuffer(join(root, path));
+      if (agentBefore === null) changes.push({ path, action: "created", content: agentTemplate });
+      else if (agentBefore.equals(agentTemplate)) unchanged += 1;
+      else changes.push({ path, action: "updated", content: agentTemplate });
+    }
 
     await assertPlainPath(root, ".gitignore");
     const ignoreBefore = await readOptionalBuffer(join(root, ".gitignore"));

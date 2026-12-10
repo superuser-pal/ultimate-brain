@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "id": "1InvoiceNovember00000000000000001",
+      "tags": [
+        "1FoLdErIdAbCdEfGhIjKlMnOpQrSt",
+        "1RoOtFoLdErIdAbCdEfGhIjKlMn"
+      ],
+      "changed": "2026-11-30T09:00:00.000Z",
+      "mime": "application/pdf",
+      "path": "Invoices/2026-11.pdf"
+    },
+    {
+      "id": "1PriceList000000000000000000000002",
+      "tags": [
+        "1RoOtFoLdErIdAbCdEfGhIjKlMn"
+      ],
+      "changed": "2026-11-20T09:00:00.000Z",
+      "mime": "application/vnd.google-apps.spreadsheet",
+      "path": "Price list"
+    },
+    {
+      "id": "1Photo00000000000000000000000000003",
+      "tags": [
+        "1RoOtFoLdErIdAbCdEfGhIjKlMn"
+      ],
+      "changed": "2026-11-21T09:00:00.000Z",
+      "mime": "image/png",
+      "path": "Photo.png"
+    }
+  ]
+}
