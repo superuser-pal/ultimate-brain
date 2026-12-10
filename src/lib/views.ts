@@ -12,6 +12,7 @@ export interface DerivedView {
 }
 
 const CURRENT_ASSESSMENTS = new Set(["accepted", "provisional", "contested"]);
+export const RECENT_DECISIONS = 5;
 const WAITING = "waiting for your decision";
 
 export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[], options: { documents?: boolean } = {}): DerivedView {
@@ -121,19 +122,25 @@ function areaBriefSections(
   return [projectsSection, recentDecisions(notes, belongs, add), openQuestions(notes, belongs, add, 10)];
 }
 
-function recentDecisions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string): string[] {
-  const candidates = notes
+export function currentDecisions(notes: readonly Note[], belongs: (note: Note) => boolean): Note[] {
+  return notes
     .filter((note) => note.type === "decision" && belongs(note) && CURRENT_ASSESSMENTS.has(String(note.attributes.assessment)))
     .sort(sortDescendingBy("date"));
-  return reviewedSection("## Recent decisions", candidates, 5, (decision) =>
+}
+
+export function unansweredQuestions(notes: readonly Note[], belongs: (note: Note) => boolean): Note[] {
+  return notes
+    .filter((note) => note.type === "question" && belongs(note) && note.attributes.answer === undefined && note.attributes.dropped === undefined)
+    .sort(sortDescendingBy("created"));
+}
+
+function recentDecisions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string): string[] {
+  return reviewedSection("## Recent decisions", currentDecisions(notes, belongs), RECENT_DECISIONS, (decision) =>
     `- ${text(decision.attributes.date)} — ${add(decision)} (${text(decision.attributes.assessment)})`);
 }
 
 function openQuestions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string, limit: number): string[] {
-  const candidates = notes
-    .filter((note) => note.type === "question" && belongs(note) && note.attributes.answer === undefined && note.attributes.dropped === undefined)
-    .sort(sortDescendingBy("created"));
-  return reviewedSection("## Open questions and risks", candidates, limit, (question) => {
+  return reviewedSection("## Open questions and risks", unansweredQuestions(notes, belongs), limit, (question) => {
     const task = typeof question.attributes.task === "string" && question.attributes.task !== "" ? ` · [task](${taskUrl(question.attributes.task)})` : "";
     return `- ${add(question)}${question.attributes.kind === "risk" ? " (risk)" : ""}${task}`;
   });
@@ -206,7 +213,7 @@ function documentsSection(notes: readonly Note[], belongs: (note: Note) => boole
   return ["## Documents", ...lines];
 }
 
-function belongsToProject(note: Note, project: Note): boolean {
+export function belongsToProject(note: Note, project: Note): boolean {
   return list(note.attributes.projects).includes(project.id);
 }
 
@@ -228,7 +235,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function formatFactKey(key: string): string {
+export function formatFactKey(key: string): string {
   return key.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase());
 }
 

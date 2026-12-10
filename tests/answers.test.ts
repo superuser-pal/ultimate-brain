@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { findCandidates, findMemories, listReach, openingPack, readInFull, type AnswerCaller } from "../src/lib/answers.ts";
+import { findCandidates, findMemories, keyLayer, listReach, openingPack, readInFull, type AnswerCaller } from "../src/lib/answers.ts";
 import { openBrain, type Brain } from "../src/lib/brain.ts";
 import { queryTypes, type QueryType } from "../src/lib/query.ts";
 import { ANSWERS, answersWorld, EXCLUDED_LINE, EXCLUDED_WORD, INPUT, LIVE_LINE, MEMORY, PARTLY_WITHHELD, PROPOSAL, put, recordedAnswer } from "./answers-world.ts";
@@ -95,6 +95,7 @@ const everyAnswer = (brainOpened: Brain, caller: AnswerCaller): (() => Promise<u
   () => openingPack(brainOpened, caller, { budget: 4000 }),
   () => findMemories(brainOpened, caller, { query: "database wombat", limit: 50, includeSuperseded: false }),
   () => listReach(brainOpened, caller),
+  () => keyLayer(brainOpened, caller),
 ];
 
 function keysOf(value: unknown): string[] {

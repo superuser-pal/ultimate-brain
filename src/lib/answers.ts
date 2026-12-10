@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
+import { selectKeyLayer, type KeyLayer } from "./key-layer.ts";
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
@@ -13,7 +14,7 @@ import { leftOutCounts } from "./scan-warnings.ts";
 import { guardPin } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import { styleLines } from "./style.ts";
-import { answerNote, contextFor, requireSuppressions, viewDependencies, withheldView, type Loaded, type WithheldView } from "./suppressions.ts";
+import { answerNote, contextFor, nothingRestricted, requireSuppressions, viewDependencies, withheldView, type Loaded, type WithheldView } from "./suppressions.ts";
 
 export const RULES_BLOCK_LINE = "The brain's own rules, in AGENTS.md between its rules markers; an upgrade changes them, you don't.";
 
@@ -47,7 +48,7 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   return { data: { context, notes: readNotes(notes, args.ids, rule.eligible, rule.viewWithheld) }, warnings };
 }
 
-export async function openingPack(brain: Brain, caller: AnswerCaller, args: { budget: number; task?: string }): Promise<Answer<Pack>> {
+export async function openingPack(brain: Brain, caller: AnswerCaller, args: { budget: number; task?: string; unrestricted?: boolean }): Promise<Answer<Pack>> {
   const { notes, loaded, warnings, root, identity } = await openBrainFor(brain, caller);
   const work = await readWork(root, notes, brain.config);
   return { data: buildPack({ notes, loaded, caller: identity, work, ...args }), warnings };
@@ -73,6 +74,12 @@ export async function listReach(brain: Brain, caller: AnswerCaller): Promise<Ans
     },
     warnings,
   };
+}
+
+export async function keyLayer(brain: Brain, caller: AnswerCaller): Promise<Answer<KeyLayer>> {
+  const { notes, loaded, warnings } = await openBrainFor(brain, caller);
+  const exclusions = contextFor(notes, loaded);
+  return { data: selectKeyLayer(notes, (note) => nothingRestricted(note, exclusions), brain.config), warnings };
 }
 
 function guard(brain: Brain): void {

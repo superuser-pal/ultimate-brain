@@ -126,13 +126,13 @@ async function isSymlink(path: string): Promise<boolean> {
   }
 }
 
-function live(note: Note): boolean {
+export function live(note: Note): boolean {
   const notionFields = note.attributes.notion_fields;
   const archived = typeof notionFields === "object" && notionFields !== null && (notionFields as Record<string, unknown>).archived === true;
   return note.attributes.lifecycle !== "archived" && !archived;
 }
 
-function activeOrUnsynced(project: Note): boolean {
+export function activeOrUnsynced(project: Note): boolean {
   const notionFields = project.attributes.notion_fields;
   const status = typeof notionFields === "object" && notionFields !== null ? (notionFields as Record<string, unknown>).status : undefined;
   return status === undefined || status === null || status === "Active";
@@ -148,7 +148,7 @@ function sorted(notes: readonly Note[]): Note[] {
   return [...notes].sort((a, b) => compareCodePoints(key(a), key(b)) || compareCodePoints(a.id, b.id));
 }
 
-function oneLine(value: string): string {
+export function oneLine(value: string): string {
   return value.replace(/[ \t]*(?:\r\n|\r|\n)[ \t]*/g, " ").trim();
 }
 
