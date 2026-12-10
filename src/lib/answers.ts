@@ -58,17 +58,20 @@ export async function findMemories(brain: Brain, caller: AnswerCaller, args: { q
   return { data: searchMemories(notes, loaded, identity, args.query, args.limit, args.includeSuperseded), warnings };
 }
 
-export async function listReach(brain: Brain, caller: AnswerCaller): Promise<Reach> {
-  const { notes, loaded, root, identity } = await openBrainFor(brain, caller);
+export async function listReach(brain: Brain, caller: AnswerCaller): Promise<Answer<Reach>> {
+  const { notes, loaded, warnings, root, identity } = await openBrainFor(brain, caller);
   const inBrain = (await realpath(root)) === (await realpath(brain.root));
   return {
-    caller: { ...identity, brain: inBrain },
-    style: styleLines(brain.config),
-    rules_block: RULES_BLOCK_LINE,
-    rules: await readMyRules(brain.root),
-    rules_apply_here: inBrain,
-    memories: listMemories(notes, loaded, identity),
-    track: trackLists(notes, loaded, identity, inBrain),
+    data: {
+      caller: { ...identity, brain: inBrain },
+      style: styleLines(brain.config),
+      rules_block: RULES_BLOCK_LINE,
+      rules: await readMyRules(brain.root),
+      rules_apply_here: inBrain,
+      memories: listMemories(notes, loaded, identity),
+      track: trackLists(notes, loaded, identity, inBrain),
+    },
+    warnings,
   };
 }
 

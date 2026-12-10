@@ -36,7 +36,7 @@ test("an answer shows nothing of a note it can't parse, only how many files it l
     const output = await bothOutputs([...args, ...(args[0] === "reflect" ? [] : ["--repo", repo]), "--brain", dir]);
     assert.doesNotMatch(output.normal, /zebra|salary/i, args.join(" "));
     assert.doesNotMatch(output.json, /zebra|salary/i, args.join(" "));
-    assert.deepEqual(output.warnings, args.includes("--list") ? [] : left, args.join(" "));
+    assert.deepEqual(output.warnings, left, args.join(" "));
   }
 });
 
@@ -122,8 +122,8 @@ test("the answer module returns no raw text, no excluded text, and no memory out
 
 test("the answer module reads for the caller it is given: another folder gets only general memories", async (context) => {
   const { dir } = await answersWorld(context);
-  const { memories } = await listReach(await openBrain({ brainFlag: dir }), { folder: dirname(dir) });
-  assert.deepEqual(memories.map((memory) => memory.id), [MEMORY.general]);
+  const { data } = await listReach(await openBrain({ brainFlag: dir }), { folder: dirname(dir) });
+  assert.deepEqual(data.memories.map((memory) => memory.id), [MEMORY.general]);
 });
 
 test("the answer module never returns a proposal, even to a caller that gets the type past the compiler", async (context) => {
@@ -190,4 +190,25 @@ test("recall --list shows a memory with an excluded claim by its id too", async 
   const memory = JSON.parse(output.json).data.memories.find((entry: { id: string }) => entry.id === "mem-bbbb0001");
   assert.equal(memory.path, null);
   assert.equal(memory.cite, "memory mem-bbbb0001, title withheld: awaiting cleanup");
+});
+
+test("recall --list says when an Area or a memory it can't read may be missing, with none of the file's text (eligibility.md §3)", async (context) => {
+  const broken = {
+    "areas/salary-zebra95k.md": "---\nid: area-brkn0001\ntype: area\ntitle: Salary is ZEBRA95k: from May\ntrack: [zebra renewals]\nlifecycle: reviewed\n---\nThe zebra salary.\n",
+    "memories/2026/12/2026-12-01-salary-zebra95k.md": "---\nid: mem-brkn0001\ntype: memory\ntitle: Salary is ZEBRA95k: from May\nscope: general\nlifecycle: reviewed\n---\nThe zebra salary.\n",
+  };
+  const message = "1 file left out: frontmatter that can't be parsed. Run brain lint to see which.";
+  const { dir } = await answersWorld(context);
+  const list = ["recall", "--list", "--repo", dir, "--brain", dir];
+  const healthy = await bothOutputs(list);
+  assert.deepEqual(healthy.warnings, []);
+  assert.doesNotMatch(healthy.normal, /warning/);
+  for (const [path, text] of Object.entries(broken)) {
+    await writeFile(join(dir, path), text);
+    const output = await bothOutputs(list);
+    assert.deepEqual(output.warnings, [{ code: "UNPARSEABLE", message }], path);
+    assert.equal(output.normal, `${healthy.normal}warning: ${message}\n`, path);
+    assert.doesNotMatch(output.normal + output.json, /zebra|salary|brkn0001/i, path);
+    await rm(join(dir, path));
+  }
 });

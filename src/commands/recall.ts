@@ -21,8 +21,9 @@ export const recallCommand: Command = {
     if (listing) {
       const other = [...PACK_ONLY, ...SEARCH_ONLY].find((name) => args.options[name] !== undefined);
       if (other !== undefined) throw new BrainError("USAGE", `--${other} doesn't go with --list`);
-      const data = await listReach(brain!, caller);
-      return { data, human: `${data.memories.length} memor${data.memories.length === 1 ? "y" : "ies"}, ${data.rules.length} rule${data.rules.length === 1 ? "" : "s"} in My rules.\n` };
+      const answer = await listReach(brain!, caller);
+      const { memories, rules } = answer.data;
+      return { ...answer, human: `${memories.length} memor${memories.length === 1 ? "y" : "ies"}, ${rules.length} rule${rules.length === 1 ? "" : "s"} in My rules.\n` };
     }
     const foreign = (pack ? SEARCH_ONLY : PACK_ONLY).find((name) => args.options[name] !== undefined);
     if (foreign !== undefined) throw new BrainError("USAGE", `--${foreign} doesn't go with ${pack ? "--pack" : "--search"}`);
