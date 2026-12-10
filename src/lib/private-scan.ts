@@ -32,7 +32,7 @@ const DRIVE_PATH = /(?<![\w])[A-Za-z]:\\[^\s"'<>`,;]*/g;
 const UNC_PATH = /\\\\[^\s\\"'<>]+\\[^\s"'<>`,;]*/g;
 const TILDE = /(?<![\w<])~(?=[\\/]|$|\s)/g;
 const NOTION_LINK = /(?:https?:\/\/)?(?:[\w-]+\.)*notion\.(?:so|site)(?:\/[^\s"'<>`)]*)?/gi;
-const NOTION_ID = /(?<![0-9a-f-])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f-])/gi;
+const NOTION_ID = /(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f-])/gi;
 const PLACEHOLDER = /<[a-z]+(?:-[a-z]+)?>/g;
 
 interface Folded { text: string; map: number[] }
@@ -192,6 +192,18 @@ export async function originNames(root: string): Promise<string[]> {
   return match === null ? [] : [match[1]!, match[2]!];
 }
 
+export function configTerms(config: Record<string, unknown>, home: string | null): PrivateTerms {
+  return {
+    home,
+    paths: [...new Set(stringsIn(config, looksLikePath))],
+    ids: [...new Set(stringsIn(config.notion, (text) => looksLikeId(text)))],
+    owner: [],
+    repos: [],
+    names: [],
+    titles: [],
+  };
+}
+
 export async function brainTerms(root: string, config: Record<string, unknown>, home: string | null): Promise<PrivateTerms> {
   const { notes } = await scanNotes(root);
   const owner = isRecord(config.owner) ? config.owner : {};
@@ -199,9 +211,7 @@ export async function brainTerms(root: string, config: Record<string, unknown>, 
   const named = (list: unknown) => (Array.isArray(list) ? list.flatMap((entry) => (isRecord(entry) && typeof entry.name === "string" ? [entry.name] : [])) : []);
   const repos = [...named(config.repos), ...named(config.factories), ...(await originNames(root))];
   return {
-    home,
-    paths: [...new Set(stringsIn(config, looksLikePath))],
-    ids: [...new Set(stringsIn(config.notion, (text) => looksLikeId(text)))],
+    ...configTerms(config, home),
     owner: [...(typeof owner.name === "string" ? [owner.name] : []), ...(ownerNote === undefined ? [] : titlesOf(ownerNote))],
     repos,
     names: [...notes.filter((note) => NAMED_TYPES.has(note.type)).flatMap(titlesOf), basename(root)],
