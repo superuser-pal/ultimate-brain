@@ -8,6 +8,7 @@
 **Amended by:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) (2026-12-06; 0.20.0): the scheduled catch-up also reads the marked rows of your connected Notion databases and queues them; Gmail, Drive, Sheets and Slack stay session-only (§1)
 **Amended by:** [0137](0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) (2026-12-07; 0.20.0): §4's secure-store rule is built for the first secret, the `claude setup-token` token of Q3, kept in the Keychain or the Credential Manager and read only by `brain run-due`
 **Amended by:** [0141](0141-the-tag-is-checked-on-every-pull.md) (2026-12-07; 0.20.0): the tag check runs on every pull, not only the first one under a source rule (§2)
+**Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §2: of the first apps, 0.20.0 tests Gmail, and Drive, Sheets and Slack wait for 0.21.0; §6: Español ships in 0.24.0 and 1.0.0 follows it; Q5's upgrade guard ships in 0.21.0 with your own skills
 
 ## Context
 

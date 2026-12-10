@@ -11,6 +11,7 @@
 **Amended by:** [0137](0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) (2026-12-07; 0.20.0): §3's secure-store rule is built for its first secret, the scheduled Claude Code runs' token; §7's one entry wakes no computer
 **Amended by:** [0138](0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) (2026-12-08; 0.20.0): the part of §8's checked mark that code can decide, a quote against the passage its line cites, is a `brain lint` rule (§2)
 **Amended by:** [0140](0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) (2026-12-08; 0.20.0): how the local server's tools are shaped (§4); a sub-agent that reads source text has no shell, no file writing and no network (§2)
+**Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): 0.20.0 is re-cut: §1's waves are replaced; §2 is tested for Gmail only in 0.20.0, with Drive, Sheets and Slack in 0.21.0; §3's secret scan stops a commit when it can't run; §4's local server and §6's own skills ship in 0.21.0, and context packs stay in 0.20.0 with a scan that lets names pass; §8's knowledge upkeep ships in 0.23.0; §11: Español in 0.24.0
 
 ## Context
 
