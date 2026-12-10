@@ -163,12 +163,12 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
   const budget = job === "weekly-review" && setting.agent === "claude" ? weeklySettings(context.brain!.config).max_usd : undefined;
   const command = agentCommand({ agent: setting.agent, executable, model: setting.model, prompt: JOBS[job].prompt, ...(budget === undefined ? {} : { budget }) });
   try {
-    const result = await startAgent({
+    const running = startAgent({
       agent: setting.agent, command, root, job, slot, runId, token, env, output: process.stderr,
       ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
     });
     token = null;
-    return readOutcome(result);
+    return readOutcome(await running);
   } catch {
     return { outcome: "failed", reason: "agent-not-found" };
   }

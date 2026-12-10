@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 
 import type { OutputWriter } from "./command.ts";
 import { cutSays, type FailReason, type Outcome } from "./run-log.ts";
@@ -77,10 +77,15 @@ export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "r
   return env;
 }
 
-export async function startAgent(run: AgentRun): Promise<AgentResult> {
+export function startAgent(run: AgentRun): Promise<AgentResult> {
   const runner = run.process ?? systemAgentProcess();
-  const result = await runner.run({ command: run.command, cwd: run.root, env: agentEnvironment(run), timeoutMs: run.timeoutMs ?? AGENT_LIMIT_MS, output: run.output });
-  const signIn = run.agent === "claude" ? CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout) : CODEX_SIGN_IN.test(result.stderr);
+  const ended = runner.run({ command: run.command, cwd: run.root, env: agentEnvironment(run), timeoutMs: run.timeoutMs ?? AGENT_LIMIT_MS, output: run.output });
+  return withSignIn(run.agent, ended);
+}
+
+async function withSignIn(agent: Agent, ended: ReturnType<AgentProcess["run"]>): Promise<AgentResult> {
+  const result = await ended;
+  const signIn = agent === "claude" ? CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout) : CODEX_SIGN_IN.test(result.stderr);
   return { ...result, signIn };
 }
 
@@ -119,32 +124,38 @@ export function windowsCommandLine(command: readonly string[]): string {
 
 export function systemAgentProcess(): AgentProcess {
   return {
-    run({ command, cwd, env, timeoutMs, output }) {
-      return new Promise((resolve, reject) => {
-        const windows = process.platform === "win32";
-        const shim = windows && /\.(cmd|bat)$/i.test(command[0]!);
-        const child = shim
-          ? spawn(env.ComSpec ?? process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", windowsCommandLine(command)], { cwd, env, windowsHide: true, windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "pipe"] })
-          : spawn(command[0]!, command.slice(1), { cwd, env, windowsHide: true, detached: !windows, stdio: ["ignore", "pipe", "pipe"] });
-        let stdout = "";
-        let stderr = "";
-        let timedOut = false;
-        child.stdout!.setEncoding("utf8");
-        child.stderr!.setEncoding("utf8");
-        child.stdout!.on("data", (chunk: string) => { stdout = tail(stdout, chunk); output.write(chunk); });
-        child.stderr!.on("data", (chunk: string) => { stderr = tail(stderr, chunk); output.write(chunk); });
-        const timer = setTimeout(() => {
-          timedOut = true;
-          stop(child.pid, windows);
-        }, timeoutMs);
-        child.on("error", (error) => { clearTimeout(timer); reject(error); });
-        child.on("close", (code) => {
-          clearTimeout(timer);
-          resolve({ code, stdout, stderr, timedOut });
-        });
-      });
+    async run(spawnInput) {
+      return childEnd(spawnChild(spawnInput), spawnInput.timeoutMs, spawnInput.output);
     },
   };
+}
+
+function spawnChild({ command, cwd, env }: AgentSpawn): ChildProcess {
+  const windows = process.platform === "win32";
+  return windows && /\.(cmd|bat)$/i.test(command[0]!)
+    ? spawn(env.ComSpec ?? process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", windowsCommandLine(command)], { cwd, env, windowsHide: true, windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "pipe"] })
+    : spawn(command[0]!, command.slice(1), { cwd, env, windowsHide: true, detached: !windows, stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function childEnd(child: ChildProcess, timeoutMs: number, output: OutputWriter): ReturnType<AgentProcess["run"]> {
+  return new Promise((resolve, reject) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    child.stdout!.setEncoding("utf8");
+    child.stderr!.setEncoding("utf8");
+    child.stdout!.on("data", (chunk: string) => { stdout = tail(stdout, chunk); output.write(chunk); });
+    child.stderr!.on("data", (chunk: string) => { stderr = tail(stderr, chunk); output.write(chunk); });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop(child.pid, process.platform === "win32");
+    }, timeoutMs);
+    child.on("error", (error) => { clearTimeout(timer); reject(error); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr, timedOut });
+    });
+  });
 }
 
 function stop(pid: number | undefined, windows: boolean): void {
