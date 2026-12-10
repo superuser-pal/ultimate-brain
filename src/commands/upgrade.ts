@@ -386,8 +386,9 @@ export const upgradeCommand: Command = {
         }
       }
     }
-    const secretScan = await installSecretScanHook(root, dryRun);
-    warnings.push(...hookWarnings(secretScan));
+    const hook = await installSecretScanHook(root, dryRun);
+    const secretScan = hook.result;
+    warnings.push(...hookWarnings(hook));
     const migrations = await notionMigrations(product.root, brain!.config);
     let definitionsDiffer = false;
     if (!dryRun) {

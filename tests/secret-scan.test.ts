@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -18,6 +19,23 @@ import { FAKE, NEAR_MISSES } from "./secret-fixtures.ts";
 const NOW = "2026-12-07T10:00:00Z";
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
+
+const WARNING_HOOK = [
+  "#!/bin/sh",
+  "ultimate_brain_hook=secret-scan",
+  "if ! command -v brain >/dev/null 2>&1; then",
+  "  echo \"The brain's secret scan didn't run: the brain command isn't on PATH here. Run brain upgrade in a terminal where it is.\" >&2",
+  "  exit 0",
+  "fi",
+  "brain secrets scan --brain .",
+  "code=$?",
+  "if [ \"$code\" -eq 5 ]; then exit 1; fi",
+  "if [ \"$code\" -ne 0 ]; then",
+  "  echo \"The brain's secret scan couldn't run (exit $code), so this commit wasn't checked. Run brain upgrade.\" >&2",
+  "fi",
+  "exit 0",
+  "",
+].join("\n");
 
 async function scratch(context: TestContext): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "brain-secrets-"));
@@ -200,21 +218,25 @@ test("an existing brain gets the scan through brain upgrade, which never writes 
   if (process.platform !== "win32") assert.equal((await stat(hook)).mode & 0o777, 0o755);
   assert.equal((await git(target, ["status", "--porcelain"])).stdout, "");
   const human = await brain(["upgrade", "--brain", target, "--now", NOW], root);
-  assert.match(human.stdout, /Secret scan: on in this clone\./);
+  assert.match(human.stdout, /^Secret scan: on in this clone\.$/m);
 
   const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.deepEqual(again.json.data.secret_scan, { state: "unchanged", reason: null });
 
-  await writeFile(hook, SECRET_SCAN_HOOK.replace("exit 0\n", "exit 0\n\n"));
+  await writeFile(hook, WARNING_HOOK);
   assert.deepEqual((await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root)).json.data.secret_scan, { state: "updated", reason: null });
   assert.equal(await readFile(hook, "utf8"), SECRET_SCAN_HOOK);
+  await writeFile(hook, WARNING_HOOK);
+  const changed = /^Secret scan: on in this clone\. From now on a commit also stops when the scan can't run; the message says how to fix it or pass that one commit\.$/m;
+  assert.match((await brain(["upgrade", "--brain", target, "--now", NOW], root)).stdout, changed);
+  assert.doesNotMatch((await brain(["upgrade", "--brain", target, "--now", NOW], root)).stdout, /From now on/);
 
   await writeFile(hook, "#!/bin/sh\necho mine\n");
   const mine = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(mine.code, 0);
   assert.deepEqual(mine.json.data.secret_scan, { state: "not_installed", reason: "hook_exists" });
   assert.deepEqual(mine.json.warnings.map((warning: { code: string }) => warning.code), ["SECRET_SCAN_NOT_INSTALLED"]);
-  assert.match(mine.json.warnings[0].message, /a pre-commit hook of your own is there\. Add these lines to that pre-commit hook: brain secrets scan --brain \./);
+  assert.match(mine.json.warnings[0].message, /a pre-commit hook of your own is there\. Add this line to that repository's pre-commit hook: brain secrets scan --brain "\." \|\| exit 1$/);
   assert.equal(await readFile(hook, "utf8"), "#!/bin/sh\necho mine\n");
 
   await rm(hook);
@@ -243,6 +265,148 @@ test("upgrade outside Git and init with Git report the hook's state (cli.md §5.
   assert.equal(init.code, 0, init.stdout);
   assert.deepEqual(init.json.data.secret_scan, { state: "installed", reason: null });
   assert.equal(await readFile(join(target, ".git", "hooks", "pre-commit"), "utf8"), SECRET_SCAN_HOOK);
+});
+
+test("a hook the user changed is left as it is, and brain status names it until it is acknowledged or changes again (cli.md §5.45.3, §5.2)", async (context) => {
+  const { root, target } = await gitBrain(context);
+  const hook = join(target, ".git", "hooks", "pre-commit");
+  const named = async () => {
+    const { attention } = (await brain(["status", "--brain", target, "--now", NOW, "--json"], root)).json.data;
+    return attention.warnings.find((warning: { key: string }) => warning.key === "secret-scan-hook") ?? null;
+  };
+  assert.equal(await named(), null);
+  await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(await named(), null);
+  await writeFile(hook, WARNING_HOOK);
+  assert.equal(await named(), null);
+
+  const mine = `${SECRET_SCAN_HOOK}echo mine\n`;
+  await writeFile(hook, mine);
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.code, 0, run.stdout);
+  assert.deepEqual(run.json.data.secret_scan, { state: "not_installed", reason: "hook_changed" });
+  assert.deepEqual(run.json.warnings.filter((warning: { code: string }) => warning.code === "SECRET_SCAN_NOT_INSTALLED").map((warning: { message: string }) => warning.message), [
+    "The brain's secret scan hook was changed in this clone, so it was left as it is: .git/hooks/pre-commit. To get this version's hook, delete that file and run brain upgrade.",
+  ]);
+  assert.equal(await readFile(hook, "utf8"), mine);
+  const warning = await named();
+  assert.equal(warning.message, "The brain's secret scan hook was changed in this clone, so brain upgrade leaves it as it is: .git/hooks/pre-commit.");
+  assert.equal(warning.acknowledgeable, true);
+
+  assert.equal((await brain(["ack", "secret-scan-hook", "--brain", target, "--now", NOW, "--json"], root)).code, 0);
+  assert.equal(await named(), null);
+  await writeFile(hook, `${mine}echo again\n`);
+  assert.notEqual(await named(), null);
+});
+
+test("a brain inside a larger repository gets no hook, and the line it is told to add checks that brain (cli.md §5.45.3)", async (context) => {
+  const root = await scratch(context);
+  const outer = join(root, "repo");
+  const target = join(outer, "my brain");
+  assert.equal((await initCopy(target, { now: NOW })).code, 0);
+  await git(outer, ["init", "-q"]);
+  await git(outer, ["config", "user.name", "Test"]);
+  await git(outer, ["config", "user.email", "test@example.test"]);
+  await git(outer, ["add", "."]);
+  await git(outer, ["commit", "-q", "-m", "init"]);
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.code, 0, run.stdout);
+  assert.deepEqual(run.json.data.secret_scan, { state: "not_installed", reason: "outer_repo" });
+  const hook = join(outer, ".git", "hooks", "pre-commit");
+  assert.equal(existsSync(hook), false);
+  const { message } = run.json.warnings.find((warning: { code: string }) => warning.code === "SECRET_SCAN_NOT_INSTALLED");
+  assert.match(message, /the brain is a folder inside another Git repository/);
+
+  const line = message.slice(message.indexOf("brain secrets scan"));
+  await writeFile(hook, `#!/bin/sh\n${line}\n`);
+  await chmod(hook, 0o755);
+  const env = await brainOnPath(root);
+  await stageNote(target, "knowledge/ana.md", `Ana sent ${FAKE["github-token"]}.\n`);
+  assert.match((await commit(outer, env)).stderr, /knowledge\/ana\.md:1 {2}github-token/);
+  await stageNote(target, "knowledge/ana.md", "Ana sent a key.\n");
+  assert.equal((await commit(outer, env)).code, 0);
+});
+
+async function commit(root: string, env: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
+  return git(root, ["commit", "-m", "a note"], env).then((run) => ({ code: 0, ...run }), (error: { code: number; stdout: string; stderr: string }) => error);
+}
+
+function withPath(path: string): NodeJS.ProcessEnv {
+  return { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH")), PATH: path };
+}
+
+function noBrainOnPath(): NodeJS.ProcessEnv {
+  return withPath((process.env.PATH ?? "").split(delimiter).filter((folder) => folder !== "" && !["brain", "brain.exe", "brain.cmd"].some((name) => existsSync(join(folder, name)))).join(delimiter));
+}
+
+async function failingBrainOnPath(root: string): Promise<NodeJS.ProcessEnv> {
+  const bin = join(root, "failing-bin");
+  await mkdir(bin, { recursive: true });
+  await writeFile(join(bin, "brain"), "#!/bin/sh\nexit 2\n");
+  await chmod(join(bin, "brain"), 0o755);
+  return withPath(`${bin}${delimiter}${process.env.PATH ?? ""}`);
+}
+
+for (const { name, environment, cause, fix } of [
+  { name: "brain isn't on PATH", environment: async () => noBrainOnPath(), cause: "the brain command isn't on PATH here", fix: "commit from a terminal where brain --version works, or add the folder brain is in to this app's PATH" },
+  { name: "the scan fails", environment: failingBrainOnPath, cause: "brain secrets scan failed with exit 2", fix: "run npm install -g ultimate-brain, then brain upgrade" },
+]) {
+  test(`when ${name}, the commit stops with the cause and two ways on, and the pass lets one commit through and is recorded (cli.md §5.45.3)`, async (context) => {
+    const { root, target } = await gitBrain(context);
+    await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+    const env = await environment(root);
+    const log = join(target, ".git", "ultimate-brain-scan-passes.log");
+    const head = async () => (await git(target, ["rev-parse", "--short", "HEAD"])).stdout.trim();
+    const before = await head();
+
+    await stageNote(target, "knowledge/one.md", "One.\n");
+    const stopped = await commit(target, env);
+    assert.equal(stopped.code, 1);
+    assert.equal(stopped.stderr.replaceAll("\r", ""), [
+      `The brain's secret scan couldn't run, so it stopped this commit: ${cause}.`,
+      `Fix it: ${fix}. Then commit again.`,
+      "Or pass this one commit unchecked: run git config brain.secretScan pass-once in the brain's folder, then commit again. The pass is recorded in .git/ultimate-brain-scan-passes.log.",
+      "",
+    ].join("\n"));
+    assert.equal(await head(), before);
+    assert.equal((await git(target, ["diff", "--cached", "--name-only"])).stdout.trim(), "knowledge/one.md");
+    assert.equal(existsSync(log), false);
+
+    await git(target, ["config", "brain.secretScan", "pass-once"]);
+    const passed = await commit(target, env);
+    assert.equal(passed.code, 0, passed.stderr);
+    assert.match(passed.stderr, /You passed this one commit, so it wasn't checked; recorded in \.git\/ultimate-brain-scan-passes\.log\./);
+    assert.notEqual(await head(), before);
+    const recorded = await readFile(log, "utf8");
+    assert.match(recorded, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ /);
+    assert.equal(recorded.slice(recorded.indexOf(" ") + 1), `after=${before} cause="${cause}"\n`);
+
+    await stageNote(target, "knowledge/two.md", "Two.\n");
+    assert.equal((await commit(target, env)).code, 1);
+    await git(target, ["config", "brain.secretScan", "always"]);
+    assert.equal((await commit(target, env)).code, 1);
+    assert.equal(await readFile(log, "utf8"), recorded);
+  });
+}
+
+test("a pass never lets a finding through, is used up by a commit the scan checked, and isn't given when it can't be recorded (cli.md §5.45.3)", async (context) => {
+  const { root, target } = await gitBrain(context);
+  await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  const env = await brainOnPath(root);
+  const log = join(target, ".git", "ultimate-brain-scan-passes.log");
+  await git(target, ["config", "brain.secretScan", "pass-once"]);
+  await stageNote(target, "knowledge/ana.md", `Ana sent ${FAKE["github-token"]}.\n`);
+  assert.match((await commit(target, env)).stderr, /github-token/);
+  await git(target, ["config", "brain.secretScan", "pass-once"]);
+  await stageNote(target, "knowledge/ana.md", "Ana sent a key.\n");
+  assert.equal((await commit(target, env)).code, 0);
+  assert.equal(existsSync(log), false);
+
+  await stageNote(target, "knowledge/two.md", "Two.\n");
+  assert.equal((await commit(target, noBrainOnPath())).code, 1);
+  await mkdir(log);
+  await git(target, ["config", "brain.secretScan", "pass-once"]);
+  assert.equal((await commit(target, noBrainOnPath())).code, 1);
 });
 
 async function brainOnPath(root: string): Promise<NodeJS.ProcessEnv> {
