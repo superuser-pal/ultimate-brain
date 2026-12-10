@@ -13,7 +13,7 @@ brain switch check <name>
 
 | Name | Label | What it lets through | Checked by |
 |---|---|---|---|
-| `gmail` | Gmail | the agent's pull of what you tag in Gmail (a label) | the connected-sources skill before each pull, and every CLI command of a connected item (CC-451, CC-452) |
+| `gmail` | Gmail | the agent's pull of what you tag in Gmail (a label) | the connected-sources skill before each pull, and every CLI command of a connected item (CC-451, CC-547) |
 | `drive` | Google Drive | the pull of a tagged Drive folder, the sheets in it included | the same |
 | `slack` | Slack | the pull of your saved Slack items | the same |
 | `database:<name>` | the connected database `<name>` | reading a connected database, in source or reference mode; `<name>` is its mapping's name (CC-451), lowercase letters, digits and `-` | the same, before each read |
