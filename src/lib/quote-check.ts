@@ -24,6 +24,7 @@ const STATES_ITS_OWN = new Set(["decision", "question", "reference", "concept", 
 const LINK_START = "";
 const LINK_END = "";
 const LINK = /!?\[([^[\]]*)\]\(\s*(?:<([^>]*)>|([^)\s]+))[^)]*\)/g;
+const URL_IN_TEXT = /(?<![a-z0-9+.-])([0-9+.-]*)[a-z][a-z0-9+.-]*:\/\/\S+/gi;
 const QUOTED = /“([^“”]+)”|«([^«»]+)»|„([^„“”]+)[“”]|(?<![\p{L}\p{N}])"(?=\S)([^"]*[^"\s])"(?![\p{L}\p{N}])/gu;
 const CUT = /[[(]?\s*(?:…|\.{3,})\s*[\])]?/;
 const EDGES = /^[\s\p{P}]+|[\s\p{P}]+$/gu;
@@ -90,7 +91,7 @@ function claimsOf(line: string): Claims {
   const text = line.replace(/\^\[[^\]]*\]/g, " ").replace(/\(as of [^)]*\)/gi, " ");
   const marked = readMentions(text).replace(LINK, (_link, label: string, angled?: string, bare?: string) => (/^[a-z][a-z0-9+.-]*:/i.test(angled ?? bare ?? "") ? label : `${LINK_START}${label}${LINK_END}`));
   const quotes = quotesIn(marked.replace(/`([^`]*)`/g, (_code, inner: string) => (/["“”«»„]/.test(inner) ? " " : inner)));
-  const figures = claimedFigures(marked.replace(/`[^`]*`/g, " ").replace(/[^]*/g, " ").replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, " ").replace(/\*+/g, ""));
+  const figures = claimedFigures(marked.replace(/`[^`]*`/g, " ").replace(/[^]*/g, " ").replace(URL_IN_TEXT, "$1 ").replace(/\*+/g, ""));
   return { quotes, figures };
 }
 

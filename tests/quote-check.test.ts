@@ -4,6 +4,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import type { Note } from "../src/lib/notes.ts";
+import { citedTextFindings } from "../src/lib/quote-check.ts";
 import { claimedFigures, figuresIn, holdsDay, holdsNumber } from "../src/lib/figures.ts";
 import { passageHash } from "../src/lib/selection.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
@@ -184,6 +186,63 @@ test("a kept-out passage gives one finding whether or not it holds the quote, an
   assert.deepEqual(await messages(dir, `It grew 13%. ${ref(2, FIGURES)}`), [`a number on this line is not in ${REF_2}`]);
   await writeFile(record, "{");
   assert.deepEqual(await messages(dir, `"we drop the old zebra" ${ref(1, SPOKEN)}`), []);
+});
+
+async function keepOutFirstPassage(dir: string): Promise<void> {
+  await writeFile(join(dir, "sources/notion/2026-12-11-login-call.md"), extract("src-qc2a3b4c", 2, [[2, FIGURES]], "src-qc1a3b4c"));
+  await mkdir(join(dir, "_suppressions"), { recursive: true });
+  await writeFile(join(dir, "_suppressions", `${INPUT}.json`), JSON.stringify({ input: INPUT, records: [{ version: 2, passages: [{ extract_of: INPUT, transcript_hash: "a".repeat(64), n: 1 }], full_copies: [], status: "active" }] }));
+}
+
+test("the title and date of a restricted meeting don't count on a line with a reference", async (context) => {
+  const dir = await world(context);
+  await writeFile(join(dir, "knowledge/meetings/2026-12-08-quiet-plan.md"), `---\nid: mtg-qc3k4m5n\ntype: meeting\ntitle: Quiet plan for zebras\nsummary: A call.\nlifecycle: draft\ndate: 2026-12-08\nattendees: []\nsource: src-qc1a3b4c\nsources: [src-qc1a3b4c]\ncreated: 2026-12-08\nupdated: 2026-12-08\n---\nThe old login goes. ${ref(1, SPOKEN)}\n\nIt grew. ${ref(2, FIGURES)}\n`);
+  const line = `"Quiet plan for zebras", on 8 December 2026. ${ref(2, FIGURES)}`;
+  const options = { sources: "[src-qc1a3b4c, mtg-qc3k4m5n]" };
+  assert.deepEqual(await messages(dir, line, options), []);
+  await keepOutFirstPassage(dir);
+  assert.deepEqual(await messages(dir, line, options), [`a date on this line is not in ${REF_2}`, `a quote on this line is not in ${REF_2}`]);
+});
+
+test("a meeting's line with no reference is not compared while one of its attendees is restricted", async (context) => {
+  const dir = await world(context);
+  await inputWithNoParagraphs(dir, "Nothing to see.\n");
+  await writeFile(join(dir, "knowledge/people/dana-zebra.md"), `---\nid: per-qc6p7q8r\ntype: person\ntitle: Dana Zebra\nsummary: A guest.\nlifecycle: draft\naliases: [Dana of the North]\nsources: [src-qc1a3b4c]\ncreated: 2026-12-08\nupdated: 2026-12-08\n---\nThey drop the login. ${ref(1, SPOKEN)}\n\nIt grew. ${ref(2, FIGURES)}\n`);
+  const path = "knowledge/meetings/2026-12-09-vendor-call.md";
+  const meeting = (quote: string): Promise<void> => writeFile(join(dir, path), `---\nid: mtg-qc9s0t1v\ntype: meeting\ntitle: Vendor call\nsummary: A call.\nlifecycle: draft\ndate: 2026-12-09\nattendees: [per-qc6p7q8r]\nsource: src-qc8g9h0j\nsources: [src-qc8g9h0j]\ncreated: 2026-12-09\nupdated: 2026-12-09\n---\nWith "${quote}".\n`);
+  await meeting("Dana of the North");
+  assert.deepEqual(await found(dir, path), []);
+  await meeting("Dana of the South");
+  assert.equal((await found(dir, path)).length, 1);
+  await keepOutFirstPassage(dir);
+  for (const quote of ["Dana of the North", "Dana of the South"]) {
+    await meeting(quote);
+    assert.deepEqual(await found(dir, path), [], quote);
+  }
+});
+
+function findingsOn(line: string): string[] {
+  const body = "Nothing to see.\n";
+  const source = { id: "src-qc8g9h0j", type: "source", path: "sources/text/2026-12-09-mail.md", attributes: { title: "Mail", content_hash: `sha256:${createHash("sha256").update(body).digest("hex")}` }, body, raw: body } as unknown as Note;
+  const note = { id: "ref-qc2w3x4y", type: "reference", path: "knowledge/references/line.md", attributes: { origin: "learned", sources: [source.id] }, body: `${line}\n`, raw: "" } as unknown as Note;
+  return citedTextFindings("/no-such-brain", [source, note]).map((finding) => finding.kind);
+}
+
+test("a long unbroken line costs about what the same length of words does", () => {
+  const cost = (filler: string): number => Math.min(...[1, 2, 3].map(() => {
+    const start = process.cpuUsage();
+    assert.deepEqual(findingsOn(`${filler} 9,999 EUR`), ["number"]);
+    const { user, system } = process.cpuUsage(start);
+    return Math.max(user + system, 1000);
+  }));
+  const size = 60_000;
+  const words = cost("abcd ".repeat(size / 5));
+  for (const run of ["a", "aB3+", "a.", "a-"]) assert.ok(cost(run.repeat(size / run.length)) < words * 50, run);
+});
+
+test("a URL is not read for numbers, and the text before it is", () => {
+  assert.deepEqual(findingsOn("See https://example.com/9999 and (https://example.com/2026-01-01)"), []);
+  assert.deepEqual(findingsOn("9999-https://example.com/a"), ["number"]);
 });
 
 test("an excluded input with no paragraph identities is never compared", async (context) => {
