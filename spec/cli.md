@@ -380,7 +380,7 @@ The other allowed commands write notes, proposals and records, which the job's w
 
 **How the job is known.** A job runs when the command's environment has `UB_RUN_JOB` with any value but the empty one: the agent-start module sets it for the run it starts (§5.21.4). So your own session isn't refused while a job runs beside it, and a per-job entry from before 0.20.0, which starts its agent directly (§5.21.2), isn't covered until `schedule install` rewrites it. **This stops a mistake by a cooperating agent. It is no security boundary:** an agent that clears the variable, or edits `brain.json` with its own tools, gets past it; `run-due`'s check of the write list is the record of such an edit (§5.21.3).
 
-**The line each unattended skill gets** (brain-catch-up and brain-weekly-review; CC-381): "A command that answers `NOT_IN_A_JOB` changes something only the user may change: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session."
+**The line each unattended skill gets** (brain-catch-up and brain-weekly-review; CC-381): "A command that answers `NOT_IN_A_JOB` is only for the user to ask for: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session."
 
 ---
 
