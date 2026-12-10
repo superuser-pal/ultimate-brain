@@ -115,6 +115,13 @@ test("a capture that names its file is never taken for that file", async (contex
   const file = await ok(noteNew(dir, attachment(parent)));
   assert.deepEqual([file.created.length, file.skipped], [1, []], "the file is no duplicate of its capture");
 
+  const { notes } = await ok(run(dir, ["index"]));
+  const named = notes.filter((note: any) => note.type === "source" && note.fields.file_name === "scan.pdf").map((note: any) => note.id);
+  assert.deepEqual(named.sort(), [parent, file.created[0].id].sort(), "the name alone finds both");
+  const found = notes.filter((note: any) => note.type === "source" && note.fields.file_name === "scan.pdf" && note.fields.attached_to === parent);
+  assert.deepEqual(found.map((note: any) => note.id), [file.created[0].id], "the lookup by both finds the file alone");
+  assert.equal(notes.find((note: any) => note.id === parent).fields.attached_to ?? null, null);
+
   const withParent = await noteNew(dir, capture(2, "Call Rosa\n", { file_name: "scan.pdf", attached_to: parent }));
   assert.equal(withParent.json.error.code, "INPUT_INVALID", "file_name with attached_to finds only the file's own source");
 
