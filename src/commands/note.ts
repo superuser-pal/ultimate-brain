@@ -28,7 +28,7 @@ export const noteNewCommand: Command = {
     const warnings = lintWarnings(workspace.warnings());
 
     if (!dryRun) {
-      await workspace.commit(staged.created.map((note) => ({ op: "note-new", id: note.id, title: note.title })), now);
+      await workspace.commit(staged.created.map((note) => ({ op: "note-new", id: note.id, title: workspace.get(note.id)?.attributes.pulled_by === undefined ? note.title : "" })), now);
     }
     const human = staged.created.map((note) => `${dryRun ? "would create" : "created"} ${note.path}\n`).join("")
       + staged.skipped.map((skip) => `skipped notes[${skip.input_index}]: ${skipReason(skip)}\n`).join("");

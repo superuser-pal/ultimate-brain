@@ -262,7 +262,7 @@ Immutable snapshot of input. **Its body and the fields above `summary` in the ta
 | `captured` | timestamp | ✔ |
 | `origin_edited` | timestamp (Notion `last_edited_time`) | |
 | `kind` | `minutes`·`document`·`email`·`chat`·`note`·`capture`·`task`·`row`; absent means `minutes`; `document` with a `url:` key; with an `app:` key, `email` for `gmail`, `document` for `drive`, `chat` for `slack` and `row` for `sheets` (0.20.0) | ✔ with a `file:`, `url:` or `app:` key (0036), and on a `row` |
-| `file_name` | the original file's name, without its folder (`acme-brief.pdf`) | ✔ with a `file:` or `app:drive/` key |
+| `file_name` | the original file's name, without its folder (`acme-brief.pdf`). On a `capture` (0.20.0) it is the name of a file that is on the Inbox row, given when the capture has no text of its own (cli §5.5, `EMPTY_CAPTURE`); the capture is still the row, never that file: the file's own source has a `file:` key and `attached_to`, which a capture can't have | ✔ with a `file:` or `app:drive/` key |
 | `converter` | what turned the file into text, with its version: `markitdown 0.1.8`, `claude-read`, `web-fetch <model id>`, or `verbatim` for a text file taken as it is (0042) | ✔ with a `file:`, `url:` or `app:drive/` key (0036) |
 | `repo` | the name of the linked repo the file came from (§12 `repos`, 0042) | with `repo_path` and `commit`, all three or none; only with a `file:` key |
 | `repo_path` | the file's path in that repo, forward slashes | as `repo` |

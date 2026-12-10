@@ -207,6 +207,27 @@ test("exception: the job's log line, with its slot, and how far it read a linked
   assert.deepEqual(await configOf(root), { ...before, repos: [{ ...before.repos[0], commit }] });
 });
 
+test("exception: a job plans and records the pull of a connected database, and only its check changes in brain.json", async (context) => {
+  const root = await committedFixture(context, { message: "database", edit: (config) => {
+    config.settings = { ...config.settings, switches: { "database:clients": "on" } };
+    config.databases = [{
+      name: "clients", title: "Clients", app: "notion", id: "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3", area: AREA, purpose: "Our clients", write: "no", state: "source",
+      map: { title: { name: "Name", id: "title" }, tag: { name: "For the brain", id: "t" } }, check: { state: "new" },
+    }];
+  } });
+  const before = await configOf(root);
+  const run = async (word: string, input: unknown) => {
+    const result = await cli(["pull", word, "database:clients", "--input", await inputFile(root, input), "--brain", root, "--now", NOW, "--json"], CATCH_UP, dirname(root));
+    assert.equal(result.code, 0, result.stdout);
+    return result.json.data;
+  };
+  const plan = await run("plan", { items: [{ id: PAGE, tags: ["checked"], values: { title: "Acme" } }] });
+  assert.deepEqual(await configOf(root), before);
+  await run("record", { plan, failed: [`notion:${PAGE}`] });
+  assert.deepEqual(await configOf(root), { ...before, databases: [{ ...before.databases[0], check: { state: "passed", at: NOW } }] });
+  assert.equal(JSON.parse(await readFile(join(root, "_connected", "passed.json"), "utf8")).skipped.length, 1);
+});
+
 test("exception: the weekly job records its report and its state", async (context) => {
   const root = await world(context, [note({ id: "dec-2p9f6h1r", type: "decision", title: "Launch in March", date: "2026-11-05", created: "2026-11-05" })]);
   const now = "2026-11-09T08:00:00Z";
