@@ -11,6 +11,8 @@ const TRIGGERS = [
   "what do you use about me here?",
   "what runs on its own?",
   "skip it",
+  "pause my schedule until 5 January",
+  "resume my schedule",
   "show my brain in the status line",
   "bring in my emails labelled For the brain",
   "pull my tagged mail",
@@ -41,4 +43,12 @@ test("the README and the setup guide name no later source as present", async () 
       assert.match(line, /come?s? in 0\.21\.0/, `${path}: ${line}`);
     }
   }
+});
+
+test("going back before 0.20.0 removes the schedule first, then goes back, then installs it again", async () => {
+  const setup = await read("docs/setup.md");
+  const back = setup.slice(setup.indexOf("## Going back to an earlier version"), setup.indexOf("## Uninstalling"));
+  const order = ["brain schedule remove --here", "git revert <its id>", "npm install -g ultimate-brain@<the version you had>", ".git/hooks/pre-commit", "`brain schedule install`"].map((step) => back.indexOf(step));
+  assert.ok(order.every((at) => at >= 0), String(order));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });

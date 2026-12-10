@@ -107,6 +107,7 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       ```
 
       With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
+    - **Pause it when you're away.** Say "pause my schedule until 5 January", and "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.
     - **Change it later** by saying "schedule my brain", or say what you want ("the weekly review on Fridays at 17:00", "stop the daily catch-up"). `brain schedule list` shows what is set on this computer. A Windows brain set up before 0.17.0 never had the question: your agent offers it once after the upgrade.
 13. **How the brain talks to you.** Default Standard. Simple uses plain words, short answers and the answer first. Custom lets you choose how much it explains, how long its answers are and what comes first. Change it any time: "talk to me more simply", "shorter answers", "go back to normal".
@@ -518,7 +519,17 @@ See the README's [Update](../README.md#update). `brain upgrade` also names any N
 
 ## Going back to an earlier version
 
-An upgrade refreshes the rules and skills in your brain, in one commit named `upgrade: ultimate brain <version>, …`. It doesn't change what your notes say; when a release changes how notes are stored, the same commit moves them. To go back, undo that commit and install the version you had, in either order:
+An upgrade refreshes the rules and skills in your brain, in one commit named `upgrade: ultimate brain <version>, …`. It doesn't change what your notes say; when a release changes how notes are stored, the same commit moves them. To go back, undo that commit and install the version you had, in either order.
+
+**Going back to a version before 0.20.0 with a schedule on?** Remove the schedule first, before either of those steps, on the computer that runs it:
+
+```sh
+brain schedule remove --here
+```
+
+The older version can't run the entry 0.20.0 installed, and can't remove it either. This also deletes the saved sign-in, if you had one, and keeps your times in your brain. On Linux, delete the line yourself with `crontab -e`. Already went back? [Update](../README.md#update) again, `brain upgrade` included, run the command, then go back once more.
+
+Then, for any version:
 
 ```sh
 cd ~/brain
@@ -527,7 +538,7 @@ git revert <its id>
 npm install -g ultimate-brain@<the version you had>
 ```
 
-`brain upgrade --json` names the version you had as `previous_cli`. **Going back to a version before 0.20.0,** also delete the file `.git/hooks/pre-commit` in your brain folder, if `brain upgrade` put it there (it has the line `ultimate_brain_hook=secret-scan`). The older version can't run that check, so it would stop every save.
+`brain upgrade --json` names the version you had as `previous_cli`. **Going back to a version before 0.20.0,** also delete the file `.git/hooks/pre-commit` in your brain folder, if `brain upgrade` put it there (it has the line `ultimate_brain_hook=secret-scan`). The older version can't run that check, so it would stop every save. Then, if you had a schedule, set it up again with the older version: `brain schedule install` uses the times kept in your brain. That version doesn't know about pauses, so if yours is paused, wait until you want the runs again.
 
 Installing the older version alone isn't enough: on a brain whose skills are newer, `brain lint` reports `skills-incompatible` and `brain upgrade` refuses, and both name the version the skills need.
 

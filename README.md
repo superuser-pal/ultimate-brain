@@ -224,6 +224,7 @@ Say these to your agent in your brain folder. Each one is explained in [docs/set
 | Set a rule for how your brain works | "from now on, keep minutes under one page" |
 | See what it uses about you | "what do you use about me here?" |
 | See what runs by itself | "what runs on its own?" |
+| Pause the schedule while you're away | "pause my schedule until 5 January", "resume my schedule" |
 | Deal with a scheduled run that was missed | "catch up", "weekly review" or "skip it" |
 | See what waits for you under the prompt | "show my brain in the status line" |
 | Bring in mail you labelled in Gmail | "bring in my emails labelled For the brain" once, then "pull my tagged mail" |
