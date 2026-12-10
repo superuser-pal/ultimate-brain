@@ -181,7 +181,7 @@ Failure:
 | `REVIEW_RETIRED` | 4 | `sync plan --review-transition` on a brain whose `brain.json` has no `notion.databases.review`: the Review database was archived by the 0.16.0 migration and its rows are not read again (capture-and-review §7.9, §5.14.8) |
 | `WRITE_CONFLICT` | 5 | a file appeared at a path the command was creating, after it read the brain (another writer). Nothing is kept (§3.6); re-run the command |
 | `AGENT_NOT_FOUND` | 3 | `schedule install` found no executable of the brain's agent (`claude`, or `codex` from 0.17.0) on `PATH` to schedule (0051, 0110 §9, §5.21); it replaces `CLAUDE_NOT_FOUND`, with the same exit code |
-| `BRAIN_NOT_GIT` | 3 | `schedule install` with agent `codex` in a brain folder that is not a Git working tree: `codex exec` refuses to run there (§5.21; 0.17.0) |
+| `BRAIN_NOT_GIT` | 3 | `schedule install` with agent `codex` in a brain folder that is not a Git working tree: `codex exec` refuses to run there (§5.21; 0.17.0); from 0.20.0 `secrets scan` there, which has no commit to check (§5.45) |
 | `SCHEDULE_NOT_SET` | 4 | `schedule install` with no job while `settings.schedule` isn't an object: there is no schedule in the brain to install (§5.21; 0.17.0) |
 | `CLEANUP_OFF` | 4 | `cleanup apply` while `settings.cleanup.auto` is `off`: nothing is applied alone (§5.38; 0.17.0) |
 | `NOT_A_CLEANUP` | 4 | `cleanup undo` on a proposal that the clean-up didn't apply alone, or whose commit isn't found (§5.38; 0.17.0) |
@@ -206,6 +206,8 @@ Failure:
 | `NOT_A_TERMINAL` | 2 | `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
 | `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
+| `SWITCH_OFF` | 4 | what the command was asked to do reaches outside the computer through a switch that is off; `details` `{ switch, label, turn_on }`; nothing is read or written (§5.44; 0.20.0) |
+| `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
 Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report **per-item** results with their own `reason` codes, listed under each command.
@@ -268,6 +270,24 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 
 **The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. An unattended one (§6.1) logs `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
 
+### 3.10 A secret the product holds (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3; [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §1)
+
+The rule for every secret the product holds: a token, a key or a password the CLI keeps for the user. It is built for the first one, the scheduled Claude Code runs' token (§5.21.8), and any later secret reuses that module and these rules, with no second mechanism (#550 check 12 found none before it; 0125 §4 recorded the rule, and 0137 built it).
+
+- **Only in the computer's secure store.** The macOS Keychain, through `/usr/bin/security`; on Windows, the Credential Manager, a generic credential kept on this computer (`CRED_PERSIST_LOCAL_MACHINE`). Never in a file, in the brain, in `brain.json`, in a scheduler entry, in a log, in `_runs/`, on a command line or in any output. On a system with neither store the feature that needs the secret isn't offered, and the command that would save one fails with `SECRET_STORE_UNAVAILABLE`.
+- **One item per secret, per brain, per computer,** named after the secret and the brain's `<folder>-<hash>` (§5.21): on macOS service `eu.ultimate-brain.<secret>` and account `<folder>-<hash>`; on Windows target `eu.ultimate-brain/<secret>/<folder>-<hash>`. Each computer holds its own item; another computer's is saved there.
+- **The brain holds the name only,** in the setting of the feature that uses it (schema §12), so every computer knows a secret is expected, and none holds its value.
+- **Typed only by the user,** in a terminal of their own: the command that saves it refuses without a terminal (`NOT_A_TERMINAL`), and the store's own prompt reads the value, so neither the CLI's arguments nor the agent session ever hold it. An agent sees a name and a state (saved, missing), never the value.
+- **Read only by the one command that uses it,** at the moment it is used, and passed only in the environment of the one process that needs it; dropped from memory once that process has started. Nothing else reads it: `status` checks that the item exists, without its value.
+- **A store that can't be read never falls back** to a file, to a value in the environment or to another sign-in: the use fails with a keyed problem (§5.2), which the next good use withdraws.
+- **Replaced** by saving again; **removed** by the feature's remove command, which also removes the name from the brain's settings, and on one computer by `brain schedule remove --here` for the brain's items there. A store that refuses the delete fails with `SECRET_STORE_UNAVAILABLE` and changes nothing.
+
+| Secret | Its name in the brain | Saved, removed | Read by |
+|---|---|---|---|
+| `claude-token`, from `claude setup-token` (0.20.0) | `settings.schedule.token` | `brain schedule token set` and `remove` (§5.21.8) | `brain run-due`, for a scheduled Claude Code run |
+
+A later secret adds a row here, in the decision or contract that brings it, and is built in the store module of §5.21.8.
+
 ---
 
 ## 4. Brain resolution
@@ -323,6 +343,7 @@ Creates a brain from `templates/brain/` (CC-02, CX-03).
 4. Run `index` (an empty index).
 5. Log `- <timestamp> init - "<owner name>" schema=1` (no machine paths in the log).
 6. Unless `--no-git`: `git init`, add all, commit `init: ultimate brain (schema v1)`, so the new brain starts clean. If Git is missing or the commit fails for another reason (step 0 already refused a missing identity), keep the files, skip the commit and add warning `GIT_COMMIT_SKIPPED`.
+   6a. **The secret scan's hook** (0.20.0, §5.45.3): after the commit, `init` installs the brain's pre-commit hook in the new repository, as `upgrade` does (§5.15 step 8a); `data.secret_scan` is the same object. With `--no-git`, or when Git is missing, its `state` is `not_git`.
 7. With `--set-default`: write `~/.config/ultimate-brain/config.json` = `{"brain": "<abs path>"}`, `~` being the home folder above (on Windows `C:\Users\<name>\.config\ultimate-brain\config.json`), replacing any existing one (its old value is reported).
 
 ```sh
@@ -506,7 +527,7 @@ brain config set <dot.path> <json-value>
 brain config unset <dot.path>
 ```
 
-Reads or edits `brain.json` (used by the connect-notion skill). `get` without a path returns the whole file. `set` parses `<json-value>` as JSON (`'"abc"'`, `8`, `{"a":1}`), sets it at the path (creating intermediate objects), validates the result against brain.schema.json, then writes. `schema_version` cannot be set (`INPUT_INVALID`).
+Reads or edits `brain.json` (used by the connect-notion skill). `get` without a path returns the whole file. `set` parses `<json-value>` as JSON (`'"abc"'`, `8`, `{"a":1}`), sets it at the path (creating intermediate objects), validates the result against brain.schema.json, then writes. `schema_version` cannot be set (`INPUT_INVALID`). From 0.20.0, a `set` or `unset` whose result changes `settings.switches` is refused with `INPUT_INVALID`, naming `brain switch on|off` (§5.44): a switch is turned on only by the user's yes, never by a settings write.
 
 ```sh
 brain config set notion.databases.projects '"2c4e6a80-1b3d-4f50-9a7c-8e6d4b2a0f13"' --json
@@ -2175,6 +2196,7 @@ Brings the product-owned files of an existing brain up to the installed version 
 8. **Commit and push**, when anything changed and the brain is a Git repository: commit exactly the upgrade's footprint (**Uncommitted work** below, item 3: the paths in `files` whose `action` is `created`, `updated` or `removed`, plus the log file step 6 appended to, `log/<YYYY-MM>.md`), and nothing else, as item 7 below says: never a `skipped` path, and never the user's own uncommitted work, staged or not. Commit `upgrade: ultimate brain <version>, skills <snapshot name> <snapshot version>`, then `git push` if the current branch has an upstream. No upstream → warning `PUSH_SKIPPED`. A push that fails → warning `PUSH_FAILED` with Git's message; the commit stays, and the exit code is still 0. Not a Git repository → no commit, no warning.
    - **A commit Git refuses** (0103: replaces the `GIT_COMMIT_SKIPPED` warning, which kept the files uncommitted; a missing identity is now refused before any write): the upgrade undoes its writes (item 8 below) and fails with `UPGRADE_NOT_COMMITTED`.
 
+8a. **The secret scan's hook (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3; #550 contract default 25).** After step 8, so the upgrade's own commit runs the hooks that were there before it, the upgrade installs the brain's pre-commit hook in this clone, as §5.45.3 says: a product-owned file in Git's hooks folder, which Git never commits, so each computer's clone gets it from its own `brain upgrade`. It is not in `files`, in the footprint or in the commit, and it changes nothing in the brain. `data.secret_scan` is `{ "state", "reason" }`: `state` `installed` (written), `updated` (the product's hook replaced by this version's), `unchanged`, `not_installed` or `not_git`; `reason` is `null` but for `not_installed`: `hooks_path` (Git's `core.hooksPath` is set: Git reads hooks from that folder, which isn't the brain's to write) or `hook_exists` (a pre-commit hook that isn't the product's is there). `not_installed` adds warning `SECRET_SCAN_NOT_INSTALLED`, whose message names the reason and the line to add to the user's own hook (§5.45.3); it never changes the exit code. `--dry-run` reports the state the real run would reach and writes nothing. Human output adds one line after the files: `Secret scan: on in this clone.` (`installed`, `updated`, `unchanged`), or the warning.
 9. **Linked projects (0.13.0; 0077 §4, [eligibility.md](eligibility.md) §11).** After the brain's own steps, the upgrade refreshes every **registered linked project**: each `repos` entry of `brain.json` (schema §12), in `brain.json` order, its `path` with `~/` expanded; then (0.18.0, author 2026-11-25), with the module on or off, each `factories` entry with a `path` that isn't archived, in `brain.json` order, under its `name`, by the same rules. A folder linked with `brain link` but in neither list is outside the upgrade: the brain records no path for it (step 1 of §5.12 writes none).
    - **Source.** What `brain link` would write there (§5.12) with no options, so the project keeps its `.brain` placement: the managed block in `AGENTS.md` and, where §5.12 step 2 writes it, `CLAUDE.md`; `.brain` with its `skills` replaced; and the linked skills in `.agents/skills/` and `.claude/skills/`, all from the package snapshot this upgrade pins (step 3), retired linked skills removed as §5.12 removes them. Text outside the markers is kept byte for byte. Projects are never committed or pushed: `link` doesn't commit either, and the output says to commit there.
    - **Judged before any write in that project**, in the table's order, except that the refusals §5.12 makes while planning its files (a symbolic link in a skill folder, a `.brain` project or area the brain no longer has) come after `conflicting_copies`. The first that applies makes the project **unfinished** with its `reason`, nothing is written in it, and it is never counted upgraded:
@@ -2213,6 +2235,7 @@ brain upgrade --json
     "notion_migrations": { "template_version": "0024", "newer": ["0025-weekly-review.md"], "review_database": false, "knowledge_databases": false },
     "commit": "2c2d653",
     "pushed": true,
+    "secret_scan": { "state": "installed", "reason": null },
     "uncommitted": { "conflicts": [], "unrelated": ["diagrams/launch flow.excalidraw", "knowledge/references/draft-pricing.md"] },
     "projects": [
       { "name": "acme-api", "path": "~/code/acme-api", "state": "upgraded", "reason": null, "message": null, "files": [ { "path": "AGENTS.md", "action": "updated" } ] },
@@ -3536,11 +3559,125 @@ Errors: `USAGE`, `REPORT_NOT_SAFE`, `INPUT_UNREADABLE` (`--check`).
 
 | Kind | A hit is |
 |---|---|
-| `key` | a key or token, by the brain's secret-scan rules (CC-457: the product repo's leak rules for keys and tokens, #550 default 26) |
+| `key` | a key or token, by the brain's secret-scan rules (§5.45.1, the same module): any match of a rule is a hit, and the brain's allowed fingerprints don't apply here |
 | `email` | an email address |
 | `home-path` | the user's home folder, as given or as `~` |
 | `path` | an absolute path (`/` followed by two or more segments, a drive letter `C:\`, a `\\server` path), or any path `brain.json` holds |
 | `id` | a Notion id (32 hex digits, with or without dashes), or any id `brain.json` holds under `notion` |
 | `name` | the owner's name, and the title and every alias of each person, organisation, project, Area, Domain and goal note; each repo and Factory name; the brain folder's name; the backup's owner and name |
 
-A `name` matches as whole words after NFKD folding (combining marks dropped, lowercase), and also as its slug (§3.8), so `María López`, `maria lopez` and `maria-lopez` are each a hit. A name or title shorter than 3 characters after folding is neither matched nor redacted, since it would match common words of any text (CC-379). Until CC-457 ships the brain's secret-scan rules, `key` uses the CLI's own list of key and token shapes (`src/lib/secret-patterns.ts`: Anthropic, OpenAI, GitHub, Slack, AWS, Google and Notion keys, and PEM private keys); CC-457 replaces it with its rules. The result lists `{ line, kind }` and never the value: a refusal must not print what it found. Any hit refuses (exit 5); there is no allow list.
+A `name` matches as whole words after NFKD folding (combining marks dropped, lowercase), and also as its slug (§3.8), so `María López`, `maria lopez` and `maria-lopez` are each a hit. A name or title shorter than 3 characters after folding is neither matched nor redacted, since it would match common words of any text (CC-379). The result lists `{ line, kind }` and never the value: a refusal must not print what it found. Any hit refuses (exit 5); there is no allow list.
+
+### 5.44 `brain switch` (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3)
+
+```text
+brain switch
+brain switch on <name>
+brain switch off <name>
+brain switch check <name>
+```
+
+**Off until on.** Every connected source, and anything else that reaches outside the computer, starts off; a refusal names the switch and where to turn it on (0123 §3). The switches are `brain.json` `settings.switches` (schema §12), kept in the brain, so every computer obeys them once it has the commit; a name absent is `off`.
+
+| Name | Label | What it lets through | Checked by |
+|---|---|---|---|
+| `gmail` | Gmail | the agent's pull of what you tag in Gmail (a label) | the connected-sources skill before each pull, and every CLI command of a connected item (CC-451, CC-452) |
+| `drive` | Google Drive | the pull of a tagged Drive folder, the sheets in it included | the same |
+| `slack` | Slack | the pull of your saved Slack items | the same |
+| `database:<name>` | the connected database `<name>` | reading a connected database, in source or reference mode; `<name>` is its mapping's name (CC-451), lowercase letters, digits and `-` | the same, before each read |
+| `claude-desktop` | Claude Desktop | the local MCP server's answers: Claude Desktop sends what it reads to its model (0123 §4) | the server, on each tool call: while off, every tool answers with the refusal's message and reads nothing (CC-453, CC-454) |
+
+The list is closed: a new app's switch comes with the release that brings the app (Outlook, Teams, Excel and the calendars with 0.21.0, CC-462). What else reaches outside already starts off under its own setting, and gets no second switch: Notion is connected in setup's step 3 and publishes as `settings.publish` says; the backup needs the `origin` setup creates and pushes as `settings.push` says; a scheduled job is `off` until `brain schedule install` binds it, and `pause` holds them all (§5.21.7); a problem report is sent only after a yes each time (§5.43); a context pack is a file the user uploads by hand (0015).
+
+- **`brain switch`** lists every name of the table, each `database:<name>` that `settings.switches` holds included, with its state. `data` = `{ "switches": [ { "name", "label", "state" } ] }`, in the table's order, the databases by name. Human output: one `<on|off> <label>` line each.
+- **`on <name>`** and **`off <name>`** write `settings.switches.<name>` (`on`, or `off`), the only commands that do (`config set` and `config unset` refuse a change to `settings.switches`, §5.3), validated against brain.schema.json as `config set` does; they write nothing else and log nothing, and the skill commits `brain.json`. Turning a switch on is the user's yes in the session, or the user running the command; an unattended run never turns one on: no job's write list holds `settings.switches` (§5.21.5). Turning one off stops the next pull or read; nothing already taken in is removed. `data` = `{ "name", "label", "state", "changed" }`, `changed` `false` when it already had that state, and then nothing is written (a switch absent is already `off`).
+- **`check <name>`** reads only: `data` = `{ "name", "label", "state": "on" }` while it is on; while it is off, `SWITCH_OFF` (exit 4), the message `<Label> is switched off, so nothing is read from it or sent to it. To switch it on, say "switch on <Label>" in your agent session, or run: brain switch on <name>`, and `details` `{ "switch": <name>, "label", "turn_on": "brain switch on <name>" }`. A skill runs it before anything that reaches outside through that switch and, on the refusal, says the message and does nothing more for that source. In 0.20.0 a pull happens only in a session (0125 Q1); the scheduled pull of 0.21.0 (CC-461) says what an unattended run does on the refusal.
+- **The same check in code** (`requireSwitch`, `src/lib/switches.ts`): every command a later task adds that takes or reads anything through a switch calls it first, and fails with the same `SWITCH_OFF`.
+
+An unknown name → `USAGE`, listing the names. macOS and Windows: no difference; the switches are a file of the brain.
+
+Errors: `USAGE`, `SWITCH_OFF` (`check`), `BRAIN_CONFIG_INVALID` (`on`, `off`: `brain.json` would fail its schema).
+
+### 5.45 `brain secrets` (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3; #550 contract defaults 25, 26)
+
+```text
+brain secrets scan
+brain secrets allow <fingerprint> --reason "<why>"
+```
+
+**The brain's secret scan.** Mail and chat bring pasted keys in; a pre-commit hook in the brain runs `secrets scan`, which stops a commit that would add a key or token to the brain's history. A finding names only its file, line, rule and fingerprint, never the value; a false finding is allowed by its fingerprint with a reason (0123 §3).
+
+#### 5.45.1 The rules
+
+Keys and tokens only (#550 default 26): formats that a provider issues and that a person rarely writes by chance, so that a finding is nearly always a real key. Emails, ids, names and paths are not this scan's: a brain holds them by design, and the private-content scan (§5.43.1) checks them in what leaves the computer. One module holds the rules (`src/lib/secret-rules.ts`), read by this scan and by the private-content scan's `key` kind.
+
+| Rule | A match is |
+|---|---|
+| `private-key` | a PEM private key's first line: `-----BEGIN `, optional words, `PRIVATE KEY` (and ` BLOCK` for PGP), `-----` |
+| `aws-access-key` | `AKIA`, `ASIA`, `ABIA` or `ACCA` and 16 capital letters or digits, as a whole word |
+| `github-token` | `ghp_`, `gho_`, `ghu_`, `ghs_` or `ghr_` and at least 36 letters or digits; or `github_pat_` and at least 22 letters, digits or `_` |
+| `gitlab-token` | `glpat-` and 20 letters, digits, `_` or `-` |
+| `anthropic-key` | `sk-ant-`, a lowercase word and two digits (`api03`, `oat01`), `-` and at least 40 letters, digits, `_` or `-` |
+| `openai-key` | `sk-proj-`, `sk-svcacct-` or `sk-admin-` and at least 40 letters, digits, `_` or `-`; or `sk-` and exactly 48 letters or digits, as a whole word |
+| `slack-token` | `xoxb-`, `xoxp-`, `xoxa-`, `xoxo-`, `xoxr-` or `xoxs-` and at least 10 letters, digits or `-` |
+| `slack-webhook` | `https://hooks.slack.com/services/`, `/workflows/` or `/triggers/` and at least 20 letters, digits, `/` or `+` |
+| `google-api-key` | `AIza` and 35 letters, digits, `_` or `-`, as a whole word |
+| `stripe-key` | `sk_live_`, `sk_test_`, `rk_live_` or `rk_test_` and at least 20 letters or digits |
+| `sendgrid-key` | `SG.`, 22 letters, digits, `_` or `-`, `.`, and 43 more |
+| `notion-token` | `ntn_` and at least 40 letters or digits; or `secret_` and exactly 43 letters or digits, as a whole word |
+| `npm-token` | `npm_` and exactly 36 letters or digits, as a whole word |
+
+A rule is added or changed only in this table and its module, with a test that matches a made-up key of that format and none of the near misses the test lists (a placeholder such as `ntn_…`, a word such as `sk-learn`).
+
+#### 5.45.2 `secrets scan`
+
+Scans **what is being committed**: the lines that the staged changes add, read from Git's index (`git diff --cached -M`, so a hook running inside `git commit -a` or `git commit --only` reads the index that commit uses). Lines already in the history, lines removed, binary files and submodules aren't read; a renamed file's unchanged lines aren't added lines. Every text file is scanned, notes, sources and `brain.json` alike.
+
+- **The fingerprint** of a finding is `sha256:` and the 64 lowercase hex digits of the SHA-256 of `<rule>`, a line feed, the file's path relative to the brain, a line feed and the matched text. It never shows the value and can't be turned back into it; it stays the same when the line moves, and changes when the file moves, so an allowance covers one text in one file.
+- **Allowed:** a finding whose fingerprint is in `brain.json` `secret_scan.allowed` (schema §12) passes, and is counted. A `brain.json` that can't be read, or whose `secret_scan` isn't the schema's, allows nothing.
+- **Nothing found:** `data` = `{ "files": <files with added lines>, "findings": [], "allowed": <n> }`, exit 0, and no output without `--json`.
+- **Found:** `SECRET_FOUND` (exit 5) with `details` = `[ { "path", "line", "rule", "fingerprint" } ]`, sorted by path and line, one per match; the value is printed nowhere, in the message, the details or the human output. Human output (stderr, which Git shows the user when the hook stops the commit):
+
+  ```text
+  The brain's secret scan stopped this commit: 1 key or token in what you're committing.
+    sources/text/2026-12-07-mail-from-acme.md:14  slack-token  sha256:4f1c…(64 hex)
+  Take the key out of the file, then commit again. A source the brain wrote can't be edited: delete it and capture the message again without the key. If a brain command was making this commit, it has put its files back as they were, so nothing is left to delete: run it again once the key is out of what it read.
+  If it isn't a key, allow it: brain secrets allow <fingerprint> --reason "<why>"
+  ```
+
+- It reads only; it runs even while a journal waits for `brain recover` and whatever the skills' pin says (the hook must never be stopped by either), and it needs no Git identity. In a brain that isn't a Git work tree → `BRAIN_NOT_GIT`.
+
+**Who meets it, and what is left on disk.** A commit the agent makes itself (a capture written with `note new`, a note it edited) is stopped with its files left as they are, so the key can be taken out, or the source deleted. A commit a brain command makes through its journal (§3.6; `cleanup apply` and `undo`, `factory overview --written`, `sync apply` with review decisions, `source extract`, a workflow write) is stopped the same way, and the command then puts back every file it wrote and removes its journal, as for any refused commit, so nothing of it is left on disk; it fails with the error it gives for a refused commit (`INTERNAL`, `The write failed and was rolled back: …`, `The extract write failed and was rolled back: …` for `source extract`, whose text holds the hook's finding lines and never the value). Running it again once the key is out of what it read is the way through.
+
+**What the session does with a finding** (the skills' words, CC-381): it names the file, the line and the rule, never quotes the line, and offers the two ways out above. An unattended run whose commit the hook stops ends `waiting` (0123 §7): its first sentence says a key or token is in an item it took in, and the next session asks. Nothing is committed with the key, and the item stays for the session. Keeping the key out of the source when it is first written is left to the connected-sources contract (CC-451).
+
+#### 5.45.3 The hook, installed by `init` and `upgrade`
+
+The hook is a product-owned file in Git's hooks folder of the brain's clone (`git rev-parse --git-path hooks/pre-commit`, so a linked worktree shares its clone's), installed by `brain init` (§5.1 step 6a) and `brain upgrade` (§5.15 step 8a; #550 default 25). Git never commits it, so each computer's clone gets it from that computer's `init` or `upgrade`. Its bytes, LF line endings, mode 755:
+
+```sh
+#!/bin/sh
+ultimate_brain_hook=secret-scan
+if ! command -v brain >/dev/null 2>&1; then
+  echo "The brain's secret scan didn't run: the brain command isn't on PATH here. Run brain upgrade in a terminal where it is." >&2
+  exit 0
+fi
+brain secrets scan --brain .
+code=$?
+if [ "$code" -eq 5 ]; then exit 1; fi
+if [ "$code" -ne 0 ]; then
+  echo "The brain's secret scan couldn't run (exit $code), so this commit wasn't checked. Run brain upgrade." >&2
+fi
+exit 0
+```
+
+- **It stops a commit only for a finding** (exit 5). A scan that can't run (no `brain` on `PATH`, an older CLI without the command, a broken install) says so and lets the commit through: a scheduled run commits with nobody there, and a hook that failed closed for a missing CLI would stop every run and every command that commits, with no key involved. `brain upgrade` repairs it. Git runs hooks from the top of the working tree, so `--brain .` is the brain.
+- **Installing:** the line `ultimate_brain_hook=secret-scan` marks the product's hook. No file there → written (`installed`); the product's hook with other bytes → replaced (`updated`); the same bytes → `unchanged`. Never written over: a pre-commit hook without that line, or a symbolic link or folder at that path (`not_installed`, `hook_exists`); and nothing is written when Git's `core.hooksPath` is set in any configuration (`not_installed`, `hooks_path`), since Git then reads its hooks from that folder, which may serve other repositories. Either adds warning `SECRET_SCAN_NOT_INSTALLED`: `The brain's secret scan isn't on in this clone: <a pre-commit hook of your own is there | Git reads hooks from core.hooksPath>. Add these lines to that pre-commit hook: brain secrets scan --brain . ; [ $? -ne 5 ] || exit 1`.
+- **macOS and Windows:** the same file. On Windows, Git for Windows runs hooks with its own `sh`, which finds npm's `brain` shell launcher on `PATH`; the mode bit isn't needed there, and the LF bytes are written as they are (Git never checks a hook out). A brain cloned on another computer gets the hook at its first `brain upgrade` there, as it gets its skills.
+- `git commit --no-verify` skips every hook; the brain's skills never pass it.
+
+#### 5.45.4 `secrets allow`
+
+`allow <fingerprint> --reason "<why>"` adds `{ "fingerprint", "reason", "at": <now> }` to `brain.json` `secret_scan.allowed` (replacing an entry with the same fingerprint), validated against brain.schema.json; it writes nothing else, and the skill commits `brain.json`. The skill runs it only after the user says the finding is not a key, with the user's reason. `fingerprint` must be `sha256:` and 64 lowercase hex digits, and `reason` 1 to 200 characters (`USAGE` otherwise). `data` = `{ "fingerprint", "reason", "at" }`.
+
+Errors: `USAGE`, `SECRET_FOUND` (`scan`), `BRAIN_NOT_GIT` (`scan`), `BRAIN_CONFIG_INVALID` (`allow`).

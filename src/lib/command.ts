@@ -8,7 +8,7 @@ import { installedProduct } from "./skills.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
 
-const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line"]);
+const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line", "secrets scan"]);
 
 export interface OutputWriter {
   write(value: string): unknown;
