@@ -62,7 +62,7 @@ The program, not the agent, lists what a run has to take in, and each input is c
 
 #### 5.50.3 `inputs list`
 
-1. **The checks.** The snapshot is refused as `sync plan` refuses it (§5.14.2), so it is this run's pull. An unattended listing refuses `--only` and `--file` (`USAGE`): it always covers every expected place, so a scheduled run can't be complete by listing one empty place. `--notion-failed` with `--snapshot`, an unknown place, a `--pull` plan whose place this listing doesn't cover, `--only named` without `--file`, or `--only` with an app's pull or a Google Sheet's and no plan for it → `USAGE` too. A `--file` that can't be read → `INPUT_UNREADABLE`. A `--pull` file that isn't a `pull plan` reply's `data` → `INPUT_INVALID`. With `--file` and no `--only`, only `named` is listed.
+1. **The checks.** The snapshot is refused as `sync plan` refuses it (§5.14.2), so it is this run's pull. An unattended listing refuses `--only` and `--file` (`USAGE`): it always covers every expected place, so a scheduled run can't be complete by listing one empty place. `--notion-failed` with `--snapshot`, an unknown place, two `--pull` plans of one rule, a `--pull` plan whose place this listing doesn't cover, `--only named` without `--file`, or `--only` with an app's pull or a Google Sheet's and no plan for it → `USAGE` too. A `--file` that can't be read → `INPUT_UNREADABLE`. A `--pull` file that isn't a `pull plan` reply's `data` → `INPUT_INVALID`. With `--file` and no `--only`, only `named` is listed.
 2. **Resume, or start.** The ledger last `touched` with the same `mode` and `only` is **resumed** when it isn't logged and either isn't finished, or is an unattended one that finished with a count above 0: that run stopped before its log line, and its counts would be lost. A scheduled run's ledger isn't resumed by a run of another slot, or of none, while the first is still going (step 5): a new one is started. `finished` and `steps_failed` are cleared, `attempts` gains now, `slot` becomes this run's, and its inputs keep their ids, `kind` and `before`. Otherwise a new one is started. A session doesn't resume a scheduled run's ledger, or the reverse: the budget and the counts of one are not the other's.
 3. **The inputs.** Each place is listed. A new input gets `before`: the newest source with its key (the end of its `replaces` chain), or `null`. It is the ledger's mark of what the brain held before the run.
 4. **What an earlier attempt did** is read again from the brain, never from the ledger's word:
@@ -112,7 +112,7 @@ The codes of `question`: `PRE_CHECK` (a date, a place or a name is missing or un
 
 `--rest` closes every input still open with that one reason, under the same checks, and leaves out a `written` one, which is finished instead.
 
-A `request` is closed with `--taken --no-notes` once its original is recorded as a source, or with a blocker or a reason. Whatever its outcome, it is in no count and spends none of the budget: the "Counted as" columns above are for the other kinds, so a `request` blocked by `PUBLISH_ASK` isn't in `skipped`.
+A `request` is closed with `--taken --no-notes` once its original is recorded as a source, or with a blocker or a reason. Whatever its outcome, it is in no count and spends none of the budget (one nobody closed is `open`, like any input): the "Counted as" columns above are for the other kinds, so a `request` blocked by `PUBLISH_ASK` isn't in `skipped`.
 
 `data` = `{ "run", "closed": [ { "id", "outcome", … } ], "open": <how many are left> }`.
 
