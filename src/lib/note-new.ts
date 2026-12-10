@@ -7,6 +7,9 @@ import { generateId, TYPE_PREFIX } from "./ids.ts";
 import { assertNoProblems, escapePointer, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { newNotePath, slugify } from "./paths.ts";
+import { databasesOf } from "./databases.ts";
+import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
+import { requireSwitch } from "./switches.ts";
 import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -26,6 +29,7 @@ export interface CreatedNote {
   type: string;
   title: string;
   path: string;
+  keys_removed?: RemovedKeys[];
 }
 
 export interface SkippedNote {
@@ -107,10 +111,13 @@ export interface StageOptions {
 
 export function stageNotes(
   workspace: Workspace,
-  items: readonly NoteInput[],
+  given: readonly NoteInput[],
   pointerOf: (index: number) => string,
   options: StageOptions,
 ): StagedNotes {
+  assertNoProblems([...pulledProblems(workspace, given, pointerOf), ...emptyCaptureProblems(given, pointerOf)]);
+  for (const name of new Set(given.flatMap((item) => (isPulled(item) ? [String(item.frontmatter.pulled_by)] : [])))) requireSwitch(workspace.config, name);
+  const { items, removals } = takeKeysOut(workspace, given);
   if (!modulesOf(workspace.config).domains && items.some((item) => item.type === "domain")) throw new BrainError("MODULE_OFF", "The Domains module is off: brain modules on domains");
   const existing = workspace.ids();
   const seen = new Set<string>();
@@ -196,7 +203,7 @@ export function stageNotes(
       const hash = `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
       const sourceKey = attributes.source_key;
       const duplicateByKey =
-        attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined);
+        attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
       const duplicate = workspace.notes.find((note) =>
         attributes.extract !== true && note.type === "source" && (note.attributes.content_hash === hash || (duplicateByKey && note.attributes.source_key === sourceKey)),
       );
@@ -224,13 +231,86 @@ export function stageNotes(
 
     const ownDate = DATED_BY_FIELD.has(item.type) && isDate(item.frontmatter.date) ? (item.frontmatter.date as string) : undefined;
     const date = ownDate ?? item.file_date ?? today;
+    const removal = removals.get(index);
+    if (removal !== undefined) attributes.keys_removed = removal.total;
     const path = newNotePath(item.type, item.title, date, (candidate) => workspace.exists(candidate), attributes.source_key);
     workspace.write(path, serializeNewFile(attributes, body));
-    result.created.push({ id, type: item.type, title: item.title, path });
+    result.created.push({ id, type: item.type, title: item.title, path, ...(removal === undefined ? {} : { keys_removed: removal.removed }) });
     if (item.type === "reference" && attributes.origin === "whole") wholeKept.set(String((attributes.sources as unknown[])[0]), id);
     result.pointers.set(path, pointerOf(index));
   });
   return result;
+}
+
+export const DEFAULT_CAPTURE_NAMES = ["Untitled", "Untitled capture", "New page"];
+const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
+
+function visibleText(text: string): string {
+  return text.replace(/\p{Cf}/gu, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
+}
+
+const NO_TEXT = new Set(["", ...DEFAULT_CAPTURE_NAMES.map(visibleText)]);
+
+function emptyCaptureProblems(items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
+  return items.flatMap((item, index) => {
+    const { kind, extract, file_name: fileName } = item.frontmatter;
+    if (item.type !== "source" || kind !== "capture" || extract === true || !NO_TEXT.has(visibleText(item.body))) return [];
+    const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
+    const hasFileInBatch = item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id);
+    return namesFile || hasFileInBatch ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
+  });
+}
+
+function isPulled(item: NoteInput): boolean {
+  return item.type === "source" && item.frontmatter.pulled_by !== undefined;
+}
+
+function takeKeysOut(workspace: Workspace, given: readonly NoteInput[]): { items: NoteInput[]; removals: Map<number, KeyRemoval> } {
+  const removals = new Map<number, KeyRemoval>();
+  const fromPulled = (item: NoteInput): boolean => {
+    const id = Array.isArray(item.frontmatter.sources) ? item.frontmatter.sources[0] : undefined;
+    return item.type === "reference" && item.frontmatter.origin === "whole" && typeof id === "string"
+      && (workspace.get(id)?.attributes.pulled_by !== undefined || given.some((candidate) => candidate.id === id && isPulled(candidate)));
+  };
+  const items = given.map((item, index) => {
+    if (fromPulled(item)) return { ...item, body: withoutKeys(item.body) };
+    if (!isPulled(item)) return item;
+    const removal = new KeyRemoval();
+    const cleaned = { ...item, body: removal.text(item.body), title: removal.text(item.title), frontmatter: removal.strings(item.frontmatter) as Record<string, unknown> };
+    if (removal.total > 0) removals.set(index, removal);
+    return cleaned;
+  });
+  return { items, removals };
+}
+
+const ROW_REFUSED = ["notion", "digest", "only_keep", "attached_to", "extract", "checked_from", "file_name"];
+
+function pulledProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
+  const problems: InputProblem[] = [];
+  const databases = databasesOf(workspace.config);
+  items.forEach((item, index) => {
+    if (item.type !== "source") return;
+    const at = (key: string, message: string) => problems.push({ pointer: `${pointerOf(index)}/frontmatter/${key}`, message });
+    const { source_key: sourceKey, kind, pulled_by: pulledBy, keys_removed: keysRemoved, replaces } = item.frontmatter;
+    const key = typeof sourceKey === "string" ? sourceKey : "";
+    const app = /^app:([^/]*)\//.exec(key)?.[1];
+    const row = kind === "row";
+    const database = databases.find((entry) => `database:${entry.name}` === pulledBy);
+    if (keysRemoved !== undefined) at("keys_removed", "is set by the CLI");
+    if (app === "slack" && replaces !== undefined) at("replaces", "goes on no Slack message: a message is never a version");
+    if (row && !key.startsWith("notion:") && app !== "sheets") at("source_key", "a database row is keyed notion:<row page id> or app:sheets/<spreadsheet id>/<row key>");
+    if (row) for (const field of ROW_REFUSED) if (item.frontmatter[field] !== undefined) at(field, "is not allowed on a database row: it has no Inbox row, and its body is the mapped values");
+    if (pulledBy === undefined) {
+      if (key.startsWith("app:") || row) at("pulled_by", "is required on a pulled item: the switch it was pulled under");
+      return;
+    }
+    if (!key.startsWith("app:") && !row) at("pulled_by", "goes only on an app: key or a database row");
+    else if (row || app === "sheets") {
+      const expected = app === "sheets" ? "sheets" : "notion";
+      if (database?.state !== "source" || database.app !== expected) at("pulled_by", `must be database:<name> of a connected ${expected} database in source mode (brain.json databases)`);
+    } else if (app !== pulledBy) at("pulled_by", "must be the app of its source key");
+  });
+  return problems;
 }
 
 interface WithheldNames { id: string; type: string; slugs: string[]; cite?: string }

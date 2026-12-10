@@ -35,6 +35,7 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | `brain query` | skill (CC-10) | `query --candidates`, `query --read`, `index`; report mode (0043, 0045): `report new` (with `refresh`), `report fix`, `sync render`, `sync record` |
 | refresh an area's brief (0.19.0, 0121 §3) | skill `brain-weekly-review` (weekly-review.md §16.3) | `status`, `area read`, `area brief --by session`, `sync render --ids`, `sync record` |
 | catch up | skill (0037) | from 0.18.0 with Factories on, `factory list`, `factory read` and `factory overview` (§6); the calls of ingest, apply and sync, plus `proposal backlog` (once, 0041), `repo changes` and `repo record` (0042), `source diff` (re-reads, 0045). (`source full-text`, 0043, is retired in 0.6.0, 0049) |
+| what a run has to take in, and how each input ended (0.20.0, 0142 §3.6) | `brain ingest` and catch up, attended or not | `inputs list`, `inputs close`, `inputs finish` (§5.50) |
 | turn a module on or off (0048) | skill | `modules`, `config set` |
 | `brain link` | CLI | `link` |
 | link, show, change, unlink, check or start a repo (0066) | skill `brain-repos` (CC-104) | `repo kit check`, `repo kit write`, `repo add`, `repo refresh`, `repo show`, `repo health`, `repo tasks`, `repo unlink`, `repo new`, `link`; `repo record --reset` after a change that sets `reingest`; from 0.18.0 `factory list`, `modules on factories`, and for a folder's first overview `factory read` and `factory overview` (linked-repos.md §1) |
@@ -137,6 +138,8 @@ Failure:
 | `USAGE` | 2 | bad command line |
 | `BRAIN_NOT_CONFIGURED` | 3 | no `--brain`, no `BRAIN_DIR`, no config file |
 | `BRAIN_NOT_FOUND` | 3 | resolved path missing, or has no `brain.json` |
+| `WRONG_BRAIN` | 5 | a writing command run inside a brain other than the one §4 resolved, which neither `--brain` nor `BRAIN_DIR` chose; `details` `{ brain, inside }`, both absolute; nothing is written (§4.1; 0.20.0) |
+| `NOT_IN_A_JOB` | 5 | a command that changes what governs the brain, run while a scheduled job runs; `details` `{ command, job }`; nothing is changed (§4.2; 0.20.0) |
 | `GIT_IDENTITY_MISSING` | 3 | `init`, and `upgrade` when it has something to commit: Git has no name or email to commit with; nothing is written (§5.1; 0.15.2; §5.15, 0103) |
 | `BRAIN_IS_PRODUCT_REPO` | 3 | the resolved path itself contains `spec/cli.md` and `src/cli.ts` |
 | `BRAIN_CONFIG_INVALID` | 3 | the global config, or `brain.json` where a command needs it (§4), fails its schema |
@@ -189,6 +192,8 @@ Failure:
 | `PLAN_APPLIED` | 5 | `sync apply`: the plan is already fully applied (§5.14.3; 0.20.0) |
 | `PLAN_STALE` | 5 | `sync apply`: the brain changed since the plan was made, or a later plan was started (§5.14.3; 0.20.0) |
 | `PULL_REQUIRED` | 5 | `sync render` for a publication without the run's pull behind it (§5.14.4; 0.20.0) |
+| `LEDGER_NOT_OPEN` | 5 | `inputs close`, `inputs finish`: the run has no ledger that can be read, or the run's log line closed it; `inputs list` gives one (§5.50; 0.20.0) |
+| `INPUT_NOT_SETTLED` | 4 | `inputs close`: the program doesn't see the outcome given, such as a source that isn't there or a budget that isn't spent; `details` `{ id, missing }`; the input stays open (§5.50.4; 0.20.0) |
 | `WRITE_CONFLICT` | 5 | a file appeared at a path the command was creating, after it read the brain (another writer). Nothing is kept (§3.6); re-run the command |
 | `AGENT_NOT_FOUND` | 3 | `schedule install` found no executable of the brain's agent (`claude`, or `codex` from 0.17.0) on `PATH` to schedule (0051, 0110 §9, §5.21); it replaces `CLAUDE_NOT_FOUND`, with the same exit code |
 | `BRAIN_NOT_GIT` | 3 | `schedule install` with agent `codex` in a brain folder that is not a Git working tree: `codex exec` refuses to run there (§5.21; 0.17.0); from 0.20.0 `secrets scan` there, which has no commit to check (§5.45) |
@@ -225,6 +230,7 @@ Failure:
 | `DATABASE_EXISTS` | 4 | `database add`: another entry has the name, or the same `app`, `id` (and `sheet`); or `--id` alone for an entry that already has one (§5.47; 0.20.0) |
 | `PARENT_NOT_PUBLISHED` | 4 | `database add` without `--id` (a Notion database about to be made) whose Area or Project has no Notion page to make it under; nothing is written; publish the Area or Project first (§5.47; 0.20.0) |
 | `TASK_BOUND` | 4 | `sync tasks --source` on a source with `pulled_by`: more than 3 items without `--asked`; `details` `{ source, items, bound: 3 }`; nothing is rendered (§5.14.5; capture-and-review §14.8; 0.20.0) |
+| `AGREED_UNREADABLE` | 5 | `_agreed/state.json` cannot be read or fails its schema: the commands §5.10.1 names refuse rather than lose what was agreed (`lint` flags it, `agreed-state`; 0.20.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
 Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report **per-item** results with their own `reason` codes, listed under each command.
@@ -286,11 +292,16 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 **The connected-source lines (0.20.0, capture-and-review §14).** Counts and codes only: never an item's text, subject, sender, file name or a value (#550 default 18).
 - `pull record` (§5.46.3) logs `pull - rule=<gmail|drive|slack|database:<name>> listed=<n> taken=<n> duplicate=<n> passed=<n> left_out=<n> repeated=<n> unread="<kind>:<n>,…" left=<n> failed=<n> refused=no`, `unread` left out when nothing was unread; `duplicate` counts what was already in, unchanged items found on reading included, `passed` the files passed over in this pull or before it, and `left_out` what a never line dropped, in this pull or before it; a refused rule logs `pull - rule=<rule> listed=<n> untagged=<n> refused=yes`.
 - `pull rule` logs `pull-rule - rule=<app> action=<created|changed|removed>`.
+- The `note-new` line of a source with `pulled_by` has an empty title (`note-new <id> ""`): the title is often the item's subject or file name (capture-and-review §14.5).
 - The skill logs a write to a row of your database (capture-and-review §14.9.6) with `brain log row-write - database=<name> role=<role> outcome=<written|changed|declined|failed>`: `changed` when the value moved since you saw it and the write was asked again, `declined` when you said no.
+
+**The mark's line (0.20.0).** `brain mine` logs its line as §5.49 gives it: ids and field names only.
 
 **The run's slot (0.20.0, §5.21.1).** When the CLI writes a `catch-up` line with `mode=unattended` (`brain log`, §5.11) or a `weekly` line with `mode=unattended` (`brain weekly record`, or `brain log weekly`, weekly-review.md §9.2), and the environment has `UB_RUN_SLOT` holding a UTC timestamp and `UB_RUN_JOB` naming that line's job (`catch-up`, or `weekly-review` for `weekly`), it adds `slot=<that timestamp>` as the line's last pair. A `slot` in the arguments is replaced. So a run that did work on any computer marks its slot in Git, and `status` and `run-due` count that slot as run (§5.2, §5.21.3). A run that found nothing writes no line, as before.
 
-**The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. An unattended one (§6.1) logs `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
+**The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. Before 0.20.0, whose line and counts are in the next paragraph, an unattended one (§6.1) logged `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
+
+**The catch-up line from 0.20.0 ([0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.6).** An unattended one is `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> open=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] complete=<yes|no> report=<yes|no> notes_read=<n> seconds=<s>`. `brain log` writes every count, `failures` and `complete` from the run's ledger (§5.11), and what each one counts is §5.50.5's, which also settles the two cases of CC-420: a conflicted row with a request, and a report with a What to fix, are not inputs and not in `skipped`. A line without `complete` is from before 0.20.0: it is read as it always was, and nothing is said about its completeness. An attended line is unchanged.
 
 ### 3.10 A secret the product holds (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3; [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §1)
 
@@ -330,6 +341,48 @@ Resolution does not run the full [brain.schema.json](schemas/brain.schema.json) 
 
 Global config schema: `{"brain": string}`, no other keys.
 
+### 4.1 Writing commands, and the brain you are in (0.20.0, decision [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.2)
+
+Every command is in exactly one of two lists. A **writing command** can change a file, the schedule's entry or the secure store, in the brain or outside it. A **reading command** changes nothing. A command is listed by its name, whatever its options: `index --check` and `note new --dry-run` are writing commands. The lists are kept once in the code, in `src/lib/command-lists.ts`, and every rule about writing commands uses them; a new command is added there and here, and a test fails while it is in neither.
+
+- **Writing:** `init`, `config set`, `config unset`, `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo add`, `repo record`, `repo kit write`, `repo refresh`, `repo unlink`, `repo new`, `question drop`, `apply`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `run-due`, `ack`, `status-line on`, `status-line off`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow set`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory add`, `factory set`, `factory archive`, `factory overview`, `area brief`, `switch on`, `switch off`, `secrets allow`, `database add`, `database connect`, `database known`, `database ignore`, `pull rule`, `pull record`.
+- **Reading:** `status`, `config get`, `id new`, `lint`, `proposal list`, `proposal revise`, `source full-text`, `source diff`, `source extract-plan`, `source cleanup-plan`, `source check`, `minutes check`, `minutes row`, `repo changes`, `repo kit check`, `repo show`, `repo health`, `repo tasks`, `assistant findings`, `sync tracked`, `sync wording`, `sync plan`, `sync render`, `sync tasks`, `query`, `reflect`, `recall`, `modules`, `schedule list`, `schedule show`, `status-line`, `problem-report`, `weekly corrections list`, `cleanup plan`, `workflow find`, `workflow show`, `workflow render`, `workflow adopt preview`, `workflow publish-history`, `factory list`, `factory read`, `area read`, `switch`, `switch check`, `secrets scan`, `database list`, `database show`, `pull plan`.
+
+**The brain you are in** never chooses the brain; it is only compared with the one §4 resolved. Going up from the current folder (symbolic links resolved), the first of these decides:
+1. a folder with a `brain.json` file: you are in that brain;
+2. a linked folder or a Factory, which is a folder with a `.brain` or a `.brain-workflow.json` file, or the `path` of an entry of the resolved brain's `repos`, or of its `factories` that isn't archived: you are in no brain, even when the folder is inside one, and every command runs as before;
+3. none: you are in no brain.
+
+**When you are in a brain other than the resolved one**, and neither `--brain` nor `BRAIN_DIR` chose it (the global config did):
+- **A writing command** stops with `WRONG_BRAIN` before it reads its input or writes anything. The message names both folders and says to pass `--brain` with the one you mean. `details` is `{ "brain": "<the resolved brain>", "inside": "<the brain you are in>" }`, and the envelope's `brain` is the resolved one.
+- **A reading command** runs, on the resolved brain, and names it: with `--json` in the envelope's `brain` (§3.3), with no new key; without it, in one line on standard error that names both folders. `status-line` prints no such line, since it looks first for the brain of the session it is shown in (§5.42), and `repo kit check` reads no brain.
+
+`--brain` and `BRAIN_DIR` still choose any brain from any folder, and `init`, which resolves no brain, runs anywhere.
+
+**A scheduled job** has no exception. A job of the configured brain, and any command of a job that passes `--brain`, runs as before; `run-due` itself is started with `--brain` (§5.21.1). A writing command in a job that would change another brain stops like any other: nobody is there to see the wrong write.
+
+### 4.2 What an unattended run may not change (0.20.0, decision [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.5)
+
+A **governing command** is a writing command (§4.1) that can change what governs the brain: `brain.json` (its settings, switches, modules, allowed secrets, acknowledged warnings, linked repos, Factories and the databases you keep), the sources' rules, the schedule with its entry and its token, the installed version, or which brain is the default. Those are a person's to change. Every writing command is in exactly one of these lists, by its name, whatever its options; a new one is added to its line here, and to `GOVERNING_COMMANDS` in `src/lib/command-lists.ts` when it governs, and a test fails while it has no line.
+
+- **Refused while a job runs:** `init`, `config set`, `config unset`, `repo add`, `repo refresh`, `repo unlink`, `repo new`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `ack`, `status-line on`, `status-line off`, `workflow set`, `factory add`, `factory set`, `factory archive`, `switch on`, `switch off`, `secrets allow`, `database add`, `database connect`, `database known`, `database ignore`, `pull rule`.
+- **Allowed while a job runs:** `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo record`, `repo kit write`, `question drop`, `apply`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `run-due`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory overview`, `area brief`, `pull record`.
+
+`workflow set` is in the first list because ending a workflow archives its Factory in `brain.json`, and it changes the workflow's own settings; `init`, because it writes a `brain.json` and, with `--set-default`, the global config. `pull rule` is there too: a source's rule (`_connected/<app>.json`, §5.46.1) chooses what comes into the brain.
+
+**The refusal.** While a job runs, a governing command stops with `NOT_IN_A_JOB` (exit 5) before it reads its input or changes anything, also when it would have changed nothing. The message names the command and the job and says to leave it for a session with the user; `details` is `{ "command": "switch on", "job": "catch-up" }`. `WRONG_BRAIN` (§4.1) comes first when both apply. `--help` still prints the help.
+
+**The exceptions**, all in the second list, with their reason:
+- **The mechanical clean-up** (`cleanup apply`): it changes notes under the rules of weekly-review.md §15.2, which the user left on in `settings.cleanup.auto`; each item is its own commit, and `cleanup undo` takes it back. The job can't change that setting.
+- **A Factory's publication fields** (`factory overview`, and `sync record` for a Factory's row): `overview`, `notion`, `last_synced` and `published` in its `brain.json` entry record what was published, and choose nothing.
+- **The job's own log and state** (`log`, `weekly record`, `run-due`, `repo record`, whose `repos[].commit` says how far the run read, and `pull record`, which keeps the tag check's result, a connected database's in its `brain.json` entry, and the pass list): without them the next run would repeat the work.
+
+The other allowed commands write notes, proposals and records, which the job's write list bounds (§5.21.5).
+
+**How the job is known.** A job runs when the command's environment has `UB_RUN_JOB` with any value but the empty one: the agent-start module sets it for the run it starts (§5.21.4). So your own session isn't refused while a job runs beside it, and a per-job entry from before 0.20.0, which starts its agent directly (§5.21.2), isn't covered until `schedule install` rewrites it. **This stops a mistake by a cooperating agent. It is no security boundary:** an agent that clears the variable, or edits `brain.json` with its own tools, gets past it; `run-due`'s check of the write list is the record of such an edit (§5.21.3).
+
+**The line each unattended skill gets** (brain-catch-up and brain-weekly-review; CC-381): "A command that answers `NOT_IN_A_JOB` changes something only the user may change: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session."
+
 ---
 
 ## 5. Commands
@@ -352,6 +405,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.8.1 | The structure block | [index.md](cli/index.md) |
 | 5.9 | `brain views` | [views.md](cli/views.md) |
 | 5.10 | `brain lint` | [lint.md](cli/lint.md) |
+| 5.10.1 | An edit nobody agreed | [lint.md](cli/lint.md) |
 | 5.11 | `brain log` | [log.md](cli/log.md) |
 | 5.12 | `brain link` | [link.md](cli/link.md) |
 | 5.13 | `brain query --candidates` and `--read` | [query.md](cli/query.md) |
@@ -417,6 +471,15 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.2 | `pull plan` | [pull.md](cli/pull.md) |
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
+| 5.49 | `brain mine` | [mine.md](cli/mine.md) |
+| 5.50 | `brain inputs`: the run ledger | [inputs.md](cli/inputs.md) |
+| 5.50.1 | The ledger file | [inputs.md](cli/inputs.md) |
+| 5.50.2 | The places, and what is an input | [inputs.md](cli/inputs.md) |
+| 5.50.3 | `inputs list` | [inputs.md](cli/inputs.md) |
+| 5.50.4 | `inputs close` | [inputs.md](cli/inputs.md) |
+| 5.50.5 | `inputs finish`, and the counts | [inputs.md](cli/inputs.md) |
+| 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
+| 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
 
 ## 6. Standard sequences (for skills)
 
@@ -529,6 +592,8 @@ A request that asks no question runs as attended: a re-read, a `document_request
 **A step that fails** is logged in the run's `failures` and the run goes on with the next input. A lint error in a file the run wrote stops the run there, as attended, and is a failure.
 
 **A failed Notion read (CC-471).** The run's Notion read fails when Notion can't be read at all: the Notion MCP is missing or not logged in (a login that expired), or a database query of the read-only pass fails after one retry, as assistant.md §2.3 has it. The run then skips **every Notion write**: no publish, no other write through the MCP (minutes, a Meetings row, a task's Area, a box cleared, a row set Done or Skipped) and **no Catch-up row**. Every part that needs Notion is skipped with it (the plan, `sync apply`, the Notion inputs and their rows, which stay as they are), what needs only the brain still runs, and the run ends with its log line, its commit and the push. The failure is in the log line's `failures` (`Notion unreachable`, or `Notion login`) and in the run's report, and the next attended `brain status` shows it (`unattended.catch_up.failures`, §5.2), with which the next attended catch-up opens (below). **One page whose read fails** while the database reads succeed (a timeout on one meeting, Inbox row, attachment or tracked task) is not this case: only that page's input or item is skipped, as a step that fails (above): the input stays as it is in Notion and counts in the budget as failed ("The budget"), a tracked task passes no row (§5.14.1, "Tracked tasks"), the page is named in `failures` and the report, and the run's other Notion writes go on.
+
+**The run ledger (0.20.0, §5.50).** Three commands join the sequence. `inputs list --unattended` is the last step of the read-only pass, with the snapshot, or with `--notion-failed` after a failed Notion read; "nothing is waiting" also means that no place failed and that every input listed closed as a duplicate or empty, and such a run ends with `inputs finish`, still with no commit, Notion call or log line. `inputs close` follows each input's commit, and each input skipped, failed or left by the tables and the budget above. `inputs finish` comes after the publish and before the report; a run it calls incomplete goes back for the inputs it names. The log line's counts are the ledger's.
 
 **What needs the user** is the skipped inputs, the decisions waiting (`proposal list --waiting`), the report fixes, the conflicts, the failures, and from 0.17.0 the Weekly row items that wait for an attended run (a note, or a Notion write under `publish: ask`) and the stale ticks. The report is the attended three lines (Done, Needs you, Next) with What came in and Check, written:
 - **in the log line** (§3.9), always, unless the run was a no-op;

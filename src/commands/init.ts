@@ -115,8 +115,9 @@ export const initCommand: Command = {
     const competing = competingCopies({ treeRoot: root, names: manifest.skills.map((skill) => skill.name), home: homeOf(environment.env), brainRoot: root });
     if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
     const git = await initializeGit(root, args.options["no-git"] === true, warnings);
-    const secretScan = git.initialized ? await installSecretScanHook(root, false) : { state: "not_git" as const, reason: null };
-    warnings.push(...hookWarnings(secretScan));
+    const hook = git.initialized ? await installSecretScanHook(root, false) : null;
+    const secretScan = hook?.result ?? { state: "not_git" as const, reason: null };
+    if (hook !== null) warnings.push(...hookWarnings(hook));
     let defaultConfig: { written: boolean; path_abs: string | null; previous: unknown };
     if (args.options["set-default"] === true) {
       defaultConfig = await writeDefaultConfig(root, home);

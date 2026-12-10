@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { access, cp, mkdir, readdir, readFile, realpath, rm, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,6 +14,22 @@ const exec = (command, args, options = {}) => run(command, args, process.platfor
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const temp = await mkdtemp(join(tmpdir(), "ultimate-brain-package-"));
 let tarball;
+
+async function checkSkillsPages(productPath) {
+  const script = join(productPath, "scripts", "skills-pages-check.mjs");
+  const { parseSkills } = await import(pathToFileURL(script).href);
+  const read = (file) => readFileSync(join(productPath, "notion", file), "utf8");
+  const pages = parseSkills(read("brain-assistant.md"), read).map(({ name, line, text, inBody }) => ({ name, description: inBody ? line : text, body: inBody ? text : "" }));
+  const pagesFile = join(temp, "pages.json");
+  const check = async (content) => {
+    await writeFile(pagesFile, JSON.stringify(content));
+    return run(process.execPath, [script, pagesFile], { cwd: temp });
+  };
+  const same = await check(pages);
+  assert.ok(same.stdout.endsWith(`\n${pages.length} same · 0 differs · 0 missing · 0 extra\n`), same.stdout);
+  const changed = [{ name: pages[0].name, description: "Goal: a synthetic text.", body: "" }, { name: "Synthetic skill", description: "Goal: synthetic.", body: "" }];
+  await assert.rejects(check(changed), (error) => error.code === 1 && error.stdout.endsWith(`\n0 same · 1 differs · ${pages.length - 1} missing · 1 extra\n`));
+}
 
 try {
   // Pack as a clean checkout does: no dist/ until prepack builds it (npm checks bin paths before that).
@@ -66,10 +83,13 @@ try {
   const productPath = JSON.parse(status.stdout).data.product.path;
   assert.equal(productPath, await realpath(installed));
   for (const file of notionFiles) await access(join(productPath, file));
+  assert.deepEqual([...packedPaths].filter((path) => path.startsWith("scripts/")), ["scripts/skills-pages-check.mjs"]);
+  await checkSkillsPages(productPath);
   await access(join(temp, "brain", "brain.json"));
   await access(join(temp, "brain", ".gitignore"));
   // The Ultimate Assistant sub-agent ships in the template (spec/assistant.md §10).
   await access(join(temp, "brain", ".claude", "agents", "ultimate-assistant.md"));
+  await access(join(temp, "brain", ".claude", "agents", "brain-reader.md"));
   for (const skill of ["brain-ingest", "brain-apply", "brain-query", "brain-connect-notion", "brain-sync", "brain-notion-change"]) {
     await access(join(temp, "brain", ".agents", "skills", skill, "SKILL.md"));
   }

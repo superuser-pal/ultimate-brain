@@ -202,8 +202,19 @@ export function indexNotes(notes: readonly Note[], loaded: Pick<Loaded, "suppres
   const dependencies = views === undefined ? undefined : viewDependencies(notes, views.exists);
   return notes.map((note) => {
     if (note.type === "view" && dependencies !== undefined && withheldView(note, dependencies, context) !== null) return withheldViewForm(note);
-    return publishableNote(note, context);
+    const published = publishableNote(note, context);
+    return note.type === "source" && fileNameWithheld(note, context) ? withoutFileName(published) : published;
   });
+}
+
+function fileNameWithheld(source: Note, context: Context): boolean {
+  const restriction = restrictionOf(source, context);
+  return restriction.whole || hasRestrictedClaim(restriction);
+}
+
+function withoutFileName(source: AnswerNote): AnswerNote {
+  const { file_name: _withheld, ...attributes } = source.attributes;
+  return { ...source, attributes };
 }
 
 export function publishableNote(note: Note, context: Context): AnswerNote {
@@ -337,8 +348,8 @@ const CONTENT_FREE = new Set([
   "id", "type", "created", "updated", "lifecycle", "assessment", "date", "valid_from", "valid_until", "lineage_cleared", "area", "projects", "sources",
   "relations", "facts", "timeline", "notion", "last_synced", "notion_fields",
   "domain", "org", "goal", "client", "people", "attendees", "source", "decisions", "questions", "tasks", "passage", "decided_in", "deciders", "workflow",
-  "kind", "raised_in", "dropped", "task", "origin", "promoted_from", "scope", "areas", "stacks", "confidence",
-  "source_key", "content_hash", "captured", "origin_edited", "attached_to", "extract", "extract_of", "extract_version", "transcript_hash", "selection",
+  "kind", "raised_in", "dropped", "task", "origin", "promoted_from", "scope", "areas", "stacks", "confidence", "stance",
+  "source_key", "pulled_by", "keys_removed", "content_hash", "captured", "origin_edited", "attached_to", "extract", "extract_of", "extract_version", "transcript_hash", "selection",
   "passages", "replaces", "task_items", "repo", "commit", "converter", "notion_text", "notion_parts",
 ]);
 const FREE_TEXT = new Set(["title", "summary", "aliases", "tags", "why", "digest", "only_keep", "keep", "file_name", "repo_path", "notion_published", "answer"]);
