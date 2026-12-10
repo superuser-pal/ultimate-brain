@@ -64,7 +64,7 @@ A context pack is a file about what matters to you now, for a project in the Cla
 
 - The sign-in token for scheduled Claude Code runs, if you save one. It is in the Keychain on a Mac, or in the Credential Manager on Windows, and never in your brain or its backup.
 - The logs of scheduled runs and the weekly review's copy of your Notion tasks and projects. They can hold private text. [Uninstalling](docs/setup.md#uninstalling) says where they are.
-- The record of what each catch-up took in, in your brain folder. It holds ids, times, counts and codes, not your text, and it is not in the backup.
+- The record of what your brain was given to take in and what became of it, in your brain folder. It holds ids, times, counts, codes and the names of your linked repositories and databases, not the text you took in. It is not in the backup.
 
 ## What the review rules protect, and what they don't
 
