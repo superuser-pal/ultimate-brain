@@ -13,6 +13,7 @@
 **Amended by:** [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) (2026-11-27): §5's Español ships in 0.21.0, its rules unchanged, after the access layer in 0.20.0; 1.0.0 is cut after 0.21.0 (§6 to §8 unchanged); §2's invitations (U-31, U-32, U-28) go ahead on the latest release
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §5's Español ships in 0.24.0, its rules unchanged; 1.0.0 is cut after 0.24.0 (§6 to §8 unchanged)
 **Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 1.0.0): §2 and §6: the beta opens with 1.0.0-rc.1, cut once 0.24.0 is released, no trust, data-loss or recovery issue is open and U-36 passed; the 3 testers' 2 weeks come before 1.0.0, not before rc.1
+**Amended by:** [0145](0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) (2026-12-10; 1.0.0): §6: 1.0.0 waits for no tester, and that bar moves to full production; §7: 1.0.0 is the beta, not the launch
 
 ## Context
 

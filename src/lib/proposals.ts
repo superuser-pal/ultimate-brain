@@ -6,6 +6,7 @@ import { serializeNewFile } from "./frontmatter.ts";
 import { generateId, generateItemId } from "./ids.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { assertStagedValid, checkedVersions, checkNoteInput, stageNotes, type CreatedNote, type NoteInput } from "./note-new.ts";
+import { heldOnlyAsContested } from "./contested.ts";
 import { contentLines, linkedPath, sectionLine, splitSection } from "./from-the-brain.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { checkNotionChange, defaultTitle, duplicateOf, resolveSetField } from "./notion-change.ts";
@@ -98,7 +99,7 @@ export function stageProposals(
       if (item.kind === "review_notes") return;
       const text = [item.content, item.answer, item.line_after, isRecord(item.note) ? item.note.body : undefined].find((value): value is string => typeof value === "string") ?? null;
       if (!NOTION_KINDS.has(String(item.kind)) && withheldSupport({ source: item.source, passages: item.passages, text }, excluded)) { skipped.push({ input_index: index, reason: "SOURCE_EXCLUDED" }); return; }
-      const fields = resolveFields(workspace, item, pointer, today);
+      const fields = resolveFields(workspace, item, pointer, today, excluded);
       if (typeof item.fingerprint === "string") {
         checkFingerprint(workspace, item, pointer);
         const held = fingerprintDuplicate(workspace, item.fingerprint);
@@ -579,7 +580,7 @@ function checkShape(item: unknown, pointer: string): InputProblem[] {
   return problems;
 }
 
-function resolveFields(workspace: Workspace, item: Record<string, unknown>, pointer: string, today: string): Record<string, unknown> {
+function resolveFields(workspace: Workspace, item: Record<string, unknown>, pointer: string, today: string, excluded: Context): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   for (const key of INPUT_KEYS) if (item[key] !== undefined) fields[key] = item[key];
   const kind = item.kind as string;
@@ -635,7 +636,9 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
   if (kind === "update_fact" || kind === "contradiction") {
     if (typeof item.field !== "string") invalid("field", "is required for this kind");
     const facts = isRecord(target.attributes.facts) ? target.attributes.facts : {};
-    const current = Object.hasOwn(facts, item.field as string) ? facts[item.field as string] : undefined;
+    const contested = heldOnlyAsContested(target, item.field as string, excluded)?.entries;
+    const current = Object.hasOwn(facts, item.field as string) ? facts[item.field as string] : contested;
+    if (contested !== undefined && item.correction !== undefined) invalid("field", `${target.id} holds facts.${String(item.field)} only as contested; a correction group corrects a current value`);
     if (kind === "contradiction" && current === undefined) invalid("field", `${target.id} has no current facts.${String(item.field)} to contradict`);
     if (item.before !== undefined && !isDeepStrictEqual(item.before, current)) {
       throw new BrainError(
