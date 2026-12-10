@@ -213,7 +213,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-511 | What an unattended run may not change: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1, after CC-507's list | `todo` |
 | CC-512 | The run ledger and its counts: the contract | `spec/cli/`, `spec/capture-and-review.md` | after CC-509 | `todo` |
 | CC-513 | The run ledger and its counts: the CLI and its scenarios | `src/`, `tests/`, `eval/e2e/` | after CC-512 and CC-510 | `todo` |
-| CC-514 | An edit nobody agreed, a record of each decision: the contract | `spec/cli/`, `spec/schema.md`, `spec/weekly-review.md` | wave 1 | `todo` |
+| CC-514 | An edit nobody agreed, a record of each decision: the contract | `spec/cli/`, `spec/schema.md`, `spec/weekly-review.md` | wave 1 | `done` (#600) |
 | CC-515 | An edit nobody agreed, a record of each decision: the CLI | `src/`, `tests/` | after CC-514 | `todo` |
 | CC-516 | Backup signals in `brain status`: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1 | `todo` |
 | CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `todo` |
@@ -604,7 +604,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** the code and tests for CC-512's contract, nothing it doesn't define, with CC-420's count. Scenarios in `eval/e2e/lib/scenarios.mjs`, `since` 0.20.0: an unattended catch-up in which one input is left out by the agent ends incomplete and names it; a catch-up interrupted and run again takes each input in once; the existing `catch-up-unattended` scenario passes with the ledger's counts.
 **Acceptance:** each contract rule has a test named in the PR; the six cases of CC-512 are tests; CC-420's eval case, run three times on one model, gives the same count each time (the counts in the PR); the scenarios pass in Claude Code and in Codex on the candidate, with no exception for Codex (CC-487); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-514 · An edit to a reviewed note that no proposal made, and a record of each decision: the contract (0142 §3.7, §3.8) · `todo`
+### CC-514 · An edit to a reviewed note that no proposal made, and a record of each decision: the contract (0142 §3.7, §3.8) · `done` (#600)
 **Release:** 0.20.0
 **Changelog:** development only: the contract for naming a change to a reviewed note that went through no proposal, and for the record kept when a proposal is decided.
 **Output:** spec only, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.7 and §3.8. **The edit nobody agreed:** what `brain lint` compares (a note with `lifecycle: reviewed` against its last agreed state), what counts as agreed (an applied proposal, a command of the program, a change you marked as yours), how an uncommitted edit, a commit that mixes agreed and other changes, and a renamed note are read; the finding names the note and the field and never the text; it is reported once, in lint and in the next weekly row; the mark for "this change is mine" and who may set it (never an unattended run, CC-511); the state on the day of the upgrade is the baseline. **The record of a decision:** kept with the proposal when it is applied or declined: the proposal's fingerprint, the decision, the time and the caller's `decided_by`; the form for decisions made before 0.20.0; the contract says it records what the caller said and is no proof that a person answered.
