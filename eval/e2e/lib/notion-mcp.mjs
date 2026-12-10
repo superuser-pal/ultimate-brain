@@ -47,7 +47,7 @@ function query(args, names) {
 }
 
 /** The Notion MCP server accepts an object argument sent as a JSON string; so does this one. */
-function parsed(args) {
+export function parsed(args) {
   const out = {};
   for (const [k, v] of Object.entries(args ?? {})) {
     if (typeof v === "string" && /^\s*[[{]/.test(v)) { try { out[k] = JSON.parse(v); continue; } catch { /* a plain string */ } }
@@ -102,8 +102,12 @@ export function createTools(guard) {
   return { call };
 }
 
+export function listed(tools, describe = (t) => `Notion | ${t.description} (through the test space's guard)`) {
+  return Object.entries(tools).map(([name, t]) => ({ name, description: describe(t), inputSchema: { type: "object", properties: t.props, additionalProperties: true } }));
+}
+
 /** Serves MCP over stdio (newline-delimited JSON-RPC 2.0) with the given tool handler. */
-export function serve({ tools, input = process.stdin, output = process.stdout }) {
+export function serve({ tools, name = "notion", list = listed(TOOLS), input = process.stdin, output = process.stdout }) {
   const send = (msg) => output.write(`${JSON.stringify({ jsonrpc: "2.0", ...msg })}\n`);
   const lines = createInterface({ input });
   lines.on("line", async (line) => {
@@ -111,9 +115,9 @@ export function serve({ tools, input = process.stdin, output = process.stdout })
     try { msg = JSON.parse(line); } catch { return; }
     const { id, method, params } = msg;
     if (id === undefined) return; // a notification
-    if (method === "initialize") return send({ id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "notion", version: "e2e-guarded" } } });
+    if (method === "initialize") return send({ id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name, version: "e2e-guarded" } } });
     if (method === "ping") return send({ id, result: {} });
-    if (method === "tools/list") return send({ id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: `Notion | ${t.description} (through the test space's guard)`, inputSchema: { type: "object", properties: t.props, additionalProperties: true } })) } });
+    if (method === "tools/list") return send({ id, result: { tools: list } });
     if (method === "tools/call") {
       try {
         const reply = await tools.call(params.name, params.arguments);
@@ -127,11 +131,12 @@ export function serve({ tools, input = process.stdin, output = process.stdout })
   return lines;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+export function guardFromEnv() {
   const { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile, UB_TEST_NOTION_API: localApi } = process.env;
   const log = (line) => { if (callsFile) appendFileSync(callsFile, `${new Date().toISOString()} ${line}\n`); };
   const local = /^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(localApi || "") ? { base: localApi, pause: 0 } : {};
   const token = tokenFile ? readFileSync(tokenFile, "utf8").trim() : "";
-  const guard = createGuard({ root, token, log, ...local });
-  serve({ tools: createTools(guard) });
+  return createGuard({ root, token, log, ...local });
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) serve({ tools: createTools(guardFromEnv()) });
