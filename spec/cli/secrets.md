@@ -7,7 +7,7 @@ brain secrets scan
 brain secrets allow <fingerprint> --reason "<why>"
 ```
 
-**The brain's secret scan.** Mail and chat bring pasted keys in; a pre-commit hook in the brain runs `secrets scan`, which stops a commit that would add a key or token to the brain's history. A finding names only its file, line, rule and fingerprint, never the value; a false finding is allowed by its fingerprint with a reason (0123 §3).
+**The brain's secret scan.** Mail and chat bring pasted keys in; a pre-commit hook in the brain runs `secrets scan`, which stops a commit that would add a key or token to the brain's history, and the hook stops a commit the scan couldn't check (§5.45.3). A finding names only its file, line, rule and fingerprint, never the value; a false finding is allowed by its fingerprint with a reason (0123 §3).
 
 #### 5.45.1 The rules
 
@@ -60,22 +60,39 @@ The hook is a product-owned file in Git's hooks folder of the brain's clone (`gi
 ```sh
 #!/bin/sh
 ultimate_brain_hook=secret-scan
-if ! command -v brain >/dev/null 2>&1; then
-  echo "The brain's secret scan didn't run: the brain command isn't on PATH here. Run brain upgrade in a terminal where it is." >&2
-  exit 0
+pass=$(git config --local --get brain.secretScan)
+if [ -n "$pass" ] && ! git config --local --unset-all brain.secretScan; then pass=; fi
+if command -v brain >/dev/null 2>&1; then
+  brain secrets scan --brain .
+  code=$?
+  if [ "$code" -eq 0 ]; then exit 0; fi
+  if [ "$code" -eq 5 ]; then exit 1; fi
+  cause="brain secrets scan failed with exit $code"
+  fix="run npm install -g ultimate-brain, then brain upgrade"
+else
+  cause="the brain command isn't on PATH here"
+  fix="commit from a terminal where brain --version works, or add the folder brain is in to this app's PATH"
 fi
-brain secrets scan --brain .
-code=$?
-if [ "$code" -eq 5 ]; then exit 1; fi
-if [ "$code" -ne 0 ]; then
-  echo "The brain's secret scan couldn't run (exit $code), so this commit wasn't checked. Run brain upgrade." >&2
+log="$(git rev-parse --git-common-dir)/ultimate-brain-scan-passes.log"
+if [ "$pass" = pass-once ]; then
+  after=$(git rev-parse --verify --quiet --short HEAD || echo none)
+  if echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) after=$after cause=\"$cause\"" >>"$log"; then
+    echo "The brain's secret scan couldn't run: $cause. You passed this one commit, so it wasn't checked; recorded in $log." >&2
+    exit 0
+  fi
 fi
-exit 0
+echo "The brain's secret scan couldn't run, so it stopped this commit: $cause." >&2
+echo "Fix it: $fix. Then commit again." >&2
+echo "Or pass this one commit unchecked: run git config brain.secretScan pass-once in the brain's folder, then commit again. The pass is recorded in $log." >&2
+exit 1
 ```
 
-- **It stops a commit only for a finding** (exit 5). A scan that can't run (no `brain` on `PATH`, an older CLI without the command, a broken install) says so and lets the commit through: a scheduled run commits with nobody there, and a hook that failed closed for a missing CLI would stop every run and every command that commits, with no key involved. `brain upgrade` repairs it. Git runs hooks from the top of the working tree, so `--brain .` is the brain.
-- **Installing:** the line `ultimate_brain_hook=secret-scan` marks the product's hook. No file there → written (`installed`); the product's hook with other bytes → replaced (`updated`); the same bytes → `unchanged`. Never written over: a pre-commit hook without that line, or a symbolic link or folder at that path (`not_installed`, `hook_exists`); and nothing is written when Git's `core.hooksPath` is set in any configuration (`not_installed`, `hooks_path`), since Git then reads its hooks from that folder, which may serve other repositories. Either adds warning `SECRET_SCAN_NOT_INSTALLED`: `The brain's secret scan isn't on in this clone: <a pre-commit hook of your own is there | Git reads hooks from core.hooksPath>. Add these lines to that pre-commit hook: brain secrets scan --brain . ; [ $? -ne 5 ] || exit 1`.
-- **macOS and Windows:** the same file. On Windows, Git for Windows runs hooks with its own `sh`, which finds npm's `brain` shell launcher on `PATH`; the mode bit isn't needed there, and the LF bytes are written as they are (Git never checks a hook out). A brain cloned on another computer gets the hook at its first `brain upgrade` there, as it gets its skills.
+- **It stops a commit for a finding, and when the scan can't run** (decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.1, which replaces 0123 §3's warning). Exit 0 lets the commit through and exit 5 stops it with the finding (§5.45.2). Anything else is a scan that couldn't run: no `brain` on `PATH`, an older CLI without the command, a broken install. The commit is then stopped with one message that names the cause and the two ways on: fix it, or pass this one commit. Git runs hooks from the top of the working tree, so `--brain .` is the brain.
+- **The pass: one commit, by name, recorded.** `git config brain.secretScan pass-once`, run in the brain's folder, works in every shell and needs no `brain`. The hook reads the value from the clone's own configuration only and removes it at the next commit it runs for, whatever that commit's outcome, so it never covers a second one; a value it can't remove passes nothing. It counts only when the scan couldn't run: a scan that runs decides alone, and a finding is still stopped. Each commit passed adds one line to `ultimate-brain-scan-passes.log` in the clone's Git folder (`git rev-parse --git-common-dir`), `<UTC timestamp> after=<short id of HEAD, the commit before it, or none> cause="<cause>"`, never text of the commit; a pass that can't be recorded isn't given. An agent sets it only when the user asks for it for that commit, and an unattended run never does.
+- **An app that commits with no `brain` on `PATH`** (a Git client or an editor opened from the Dock or the Start menu) shows the hook's message where it shows Git's errors; nothing is committed, and the files stay as they are, staged. The user commits from a terminal where `brain --version` works, or adds `brain`'s folder to the app's `PATH`, or sets the pass and presses Commit again. A scheduled run has `brain`'s folder on its `PATH` (§5.21.1). A brain command whose own commit is stopped puts its files back, as for a finding (§5.45.2), and its error holds the message.
+- **Installing:** the line `ultimate_brain_hook=secret-scan` marks the product's hook. No file there → written (`installed`); the bytes of an earlier version's hook, known by their SHA-256 → replaced (`updated`); the same bytes → `unchanged`. Never written over: a hook with that line and any other bytes, which is the product's hook **changed by the user** (`not_installed`, `hook_changed`; `brain status` names it, §5.2); a pre-commit hook without that line, or a symbolic link or folder at that path (`not_installed`, `hook_exists`); and nothing is written when Git's `core.hooksPath` is set in any configuration (`not_installed`, `hooks_path`), since Git then reads its hooks from that folder, which may serve other repositories. Nor is it written when the brain is a folder inside a larger repository (`not_installed`, `outer_repo`): the hook would run for that repository's every commit, from its top, where `--brain .` isn't the brain, and would stop them all. Each adds warning `SECRET_SCAN_NOT_INSTALLED`: `The brain's secret scan isn't on in this clone: <a pre-commit hook of your own is there | Git reads hooks from core.hooksPath | the brain is a folder inside another Git repository>. Add this line to that repository's pre-commit hook: brain secrets scan --brain "<the brain's folder from the repository's top, or .>" || exit 1`; for `hook_changed`, `The brain's secret scan hook was changed in this clone, so it was left as it is: <path>. To get this version's hook, delete that file and run brain upgrade.`
+- **An existing brain** gets this hook at its next `brain upgrade`, on each computer. The upgrade that writes it (`installed` or `updated`) says the change, once: `Secret scan: on in this clone. From now on a commit also stops when the scan can't run; the message says how to fix it or pass that one commit.` Later upgrades say `Secret scan: on in this clone.`
+- **macOS and Windows:** the same file. On Windows, Git for Windows runs hooks with its own `sh`, which finds npm's `brain` shell launcher on `PATH` and has the `date` and `git` the hook uses, so it stops, passes and records alike; the mode bit isn't needed there, and the LF bytes are written as they are (Git never checks a hook out). A brain cloned on another computer gets the hook at its first `brain upgrade` there, as it gets its skills.
 - `git commit --no-verify` skips every hook; the brain's skills never pass it.
 
 #### 5.45.4 `secrets allow`
