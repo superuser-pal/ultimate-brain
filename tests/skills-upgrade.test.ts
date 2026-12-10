@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import { buildManifest, serializeManifest } from "../src/lib/skills-snapshot.ts";
+import { brainOnPath } from "./helpers.ts";
 import { FORK_META, git, initBrain, productRoot, run, SNAPSHOTS, snapshotCopy, temp } from "./skills-fixtures.ts";
 
 // spec/skills-delivery.md §6.3 and §8; §12.1 tests 5 and 8.
@@ -11,6 +12,11 @@ const A = join(SNAPSHOTS, "a");
 const B = join(SNAPSHOTS, "b");
 const NOW = "2026-12-04T09:00:00Z";
 const commitAll = async (brain: string, message: string) => { await git(brain, ["add", "--all"]); await git(brain, ["commit", "-q", "-m", message]); };
+const useBrainOnPath = async (context: TestContext, home: string) => {
+  const saved = process.env.PATH;
+  context.after(() => { process.env.PATH = saved; });
+  process.env.PATH = (await brainOnPath(home)).PATH;
+};
 const lockOf = async (brain: string) => JSON.parse(await readFile(join(brain, "skills.lock.json"), "utf8"));
 
 test("upgrade A→B writes changed files, retires brain-old in both trees, moves the pin and names the snapshot in the commit", async (context) => {
@@ -108,6 +114,7 @@ test("the first pin names the CLI of the brain's last upgrade commit as previous
 
 test("an unpinned brain gets pinned, and an invalid lock is replaced with SKILLS_LOCK_REPLACED", async (context) => {
   const home = await temp(context);
+  await useBrainOnPath(context, home);
   const product = await productRoot(context, A, "0.9.0");
   const brain = await initBrain(context, product, home);
   await rm(join(brain, "skills.lock.json"));
@@ -162,6 +169,7 @@ test("a failed upgrade restores every file it replaced or removed, lock included
 
 test("rollback: revert the upgrade commit and run a CLI in A's range: pinned, lint exits 0", async (context) => {
   const home = await temp(context);
+  await useBrainOnPath(context, home);
   const productA = await productRoot(context, A, "0.9.0");
   const brain = await initBrain(context, productA, home);
   const upgrade = await run(["upgrade", "--brain", brain, "--now", NOW, "--json"], { product: await productRoot(context, B, "0.9.1"), home });

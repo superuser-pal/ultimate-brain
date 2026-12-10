@@ -515,7 +515,7 @@ Every Already cleaned line has an undo, two ways: tick its `U` to-do and set the
 
 ### 15.5 Show the change
 Under each doubtful item, the Notion row holds a toggle **Show the change** with the before and after, rendered by `sync render` from the pending proposal (in Git, the item links the proposal file):
-- `update_fact`: `<field>: <before> → <after>`, and the input it rests on with its date;
+- `update_fact`: `<field>: <before> → <after>`, and the input it rests on with its date; when `before` is a list of contested entries (0.20.0, cli.md §5.6), `<before>` is each entry as `<value> (<its source's title>)`, joined by ` or ` (a source with no note in the brain is `another input`; a withheld title is its `cite`), and a line follows: `A yes makes <after> the current value and closes the others.`;
 - `add_to_note`: the whole text it adds, and where;
 - `merge`: `<duplicate> will be merged into <survivor>`, the facts and aliases it brings, and the number of notes whose links move;
 - `set_field`: `<field>: <before> → <after>`;
