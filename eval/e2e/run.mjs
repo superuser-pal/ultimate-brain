@@ -20,6 +20,7 @@ import { scoreAgent } from "../memory-0.12/native/results.mjs";
 import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
+import { prepConnected } from "./lib/connected.mjs";
 import { scenarios } from "./lib/scenarios.mjs";
 import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
@@ -483,6 +484,14 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
       const message = prepBrainJson(s.prep, j, { budget: everyInputBudget(records, w.repos), areas: openAreas(pristine).length });
       if (message) { writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); git(w.brain, ["commit", "-q", "-am", message]); }
     }
+    let connected = null;
+    if (s.connected) {
+      const folder = join(out, "connectors", agent, s.id, `run-${n}`);
+      mkdirSync(folder, { recursive: true });
+      connected = prepConnected({ kind: s.connected, brain: w.brain, home: w.home, cli: (args) => brainCli(out, w.home, args), ctx, folder, headOf: (repo) => git(join(w.repos, repo), ["rev-parse", "HEAD"]) });
+      git(w.brain, ["add", "-A"]);
+      git(w.brain, ["commit", "-q", "--allow-empty", "-m", "eval: connected sources"]);
+    }
     const before = git(w.brain, ["rev-parse", "HEAD"]);
     const prompt = s.prompt(ctx);
     if (unattendedPrompt(prompt)) {
@@ -493,7 +502,7 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
     const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
     let session, checks, lost = [];
     try {
-      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile } }));
+      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader) }));
       sessions[agent]++;
       for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
       const rows = (await readRows(guard, ctx.state)).rows;
