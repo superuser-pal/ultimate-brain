@@ -5,6 +5,7 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { scanNotes, type Note } from "../lib/notes.ts";
 import { readCaller, shownMemories } from "../lib/recall.ts";
+import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { answerNote, contextFor, requireSuppressions, viewDependencies, withheldView } from "../lib/suppressions.ts";
 import { queryContext, queryTerms, queryTypes, readIds, readNotes, searchCandidates } from "../lib/query.ts";
 
@@ -33,7 +34,7 @@ export const queryCommand: Command = {
     const [context, scanned] = await Promise.all([queryContext(repo), scanNotes(brain!.root)]);
     const loaded = requireSuppressions(brain!.root);
     const eligibility = contextFor(scanned.notes, loaded);
-    const warnings = scanned.problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path }));
+    const warnings = leftOutCounts(scanned.problems);
     const memories = async (superseded: boolean): Promise<Map<string, Note>> => shownMemories(scanned.notes, loaded, (await readCaller(repo)).caller, superseded);
     const current = await memories(false);
     const dependencies = viewDependencies(scanned.notes, (path) => existsSync(join(brain!.root, path)));

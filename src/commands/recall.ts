@@ -5,6 +5,7 @@ import { BrainError } from "../lib/errors.ts";
 import { readMyRules } from "../lib/my-rules.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { buildPack, listMemories, readCaller, readWork, searchMemories, trackLists } from "../lib/recall.ts";
+import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { styleLines } from "../lib/style.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 
@@ -50,7 +51,7 @@ export const recallCommand: Command = {
     const { root, caller } = await readCaller(args.options.repo as string | undefined);
     const scanned = await scanNotes(brain!.root);
     const loaded = requireSuppressions(brain!.root);
-    const warnings = scanned.problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path }));
+    const warnings = leftOutCounts(scanned.problems);
 
     if (pack) {
       const work = await readWork(root, scanned.notes, brain!.config);
