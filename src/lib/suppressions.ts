@@ -202,8 +202,19 @@ export function indexNotes(notes: readonly Note[], loaded: Pick<Loaded, "suppres
   const dependencies = views === undefined ? undefined : viewDependencies(notes, views.exists);
   return notes.map((note) => {
     if (note.type === "view" && dependencies !== undefined && withheldView(note, dependencies, context) !== null) return withheldViewForm(note);
-    return publishableNote(note, context);
+    const published = publishableNote(note, context);
+    return note.type === "source" && fileNameWithheld(note, context) ? withoutFileName(published) : published;
   });
+}
+
+function fileNameWithheld(source: Note, context: Context): boolean {
+  const restriction = restrictionOf(source, context);
+  return restriction.whole || hasRestrictedClaim(restriction);
+}
+
+function withoutFileName(source: AnswerNote): AnswerNote {
+  const { file_name: _withheld, ...attributes } = source.attributes;
+  return { ...source, attributes };
 }
 
 export function publishableNote(note: Note, context: Context): AnswerNote {

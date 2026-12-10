@@ -8,6 +8,7 @@ import { guardPin, PIN_EXEMPT } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
+import { refuseWhileJobRuns } from "./unattended-guard.ts";
 import { guardWrongBrain, otherBrainAround } from "./wrong-brain.ts";
 
 const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line", "secrets scan"]);
@@ -110,6 +111,9 @@ export async function runCommand(
         const note = guardWrongBrain(command.name, brain, inside);
         if (!json) io.stderr.write(note);
       }
+    }
+    refuseWhileJobRuns(command.name, environment.env);
+    if (brain !== null) {
       if (!JOURNAL_EXEMPT.has(command.name)) refuseInterruptedWrite(brain.root);
       if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
     }

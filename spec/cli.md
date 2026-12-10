@@ -139,6 +139,7 @@ Failure:
 | `BRAIN_NOT_CONFIGURED` | 3 | no `--brain`, no `BRAIN_DIR`, no config file |
 | `BRAIN_NOT_FOUND` | 3 | resolved path missing, or has no `brain.json` |
 | `WRONG_BRAIN` | 5 | a writing command run inside a brain other than the one §4 resolved, which neither `--brain` nor `BRAIN_DIR` chose; `details` `{ brain, inside }`, both absolute; nothing is written (§4.1; 0.20.0) |
+| `NOT_IN_A_JOB` | 5 | a command that changes what governs the brain, run while a scheduled job runs; `details` `{ command, job }`; nothing is changed (§4.2; 0.20.0) |
 | `GIT_IDENTITY_MISSING` | 3 | `init`, and `upgrade` when it has something to commit: Git has no name or email to commit with; nothing is written (§5.1; 0.15.2; §5.15, 0103) |
 | `BRAIN_IS_PRODUCT_REPO` | 3 | the resolved path itself contains `spec/cli.md` and `src/cli.ts` |
 | `BRAIN_CONFIG_INVALID` | 3 | the global config, or `brain.json` where a command needs it (§4), fails its schema |
@@ -358,6 +359,28 @@ Every command is in exactly one of two lists. A **writing command** can change a
 `--brain` and `BRAIN_DIR` still choose any brain from any folder, and `init`, which resolves no brain, runs anywhere.
 
 **A scheduled job** has no exception. A job of the configured brain, and any command of a job that passes `--brain`, runs as before; `run-due` itself is started with `--brain` (§5.21.1). A writing command in a job that would change another brain stops like any other: nobody is there to see the wrong write.
+
+### 4.2 What an unattended run may not change (0.20.0, decision [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.5)
+
+A **governing command** is a writing command (§4.1) that can change what governs the brain: `brain.json` (its settings, switches, modules, allowed secrets, acknowledged warnings, linked repos and Factories), the schedule with its entry and its token, the installed version, or which brain is the default. Those are a person's to change. Every writing command is in exactly one of these lists, by its name, whatever its options; a new one is added to its line here, and to `GOVERNING_COMMANDS` in `src/lib/command-lists.ts` when it governs, and a test fails while it has no line.
+
+- **Refused while a job runs:** `init`, `config set`, `config unset`, `repo add`, `repo refresh`, `repo unlink`, `repo new`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `ack`, `status-line on`, `status-line off`, `workflow set`, `factory add`, `factory set`, `factory archive`, `switch on`, `switch off`, `secrets allow`.
+- **Allowed while a job runs:** `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo record`, `repo kit write`, `question drop`, `apply`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `run-due`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory overview`, `area brief`.
+
+`workflow set` is in the first list because ending a workflow archives its Factory in `brain.json`, and it changes the workflow's own settings; `init`, because it writes a `brain.json` and, with `--set-default`, the global config. **The databases you keep and the sources' rules** (§5.46, §5.47) aren't built yet: `database add`, `database connect`, `database known`, `database ignore` and `pull rule` go in the first list with the task that builds them (CC-452), and `pull record`, which keeps a run's own state, in the second.
+
+**The refusal.** While a job runs, a governing command stops with `NOT_IN_A_JOB` (exit 5) before it reads its input or changes anything, also when it would have changed nothing. The message names the command and the job and says to leave it for a session with the user; `details` is `{ "command": "switch on", "job": "catch-up" }`. `WRONG_BRAIN` (§4.1) comes first when both apply. `--help` still prints the help.
+
+**The exceptions**, all in the second list, with their reason:
+- **The mechanical clean-up** (`cleanup apply`): it changes notes under the rules of weekly-review.md §15.2, which the user left on in `settings.cleanup.auto`; each item is its own commit, and `cleanup undo` takes it back. The job can't change that setting.
+- **A Factory's publication fields** (`factory overview`, and `sync record` for a Factory's row): `overview`, `notion`, `last_synced` and `published` in its `brain.json` entry record what was published, and choose nothing.
+- **The job's own log and state** (`log`, `weekly record`, `run-due`, and `repo record`, whose `repos[].commit` says how far the run read): without them the next run would repeat the work.
+
+The other allowed commands write notes, proposals and records, which the job's write list bounds (§5.21.5).
+
+**How the job is known.** A job runs when the command's environment has `UB_RUN_JOB` with any value but the empty one: the agent-start module sets it for the run it starts (§5.21.4). So your own session isn't refused while a job runs beside it, and a per-job entry from before 0.20.0, which starts its agent directly (§5.21.2), isn't covered until `schedule install` rewrites it. **This stops a mistake by a cooperating agent. It is no security boundary:** an agent that clears the variable, or edits `brain.json` with its own tools, gets past it; `run-due`'s check of the write list is the record of such an edit (§5.21.3).
+
+**The line each unattended skill gets** (brain-catch-up and brain-weekly-review; CC-381): "A command that answers `NOT_IN_A_JOB` changes something only the user may change: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session."
 
 ---
 

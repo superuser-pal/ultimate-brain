@@ -8,6 +8,7 @@ import { modulesOf } from "./modules.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
 import { unattendedRuns } from "./runs.ts";
 import { scheduleFacts, type ScheduleFacts } from "./schedule-status.ts";
+import { changedSecretScanHook } from "./secret-scan.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { guardPin, homeOf, statusSkills, type StatusSkills } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
@@ -71,6 +72,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     schedule,
     weeklyUnfinished: unfinished,
     backlog: (await unattendedRuns(root)).backlog,
+    changedHook: await changedSecretScanHook(root),
     repos,
     tasksStatusNote: context.tasksStatusNote ?? null,
     modules: modulesOf(config) as unknown as Record<string, boolean>,
