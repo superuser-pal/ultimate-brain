@@ -23,8 +23,11 @@ Most of this exists. The pull of 0.20.0 (CC-509) already finds most pages a lost
 | after creating a report's page or the week's row | neither is linked by the pull (a Report row is read only when it asks for something; a Weekly row never is) | no: a second page |
 | after creating a Meetings row from a transcript file, before its log line | the file makes a row again | no: a second meeting |
 | after creating a task, before recording it | capture-and-review §6.3 names this limit: it can be created again | no: a second task |
-| after committing a meeting's notes, before creating its tasks | the next run finds the meeting already in (`DUPLICATE_SOURCE`) and reads no to-dos from it | **no: the tasks are never made** |
+| after publishing a meeting or a row, before creating its tasks (pages go first) | it is Done, so no later run reads it | **no: no later run makes the tasks** |
+| after committing an input's notes, before publishing it | it is still Ready. With subjects and ids (a selected input), it is read again and each item with no recorded task gets one. Any other meeting, row or file is found already in: its page is published, and the list of its tasks went with the session | selected: yes. **Any other: no later run makes the tasks** |
 | halfway through appending minutes to a meeting | nothing is logged, and you are asked to delete the part | partly: the next run has no record of it |
+
+The second of the two task cases needs no crash. A scheduled run with `settings.publish: ask`, the default, commits its inputs and leaves the publication to your next session. That session publishes the pages, and no rule hands it the first run's task list. The to-dos are still in the source's text, and in a meeting note's Action items, and the first run's report is to list them; no step reads them from there. You can still make such a task yourself.
 
 A timeout that Notion finished is not a rare theory. Notion documents it: "A write can save its change and still return 503", and "Notion cannot always tell you whether a write was saved, so check the object's current state before you retry it" ([request limits](https://developers.notion.com/reference/request-limits), read 2026-12-10). The test harness met the same family and its guard has followed this design's rule since CC-470: a call that may create twice is sent again only when Notion provably didn't take it, or after looking and finding nothing.
 
@@ -35,7 +38,7 @@ A timeout that Notion finished is not a rare theory. Notion documents it: "A wri
 The local part of a run stays as it is: each input is written, checked and committed on its own, and the run ledger (CC-512) accounts for it. Two rules are added.
 
 - **A send comes from something kept, never from the agent's memory or a temporary file.** For a page, that is the note in Git: `sync render` finds it again on any later run, because what the brain would publish still differs from what it last published. For a Meetings row it is the file still in the drop folder; for minutes, the transcript still on the page; for a ticked box, the box; for a change you approved, its proposal.
-- **Tasks are the one exception, so they are kept.** A to-do's text is not always in Git (a quick follow-up's never may be, capture-and-review §6.3). Before an input's commit, the input of its `sync tasks` call is saved in the send list (§3.2), and it is removed when the task is settled. It is rendered again when it is sent, so an item you excluded meanwhile is refused as today. If the run dies before the commit, the next run takes the input in again and replaces the saved items: they count only once their source is committed.
+- **Tasks are the one exception, so they are kept.** Which to-dos become tasks is the agent's reading, held only in the session, and a to-do's text is not always in Git (a quick follow-up's never may be, capture-and-review §6.3). Before an input's commit, the input of its `sync tasks` call is saved in the send list (§3.2), and it is removed when the task is settled. It is rendered again when it is sent, so an item you excluded meanwhile is refused as today. If the run dies before the commit, the next run takes the input in again and replaces the saved items: they count only once their source is committed. Any later publication on this computer sends them, so a scheduled run with `publish: ask` leaves them for your next session.
 
 ### 3.2 The send list
 
@@ -127,7 +130,7 @@ Each step needs the one before it, so wherever a run stops, what is done is true
 - **This run.** It ends there. The scheduler records it as `died` when it next looks (cli §5.21.3).
 - **What is on disk.** The notes in Git, the meeting closed in the ledger as taken in, and in the send list the three tasks: one group, all `sending`, since the crash came before it was recorded.
 - **The next run.** The ledger doesn't take the meeting in again. The three tasks are settled first: two are found in Tasks and recorded; the third isn't there, so it is sent.
-- **Had the crash come before the first task,** the three would be `ready`, and all three would be sent. Today they would be lost.
+- **Had the crash come before the first task,** the three would be `ready`, and all three would be sent. Today no later run would make them: the meeting's page was already published, so it is Done and isn't read again (§2).
 - **Why nothing is duplicated.** The meeting is taken in once (its source is in the brain), and each task has one key, looked up before it is sent again.
 
 ### Case 3: a person's edit during the run
@@ -223,7 +226,7 @@ Page bodies and minutes stay with the agent in both outcomes (0144 §7), so the 
 - An edit made in the moments between the look and the write can still be overwritten (§3.5). Notion's edit times are rounded to the minute, so the program compares values, not times.
 - Deleting text doesn't move a page's edit time (0062). A body is therefore checked by its text, as today.
 - The list is this computer's. Another computer finds pages by Brain ID; it doesn't know of tasks waiting here, and doesn't make them.
-- If `_runs/` is deleted, pages are still found by the next pull. Tasks not sent yet are lost, as they are today.
+- If `_runs/` is deleted, pages are still found by the next pull. The list of tasks not sent yet is lost, as it is today with the session (§2).
 - Whether a Notion query lists a page created seconds before is not documented. That is why a missing page is looked for again by a later run before it is made.
 
 ## 10. Questions for the author
