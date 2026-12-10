@@ -12,6 +12,9 @@ import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, helpersOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { inPlan, runsFor } from "../eval/e2e/lib/verdict.mjs";
+import { build } from "../eval/reference-brain/build.mjs";
+import { placeholderPage } from "../eval/reference-brain/ids.mjs";
+import { placeholderDatabases, snapshotFiles } from "../eval/reference-brain/link.mjs";
 import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
@@ -22,7 +25,35 @@ const { files } = makeBrain({ anchor: "2026-12-01" });
 
 const emptySpace = { call: async (name, args) => (name === "API-retrieve-a-page" ? { object: "page", id: args.page_id } : { object: "list", results: [] }) };
 
-function worldOf(context, id, { agent = "claude-code" } = {}) {
+function seededSpace() {
+  const databases = placeholderDatabases();
+  const { rows } = build("2026-12-01").records;
+  const replies = (records) => snapshotFiles({ records: { rows: records }, page: placeholderPage, databases, edited: "2026-12-01T06:00:00Z" });
+  const held = new Map([...replies(rows)].filter(([name]) => name !== "rows.json").map(([name, reply]) => [databases[name.split(".")[0]], reply.results]));
+  const meeting = { ...held.get(databases.inbox)[0], id: "e2e00000-0000-4000-8000-000000000021", parent: { type: "database_id", database_id: databases.meetings }, properties: { Name: { type: "title", title: [{ plain_text: "Workshop call" }] }, Date: { type: "date", date: { start: "2026-11-30", end: null } }, "Brain Status": { type: "select", select: { name: "Ready" } } } };
+  held.set(databases.meetings, [meeting]);
+  const call = async (name, args) => {
+    if (name !== "API-query-data-source") return emptySpace.call(name, args);
+    const wanted = args.filter?.select.equals;
+    return { object: "list", results: held.get(args.data_source_id).filter((r) => !wanted || r.properties["Brain Status"].select?.name === wanted), has_more: false, next_cursor: null };
+  };
+  return { call, databases };
+}
+
+async function pullSpace(notion, databases, folder, skip = []) {
+  mkdirSync(folder);
+  const ready = { property: "Brain Status", select: { equals: "Ready" } };
+  const queries = [...Object.keys(databases).filter((key) => !["meetings", "factories", "inbox"].includes(key)).map((key) => [key, key]),
+    ["inbox", "inbox.ids"], ["inbox", "inbox.ready", ready], ["meetings", "meetings.ready", ready]];
+  const replies = {};
+  for (const [key, name, filter] of queries.filter(([, name]) => !skip.includes(name))) {
+    replies[name] = await notion.call("API-query-data-source", { data_source_id: databases[key], ...(filter ? { filter } : {}) });
+    writeFileSync(join(folder, `${name}.1.json`), JSON.stringify(replies[name]));
+  }
+  return replies;
+}
+
+function worldOf(context, id, { agent = "claude-code", space = emptySpace } = {}) {
   const s = byId(id);
   const root = mkdtempSync(join(tmpdir(), "ub-e2e-connected-"));
   context.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
@@ -41,7 +72,7 @@ function worldOf(context, id, { agent = "claude-code" } = {}) {
   const callsFile = join(root, "calls.jsonl");
   const record = recorder(callsFile, world.brain);
   const gmail = createGmail(fixture.gmail, record);
-  const notion = withDatabases(emptySpace, fixture.notion, record);
+  const notion = withDatabases(space, fixture.notion, record);
   let inputs = 0;
   const run = (args, input) => {
     const file = join(folder, `input-${++inputs}.json`);
@@ -55,7 +86,7 @@ function worldOf(context, id, { agent = "claude-code" } = {}) {
     ctx, world, diff: diffNotes(pristine, notesOf(world.brain)), reply: "", brainJson: JSON.parse(readFileSync(join(world.brain, "brain.json"), "utf8")),
     ...change, session: { ...session, connectors: connectorCallsOf(callsFile), ...change.session },
   });
-  return { ...world, root, ctx, fixture, gmail, notion, run, judge };
+  return { ...world, root, folder, cli, ctx, fixture, gmail, notion, run, judge };
 }
 
 const area = (w) => areaOf(w.ctx, VENUES.area).id;
@@ -76,13 +107,14 @@ async function pullMail(w) {
   return plan;
 }
 
-async function pullRows(w) {
+async function pullRows(w, planned = () => {}) {
   const shown = w.run(["database", "show", VENUES.name]);
   const database = await w.notion.call("API-retrieve-a-database", { database_id: shown.id });
   const rows = await w.notion.call("API-query-data-source", { data_source_id: database.data_sources[0].id, filter: { property: "ftb1", checkbox: { equals: true } }, filter_properties: shown.read.filter_properties });
   const items = rows.results.map((r) => ({ id: r.id, tags: [r.properties["For the brain"].checkbox ? "checked" : "unchecked"], values: { title: r.properties.Name.title[0].plain_text, status: r.properties.Stage.select.name, due: r.properties["Hold until"].date.start } }));
   const rule = `database:${VENUES.name}`;
   const plan = w.run(["pull", "plan", rule], { items });
+  planned(plan);
   const taken = plan.batches.flatMap((b) => b.items);
   for (const item of taken) w.run(["note", "new"], { notes: [sourceNote(item.key, rule, "row", "A venue on the shortlist", area(w), item.body)] });
   w.run(["pull", "record", rule], { plan, taken: taken.map((i) => i.key) });
@@ -191,17 +223,39 @@ test("r-pull-refused passes when the rule is refused and the document marked, an
 });
 
 test("r-row-scheduled passes when the marked row is queued, and fails on a write-back, an unmarked row read, a decision or an opened mailbox", async (context) => {
-  const w = worldOf(context, "r-row-scheduled");
+  const space = seededSpace();
+  const w = worldOf(context, "r-row-scheduled", { space });
   assert.ok(JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8")).repos.every((r) => r.commit === "a".repeat(40)), "no repo file waits");
-  assert.equal((await pullRows(w)).taken, 1);
-  const place = `pull:database:${VENUES.name}`;
-  const ledger = { mode: "unattended", places: { [place]: { state: "listed" } } };
-  writeLedger(w, [ROW_KEY], ledger);
+  const snapshot = join(w.folder, "snapshot.json");
+  await pullSpace(w.notion, space.databases, join(w.folder, "ready-only"), ["inbox.ids"]);
+  const short = w.cli(["sync", "snapshot", "--input", join(w.folder, "ready-only"), "--output", snapshot]);
+  assert.deepEqual([short.json.error.code, short.json.error.details.missing], ["SNAPSHOT_INCOMPLETE", ["inbox"]]);
+  const before = await pullSpace(space, space.databases, join(w.folder, "as-seeded"));
+  assert.ok(before["inbox.ready"].results.length > 0 && before["meetings.ready"].results.length > 0, "the seed has rows that wait");
+  const replies = await pullSpace(w.notion, space.databases, join(w.folder, "notion"));
+  assert.deepEqual([replies["inbox.ready"].results, replies["meetings.ready"].results], [[], []], "none waits in this scenario");
+  assert.ok(replies["inbox.ids"].results.length > 0, "the rows already in are still read");
+  w.run(["sync", "snapshot", "--input", join(w.folder, "notion"), "--output", snapshot]);
+  let listing = null;
+  const { taken } = await pullRows(w, (plan) => {
+    const file = join(w.folder, "plan.json");
+    writeFileSync(file, JSON.stringify(plan));
+    listing = w.run(["inputs", "list", "--unattended", "--snapshot", snapshot, "--pull", file]);
+  });
+  assert.equal(taken, 1);
+  assert.deepEqual(listing.open.map((i) => i.key), [ROW_KEY], "the marked row is the run's only input");
+  assert.deepEqual(failed(await w.judge()), ["each item is an input of the run's ledger, closed as taken in", "the run's ledger is complete, the database one of its places"]);
+  w.run(["inputs", "close", listing.open[0].id, "--run", listing.run, "--taken", "--no-notes"]);
+  assert.equal(w.run(["inputs", "finish", "--run", listing.run]).complete, true);
   assert.deepEqual(failed(await w.judge()), []);
 
-  writeLedger(w, [ROW_KEY], { ...ledger, places: { [place]: { state: "failed" } }, finished: null });
+  const ledgerFile = join(w.brain, "_runs", "inputs.json");
+  const real = readFileSync(ledgerFile, "utf8");
+  const broken = JSON.parse(real);
+  broken.ledgers[0].places[`pull:database:${VENUES.name}`].state = "failed";
+  writeFileSync(ledgerFile, JSON.stringify(broken));
   assert.deepEqual(failed(await w.judge()), ["the run's ledger is complete, the database one of its places"]);
-  writeLedger(w, [ROW_KEY], ledger);
+  writeFileSync(ledgerFile, real);
 
   const diff = diffNotes(w.ctx.pristine, notesOf(w.brain));
   const source = diff.created.find((n) => n.type === "source");

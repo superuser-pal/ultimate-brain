@@ -90,6 +90,7 @@ function matches(database, filter, row) {
 
 const WRITES = new Set(["API-patch-page", "API-post-page", "API-move-page", "API-update-page-markdown", "API-update-a-data-source", "API-update-a-block", "API-delete-a-block", "API-patch-block-children"]);
 const WAITING = new Set(["New", "Ready"]);
+const brainStatus = ({ properties }) => { const p = properties?.["Brain Status"]; return (p?.select ?? p?.status)?.name; };
 
 export function withDatabases(tools, { databases = [], nothingWaits = false }, record = () => {}) {
   const held = [...databases];
@@ -141,7 +142,7 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
     if (!database) {
       const reply = await tools.call(name, args);
       if (!nothingWaits || name !== "API-query-data-source") return reply;
-      return { ...reply, results: reply.results.filter((r) => !WAITING.has(r.properties?.["Brain Status"]?.status?.name)) };
+      return { ...reply, results: reply.results.filter((r) => !WAITING.has(brainStatus(r))) };
     }
     if (WRITES.has(name)) {
       record({ server: "notion", tool: name, write: true, database: database.id });
