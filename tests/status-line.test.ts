@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import fsPromises, { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -8,6 +12,7 @@ import { runCli } from "../src/cli.ts";
 import { fitLine, LINE_CHARS } from "../src/commands/status-line.ts";
 import type { InputSource } from "../src/lib/command.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { committedFixture } from "./fixture-templates.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
 const NOW = "2026-11-21T10:00:00Z";
@@ -58,16 +63,52 @@ test("status-line prints nothing while it is off, and the waiting items, trust f
   assert.equal((await cli(home, ["status-line", "--brain", dir], { json: false })).text, "", "still nothing while off");
 
   await show(dir, "on");
-  const started = performance.now();
   const on = await cli(home, ["status-line", "--brain", dir]);
-  const took = performance.now() - started;
   assert.equal(on.code, 0);
   assert.equal(on.json.data.items[0], "recovery needed");
   assert.match(on.json.data.line, /^Brain: recovery needed/);
   assert.ok(on.json.data.line.length <= LINE_CHARS);
-  assert.ok(took < 1000, `took ${took} ms`);
   const human = await cli(home, ["status-line", "--brain", dir], { json: false });
   assert.equal(human.text, `${on.json.data.line}\n`);
+});
+
+test("status-line is fast by the work it does: a few git calls, no file read over and over, no connection and no wait", async (context) => {
+  const { home } = await world(context);
+  const dir = await realpath(await committedFixture(context, { message: "fixture", branch: "main", edit: (config) => { config.settings = { ...(config.settings ?? {}), status_line: { show: "on" } }; } }));
+  const processes: string[] = [];
+  const waits: unknown[] = [];
+  const connections: unknown[] = [];
+  const reads = new Map<string, number>();
+  const refuse = (...args: unknown[]) => { connections.push(args); throw new Error("a connection was opened"); };
+  const spawn = (ChildProcess.prototype as unknown as { spawn: (options: { file: string }) => unknown }).spawn;
+  context.mock.method(ChildProcess.prototype as unknown as { spawn: typeof spawn }, "spawn", function (this: ChildProcess, options: { file: string }) {
+    processes.push(options.file);
+    return spawn.call(this, options);
+  });
+  context.mock.method(Socket.prototype, "connect", refuse);
+  context.mock.method(globalThis, "fetch", refuse);
+  const later = globalThis.setTimeout;
+  context.mock.method(globalThis, "setTimeout", (...args: Parameters<typeof later>) => { waits.push(args[1]); return later(...args); });
+  const counted = (target: object, name: string) => {
+    const original = (target as Record<string, (...args: unknown[]) => unknown>)[name]!;
+    context.mock.method(target as Record<string, (...args: unknown[]) => unknown>, name, (...args: unknown[]) => {
+      if (typeof args[0] !== "number") reads.set(String(args[0]), (reads.get(String(args[0])) ?? 0) + 1);
+      return original(...args);
+    });
+  };
+  counted(fsPromises, "readFile");
+  counted(fs, "readFileSync");
+  syncBuiltinESMExports();
+  context.after(() => { context.mock.restoreAll(); syncBuiltinESMExports(); });
+
+  const result = await cli(home, ["status-line", "--brain", dir]);
+  assert.equal(result.code, 0);
+  assert.match(result.json.data.line, /^Brain: /);
+  assert.deepEqual([...new Set(processes)], ["git"]);
+  assert.ok(processes.length <= 8, `${processes.length} git calls`);
+  assert.ok(reads.size > 0);
+  assert.deepEqual([...reads].filter(([, times]) => times > 4), []);
+  assert.deepEqual({ connections, waits }, { connections: [], waits: [] });
 });
 
 test("status-line finds the brain from the session JSON on standard input, and prints nothing without a brain", async (context) => {
