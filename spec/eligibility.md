@@ -23,7 +23,7 @@ Evidence is **eligible** for a caller when all three hold, and an agent uses evi
 1. **Approval** (0003, 0074 §2), by what the evidence is:
    - a knowledge note, a source or a meeting: in the brain. A new note applies directly as `draft` (0003) and is eligible, carrying its `lifecycle` so the answer can say it is unconfirmed (today's behaviour, kept: 0077 adds no approval step for knowledge notes, and only memories need `reviewed`; settled in CC-182 under 0077 and reported to the user, 2026-11-10); `superseded` and `archived` knowledge notes are returned as history and labelled, as cli.md §5.13 orders them;
    - a memory: `reviewed` and superseded by nothing (memory.md §2 rules 1 and 2), except in the historical read (§5);
-   - a proposal: **never** evidence. Its change is not in the brain until it is applied (0003), and it may propose what its evidence no longer supports;
+   - a proposal: **never** evidence. Its change is not in the brain until it is applied (0003), and it may propose what its evidence no longer supports. No answer surface searches or returns one: `query --types` doesn't take `proposal` (CC-502), and `query --read` withholds it;
    - a view (Brief, Decision log, area Brief, report): navigation, never evidence (schema §4); §8 decides when it may be shown at all.
 2. **Reach** (0009): a memory reaches the caller by memory.md §2.1's table, default deny. Knowledge notes, sources and views have no reach: a project or area on them only ranks (cli.md §5.13 step 4).
 3. **Exclusion** (0055): capture-and-review §5.1's algorithm leaves the claim in. A claim with no live passage is restricted; a note with nothing eligible left, or with unmappable text in the lineage of a changed input, is restricted whole.
@@ -45,6 +45,10 @@ Evidence is **eligible** for a caller when all three hold, and an agent uses evi
 ## 3. Fail closed (0077 Out of scope, plan 3)
 
 Where the CLI cannot establish that evidence is eligible (unknown lineage, an unreadable suppression record, a report whose freshness can't be read, a new proposal with no passages, a legacy proposal whose support §9.3 can't establish), it treats the evidence as not eligible and withholds the item it belongs to (§4). It never falls back to unfiltered text, and a skill never falls back to a raw read (§10). An unreadable `_suppressions/` record fails the command with `SUPPRESSIONS_UNREADABLE` (cli.md §3.5), as today.
+
+**A file that can't be read as a note (CC-502).** A file of the note folders whose frontmatter doesn't parse, that has no frontmatter or no `id`, that can't be opened, or that is a symbolic link is left out, and nothing can judge what it says. So an answer surface shows none of its text and not its path, since a file name repeats the title (§6), and says only how many were left out: one warning per code (`UNPARSEABLE`, `NOT_A_NOTE`, `UNREADABLE`, `SKIPPED_SYMLINK`), with the count, a fixed reason and the command that names the files, and no `path` or `id`. `brain weekly plan`, whose output feeds the weekly review, warns the same way. `brain index`, administrative (§7), names each file's path with a fixed reason and none of its text. Only `brain lint` shows the parser's own message, which quotes the file.
+
+**One place applies the rule (CC-502).** `brain query` and `brain recall` read through one library module, and so does any later reader that answers from the brain (CC-454's server and packs). It takes the brain, a stated caller and the question's arguments, never a caller guessed from the process's folder; on every call it first refuses an interrupted write (`RECOVERY_NEEDED`) and a skills pin the running version doesn't accept (cli.md §5.28), then applies §2 by the type of each note. What it returns holds no copy of a note's file beside the fields the rule left.
 
 ## 4. Items and whole-item withholding (0077 §1, plan 4)
 
