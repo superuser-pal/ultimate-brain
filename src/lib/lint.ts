@@ -24,6 +24,7 @@ import { deriveView, generatedBlockRange, type ViewKind } from "./views.ts";
 import { factoryProblems, orphanWorkflows } from "./factories.ts";
 import { listWorkflows, workflowRecordProblems } from "./workflow-store.ts";
 import { decodePath, linkTargets } from "./lint-links.ts";
+import { citedTextFindings, citedTextMessage, QUOTE_RULE } from "./quote-check.ts";
 import { fingerprintProblem, heldFingerprints, holdsWholeText, mergeFingerprint, nearDuplicatePairs, reflectedNotes } from "./reflect.ts";
 
 export type Severity = "error" | "warning" | "info";
@@ -116,6 +117,7 @@ export function lintBrain(input: LintInput): Issue[] {
   let viewNotes: Note[] | undefined;
   const byId = new Map<string, Note>();
   const pathsById = new Map<string, string[]>();
+  const byPath = new Map(input.notes.map((note) => [note.path, note]));
   for (const note of input.notes) {
     if (!byId.has(note.id)) byId.set(note.id, note);
     pathsById.set(note.id, [...(pathsById.get(note.id) ?? []), note.path]);
@@ -381,6 +383,10 @@ export function lintBrain(input: LintInput): Issue[] {
         warn("no-sources", 1, "knowledge without sources can't be traced");
       }
     }
+  }
+
+  for (const finding of citedTextFindings(input.root, input.notes)) {
+    add("warning", QUOTE_RULE, finding.path, bodyLineOffset(byPath.get(finding.path)!) + finding.bodyLine - 1, finding.id, citedTextMessage(finding));
   }
 
   lintReflection(input, byId, add);
