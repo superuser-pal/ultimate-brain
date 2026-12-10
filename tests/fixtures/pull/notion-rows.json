@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": "5e6f7081-92a3-4b4c-8d5e-6f708192a3b4",
+      "tags": [
+        "checked"
+      ],
+      "values": {
+        "title": "Acme",
+        "status": "Proposal",
+        "owner": "Sam"
+      }
+    }
+  ]
+}

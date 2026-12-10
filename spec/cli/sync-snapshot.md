@@ -6,13 +6,36 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--json]
 ```
 
-Writes the snapshot of §5.14.1 from the Notion replies the skill saved, so the agent never copies a row by hand. It reads the brain's `brain.json` and the input files, writes only `--output` (replaced when it exists), and changes nothing in the brain. `--input` is repeated, one per file; a directory stands for every `.json` file directly in it, in name order. `as_of` is `--now`.
+Writes the snapshot of §5.14.1 from the Notion replies the skill saved, so the agent never copies a row by hand. It reads the brain's `brain.json` and the input files, writes only `--output` (replaced when it exists) and, from 0.20.0, the pull record `_runs/sync.json` (§5.14; a brain whose `.gitignore` has no `_runs/` line gets it first, as §5.15 step 1c adds it), and changes nothing else in the brain. `--input` is repeated, one per file; a directory stands for every `.json` file directly in it, in name order. `as_of` is `--now`.
 
 **Input files.** Each file is one of two shapes, told apart as below; any other JSON → `INPUT_INVALID` naming the file:
 - **A query reply:** an object with `"object": "list"` and a `results` list: one page of a Notion data source query, saved as the MCP returned it, each result an object with `"object": "page"`. The skill saves every page of every query (each `next_cursor` page its own file).
 - **Rows:** an object whose only key is `rows`, a list of rows in exactly §5.14.1's row format (no other key, no new field), checked as `sync plan` checks them. These are the rows that are no query reply: the tracked tasks read by page id (`status_group` is not in a page's reply) and a Documents or Report row carrying its `wording` object.
 
-**The database of a row** is its page's `parent.database_id` (compared without dashes, in lower case) matched against `notion.databases` and `notion.tasks.database` (key `tasks`). A page whose database is not configured, or whose key is not a snapshot database (§5.14.1: `meetings`, `capture_inbox`) → `INPUT_INVALID`. A `references` key is written as `documents` (0049). A database whose saved replies all have `has_more: true` → `INPUT_INVALID` (`INCOMPLETE_READ` in the message): its last page wasn't saved, and a database read in part is never sent as read (U-18). The CLI can't see the cursor chain, so following `next_cursor` to the end stays the skill's job. A result in the trash (`in_trash` or `archived` true) is left out.
+**The name of a reply file (0.20.0)** says which query it is a page of: `<database>.<n>.json`, or `<database>.<query>.<n>.json` when the skill makes more than one query of a database. `<database>` is the snapshot key (`key_results`, `documents`), `<query>` a word of the skill's choice (`[a-z0-9-]+`), `<n>` the page, from 1: `areas.1.json`, `inbox.asked.1.json`, `inbox.ids.1.json`, `inbox.ids.2.json`. The name is what tells the CLI which database an **empty** reply came from, since Notion's reply doesn't say. A result whose database isn't the name's → `INPUT_INVALID`. A file with any other name is still read, by its results' database: it finishes a database as before 0.20.0 (below), and with no results it says nothing about any.
+
+**The databases it was to read (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.3).** From `brain.json`, each with a non-empty id, the **expected** databases are:
+
+| Database | Expected |
+|---|---|
+| `areas`, `projects`, `people`, `inbox` | always |
+| `domains` | Domains is on |
+| `orgs` | Orgs is on |
+| `documents` (or `references`) | Documents is on |
+| `goals`, `key_results` | Planning is on |
+| `tasks` | Tasks and Documents are on and `notion.tasks.properties.document_asked` is mapped |
+
+No other database is expected: not a retired one, not Meetings or Factories, and not the Tasks query of a catch-up for tasks with no Area. The tasks read by id are pages, not a database: one that couldn't be read passes no row (§5.14.1) and doesn't make the read incomplete.
+
+**Each read finished.** A database's read is finished when every one of its queries is. A named query is finished when its files are pages 1 to n with none missing, each but the last with `has_more: true` and the last without. Files with no such name are one query of their database, finished when one of them has `has_more` other than `true`. Then:
+- a query that didn't finish → `INPUT_INVALID`, with `INCOMPLETE_READ` in the message, the database and the query, whether the database was expected or not;
+- an expected database with no reply at all → `SNAPSHOT_INCOMPLETE`, `details` `{ "missing": ["orgs"] }`.
+
+Either way no snapshot is written, and the pull record stays as it was, so nothing can be planned or published from a read cut short. `RELATION_TRUNCATED` (below) is neither: the database was read, one relation of one page came in part, and that relation is left out and not compared, as before 0.20.0.
+
+**When it was read.** `read_from` is the earliest of `as_of` and the modification times of the reply files, in whole seconds. The skill saves each reply as it arrives and never copies an earlier run's. Making a snapshot again from the same files therefore doesn't make it newer.
+
+**The database of a row** is its page's `parent.database_id` (compared without dashes, in lower case) matched against `notion.databases` and `notion.tasks.database` (key `tasks`). A page whose database is not configured, or whose key is not a snapshot database (§5.14.1: `meetings`, `capture_inbox`) → `INPUT_INVALID`; a page of Meetings in a file named `meetings.ready.<n>.json` is read for the inputs only (below). A `references` key is written as `documents` (0049). Following `next_cursor` to the end stays the skill's job; whether it did is checked above (`INCOMPLETE_READ`, U-18). A result in the trash (`in_trash` or `archived` true) is left out.
 
 **Each page becomes a row** `{ database, page_id, last_edited, properties }` (`page_id` = `id`, `last_edited` = `last_edited_time`), with these rules, which are the skill's (§5.14.1):
 - **Example rows (0084):** a page whose title (its property of type `title`) starts with `Example · ` is left out and counted in `examples_left_out`, for the report.
@@ -20,6 +43,19 @@ Writes the snapshot of §5.14.1 from the Notion replies the skill saved, so the 
 - **Documents:** a Report row (Brain ID `vw-`) is passed only when its Refresh asked (or Refresh) is ticked or its What to fix isn't empty, with `Brain ID`, `Refresh asked` (or `Refresh`, whichever the page has) and `What to fix`. Every other row has every property.
 - **Tasks:** with `notion.tasks.properties.document_asked` mapped, a row whose Document asked is ticked has the mapped title, Document asked, Project and Area properties (an unmapped one is left out). From 0.18.0 a row whose mapped Area is empty and whose mapped Project (or, with the Factories module on, Factory) isn't has the mapped title, Status, Area, Project and Factory, a row of both kinds the properties of both, and a Factory is kept only with that module on. Every other Tasks result is left out.
 - **Every other database:** every property.
+
+**The run's inputs (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.6).** A catch-up, and an ingest of what is Ready in Notion, also save two queries: `meetings.ready.<n>.json` and `inbox.ready.<n>.json`, the rows whose Brain Status is Ready (on Meetings also Reviewed, its name before 0.16.2). They are read to their end like any other, empty ones included. The snapshot then has `inputs`, which its `digest` covers:
+
+```json
+"inputs": { "databases": ["inbox", "meetings"],
+            "rows": [ { "database": "inbox", "page_id": "…", "last_edited": "…", "at": "…", "default_name": false, "files": true, "document_asked": false, "only_keep": false, "changed_from": [], "file": null } ] }
+```
+
+- `databases`: those whose `ready` query finished. `brain sync` on its own saves neither: the list is empty, and the snapshot is as good for `sync plan` as before. Neither query is expected (above).
+- `rows`: one per page in any reply of the two databases whose Brain Status is Ready, whatever the query's name, so a Ready row with a Brain ID is here too. A page that isn't Ready, an `Example · ` one, one in the trash, and an Inbox row of Kind Ask, Report, Catch-up or Weekly are left out. A row is here **and** in the snapshot's own `rows` when the rules above pass it there; a row with no Brain ID is only here.
+- `at` is a meeting's Date, else the page's created time. `default_name` says whether the Name is blank or a default one (capture-and-review §8). `files`, `document_asked` and `only_keep` say whether the property holds something. `changed_from` and `file` are a checked row's original and the name of its `File: ` line (§5.35). No other value is copied.
+
+`sync plan` compares nothing of `inputs`; `brain inputs list` (§5.50) reads it.
 
 **Property values** are §5.14.1's normalized values: title and text are their segments' `plain_text` joined (empty → `null`); select and status their option's name or `null`; url and email the string or `null` (empty → `null`); number; checkbox; date `{start, end}` (`end` `null` when absent) or `null`; relation its page ids, sorted. A formula is its result by its type (a date result as a date). A rollup is its number or date; an `array` rollup whose items are all relations is a relation (their page ids, sorted, without repeats; an empty one → `[]`); any other array rollup is left out. A relation with `has_more: true` (Notion returned only part of it) is left out, with a warning `{ "code": "RELATION_TRUNCATED", "message": "…" }` naming the page and property: a property left out is not compared. Every other property type (people, files, multi-select, phone, created and edited times and people, buttons, unique ids, verification) is left out.
 
@@ -31,11 +67,12 @@ A page in two replies is passed once: the reply with the later `last_edited`, an
 
 In both, a property in both rows must have the same value; `last_edited` is the later of the two. A different value for the same property, a different `database` for the same page, an `unreadable` row joining a read one, a page twice in the rows files, or any other row whose page also came from a query reply → `INPUT_INVALID`: nothing is overridden in silence.
 
-**Output.** `snapshot.json` is `{ "as_of": "<--now>", "rows": [...] }`, rows sorted by `database` then `page_id`; `sync plan` takes it as it is. The reply:
+**Output.** `snapshot.json` is §5.14.1's object (`as_of` = `--now`), rows sorted by `database` then `page_id`; `sync plan` takes it as it is. The reply:
 
 ```json
 { "ok": true, "command": "sync snapshot", "warnings": [],
-  "data": { "output": "/tmp/run/snapshot.json", "rows": 42, "examples_left_out": 2, "databases": { "areas": 5, "inbox": 12, "people": 25 } } }
+  "data": { "output": "/tmp/run/snapshot.json", "rows": 42, "examples_left_out": 2, "databases": { "areas": 5, "inbox": 12, "people": 25 },
+            "reads": [ { "database": "areas", "expected": true, "finished": true } ] } }
 ```
 
-`databases` counts the rows written per database. Nothing is written on an error.
+`databases` counts the rows written per database; `reads` is the snapshot's (shortened here). The pull record is written last, once the snapshot is on disk. Nothing is written on an error.

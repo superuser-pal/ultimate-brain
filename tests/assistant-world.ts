@@ -6,7 +6,7 @@ import type { TestContext } from "node:test";
 
 import { stringify } from "yaml";
 
-import { brain, type CliRun, initCopy } from "./helpers.ts";
+import { agreeAllNotes, brain, type CliRun, initCopy } from "./helpers.ts";
 
 export const AS_OF = "2026-11-06T10:00:00Z";
 
@@ -84,6 +84,7 @@ export async function world(context: TestContext, notes: readonly NoteSpec[], op
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), `---\n${stringify(attributes, { lineWidth: 0, flowCollectionPadding: false })}---\n`);
   }
+  await agreeAllNotes(root);
   return root;
 }
 

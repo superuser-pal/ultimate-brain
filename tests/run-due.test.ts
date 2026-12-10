@@ -8,8 +8,10 @@ import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
 const exec = promisify(execFile);
@@ -199,6 +201,7 @@ test("the outcome is read from the last line, the exit code, a timeout and a sig
     [{ stdout: "Run outcome: waiting. Which Acme project is this meeting for?" }, { outcome: "waiting", says: "Which Acme project is this meeting for?" }],
     [{ stdout: "Not run: off-working-branch. The brain isn't on its working branch." }, { outcome: "not-run", reason: "off-working-branch" }],
     [{ code: 2, stdout: "something broke" }, { outcome: "failed", reason: "exit", exit: 2 }],
+    [{ code: 1, stdout: "Run outcome: complete. Three notes to read." }, { outcome: "failed", reason: "exit", exit: 1, says: undefined, nothing: undefined }],
     [{ code: 0, stdout: "all fine, no outcome line" }, { outcome: "failed", reason: "no-outcome" }],
     [{ code: null, timedOut: true, stdout: "Run outcome: complete. Late." }, { outcome: "failed", reason: "timeout" }],
     [{ code: 1, stderr: "Not logged in · Please run /login" }, { outcome: "failed", reason: "sign-in" }],
@@ -354,6 +357,100 @@ test("the write list: a run that writes outside its job's list is failed with th
     }).process,
   });
   assert.deepEqual([kept.json.data.run.outcome, kept.json.data.run.reason], ["complete", undefined], "the user's uncommitted work isn't the run's");
+});
+
+test("the catch-up's write list holds no pull from another app, and the connected Notion databases' marked rows read and queued", async (context) => {
+  const { words, writeList } = JOB_TABLE["catch-up"];
+  assert.match(words.reads, /the rows you marked in each connected Notion database in source mode whose switch is on \(only their mapped properties\); no pull from your email, chat, file or sheet apps$/);
+  assert.match(words.writes, /a connected database's check; _connected\/passed\.json$/);
+  assert.match(words.never, /writes to a database of yours, or offers to connect one$/);
+  assert.deepEqual(["_connected/passed.json", "sources/notion/row.md", "_proposals/part.md"].map((path) => allowedPath(writeList, path)), [true, true, true]);
+  assert.deepEqual(["_connected/gmail.json", "_connected/drive.json", "_connected/slack.json"].map((path) => allowedPath(writeList, path)), [false, false, false]);
+  assert.equal(allowedPath(JOB_TABLE["weekly-review"].writeList, "_connected/passed.json"), false);
+
+  const entry = { name: "clients", title: "Clients", app: "notion", id: "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3", area: "area-2m7c4h8n", purpose: "Our clients", write: "no", state: "source", map: { title: { name: "Name", id: "title" }, tag: { name: "For the brain", id: "t" } }, check: { state: "new" } };
+  const change = async (edit: (config: any) => void) => {
+    const w = await world(context);
+    const path = join(w.dir, "brain.json");
+    const config = JSON.parse(await readFile(path, "utf8"));
+    config.databases = [structuredClone(entry)];
+    await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), {
+      agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async () => {
+        edit(config);
+        await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+      }).process,
+    });
+    return [ran.json.data.run.outcome, ran.json.data.run.paths];
+  };
+  assert.deepEqual(await change((config) => { config.databases[0].check = { state: "passed", at: "2026-11-21T07:00:00Z" }; }), ["complete", undefined]);
+  assert.deepEqual(await change((config) => { config.databases[0].write = "yes"; }), ["failed", ["brain.json"]]);
+  assert.deepEqual(await change((config) => { config.settings.switches = { gmail: "on" }; }), ["failed", ["brain.json"]]);
+});
+
+test("the write list: a file edited before the run and restored, edited again or deleted during it is reported; one left alone isn't", async (context) => {
+  const w = await world(context);
+  const names = ["again.txt", "alone.txt", "gone.txt", "restored.txt"];
+  for (const name of names) await writeFile(join(w.dir, name), "committed\n");
+  await git(w.dir, "add", "-A");
+  await git(w.dir, "commit", "-q", "-m", "files of mine");
+  for (const name of names) await writeFile(join(w.dir, name), "edited before the run\n");
+  await writeFile(join(w.dir, "untracked.txt"), "new before the run\n");
+  const ran = await runDue(w, iso(2026, 11, 21, 8, 0), {
+    agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async (spawn) => {
+      await writeFile(join(spawn.cwd, "restored.txt"), "committed\n");
+      await writeFile(join(spawn.cwd, "again.txt"), "edited during the run\n");
+      await rm(join(spawn.cwd, "gone.txt"));
+      await rm(join(spawn.cwd, "untracked.txt"));
+    }).process,
+  });
+  const { stdout } = await git(w.dir, "status", "--porcelain");
+  assert.equal(stdout.includes("restored.txt"), false, "Git no longer lists the restored file");
+  assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.reason, ran.json.data.run.paths], ["failed", "wrote-outside", ["again.txt", "gone.txt", "restored.txt", "untracked.txt"]]);
+});
+
+test("the write list: a git status that fails, before or after the run, is a failed check and a run problem", async (context) => {
+  const breakIndex = (dir: string) => writeFile(join(dir, ".git", "index"), "not an index, so git status fails");
+  const repairIndex = async (dir: string) => {
+    await rm(join(dir, ".git", "index"));
+    await git(dir, "reset", "-q");
+  };
+  for (const when of ["before", "after"] as const) {
+    for (const code of [0, 2]) {
+      const w = await world(context);
+      if (when === "before") await breakIndex(w.dir);
+      await assert.doesNotReject(git(w.dir, "rev-parse", "HEAD"));
+      const agent = fakeAgent({ code, stdout: "Run outcome: complete. Done." }, (spawn) => (when === "before" ? repairIndex(spawn.cwd) : breakIndex(spawn.cwd)));
+      const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+      assert.equal(ran.code, 0, JSON.stringify(ran.json));
+      assert.equal(agent.calls.length, 1);
+      const { id, ...run } = ran.json.data.run;
+      const at = iso(2026, 11, 21, 8, 0);
+      assert.deepEqual(run, { slot: SLOT_21, started: at, ended: at, outcome: "failed", reason: "git-unreadable" }, `${when}, exit ${code}`);
+      if (when === "after") await repairIndex(w.dir);
+      const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+      const problem = status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up");
+      assert.match(problem.message, /couldn't be checked for what it changed, because Git couldn't be read; check the brain in a session\.$/);
+    }
+  }
+});
+
+test("the write list: a repository with no commit yet is read, and a folder that is no repository is not", async (context) => {
+  const list = JOB_TABLE["catch-up"].writeList;
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "write-list-")));
+  context.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  assert.equal(await takeBaseline(dir), null);
+  assert.equal(await outsideWriteList(dir, list, null), null);
+  await git(dir, "init", "-q");
+  const baseline = await takeBaseline(dir);
+  assert.equal(baseline!.head, null);
+  assert.deepEqual(await outsideWriteList(dir, list, baseline), []);
+  await writeFile(join(dir, "outside.txt"), "outside\n");
+  assert.deepEqual(await outsideWriteList(dir, list, baseline), ["outside.txt"]);
+  await git(dir, "add", "-A");
+  await git(dir, "commit", "-q", "-m", "first");
+  assert.deepEqual(await outsideWriteList(dir, list, baseline), ["outside.txt"]);
+  assert.equal(await outsideWriteList(dir, list, { ...baseline!, head: "1".repeat(40) }), null, "a baseline commit Git can't find");
 });
 
 test("codex gets every variable of the run's environment, and the weekly review's Claude Code budget comes from settings.weekly.max_usd", async (context) => {

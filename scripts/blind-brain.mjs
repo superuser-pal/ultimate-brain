@@ -20,8 +20,8 @@ if (fixture === undefined || target === undefined || process.argv.length > 4) {
     rmSync(join(dir, skills), { recursive: true, force: true });
     cpSync(join(ROOT, ".agents/skills"), join(dir, skills), { recursive: true });
   }
-  // Both are product files, so `brain lint` wants them in every brain.
-  for (const file of ["AGENTS.md", ".claude/agents/ultimate-assistant.md"]) cpSync(join(ROOT, "templates/brain", file), join(dir, file));
+  // All are product files, so `brain lint` wants them in every brain.
+  for (const file of ["AGENTS.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md"]) cpSync(join(ROOT, "templates/brain", file), join(dir, file));
 
   const configPath = join(dir, "brain.json");
   const config = JSON.parse(readFileSync(configPath, "utf8"));

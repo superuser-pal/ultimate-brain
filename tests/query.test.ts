@@ -18,7 +18,7 @@ test("query returns deterministic ranked candidates, the superseded decision rig
   const candidates = run.json.data.candidates;
   // The superseded decision scores almost as high; §5.13 step 5 places it right after its successor, marked.
   assert.deepEqual(candidates.slice(0, 2).map((candidate: { id: string; score: number; superseded_by?: string }) => [candidate.id, candidate.score, candidate.superseded_by]), [
-    ["dec-7k2m9q4x", 1.1992, undefined], ["dec-2p9f6h1r", 1.1655, "dec-7k2m9q4x"],
+    ["dec-7k2m9q4x", 1.1995, undefined], ["dec-2p9f6h1r", 1.1657, "dec-7k2m9q4x"],
   ]);
   assert.equal(candidates[1].assessment, "superseded");
   assert.equal("superseded_by" in candidates[0], false);

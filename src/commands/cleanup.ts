@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { schemaProblems } from "../lib/assistant-dismissals.ts";
+import { AGREED_PATH, parseAgreed, requireAgreed, type AgreedNotes } from "../lib/agreed.ts";
 import { applyAll } from "../lib/apply.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
@@ -13,7 +14,8 @@ import { assertNoProblems, isRecord, readJsonInput } from "../lib/input.ts";
 import { assertCleanTree, commitJournaled } from "../lib/journal.ts";
 import type { LogEntry } from "../lib/log.ts";
 import type { NotionWrite } from "../lib/notion-change.ts";
-import { stageProposals } from "../lib/proposals.ts";
+import { parseNote } from "../lib/notes.ts";
+import { decisionFingerprint, stageProposals } from "../lib/proposals.ts";
 import { loadSchemas } from "../lib/schemas.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
@@ -61,7 +63,7 @@ async function applyItem(root: string, brain: NonNullable<Parameters<Command["ru
   const result = applyAll(workspace, { decisions: [{ proposal: id, action: "approve", decided_at: formatTimestamp(now), decided_by: "cleanup" }] }, { now, recordOnly: false });
   const decision = result.decisions[0]!;
   if (decision.result !== "applied") return { title: item.title, reason: decision.reason ?? decision.result.toUpperCase() };
-  const written = workspace.changedPaths;
+  const written = workspace.changedPaths.filter((path) => path !== AGREED_PATH);
   const proposalPath = workspace.get(id)!.path;
   if (written.some((path) => path !== proposalPath && touched.has(path))) return { deferred: true };
   const title = String(workspace.get(id)!.attributes.title ?? item.title);
@@ -83,6 +85,7 @@ export const cleanupApplyCommand: Command = {
     const max = raw === undefined ? MAX_ITEMS : Number(raw);
     if (!Number.isInteger(max) || max < 1 || max > MAX_ITEMS) throw new BrainError("USAGE", `--max must be a whole number from 1 to ${MAX_ITEMS}`);
     if (!cleanupAuto(brain!.config)) throw new BrainError("CLEANUP_OFF", "settings.cleanup.auto is off: nothing is applied alone; the weekly run offers these items to tick instead");
+    requireAgreed(root);
     await assertCleanTree(root);
     const workspace = await Workspace.open(brain!);
     const plan = await findTidyItems(root, workspace.notes, requireSuppressions(root), now, localDate(now));
@@ -110,7 +113,7 @@ export const cleanupApplyCommand: Command = {
   },
 };
 
-interface Restoring { proposal: Record<string, unknown> & { id: string }; path: string; title: string; restored: Array<{ path: string; content: string | null }>; changed: string[] }
+interface Restoring { proposal: Record<string, unknown> & { id: string }; path: string; title: string; restored: Array<{ path: string; content: string | null; cleaned: string | null }>; changed: string[]; agreedBefore: AgreedNotes | null }
 
 async function undoPlan(root: string, workspace: Workspace, id: string): Promise<Restoring> {
   const note = workspace.get(id);
@@ -126,21 +129,24 @@ async function undoPlan(root: string, workspace: Workspace, id: string): Promise
   const changed: string[] = [];
   for (const line of status) {
     const [code, path] = line.split("\t") as [string, string];
-    if (path === note.path || logPath(path)) continue;
+    if (path === note.path || path === AGREED_PATH || logPath(path)) continue;
     const then = code.startsWith("D") ? null : await git(root, ["show", `${commit}:./${path}`]);
     const staged = workspace.stagedContent(path);
     const now = staged !== undefined ? staged : existsSync(join(root, path)) ? await readFile(join(root, path), "utf8") : null;
     if (now !== then) { changed.push(path); continue; }
-    restored.push({ path, content: code.startsWith("A") ? null : await git(root, ["show", `${commit}^:./${path}`]) });
+    restored.push({ path, content: code.startsWith("A") ? null : await git(root, ["show", `${commit}^:./${path}`]), cleaned: then });
   }
-  return { proposal: { ...a, id }, path: note.path, title: String(a.title ?? id), restored, changed };
+  const earlier = parseAgreed(await git(root, ["show", `${commit}^:./${AGREED_PATH}`]).catch(() => ""));
+  return { proposal: { ...a, id }, path: note.path, title: String(a.title ?? id), restored, changed, agreedBefore: earlier.kind === "ready" ? earlier.notes : null };
 }
 
 function stageUndo(workspace: Workspace, plan: Restoring, now: Date): string[] {
   const remove: string[] = [];
-  for (const { path, content } of plan.restored) {
-    if (content === null) remove.push(path);
-    else workspace.writeText(path, content);
+  for (const { path, content, cleaned } of plan.restored) {
+    if (content === null) { remove.push(path); continue; }
+    workspace.writeText(path, content);
+    const [before, after] = [cleaned ?? "", content].map((text) => parseNote(path, text));
+    if (!("code" in before!) && !("code" in after!)) workspace.undoAgreed(before!, after!, plan.agreedBefore);
   }
   const document = workspace.edit(workspace.get(plan.proposal.id)!);
   document.attributes.status = "closed";
@@ -251,7 +257,7 @@ export const cleanupTicksCommand: Command = {
         const document = workspace.edit(proposal);
         document.attributes.status = "closed";
         document.attributes.closed_reason = "stale";
-        document.attributes.decision = { action: "approve", decided_at: decidedAt, decided_by: "tick" };
+        document.attributes.decision = { action: "approve", decided_at: decidedAt, decided_by: "tick", proposed_hash: decisionFingerprint(a) };
         workspace.save(proposal.path, document);
         results.push({ ...base, result: "stale", reason: "STALE_PROPOSAL", note: changed.join(", ") });
         continue;

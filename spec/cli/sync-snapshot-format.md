@@ -22,6 +22,23 @@ Written by `brain sync snapshot` (§5.14.10) from the query replies the skill sa
 }
 ```
 
+**What it says about its own read (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.3).** Beside `as_of` and `rows`, `sync snapshot` writes:
+
+```json
+{ "version": 2, "brain": "acme-brain-3f9a1c7e", "read_from": "2026-12-05T08:57:12Z",
+  "reads": [ { "database": "areas", "expected": true, "finished": true }, { "database": "tasks", "expected": false, "finished": true } ],
+  "digest": "sha256:…" }
+```
+
+- `brain`: the brain's `<folder>-<hash>` (§5.21).
+- `read_from`: when its oldest reply was saved (§5.14.10): nothing in the snapshot is newer than its own reply, so this is the time its freshness is counted from.
+- `reads`: one entry per expected database (§5.14.10) and per other database a reply came from, sorted by `database`. `finished` is always `true` in a written snapshot: a read that didn't finish writes none.
+- `digest`: the SHA-256 of the snapshot without `digest`, as JSON with sorted keys and no spaces, so a file that is only reformatted keeps it.
+
+- `inputs`: what is Ready in Meetings and the Inbox, for the run ledger (§5.14.10, §5.50).
+
+The skill writes none of these, and no rows file carries them.
+
 - `database`: a key of `brain.json` `notion.databases` among `domains` (0065), `areas`, `goals`, `key_results`, `projects`, `people`, `orgs`, `documents`, `review` (read only by `--review-transition`, §5.14.8; otherwise each row is `ignored`, `REVIEW_ROW`), `decisions` and `questions` (retired in 0.16.0, 0099: `questions` is read only by `--questions-transition`, §5.14.9; otherwise a row of either is `ignored`, `RETIRED_DATABASE`), `inbox` (`references` is read as `documents`, 0049; `concepts` is retired in 0.9.1, 0071, and a snapshot naming it is `INPUT_INVALID`). Meetings are not a snapshot database. `tasks` (the database of `notion.tasks.database`) is one for the tracked tasks, the tasks kept as documents and, from 0.18.0, the tasks with no Area only (below). The skill snapshots only the databases of modules that are on (schema §12, 0048). For `inbox`, the skill passes only:
   - the rows whose **Document asked** box is ticked (by the Keep as document button) and that have a Brain ID, with `Document asked`, `Only keep` and `Brain ID` (0049). A ticked row with no Brain ID isn't in the snapshot: the ingest takes it in, with its Only keep, when it is Ready;
   - every other row that has a Brain ID, with `Brain ID` only (ids, no other property; CC-153): `sync plan` links a source whose page was written but never recorded (§5.14.2) and compares nothing else. A row with no Brain ID (a capture not yet taken in, a Catch-up row) is not passed.

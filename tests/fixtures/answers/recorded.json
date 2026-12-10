@@ -33,7 +33,7 @@
           "lifecycle": "draft",
           "assessment": null,
           "date": null,
-          "score": 8.4239,
+          "score": 8.4274,
           "snippets": [
             {
               "line": 23,
@@ -50,7 +50,7 @@
           "lifecycle": "draft",
           "assessment": "accepted",
           "date": "2026-12-03",
-          "score": 6.3249,
+          "score": 6.3256,
           "snippets": [
             {
               "line": 24,
@@ -75,7 +75,7 @@
           "lifecycle": "archived",
           "assessment": "superseded",
           "date": "2026-10-01",
-          "score": 6.2674,
+          "score": 6.2681,
           "snippets": [
             {
               "line": 24,

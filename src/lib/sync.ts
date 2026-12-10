@@ -25,7 +25,7 @@ import { parseReviewPageInput, planReviewRow, planReviewRow2, type ItemDecision,
 import { hasReportShape, reportLinks } from "./report-body.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
-import { citeLabel, contextFor, publishableNote, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
+import { citeLabel, contextFor, publishableNote, publishedTitle, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
 import { importedItems } from "./selection.ts";
 import { chainOf, FOLLOW_UP } from "./extract.ts";
 import { wholeDocumentMarkdown } from "./whole-links.ts";
@@ -410,7 +410,7 @@ function wholeDocumentOf(workspace: Workspace, source: string): string | undefin
 
 export function hasInboxBody(note: Note): boolean {
   const kind = note.attributes.kind;
-  return note.type === "source" && kind !== undefined && kind !== "minutes" && kind !== "capture" && kind !== "task" && note.attributes.checked_from === undefined && note.attributes.attached_to === undefined;
+  return note.type === "source" && kind !== undefined && kind !== "minutes" && kind !== "capture" && kind !== "task" && kind !== "row" && note.attributes.checked_from === undefined && note.attributes.attached_to === undefined;
 }
 
 type KeyResultGroups = { read: boolean; lists: Map<string, Array<Record<string, unknown>>>; held: Map<string, Set<string>>; goalsWithRow: Set<string> };
@@ -681,7 +681,7 @@ export function applyPlan(workspace: Workspace, input: SyncPlan, now: Date, reco
   for (const update of plan.updates) {
     const checkpoint = workspace.checkpoint(); const id = String(update.id); const note = workspace.get(id);
     if (note === undefined) { updates.push({ id, result: "failed", reason: "UNKNOWN_ID", changed: [] }); continue; }
-    try { const doc = workspace.edit(note); for (const key of ["notion", "lifecycle", "notion_fields"]) if (Object.hasOwn(update, key)) doc.attributes[key] = update[key]; if (isRecord(update.published)) doc.attributes.notion_published = { ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...update.published }; workspace.save(note.path, doc); const errors = workspace.newErrors(); if (errors.length > 0) throw new Error("INVALID_RESULT"); updates.push({ id, result: "applied", changed: workspace.changedSince(checkpoint) }); } catch { workspace.restore(checkpoint); updates.push({ id, result: "failed", reason: "INVALID_RESULT", changed: [] }); }
+    try { const doc = workspace.edit(note); for (const key of ["notion", "lifecycle", "notion_fields"]) if (Object.hasOwn(update, key)) doc.attributes[key] = update[key]; if (isRecord(update.published)) doc.attributes.notion_published = { ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...update.published }; workspace.save(note.path, doc, Object.hasOwn(update, "lifecycle") ? ["lifecycle"] : []); const errors = workspace.newErrors(); if (errors.length > 0) throw new Error("INVALID_RESULT"); updates.push({ id, result: "applied", changed: workspace.changedSince(checkpoint) }); } catch { workspace.restore(checkpoint); updates.push({ id, result: "failed", reason: "INVALID_RESULT", changed: [] }); }
   }
   const waiting = writeCorrections(workspace, plan.corrections, plan.withdrawn, now);
   const trackedTasks = writeTrackedTasks(workspace, plan.tracked_tasks, now, waiting.log);
@@ -737,7 +737,7 @@ function applyWording(workspace: Workspace, items: readonly AcceptedWording[], n
       if (item.kind === "document" && !sources.includes(source)) a.sources = [...sources, source];
       if (item.kind === "report") a.generated_from = reportLinks(workspace, item.markdown, true).linked.sort(compareCodePoints);
       a.updated = formatDate(now);
-      workspace.save(note.path, doc);
+      workspace.save(note.path, doc, ["body"]);
       const edited = workspace.get(note.id)!;
       a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), "@notion_body": item.fingerprint, "@git_body": item.fingerprint, "@content": renderedContent(edited, workspace).hash ?? item.fingerprint };
       workspace.save(note.path, doc);
@@ -808,7 +808,7 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     if (weeklyHistory(note)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "HISTORY" }); continue; }
     if ((isReport(note) && !modules.reports) || !typeIsOn(workspace.config, note.type)) { if (ids !== undefined) errors.push({ id: note.id, reason: "MODULE_OFF" }); continue; }
     if (note.type === "source" && note.attributes.attached_to !== undefined) continue;
-    if (note.type === "source" && note.attributes.kind === "task") { if (ids !== undefined) skipped.push({ id: note.id, reason: "NO_INBOX_ROW" }); continue; }
+    if (note.type === "source" && (note.attributes.kind === "task" || note.attributes.kind === "row")) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NO_INBOX_ROW" }); continue; }
     if (awaitsReview(note)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NOT_REVIEWED" }); continue; }
     const databaseId = databaseIdFor(workspace, database); if (databaseId === "") { warnings.push({ code: "DATABASE_NOT_CONFIGURED", message: `${database} database is not configured`, id: note.id }); continue; }
     if (note.type === "meeting" && typeof note.attributes.notion !== "string") { errors.push({ id: note.id, reason: "MEETING_NOT_PUBLISHED" }); continue; }
@@ -1075,6 +1075,12 @@ function weeklyMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<st
     return [head, "\t<details>", "\t<summary>Show the change</summary>", ...change.map((entry) => `\t\t${entry}`), "\t</details>", yourNote];
   }).join("\n");
 }
+function inputTitle(source: unknown, workspace: Workspace): string {
+  const input = workspace.get(String(source)) ?? workspace.notes.find((note) => note.type === "source" && note.attributes.source_key === source);
+  if (input === undefined) return "another input";
+  return publishedTitle(publishableNote(input, contextFor(workspace.notes, requireSuppressions(workspace.root)))) ?? "another input";
+}
+
 export function showTheChange(proposal: Note, workspace: Workspace): string[] {
   const a = proposal.attributes;
   const get = (id: string) => workspace.get(id);
@@ -1084,7 +1090,10 @@ export function showTheChange(proposal: Note, workspace: Workspace): string[] {
     case "update_fact": {
       const input = typeof a.source === "string" ? workspace.get(a.source) : undefined;
       const date = input === undefined ? "" : String(input.attributes.date ?? input.attributes.captured ?? input.attributes.created ?? "").slice(0, 10);
-      return [`${String(a.field).replace(/^facts\./, "")}: ${shown(a.before)} → ${shown(a.after)}`, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
+      const contested = Array.isArray(a.before) ? a.before.filter(isRecord) : undefined;
+      const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source, workspace)})`).join(" or ");
+      const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`];
+      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
     }
     case "add_to_note": return [`Adds to ${title(a.target)}${typeof a.section === "string" ? ` (${a.section})` : ""}:`, ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
     case "merge": {
@@ -1161,13 +1170,24 @@ function putOwner(workspace: Workspace, put: (key: string, type: string, value: 
   else pending.push({ property, ids: [person.id] });
 }
 
-export function renderTasks(workspace: Workspace, targetId: string | undefined, input: unknown): TaskPayloads {
+const PULLED_TASK_BOUND = 3;
+
+function checkTaskBound(target: Note | undefined, items: number, asked: boolean): void {
+  const pulled = target?.type === "source" && target.attributes.pulled_by !== undefined;
+  if (asked && target !== undefined && !pulled) throw new BrainError("USAGE", "--asked goes only with --source naming a pulled source (pulled_by)");
+  if (asked || !pulled) return;
+  const total = items + (Array.isArray(target.attributes.tasks) ? target.attributes.tasks.length : 0);
+  if (total > PULLED_TASK_BOUND) throw new BrainError("TASK_BOUND", `${target.id} would have ${total} tasks: at most ${PULLED_TASK_BOUND} come from one pulled source unless you choose them (--asked)`, { source: target.id, items: total, bound: PULLED_TASK_BOUND });
+}
+
+export function renderTasks(workspace: Workspace, targetId: string | undefined, input: unknown, asked = false): TaskPayloads {
   if (!isRecord(input) || !Array.isArray(input.items)) throw new BrainError("INPUT_INVALID", "tasks input needs an items list");
   if (targetId === undefined) return renderDirectTasks(workspace, input.items);
   const config = tasksConfig(workspace); const target = workspace.get(targetId); const sourceMode = target?.type === "source";
   if (target === undefined) throw new BrainError("UNKNOWN_ID", `No meeting or source has id ${targetId}`);
   if (target.type !== "meeting" && !sourceMode) throw new BrainError("INPUT_INVALID", `${targetId} is not a meeting or source`);
   if (sourceMode && target.attributes.kind === undefined) throw new BrainError("INPUT_INVALID", "minutes sources use their meeting for tasks");
+  checkTaskBound(target, input.items.length, asked);
   const followUps = new Set<string>(); const warnings: TaskPayloads["warnings"] = [];
   const tasks = input.items.map((item, index) => {
     if (!isRecord(item) || typeof item.title !== "string" || item.title === "") throw new BrainError("INPUT_INVALID", "each task needs a title");
@@ -1191,7 +1211,7 @@ export function renderTasks(workspace: Workspace, targetId: string | undefined, 
     }
     putArea(workspace, put, config, newTaskArea(workspace, projects, sourceMode ? undefined : target.attributes.area), warnings, index, item.title);
     if (sourceMode) {
-      if (typeof config.properties.source === "string" && config.properties.source !== "") {
+      if (typeof config.properties.source === "string" && config.properties.source !== "" && target.attributes.kind !== "row") {
         if (typeof target.attributes.notion !== "string") pending_relations.push({ property: config.properties.source, ids: [target.id] });
         else put("source", "relation", [target.attributes.notion]);
       }
@@ -1324,7 +1344,7 @@ export function renderQuestionTask(workspace: Workspace, questionId: string, inp
 }
 
 function inboxRowOf(note: Note): boolean {
-  return note.type === "source" && note.attributes.kind !== undefined && note.attributes.kind !== "minutes" && note.attributes.kind !== "task" && note.attributes.attached_to === undefined;
+  return note.type === "source" && note.attributes.kind !== undefined && note.attributes.kind !== "minutes" && note.attributes.kind !== "task" && note.attributes.kind !== "row" && note.attributes.attached_to === undefined;
 }
 
 function taskProjects(workspace: Workspace, meeting: Note | undefined, value: unknown, itemIndex: number): string[] {

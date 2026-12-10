@@ -94,6 +94,7 @@ export const syncApplyCommand: Command = {
     const split = splitQuestionStatus(await readJsonInput(input, "sync apply")); assertNoProblems(split.problems);
     const data = applyPlan(workspace, parsePlan(split.plan), now, args.options["record-only"] === true, args.options["skip-conflicted"] === true);
     if (split.questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, split.questionStatus, now));
+    workspace.refuseUnreadableAgreed();
     const warnings = lintWarnings(workspace.warnings()); const dryRun = args.options["dry-run"] === true; let op: string | undefined; if (!dryRun) { if (writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, data.log as [], now, "sync apply: review decisions"); else await workspace.commit(data.log as [], now); } const { log: _log, ...output } = data; const failed = Number((data.summary as Record<string, unknown>).failed ?? 0); return { data: { dry_run: dryRun, ...(op === undefined ? {} : { op }), ...output }, warnings, exitCode: failed > 0 ? 1 : 0, human: `${failed} failed items\n` }; },
 };
 
@@ -164,16 +165,18 @@ function holdBody(item: RenderItem): void {
 }
 
 export const syncTasksCommand: Command = {
-  name: "sync tasks", usage: "brain sync tasks (--meeting <mtg-id> | --source <src-id> | --direct | --question <que-id>) --input <file|-> [--json]", summary: "Render task payloads for a meeting's or source's action items, for tasks said yes to in a chat (--direct), or for the task that tracks a question or risk (--question).", options: { meeting: "string", source: "string", direct: "boolean", question: "string", input: "string" }, maxPositionals: 0, needsBrain: true,
+  name: "sync tasks", usage: "brain sync tasks (--meeting <mtg-id> | --source <src-id> [--asked] | --direct | --question <que-id>) --input <file|-> [--json]", summary: "Render task payloads for a meeting's or source's action items, for tasks said yes to in a chat (--direct), or for the task that tracks a question or risk (--question).", options: { meeting: "string", source: "string", asked: "boolean", direct: "boolean", question: "string", input: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain }) {
     const meeting = args.options.meeting as string | undefined; const source = args.options.source as string | undefined; const direct = args.options.direct === true; const question = args.options.question as string | undefined; const input = args.options.input as string | undefined;
     if ([meeting !== undefined, source !== undefined, direct, question !== undefined].filter(Boolean).length !== 1 || input === undefined) throw new BrainError("USAGE", "sync tasks needs exactly one of --meeting, --source, --direct or --question, and --input");
+    const asked = args.options.asked === true;
+    if (asked && source === undefined) throw new BrainError("USAGE", "--asked goes only with --source");
     if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
     if (question !== undefined) {
       const { warnings, ...data } = renderQuestionTask(await Workspace.open(brain!), question, await readJsonInput(input, "sync tasks"));
       return { data, warnings, human: "Task payload rendered.\n" };
     }
-    const { warnings, ...data } = renderTasks(await Workspace.open(brain!), direct ? undefined : meeting ?? source!, await readJsonInput(input, "sync tasks"));
+    const { warnings, ...data } = renderTasks(await Workspace.open(brain!), direct ? undefined : meeting ?? source!, await readJsonInput(input, "sync tasks"), asked);
     return { data, warnings, human: "Task payloads rendered.\n" };
   },
 };

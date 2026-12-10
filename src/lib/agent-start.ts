@@ -100,6 +100,7 @@ export interface ReadOutcome {
 export function readOutcome(result: AgentResult): ReadOutcome {
   if (result.timedOut) return { outcome: "failed", reason: "timeout" };
   if (result.signIn) return { outcome: "failed", reason: "sign-in" };
+  if (result.code !== 0) return { outcome: "failed", reason: "exit", exit: result.code ?? -1 };
   const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").at(-1) ?? "";
   const notRun = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/.exec(last);
   if (notRun !== null) return { outcome: "not-run", reason: notRun[1]! };
@@ -109,7 +110,6 @@ export function readOutcome(result: AgentResult): ReadOutcome {
     if (outcome[1] === "waiting") return { outcome: "waiting", says };
     return { outcome: "complete", nothing: outcome[1] === "nothing", says };
   }
-  if (result.code !== 0) return { outcome: "failed", reason: "exit", exit: result.code ?? -1 };
   return { outcome: "failed", reason: "no-outcome" };
 }
 
