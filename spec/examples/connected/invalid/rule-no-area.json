@@ -1,0 +1,9 @@
+{
+  "app": "gmail",
+  "take": "Client emails",
+  "tag": "For the brain",
+  "tag_name": "For the brain",
+  "when": "catch-up",
+  "check": { "state": "new" },
+  "updated": "2026-12-07T09:10:00Z"
+}

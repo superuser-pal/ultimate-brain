@@ -1,0 +1,10 @@
+{
+  "app": "gmail",
+  "take": "Client emails",
+  "tag": "For the brain",
+  "tag_name": "For the brain",
+  "area": "area-2m7c4h8n",
+  "when": "catch-up",
+  "check": { "state": "refused", "at": "2026-12-07T09:14:00Z" },
+  "updated": "2026-12-07T09:10:00Z"
+}

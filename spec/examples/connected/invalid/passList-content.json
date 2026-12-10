@@ -1,0 +1,6 @@
+{
+  "files": [
+    { "rule": "drive", "key": "app:drive/1SyntheticFileIdAAAA", "path": "Invoices/invoice.pdf", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "reason": "transient", "at": "2026-12-07T09:25:00Z", "summary": "Acme's November invoice" }
+  ],
+  "skipped": []
+}

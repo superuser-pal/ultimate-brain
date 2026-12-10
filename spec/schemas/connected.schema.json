@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-brain.dev/schemas/v1/connected.schema.json",
+  "title": "Connected sources' files",
+  "description": "The files of _connected/ (decision 0123 §2; spec/schema.md §4 \"Connected sources' files\"; spec/capture-and-review.md §14): a source rule per app and the pass list. Written only by brain pull (spec/cli.md §5.46); checked by brain lint (connected-record).",
+  "$defs": {
+    "utc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "areaId": { "type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+    "rule": {
+      "description": "_connected/<app>.json: a connected app's source rule, content of the brain written with you in the session (capture-and-review §14.3).",
+      "type": "object",
+      "required": ["app", "take", "tag", "tag_name", "area", "when", "check", "updated"],
+      "additionalProperties": false,
+      "properties": {
+        "app": { "enum": ["gmail", "drive", "slack"] },
+        "take": { "description": "What to take, in your words.", "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" },
+        "tag": { "description": "What the connector filters on: the Gmail label's display name, the Drive folder's id, saved for Slack.", "type": "string", "minLength": 1 },
+        "tag_name": { "description": "The tag as you see it.", "type": "string", "minLength": 1 },
+        "area": { "$ref": "#/$defs/areaId" },
+        "areas": {
+          "description": "drive only: an Area per subfolder.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["folder", "area"],
+            "additionalProperties": false,
+            "properties": { "folder": { "type": "string", "minLength": 1 }, "area": { "$ref": "#/$defs/areaId" } }
+          }
+        },
+        "never": { "description": "What never to take, in your words.", "type": "array", "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 200 } },
+        "when": { "enum": ["catch-up", "asked"] },
+        "check": {
+          "description": "The tag check (capture-and-review §14.4).",
+          "oneOf": [
+            { "type": "object", "required": ["state"], "additionalProperties": false, "properties": { "state": { "const": "new" } } },
+            { "type": "object", "required": ["state", "at"], "additionalProperties": false, "properties": { "state": { "const": "passed" }, "at": { "$ref": "#/$defs/utc" } } },
+            { "type": "object", "required": ["state", "at", "untagged"], "additionalProperties": false, "properties": { "state": { "const": "refused" }, "at": { "$ref": "#/$defs/utc" }, "untagged": { "type": "integer", "minimum": 1 } } }
+          ]
+        },
+        "updated": { "$ref": "#/$defs/utc" }
+      },
+      "allOf": [
+        { "if": { "properties": { "app": { "const": "slack" } } }, "then": { "properties": { "tag": { "const": "saved" } } } },
+        { "if": { "properties": { "app": { "not": { "const": "drive" } } } }, "then": { "not": { "required": ["areas"] } } }
+      ]
+    },
+    "passList": {
+      "description": "_connected/passed.json: the files passed over (capture-and-review §14.6) and the items a pull read and didn't keep (§14.3), never their content.",
+      "type": "object",
+      "required": ["files", "skipped"],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rule", "key", "path", "digest", "reason", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": { "enum": ["drive"] },
+              "key": { "description": "The file's source key: which file it is. One entry per key.", "type": "string", "pattern": "^app:drive/[0-9A-Za-z_-]+$" },
+              "path": { "description": "The file's path under the rule's folder, forward slashes.", "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$" },
+              "digest": { "description": "sha256 of <key>\\n<modifiedTime> (cli.md §5.46.2).", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+              "reason": { "enum": ["transient", "duplicate", "empty"] },
+              "at": { "$ref": "#/$defs/utc" }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["rule", "digest", "why"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": { "type": "string", "pattern": "^(gmail|drive|slack|database:[a-z0-9][a-z0-9-]*)$" },
+              "digest": { "description": "The item's digest, or its never digest with why never (cli.md §5.46.2): it names nothing.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+              "why": { "enum": ["never", "same", "failed"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

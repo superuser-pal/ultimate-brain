@@ -1,0 +1,6 @@
+{
+  "files": [
+    { "rule": "drive", "path": "Invoices/invoice.pdf", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "reason": "transient", "at": "2026-12-07T09:25:00Z" }
+  ],
+  "skipped": []
+}
