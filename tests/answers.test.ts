@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { findCandidates, findMemories, listReach, openingPack, readInFull, type AnswerCaller } from "../src/lib/answers.ts";
 import { openBrain, type Brain } from "../src/lib/brain.ts";
 import { queryTypes, type QueryType } from "../src/lib/query.ts";
-import { ANSWERS, answersWorld, EXCLUDED_WORD, MEMORY, PARTLY_WITHHELD, PROPOSAL, recordedAnswer } from "./answers-world.ts";
+import { ANSWERS, answersWorld, EXCLUDED_LINE, EXCLUDED_WORD, INPUT, LIVE_LINE, MEMORY, PARTLY_WITHHELD, PROPOSAL, put, recordedAnswer } from "./answers-world.ts";
 import { area, snapshot, world } from "./assistant-world.ts";
 import { brain } from "./helpers.ts";
 import { configure, withDatabases } from "./weekly-world.ts";
@@ -145,4 +145,49 @@ test("every answer refuses an interrupted write and a broken skills pin, on a br
 
   await writeFile(join(dir, "skills.lock.json"), "{}");
   for (const answer of answers) await assert.rejects(answer, { code: "SKILLS_PIN_INVALID" });
+});
+
+async function trackedArea(dir: string, id: string, name: string, body: string, extra: Record<string, unknown> = {}): Promise<void> {
+  await put(dir, `areas/${name.toLowerCase().replaceAll(" ", "-")}.md`, {
+    id, type: "area", title: name, summary: `${name}.`, aliases: [`${name} alias`], track: [`${name.toLowerCase()} renewals`], lifecycle: "reviewed",
+    sources: ["src-ex1a3b4c"], lineage_cleared: [INPUT], created: "2026-12-01", updated: "2026-12-01", ...extra,
+  }, body);
+}
+
+test("recall --list shows an Area with an excluded claim by its id, and by name again once nothing in it is excluded (eligibility.md §6 rule 3)", async (context) => {
+  const { dir, repo } = await answersWorld(context);
+  await writeFile(join(repo, ".brain"), JSON.stringify({ area: "area-bbbb0001" }));
+  await trackedArea(dir, "area-bbbb0001", "Quokka budget", LIVE_LINE + EXCLUDED_LINE);
+  await trackedArea(dir, "area-bbbb0002", "Quokka plan", `An unsourced quokka remark.\n${EXCLUDED_LINE}`, { lineage_cleared: [] });
+  await trackedArea(dir, "area-bbbb0003", "Vendors", LIVE_LINE);
+  const withheld = (id: string) => ({ area: id, title: null, cite: `area ${id}, title withheld: awaiting cleanup`, track: [] });
+  const named = (id: string, title: string) => ({ area: id, title, track: [`${title.toLowerCase()} renewals`] });
+  const listed = async (folder: string) => {
+    const output = await bothOutputs(["recall", "--list", "--repo", folder, "--brain", dir]);
+    return { ...output, track: JSON.parse(output.json).data.track };
+  };
+
+  const inBrain = await listed(dir);
+  assert.deepEqual(inBrain.track, [withheld("area-bbbb0001"), withheld("area-bbbb0002"), named("area-bbbb0003", "Vendors")]);
+  assert.equal((inBrain.normal + inBrain.json).toLowerCase().includes(EXCLUDED_WORD), false, inBrain.json);
+  const linked = await listed(repo);
+  assert.deepEqual(linked.track, [withheld("area-bbbb0001")]);
+  assert.equal((linked.normal + linked.json).toLowerCase().includes(EXCLUDED_WORD), false, linked.json);
+
+  await trackedArea(dir, "area-bbbb0001", "Quokka budget", LIVE_LINE);
+  assert.deepEqual((await listed(repo)).track, [named("area-bbbb0001", "Quokka budget")]);
+  assert.deepEqual((await listed(dir)).track, [withheld("area-bbbb0002"), named("area-bbbb0001", "Quokka budget"), named("area-bbbb0003", "Vendors")]);
+});
+
+test("recall --list shows a memory with an excluded claim by its id too", async (context) => {
+  const { dir, repo } = await answersWorld(context);
+  await put(dir, "memories/2026/12/2026-12-01-quokka-budget.md", {
+    id: "mem-bbbb0001", type: "memory", title: "Quokka budget", summary: "The quokka budget is 40k.", aliases: ["Quokka"], tags: ["quokka"], lifecycle: "reviewed", scope: "general",
+    confidence: "verified", origin: "acme-api", sources: ["src-ex2a3b4c"], lineage_cleared: [INPUT], created: "2026-12-01", updated: "2026-12-01",
+  }, `# Quokka budget\n\n${LIVE_LINE}${EXCLUDED_LINE}`);
+  const output = await bothOutputs(["recall", "--list", "--repo", repo, "--brain", dir]);
+  assert.equal((output.normal + output.json).toLowerCase().includes(EXCLUDED_WORD), false, output.json);
+  const memory = JSON.parse(output.json).data.memories.find((entry: { id: string }) => entry.id === "mem-bbbb0001");
+  assert.equal(memory.path, null);
+  assert.equal(memory.cite, "memory mem-bbbb0001, title withheld: awaiting cleanup");
 });

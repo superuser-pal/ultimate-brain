@@ -8,7 +8,7 @@ import { refuseInterruptedWrite } from "./journal.ts";
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
-import { buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type RecallCaller, type Search } from "./recall.ts";
+import { buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
 import { guardPin } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
@@ -29,7 +29,7 @@ export interface Reach {
   rules: string[];
   rules_apply_here: boolean;
   memories: ListedMemory[];
-  track: ReturnType<typeof trackLists>;
+  track: TrackList[];
 }
 
 export async function findCandidates(brain: Brain, caller: AnswerCaller, args: { question: string; types: ReadonlySet<QueryType>; limit: number }): Promise<Answer<Candidates>> {
@@ -68,7 +68,7 @@ export async function listReach(brain: Brain, caller: AnswerCaller): Promise<Rea
     rules: await readMyRules(brain.root),
     rules_apply_here: inBrain,
     memories: listMemories(notes, loaded, identity),
-    track: trackLists(notes, identity, inBrain),
+    track: trackLists(notes, loaded, identity, inBrain),
   };
 }
 

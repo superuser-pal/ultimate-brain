@@ -10,15 +10,17 @@ import { brain, fixtureCopy } from "./helpers.ts";
 export const PROJECT = "prj-9x4t1b7e";
 export const AREA = "area-2m7c4h8n";
 const OTHER_PROJECT = "prj-4w7c2n9x";
-const INPUT = "11111111-2222-4333-8444-555555555555";
+export const INPUT = "11111111-2222-4333-8444-555555555555";
 const LIVE = "The vendor stays Acme.";
 const EXCLUDED = "The quokka budget is 40k.";
+export const LIVE_LINE = `${LIVE} ^[src-ex1a3b4c#¶1:${passageHash(LIVE)}]\n`;
+export const EXCLUDED_LINE = `${EXCLUDED} ^[src-ex1a3b4c#¶2:${passageHash(EXCLUDED)}]\n`;
 export const EXCLUDED_WORD = "quokka";
 export const PARTLY_WITHHELD = "dec-bbbb0001";
 export const PROPOSAL = "prp-1q5w8e3r";
 export const MEMORY = { general: "mem-aaaaaaa1", project: "mem-aaaaaaa2", otherProject: "mem-aaaaaaa3", draft: "mem-aaaaaaa4", superseded: "mem-aaaaaaa5" };
 
-async function put(dir: string, path: string, attributes: Record<string, unknown>, body: string): Promise<void> {
+export async function put(dir: string, path: string, attributes: Record<string, unknown>, body: string): Promise<void> {
   await mkdir(dirname(join(dir, path)), { recursive: true });
   await writeFile(join(dir, path), serializeNewFile(attributes, body));
 }
@@ -58,7 +60,7 @@ export async function answersWorld(context: TestContext): Promise<{ dir: string;
   await put(dir, "knowledge/decisions/2026-12-01-quokka-budget.md", {
     id: PARTLY_WITHHELD, type: "decision", title: "The quokka budget", summary: "The quokka budget is 40k.", lifecycle: "reviewed", assessment: "accepted", date: "2026-12-01",
     sources: ["src-ex1a3b4c"], lineage_cleared: [INPUT], created: "2026-12-01", updated: "2026-12-01",
-  }, `## Decision\n${LIVE} ^[src-ex1a3b4c#¶1:${passageHash(LIVE)}]\n${EXCLUDED} ^[src-ex1a3b4c#¶2:${passageHash(EXCLUDED)}]\n`);
+  }, `## Decision\n${LIVE_LINE}${EXCLUDED_LINE}`);
   return { dir, repo };
 }
 
