@@ -22,6 +22,13 @@ Detail for the catch-up's step 4: the publish sub-agent's brief (CC-267), the pa
 
 2. *(Tasks)* **Tasks,** now that their projects and Inbox rows exist: `sync tasks --meeting` for each ingested meeting of the old kind and `sync tasks --source` for each ingested source with owner tasks and for every selected input, meetings included (brain-ingest references/selection.md §6); and `sync tasks --question` for each question a `Track: Waiting On —` line tracks (brain-ingest references/track.md); create each returned item once; `sync record` its page ids. The ingest is the only one that creates a meeting's Tasks (decision 0101 §5). The quick follow-ups left unticked in lean minutes that the run ingested go in the same `--source` call, each with its `follow_up` id, and are recorded by that id (selection.md §6, "Follow-ups"); one `sync tasks` refuses because its id already has a Task is named under Check. An item still listing `pending_relations` (a project that isn't in Notion) is not created: list it under Check.
 
+   **Tasks an earlier run didn't make** (#624). The render can hold the first publish of a meeting or source that an earlier run ingested and didn't publish (`settings.publish: ask`, or a stop before its pages were recorded): a meeting whose Brain Status it sends, or a source's new Inbox row. Find them by the render's ids (`jq`, never its text). When one has no `tasks` (its frontmatter, `brain query --read <id>`), make its tasks now by the rules its ingest uses for that kind: the same bound, the same question where the ingest asks one, and in a run without the user only what the unattended rules allow.
+   - A meeting: the lines of its `## Action items` whose owner is you (`sync tasks --meeting`).
+   - Another source: your explicit to-dos, read again from its text (brain-ingest references/extraction.md, "Tasks for the owner"; `sync tasks --source`). No to-do of yours: no task.
+   - Never for an input this run ingested: its list is in hand. A selected input follows brain-ingest references/selection.md §6.
+
+   A catch-up finds them before its sub-agent starts and gives it these calls with the others. The Done line's task count includes them; the to-dos not made go under Check.
+
 ## Step 4.1.2b: Areas of tasks
 
 2b. *(Tasks)* **Areas of tasks** (decisions 0113 §9, 0114), after step 4.1.2's `sync record`, by the run itself. For each `task_areas` item: read the page's property `property` again, and only while it is empty write `payload` (the relation) to it through the MCP, and nothing else on the page. Nothing is recorded (`sync record` takes none of it) and nothing is asked: an Area the user set is never changed. A failed write is named under Check, and the next catch-up does it. Count only the Areas written.
