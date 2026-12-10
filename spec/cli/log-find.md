@@ -31,7 +31,7 @@ brain log find setup step=first-value --json
 
 **Order.** The month files oldest first, and each file's lines as they stand, the order `brain status` reads them in: the last line is the latest. No line found is `lines: []`, exit 0. A month with no log file has no lines, and neither has a brain with no `log/`. Line endings may be LF or CRLF.
 
-**What can't be read** is never taken for "not logged". When `log/` or a month's file exists and can't be read, the command fails with `LOG_UNREADABLE` and shows no line. A line of the op that can't be parsed (damaged by hand, or by a merge) is left out with one warning, `LOG_LINE_UNREADABLE`, which names the file in `path` and the line's number, and none of its text.
+**What can't be read** is never taken for "not logged". When `log/` or a month's file exists and can't be read, the command fails with `LOG_UNREADABLE` and shows no line. A line of the op that can't be parsed (damaged by hand, or by a merge; a line whose spacing changed is one) is left out with one warning, `LOG_LINE_UNREADABLE`, which names the file in `path` and the line's number, and none of its text.
 
 Human output: one line per line found, `<at> <op> <id or -> <key>=<value>…`.
 

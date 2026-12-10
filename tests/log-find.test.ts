@@ -115,6 +115,22 @@ test("a damaged line of the op is left out with a warning that shows none of its
   assert.doesNotMatch(run.stdout, /Kessel|yesterday/);
 });
 
+test("a line of the op whose spacing changed is left out with a warning, never in silence", async (context) => {
+  const damaged = [
+    '-  2026-12-01T08:00:00Z publish - "Kessel" pages=1',
+    '- 2026-12-01T08:00:00Z  publish - "Kessel" pages=1',
+    ' - 2026-12-01T08:00:00Z publish - "Kessel" pages=1',
+    '-\t2026-12-01T08:00:00Z\tpublish - "Kessel" pages=1',
+    '-2026-12-01T08:00:00Z publish - "Kessel" pages=1',
+    "- 2026-12-01T08:00:00Z publish",
+  ];
+  const dir = await brainWithLog(context, { "2026-12": [...damaged, '-  2026-12-01T08:01:00Z ingest - "publish" pages=1'] });
+  const run = await find(dir, "publish");
+  assert.deepEqual(run.json.data.lines, []);
+  assert.deepEqual(run.json.warnings.map(({ message }: { message: string }) => /line (\d+) /.exec(message)?.[1]), damaged.map((_, index) => String(index + 3)));
+  assert.doesNotMatch(run.stdout, /Kessel/);
+});
+
 test("a log with CRLF line endings is read the same", async (context) => {
   const dir = await brainWithLog(context, { "2026-12": ['- 2026-12-01T08:00:00Z setup - "" step=settings result=done'] }, "\r\n");
   const run = await find(dir, "setup", "result=done");

@@ -14,6 +14,7 @@ const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const WEEK = /^\d{4}-W\d{2}$/;
 const CODES = /^[a-z][a-z0-9_-]*(?:,[a-z][a-z0-9_-]*)*$/;
 const COUNT = /^\d+$/;
+const OP_WHATEVER_THE_SPACING = /^\s*-\s*\S+\s+(\S+)/;
 
 type Form = (value: string) => boolean;
 const isId: Form = (value) => BRAIN_ID.test(value) || PAGE_ID.test(value);
@@ -46,7 +47,7 @@ export async function findLogLines(root: string, op: string, filters: ReadonlyAr
     const path = `log/${file}`;
     const text = await readFile(join(root, "log", file), "utf8").catch(() => unreadable(path));
     for (const [index, raw] of text.split(/\r?\n/).entries()) {
-      if (raw.split(" ", 3)[0] !== "-" || raw.split(" ", 3)[2] !== op) continue;
+      if (OP_WHATEVER_THE_SPACING.exec(raw)?.[1] !== op) continue;
       const parsed = parseLogLine(raw);
       if (parsed === null || !TIMESTAMP.test(parsed.timestamp)) {
         warnings.push({ code: "LOG_LINE_UNREADABLE", message: `${path} line ${index + 1} can't be read as a log line and was left out`, path });
