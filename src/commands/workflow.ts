@@ -4,6 +4,7 @@ import { basename, isAbsolute, join } from "node:path";
 
 import type { Brain } from "../lib/brain.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
+import { WORKFLOW_POINTER as POINTER } from "../lib/brain-marker.ts";
 import { BrainError } from "../lib/errors.ts";
 import { assertNoProblems, isRecord, readJsonInput, unknownKeys, type InputProblem } from "../lib/input.ts";
 import { MEANINGS } from "../lib/link-kit.ts";
@@ -19,7 +20,6 @@ import { newTaskArea } from "../lib/task-areas.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { compare, isOpen, listWorkflows, recordIds, Records, serialize, taskHolder, type Json } from "../lib/workflow-store.ts";
 
-const POINTER = ".brain-workflow.json";
 const PAGE_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/;
 
 const notesById = async (brain: Brain): Promise<Map<string, Note>> => new Map((await scanNotes(brain.root)).notes.map((note) => [note.id, note]));

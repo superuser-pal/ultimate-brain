@@ -306,6 +306,7 @@ A skill that gets one of these codes stops the operation and passes the message 
 **After an upgrade the user wants to undo:**
 1. In the brain: `git revert <upgrade commit>`. This restores the old lock and the old skill files in one commit.
 2. `npm install -g ultimate-brain@<previous_cli>` (the `previous_cli` the upgrade reported; also the old lock's `installed_by` when there was a lock). After a first pin the revert removes the lock, and the brain is `unpinned` again, as before the upgrade. When `previous_cli` is `null` the upgrade can't name the version: reinstall the one you ran before (`npm ls -g ultimate-brain` shows it before you install the new one).
+3. Only when `<previous_cli>` is older than 0.20.0: delete the brain's secret scan hook, `.git/hooks/pre-commit`, which that version can't run and which would stop every commit (cli.md §5.45.3). The next `brain upgrade` to 0.20.0 or later installs it again.
 3. `brain lint` exits 0. Info issues such as `skills-update-available` don't count.
 
 Two consequences follow:

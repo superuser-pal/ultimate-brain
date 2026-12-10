@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -15,19 +16,35 @@ const HOOK_MARKER = "ultimate_brain_hook=secret-scan";
 export const SECRET_SCAN_HOOK = [
   "#!/bin/sh",
   HOOK_MARKER,
-  "if ! command -v brain >/dev/null 2>&1; then",
-  "  echo \"The brain's secret scan didn't run: the brain command isn't on PATH here. Run brain upgrade in a terminal where it is.\" >&2",
-  "  exit 0",
+  "pass=$(git config --local --get brain.secretScan)",
+  "if [ -n \"$pass\" ] && ! git config --local --unset-all brain.secretScan; then pass=; fi",
+  "if command -v brain >/dev/null 2>&1; then",
+  "  brain secrets scan --brain .",
+  "  code=$?",
+  "  if [ \"$code\" -eq 0 ]; then exit 0; fi",
+  "  if [ \"$code\" -eq 5 ]; then exit 1; fi",
+  "  cause=\"brain secrets scan failed with exit $code\"",
+  "  fix=\"run npm install -g ultimate-brain, then brain upgrade\"",
+  "else",
+  "  cause=\"the brain command isn't on PATH here\"",
+  "  fix=\"commit from a terminal where brain --version works, or add the folder brain is in to this app's PATH\"",
   "fi",
-  "brain secrets scan --brain .",
-  "code=$?",
-  "if [ \"$code\" -eq 5 ]; then exit 1; fi",
-  "if [ \"$code\" -ne 0 ]; then",
-  "  echo \"The brain's secret scan couldn't run (exit $code), so this commit wasn't checked. Run brain upgrade.\" >&2",
+  "log=\"$(git rev-parse --git-common-dir)/ultimate-brain-scan-passes.log\"",
+  "if [ \"$pass\" = pass-once ]; then",
+  "  after=$(git rev-parse --verify --quiet --short HEAD || echo none)",
+  "  if echo \"$(date -u +%Y-%m-%dT%H:%M:%SZ) after=$after cause=\\\"$cause\\\"\" >>\"$log\"; then",
+  "    echo \"The brain's secret scan couldn't run: $cause. You passed this one commit, so it wasn't checked; recorded in $log.\" >&2",
+  "    exit 0",
+  "  fi",
   "fi",
-  "exit 0",
+  "echo \"The brain's secret scan couldn't run, so it stopped this commit: $cause.\" >&2",
+  "echo \"Fix it: $fix. Then commit again.\" >&2",
+  "echo \"Or pass this one commit unchecked: run git config brain.secretScan pass-once in the brain's folder, then commit again. The pass is recorded in $log.\" >&2",
+  "exit 1",
   "",
 ].join("\n");
+
+const EARLIER_HOOKS = new Set(["sha256:5d31ce765969e4ed671a1ae9a7c95bdd9297aacc6daffff086845abe27adf941"]);
 
 export interface AddedLine {
   path: string;
@@ -157,37 +174,83 @@ export function secretFoundError(findings: readonly SecretFinding[]): BrainError
   return new BrainError("SECRET_FOUND", head, findings, human);
 }
 
+const SCAN_STOPPED = "The brain's secret scan couldn't run, so it stopped this commit:";
+
+export function scanStoppedMessage(stderr: string): string | null {
+  const start = stderr.indexOf(SCAN_STOPPED);
+  return start === -1 ? null : stderr.slice(start).trim().split(/\r?\n/).join(" ");
+}
+
 export type HookState = "installed" | "updated" | "unchanged" | "not_installed" | "not_git";
-export type HookReason = "hooks_path" | "hook_exists" | null;
+export type HookReason = "hooks_path" | "outer_repo" | "hook_changed" | "hook_exists" | null;
 
 export interface HookResult {
   state: HookState;
   reason: HookReason;
 }
 
-export async function installSecretScanHook(root: string, dryRun: boolean): Promise<HookResult> {
-  if (!(await isGitWorkTree(root))) return { state: "not_git", reason: null };
-  if (await hooksPathSet(root)) return { state: "not_installed", reason: "hooks_path" };
-  const relative = (await exec("git", ["rev-parse", "--git-path", "hooks/pre-commit"], { cwd: root })).stdout.trim();
-  const path = resolve(root, relative);
-  let state: HookState;
+export interface HookInstall {
+  result: HookResult;
+  path: string;
+  folder: string;
+}
+
+export interface ChangedHook {
+  path: string;
+  digest: string;
+}
+
+type HookFile = "absent" | "current" | "earlier" | "changed" | "other";
+
+const digestOf = (text: string): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+async function readHook(path: string): Promise<{ file: HookFile; digest: string }> {
   try {
-    const stats = await lstat(path);
-    if (!stats.isFile()) return { state: "not_installed", reason: "hook_exists" };
-    const current = await readFile(path, "utf8");
-    if (current === SECRET_SCAN_HOOK) return { state: "unchanged", reason: null };
-    if (!current.split(/\r?\n/).includes(HOOK_MARKER)) return { state: "not_installed", reason: "hook_exists" };
-    state = "updated";
+    if (!(await lstat(path)).isFile()) return { file: "other", digest: "" };
+    const text = await readFile(path, "utf8");
+    const digest = digestOf(text);
+    if (text === SECRET_SCAN_HOOK) return { file: "current", digest };
+    if (EARLIER_HOOKS.has(digest)) return { file: "earlier", digest };
+    return { file: text.split(/\r?\n/).includes(HOOK_MARKER) ? "changed" : "other", digest };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    state = "installed";
+    return { file: "absent", digest: "" };
   }
+}
+
+async function hookPlace(root: string): Promise<{ path: string; folder: string }> {
+  const [prefix, path] = (await exec("git", ["rev-parse", "--show-prefix", "--git-path", "hooks/pre-commit"], { cwd: root })).stdout.split(/\r?\n/);
+  return { path: path!, folder: prefix === "" ? "." : prefix!.replace(/\/$/, "") };
+}
+
+export async function installSecretScanHook(root: string, dryRun: boolean): Promise<HookInstall> {
+  if (!(await isGitWorkTree(root))) return { result: { state: "not_git", reason: null }, path: "", folder: "." };
+  const { path, folder } = await hookPlace(root);
+  const refuse = (reason: HookReason): HookInstall => ({ result: { state: "not_installed", reason }, path, folder });
+  if (await hooksPathSet(root)) return refuse("hooks_path");
+  if (folder !== ".") return refuse("outer_repo");
+  const target = resolve(root, path);
+  const { file } = await readHook(target);
+  if (file === "changed") return refuse("hook_changed");
+  if (file === "other") return refuse("hook_exists");
+  if (file === "current") return { result: { state: "unchanged", reason: null }, path, folder };
   if (!dryRun) {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, SECRET_SCAN_HOOK, { mode: 0o755 });
-    await chmod(path, 0o755);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, SECRET_SCAN_HOOK, { mode: 0o755 });
+    await chmod(target, 0o755);
   }
-  return { state, reason: null };
+  return { result: { state: file === "earlier" ? "updated" : "installed", reason: null }, path, folder };
+}
+
+export async function changedSecretScanHook(root: string): Promise<ChangedHook | null> {
+  try {
+    const { path, folder } = await hookPlace(root);
+    if (folder !== ".") return null;
+    const { file, digest } = await readHook(resolve(root, path));
+    return file === "changed" && !(await hooksPathSet(root)) ? { path, digest } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function hooksPathSet(root: string): Promise<boolean> {
@@ -198,13 +261,18 @@ async function hooksPathSet(root: string): Promise<boolean> {
   }
 }
 
-export function hookWarnings(result: HookResult): Warning[] {
+export function hookWarnings({ result, path, folder }: HookInstall): Warning[] {
   if (result.state !== "not_installed") return [];
-  const why = result.reason === "hooks_path" ? "Git reads hooks from core.hooksPath" : "a pre-commit hook of your own is there";
-  return [{ code: "SECRET_SCAN_NOT_INSTALLED", message: `The brain's secret scan isn't on in this clone: ${why}. Add these lines to that pre-commit hook: brain secrets scan --brain . ; [ $? -ne 5 ] || exit 1` }];
+  const code = "SECRET_SCAN_NOT_INSTALLED";
+  if (result.reason === "hook_changed") return [{ code, message: `The brain's secret scan hook was changed in this clone, so it was left as it is: ${path}. To get this version's hook, delete that file and run brain upgrade.` }];
+  const why = result.reason === "hooks_path" ? "Git reads hooks from core.hooksPath"
+    : result.reason === "outer_repo" ? "the brain is a folder inside another Git repository"
+    : "a pre-commit hook of your own is there";
+  return [{ code, message: `The brain's secret scan isn't on in this clone: ${why}. Add this line to that repository's pre-commit hook: brain secrets scan --brain "${folder}" || exit 1` }];
 }
 
-export function hookLine(result: HookResult): string | null {
-  if (result.state === "installed" || result.state === "updated" || result.state === "unchanged") return "Secret scan: on in this clone.";
+export function hookLine({ state }: HookResult): string | null {
+  if (state === "unchanged") return "Secret scan: on in this clone.";
+  if (state === "installed" || state === "updated") return "Secret scan: on in this clone. From now on a commit also stops when the scan can't run; the message says how to fix it or pass that one commit.";
   return null;
 }

@@ -7,7 +7,7 @@ export interface InputProblem {
   message: string;
 }
 
-export async function readJsonInput(path: string | undefined, command: string): Promise<unknown> {
+export async function readJsonInput(path: string | undefined, command: string, quoteInput = true): Promise<unknown> {
   if (path === undefined) throw new BrainError("USAGE", `brain ${command} needs --input <file|->`);
   let text: string;
   try {
@@ -18,7 +18,7 @@ export async function readJsonInput(path: string | undefined, command: string): 
   try {
     return JSON.parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
   } catch (error) {
-    throw new BrainError("INPUT_UNREADABLE", `Input is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw new BrainError("INPUT_UNREADABLE", quoteInput ? `Input is not JSON: ${error instanceof Error ? error.message : String(error)}` : "Input is not JSON");
   }
 }
 

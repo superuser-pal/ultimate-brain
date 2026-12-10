@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
 
+import { entryAfterReport, requireAgreed, unmatchedFields } from "../lib/agreed.ts";
 import { readDismissals, schemaProblems } from "../lib/assistant-dismissals.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
@@ -14,7 +15,7 @@ import { compareCodePoints, scanNotes } from "../lib/notes.ts";
 import { reportLinks } from "../lib/report-body.ts";
 import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { loadSchemas } from "../lib/schemas.ts";
-import { requireSuppressions } from "../lib/suppressions.ts";
+import { contextFor, publishableNote, requireSuppressions, titleWithheld } from "../lib/suppressions.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
 import { appendLog } from "../lib/log.ts";
@@ -23,7 +24,7 @@ import { runProblemLine, withRunSlot } from "../lib/run-slot.ts";
 import { reflectionNotes } from "../lib/reflect.ts";
 import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/weekly-corrections.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
-import { buildRow, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
+import { buildRow, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
 import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
@@ -69,13 +70,14 @@ export const weeklyPlanCommand: Command = {
     const config = brain!.config;
     const snapshot = readSnapshot(await readJsonInput(args.options.snapshot as string, "weekly plan"), modulesOf(config).tasks);
     const state = readState(brain!.root);
+    const agreed = requireAgreed(brain!.root);
     const store = readDismissals(brain!.root);
     if (store.problems.length > 0) throw new BrainError("DISMISSALS_UNREADABLE", `${store.problems[0]}; run brain lint to see it`);
     const scanned = await scanNotes(brain!.root);
     const titles = await titleChanges(brain!.root, titlesSince(state, now), scanned.notes);
     const loaded = requireSuppressions(brain!.root);
     const cleanup = await findTidyItems(brain!.root, scanned.notes, loaded, now, localDate(now), isoWeek(localDate(now)));
-    const data = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup });
+    const data = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup, agreed });
     const shown = data.findings.filter((finding) => finding.repetition.show).length;
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
     if (!data.quiet) {
@@ -142,6 +144,7 @@ export const weeklyRecordCommand: Command = {
           selection: await readHandoff<Selection>(files.selection, "selection", hash, "selection", "run brain weekly select again"),
         };
     const current = readState(brain!.root);
+    requireAgreed(brain!.root);
     const workspace = await Workspace.open(brain!);
     const byId = new Map(workspace.notes.map((note) => [note.id, note]));
     const byPath = new Map(workspace.notes.map((note) => [note.path, note]));
@@ -168,7 +171,8 @@ export const weeklyRecordCommand: Command = {
       ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }),
       ...(environment.hostname === undefined ? {} : { host: environment.hostname }),
     });
-    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings));
+    const unmatched = nameUnmatched(workspace, input.plan);
+    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched);
     assertNoProblems(rendered.problems);
     if (rendered.words > MAX_WORDS) throw new BrainError("WEEKLY_TOO_LONG", `Your week is ${rendered.words} words, over ${MAX_WORDS} (the header, the to-dos and link targets not counted): shorten In short, Highlights and Focus first`);
 
@@ -237,6 +241,27 @@ export const weeklyRecordCommand: Command = {
     };
   },
 };
+
+const MAX_UNMATCHED_NOTES = 3;
+
+function nameUnmatched(workspace: Workspace, plan: PlanData): string | null {
+  if (!workspace.tracksAgreed()) return null;
+  const standing = (plan.unmatched ?? []).flatMap((planned) => {
+    const note = workspace.get(planned.note);
+    if (note === undefined) return [];
+    const all = unmatchedFields(note, workspace.agreedEntry(note.id));
+    const fields = all.filter(({ field, reported }) => planned.fields.some((entry) => entry.field === field) && (reported === null || reported.week === plan.week));
+    return fields.length === 0 ? [] : [{ note, fields, changedTitle: all.some(({ field }) => field === "title"), namedBefore: planned.fields.some((entry) => entry.week === plan.week) }];
+  });
+  const ordered = [...standing.filter((entry) => entry.namedBefore), ...standing.filter((entry) => !entry.namedBefore)];
+  const named = ordered.slice(0, MAX_UNMATCHED_NOTES);
+  for (const { note, fields } of named) workspace.setAgreed(note.id, entryAfterReport(workspace.agreedEntry(note.id), fields, plan.week));
+  const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
+  return unmatchedLine(named.map(({ note, fields, changedTitle }) => ({
+    note, fields: fields.map(({ field }) => field),
+    nameless: titleWithheld(publishableNote(note, context)) ? "withheld" : changedTitle ? "title" : null,
+  })), ordered.length - named.length);
+}
 
 function baseOf(workspace: Workspace, proposal: string): Array<{ path: string; hash: string }> {
   const a = workspace.get(proposal)?.attributes ?? {};

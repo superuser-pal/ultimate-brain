@@ -283,6 +283,32 @@
             }
           }
         },
+        "unmatched": {
+          "description": "0.20.0 (weekly-review.md §3.2, cli.md §5.10.1): the changes without your yes that no row has named (week null) or that this week's row named. Never a value.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["note", "fields"],
+            "additionalProperties": false,
+            "properties": {
+              "note": { "$ref": "#/$defs/noteId" },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["field", "hash", "week"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": { "type": "string", "minLength": 1 },
+                    "hash": { "anyOf": [{ "type": "string", "pattern": "^[0-9a-f]{16}$" }, { "type": "null" }] },
+                    "week": { "anyOf": [{ "$ref": "#/$defs/week" }, { "type": "null" }] }
+                  }
+                }
+              }
+            }
+          }
+        },
         "carry": {
           "type": "array",
           "items": {

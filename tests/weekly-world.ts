@@ -3,7 +3,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { brain, withPassages, type CliRun } from "./helpers.ts";
+import { agreeAllNotes, brain, withPassages, type CliRun } from "./helpers.ts";
 
 process.env.TZ = "UTC";
 
@@ -140,6 +140,7 @@ export async function bodies(root: string, entries: Record<string, string>): Pro
     const full = join(root, path);
     await writeFile(full, `${await readFile(full, "utf8")}\n${text}\n`);
   }
+  await agreeAllNotes(root);
 }
 
 /** Edit brain.json in place: the Notion databases a notion_change needs, the modules, settings. */

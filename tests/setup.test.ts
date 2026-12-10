@@ -238,7 +238,8 @@ test("status counts each check and recorded step, and next walks setup's order (
   const done = await status(target, home, true);
   assert.equal(done.data.setup.finished, true);
   assert.deepEqual([done.data.setup.next, done.data.setup.required], [null, { done: 9, total: 9 }]);
-  assert.equal(done.human.split("\n")[0], "Owner: Test Owner");
+  assert.doesNotMatch(done.human, /^Setup:/m);
+  assert.equal(done.data.backup.worst, "backup-none", "its origin was never pushed to, and setup's line no longer speaks");
 });
 
 /** A brain whose setup has reached first value (setup.md §2 step 7): every check passes, every step before it is recorded. */

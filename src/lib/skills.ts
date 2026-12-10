@@ -12,7 +12,7 @@ export function setInstalledProductRootForTests(root: string | undefined, source
   productRootOverride = root === undefined ? undefined : { root, source };
 }
 
-export const SUB_AGENT = ".claude/agents/ultimate-assistant.md";
+export const SUB_AGENTS = [".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md"] as const;
 
 export function installedProduct(): InstalledProduct {
   let folder = productRootOverride?.root ?? resolve(dirname(fileURLToPath(import.meta.url)), "../..");
