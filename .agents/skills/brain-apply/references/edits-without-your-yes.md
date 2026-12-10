@@ -2,6 +2,8 @@
 
 The brain records what the user agreed to in each reviewed note, in `_agreed/state.json`. A change made outside the brain's commands (a hand edit, a script, another agent) no longer matches it, and `brain lint` names it. The contract is spec/cli.md §5.49 (`brain mine`) and §5.10.1.
 
+**It goes in every commit that holds a note.** Each command that writes a knowledge note also updates `_agreed/state.json` when what was agreed changes, and lists it among the paths it changed. Commit it with the note, in every skill, a publish commit included. Never edit it yourself.
+
 ## "That change is mine"
 
 `brain mine <note id>… [--field <field>]…` takes the note's value now as the agreed one. It never changes the note.
@@ -10,7 +12,15 @@ The brain records what the user agreed to in each reviewed note, in `_agreed/sta
 - Without `--field` it marks every changed field of each note. `--field` takes one note: use it when the user meant one field.
 - Then commit the paths in its `changed` (`_agreed/state.json` and the log): `mine: <note title>`. An empty `marked` means nothing was waiting: say so, and commit nothing.
 
-**When the change isn't theirs,** say the brain can put the earlier value back, and do it only on their yes, as any correction.
+**When the change isn't theirs,** the file holds no earlier value, only hashes: ask what the value should be, then write it as a proposal and apply it on their yes. Their answer is its source, an owner ruling (brain-ingest references/extraction.md, "Owner rulings").
+
+| What changed | The proposal |
+|---|---|
+| a fact (`facts.<key>`) | `update_fact` |
+| the Area of a project, decision, question, Document or meeting; the Domain of an Area | `set_field` |
+| the text of a Document that wasn't promoted from a decision | `update_body`, the whole text |
+
+For any other field, a title or the text of a decision included, no proposal puts the old value back. Say so: the user can put it back in the file themselves, and the finding ends once the value is the agreed one again.
 
 ## What `brain lint` says, and how to pass it on
 

@@ -86,8 +86,8 @@ The prompt the schedule runs, or the user by hand. Nobody is there: ask nothing,
 - the opening lines of step 1 are not shown (the next attended session shows them);
 - a step that fails is a failure: name it in `failures` and go on with the next step, except a lint error in a file this run wrote, which stops the run before its commit;
 - **"My rules"** in the brain's AGENTS.md are applied as written;
-- a command that answers `NOT_IN_A_JOB` changes something only the user may change: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session;
-- a commit the secret scan stops is never passed by you: leave the files uncommitted and name the failure.
+- a command that answers `NOT_IN_A_JOB` is only for the user to ask for: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session;
+- never pass a commit the secret scan stops: leave the files uncommitted and name the failure.
 
 **When the run may end.** Once `plan` says the week isn't quiet, the run ends only after `weekly record` returned the report's `path` and step 10 is done. Until then, the next thing you do is the next step's command, never a closing message. Only a lint error in a file it wrote, or a commit the secret scan stops, ends it earlier. Step 10 publishes only as "Publishing" says: under `publish: ask`, or when step 2's Notion read failed, an unattended run publishes nothing (spec/weekly-review.md §9.3), and still pushes and removes its attempt marker. A judgment it can't make is left for the user with its reason, and never ends the run:
 - a correction target it can't settle is `uncertain`, and the report names it as needing clarification (judging.md §1);
