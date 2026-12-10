@@ -26,7 +26,7 @@ import type { Binding, Outcome } from "./sync-pull.ts";
 import { parseReviewPageInput, planReviewRow, planReviewRow2, type ItemDecision, type ReviewDecision, type ReviewHeld, type ReviewPage, type ReviewRevision } from "./review-plan.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
-import { citeLabel, contextFor, publishableNote, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
+import { citeLabel, contextFor, publishableNote, publishedTitle, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
 import { importedItems } from "./selection.ts";
 import { chainOf, FOLLOW_UP } from "./extract.ts";
 import { wholeDocumentMarkdown } from "./whole-links.ts";
@@ -1085,6 +1085,12 @@ function weeklyMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<st
     return [head, "\t<details>", "\t<summary>Show the change</summary>", ...change.map((entry) => `\t\t${entry}`), "\t</details>", yourNote];
   }).join("\n");
 }
+function inputTitle(source: unknown, workspace: Workspace): string {
+  const input = workspace.get(String(source)) ?? workspace.notes.find((note) => note.type === "source" && note.attributes.source_key === source);
+  if (input === undefined) return "another input";
+  return publishedTitle(publishableNote(input, contextFor(workspace.notes, requireSuppressions(workspace.root)))) ?? "another input";
+}
+
 export function showTheChange(proposal: Note, workspace: Workspace): string[] {
   const a = proposal.attributes;
   const get = (id: string) => workspace.get(id);
@@ -1094,7 +1100,10 @@ export function showTheChange(proposal: Note, workspace: Workspace): string[] {
     case "update_fact": {
       const input = typeof a.source === "string" ? workspace.get(a.source) : undefined;
       const date = input === undefined ? "" : String(input.attributes.date ?? input.attributes.captured ?? input.attributes.created ?? "").slice(0, 10);
-      return [`${String(a.field).replace(/^facts\./, "")}: ${shown(a.before)} → ${shown(a.after)}`, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
+      const contested = Array.isArray(a.before) ? a.before.filter(isRecord) : undefined;
+      const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source, workspace)})`).join(" or ");
+      const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`];
+      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
     }
     case "add_to_note": return [`Adds to ${title(a.target)}${typeof a.section === "string" ? ` (${a.section})` : ""}:`, ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
     case "merge": {

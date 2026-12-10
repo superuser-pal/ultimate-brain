@@ -6,7 +6,7 @@ import { keychainArgs, noStore, tokenItem, windowsScripts } from "../src/lib/sec
 
 const result = (answer: Partial<AgentResult>): AgentResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, signIn: false, ...answer });
 
-test("readOutcome reads timeout, sign-in, Not run, Run outcome, the exit code, then no outcome, from the last line only", () => {
+test("readOutcome reads timeout, sign-in, the exit code, Not run, Run outcome, then no outcome, from the last line only", () => {
   assert.deepEqual(readOutcome(result({ timedOut: true, signIn: true, stdout: "Run outcome: complete. Done." })), { outcome: "failed", reason: "timeout" });
   assert.deepEqual(readOutcome(result({ signIn: true, stdout: "Run outcome: complete. Done." })), { outcome: "failed", reason: "sign-in" });
   assert.deepEqual(readOutcome(result({ stdout: "work\nNot run: skill-missing.\n\n" })), { outcome: "not-run", reason: "skill-missing" });
@@ -14,6 +14,10 @@ test("readOutcome reads timeout, sign-in, Not run, Run outcome, the exit code, t
   assert.deepEqual(readOutcome(result({ stdout: "Run outcome: nothing. Nothing new." })), { outcome: "complete", nothing: true, says: "Nothing new." });
   assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 0 })), { outcome: "failed", reason: "no-outcome" });
   assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 2 })), { outcome: "failed", reason: "exit", exit: 2 });
+  for (const line of ["Run outcome: complete. Done.", "Run outcome: nothing. Nothing new.", "Run outcome: waiting. Which one?", "Not run: off-working-branch. Elsewhere."]) {
+    assert.deepEqual(readOutcome(result({ stdout: line, code: 1 })), { outcome: "failed", reason: "exit", exit: 1 }, line);
+    assert.deepEqual(readOutcome(result({ stdout: line, code: null })), { outcome: "failed", reason: "exit", exit: -1 }, line);
+  }
   assert.deepEqual(readOutcome(result({ code: null })), { outcome: "failed", reason: "exit", exit: -1 });
   const long = readOutcome(result({ stdout: `Run outcome: complete. ${"word ".repeat(80)}` }));
   assert.ok(long.says!.length <= 200 && long.says!.endsWith("…"));
