@@ -278,7 +278,7 @@ test("Git runs the hook: a commit adding a key is stopped without printing it, a
 });
 
 test("the hook the CLI writes is the one the contract prints (cli.md §5.45.3)", async () => {
-  const spec = await readFile(join(REPO, "spec", "cli.md"), "utf8");
+  const spec = await readFile(join(REPO, "spec", "cli", "secrets.md"), "utf8");
   const section = spec.slice(spec.indexOf("#### 5.45.3"));
   const block = /```sh\n([\s\S]*?)```/.exec(section);
   assert.ok(block !== null);
