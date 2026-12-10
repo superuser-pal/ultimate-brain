@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { brain, fixtureCopy, initCopy } from "./helpers.ts";
+import { fixtureCopy, initCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
-const NOW = "2026-12-03T10:22:00Z";
+const NOW = "2026-12-06T09:00:00Z";
 
 async function freshBrain(context: TestContext): Promise<{ root: string; target: string }> {
   const root = await mkdtemp(join(tmpdir(), "brain-modules-"));

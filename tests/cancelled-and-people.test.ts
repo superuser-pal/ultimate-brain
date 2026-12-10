@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { area, areaPage, areaRow, domain, findings, keys, project, projectPage, projectRow, snapshot, task, taskPage, world, daysAgo } from "./assistant-world.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Decision 0119 §3 and §4 (0.19.0, CC-431): a project can be Cancelled (spec/assistant.md §3.1, §3.4), and a Waiting On task names the
 // person you wait on through a People relation (spec/cli.md §5.14.5, spec/schema.md §12). Synthetic brains only.

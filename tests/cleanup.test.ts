@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { meeting, note, snapshot, world, type NoteSpec } from "./assistant-world.ts";
-import { brain } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { bodies, configure, plan, proposalFiles, readText, runWeek, tree } from "./weekly-world.ts";
 
 // CC-370: `brain cleanup plan | apply | undo | ticks` and the Weekly row's Clean-up (spec/weekly-review.md §15, cli.md §5.38) on a

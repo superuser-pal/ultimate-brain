@@ -5,7 +5,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { textHash } from "../src/lib/wording.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // CC-262 (gate problem 10): a report the brain published and nobody edited refreshes with no Accept,
 // because its publish recorded the page's read-back (cli §5.14.6, §5.14.7).

@@ -6,7 +6,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const SAID = "2026-12-10T08:30:00Z";

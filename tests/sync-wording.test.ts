@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { serializeNewFile } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates of cli §5.14.7, their recorded @notion_body and `since`, by id, so the
 // skill never opens a note's or a report's file for them (eligibility.md §7, §10). Synthetic brain (tests/fixtures/brain-acme).

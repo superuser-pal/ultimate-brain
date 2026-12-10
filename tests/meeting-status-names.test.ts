@@ -8,7 +8,8 @@ import { test } from "node:test";
 
 import { parseSummary, planExtract } from "../src/lib/selection.ts";
 import { renamedValue } from "../src/lib/sync.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const MEETING = "mtg-8c4n2p7w";

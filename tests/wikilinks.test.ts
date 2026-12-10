@@ -9,7 +9,8 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const exec = promisify(execFile);
 const NOW = "2026-12-10T09:00:00Z";

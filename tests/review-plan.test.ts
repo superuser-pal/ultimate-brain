@@ -3,7 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { decideItem, foldAsBefore, publishReviewRow } from "./review-row-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";

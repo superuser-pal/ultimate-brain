@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain, ignoreRuns } from "./pull-fixture.ts";
 import { foldAsBefore, publishReviewRow } from "./review-row-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -78,6 +79,7 @@ async function submit(dir: string, id: string, body: string, mutate?: (plan: any
 // CC-82: one submission mixing a row of the new layout with a legacy row, partial decisions, a revision request, a stale base and reruns.
 test("a new-layout row and a legacy row decided together: exact partial decisions apply, a revision waits, a stale base holds, and reruns change nothing", async (context) => {
   const dir = await fixtureCopy(context);
+  await ignoreRuns(dir);
   const { id, body, ids, draft } = await published(dir);
 
   // A legacy row: a proposal written the 0045 way, published by 0.15.x without item sections, decided with Approve.

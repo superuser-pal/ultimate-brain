@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // A goal's Key Results, changed in Notion, reach the goal's notion_fields as one update (cli.md §5.14.2, schema.md §4 goal; CC-458).
 // Before CC-458, sync plan made one update per Key Result, each from the goal's Git state and holding the row's raw Notion

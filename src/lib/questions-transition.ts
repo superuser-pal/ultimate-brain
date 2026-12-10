@@ -29,10 +29,6 @@ export function buildQuestionsPlan(workspace: Workspace, snapshot: { as_of: stri
   return plan;
 }
 
-export function questionsSnapshotProblems(rows: readonly Row[]): InputProblem[] {
-  return rows.flatMap((row, index) => row.database === "questions" ? [] : [{ pointer: `/rows/${index}/database`, message: "must be questions: the transition reads Questions rows only" }]);
-}
-
 export function questionStatusProblems(value: unknown): InputProblem[] {
   if (!Array.isArray(value)) return [{ pointer: "/question_status", message: "must be a list" }];
   return value.flatMap((item, index) => {

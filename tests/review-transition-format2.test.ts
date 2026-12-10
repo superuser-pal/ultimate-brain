@@ -10,7 +10,8 @@ import { test, type TestContext } from "node:test";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { holdsValue, parseReviewPage2, UNCONVERTIBLE, valueForms } from "../src/lib/review-transition.ts";
 import { passageHash } from "../src/lib/selection.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { factAsRow, foldAsBefore, publishReviewRow } from "./review-row-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";

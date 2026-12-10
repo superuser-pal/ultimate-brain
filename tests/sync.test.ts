@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
-import { approveNote, brain, fixtureCopy } from "./helpers.ts";
+import { approveNote, fixtureCopy } from "./helpers.ts";
+import { asIfPlanned, brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const MARIA = "per-3h8w2n6c";
@@ -705,7 +706,7 @@ test("sync reads no Domains · Type: an old type leaves the domain note at the n
   const withRollup = await brain(["sync", "plan", "--brain", dir, "--input", await input(dir, "with.json", { as_of: NOW, rows: rows.map((row) => ({ ...row, properties: { ...row.properties, Domain: [domainPage, domainPage] } })) }), "--json"]);
   assert.equal(without.code, 0, without.stdout);
   assert.equal(withRollup.code, 0, withRollup.stdout);
-  assert.deepEqual(withRollup.json.data, without.json.data);
+  assert.deepEqual(asIfPlanned(withRollup.json.data), asIfPlanned(without.json.data));
   assert.deepEqual(withRollup.json.data.conflicts, []);
   assert.ok(!JSON.stringify(withRollup.json.data).includes('"domain"'), JSON.stringify(withRollup.json.data));
 });
