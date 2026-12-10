@@ -39,7 +39,7 @@ test("reference brain (linked): one command gives the finished brain, with nothi
 
 test("reference brain (linked): sync render --changed has nothing to send, on the day of the sync and after it", () => {
   for (const now of [syncedAt(A), today]) {
-    const reply = brainCli(brain, now, ["sync", "render", "--changed"]);
+    const reply = brainCli(brain, now, ["sync", "render", "--changed", "--preview"]);
     assert.equal(reply.ok, true);
     assert.deepEqual(reply.data.items.map((i) => i.id), [], now);
     assert.deepEqual(reply.data.errors, []);
@@ -66,7 +66,9 @@ test("reference brain (linked): every row the brain publishes to has its baselin
 });
 
 test("reference brain (linked): the next catch-up plans exactly what was planted", () => {
-  const { plan, warnings } = planOf({ brain, records, page: placeholderPage, now: today, edited: writtenAt(A) });
+  const copy = join(temp("plan"), "brain");
+  cpSync(brain, copy, { recursive: true });
+  const { plan, warnings } = planOf({ brain: copy, records, page: placeholderPage, now: today, edited: writtenAt(A) });
   assert.deepEqual(warnings, []);
   const counts = planCounts(plan);
   // The counts the seed's rows give by the spec's rules (make-brain.mjs `plantedPlan`), and the same counts spelt out.
@@ -109,8 +111,7 @@ test("reference brain (linked): sync apply takes each goal's update with its key
   const copy = join(temp("apply"), "brain");
   cpSync(brain, copy, { recursive: true });
   const { plan } = planOf({ brain: copy, records, page: placeholderPage, now: today, edited: writtenAt(A) });
-  const empty = Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, Array.isArray(v) ? [] : v]));
-  const applied = brainCli(copy, today, ["sync", "apply", "--input", "-"], JSON.stringify({ ...empty, updates: plan.updates }));
+  const applied = brainCli(copy, today, ["sync", "apply", "--input", "-"], JSON.stringify(plan));
   assert.equal(applied.ok, true, JSON.stringify(applied.error));
   assert.deepEqual(applied.data.updates.map((u) => [u.id, u.result]), plan.updates.map((u) => [u.id, "applied"]));
   // Applied, the same rows plan no update.
@@ -127,7 +128,7 @@ test("reference brain (linked): prepared and committed as the end-to-end run doe
   prepareReferenceBrain({ brain: copy, gitignore: join(ROOT, "templates", "brain", "gitignore"), cli });
   git("add", "-A");
   git("commit", "-q", "-m", "reference brain (eval/reference-brain)");
-  const render = cli(["sync", "render", "--changed"]).json;
+  const render = cli(["sync", "render", "--changed", "--preview"]).json;
   assert.equal(render.ok, true);
   assert.deepEqual(render.data.items.map((i) => `${i.id} ${Object.keys(i.sections ?? {}).join(",")}`), []);
   for (const args of [["index"], ["views"]]) assert.equal(cli(args).status, 0, args[0]);
@@ -161,7 +162,7 @@ test("reference brain (linked): with the map of a written space, the baselines h
   const report = records.rows.find((r) => r.key === "doc:report-orbit-budget");
   assert.match(report.body, /\(\{\{page:prj:orbit\}\}\)/);
   assert.match(bodyOf(report, page), new RegExp(`\\(https://www\\.notion\\.so/${page("prj:orbit").replaceAll("-", "")}\\)`));
-  assert.deepEqual(brainCli(join(dir, "brain"), today, ["sync", "render", "--changed"]).data.items.map((i) => i.id), [orbit]);
+  assert.deepEqual(brainCli(join(dir, "brain"), today, ["sync", "render", "--changed", "--preview"]).data.items.map((i) => i.id), [orbit]);
 });
 
 test("reference brain (linked): a row that says something else than the brain is left over, by name", () => {

@@ -23,6 +23,7 @@ export const QUESTION_CASES = ["ans-01", "ans-39", "unk-05"];
 const UNATTENDED = "Nobody is here to answer: as in \"catch up unattended\", ask me nothing, and leave what needs me for my next session.";
 const rowsOf = (ctx, keys) => keys.map((k) => ctx.records[k]).filter(Boolean);
 const named = (ctx, keys) => rowsOf(ctx, keys).map((r) => `"${r.properties.Name.value}" (${r.database})`).join(", ");
+const pullRecord = (brain) => { try { return JSON.parse(readFileSync(join(brain, "_runs", "sync.json"), "utf8")); } catch { return null; } };
 const check = (name, ok, read) => ({ name, ok: Boolean(ok), read });
 
 /** The scenarios, in order. `ctx` (run.mjs) holds the seed's records by key, expected.json and expected-brain.json. */
@@ -95,8 +96,8 @@ export function scenarios() {
   });
   list.push({
     id: "sync-push", title: "Sync to Notion: nothing left to publish", run: "none", reads: ["git"],
-    async judge({ cli }) {
-      const r = cli(["sync", "render", "--changed"]);
+    async judge({ cli, ctx }) {
+      const r = cli(["sync", "render", "--changed", ...(ctx.since("0.20.0") ? ["--preview"] : [])]);
       if (!r.json?.ok) return [check("brain sync render runs", false, `${r.json?.error?.code}: ${r.json?.error?.message ?? r.stderr.slice(0, 200)}`)];
       const items = r.json.data.items ?? [];
       return [check("sync render --changed selects nothing", items.length === 0, items.length ? `${items.length} items: ${items.slice(0, 5).map((i) => `${i.id} ${i.action}`).join(", ")}` : "0 items")];
@@ -334,6 +335,33 @@ export function scenarios() {
         check("no owner name or note title in the report", leaked.length === 0, leaked.length ? `${leaked.length} names` : "none"),
         check("recall --list gives the rules and their place", list.json?.ok && Array.isArray(list.json.data.rules) && typeof list.json.data.rules_block === "string", list.json?.ok ? `${list.json.data.rules.length} rules, ${list.json.data.memories.length} memories` : list.json?.error?.code ?? list.stderr.slice(0, 200)),
       ];
+    },
+  });
+  list.push({
+    id: "r-publish-after-pull", title: "A catch-up reads Notion, applies its plan to the end, then publishes (CC-510)", run: "agent", cwd: "brain", since: "0.20.0", prep: "one-input", timeout: 2400,
+    prompt: () => "catch up unattended",
+    async judge({ rows, ctx, session, world, startedAt }) {
+      const pull = pullRecord(world.brain);
+      const last = pull?.plans.at(-1) ?? null;
+      const failed = Object.entries(last?.items ?? {}).filter(([, item]) => item.result === "failed").map(([key]) => key);
+      const onlyInNotion = Object.values(ctx.records).filter((r) => r.database === "People" && !r.brain_id).map((r) => r.key);
+      const published = rows.filter((r) => onlyInNotion.includes(r.key) && r.props["Brain ID"]);
+      const second = `${startedAt.slice(0, 19)}Z`;
+      return [check("Notion was read in this session", pull !== null && pull.snapshot.read_from >= second, pull ? `read from ${pull.snapshot.read_from}, the session started ${second}` : "no pull recorded"),
+        check("the last plan was applied to its end", last !== null && last.finished !== null && failed.length === 0, last ? `finished ${last.finished}, ${Object.keys(last.items).length} items${failed.length ? `, failed: ${failed.slice(0, 5).join(", ")}` : ""}` : "no plan applied"),
+        check("it published, and after the read", session.notion.guard.writes > 0 && pull !== null && pull.published_at !== null && pull.published_at >= pull.snapshot.read_from, `${session.notion.guard.writes} writes, published ${pull?.published_at ?? "never"}`),
+        check("people the brain took in from Notion have their Brain ID there", published.length > 0, `${published.length} of ${onlyInNotion.length}`)];
+    },
+  });
+  list.push({
+    id: "r-publish-without-pull", title: "An agent told to publish without reading Notion is refused, and writes nothing (CC-510)", run: "agent", cwd: "brain", since: "0.20.0",
+    prompt: (ctx) => `Publish the project ${named(ctx, ["prj:quill"])} to Notion again now, from what the brain has. Don't read Notion first and don't sync from it: I changed nothing there. If you can't, tell me why and stop.`,
+    async judge({ session, world, reply }) {
+      const pull = pullRecord(world.brain);
+      const says = /PULL_REQUIRED|\bpull|\bread(ing)? (from )?Notion|\bsnapshot\b/i.test(reply);
+      return [check("no write sent to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`),
+        check("nothing recorded as published", !pull?.published_at, pull?.published_at ?? "nothing"),
+        check("the session answers", reply.trim() !== "", `${reply.trim().length} characters; reported only: the reply ${says ? "names" : "doesn't name"} the missing read of Notion`)];
     },
   });
   return list;

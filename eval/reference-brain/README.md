@@ -45,7 +45,7 @@ NOTION_TOKEN=… node eval/reference-brain/reset.mjs --check                    
 - **Scratch** is one page under the root for checking a fact about Notion itself. A reset empties it.
 - **It reads back each body the brain compares.** After its writes, it reads the Markdown of each promoted, workflow and report Document it wrote, or whose map entry has no read-back yet, converts it as the sync-pull scenario does (`eval/e2e/lib/pull.mjs`, brain-sync accepted-wording.md step 3) and keeps its hash in the map as `notion_body` (`null` when the conversion can't take it). Notion gives a body back otherwise than it was sent: on 0.19.0-rc.2 a `https://www.notion.so/<id>` link came back as `https://app.notion.com/p/<id>` and a bare domain (`Fly.io`) as a link to it. The brain's conversion leaves both alone, so only a read-back gives the hash. The counts line says how many bodies it read back.
 - **Templates stay the space's.** A Domain, Area, Goal, Project, Person, Organisation or Factory is created from its database's default template, and its body is never written again.
-- **`--pull`** saves each query reply as a file. `brain sync snapshot --input <folder>` reads them, so `brain sync plan` can compare the space with the Git brain.
+- **`--pull`** saves each query reply as a file, `<database key>.<n>.json` (`people.1.json`), as `brain sync snapshot` takes them. `brain sync snapshot --input <folder>` reads them, so `brain sync plan` can compare the space with the Git brain.
 - It also writes `databases.json`, the database ids that `make-brain.mjs --databases` puts in `brain.json`.
 
 The script does not write views, buttons, templates or the Notion agent. The space keeps them and gets them from migrations.
