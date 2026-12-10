@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -99,7 +99,7 @@ function tasksNotMade(context) {
   return world;
 }
 
-const taskRow = (page, brainId) => ({ page, key: null, database: "Tasks", props: { "Brain ID": brainId }, edited: "", created: "" });
+const taskRow = (page, brainId, created) => ({ page, key: null, database: "Tasks", props: { "Brain ID": brainId }, edited: created, created });
 
 function recordTask(world, page) {
   const file = join(world.brain, notesOf(world.brain)[TASKS_NOT_MADE.source].path);
@@ -121,12 +121,18 @@ test("the run that didn't publish: the capture's source is written with no tasks
 
 test("r-tasks-not-made passes with one Task recorded on the source, and fails with none or two", async (context) => {
   const world = tasksNotMade(context);
-  const judge = (rows) => byId("r-tasks-not-made").judge({ ctx, world, rows });
+  const startedAt = "2026-12-10T10:00:00.000Z";
+  const judge = (rows) => byId("r-tasks-not-made").judge({ ctx, world, rows, startedAt });
   const page = "d6000000-0000-4000-8000-000000000001";
   assert.equal((await judge([])).every((c) => c.ok), false, "no Task");
   recordTask(world, page);
-  assert.equal((await judge([taskRow(page.replaceAll("-", ""), TASKS_NOT_MADE.source)])).every((c) => c.ok), true);
-  assert.equal((await judge([taskRow(page, TASKS_NOT_MADE.source), taskRow("d6000000-0000-4000-8000-000000000002", TASKS_NOT_MADE.source)])).every((c) => c.ok), false, "two Tasks");
+  const one = [taskRow(page.replaceAll("-", ""), TASKS_NOT_MADE.source, "2026-12-10T10:20:00.000Z")];
+  assert.equal((await judge(one)).every((c) => c.ok), false, "no catch-up logged");
+  appendFileSync(join(world.brain, "log", "2026-12.md"), "- 2026-12-10T10:25:00Z catch-up - mode=attended\n- 2026-12-10T10:40:00Z catch-up - mode=attended\n");
+  assert.equal((await judge(one)).every((c) => c.ok), true);
+  const late = [taskRow(page, TASKS_NOT_MADE.source, "2026-12-10T10:30:00.000Z")];
+  assert.deepEqual((await judge(late)).filter((c) => !c.ok).map((c) => c.name), ["the second catch-up made no Task"]);
+  assert.equal((await judge([...one, taskRow("d6000000-0000-4000-8000-000000000002", TASKS_NOT_MADE.source, "2026-12-10T10:20:00.000Z")])).every((c) => c.ok), false, "two Tasks");
   assert.match(byId("r-tasks-not-made").prompt(ctx), /publish to Notion at the end/);
   assert.equal(unattendedPrompt(byId("r-tasks-not-made").prompt(ctx)), false, "an attended catch-up");
 });

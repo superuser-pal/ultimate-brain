@@ -88,3 +88,9 @@ export function prepTasksNotMade({ brain, cli, ctx, folder, now }) {
   for (const l of written.ledgers) if (l.id === id) l.logged = true;
   writeFileSync(file, `${JSON.stringify(written, null, 2)}\n`);
 }
+
+export function catchUpTimes(brain, since) {
+  const dir = join(brain, "log");
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}\.md$/.test(f)).sort() : [];
+  return files.flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n")).map((l) => /^- (\S+Z) catch-up /.exec(l)?.[1]).filter((t) => t && t >= since);
+}
