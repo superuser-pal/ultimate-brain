@@ -339,7 +339,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** found by CC-403 (`eval/unattended-0.7.0/RESULTS.md`, "What still varies"): a session sometimes publishes in its own session rather than in the sub-agent brain-catch-up asks for (O1 and S4 on 1.12.0's texts; S5, S7 and O3 on the fork PR's). Nothing is lost there, since each write is a line in a file. First the cause, from the runs' transcripts (the skill's wording, the agent's tool, or the model); then the fix in brain-catch-up, through the fork, in CC-381's release. If no text fix holds over the runs, the author decides whether it stays a known limit.
 **Acceptance:** the cause is named with its evidence (a transcript line per run, no personal data); three runs per model of the eval, before and after the fork text, with the count of sessions that published in their own session (in `RESULTS.md`); the eval's isolation guards hold; the fork PR is named on the product PR's `Fork:` line, or the author's answer is recorded; `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-422 · The template's skill pages check runs without a clone of this repo · `todo`
+### CC-422 · The template's skill pages check runs without a clone of this repo · `in progress`
 **Release:** 0.20.0
 **Changelog:** Your agent can check your Skills pages against the product's text from the installed package, with no copy of the product's repository.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
