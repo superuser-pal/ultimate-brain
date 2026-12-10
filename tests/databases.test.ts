@@ -200,6 +200,47 @@ test("known and ignore drop the mapping; ignore also records a database not regi
   refused(await w.run("database", "known", "other"), "DATABASE_NOT_FOUND");
 });
 
+test("a database ignored before it was registered is filled in by add, with a new entry's refusals, and can then be connected", async (context) => {
+  const w = await world(context);
+  const place = ["--app", "notion", "--id", CLIENTS_ID];
+  await w.run("database", "ignore", "clients", ...place, "--title", "Old clients");
+  await w.edit((config) => { config.databases[0].offered = "2026-11-30"; });
+  await w.run("database", "add", "books", ...BOOKS);
+  const before = await readFile(join(w.dir, "brain.json"), "utf8");
+  const without = (option: string) => CLIENTS.filter((_, index) => index !== CLIENTS.indexOf(option) && index !== CLIENTS.indexOf(option) + 1);
+
+  refused(await w.run("database", "add", "clients", "--id", CLIENTS_ID), "USAGE", /missing --title, --app, --area or --project, --purpose, --write$/);
+  for (const option of ["--area", "--purpose", "--write"]) refused(await w.run("database", "add", "clients", ...without(option), "--id", CLIENTS_ID), "USAGE", new RegExp(`missing ${option}`));
+  refused(await w.run("database", "add", "clients", ...without("--area"), "--area", "area-0000aaaa", "--id", CLIENTS_ID), "UNKNOWN_ID");
+  refused(await w.run("database", "add", "clients", ...CLIENTS), "DATABASE_EXISTS");
+  refused(await w.run("database", "add", "clients", ...CLIENTS, "--id", "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e"), "DATABASE_EXISTS");
+  refused(await w.run("database", "add", "crm", ...CLIENTS, "--id", CLIENTS_ID), "DATABASE_EXISTS", /as clients/);
+  assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before);
+
+  const added = await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID, "--offered");
+  assert.deepEqual(added.json.data, { name: "clients", action: "added", state: "known" });
+  const { databases } = await w.config();
+  assert.deepEqual(databases.map((entry: any) => entry.name), ["clients", "books"]);
+  assert.deepEqual(databases[0], { name: "clients", title: "Clients", app: "notion", id: CLIENTS_ID, area: AREA, purpose: "Our clients: stage and owner", write: "no", state: "known", offered: "2026-11-30" });
+  assert.equal((await w.connect("clients", "source", { map: CLIENTS_MAP })).json.data.action, "connected");
+
+  await w.run("database", "ignore", "clients");
+  refused(await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID), "DATABASE_EXISTS");
+  assert.equal((await w.connect("clients", "reference", { map: { title: CLIENTS_MAP.title } })).json.data.action, "connected", "one registered before it was ignored is connected as it is");
+});
+
+test("config set and unset refuse databases and any path under it, naming brain database", async (context) => {
+  const w = await world(context);
+  refused(await w.run("config", "set", "databases", "[]"), "INPUT_INVALID", /brain database/);
+  await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID);
+  const before = await readFile(join(w.dir, "brain.json"), "utf8");
+  for (const args of [["set", "databases", "[]"], ["set", "databases.clients.state", '"source"'], ["unset", "databases"], ["unset", "databases.clients"]]) {
+    refused(await w.run("config", ...args), "INPUT_INVALID", /brain database/);
+  }
+  assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before);
+  assert.equal((await w.run("config", "get", "databases")).json.data.value.length, 1);
+});
+
 test("list gives every entry with absent keys null; show gives the entry and what a read may ask for", async (context) => {
   const w = await world(context);
   assert.deepEqual((await w.run("database", "list")).json.data, { databases: [] });

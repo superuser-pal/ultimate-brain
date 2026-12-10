@@ -36,6 +36,7 @@ export const configSetCommand: Command = {
       throw new BrainError("USAGE", "brain config set needs <dot.path> and <json-value>");
     }
     const segments = parsePath(path);
+    refuseRegistryPath(segments);
     if (segments.length === 1 && segments[0] === "schema_version") {
       throw new BrainError("INPUT_INVALID", "schema_version cannot be changed");
     }
@@ -66,6 +67,11 @@ export const configSetCommand: Command = {
     };
   },
 };
+
+function refuseRegistryPath(segments: readonly string[]): void {
+  if (segments[0] !== "databases") return;
+  throw new BrainError("INPUT_INVALID", "databases is written only by brain database: the registry holds the user's answers and each database's tag check");
+}
 
 function refuseSwitchChange(before: Record<string, unknown>, after: Record<string, unknown>): void {
   const sorted = (config: Record<string, unknown>) => JSON.stringify(Object.entries(storedSwitches(config)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -102,6 +108,7 @@ export const configUnsetCommand: Command = {
     const [path] = args.positionals;
     if (path === undefined) throw new BrainError("USAGE", "brain config unset needs <dot.path>");
     const segments = parsePath(path);
+    refuseRegistryPath(segments);
     if (segments.length === 1 && segments[0] === "schema_version") {
       throw new BrainError("INPUT_INVALID", "schema_version cannot be unset");
     }
