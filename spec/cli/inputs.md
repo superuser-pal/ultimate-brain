@@ -60,7 +60,7 @@ The program, not the agent, lists what a run has to take in, and each input is c
 
 #### 5.50.3 `inputs list`
 
-1. **The checks.** The snapshot is refused as `sync plan` refuses it (§5.14.2), so it is this run's pull. `--only`, `--file` in an unattended listing, `--notion-failed` with `--snapshot`, or an unknown place → `USAGE`. A `--pull` file that isn't a `pull plan` reply's `data` → `INPUT_INVALID`. With `--file` and no `--only`, only `named` is listed.
+1. **The checks.** The snapshot is refused as `sync plan` refuses it (§5.14.2), so it is this run's pull. An unattended listing refuses `--only` and `--file` (`USAGE`): it always covers every expected place, so a scheduled run can't be complete by listing one empty place. `--notion-failed` with `--snapshot`, or an unknown place → `USAGE` too. A `--pull` file that isn't a `pull plan` reply's `data` → `INPUT_INVALID`. With `--file` and no `--only`, only `named` is listed.
 2. **Resume, or start.** The ledger last `touched` with the same `mode` and `only` is **resumed** when it isn't logged and either isn't finished, or is an unattended one that finished with a count above 0: that run stopped before its log line, and its counts would be lost. `finished` and `steps_failed` are cleared, `attempts` gains now, `slot` becomes this run's, and its inputs keep their ids, `kind` and `before`. Otherwise a new one is started. A session doesn't resume a scheduled run's ledger, or the reverse: the budget and the counts of one are not the other's.
 3. **The inputs.** Each place is listed. A new input gets `before`: the newest source with its key (the end of its `replaces` chain), or `null`. It is the ledger's mark of what the brain held before the run.
 4. **What an earlier attempt did** is read again from the brain, never from the ledger's word:
@@ -100,7 +100,7 @@ One outcome per call. The program checks it, and an outcome it can't see is refu
 
 | Reason | Allowed when | Counted as |
 |---|---|---|
-| `budget` | the run is unattended and its budget is spent: the ledger's inputs taken in and failed are `settings.unattended.max_inputs` or more. The budget is the ledger's, so a resumed run doesn't get a second one | `left` |
+| `budget` | the run is unattended and its budget is spent: the ledger's `inputs` count (§5.50.5: taken in, proposed and failed) is `settings.unattended.max_inputs` or more. The budget is the ledger's, so a resumed run doesn't get a second one | `left` |
 | `question`, with `--code` | one of the codes below: you have to answer or change something first. Which one applies is the skill's judgment, by §6.1's tables | `skipped` |
 | `unreadable` | the input could not be read: a page whose read failed, or a file of a kind the brain can't read | a drop-folder or named file: `skipped`, since it stays until you change it. Any other: `inputs` and `failed` |
 | `failed` | it was read, and taking it in failed | `inputs` and `failed` |
@@ -109,7 +109,7 @@ The codes of `question`: `PRE_CHECK` (a date, a place or a name is missing or un
 
 `--rest` closes every input still open with that one reason, under the same checks, and leaves out a `written` one, which is finished instead.
 
-A `request` is closed with `--taken --no-notes` once its original is recorded as a source, or with a blocker or a reason. Whatever its outcome, it is in no count.
+A `request` is closed with `--taken --no-notes` once its original is recorded as a source, or with a blocker or a reason. Whatever its outcome, it is in no count and spends none of the budget: the "Counted as" columns above are for the other kinds, so a `request` blocked by `PUBLISH_ASK` isn't in `skipped`.
 
 `data` = `{ "run", "closed": [ { "id", "outcome", … } ], "open": <how many are left> }`.
 
