@@ -28,6 +28,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "area brief",
   "switch on", "switch off",
   "secrets allow",
+  "inputs list", "inputs close", "inputs finish",
 ];
 
 export const READING_COMMANDS: readonly string[] = [

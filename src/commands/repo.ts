@@ -11,13 +11,14 @@ import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { readJsonInput } from "../lib/input.ts";
 import { journalExists } from "../lib/journal.ts";
-import { assertKitTarget, KIT_FILE, kitBytesIfAny, kitHash, kitInvalid, kitProblems, matchesAny, parseKitBytes, readKitFile, serializeKit, shortHash, validKit, type HubContext, type Kit, type KitRead } from "../lib/link-kit.ts";
+import { assertKitTarget, KIT_FILE, kitBytesIfAny, kitHash, kitInvalid, kitProblems, parseKitBytes, readKitFile, serializeKit, shortHash, validKit, type HubContext, type Kit, type KitRead } from "../lib/link-kit.ts";
 import { factoriesOf, factoriesOn, linkFactory, readFactories, unlinkFactory, type Factory } from "../lib/factories.ts";
 import { appendLog } from "../lib/log.ts";
 import { scanNotes } from "../lib/notes.ts";
+import { changesToIngest } from "../lib/repo-changes.ts";
 import { repoHealth } from "../lib/repo-health.ts";
 import { checkIssueInput, countItems, parseIssues, parseMarkdownTasks, percentOf, rollupMarkdown, statusMap, unmappedOf, type TaskItem } from "../lib/repo-tasks.ts";
-import { assertAncestor, expandPath, isAbsoluteOrHome, fileAtHead, fileDirty, findRepo, headCommit, isDirty, linkedRepos, openRepo, projectsOf, repoChanges, resolveCommit, workTreeTop, type LinkedRepo } from "../lib/repos.ts";
+import { assertAncestor, expandPath, isAbsoluteOrHome, fileAtHead, fileDirty, findRepo, headCommit, isDirty, linkedRepos, openRepo, projectsOf, resolveCommit, workTreeTop, type LinkedRepo } from "../lib/repos.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { guardPin, PIN_EXEMPT } from "../lib/skills-pin.ts";
 import { installedProduct } from "../lib/skills.ts";
@@ -134,16 +135,7 @@ export const repoChangesCommand: Command = {
     const [name] = args.positionals;
     if (name === undefined) throw new BrainError("USAGE", "Name the repo: brain repo changes <name>");
     const repo = findRepo(brain!.config, name);
-    const path = await openRepo(repo, environment.homeDirectory);
-    const to = await headCommit(path);
-    if (repo.commit !== "") {
-      await resolveCommit(path, repo.commit);
-      await assertAncestor(path, repo.commit, to);
-    }
-    const changes = await repoChanges(path, repo.patterns, repo.commit, to);
-    const readable = (file: string) => file !== KIT_FILE && !matchesAny(repo.never_read, file);
-    const files = changes.files.filter((file) => readable(file.path));
-    const deleted = changes.deleted.filter(readable);
+    const { path, to, files, deleted } = await changesToIngest(repo, environment.homeDirectory);
     const warnings = (await isDirty(path)) ? [{ code: "REPO_DIRTY", message: `${name} has uncommitted changes; only committed files are listed` }] : [];
     return {
       data: { name, area: repo.area, from: repo.commit, to, files, deleted },
