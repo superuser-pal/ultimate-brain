@@ -35,6 +35,8 @@ Written by `brain sync snapshot` (§5.14.10) from the query replies the skill sa
 - `reads`: one entry per expected database (§5.14.10) and per other database a reply came from, sorted by `database`. `finished` is always `true` in a written snapshot: a read that didn't finish writes none.
 - `digest`: the SHA-256 of the snapshot without `digest`, as JSON with sorted keys and no spaces, so a file that is only reformatted keeps it.
 
+- `inputs`: what is Ready in Meetings and the Inbox, for the run ledger (§5.14.10, §5.50).
+
 The skill writes none of these, and no rows file carries them.
 
 - `database`: a key of `brain.json` `notion.databases` among `domains` (0065), `areas`, `goals`, `key_results`, `projects`, `people`, `orgs`, `documents`, `review` (read only by `--review-transition`, §5.14.8; otherwise each row is `ignored`, `REVIEW_ROW`), `decisions` and `questions` (retired in 0.16.0, 0099: `questions` is read only by `--questions-transition`, §5.14.9; otherwise a row of either is `ignored`, `RETIRED_DATABASE`), `inbox` (`references` is read as `documents`, 0049; `concepts` is retired in 0.9.1, 0071, and a snapshot naming it is `INPUT_INVALID`). Meetings are not a snapshot database. `tasks` (the database of `notion.tasks.database`) is one for the tracked tasks, the tasks kept as documents and, from 0.18.0, the tasks with no Area only (below). The skill snapshots only the databases of modules that are on (schema §12, 0048). For `inbox`, the skill passes only:
