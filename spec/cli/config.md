@@ -8,7 +8,7 @@ brain config set <dot.path> <json-value>
 brain config unset <dot.path>
 ```
 
-Reads or edits `brain.json` (used by the connect-notion skill). `get` without a path returns the whole file. `set` parses `<json-value>` as JSON (`'"abc"'`, `8`, `{"a":1}`), sets it at the path (creating intermediate objects), validates the result against brain.schema.json, then writes. `schema_version` cannot be set (`INPUT_INVALID`). From 0.20.0, a `set` or `unset` whose result changes `settings.switches` is refused with `INPUT_INVALID`, naming `brain switch on|off` (§5.44): a switch is turned on only by the user's yes, never by a settings write.
+Reads or edits `brain.json` (used by the connect-notion skill). `get` without a path returns the whole file. `set` parses `<json-value>` as JSON (`'"abc"'`, `8`, `{"a":1}`), sets it at the path (creating intermediate objects), validates the result against brain.schema.json, then writes. `schema_version` cannot be set (`INPUT_INVALID`). From 0.20.0, a `set` or `unset` whose result changes `settings.switches` is refused with `INPUT_INVALID`, naming `brain switch on|off` (§5.44): a switch is turned on only by the user's yes, never by a settings write. A `set` or `unset` of `databases`, or of a path under it, is refused the same way, naming `brain database` (§5.47): the registry holds your answers and each database's tag check.
 
 ```sh
 brain config set notion.databases.projects '"2c4e6a80-1b3d-4f50-9a7c-8e6d4b2a0f13"' --json
