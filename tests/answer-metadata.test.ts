@@ -112,6 +112,26 @@ test("query --read returns a note with a restricted claim in the awaiting-cleanu
   assertNoRestrictedText(data, "query --read");
 });
 
+test("query --read returns stance, and the awaiting-cleanup form keeps stance, pulled_by and keys_removed (cli.md §5.13, capture-and-review §15.3)", async (context) => {
+  const { dir, bare } = await freshBrain(context);
+  await input(dir);
+  const kept = { stance: "conclusion", pulled_by: "drive", keys_removed: 1 };
+  await put(dir, DECISION_PATH, {
+    id: "dec-bbbb0001", type: "decision", title: "Budget cut to 40k", lifecycle: "reviewed", assessment: "accepted", date: "2026-10-11", sources: ["src-ex1a3b4c"], lineage_cleared: [INPUT], ...kept,
+    facts: { vendor: "Acme" },
+    timeline: [{ field: "vendor", value: "Acme", from: "2026-10-11", learned: "2026-10-11", source: "src-ex1a3b4c", passage: `src-ex1a3b4c#¶1:${passageHash(LIVE)}`, assessment: "accepted", stance: "recommendation" }],
+    created: "2026-10-11", updated: "2026-10-11",
+  }, `## Decision\n\n${LIVE} ${LIVE_REF}\n${SECRET} ${SECRET_REF}\n`);
+  for (const restricted of [false, true]) {
+    if (restricted) await exclude(dir);
+    const note = (await query(dir, "--read", "dec-bbbb0001", "--repo", bare)).notes[0];
+    assert.equal(note.restricted, restricted);
+    const { stance, pulled_by, keys_removed, timeline } = note.frontmatter;
+    assert.deepEqual({ stance, pulled_by, keys_removed }, kept);
+    assert.equal(timeline[0].stance, "recommendation");
+  }
+});
+
 test("query --candidates scores and returns a note with a restricted claim without its withheld parts; a note whose only change is its summary keeps its title (eligibility.md §6 rules 2 and 3)", async (context) => {
   const { dir, bare } = await freshBrain(context);
   await input(dir);
