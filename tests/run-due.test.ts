@@ -89,8 +89,8 @@ function store(value: string | null = null): SecureStore {
 const NO_INPUTS: Ledger["inputs"] = {};
 const LISTED: Ledger["places"] = { notion: { state: "listed" } };
 
-async function keepLedger(brain: string, slot: string, inputs = NO_INPUTS, places = LISTED): Promise<void> {
-  const { started } = JSON.parse(await readFile(join(brain, "_runs", "catch-up.json"), "utf8")).runs.at(-1);
+async function keepLedger(brain: string, slot: string, inputs = NO_INPUTS, places = LISTED, attempt?: string): Promise<void> {
+  const started = attempt ?? JSON.parse(await readFile(join(brain, "_runs", "catch-up.json"), "utf8")).runs.at(-1).started;
   const ledger: Ledger = { id: "led-7k2m9q4x", mode: "unattended", only: null, slot, attempts: [started], touched: started, snapshot: null, places, inputs, steps_failed: [], finished: null, logged: false, counts: null };
   await writeLedgers(brain, await readLedgers(brain), [ledger]);
 }
@@ -477,6 +477,7 @@ test("the run ledger: a catch-up that says complete is failed when it left an in
     ["nothing", ({ cwd }) => keepLedger(cwd, SLOT_21, NO_INPUTS, unreachable), { open: 0, places: ["notion:unreachable"] }, "didn't account for everything: Notion unreachable."],
     ["complete", none, { open: 0, places: ["all"] }, "didn't list its inputs."],
     ["complete", ({ cwd }) => keepLedger(cwd, iso(2026, 11, 20, 7, 30)), { open: 0, places: ["all"] }, "didn't list its inputs."],
+    ["complete", ({ cwd }) => keepLedger(cwd, SLOT_21, NO_INPUTS, LISTED, iso(2026, 11, 21, 7, 45)), { open: 0, places: ["all"] }, "didn't list its inputs."],
   ];
   for (const [word, ledger, left, words] of cases) {
     const w = await world(context);

@@ -146,6 +146,15 @@ test("log find reads back what brain log wrote", async (context) => {
   ]);
 });
 
+test("log find shows whether a catch-up was complete, and filters by it", async (context) => {
+  const dir = await fixtureCopy(context);
+  const written = await brain(["log", "catch-up", "-", "mode=unattended", "inputs=2", "failed=0", "--brain", dir, "--now", "2027-01-06T09:00:00Z", "--json"]);
+  assert.match(written.json.data.line, / complete=no$/);
+  const [line] = (await find(dir, "catch-up", "complete=no")).json.data.lines;
+  assert.deepEqual([line.pairs.inputs, line.pairs.complete], ["2", "no"]);
+  assert.deepEqual((await find(dir, "catch-up", "complete=yes")).json.data.lines, []);
+});
+
 test("log find refuses a missing or bad op and an argument that isn't a pair", async (context) => {
   const dir = await fixtureCopy(context);
   for (const args of [[], ["Bad_Op"], ["step=done"], ["setup", "first-value"], ["setup", "step="], ["setup", "=done"], ["setup", "Step=done"]]) {
