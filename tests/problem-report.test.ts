@@ -194,3 +194,29 @@ test("the refusing pass fails closed on each kind of private string the brain ho
   await writeFile(file, "Setup report\nstep prerequisites: done\n");
   assert.deepEqual((await cli(home, ["problem-report", "--check", file, "--brain", dir])).json.data, { safe: true }, "the same file without them is safe");
 });
+
+test("a private name that shares a word with the fixed text is refused and redacted whole", async (context) => {
+  const { dir, home } = await brain(context);
+  const person = join(dir, "knowledge", "people", "jan-novak.md");
+  const project = join(dir, "projects", "acme-website", "project.md");
+  const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
+  config.owner.name = "May Archer";
+  await writeFile(join(dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  await writeFile(person, ["---", "id: per-7k2m9q4x", "type: person", "title: Jan Novak", "lifecycle: draft", "origin: learned", "created: 2026-12-01", "updated: 2026-12-01", "---", "", "A synthetic note.", ""].join("\n"));
+  await writeFile(project, (await readFile(project, "utf8")).replace(/^title: .*$/m, "title: Brain Orchard"));
+
+  const file = join(home, "shared-word.txt");
+  for (const line of ["May Archer", "ticket from may archer about renewal", "Jan Novak", "met jan-novak", "Brain Orchard", "the brain-orchard plan"]) {
+    await writeFile(file, `Setup report\n${line}\n`);
+    const refused = await cli(home, ["problem-report", "--check", file, "--brain", dir]);
+    assert.equal(refused.json.error?.code, "REPORT_NOT_SAFE", line);
+    assert.deepEqual(refused.json.error.details, [{ line: 2, kind: "name" }], line);
+  }
+  await writeFile(file, "Brain: notes 3\n6 May 07:30\n4 Jan 08:00\n");
+  assert.deepEqual((await cli(home, ["problem-report", "--check", file, "--brain", dir])).json.data, { safe: true }, "the template's own words stay allowed");
+
+  const fixed = ["May", "Jan", "Brain", "Schedule", "proposals pending"];
+  const names = terms({ owner: ["May Archer"], repos: [], titles: ["Jan Novak", "Brain Orchard", "Schedule", "pending"], names: ["Brain Orchard"] });
+  assert.equal(redactText("Brain: May Archer · Jan Novak · Brain Orchard · Schedule: 6 May · proposals pending 3", names, fixed), "Brain: <owner> · <title> · <title> · Schedule: 6 May · proposals pending 3");
+  assert.deepEqual(scanText("Brain Schedule", terms({ names: ["Brain Schedule"] }), fixed), [{ line: 1, kind: "name" }], "two fixed words side by side are not one phrase");
+});

@@ -81,6 +81,7 @@ function maskOf(text: string, fixed: readonly string[]): Range[] {
 }
 
 const overlaps = (range: Range, mask: readonly Range[]) => mask.some(([start, end]) => range[0] < end && start < range[1]);
+const insideFixedText = (range: Range, mask: readonly Range[]) => mask.some(([start, end]) => start <= range[0] && range[1] <= end);
 
 function nameList(values: readonly string[]): string[] {
   return [...new Set(values.map(foldWord).filter((value) => value.length >= MIN_NAME_CHARS))].sort((a, b) => b.length - a.length);
@@ -96,7 +97,7 @@ function nameRanges(text: string, names: readonly string[], mask: readonly Range
   for (const name of names) {
     for (const range of wordMatches(folded.text, name)) {
       const original = toOriginal(folded, range);
-      if (!overlaps(original, mask) && !overlaps(original, out)) out.push(original);
+      if (!insideFixedText(original, mask) && !overlaps(original, out)) out.push(original);
     }
   }
   return out;
@@ -126,7 +127,7 @@ function regexRanges(text: string, patterns: readonly RegExp[]): Range[] {
 
 function replaceRanges(text: string, ranges: readonly Range[], mask: readonly Range[], placeholder: string): string {
   let out = text;
-  for (const [start, end] of [...ranges].filter((range) => !overlaps(range, mask)).sort((a, b) => b[0] - a[0])) out = out.slice(0, start) + placeholder + out.slice(end);
+  for (const [start, end] of [...ranges].filter((range) => !insideFixedText(range, mask)).sort((a, b) => b[0] - a[0])) out = out.slice(0, start) + placeholder + out.slice(end);
   return out;
 }
 
