@@ -13,7 +13,7 @@ import { BrainError } from "../src/lib/errors.ts";
 import { commitJournaled } from "../src/lib/journal.ts";
 import { parseAddedLines, SECRET_SCAN_HOOK } from "../src/lib/secret-scan.ts";
 import { Workspace } from "../src/lib/workspace.ts";
-import { brain, initCopy } from "./helpers.ts";
+import { brain, brainOnPath, initCopy } from "./helpers.ts";
 import { FAKE, NEAR_MISSES } from "./secret-fixtures.ts";
 
 const NOW = "2026-12-07T10:00:00Z";
@@ -389,6 +389,22 @@ for (const { name, environment, cause, fix } of [
   });
 }
 
+test("an upgrade whose own commit the hook stops keeps nothing, and its error holds the cause and both ways on (cli.md §5.45.3)", async (context) => {
+  const { root, target } = await gitBrain(context);
+  await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  const skill = join(target, ".agents", "skills", "brain-query", "SKILL.md");
+  await writeFile(skill, "drift\n");
+  await git(target, ["add", "."]);
+  await git(target, ["commit", "-q", "-m", "drift"], await brainOnPath(root));
+  const saved = process.env.PATH;
+  context.after(() => { process.env.PATH = saved; });
+  process.env.PATH = (await failingBrainOnPath(root)).PATH;
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.json.error?.code, "UPGRADE_NOT_COMMITTED", run.stdout);
+  for (const part of ["brain secrets scan failed with exit 2", "Fix it: run npm install -g ultimate-brain", "git config brain.secretScan pass-once"]) assert.ok(run.json.error.message.includes(part), run.json.error.message);
+  assert.equal(await readFile(skill, "utf8"), "drift\n");
+});
+
 test("a pass never lets a finding through, is used up by a commit the scan checked, and isn't given when it can't be recorded (cli.md §5.45.3)", async (context) => {
   const { root, target } = await gitBrain(context);
   await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
@@ -408,16 +424,6 @@ test("a pass never lets a finding through, is used up by a commit the scan check
   await git(target, ["config", "brain.secretScan", "pass-once"]);
   assert.equal((await commit(target, noBrainOnPath())).code, 1);
 });
-
-async function brainOnPath(root: string): Promise<NodeJS.ProcessEnv> {
-  const bin = join(root, "bin");
-  await mkdir(bin, { recursive: true });
-  const node = process.execPath.replaceAll("\\", "/");
-  const cli = join(REPO, "src", "cli.ts").replaceAll("\\", "/");
-  await writeFile(join(bin, "brain"), `#!/bin/sh\nexec "${node}" --experimental-strip-types --no-warnings "${cli}" "$@"\n`);
-  await chmod(join(bin, "brain"), 0o755);
-  return { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
-}
 
 test("Git runs the hook: a commit adding a key is stopped without printing it, a clean one goes through", async (context) => {
   const { root, target } = await gitBrain(context);

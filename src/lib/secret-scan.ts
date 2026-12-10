@@ -174,6 +174,13 @@ export function secretFoundError(findings: readonly SecretFinding[]): BrainError
   return new BrainError("SECRET_FOUND", head, findings, human);
 }
 
+const SCAN_STOPPED = "The brain's secret scan couldn't run, so it stopped this commit:";
+
+export function scanStoppedMessage(stderr: string): string | null {
+  const start = stderr.indexOf(SCAN_STOPPED);
+  return start === -1 ? null : stderr.slice(start).trim().split(/\r?\n/).join(" ");
+}
+
 export type HookState = "installed" | "updated" | "unchanged" | "not_installed" | "not_git";
 export type HookReason = "hooks_path" | "outer_repo" | "hook_changed" | "hook_exists" | null;
 
