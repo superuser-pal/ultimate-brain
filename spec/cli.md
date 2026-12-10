@@ -401,6 +401,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.9 | `brain views` | [views.md](cli/views.md) |
 | 5.10 | `brain lint` | [lint.md](cli/lint.md) |
 | 5.10.1 | An edit nobody agreed | [lint.md](cli/lint.md) |
+| 5.10.2 | A quote, a number and a date against the passage they cite | [lint.md](cli/lint.md) |
 | 5.11 | `brain log` | [log.md](cli/log.md) |
 | 5.12 | `brain link` | [link.md](cli/link.md) |
 | 5.13 | `brain query --candidates` and `--read` | [query.md](cli/query.md) |

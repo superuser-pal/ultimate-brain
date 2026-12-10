@@ -279,6 +279,23 @@ test("note new refuses a new draft with a wrong quote, whole batch, and says onl
   assert.equal(written.code, 0, written.stdout);
 });
 
+test("a batch with an empty capture and a wrong quote is refused for each, with its own pointer and message", async (context) => {
+  const dir = await world(context);
+  const capture = { type: "source", title: "Untitled", file_date: "2026-12-10", frontmatter: { source_key: "notion:22222222-3333-4444-8555-666666666666", kind: "capture" }, body: "" };
+  const draft = { type: "decision", title: "Bad quote", frontmatter: { summary: "s", date: "2026-12-10", assessment: "accepted", sources: ["src-qc1a3b4c"] }, body: `"we drop the purple login" ${ref(1, SPOKEN)}` };
+  const refusal = async (notes: unknown[]): Promise<Array<{ pointer: string; message: string }>> => {
+    const run = await brain(["note", "new", "--input", await json(dir, { notes }), "--brain", dir, "--json"]);
+    assert.equal(run.json.error.code, "INPUT_INVALID", run.stdout);
+    await assert.rejects(readFile(join(dir, "knowledge/decisions/2026-12-10-bad-quote.md")));
+    return run.json.error.details;
+  };
+  const first = await refusal([draft, capture]);
+  assert.deepEqual(first.map(({ pointer }) => pointer), ["/notes/1/body"]);
+  assert.match(first[0]!.message, /^EMPTY_CAPTURE: /);
+  const filled = await refusal([draft, { ...capture, body: "Call the vendor.\n" }]);
+  assert.deepEqual(filled, [{ pointer: "/notes/0/body", message: `${RULE}: line 1 of the body: a quote is not in ${REF_1}` }]);
+});
+
 test("note new writes a draft with a wrong number, or a wrong quote on a line with no reference, and warns", async (context) => {
   const dir = await world(context);
   await inputWithNoParagraphs(dir, "Nothing to see.\n");
