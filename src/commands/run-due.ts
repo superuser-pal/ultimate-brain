@@ -7,7 +7,7 @@ import type { Command, CommandContext } from "../lib/command.ts";
 import { JOB_TABLE } from "../lib/job-table.ts";
 import { journalExists } from "../lib/journal.ts";
 import {
-  createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, updateRunLog, type Run, type RunLog,
+  createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
 import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
 import { gitSlotLines, pausesOf } from "../lib/schedule-status.ts";
@@ -86,7 +86,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
 
   if (await lockExists(root)) {
     const lock = await readLock(root);
-    if (lock !== null && lockIsLive(lock, now, host)) return none("locked");
+    if (lock === null ? await unreadableLockIsHeld(root, now) : lockIsLive(lock, now, host)) return none("locked");
     if (lock !== null) {
       await updateRunLog(root, lock.job, (log) => ({
         ...log,

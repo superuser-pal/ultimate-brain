@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -276,6 +276,27 @@ test("a live lock makes a second runner leave without doing anything; a stale lo
   const runs = (await runLogOf(w)).runs;
   assert.deepEqual([runs[0].outcome, runs[0].reason], ["failed", "died"]);
   assert.deepEqual([runs[1].slot, runs[1].outcome], [iso(2026, 11, 22, 7, 30), "complete"]);
+});
+
+test("a lock that can't be read is held until its file is 3 hours old, then removed as stale", async (context) => {
+  const now = iso(2026, 11, 21, 12, 0);
+  const aged = (minutes: number) => new Date(Date.parse(now) - minutes * 60_000);
+  for (const content of ["", '{ "job": "catch-up", "sl', '{ "job": "catch-up" }']) {
+    const w = await world(context);
+    const lock = join(w.dir, "_runs", "lock");
+    const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+    await writeFile(lock, content);
+    await utimes(lock, aged(179), aged(179));
+    assert.equal((await runDue(w, now, { agent: agent.process })).json.data.done, "locked", JSON.stringify(content));
+    assert.equal(agent.calls.length, 0);
+    assert.equal(await readFile(lock, "utf8"), content, "the other runner's lock stays");
+    assert.equal((await runLogOf(w)).runs.length, 0, "records nothing");
+
+    await utimes(lock, aged(181), aged(181));
+    assert.equal((await runDue(w, now, { agent: agent.process })).json.data.done, "ran", JSON.stringify(content));
+    assert.equal(agent.calls.length, 1);
+    await assert.rejects(readFile(lock), "the lock is removed after the run");
+  }
 });
 
 test("a pause starts nothing, records the paused slot, and after resume a slot inside the pause is never caught up", async (context) => {

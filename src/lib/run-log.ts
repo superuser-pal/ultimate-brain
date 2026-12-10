@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
@@ -110,6 +110,14 @@ export async function lockExists(root: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+export async function unreadableLockIsHeld(root: string, now: Date): Promise<boolean> {
+  try {
+    return now.getTime() - (await stat(join(root, LOCK_PATH))).mtimeMs < LOCK_HOURS * 3_600_000;
+  } catch {
+    return true;
   }
 }
 
