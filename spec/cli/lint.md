@@ -81,3 +81,54 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 | `view-stale` | warning | a view's generated block is out of date |
 | `index-stale` | warning | `index.md` would change on `brain index` (path `index.md`), or the structure block of `AGENTS.md` would (path `AGENTS.md`, §5.8.1) |
 | `agents-md-size` | warning | the brain's `AGENTS.md` is 28 KiB (28,672 bytes) or more: `AGENTS.md is <n> KiB; Codex reads only its first 32 KiB, so "My rules", at its end, may be cut: shorten "My rules".` (0.20.0, 0125 §4; [memory.md](../memory.md) §3.4) |
+
+#### 5.10.1 An edit nobody agreed (0.20.0, decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.7)
+
+| Rule | Sev | When |
+|---|---|---|
+| `unmatched-edit` | warning | a field of a reviewed note differs from its last agreed value, and no weekly row has named it yet: `<field> changed without your yes: say "that change is mine" if it is` |
+| `agreed-state` | error | `_agreed/state.json` isn't readable JSON, fails `spec/schemas/agreed.schema.json`, or repeats a note id. One issue, at that path, line 1; `unmatched-edit` then reports nothing |
+
+**What is compared.** The note as it is in the working tree against its last agreed state, which `_agreed/state.json` keeps. Lint reads no commit, so:
+- an edit reads the same committed or not;
+- a commit that holds an applied proposal and another change gives a finding for the other change only;
+- a note is known by its `id`, so a renamed or moved file is no change. A changed `title` is a change of the field `title`.
+
+A note is compared when it has an agreed state, whatever its `lifecycle` says now (a hand edit from `reviewed` to `archived` is a finding on `lifecycle`). A note with `lifecycle: reviewed` and no agreed state was set reviewed by nobody's yes: one finding, on `lifecycle`. A draft that was never reviewed isn't compared. A reviewed note whose file was deleted gives no finding of this rule; its entry stays, so the file put back reads as before.
+
+**The fields.** Each frontmatter key on its own, each fact as `facts.<key>`, and the `body` as one field. Left out: `id`, `notion_fields`, and every field whose Owner is system (schema §3, §4), except `type`, which is compared. Keys the type's schema doesn't declare are one field, `other`, so a key made of someone's words is never named.
+
+**The finding** is one issue per note and field, with the note's path and id and the field's name in the message; never the old or the new text. `line` is the key's line, the first line of the body, or 1 when the field was removed.
+
+**`_agreed/state.json`** is JSON, not a note, and is committed with the notes it describes. It holds ids, field names and hashes, never text. One line per note, sorted by id, so two computers that changed different notes seldom conflict:
+
+```json
+{ "version": 1, "notes": {
+"dec-7k2m9q4x": { "agreed": { "assessment": "5b1e09c7d2f4a836", "body": "c04f7a1be2965d38", "title": "91d3e6f2087ab45c" }, "reported": { "body": { "hash": "7e20b9d4f1c6a385", "week": "2026-W50" } } }
+} }
+```
+
+- `agreed`: each field the note had when it was last agreed, with its hash. A field not in it was absent. A note nobody agreed has no `agreed`, only the `reported` `lifecycle` once a row has named it.
+- `reported`: each unmatched field a weekly row has named, with the hash of the value it had then (`null` when the field was removed) and the row's week. Absent when there is none.
+- **The hash** is the first 16 hex characters of the SHA-256 of the value as JSON (keys sorted, no spaces, UTF-8), so YAML's layout doesn't count. The body is hashed as text, with CRLF read as LF and blank lines at its start and end dropped.
+
+**What counts as agreed.** Three things, and nothing else:
+1. **An applied proposal**, whoever applied it under its rules: `chat`, `tick` or `cleanup` (schema §11.6).
+2. **Any other write by a command of the program**: a note created, a Lifecycle you set in Notion, accepted wording, a relation's other half. A skill or an agent that edits the file itself is no command.
+3. **A change you marked as yours** (§5.48).
+
+**How a command keeps it.** Every command that writes a knowledge note updates `_agreed/state.json` in the same operation (§3.6, and its journal when it has one), and lists it among the paths it changed, so it goes in the same commit:
+- **The note becomes `reviewed`**, or is created so: its entry is the whole note as written. Your yes covers the draft as it was, hand edits included.
+- **The note stays `reviewed`:** only the fields the write changed. A field that matched `agreed` gets its new hash there. A field that didn't match stays unmatched, since adding to a text doesn't agree the rest of it; when it matched `reported`, the new hash goes there, so it isn't named again. **A whole value you decided is agreed, whatever was there before:** the value an `update_fact`, `contradiction`, `set_field`, `notion_correction` or `answer` sets, the body of an `update_body`, accepted wording, a value you set in Notion.
+- **The note leaves `reviewed`:** its entry is removed.
+- **`cleanup undo`** (and a ticked `U`) puts back the entries of the notes it restores as they were in the commit's parent.
+
+The file is no part of a Weekly row item's base, nor of the files an undo checks for changes: every command touches it.
+
+**Once.** A finding ends, and lint stops naming it, when a weekly row has named it ([weekly-review.md](../weekly-review.md) §3.2), when you mark it (§5.48), or when the field has its agreed value again. Until then each lint names it; lint writes nothing. A later edit of a field a row has named is a new finding, since the value differs from `reported`.
+
+**The baseline.** `init` writes the file with no notes. `upgrade` writes it when it is missing, from every reviewed note as it is that day, uncommitted edits included (§5.15 step 5b): nothing that happened before is ever a finding. With no file, lint reports nothing of this rule and no other command creates it.
+
+**An unreadable file** (a merge left unfinished): a command that would write a knowledge note, `brain mine`, `weekly plan` and `weekly record` refuse with `AGREED_UNREADABLE` and write nothing, rather than lose what was agreed. The message says to finish the merge, or to remove the file and run `brain upgrade`, which takes that day's notes as the new baseline.
+
+**What it is not.** It shows a change that went around the program. It is no lock: who can edit a note can edit this file too.
