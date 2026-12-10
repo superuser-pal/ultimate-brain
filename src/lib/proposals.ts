@@ -16,6 +16,7 @@ import type { Context } from "./eligibility.ts";
 import { linkRefs, passageProblems, proposalWithheld } from "./passages.ts";
 import { contextFor, publishableNote, publishedTitle, requireSuppressions, withheldSupport } from "./suppressions.ts";
 import { formatDate } from "./time.ts";
+import { hashOf } from "./weekly-state.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const PROPOSAL_KINDS = ["update_fact", "add_to_note", "update_body", "add_link", "supersede", "contradiction", "merge", "new_item", "review_notes", "answer", "notion_change", "set_field", "replace_line", "archive_draft", "fix_structure", "new_task"] as const;
@@ -327,6 +328,12 @@ export function bodyOf(content: string): string {
 
 export function bodyHash(body: string): string {
   return `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
+}
+
+const CHANGES_AFTER_WRITING = new Set(["updated", "status", "decision", "closed_reason", "undone_at", "dropped", "item_decisions", "revisions", "weekly", "notion", "notion_published", "last_synced"]);
+
+export function decisionFingerprint(proposal: Record<string, unknown>): string {
+  return hashOf(Object.fromEntries(Object.entries(proposal).filter(([key]) => !CHANGES_AFTER_WRITING.has(key))));
 }
 
 function listOf(value: unknown): unknown[] {

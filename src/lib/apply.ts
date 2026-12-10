@@ -6,7 +6,7 @@ import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./in
 import type { NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type NotionWrite } from "./notion-change.ts";
-import { bodyHash, bodyOf, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
+import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
 import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
 import { loadSchemas } from "./schemas.ts";
@@ -28,6 +28,7 @@ export interface Decision {
   reject?: Array<Record<string, unknown>>;
   decided_at: string;
   decided_by: "notion" | "chat" | "tick" | "cleanup";
+  proposed_hash?: string;
 }
 
 export interface DecisionInput extends Decision {
@@ -193,7 +194,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   const p = document.attributes;
   if (p.status === "applied" || p.status === "closed") return { result: "skipped", reason: "ALREADY_TERMINAL" };
 
-  const incoming: Decision = { action: input.action, ...(input.value === undefined ? {} : { value: input.value }), ...(input.note === undefined ? {} : { note: input.note }), ...(input.fixes === undefined ? {} : { fixes: input.fixes }), ...(input.exclude === undefined ? {} : { exclude: input.exclude }), ...(input.reject === undefined ? {} : { reject: input.reject }), decided_at: input.decided_at, decided_by: input.decided_by };
+  const incoming: Decision = { action: input.action, ...(input.value === undefined ? {} : { value: input.value }), ...(input.note === undefined ? {} : { note: input.note }), ...(input.fixes === undefined ? {} : { fixes: input.fixes }), ...(input.exclude === undefined ? {} : { exclude: input.exclude }), ...(input.reject === undefined ? {} : { reject: input.reject }), decided_at: input.decided_at, decided_by: input.decided_by, proposed_hash: decisionFingerprint(p) };
   const recorded = isRecord(p.decision) ? (p.decision as unknown as Decision) : undefined;
   let decision = incoming;
   if (recorded !== undefined && (recorded.action !== incoming.action || !isDeepStrictEqual(recorded.value, incoming.value) || !isDeepStrictEqual(recorded.fixes, incoming.fixes) || !isDeepStrictEqual(recorded.exclude, incoming.exclude) || !isDeepStrictEqual(recorded.reject, incoming.reject))) {
@@ -676,7 +677,7 @@ function applyNotionCorrection(workspace: Workspace, p: Record<string, unknown>,
     a.updated = today;
   }
   settlePublished(a, String(p.property), p.notion_value);
-  workspace.save(note.path, document);
+  workspace.save(note.path, document, [field]);
   return null;
 }
 
@@ -691,7 +692,7 @@ function applyTrackedAnswer(workspace: Workspace, p: Record<string, unknown>, V:
   if (typeof V.answer === "string") a.answer = V.answer;
   else { a.lifecycle = "archived"; a.dropped = D; }
   a.updated = today;
-  workspace.save(question.path, document);
+  workspace.save(question.path, document, typeof V.answer === "string" ? ["answer"] : []);
   return null;
 }
 
@@ -822,7 +823,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
           const other = workspace.edit(member);
           other.attributes.area = p.after;
           other.attributes.updated = today;
-          workspace.save(member.path, other);
+          workspace.save(member.path, other, ["area"]);
         }
       }
       break;
@@ -843,8 +844,15 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
       throw new ItemFailure("INVALID_RESULT", `Unknown proposal kind ${kind}`);
   }
   a.updated = today;
-  workspace.save(target.path, document);
+  workspace.save(target.path, document, decidedWhole(kind, field));
   return null;
+}
+
+function decidedWhole(kind: string, field: string): string[] {
+  if (kind === "update_fact" || kind === "contradiction") return [`facts.${field}`];
+  if (kind === "update_body") return ["body"];
+  if (kind === "answer") return ["answer"];
+  return kind === "set_field" ? [field] : [];
 }
 
 function reviewNotes(workspace: Workspace, p: Record<string, unknown>, action: "approve" | "reject", exclude: Array<Record<string, unknown>>, today: string, D: string, noteFixes: ReadonlyMap<string, Array<Record<string, unknown>>>, withheld?: { changes: ReadonlySet<number>; notes: ReadonlySet<string>; links: ReadonlySet<number> }, rejected: Array<Record<string, unknown>> = []): { notes: NoteResult[]; changes: ChangeResult[]; dropped: Array<{ change: number; reason: "stale" }> } {
@@ -878,7 +886,7 @@ function reviewNotes(workspace: Workspace, p: Record<string, unknown>, action: "
         else document.attributes[String(field)] = value;
       }
       document.attributes.updated = today;
-      workspace.save(note.path, document);
+      workspace.save(note.path, document, fixes.map(({ field }) => String(field)));
     }
     const lifecycle = String(workspace.get(id)!.attributes.lifecycle);
     if (lifecycle !== "draft") results.push({ id, result: "unchanged", lifecycle });

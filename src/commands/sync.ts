@@ -94,6 +94,7 @@ export const syncApplyCommand: Command = {
     const split = splitQuestionStatus(await readJsonInput(input, "sync apply")); assertNoProblems(split.problems);
     const data = applyPlan(workspace, parsePlan(split.plan), now, args.options["record-only"] === true, args.options["skip-conflicted"] === true);
     if (split.questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, split.questionStatus, now));
+    workspace.refuseUnreadableAgreed();
     const warnings = lintWarnings(workspace.warnings()); const dryRun = args.options["dry-run"] === true; let op: string | undefined; if (!dryRun) { if (writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, data.log as [], now, "sync apply: review decisions"); else await workspace.commit(data.log as [], now); } const { log: _log, ...output } = data; const failed = Number((data.summary as Record<string, unknown>).failed ?? 0); return { data: { dry_run: dryRun, ...(op === undefined ? {} : { op }), ...output }, warnings, exitCode: failed > 0 ? 1 : 0, human: `${failed} failed items\n` }; },
 };
 

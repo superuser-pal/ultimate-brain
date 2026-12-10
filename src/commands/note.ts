@@ -24,6 +24,7 @@ export const noteNewCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const staged = stageNotes(workspace, record.notes as NoteInput[], (index) => `/notes/${index}`, { now, withheldMatch: true });
     assertStagedValid(workspace, staged.pointers, "/notes");
+    workspace.refuseUnreadableAgreed();
     const warnings = lintWarnings(workspace.warnings());
 
     if (!dryRun) {
