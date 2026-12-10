@@ -208,7 +208,7 @@ The job table holds, per job, what `schedule show` prints (§5.21.6) and the **w
 | Spending ceiling | none with either agent; at most `settings.unattended.max_inputs` inputs a run | Claude Code: `settings.weekly.max_usd` (`--max-budget-usd`); Codex: none, its time and judgment budget only (weekly-review.md §10) |
 | How to turn it off | "stop the daily catch-up" (`brain schedule remove catch-up`) | "stop the weekly review" (`brain schedule remove weekly-review`) |
 
-A tool that needs an approval is assumed to fail when nobody is there (0123 §7): the run has only the tools the brain's allow list gives (Claude Code) or the command's sandbox (Codex), as above. A job that would write outside its list stops and leaves the write for a session (the skill's rule, CC-381); `run-due`'s check is the record when it doesn't.
+A tool that needs an approval is assumed to fail when nobody is there (0123 §7): the run has only the tools the brain's allow list gives (Claude Code) or the command's sandbox (Codex), as above. A job that would write outside its list stops and leaves the write for a session (the skill's rule, CC-381); `run-due`'s check is the record when it doesn't. A command that changes what governs the brain refuses by itself while a job runs (cli.md §4.2).
 
 #### 5.21.6 `brain schedule show`
 
