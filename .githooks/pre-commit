@@ -6,7 +6,7 @@ if ! git symbolic-ref -q HEAD >/dev/null && [ ! -d "$(git rev-parse --git-path r
   exit 1
 fi
 
-node scripts/leak-check.mjs --staged || exit 1
+node --no-warnings --experimental-strip-types scripts/leak-check.mjs --staged || exit 1
 if git diff --cached --name-only | grep -v '^\.agents/' | grep -qE '\.(ts|mts|cts|js|mjs|cjs)$'; then
   node scripts/comments.mjs check || exit 1
 fi

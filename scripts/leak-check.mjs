@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
+import { findSecrets } from "../src/lib/secret-rules.ts";
 import { ROOT, command, fail } from "./common.mjs";
 
 const UUID = /\b(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|[0-9a-f]{32})\b/gi;
@@ -10,7 +11,7 @@ const EMAIL = /\b[A-Z0-9._%+-]+@([A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}|example)
 const staged = process.argv.slice(2).join(" ") === "--staged";
 
 if (process.argv.length > 3 && !staged) {
-  fail("Usage: node scripts/leak-check.mjs [--staged]");
+  fail("Usage: node --experimental-strip-types scripts/leak-check.mjs [--staged]");
 } else {
   const allow = readAllowlist();
   const denied = staged ? readDenylist() : [];
@@ -42,6 +43,8 @@ function scan(path, allow, denied) {
       findings.push({ path, line: index + 1, rule: "EMAIL" });
     }
     if (denied.some((term) => wholeWord(line, term)) && !allowed(path, line, allow)) findings.push({ path, line: index + 1, rule: "DENYLIST" });
+    const secretRules = new Set(findSecrets(line).map((match) => match.rule));
+    if (secretRules.size > 0 && !allowed(path, line, allow)) findings.push(...[...secretRules].map((rule) => ({ path, line: index + 1, rule })));
   }
   return findings;
 }

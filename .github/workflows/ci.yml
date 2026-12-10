@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - run: npm run typecheck
       - run: npm run test:package
-      - run: node scripts/leak-check.mjs
+      - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
       - run: npm run lint:comments
 
   # Windows (decision 0097 §4): the suite on a Windows runner. Git checks files out as they are stored (LF), as on the other jobs.

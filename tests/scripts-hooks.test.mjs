@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { test, source, run, command } from "./scripts-helpers.mjs";
+import { FAKE } from "./secret-fixtures.ts";
 
 test("a commit in the release scripts' tests starts no background git maintenance (CC-230)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "ultimate-brain-git-env-"));
@@ -60,4 +61,21 @@ test("the pre-commit hook refuses a commit on a detached HEAD, but not during a 
   rmSync(join(root, ".git", "rebase-merge"), { recursive: true });
   command(root, ["checkout", "-q", "main"]);
   assert.equal(hook().status, 0);
+});
+
+test("the pre-commit hook refuses a staged key by its rule, without printing it, and accepts the file once the key is out", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "ultimate-brain-hook-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const folder of ["scripts", "src", ".githooks", "package.json"]) execFileSync("cp", ["-R", join(source, folder), join(root, folder)]);
+  command(root, ["init", "-q", "-b", "main"]);
+  const hook = () => spawnSync("sh", [".githooks/pre-commit"], { cwd: root, encoding: "utf8", env: { ...process.env, HOME: root } });
+  writeFileSync(join(root, "note.md"), `token: ${FAKE["github-token"]}\n`);
+  command(root, ["add", "note.md"]);
+  const refused = hook();
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stdout + refused.stderr, "note.md:1: github-token\n");
+  writeFileSync(join(root, "note.md"), "token: in the keychain\n");
+  command(root, ["add", "note.md"]);
+  const accepted = hook();
+  assert.equal(accepted.status, 0, accepted.stderr);
 });
