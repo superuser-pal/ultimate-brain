@@ -274,20 +274,19 @@ test("task check and the pre-push hook stop a task branch whose rows are wrong (
   assert.equal(hook("0000000000000000000000000000000000000000").status, 0);
 });
 
-test("task set moves a row to review, then to done with its PR, in the heading and the plan table (CC-301)", (t) => {
+test("task set takes a row from in progress, or an older row from review, to done with its PR, in the heading and the plan table (decision 0143)", (t) => {
   const tasks = (heading, cell) => `## 1.2.0\n\n| Task | What | Status |\n|---|---|---|\n| CC-1 | One | ${cell} |\n| CC-2 | Two | \`in progress\` |\n\n### CC-1 · Run \`brain init\` · ${heading}\n**Release:** 1.2.0\n**Changelog:** One\n\n### CC-2 · Two · \`in progress\`\n**Release:** 1.2.0\n`;
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const file = join(root, "build/TASKS.md");
-  writeFileSync(file, tasks("`in progress`", "`in progress`"));
-  assert.match(run("task.mjs", ["set", "CC-1", "done", "--pr", "7"], { root }).stderr, /CC-1 is in progress, not review/);
-  assert.equal(run("task.mjs", ["set", "CC-1", "review"], { root }).stdout, "CC-1 is `review`\n");
-  assert.equal(readFileSync(file, "utf8"), tasks("`review`", "`review`"));
-  assert.match(run("task.mjs", ["set", "CC-1", "review"], { root }).stderr, /CC-1 is review, not in progress/);
-  assert.equal(run("task.mjs", ["set", "CC-1", "done", "--pr", "7"], { root }).stdout, "CC-1 is `done` (#7)\n");
-  assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)", "`done` (#7)"));
-  assert.match(run("task.mjs", ["set", "CC-9", "review"], { root }).stderr, /Unknown task CC-9/);
-  for (const args of [["CC-1", "done"], ["CC-1", "done", "--pr", "x"], ["CC-1", "review", "--pr", "7"], ["CC-1", "todo"], ["CC-1"], ["CC-1", "review", "--new", "x", "--release", "1.2.0"]]) {
+  for (const [heading, cell] of [["`in progress`", "`todo`"], ["`in progress`", "`in progress`"], ["`review`", "`review`"]]) {
+    writeFileSync(file, tasks(heading, cell));
+    assert.equal(run("task.mjs", ["set", "CC-1", "done", "--pr", "7"], { root }).stdout, "CC-1 is `done` (#7)\n");
+    assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)", "`done` (#7)"));
+  }
+  assert.match(run("task.mjs", ["set", "CC-1", "done", "--pr", "8"], { root }).stderr, /CC-1 is done, not in progress/);
+  assert.match(run("task.mjs", ["set", "CC-9", "done", "--pr", "7"], { root }).stderr, /Unknown task CC-9/);
+  for (const args of [["CC-1", "done"], ["CC-1", "done", "--pr", "x"], ["CC-1", "review"], ["CC-1", "todo"], ["CC-1"], ["CC-1", "done", "--pr", "7", "--new", "x", "--release", "1.2.0"]]) {
     assert.match(run("task.mjs", ["set", ...args], { root }).stderr, /Usage/);
   }
   assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)", "`done` (#7)"));

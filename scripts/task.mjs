@@ -10,12 +10,10 @@ import { command, fail, ROOT, slug, taskEntries, taskRowProblem, tryCommand } fr
 // `start <id> --resume` continues a task whose row is already `in progress` on a new branch, when no unmerged branch of it is open
 // (its first part merged and its row carries the rest, as CC-176 and CC-177 under decision 0077); the row is left as it is.
 // `next-id` prints the next free task id, user task id and decision number, counting main and every open task branch (CC-300).
-// `set <id> review` and `set <id> done --pr <N>` change the task's status in this worktree's build/TASKS.md, in its heading and in its
-// release's plan table when it has a row there (CC-301); the commit is the caller's.
 // `check [<commit> <branch>]` says what is wrong with the task rows of a commit (default: HEAD on the current branch) against the rows it
 // left origin/main with; the pre-push hook runs it, so a format problem stops the push instead of failing CI after the review (CC-301).
 // `clean` removes every task worktree, and its branch, that is merged into origin/main; it keeps a worktree with uncommitted changes.
-const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> review | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
+const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
 const [action, ...args] = process.argv.slice(2);
 const bare = ["clean", "next-id", "check"].includes(action);
 const id = bare ? undefined : args.shift();
@@ -28,7 +26,7 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   || (!bare && !/^(CC|CX)-\d+$/.test(id ?? ""))
   || Object.keys(flags).some((name) => !allowed.includes(name))
   || (action === "check" && positional.length !== 0 && positional.length !== 2)
-  || (action === "set" && !(status === "review" ? flags["--pr"] === undefined : status === "done" && /^\d+$/.test(flags["--pr"] ?? "")))
+  || (action === "set" && !(status === "done" && /^\d+$/.test(flags["--pr"] ?? "")))
   || ((flags["--new"] === undefined) !== (flags["--release"] === undefined))
   || (flags["--resume"] !== undefined && flags["--new"] !== undefined)
   || (flags["--new"] !== undefined && (flags["--new"].trim() === "" || /[·`\n\r]/.test(flags["--new"]) || !semver.test(flags["--release"])))) {
@@ -37,16 +35,14 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   const path = resolve(ROOT, "build/TASKS.md");
   const tasks = readFileSync(path, "utf8");
   const entry = taskEntries(tasks).find((task) => task.id === id);
-  const from = status === "review" ? "in progress" : "review";
   if (entry === undefined) fail(`Unknown task ${id}`);
-  else if (entry.status !== from) fail(`${id} is ${entry.status}, not ${from}`);
+  else if (!["in progress", "review"].includes(entry.status)) fail(`${id} is ${entry.status}, not in progress`);
   else {
-    const to = status === "review" ? "`review`" : `\`done\` (#${flags["--pr"]})`;
+    const to = `\`done\` (#${flags["--pr"]})`;
     const end = tasks.indexOf("\n", entry.offset);
     const heading = tasks.slice(entry.offset, end);
     const withHeading = `${tasks.slice(0, entry.offset)}${heading.slice(0, heading.length - `\`${entry.status}\`${entry.suffix}`.length)}${to}${tasks.slice(end)}`;
-    // The release's plan table, when the task has a row there: `| CC-7 | … | \`review\` |`.
-    writeFileSync(path, withHeading.replace(new RegExp(`^(\\| ${id} \\|.*\\| )\`${from}\`( \\|)$`, "m"), (_, before, after) => `${before}${to}${after}`));
+    writeFileSync(path, withHeading.replace(new RegExp(`^(\\| ${id} \\|.*\\| )\`(?:todo|in progress|review)\`( \\|)$`, "m"), (_, before, after) => `${before}${to}${after}`));
     process.stdout.write(`${id} is ${to}\n`);
   }
 } else if (action === "check") {
