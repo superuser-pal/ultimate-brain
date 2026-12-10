@@ -21,7 +21,7 @@ Read-only. Compares each row with the brain and returns a plan. Notes are matche
              "baseline": "sha256:…", "options": { "review_transition": false, "questions_transition": false } }
 ```
 
-- `id`: the SHA-256 of the whole plan without `id`, as JSON with sorted keys and no spaces. Saving the plan reformatted keeps it; changing any value doesn't. **The plan file is never edited**, by a person or an agent: what a run decides about an item is an argument of `sync apply`.
+- `id`: the SHA-256 of the whole plan without `id` (each `wording_waiting` row's `adopt` included, §5.14.7), as JSON with sorted keys and no spaces. Saving the plan reformatted keeps it; changing any value doesn't. **The plan file is never edited**, by a person or an agent: what a run decides about an item is an argument of `sync apply`.
 - `brain`, `snapshot` and `read_from`: the snapshot's `brain`, `digest` and `read_from`.
 - `baseline`: one hash over what the comparison read in the brain: the bytes of each note a row matched and of each pending `notion_correction` and `tracked_task`, by id, and the `id` of the last plan in the pull record's `plans` (none → `null`).
 - `options`: the options `sync plan` ran with.
