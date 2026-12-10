@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 
 import { blockOf, aroundBlock } from "./upgrade-0-12-fixture.ts";
 import { committedFixture, tempRepo } from "./fixture-templates.ts";
-import { brain, testPackageRoot } from "./helpers.ts";
+import { brain, brainOnPath, testPackageRoot } from "./helpers.ts";
 import { run as product } from "./skills-fixtures.ts";
 
 const exec = promisify(execFile);
@@ -796,6 +796,9 @@ test("brain link: no paragraph with the module off, for an ended workflow, for a
 
 test("brain upgrade refreshes what link wrote in a plain folder's Factory, after the repos entries, with the module off too and without the paragraph (2026-11-25, answer 1 B)", async (context) => {
   const c = await setup(context);
+  const savedPath = process.env.PATH;
+  context.after(() => { process.env.PATH = savedPath; });
+  process.env.PATH = (await brainOnPath(dirname(c.dir))).PATH;
   const { path, id } = await plain(context, c);
   await connect(c, id, path);
   assert.equal((await link(c, path)).code, 0);
