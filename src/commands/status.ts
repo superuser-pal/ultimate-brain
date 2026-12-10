@@ -90,7 +90,7 @@ export const statusCommand: Command = {
     const home = environment.homeDirectory ?? homedir();
     const skills = statusSkills(brain!.root, installedProduct(), homeOf(environment.env));
     const facts = await scheduleFacts(brain!.root, brain!.config, env, home, now, environment.secureStore, environment.hostname);
-    const { attention } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
+    const { attention, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
     const data = {
       schema_version: brain!.config.schema_version,
       owner: (brain!.config.owner as Record<string, unknown>).name,
@@ -112,6 +112,7 @@ export const statusCommand: Command = {
       weekly_snapshot: weeklySnapshotPath(brain!.root, environment.homeDirectory ?? homedir()),
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
       branch,
+      packs: input.packs,
       attention,
     };
     const setup = setupLine(data.setup);

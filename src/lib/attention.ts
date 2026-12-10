@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 
 import { isRecord } from "./input.ts";
+import { packOldMessage, type PackStatus } from "./pack.ts";
 import { logLinesOf } from "./runs.ts";
 import { JOB_NAMES, scheduleSetting, type Job } from "./schedule.ts";
 import type { ScheduleFacts } from "./schedule-status.ts";
@@ -33,6 +34,7 @@ export interface AttentionInput {
   backlog: boolean;
   repos: ReadonlyArray<{ name: string; path: string; found: boolean }>;
   tasksStatusNote: string | null;
+  packs: readonly PackStatus[];
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
 }
@@ -131,6 +133,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (input.skills.competing.length > 0) add("skills-competing", `${input.skills.competing.length} competing skill copies; see data.skills.competing and remove them.`, [String(input.skills.competing.length)]);
   if (input.backlog) add("backlog", "Backlog growing: run more often or raise the budget.");
   if (input.tasksStatusNote !== null) add("tasks-status", input.tasksStatusNote);
+  for (const pack of input.packs) if (pack.old === true) add(`pack-old:${pack.destination}`, packOldMessage(pack), [pack.destination, pack.made ?? ""]);
   return out;
 }
 

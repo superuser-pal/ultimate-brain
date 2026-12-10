@@ -5,6 +5,7 @@ import { attentionOf, fingerprinted, prerequisitesOf, type Attention, type Atten
 import { branchCheck } from "./branch.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
+import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
 import { unattendedRuns } from "./runs.ts";
 import { scheduleFacts, type ScheduleFacts } from "./schedule-status.ts";
@@ -73,6 +74,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     backlog: (await unattendedRuns(root)).backlog,
     repos,
     tasksStatusNote: context.tasksStatusNote ?? null,
+    packs: await packsOf({ root, config }, now),
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: await prerequisitesOf(root),
   };
