@@ -582,3 +582,38 @@ test("a folder that can't be read doesn't stop a pack", { skip: process.platform
     await chmod(locked, 0o755);
   }
 });
+
+test("a path in any folder of schema §2's tree is a file of the brain", async () => {
+  const schema = await readFile(join(import.meta.dirname, "..", "spec", "schema.md"), "utf8");
+  const tree = /^## 2\. Folder layout\n\n```text\n([\s\S]*?)```/m.exec(schema)![1]!;
+  const folders = [...new Set([...tree.matchAll(/^├── ([\w.]+)\/|^└── ([\w.]+)\//gm)].map((match) => match[1] ?? match[2]!))];
+  assert.ok(folders.includes("_agreed") && folders.includes("_connected") && folders.includes(".claude"), folders.join(", "));
+  const carried = carriedText(join(import.meta.dirname, "no-such-brain"), [], []);
+  assert.deepEqual(folders.filter((folder) => carried(`See ${folder}/quokka.json`, "AGENTS.md") !== "See a note"), []);
+});
+
+test("a pulled source, a connected database, its row and the files of _connected/ put nothing in a pack", async (context) => {
+  const dir = await fixtureCopy(context);
+  assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
+  const before = [await read(dir, FULL), await read(dir, SHORT)];
+
+  const source = (id: string, path: string, extra: Record<string, unknown>) =>
+    put(dir, path, { id, type: "source", title: "Quokka source", summary: "Quokka.", area: AREA, projects: [PROJECT], people: [MARIA], ...dates, ...extra }, "The quokka text.\n");
+  await source("src-aaaa0001", "sources/apps/2026-12-01-quokka-mail.md", { source_key: "app:gmail/a1", kind: "email", pulled_by: "gmail" });
+  await source("src-aaaa0002", "sources/apps/2026-12-01-quokka-row.md", { source_key: "app:sheets/s1/r1", kind: "row", pulled_by: "database:quokka" });
+  await mkdir(join(dir, "_connected"));
+  await writeFile(join(dir, "_connected/gmail.json"), JSON.stringify({ app: "gmail", take: "Quokka mail", tag: "Quokka", tag_name: "Quokka", area: AREA, never: ["quokka bank"], when: "catch-up" }));
+  await writeFile(join(dir, "_connected/passed.json"), JSON.stringify({ files: [{ rule: "drive", key: "app:drive/f1", path: "quokka plan.pdf" }], skipped: [] }));
+  const config = JSON.parse(await read(dir, "brain.json"));
+  config.databases = [{ name: "quokka", title: "Quokka clients", app: "notion", id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", area: AREA, state: "source", write: "no", purpose: "Quokka clients" }];
+  await writeFile(join(dir, "brain.json"), JSON.stringify(config));
+  assert.equal((await cli(dir, ["index"])).code, 0);
+  assert.match(await read(dir, "AGENTS.md"), /^- Quokka clients \(quokka\)/m);
+
+  const run = await cli(dir, ["pack", "chatgpt"]);
+  assert.equal(run.code, 0, run.text);
+  assert.deepEqual([await read(dir, FULL), await read(dir, SHORT)], before);
+  await rules(dir, "- See [mail](sources/apps/2026-12-01-quokka-mail.md), sources/apps/2026-12-01-quokka-row.md and _connected/quokka.json");
+  assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
+  assert.ok((await read(dir, FULL)).includes("- See mail, a note and a note\n"));
+});

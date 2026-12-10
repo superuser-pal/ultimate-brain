@@ -23,7 +23,7 @@ const FROM_HERE = /^\.\.?\//;
 const HOST = /^[\w-]+(?:\.[\w-]+)+$/;
 
 const folded = (path: string): string => path.normalize("NFC").toLowerCase();
-const OWN_FOLDERS = new Set<string>([...NOTE_FOLDERS, "log", "packs", "_connected", "_assistant", "_weekly", "_runs", ".claude"]);
+const OWN_FOLDERS = new Set<string>([...NOTE_FOLDERS, "log", "packs", "_connected", "_assistant", "_weekly", "_agreed", "_runs", ".claude"]);
 const FOLDER_NAMES = new Set<string>([...OWN_FOLDERS, "briefs", "people", "orgs", "meetings", "decisions", "questions", "references", "notion", "files", "text", "apps", "agents"]);
 
 function inOwnFolder(path: string): boolean {
