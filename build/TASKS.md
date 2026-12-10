@@ -215,7 +215,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-492 | The CLI refuses an empty capture as a source | `spec/cli.md`, `src/`, `tests/` | contract first | `todo` |
 | CC-493 | Sort, Home on the top page, the Areas buttons and a template without Example rows: decision 0136 and migration 0033 | decisions, `docs/notion-space-design.md`, `notion/`, `spec/setup.md`, `tests/` | the author's decisions of 2026-12-07 | `done` (#580) |
 | CC-494 | The skills for 0136's layout, in 0.20.0's fork release | the fork, then `.agents/skills/` | after CC-493; in CC-381's release | `todo` |
-| CC-504 | Faster merges: one test run per push, `done` before the review, only serious findings block (0143) | decisions, `.github/`, `scripts/task.mjs`, `tests/`, `.claude/agents/`, AGENTS.md, docs/releasing.md | the author's yes of 2026-12-10 | `in progress` |
+| CC-504 | Faster merges: one test run per push, `done` before the review, only serious findings block (0143) | decisions, `.github/`, `scripts/task.mjs`, `tests/`, `.claude/agents/`, AGENTS.md, docs/releasing.md | the author's yes of 2026-12-10 | `done` (#593) |
 
 ### CC-376 · The seven checks that open 0.20.0, then its scope review (0112 §15) · `done` (#550)
 **Release:** 0.20.0
@@ -667,7 +667,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Acceptance:** a synthetic note whose frontmatter doesn't parse puts none of its text and not its file name in the normal or the `--json` output of `query` (both modes), `recall` (each mode), `reflect --candidates` and `weekly plan`, nor its text in `index`'s, and `brain lint` still shows the parser's message; the PR names every other command checked; `query --types proposal` is `USAGE`, and no skill, spec or test used it; tests call the module directly: an interrupted write and a broken pin are refused, another project's memory, a draft memory and a proposal are never returned, and a partly withheld note comes back with no `raw` and none of its excluded text; a recorded output of each mode of both commands, taken before the change, is unchanged; in `recall --list`, an Area with an excluded claim shows no title, path, alias or `track` line in either output, one without is unchanged, and it comes back by name once nothing in it is excluded; `npm test`, `npm run test:scripts`, `npm run typecheck`, `npm run test:package`, `npm run lint:comments`, the leak and PR format checks pass.
 **The author's answer (2026-12-10):** yes, `brain recall --list` hides the title of an Area that has an excluded claim and shows it by its id (asked in #591; until then it showed a title `query --read` withholds).
 
-### CC-504 · Faster merges: one test run per push, done before the review, and only serious findings block · `in progress`
+### CC-504 · Faster merges: one test run per push, done before the review, and only serious findings block · `done` (#593)
 **Release:** 0.20.0
 **Changelog:** development only: a PR's push is tested once, its task is `done` before the review, and only serious findings block the pass.
 **Added by the author's yes of 2026-12-10:** on #582 to #591 CI took 8 to 16 minutes and ran twice per push, the done commit started it again with one more review round, and several rounds were for small findings only.
