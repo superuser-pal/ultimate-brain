@@ -17,6 +17,7 @@ export const applyCommand: Command = {
     const dryRun = args.options["dry-run"] === true;
     const workspace = await Workspace.open(brain!);
     const result = applyAll(workspace, input, { now, recordOnly: args.options["record-only"] === true });
+    workspace.refuseUnreadableAgreed();
     const warnings = lintWarnings(workspace.warnings());
 
     if (!dryRun) {

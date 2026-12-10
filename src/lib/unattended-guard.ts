@@ -6,7 +6,7 @@ export function refuseWhileJobRuns(command: string, env: NodeJS.ProcessEnv = pro
   if (job === undefined || job === "" || !GOVERNING_COMMANDS.includes(command)) return;
   throw new BrainError(
     "NOT_IN_A_JOB",
-    `Nothing was changed: brain ${command} changes what governs the brain, and the scheduled job ${job} is running. Leave it for a session with the user.`,
+    `Nothing was changed: brain ${command} is only for the user to ask for, and the scheduled job ${job} is running. Leave it for a session with the user.`,
     { command, job },
   );
 }

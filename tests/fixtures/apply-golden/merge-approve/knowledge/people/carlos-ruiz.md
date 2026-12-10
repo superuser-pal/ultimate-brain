@@ -7,7 +7,7 @@ lifecycle: archived
 org: org-6d1f9z3k
 aliases: [Carlos]
 projects: [prj-9x4t1b7e]
-sources: [mtg-5r2k8v3a]
+sources: [mtg-5r2k8v3a, mtg-8c4n2p7w]
 relations:
   - type: superseded_by
     target: per-3h8w2n6c

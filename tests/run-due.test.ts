@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
-import { JOB_TABLE } from "../src/lib/job-table.ts";
+import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
@@ -89,8 +89,8 @@ function store(value: string | null = null): SecureStore {
 const NO_INPUTS: Ledger["inputs"] = {};
 const LISTED: Ledger["places"] = { notion: { state: "listed" } };
 
-async function keepLedger(brain: string, slot: string, inputs = NO_INPUTS, places = LISTED): Promise<void> {
-  const { started } = JSON.parse(await readFile(join(brain, "_runs", "catch-up.json"), "utf8")).runs.at(-1);
+async function keepLedger(brain: string, slot: string, inputs = NO_INPUTS, places = LISTED, attempt?: string): Promise<void> {
+  const started = attempt ?? JSON.parse(await readFile(join(brain, "_runs", "catch-up.json"), "utf8")).runs.at(-1).started;
   const ledger: Ledger = { id: "led-7k2m9q4x", mode: "unattended", only: null, slot, attempts: [started], touched: started, snapshot: null, places, inputs, steps_failed: [], finished: null, logged: false, counts: null };
   await writeLedgers(brain, await readLedgers(brain), [ledger]);
 }
@@ -374,6 +374,35 @@ test("the write list: a run that writes outside its job's list is failed with th
   assert.deepEqual([kept.json.data.run.outcome, kept.json.data.run.reason], ["complete", undefined], "the user's uncommitted work isn't the run's");
 });
 
+test("the catch-up's write list holds no pull from another app, and the connected Notion databases' marked rows read and queued", async (context) => {
+  const { words, writeList } = JOB_TABLE["catch-up"];
+  assert.match(words.reads, /the rows you marked in each connected Notion database in source mode whose switch is on \(only their mapped properties\); no pull from your email, chat, file or sheet apps$/);
+  assert.match(words.writes, /a connected database's check; _connected\/passed\.json$/);
+  assert.match(words.never, /writes to a database of yours, or offers to connect one$/);
+  assert.deepEqual(["_connected/passed.json", "sources/notion/row.md", "_proposals/part.md"].map((path) => allowedPath(writeList, path)), [true, true, true]);
+  assert.deepEqual(["_connected/gmail.json", "_connected/drive.json", "_connected/slack.json"].map((path) => allowedPath(writeList, path)), [false, false, false]);
+  assert.equal(allowedPath(JOB_TABLE["weekly-review"].writeList, "_connected/passed.json"), false);
+
+  const entry = { name: "clients", title: "Clients", app: "notion", id: "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3", area: "area-2m7c4h8n", purpose: "Our clients", write: "no", state: "source", map: { title: { name: "Name", id: "title" }, tag: { name: "For the brain", id: "t" } }, check: { state: "new" } };
+  const change = async (edit: (config: any) => void) => {
+    const w = await world(context);
+    const path = join(w.dir, "brain.json");
+    const config = JSON.parse(await readFile(path, "utf8"));
+    config.databases = [structuredClone(entry)];
+    await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), {
+      agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async () => {
+        edit(config);
+        await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+      }).process,
+    });
+    return [ran.json.data.run.outcome, ran.json.data.run.paths];
+  };
+  assert.deepEqual(await change((config) => { config.databases[0].check = { state: "passed", at: "2026-11-21T07:00:00Z" }; }), ["complete", undefined]);
+  assert.deepEqual(await change((config) => { config.databases[0].write = "yes"; }), ["failed", ["brain.json"]]);
+  assert.deepEqual(await change((config) => { config.settings.switches = { gmail: "on" }; }), ["failed", ["brain.json"]]);
+});
+
 test("the write list: a file edited before the run and restored, edited again or deleted during it is reported; one left alone isn't", async (context) => {
   const w = await world(context);
   const names = ["again.txt", "alone.txt", "gone.txt", "restored.txt"];
@@ -448,6 +477,7 @@ test("the run ledger: a catch-up that says complete is failed when it left an in
     ["nothing", ({ cwd }) => keepLedger(cwd, SLOT_21, NO_INPUTS, unreachable), { open: 0, places: ["notion:unreachable"] }, "didn't account for everything: Notion unreachable."],
     ["complete", none, { open: 0, places: ["all"] }, "didn't list its inputs."],
     ["complete", ({ cwd }) => keepLedger(cwd, iso(2026, 11, 20, 7, 30)), { open: 0, places: ["all"] }, "didn't list its inputs."],
+    ["complete", ({ cwd }) => keepLedger(cwd, SLOT_21, NO_INPUTS, LISTED, iso(2026, 11, 21, 7, 45)), { open: 0, places: ["all"] }, "didn't list its inputs."],
   ];
   for (const [word, ledger, left, words] of cases) {
     const w = await world(context);

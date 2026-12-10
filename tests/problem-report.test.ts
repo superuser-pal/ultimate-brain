@@ -174,6 +174,7 @@ test("the refusing pass fails closed on each kind of private string the brain ho
     ["home", `kept at ${join(home, "brain")}`, "home-path"],
     ["Notion id", "row a1000000-0000-4000-8000-000000000004", "id"],
     ["Notion id without dashes", "row a1000000000040008000000000000004", "id"],
+    ["Notion id after a title in a link", "see https://www.notion.so/Orchard-plan-0123456789abcdef0123456789abcdef", "id"],
     ["email", "from someone@example.invalid", "email"],
     ["key", ["github", "pat", "A".repeat(50)].join("_"), "key"],
   ];

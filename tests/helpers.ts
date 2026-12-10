@@ -5,6 +5,7 @@ import { basename, delimiter, dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 
 import { runCli, type CliIo } from "../src/cli.ts";
+import { AGREED_PATH, baselineNotes, serializeAgreed } from "../src/lib/agreed.ts";
 import { scanNotes } from "../src/lib/notes.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { planStructure } from "../src/lib/structure.ts";
@@ -81,6 +82,11 @@ export async function fixtureCopy(context: TestContext): Promise<string> {
   // cpSync: several times faster than fs.promises.cp for a tree of small files.
   cpSync(prepared, brain, { recursive: true });
   return brain;
+}
+
+export async function agreeAllNotes(root: string): Promise<void> {
+  mkdirSync(join(root, dirname(AGREED_PATH)), { recursive: true });
+  await writeFile(join(root, AGREED_PATH), serializeAgreed(baselineNotes((await scanNotes(root)).notes)));
 }
 
 const initTemplates = new Map<string, Promise<{ folder: string; run: CliRun }>>();

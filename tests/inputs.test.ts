@@ -9,6 +9,7 @@ import { WRITING_COMMANDS } from "../src/lib/command-lists.ts";
 import { countsOf, leftOutWords } from "../src/lib/inputs-counts.ts";
 import { inputId, readLedgers, updateLedger, writeLedgers, writeWhenFree, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { markLogged } from "../src/lib/inputs-log.ts";
+import { passageHash } from "../src/lib/selection.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { fixtureCopy, testPackageRoot, withPassages } from "./helpers.ts";
 import { emptyReplies } from "./pull-fixture.ts";
@@ -20,6 +21,7 @@ const DAY = "2026-12-10";
 const at = (time: string) => `${DAY}T${time}:00Z`;
 const INBOX = "a1000000-0000-4000-8000-00000000000c";
 const MEETINGS = "a1000000-0000-4000-8000-000000000005";
+const AREA = "area-2m7c4h8n";
 const PRIVATE = "Zanzibar payroll";
 const row = (number: number) => `c5000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 const keyOf = (page: string) => `notion:${page}`;
@@ -577,6 +579,74 @@ test("a pull plan's items are inputs, its left counts, and dropped needs pull re
   assert.equal((await finish(world, off.run, at("06:41"))).complete, true);
   await writeFile(plan, JSON.stringify({ rule: "gmail" }));
   assert.equal((await refused(world, ["inputs", "list", "--pull", plan], at("06:42"))).code, "INPUT_INVALID");
+});
+
+async function planOf(world: World, rule: string, items: Json[], time: string): Promise<{ path: string; plan: Json }> {
+  const plan = await ok(world, ["pull", "plan", rule], time, { items });
+  const path = join(world.home, `plan-${rule.replace(":", "-")}.json`);
+  await writeFile(path, JSON.stringify(plan));
+  return { path, plan };
+}
+
+test("a pulled mail is an input, from pull plan to pull record", async (context) => {
+  const world = await newWorld(context);
+  await ok(world, ["pull", "rule", "gmail"], at("06:00"), { take: "Client emails", tag: "For the brain", tag_name: "For the brain", area: AREA, never: ["anything from my bank"], when: "catch-up" });
+  await ok(world, ["switch", "on", "gmail"], at("06:00"));
+  const mail = (id: string) => ({ id, tags: ["For the brain"], changed: at("01:00") });
+  const { path, plan } = await planOf(world, "gmail", ["thread001", "thread002", "thread003"].map(mail), at("06:01"));
+  const listed = await list(world, at("06:02"), [], ["--pull", path]);
+  const [taken, never, failed] = ["thread001", "thread002", "thread003"].map((id) => `app:gmail/${id}`) as [string, string, string];
+  assert.deepEqual(new Set(listed.open.map((input: Json) => `${input.kind} ${input.key}`)), new Set([taken, never, failed].map((key) => `pulled ${key}`)));
+  await writeSource(world, taken, at("06:03"), { kind: "email", pulled_by: "gmail" });
+  await ok(world, ["pull", "record", "gmail"], at("06:04"), { plan, taken: [taken], never: [never], failed: [failed] });
+  await close(world, listed.run, inputId(taken), at("06:05"), "--taken", "--no-notes");
+  await close(world, listed.run, inputId(never), at("06:05"), "--dropped");
+  assert.equal((await notClosed(world, listed.run, inputId(failed), at("06:05"), "--dropped")).code, "INPUT_NOT_SETTLED");
+  assert.deepEqual(idsOf((await finish(world, listed.run, at("06:06"))).open), [inputId(failed)]);
+});
+
+test("a ticked row of a connected Notion database is an input of a scheduled run, new or changed", async (context) => {
+  const world = await newWorld(context);
+  await ok(world, ["database", "add", "clients", "--title", "Clients", "--app", "notion", "--area", AREA, "--purpose", "Our clients", "--write", "no", "--id", "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3"], at("05:00"));
+  await ok(world, ["database", "connect", "clients", "--mode", "source"], at("05:00"), { map: { title: { name: "Name", id: "title" }, status: { name: "Stage", id: "s" }, tag: { name: "For the brain", id: "t" } } });
+  await ok(world, ["switch", "on", "database:clients"], at("05:00"));
+  const rule = "database:clients";
+  let before: string | null = null;
+  for (const [hour, status] of [["06", "Proposal"], ["07", "Won"]] as const) {
+    const { path, plan } = await planOf(world, rule, [{ id: row(1), tags: ["checked"], values: { title: PRIVATE, status } }], at(`${hour}:01`));
+    const listed = await list(world, at(`${hour}:02`), [], ["--unattended", "--pull", path]);
+    assert.deepEqual(listed.open.map((input: Json) => [input.kind, input.key, input.place, input.before]), [["pulled", keyOf(row(1)), `pull:${rule}`, before]]);
+    assert.equal((await notClosed(world, listed.run, idOf(row(1)), at(`${hour}:03`), "--taken", "--no-notes")).code, "INPUT_NOT_SETTLED");
+    const source = await writeSource(world, keyOf(row(1)), at(`${hour}:03`), { kind: "row", pulled_by: rule, ...(before === null ? {} : { replaces: before }) });
+    await ok(world, ["pull", "record", rule], at(`${hour}:04`), { plan, taken: [keyOf(row(1))] });
+    const closed = await close(world, listed.run, idOf(row(1)), at(`${hour}:05`), "--taken", "--no-notes");
+    assert.equal(closed.closed[0].source, source);
+    assert.deepEqual((await finish(world, listed.run, at(`${hour}:06`))).counts, { inputs: 1, left: 0, skipped: 0, open: 0, failed: 0 });
+    assert.equal((await ledgerText(world)).includes("Zanzibar"), false);
+    await logLine(world, at(`${hour}:07`));
+    before = source;
+  }
+});
+
+test("an empty capture or a wrong quote that note new refuses leaves its input open", async (context) => {
+  const world = await newWorld(context);
+  const listed = await list(world, at("06:30"), [inboxRow(row(1)), inboxRow(row(2))]);
+  const source = (page: string, kind: string, body: string) => ({ type: "source", id: "src-5h2k8q1w", title: "A capture", file_date: DAY, frontmatter: { source_key: keyOf(page), kind }, body });
+  const empty = await cli(world, ["note", "new"], at("06:31"), { notes: [source(row(1), "capture", "\n")] });
+  assert.match(JSON.stringify(empty.json.error), /EMPTY_CAPTURE/);
+  const text = "The depot opens at seven every morning.";
+  const body = `<!-- passage ¶1 item s1 -->\n${text}\n`;
+  const extract = ["id: src-qc1a3b4c", "type: source", "title: Depot call", `source_key: ${keyOf(row(3))}`, "kind: minutes", "extract: true", `extract_of: ${row(3)}`, "extract_version: 1", `transcript_hash: ${"a".repeat(64)}`, "selection: []", "passages:", "  - n: 1", `    hash: "${passageHash(text)}"`, "    items: [s1]", `content_hash: sha256:${sha(body)}`, `captured: ${at("05:00")}`, `created: ${DAY}`, `updated: ${DAY}`];
+  await writeFile(join(world.dir, "sources", "notion", `${DAY}-depot-call.md`), `---\n${extract.join("\n")}\n---\n${body}`);
+  const passage = `src-qc1a3b4c#¶1:${passageHash(text)}`;
+  const question = { type: "question", title: "When does the depot open?", frontmatter: { kind: "question", summary: "The depot's hours.", sources: ["src-5h2k8q1w", "src-qc1a3b4c"] }, body: `They said "the depot closes at seven every morning". ^[${passage}]\n` };
+  const quoted = await cli(world, ["note", "new"], at("06:31"), { notes: [source(row(2), "capture", "The depot has new hours.\n"), question] });
+  assert.match(JSON.stringify(quoted.json.error), /quote-not-in-passage/);
+  for (const page of [row(1), row(2)]) {
+    for (const outcome of [["--taken"], ["--taken", "--no-notes"], ["--empty"]]) assert.equal((await notClosed(world, listed.run, idOf(page), at("06:32"), ...outcome)).code, "INPUT_NOT_SETTLED", outcome.join(" "));
+  }
+  const ended = await finish(world, listed.run, at("06:33"));
+  assert.deepEqual([ended.complete, ended.counts.open, ended.open.some((input: Json) => input.written !== undefined)], [false, 2, false]);
 });
 
 test("the Notion database a scheduled run reads is expected, with a plan or not", async (context) => {

@@ -16,10 +16,12 @@ export interface SchemaSet {
   workflow(def: string): ValidateFunction;
   assistant(def: string): ValidateFunction;
   weekly(def: string): ValidateFunction;
+  agreed: ValidateFunction;
+  connected(def: string): ValidateFunction;
   knownKeys(type: string): ReadonlySet<string> | undefined;
 }
 
-const KNOWLEDGE_TYPES = new Set([
+export const KNOWLEDGE_TYPES: ReadonlySet<string> = new Set([
   "domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory",
 ]);
 
@@ -37,6 +39,8 @@ export function loadSchemas(): SchemaSet {
   const workflow = read("workflow.schema.json");
   const assistant = read("assistant.schema.json");
   const weekly = read("weekly.schema.json");
+  const agreed = read("agreed.schema.json");
+  const connected = read("connected.schema.json");
 
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   ajv.addSchema(note);
@@ -48,6 +52,8 @@ export function loadSchemas(): SchemaSet {
   ajv.addSchema(workflow);
   ajv.addSchema(assistant);
   ajv.addSchema(weekly);
+  ajv.addSchema(agreed);
+  ajv.addSchema(connected);
 
   const keys = (schema: JsonObject | undefined): string[] => [
     ...Object.keys(schema?.properties ?? {}),
@@ -71,6 +77,8 @@ export function loadSchemas(): SchemaSet {
     workflow: (def) => ajv.getSchema(`${workflow.$id}#/$defs/${def}`)!,
     assistant: (def) => ajv.getSchema(`${assistant.$id}#/$defs/${def}`)!,
     weekly: (def) => ajv.getSchema(`${weekly.$id}#/$defs/${def}`)!,
+    agreed: ajv.getSchema(agreed.$id)!,
+    connected: (def) => ajv.getSchema(`${connected.$id}#/$defs/${def}`)!,
     knownKeys: (type) => known.get(type),
   };
   return cached;
