@@ -6,6 +6,7 @@ import { isRecord } from "./input.ts";
 import type { ParsedLogLine } from "./log.ts";
 import { JOB_NAMES, scheduleSetting, type Job } from "./schedule.ts";
 import type { ScheduleFacts } from "./schedule-status.ts";
+import type { ChangedHook } from "./secret-scan.ts";
 import type { StatusSkills } from "./skills-pin.ts";
 import { dayMonth, whenOf } from "./slots.ts";
 
@@ -34,6 +35,7 @@ export interface AttentionInput {
   schedule: ScheduleFacts;
   weeklyUnfinished: { week: string; started: string; mode: string } | null;
   backlog: boolean;
+  changedHook: ChangedHook | null;
   repos: ReadonlyArray<{ name: string; path: string; found: boolean }>;
   tasksStatusNote: string | null;
   modules: Record<string, boolean>;
@@ -46,7 +48,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
 };
 
 const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|run-problem:.*|run-missed:.*)$/;
-const COMPUTER = /^(schedule-.*|repo-not-found:.*|backup-.*)$/;
+const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*)$/;
 const FACTS_ONLY = /^backup-ahead$/;
 
 export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
@@ -56,6 +58,7 @@ const PROBLEM_WORDS: Record<string, string> = {
   exit: "stopped with an error",
   "no-outcome": "stopped with an error",
   died: "was stopped before it finished",
+  "git-unreadable": "couldn't be checked for what it changed, because Git couldn't be read; check the brain in a session",
   "skill-missing": "didn't find its skill: say \"upgrade my brain\"",
   "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
   "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
@@ -145,6 +148,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (block.entry.matches === false) add("schedule-mismatch", 'Your schedule on this computer doesn\'t match the brain\'s: say "schedule my brain".');
   if (scheduleSetting(input.config) === "on") add("schedule-not-recorded", 'Your schedule isn\'t in the brain yet: say "schedule my brain".');
   if (block.entry.old.length > 0) add("schedule-old-entries", 'Your schedule still uses its old entries on this computer: say "schedule my brain" to update them.', [...block.entry.old]);
+  if (input.changedHook !== null) add("secret-scan-hook", `The brain's secret scan hook was changed in this clone, so brain upgrade leaves it as it is: ${input.changedHook.path}.`, [input.changedHook.digest]);
   for (const repo of input.repos) if (!repo.found) add(`repo-not-found:${repo.name}`, `The linked repo ${repo.name} isn't at its path on this computer.`, [repo.path]);
   if (input.skills.state === "drift") add("skills-drift", `${input.skills.drift.length} skill file${input.skills.drift.length === 1 ? " differs" : "s differ"} from the pinned snapshot: run brain upgrade to restore ${input.skills.drift.length === 1 ? "it" : "them"}.`, [...input.skills.drift]);
   if (input.skills.competing.length > 0) add("skills-competing", `${input.skills.competing.length} competing skill copies; see data.skills.competing and remove them.`, [String(input.skills.competing.length)]);

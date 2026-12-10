@@ -32,7 +32,7 @@ import {
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
 import { clearFailedPush, recordFailedPush } from "../lib/backup.ts";
-import { hookLine, hookWarnings, installSecretScanHook } from "../lib/secret-scan.ts";
+import { hookLine, hookWarnings, installSecretScanHook, scanStoppedMessage } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
 const START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
@@ -363,7 +363,7 @@ export const upgradeCommand: Command = {
         await commitOnly(root, paths, `upgrade: ultimate brain ${version}, skills ${manifest!.name} ${manifest!.version}`);
         commit = (await exec("git", ["rev-parse", "--short", "HEAD"], { cwd: root })).stdout.trim();
       } catch (error) {
-        const reason = error instanceof GitFailure || error instanceof Error ? error.message : String(error);
+        const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? (error instanceof Error ? error.message : String(error));
         const left = await undoWrites(root, done, [...footprint.folders]);
         await restoreIndex(root, context, paths, before);
         throw new BrainError("UPGRADE_NOT_COMMITTED", [
@@ -389,8 +389,9 @@ export const upgradeCommand: Command = {
         }
       }
     }
-    const secretScan = await installSecretScanHook(root, dryRun);
-    warnings.push(...hookWarnings(secretScan));
+    const hook = await installSecretScanHook(root, dryRun);
+    const secretScan = hook.result;
+    warnings.push(...hookWarnings(hook));
     const migrations = await notionMigrations(product.root, brain!.config);
     let definitionsDiffer = false;
     if (!dryRun) {
