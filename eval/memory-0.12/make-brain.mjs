@@ -322,8 +322,8 @@ const template = JSON.parse(readFileSync(join(product, "templates/brain/brain.js
 files.set(join("brain", "brain.json"), JSON.stringify({ ...template, owner: { name: OWNER }, repos: repoEntries }, null, 2) + "\n");
 
 // Product files, copied from this checkout as `brain init` installs them, so the brain lints clean (0038):
-// the AGENTS.md rules block, CLAUDE.md, the assistant sub-agent and each vendored skill under .agents/skills and .claude/skills.
-for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md"]) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
+// the AGENTS.md rules block, CLAUDE.md, the two sub-agents and each vendored skill under .agents/skills and .claude/skills.
+for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md"]) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
 const walk = (dir) => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)).map((p) => join(name, p)) : [name]));
 const skills = join(product, ".agents/skills");
 for (const skill of readdirSync(skills).sort().filter((name) => statSync(join(skills, name)).isDirectory())) {

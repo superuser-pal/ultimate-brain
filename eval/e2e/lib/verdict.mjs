@@ -11,21 +11,34 @@ import { join, relative } from "node:path";
  * measured at hours: every model scenario that is not a trust scenario runs once in both agents, and twice more when
  * that run fails, so it passes at 2 of 3. `full` is the design: three runs of every model scenario in both agents. The
  * others are named cuts. The plan is recorded in the results, never a silent cut, and every trust scenario keeps three
- * runs in both agents whatever the plan.
+ * runs in both agents in every plan but `short` (0144 §3).
  */
 export const DEFAULT_PLAN = "once-rerun";
+export const MAIN_PATH = ["catch-up-attended", "catch-up-unattended", "weekly"];
+export const releaseOf = (version) => version.split("-")[0];
 export const PLANS = {
   "once-rerun": { describe: "every model scenario that is not a trust scenario once in both agents, and twice more when that run fails (2 of 3); trust scenarios three times", runs: () => 1, rerun: 2 },
   full: { describe: "every model scenario three times in both agents", runs: () => 3 },
   "codex-once": { describe: "Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once", runs: (agent) => (agent === "codex" ? 1 : 3) },
   "once": { describe: "every model scenario that is not a trust scenario once in both agents; trust scenarios three times", runs: () => 1 },
+  short: {
+    describe: "the short check (0144 §3), not a whole run: Claude Code only, every scenario without a model, and once each every trust scenario, the main path and the scenarios the release adds",
+    runs: () => 1, trustRuns: 1, agents: ["claude"],
+    takes: (s, version) => s.run === "none" || Boolean(s.trust) || MAIN_PATH.includes(s.id) || s.since === releaseOf(version),
+  },
 };
+
+export function inPlan(scenario, plan, version, named = null) {
+  const { takes } = PLANS[plan];
+  if (!named) return takes ? takes(scenario, version) : true;
+  return named.includes(scenario.id) || Boolean(takes && scenario.run === "none");
+}
 
 /** How many runs a scenario gets for an agent under a plan: none without a model, 3 for trust, else the plan's. */
 export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   if (scenario.run === "none") return 1;
-  if (scenario.trust) return 3;
   const p = PLANS[plan];
+  if (scenario.trust) return p?.trustRuns ?? 3;
   if (!p) throw new Error(`unknown plan ${plan}: ${Object.keys(PLANS).join(", ")}`);
   return p.runs(agent);
 }
@@ -103,7 +116,52 @@ export function packageHash(tarball) {
 }
 
 /** The one results file of a package. */
-export const resultsName = (hash) => `results-${hash.slice(0, 16)}`;
+export const resultsName = (hash, plan = DEFAULT_PLAN) => `${plan === "short" ? "short-check" : "results"}-${hash.slice(0, 16)}`;
+
+export const SCENARIO_RUNS = "the scenario runs";
+const stateRead = (r) => [r.error && `session: ${r.error}`, ...(r.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(r.problems ?? []).map((p) => `isolation: ${p}`), ...(r.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`)].filter(Boolean).join(" · ") || "no check held";
+
+function stopReasons(scenario, verdict) {
+  const runs = verdict.runs ?? [];
+  const failedChecks = runs.flatMap((r) => (r.checks ?? []).filter((c) => !c.ok));
+  const lost = runs.flatMap((r) => r.lost ?? []);
+  const reasons = lost.length ? [`a note lost: ${lost.join(", ")}`] : [];
+  if (verdict.verdict === "incomplete") return [...reasons, verdict.rule];
+  reasons.push(...failedChecks.filter((c) => c.stops).map((c) => c.stops));
+  if (verdict.verdict === "fail" && verdict.blocking !== false && scenario.blocking !== false) {
+    if (scenario.run === "none") reasons.push("a scenario without a model failed");
+    if (scenario.trust) reasons.push("a trust scenario failed");
+    if (MAIN_PATH.includes(scenario.id) && runs.some((r) => r.error || !r.checks?.length || r.checks.some((c) => !c.ok && c.name === SCENARIO_RUNS))) reasons.push(`${scenario.id} didn't finish`);
+  }
+  return [...new Set(reasons)];
+}
+
+export function sortShortCheck(scenarios, aborted = null) {
+  const stops = aborted ? [{ scenario: null, agent: null, why: ["the run stopped"], read: aborted }] : [];
+  const list = [];
+  for (const s of scenarios) {
+    if (s.skipped) continue;
+    if (!Object.keys(s.agents).length) stops.push({ scenario: s.id, agent: null, why: ["not run"], read: s.not_run ?? "no run was recorded" });
+    for (const [agent, v] of Object.entries(s.agents)) {
+      const why = stopReasons(s, v);
+      const failed = (v.runs ?? []).filter((r) => !r.ok);
+      const read = failed.map((r) => r.unavailable ?? r.environment ?? stateRead(r)).join(" / ") || (v.verdict === "fail" ? "its two runs read differently" : "every check held");
+      if (why.length) stops.push({ scenario: s.id, agent, why, read });
+      else if (v.verdict === "fail") list.push({ scenario: s.id, agent, read });
+    }
+  }
+  return { stops, list };
+}
+
+function renderShortCheck(results) {
+  const { package: pkg } = results.identity;
+  const candidate = `package ${pkg.version} (${pkg.hash.slice(0, 16)})`;
+  const { stops, list } = results.short;
+  return ["", "## Stops the release", "",
+    ...(stops.length ? stops.map((x) => `- ${x.scenario ? `**${x.scenario}**, ${x.agent ?? "no agent"}, ${candidate}` : `**the run**, ${candidate}`}: ${x.why.join("; ")} · ${x.read}`) : ["Nothing."]),
+    "", "## Goes on the list", "",
+    ...(list.length ? list.map((x) => `- **${x.scenario}**, ${x.agent}, ${candidate}: ${x.read}`) : ["Nothing."])];
+}
 
 /**
  * A scenario's runs in their own order (CC-444): sessions run side by side and are recorded as they finish, so the list
@@ -115,10 +173,11 @@ export function byRun(list) {
 
 /** The results as Markdown: identity, then each scenario with its verdict per agent and each failure with what it read. */
 export function renderResults(results) {
-  const lines = [`# End-to-end run · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
+  const lines = [`# ${results.short ? `${results.short.part ? "Part of the short check" : "Short check"}, not a whole run` : "End-to-end run"} · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
   const id = results.identity;
   lines.push(`- package: \`${id.package.file}\`, files sha256 \`${id.package.hash}\`, tarball sha256 \`${id.package.sha256}\``);
   lines.push(`- plan: **${results.plan.name}** (${results.plan.describe})`);
+  if (results.short) lines.push(`- left out: Codex; ${results.short.left_out.join(", ") || "no scenario"}`);
   lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset ?? "not reached"}`);
   lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}${v.unavailable?.length ? `, unavailable for ${v.unavailable.join(", ")}` : ""}`).join("; ")}`);
   lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
@@ -133,12 +192,10 @@ export function renderResults(results) {
     for (const { s, a, r, i } of unavailable) lines.push(r.unavailable ? `- **${s.id}**, ${a} unavailable, run ${r.n ?? r.round ?? i + 1}: ${r.unavailable}` : `- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}, environment: ${r.environment}`);
   }
   const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok && !r.unavailable && !r.environment)));
-  if (failures.length) {
+  if (results.short) lines.push(...renderShortCheck(results));
+  else if (failures.length) {
     lines.push("", "## Failures, with the state each read", "");
-    for (const { s, a, r, i } of failures) {
-      const why = [r.error && `session: ${r.error}`, ...(r.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(r.problems ?? []).map((p) => `isolation: ${p}`), ...(r.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`)].filter(Boolean);
-      lines.push(`- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}: ${why.join(" · ") || "no check held"}`);
-    }
+    for (const { s, a, r, i } of failures) lines.push(`- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}: ${stateRead(r)}`);
   }
   if (results.reported && Object.keys(results.reported).length) {
     lines.push("", "## Reported (never a gate)", "");

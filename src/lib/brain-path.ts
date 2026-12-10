@@ -56,6 +56,10 @@ export async function resolveBrainDirectory(
   return directory;
 }
 
+export function brainWasChosen({ brainFlag, env = process.env }: ResolveBrainDirectoryOptions): boolean {
+  return firstNonEmpty(brainFlag, env.BRAIN_DIR) !== undefined;
+}
+
 async function readConfiguredBrain(
   homeDirectory: string,
 ): Promise<{ brain: string; folder: string } | undefined> {

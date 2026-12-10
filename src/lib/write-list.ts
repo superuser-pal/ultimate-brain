@@ -27,6 +27,15 @@ async function git(root: string, args: readonly string[]): Promise<string | null
   }
 }
 
+async function headCommit(root: string): Promise<{ commit: string | null } | null> {
+  try {
+    return { commit: (await exec("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root, windowsHide: true })).stdout.trim() };
+  } catch (error) {
+    const noCommitYet = (error as { code?: unknown }).code === 1;
+    return noCommitYet ? { commit: null } : null;
+  }
+}
+
 async function readText(root: string, path: string): Promise<string | null> {
   try {
     return await readFile(join(root, path), "utf8");
@@ -59,29 +68,34 @@ export function porcelainPaths(output: string): string[] {
   return paths;
 }
 
-async function dirtyPaths(root: string): Promise<string[]> {
+async function dirtyPaths(root: string): Promise<string[] | null> {
   const output = await git(root, ["status", "--porcelain", "-z", "--untracked-files=all"]);
-  return output === null ? [] : porcelainPaths(output).filter((path) => !path.startsWith(RUNS_IGNORE));
+  return output === null ? null : porcelainPaths(output).filter((path) => !path.startsWith(RUNS_IGNORE));
 }
 
-export async function takeBaseline(root: string): Promise<Baseline> {
-  const head = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]))?.trim() || null;
+export async function takeBaseline(root: string): Promise<Baseline | null> {
+  const head = await headCommit(root);
+  const paths = await dirtyPaths(root);
+  if (head === null || paths === null) return null;
   const dirty = new Map<string, string>();
-  for (const path of await dirtyPaths(root)) dirty.set(path, await contentHash(root, path));
-  return { head, dirty, brainJson: await readText(root, "brain.json"), agentsMd: await readText(root, "AGENTS.md") };
+  for (const path of paths) dirty.set(path, await contentHash(root, path));
+  return { head: head.commit, dirty, brainJson: await readText(root, "brain.json"), agentsMd: await readText(root, "AGENTS.md") };
 }
 
-export async function changedSince(root: string, baseline: Baseline): Promise<string[]> {
+export async function changedSince(root: string, baseline: Baseline): Promise<string[] | null> {
   const changed = new Set<string>();
-  const head = (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]))?.trim() || null;
+  const now = await headCommit(root);
+  const dirty = await dirtyPaths(root);
+  if (now === null || dirty === null) return null;
+  const head = now.commit;
   if (head !== null && head !== baseline.head) {
     const range = baseline.head === null ? ["diff-tree", "--root", "-r", "--name-only", "-z", "--no-commit-id", head] : ["diff", "--name-only", "-z", `${baseline.head}..${head}`];
-    for (const path of (await git(root, range) ?? "").split("\0")) if (path !== "") changed.add(path);
+    const committed = await git(root, range);
+    if (committed === null) return null;
+    for (const path of committed.split("\0")) if (path !== "") changed.add(path);
   }
-  for (const path of await dirtyPaths(root)) {
-    const before = baseline.dirty.get(path);
-    if (before === undefined || before !== await contentHash(root, path)) changed.add(path);
-  }
+  for (const path of dirty) if (!baseline.dirty.has(path)) changed.add(path);
+  for (const [path, before] of baseline.dirty) if (before !== await contentHash(root, path)) changed.add(path);
   return [...changed].sort();
 }
 
@@ -117,9 +131,11 @@ function brainJsonAllowed(list: WriteList, before: string | null, after: string 
   return diffPaths(a, b).every((path) => path.length >= 3 && typeof path[1] === "number" && list.brainJson.some(([top, keys]) => top === path[0] && keys.includes(String(path[2]))));
 }
 
-export async function outsideWriteList(root: string, list: WriteList, baseline: Baseline): Promise<string[]> {
+export async function outsideWriteList(root: string, list: WriteList, baseline: Baseline | null): Promise<string[] | null> {
+  const changed = baseline === null ? null : await changedSince(root, baseline);
+  if (baseline === null || changed === null) return null;
   const outside: string[] = [];
-  for (const path of await changedSince(root, baseline)) {
+  for (const path of changed) {
     if (path === "AGENTS.md") {
       if (!list.agentsStructure || stripStructure(baseline.agentsMd) !== stripStructure(await readText(root, path))) outside.push(path);
       continue;
