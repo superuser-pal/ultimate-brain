@@ -51,14 +51,14 @@ test("a capture whose text is only a default name is refused, in any case and be
   const dir = await fixtureCopy(context);
   const before = await files(dir);
   assert.deepEqual(DEFAULT_CAPTURE_NAMES, ["Untitled", "Untitled capture", "New page"]);
-  const bodies = DEFAULT_CAPTURE_NAMES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`]);
+  const bodies = DEFAULT_CAPTURE_NAMES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`, `${name}\u0085`]);
   refusedAsEmpty(await noteNew(dir, ...bodies.map((body, index) => capture(index, body))), bodies.map((_, index) => index));
   assert.deepEqual(await files(dir), before);
 });
 
 test("a capture with a blank text is refused, whatever its spaces and its title", async (context) => {
   const dir = await fixtureCopy(context);
-  const bodies = ["", "\n", " \t\n ", " \n", "​", "⁠　﻿\n‍"];
+  const bodies = ["", "\n", " \t\n ", " \n", "​", "⁠　﻿\n‍", "\u0085", "\n\u0085 \n"];
   refusedAsEmpty(await noteNew(dir, ...bodies.map((body, index) => capture(index, body))), bodies.map((_, index) => index));
 });
 

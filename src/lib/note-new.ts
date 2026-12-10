@@ -246,7 +246,7 @@ export const DEFAULT_CAPTURE_NAMES = ["Untitled", "Untitled capture", "New page"
 const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
 
 function visibleText(text: string): string {
-  return text.replace(/\p{Cf}/gu, "").replace(/[\p{Zs}\t]+/gu, " ").trim().toLowerCase();
+  return text.replace(/\p{Cf}/gu, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
 }
 
 const NO_TEXT = new Set(["", ...DEFAULT_CAPTURE_NAMES.map(visibleText)]);
