@@ -56,3 +56,18 @@ export const READING_COMMANDS: readonly string[] = [
   "switch", "switch check",
   "secrets scan",
 ];
+
+export const GOVERNING_COMMANDS: readonly string[] = [
+  "init",
+  "config set", "config unset",
+  "repo add", "repo refresh", "repo unlink", "repo new",
+  "upgrade",
+  "modules on", "modules off",
+  "schedule install", "schedule remove", "schedule pause", "schedule resume", "schedule dismiss", "schedule token set", "schedule token remove",
+  "ack",
+  "status-line on", "status-line off",
+  "workflow set",
+  "factory add", "factory set", "factory archive",
+  "switch on", "switch off",
+  "secrets allow",
+];
