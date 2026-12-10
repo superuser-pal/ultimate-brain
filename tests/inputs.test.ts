@@ -8,6 +8,7 @@ import { runCli } from "../src/cli.ts";
 import { WRITING_COMMANDS } from "../src/lib/command-lists.ts";
 import { countsOf, leftOutWords } from "../src/lib/inputs-counts.ts";
 import { inputId, readLedgers, updateLedger, writeLedgers, writeWhenFree, type Ledger } from "../src/lib/inputs-ledger.ts";
+import { markLogged } from "../src/lib/inputs-log.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { fixtureCopy, testPackageRoot, withPassages } from "./helpers.ts";
 import { emptyReplies } from "./pull-fixture.ts";
@@ -345,6 +346,14 @@ test("log: no ledger is never a pass, and a ledger of another slot isn't this ru
   const own = await logLine(scheduled, at("06:34"), "failed=0");
   assert.match(own.data.line, new RegExp(` complete=yes slot=${at("06:00")}$`));
   assert.equal((await ledgersOf(world))[0]!.logged, true);
+});
+
+test("log: a ledger that can't be marked after the line is a warning, not an error", async (context) => {
+  const world = await newWorld(context);
+  const listed = await list(world, at("06:30"), []);
+  assert.deepEqual(await markLogged(world.dir, listed.run), []);
+  await writeFile(join(world.dir, "_runs", "inputs.json"), "{");
+  assert.deepEqual((await markLogged(world.dir, listed.run)).map((warning) => warning.code), ["LEDGER_NOT_CLOSED"]);
 });
 
 test("taken: the program looks for a source since the listing, its drafts in a review_notes, and a note or --no-notes", async (context) => {
