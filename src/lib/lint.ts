@@ -22,6 +22,7 @@ import { contextFor, eligibleNotes, indexNotes, loadSuppressions, restrictionOf 
 import { describeErrors, loadSchemas } from "./schemas.ts";
 import { deriveView, generatedBlockRange, type ViewKind } from "./views.ts";
 import { factoryProblems, orphanWorkflows } from "./factories.ts";
+import { connectedProblems } from "./connected.ts";
 import { databaseProblems, strayDatabaseSwitches } from "./databases.ts";
 import { listWorkflows, workflowRecordProblems } from "./workflow-store.ts";
 import { decodePath, linkTargets } from "./lint-links.ts";
@@ -78,7 +79,7 @@ const FOLDERS: Readonly<Record<string, RegExp>> = {
   question: /^knowledge\/questions\/[^/]+\.md$/,
   concept: /^knowledge\/concepts\/[^/]+\.md$/,
   reference: /^knowledge\/references\/[^/]+\.md$/,
-  source: /^sources\/(notion|files|text)\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/,
+  source: /^sources\/(notion|files|text|apps)\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/,
   memory: /^memories\/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2}-[^/]+\.md$/,
   proposal: /^_proposals\/[^/]+\.md$/,
 };
@@ -100,6 +101,7 @@ export function lintBrain(input: LintInput): Issue[] {
   for (const message of loadSuppressions(input.root).problems) add("error", "suppression-record", "_suppressions", 1, null, message);
   for (const message of readDismissals(input.root).problems) add("error", "assistant-dismissals", DISMISSALS_PATH, 1, null, message);
   for (const message of stateFileProblems(input.root)) add("error", "weekly-state", WEEKLY_STATE_PATH, 1, null, message);
+  for (const problem of connectedProblems(input.root, input.notes)) add("error", "connected-record", problem.path, 1, null, problem.message);
   for (const problem of workflowRecordProblems(input.root)) add("error", "workflow-record", problem.path, 1, null, `${problem.path} ${problem.message}`);
   for (const problem of input.problems) {
     if (problem.code === "NOT_A_NOTE") add("error", "not-a-note", problem.path, 1, null, problem.message);

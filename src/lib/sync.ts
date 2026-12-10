@@ -410,7 +410,7 @@ function wholeDocumentOf(workspace: Workspace, source: string): string | undefin
 
 export function hasInboxBody(note: Note): boolean {
   const kind = note.attributes.kind;
-  return note.type === "source" && kind !== undefined && kind !== "minutes" && kind !== "capture" && kind !== "task" && note.attributes.checked_from === undefined && note.attributes.attached_to === undefined;
+  return note.type === "source" && kind !== undefined && kind !== "minutes" && kind !== "capture" && kind !== "task" && kind !== "row" && note.attributes.checked_from === undefined && note.attributes.attached_to === undefined;
 }
 
 type KeyResultGroups = { read: boolean; lists: Map<string, Array<Record<string, unknown>>>; held: Map<string, Set<string>>; goalsWithRow: Set<string> };
@@ -808,7 +808,7 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     if (weeklyHistory(note)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "HISTORY" }); continue; }
     if ((isReport(note) && !modules.reports) || !typeIsOn(workspace.config, note.type)) { if (ids !== undefined) errors.push({ id: note.id, reason: "MODULE_OFF" }); continue; }
     if (note.type === "source" && note.attributes.attached_to !== undefined) continue;
-    if (note.type === "source" && note.attributes.kind === "task") { if (ids !== undefined) skipped.push({ id: note.id, reason: "NO_INBOX_ROW" }); continue; }
+    if (note.type === "source" && (note.attributes.kind === "task" || note.attributes.kind === "row")) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NO_INBOX_ROW" }); continue; }
     if (awaitsReview(note)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NOT_REVIEWED" }); continue; }
     const databaseId = databaseIdFor(workspace, database); if (databaseId === "") { warnings.push({ code: "DATABASE_NOT_CONFIGURED", message: `${database} database is not configured`, id: note.id }); continue; }
     if (note.type === "meeting" && typeof note.attributes.notion !== "string") { errors.push({ id: note.id, reason: "MEETING_NOT_PUBLISHED" }); continue; }
@@ -1161,13 +1161,24 @@ function putOwner(workspace: Workspace, put: (key: string, type: string, value: 
   else pending.push({ property, ids: [person.id] });
 }
 
-export function renderTasks(workspace: Workspace, targetId: string | undefined, input: unknown): TaskPayloads {
+const PULLED_TASK_BOUND = 3;
+
+function checkTaskBound(target: Note | undefined, items: number, asked: boolean): void {
+  const pulled = target?.type === "source" && target.attributes.pulled_by !== undefined;
+  if (asked && target !== undefined && !pulled) throw new BrainError("USAGE", "--asked goes only with --source naming a pulled source (pulled_by)");
+  if (asked || !pulled) return;
+  const total = items + (Array.isArray(target.attributes.tasks) ? target.attributes.tasks.length : 0);
+  if (total > PULLED_TASK_BOUND) throw new BrainError("TASK_BOUND", `${target.id} would have ${total} tasks: at most ${PULLED_TASK_BOUND} come from one pulled source unless you choose them (--asked)`, { source: target.id, items: total, bound: PULLED_TASK_BOUND });
+}
+
+export function renderTasks(workspace: Workspace, targetId: string | undefined, input: unknown, asked = false): TaskPayloads {
   if (!isRecord(input) || !Array.isArray(input.items)) throw new BrainError("INPUT_INVALID", "tasks input needs an items list");
   if (targetId === undefined) return renderDirectTasks(workspace, input.items);
   const config = tasksConfig(workspace); const target = workspace.get(targetId); const sourceMode = target?.type === "source";
   if (target === undefined) throw new BrainError("UNKNOWN_ID", `No meeting or source has id ${targetId}`);
   if (target.type !== "meeting" && !sourceMode) throw new BrainError("INPUT_INVALID", `${targetId} is not a meeting or source`);
   if (sourceMode && target.attributes.kind === undefined) throw new BrainError("INPUT_INVALID", "minutes sources use their meeting for tasks");
+  checkTaskBound(target, input.items.length, asked);
   const followUps = new Set<string>(); const warnings: TaskPayloads["warnings"] = [];
   const tasks = input.items.map((item, index) => {
     if (!isRecord(item) || typeof item.title !== "string" || item.title === "") throw new BrainError("INPUT_INVALID", "each task needs a title");
@@ -1191,7 +1202,7 @@ export function renderTasks(workspace: Workspace, targetId: string | undefined, 
     }
     putArea(workspace, put, config, newTaskArea(workspace, projects, sourceMode ? undefined : target.attributes.area), warnings, index, item.title);
     if (sourceMode) {
-      if (typeof config.properties.source === "string" && config.properties.source !== "") {
+      if (typeof config.properties.source === "string" && config.properties.source !== "" && target.attributes.kind !== "row") {
         if (typeof target.attributes.notion !== "string") pending_relations.push({ property: config.properties.source, ids: [target.id] });
         else put("source", "relation", [target.attributes.notion]);
       }
@@ -1324,7 +1335,7 @@ export function renderQuestionTask(workspace: Workspace, questionId: string, inp
 }
 
 function inboxRowOf(note: Note): boolean {
-  return note.type === "source" && note.attributes.kind !== undefined && note.attributes.kind !== "minutes" && note.attributes.kind !== "task" && note.attributes.attached_to === undefined;
+  return note.type === "source" && note.attributes.kind !== undefined && note.attributes.kind !== "minutes" && note.attributes.kind !== "task" && note.attributes.kind !== "row" && note.attributes.attached_to === undefined;
 }
 
 function taskProjects(workspace: Workspace, meeting: Note | undefined, value: unknown, itemIndex: number): string[] {
