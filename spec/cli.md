@@ -35,6 +35,7 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | `brain query` | skill (CC-10) | `query --candidates`, `query --read`, `index`; report mode (0043, 0045): `report new` (with `refresh`), `report fix`, `sync render`, `sync record` |
 | refresh an area's brief (0.19.0, 0121 §3) | skill `brain-weekly-review` (weekly-review.md §16.3) | `status`, `area read`, `area brief --by session`, `sync render --ids`, `sync record` |
 | catch up | skill (0037) | from 0.18.0 with Factories on, `factory list`, `factory read` and `factory overview` (§6); the calls of ingest, apply and sync, plus `proposal backlog` (once, 0041), `repo changes` and `repo record` (0042), `source diff` (re-reads, 0045). (`source full-text`, 0043, is retired in 0.6.0, 0049) |
+| what a run has to take in, and how each input ended (0.20.0, 0142 §3.6) | `brain ingest` and catch up, attended or not | `inputs list`, `inputs close`, `inputs finish` (§5.50) |
 | turn a module on or off (0048) | skill | `modules`, `config set` |
 | `brain link` | CLI | `link` |
 | link, show, change, unlink, check or start a repo (0066) | skill `brain-repos` (CC-104) | `repo kit check`, `repo kit write`, `repo add`, `repo refresh`, `repo show`, `repo health`, `repo tasks`, `repo unlink`, `repo new`, `link`; `repo record --reset` after a change that sets `reingest`; from 0.18.0 `factory list`, `modules on factories`, and for a folder's first overview `factory read` and `factory overview` (linked-repos.md §1) |
@@ -191,6 +192,8 @@ Failure:
 | `PLAN_APPLIED` | 5 | `sync apply`: the plan is already fully applied (§5.14.3; 0.20.0) |
 | `PLAN_STALE` | 5 | `sync apply`: the brain changed since the plan was made, or a later plan was started (§5.14.3; 0.20.0) |
 | `PULL_REQUIRED` | 5 | `sync render` for a publication without the run's pull behind it (§5.14.4; 0.20.0) |
+| `LEDGER_NOT_OPEN` | 5 | `inputs close`, `inputs finish`: the run has no ledger that can be read, or the run's log line closed it; `inputs list` gives one (§5.50; 0.20.0) |
+| `INPUT_NOT_SETTLED` | 4 | `inputs close`: the program doesn't see the outcome given, such as a source that isn't there or a budget that isn't spent; `details` `{ id, missing }`; the input stays open (§5.50.4; 0.20.0) |
 | `WRITE_CONFLICT` | 5 | a file appeared at a path the command was creating, after it read the brain (another writer). Nothing is kept (§3.6); re-run the command |
 | `AGENT_NOT_FOUND` | 3 | `schedule install` found no executable of the brain's agent (`claude`, or `codex` from 0.17.0) on `PATH` to schedule (0051, 0110 §9, §5.21); it replaces `CLAUDE_NOT_FOUND`, with the same exit code |
 | `BRAIN_NOT_GIT` | 3 | `schedule install` with agent `codex` in a brain folder that is not a Git working tree: `codex exec` refuses to run there (§5.21; 0.17.0); from 0.20.0 `secrets scan` there, which has no commit to check (§5.45) |
@@ -295,7 +298,9 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 
 **The run's slot (0.20.0, §5.21.1).** When the CLI writes a `catch-up` line with `mode=unattended` (`brain log`, §5.11) or a `weekly` line with `mode=unattended` (`brain weekly record`, or `brain log weekly`, weekly-review.md §9.2), and the environment has `UB_RUN_SLOT` holding a UTC timestamp and `UB_RUN_JOB` naming that line's job (`catch-up`, or `weekly-review` for `weekly`), it adds `slot=<that timestamp>` as the line's last pair. A `slot` in the arguments is replaced. So a run that did work on any computer marks its slot in Git, and `status` and `run-due` count that slot as run (§5.2, §5.21.3). A run that found nothing writes no line, as before.
 
-**The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. An unattended one (§6.1) logs `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
+**The catch-up line (0045, 0051).** An attended catch-up logs `catch-up - notes_read=<n> seconds=<s>`. Before 0.20.0, whose line and counts are in the next paragraph, an unattended one (§6.1) logged `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] report=<yes|no> notes_read=<n> seconds=<s>`: `inputs` taken in (failed ones included), `left` the inputs beyond the budget, `skipped` the inputs skipped for a blocker, `waiting` the decisions the next session asks, from this run or before it (`proposal list --waiting`'s `counts.waiting`, §5.6; counted by `brain log` since 0.18.0, §5.11), `failed` the steps that failed, `failures` their reasons in a few words each ("Notion login"), `report` whether it wrote a Catch-up row (§6.1; the line comes after the row). A `catch-up` line without `mode=unattended` is attended, as every line before 0.7.0 is. `brain status` reads these lines (§5.2).
+
+**The catch-up line from 0.20.0 ([0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.6).** An unattended one is `catch-up - mode=unattended inputs=<n> left=<n> skipped=<n> open=<n> waiting=<n> failed=<n>[ failures="<reason>; <reason>"] complete=<yes|no> report=<yes|no> notes_read=<n> seconds=<s>`. `brain log` writes every count, `failures` and `complete` from the run's ledger (§5.11), and what each one counts is §5.50.5's, which also settles the two cases of CC-420: a conflicted row with a request, and a report with a What to fix, are not inputs and not in `skipped`. A line without `complete` is from before 0.20.0: it is read as it always was, and nothing is said about its completeness. An attended line is unchanged.
 
 ### 3.10 A secret the product holds (0.20.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3; [0137](../decisions/0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md) §1)
 
@@ -466,6 +471,14 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
 | 5.49 | `brain mine` | [mine.md](cli/mine.md) |
+| 5.50 | `brain inputs`: the run ledger | [inputs.md](cli/inputs.md) |
+| 5.50.1 | The ledger file | [inputs.md](cli/inputs.md) |
+| 5.50.2 | The places, and what is an input | [inputs.md](cli/inputs.md) |
+| 5.50.3 | `inputs list` | [inputs.md](cli/inputs.md) |
+| 5.50.4 | `inputs close` | [inputs.md](cli/inputs.md) |
+| 5.50.5 | `inputs finish`, and the counts | [inputs.md](cli/inputs.md) |
+| 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
+| 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
 
 ## 6. Standard sequences (for skills)
 
@@ -578,6 +591,8 @@ A request that asks no question runs as attended: a re-read, a `document_request
 **A step that fails** is logged in the run's `failures` and the run goes on with the next input. A lint error in a file the run wrote stops the run there, as attended, and is a failure.
 
 **A failed Notion read (CC-471).** The run's Notion read fails when Notion can't be read at all: the Notion MCP is missing or not logged in (a login that expired), or a database query of the read-only pass fails after one retry, as assistant.md §2.3 has it. The run then skips **every Notion write**: no publish, no other write through the MCP (minutes, a Meetings row, a task's Area, a box cleared, a row set Done or Skipped) and **no Catch-up row**. Every part that needs Notion is skipped with it (the plan, `sync apply`, the Notion inputs and their rows, which stay as they are), what needs only the brain still runs, and the run ends with its log line, its commit and the push. The failure is in the log line's `failures` (`Notion unreachable`, or `Notion login`) and in the run's report, and the next attended `brain status` shows it (`unattended.catch_up.failures`, §5.2), with which the next attended catch-up opens (below). **One page whose read fails** while the database reads succeed (a timeout on one meeting, Inbox row, attachment or tracked task) is not this case: only that page's input or item is skipped, as a step that fails (above): the input stays as it is in Notion and counts in the budget as failed ("The budget"), a tracked task passes no row (§5.14.1, "Tracked tasks"), the page is named in `failures` and the report, and the run's other Notion writes go on.
+
+**The run ledger (0.20.0, §5.50).** Three commands join the sequence. `inputs list --unattended` is the last step of the read-only pass, with the snapshot, or with `--notion-failed` after a failed Notion read; "nothing is waiting" also means that no place failed and that every input listed closed as a duplicate or empty, and such a run ends with `inputs finish`, still with no commit, Notion call or log line. `inputs close` follows each input's commit, and each input skipped, failed or left by the tables and the budget above. `inputs finish` comes after the publish and before the report; a run it calls incomplete goes back for the inputs it names. The log line's counts are the ledger's.
 
 **What needs the user** is the skipped inputs, the decisions waiting (`proposal list --waiting`), the report fixes, the conflicts, the failures, and from 0.17.0 the Weekly row items that wait for an attended run (a note, or a Notion write under `publish: ask`) and the stale ticks. The report is the attended three lines (Done, Needs you, Next) with What came in and Check, written:
 - **in the log line** (§3.9), always, unless the run was a no-op;
