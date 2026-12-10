@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 
+import type { BackupFacts, BackupKey } from "./backup.ts";
 import { isRecord } from "./input.ts";
-import { logLinesOf } from "./runs.ts";
+import type { ParsedLogLine } from "./log.ts";
+import { packOldMessage, type PackStatus } from "./pack.ts";
 import { JOB_NAMES, scheduleSetting, type Job } from "./schedule.ts";
 import type { ScheduleFacts } from "./schedule-status.ts";
 import type { ChangedHook } from "./secret-scan.ts";
@@ -26,6 +28,8 @@ export interface AttentionInput {
   config: Record<string, unknown>;
   host?: string;
   branchWarning: { message: string } | null;
+  backup: BackupFacts | null;
+  setupFinished: boolean;
   suppressionProblems: number;
   skills: Pick<StatusSkills, "state" | "drift" | "competing">;
   skillsMessage: string | null;
@@ -35,6 +39,7 @@ export interface AttentionInput {
   changedHook: ChangedHook | null;
   repos: ReadonlyArray<{ name: string; path: string; found: boolean }>;
   tasksStatusNote: string | null;
+  packs: readonly PackStatus[];
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
 }
@@ -44,8 +49,9 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
   "weekly-review": { name: "weekly review", say: "weekly review" },
 };
 
-const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|agent-sign-in|run-problem:.*|run-missed:.*)$/;
-const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*)$/;
+const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|run-problem:.*|run-missed:.*)$/;
+const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*)$/;
+const FACTS_ONLY = /^backup-ahead$/;
 
 export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
 
@@ -99,6 +105,20 @@ function signInWarning(input: AttentionInput): string | null {
   return "Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set.";
 }
 
+function backupWarnings({ backup, setupFinished }: AttentionInput): Array<{ key: BackupKey; message: string; facts: string[] }> {
+  if (backup === null) return [];
+  const out: ReturnType<typeof backupWarnings> = [];
+  const { working, push_failed: failed, upstream, ahead, uncommitted, unreadable } = backup;
+  if (failed !== null) out.push({ key: "backup-push-failed", message: `Not backed up: ${failed.reason}. Say "fix my backup".`, facts: [] });
+  if (unreadable.length > 0) out.push({ key: "backup-unreadable", message: 'Can\'t tell whether your brain is backed up: its history couldn\'t be read. Say "fix my backup".', facts: [] });
+  if (working !== null && upstream === null && !unreadable.includes("upstream") && setupFinished) out.push({ key: "backup-none", message: 'Your brain has no backup on this computer: say "fix my backup".', facts: [] });
+  if (upstream !== null && ahead !== null && ahead > 0) out.push({ key: "backup-ahead", message: `${ahead} change${ahead === 1 ? "" : "s"} not backed up yet: say "fix my backup".`, facts: [upstream.commit] });
+  if (uncommitted !== null && uncommitted > 0) {
+    out.push({ key: "backup-uncommitted", message: `${uncommitted} changed note${uncommitted === 1 ? "" : "s"} not saved in your brain's history yet, so no backup has ${uncommitted === 1 ? "it" : "them"}: say "save my changes".`, facts: [] });
+  }
+  return out;
+}
+
 export function currentWarnings(input: AttentionInput): Array<{ key: string; message: string; facts: string[] }> {
   const out: Array<{ key: string; message: string; facts: string[] }> = [];
   const add = (key: string, message: string, facts: string[] = []) => out.push({ key, message, facts });
@@ -118,6 +138,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (input.branchWarning !== null) add("off-working-branch", input.branchWarning.message);
   if (input.suppressionProblems > 0) add("suppressions-unreadable", `${input.suppressionProblems} suppression records can't be read, so restricted text stays hidden until they are fixed: brain lint names them.`);
   if (["invalid", "incompatible", "missing"].includes(input.skills.state)) add("skills-invalid", input.skillsMessage ?? `The brain's skills are ${input.skills.state}: run brain upgrade.`, [input.skills.state]);
+  out.push(...backupWarnings(input));
   for (const job of JOB_NAMES) {
     const last = block.jobs[job].last;
     if (last !== null && last.outcome === "waiting") add(`run-waiting:${job}`, `The ${JOB_WORDS[job].name} needs you: ${last.says ?? ""}`.trimEnd(), [last.slot]);
@@ -135,6 +156,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (input.skills.competing.length > 0) add("skills-competing", `${input.skills.competing.length} competing skill copies; see data.skills.competing and remove them.`, [String(input.skills.competing.length)]);
   if (input.backlog) add("backlog", "Backlog growing: run more often or raise the budget.");
   if (input.tasksStatusNote !== null) add("tasks-status", input.tasksStatusNote);
+  for (const pack of input.packs) if (pack.old === true) add(`pack-old:${pack.destination}`, packOldMessage(pack), [pack.destination, pack.made ?? ""]);
   return out;
 }
 
@@ -152,7 +174,7 @@ export function fingerprinted(input: AttentionInput): AttentionWarning[] {
     key,
     message,
     acknowledgeable: !neverAcknowledged(key),
-    fingerprint: fingerprintOf(key, [message, ...facts], COMPUTER.test(key) ? host : null),
+    fingerprint: fingerprintOf(key, FACTS_ONLY.test(key) ? facts : [message, ...facts], COMPUTER.test(key) ? host : null),
   }));
 }
 
@@ -192,6 +214,6 @@ function offByChoice(input: AttentionInput): Array<{ key: string; message: strin
   return out;
 }
 
-export async function prerequisitesOf(root: string): Promise<Record<string, string> | null> {
-  return (await logLinesOf(root, "setup")).filter((line) => line.pairs.step === "prerequisites").at(-1)?.pairs ?? null;
+export function prerequisitesOf(setupLines: readonly ParsedLogLine[]): Record<string, string> | null {
+  return setupLines.filter((line) => line.pairs.step === "prerequisites").at(-1)?.pairs ?? null;
 }

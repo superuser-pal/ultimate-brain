@@ -7,7 +7,7 @@ import { kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type Tas
 import { compareCodePoints, type Note } from "./notes.ts";
 import { queryTerms, queryTypes, queryWords, rankCandidates } from "./query.ts";
 import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-tasks.ts";
-import { answerNote, citeLabel, contextFor, eligibleNote, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
+import { answerNote, citeLabel, contextFor, eligibleNote, nothingRestricted, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
 
 export interface RecallCaller { repo: string | null; project: string | null; area: string | null; stacks: string[] }
@@ -93,7 +93,7 @@ function sourcesAllLeftOut(note: Note, byId: ReadonlyMap<string, Note>, byKey: R
   });
 }
 
-interface Candidate { note: Note; level: number; supersededBy: string | null }
+interface Candidate { note: Note; original: Note; level: number; supersededBy: string | null; unrestricted: boolean }
 
 function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): Candidate[] {
   const context = contextFor(notes, loaded);
@@ -111,7 +111,7 @@ function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallC
     if (level === null) continue;
     const kept = answerNote(note, context);
     if (kept === null || sourcesAllLeftOut(note, byId, byKey, context)) continue;
-    found.push({ note: kept, level, supersededBy: relationTarget(note, "superseded_by") });
+    found.push({ note: kept, original: note, level, supersededBy: relationTarget(note, "superseded_by"), unrestricted: nothingRestricted(note, context) });
   }
   return found;
 }
@@ -124,9 +124,11 @@ export function shownMemories(notes: readonly Note[], loaded: Loaded, caller: Re
     .map((candidate) => [candidate.note.id, candidate.note]));
 }
 
-export function memoryText(note: Note): string {
+const asWritten = (text: string): string => text;
+
+export function memoryText(note: Note, carried: (text: string, path: string) => string = asWritten): string {
   const summary = typeof note.attributes.summary === "string" ? note.attributes.summary.trim() : "";
-  return cutAtWord(summary !== "" ? summary : firstParagraph(note.body));
+  return cutAtWord(carried(summary !== "" ? summary : firstParagraph(note.body), note.path));
 }
 
 function firstParagraph(body: string): string {
@@ -153,13 +155,13 @@ function cutAtWord(text: string): string {
   return (space <= 0 ? head : head.slice(0, space)).trim();
 }
 
-function packMemory(note: Note): PackMemory {
+function packMemory(note: Note, carried?: (text: string, path: string) => string): PackMemory {
   const a = note.attributes;
   const withheld = titleWithheld(note);
-  return { id: note.id, text: memoryText(note), scope: String(a.scope), confidence: String(a.confidence), updated: String(a.updated ?? ""), path: withheld ? null : note.path, ...(withheld ? { cite: citeLabel(note) } : {}) };
+  return { id: note.id, text: memoryText(note, carried), scope: String(a.scope), confidence: String(a.confidence), updated: String(a.updated ?? ""), path: withheld ? null : note.path, ...(withheld ? { cite: citeLabel(note) } : {}) };
 }
 
-function memoryLine(memory: PackMemory): string {
+export function memoryLine(memory: PackMemory): string {
   const label = memory.confidence === "inferred" || memory.confidence === "unverified" ? ` (${memory.confidence})` : "";
   return `- ${memory.text}${label}`;
 }
@@ -224,13 +226,15 @@ export interface PackInput {
   work: { work: WorkItem[]; unread: string | null };
   budget: number;
   task?: string;
+  carried?: (text: string, path: string) => string;
 }
 
 export function buildPack(input: PackInput): Pack {
   const taskTokens = input.task === undefined ? null : new Set(queryWords(input.task));
   const ranked = memoriesInReach(input.notes, input.loaded, input.caller)
     .filter(isEligible)
-    .map((candidate) => ({ candidate, memory: packMemory(candidate.note) }))
+    .filter(({ unrestricted }) => unrestricted || input.carried === undefined)
+    .map((candidate) => ({ candidate, memory: input.carried === undefined ? packMemory(candidate.note) : packMemory(candidate.original, input.carried) }))
     .map((entry) => ({ ...entry, relevance: taskTokens === null ? 0 : overlap(taskTokens, entry.memory.text) }))
     .sort((left, right) => left.candidate.level - right.candidate.level
       || right.relevance - left.relevance

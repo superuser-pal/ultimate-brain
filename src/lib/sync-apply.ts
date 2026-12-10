@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { readAgreed } from "./agreed.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { referencedIds } from "./lint.ts";
 import type { LogEntry } from "./log.ts";
@@ -117,10 +118,11 @@ export async function applyBoundPlan(workspace: Workspace, request: ApplyRequest
     run.items[key] = { result: "skipped", reason: "HELD" };
     settled.add(key);
   }
+  const conflicts = conflictedRows(plan, request.skipConflicted);
+  if (readAgreed(workspace.root).kind === "unreadable") refuseAKnowledgeWrite(workspace, stepsOf(workspace, request, run, conflicts).filter((step) => !settled.has(step.key)), request, run);
   const save = async () => { if (!dryRun) await request.save(run); };
   await save();
 
-  const conflicts = conflictedRows(plan, request.skipConflicted);
   const results: Record<ExecutedList, Map<string, Item>> = { create: new Map(), updates: new Map(), corrections: new Map(), withdrawn: new Map(), tracked_tasks: new Map(), accepted_wording: new Map() };
   const changedPaths = new Set<string>();
   for (const step of stepsOf(workspace, request, run, conflicts)) {
@@ -141,6 +143,13 @@ export async function applyBoundPlan(workspace: Workspace, request: ApplyRequest
   run.finished = formatTimestamp(now);
   await save();
   return { ...reply(workspace, request, results, conflicts), changed: [...changedPaths] };
+}
+
+function refuseAKnowledgeWrite(workspace: Workspace, steps: readonly Step[], request: ApplyRequest, run: PlanRun): void {
+  const before = workspace.checkpoint();
+  for (const step of steps) execute(workspace, step, request.resumed !== undefined, run.notes);
+  workspace.restore(before);
+  workspace.refuseUnreadableAgreed();
 }
 
 function execute(workspace: Workspace, step: Step, resumed: boolean, hashes: Readonly<Record<string, string>>): Ran & { written_note?: string } {
@@ -266,7 +275,7 @@ function applyUpdate(workspace: Workspace, item: Item): Ran {
     const doc = workspace.edit(note);
     for (const key of UPDATE_KEYS) if (Object.hasOwn(item, key)) doc.attributes[key] = item[key];
     if (isRecord(item.published)) doc.attributes.notion_published = { ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...item.published };
-    workspace.save(note.path, doc);
+    workspace.save(note.path, doc, Object.hasOwn(item, "lifecycle") ? ["lifecycle"] : []);
     if (workspace.newErrors().length > 0) throw new Error("INVALID_RESULT");
     return { result: "applied", changed: workspace.changedSince(checkpoint), log: [{ op: "sync-update", id, title: titleOf(workspace, id) }] };
   } catch {
@@ -315,7 +324,7 @@ function importWording(workspace: Workspace, item: AcceptedWording, entry: Verif
     if (item.kind === "document" && !sources.includes(source)) a.sources = [...sources, source];
     if (item.kind === "report") a.generated_from = reportLinks(workspace, item.markdown, true).linked.sort(compareCodePoints);
     a.updated = formatDate(now);
-    workspace.save(note.path, doc);
+    workspace.save(note.path, doc, ["body"]);
     const edited = workspace.get(note.id)!;
     a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), "@notion_body": item.fingerprint, "@git_body": item.fingerprint, "@content": renderedContent(edited, workspace).hash ?? item.fingerprint };
     workspace.save(note.path, doc);

@@ -5,7 +5,7 @@ import { acceptCleanupItem, CLEANUP_KINDS, CleanupSkip, reconcile } from "./clea
 import { isRecord } from "./input.ts";
 import type { LogEntry } from "./log.ts";
 import type { Note } from "./notes.ts";
-import { bodyOf, reviewTitle, writeProposal } from "./proposals.ts";
+import { bodyOf, decisionFingerprint, reviewTitle, writeProposal } from "./proposals.ts";
 import { linkRefs } from "./passages.ts";
 import { textSha, transitionItems, withoutMarkers, wordingSha } from "./review-transition.ts";
 import type { ReviewDecision } from "./review-plan.ts";
@@ -156,7 +156,7 @@ function acceptItem(workspace: Workspace, proposal: Note, entry: Record<string, 
         const document = workspace.edit(note);
         document.body = bodyOf(proposed);
         document.attributes.updated = today;
-        workspace.save(note.path, document);
+        workspace.save(note.path, document, ["body"]);
       }
       return;
     }
@@ -226,7 +226,7 @@ function record_(workspace: Workspace, id: string, entry: Record<string, unknown
   if (pending.length === 0) {
     const applied = decisions.map(record).some((done) => done.state === "applied");
     document.attributes.status = applied ? "applied" : "closed";
-    document.attributes.decision = { action: applied ? "approve" : "reject", decided_at: decision.decided_at, decided_by: "notion" };
+    document.attributes.decision = { action: applied ? "approve" : "reject", decided_at: decision.decided_at, decided_by: "notion", proposed_hash: decisionFingerprint(proposal.attributes) };
   }
   workspace.save(proposal.path, document);
 }

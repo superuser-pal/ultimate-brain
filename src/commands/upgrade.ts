@@ -4,6 +4,7 @@ import { lstat, readdir, readFile, rmdir, unlink } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 
+import { AGREED_PATH, agreedUnreadable, baselineNotes, entryAfterWrite, isKnowledge, readAgreed, serializeAgreed } from "../lib/agreed.ts";
 import type { Command, Warning } from "../lib/command.ts";
 import { planConceptConversion } from "../lib/concept-upgrade.ts";
 import { IDENTITY_COMMANDS } from "./init.ts";
@@ -13,10 +14,10 @@ import { appendLog } from "../lib/log.ts";
 import { isRecord } from "../lib/input.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { storedBlock, storedModules, withModules } from "../lib/modules.ts";
-import { compareCodePoints, NOTE_FOLDERS, parseNote, scanNotes, type Note } from "../lib/notes.ts";
+import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "../lib/notes.ts";
 import { planStructureText, readAgentsMarkdown, structureBlock } from "../lib/structure.ts";
 import { indexNotes, loadSuppressions, type Loaded } from "../lib/suppressions.ts";
-import { assertPlainPath, installedProduct, SUB_AGENT } from "../lib/skills.ts";
+import { assertPlainPath, installedProduct, SUB_AGENTS } from "../lib/skills.ts";
 import { notionMigrations, notionMigrationsLine } from "../lib/notion-migrations.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
@@ -26,11 +27,12 @@ import { packageProblem, packageSnapshot, serializeManifest, TREES, type Manifes
 import { planProjects, projectsHuman, projectWarnings, nextLines, skillsDiffer, writeProjects } from "../lib/upgrade-projects.ts";
 import {
   commitOnly, compare, compareUncommitted, conflictLines, fingerprint, firstChange, gitContext, gitOperation, gitOperationMessage, GitFailure,
-  hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, leftAsTheyWere, readStatus, restoreIndex, type Footprint, type StatusRead,
+  hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, leftAsTheyWere, readStatus, restoreIndex, type Footprint, type GitContext, type StatusRead,
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
+import { clearFailedPush, recordFailedPush } from "../lib/backup.ts";
 import { hookLine, hookWarnings, installSecretScanHook, scanStoppedMessage } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
@@ -105,12 +107,14 @@ export const upgradeCommand: Command = {
     else changes.push({ path: "AGENTS.md", action: "updated", content: agentsText! });
     if (!(await exists(join(root, "CLAUDE.md")))) changes.push({ path: "CLAUDE.md", action: "created", content: "@AGENTS.md\n" });
     else unchanged += 1;
-    const agentTemplate = await readFile(join(product.root, "templates/brain", SUB_AGENT));
-    await assertPlainPath(root, SUB_AGENT);
-    const agentBefore = await readOptionalBuffer(join(root, SUB_AGENT));
-    if (agentBefore === null) changes.push({ path: SUB_AGENT, action: "created", content: agentTemplate });
-    else if (agentBefore.equals(agentTemplate)) unchanged += 1;
-    else changes.push({ path: SUB_AGENT, action: "updated", content: agentTemplate });
+    for (const path of SUB_AGENTS) {
+      const agentTemplate = await readFile(join(product.root, "templates/brain", path));
+      await assertPlainPath(root, path);
+      const agentBefore = await readOptionalBuffer(join(root, path));
+      if (agentBefore === null) changes.push({ path, action: "created", content: agentTemplate });
+      else if (agentBefore.equals(agentTemplate)) unchanged += 1;
+      else changes.push({ path, action: "updated", content: agentTemplate });
+    }
 
     await assertPlainPath(root, ".gitignore");
     const ignoreBefore = await readOptionalBuffer(join(root, ".gitignore"));
@@ -177,6 +181,31 @@ export const upgradeCommand: Command = {
     for (const { path, links } of concepts.unresolved) {
       warnings.push({ code: "CONCEPT_LINK_UNRESOLVED", message: `${path}: ${links.join(", ")} ${links.length === 1 ? "points" : "point"} at a concept note that no longer exists, and no learned Document has its file name. Fix ${links.length === 1 ? "it" : "them"} by hand.` });
     }
+
+    await assertPlainPath(root, AGREED_PATH);
+    const agreed = readAgreed(root);
+    const convertsKnowledge = changedKnowledge(scanned.notes, concepts.notes).length > 0;
+    let agreedRefusal: BrainError | null = null;
+    if (agreed.kind === "unreadable") {
+      const refusal = agreedUnreadable(agreed.reason);
+      if (!convertsKnowledge) {
+        changes.push({ path: AGREED_PATH, action: "skipped" });
+        warnings.push({ code: "AGREED_UNREADABLE", message: refusal.message.replace("Nothing was written", "It was left as it is") });
+      } else if (!dryRun) throw refusal;
+      else agreedRefusal = refusal;
+    } else if (agreed.kind === "missing") {
+      const content = serializeAgreed(baselineNotes(concepts.notes, new Set((status?.entries ?? []).map(({ path }) => path)), context === null ? [] : await committedNotes(root, context, status, concepts.changes)));
+      changes.push({ path: AGREED_PATH, action: "created", content });
+    } else if (convertsKnowledge) {
+      const notes = { ...agreed.notes };
+      for (const { before, after } of changedKnowledge(scanned.notes, concepts.notes)) {
+        const entry = entryAfterWrite(notes[after.id], before, after);
+        if (entry === undefined) delete notes[after.id]; else notes[after.id] = entry;
+      }
+      const content = serializeAgreed(notes);
+      if (content !== agreed.text) changes.push({ path: AGREED_PATH, action: "updated", content });
+      else unchanged += 1;
+    } else unchanged += 1;
 
     const pkg = packageSnapshot(product.root, product.version);
     const previous = readLock(root);
@@ -323,6 +352,7 @@ export const upgradeCommand: Command = {
       if (!dryRun) throw new BrainError("GIT_IDENTITY_MISSING", IDENTITY_MESSAGE);
       wouldRefuse ??= "GIT_IDENTITY_MISSING";
     }
+    if (agreedRefusal !== null) wouldRefuse ??= "AGREED_UNREADABLE";
     const home = homeOf(environment.env);
     const projects = await planProjects({ brainRoot: root, config: brain!.config, notes: scanned.notes, manifest: manifest!, folder: pkg.folder, homeDirectory: environment.homeDirectory, home });
     let done: Written[] = [];
@@ -346,7 +376,7 @@ export const upgradeCommand: Command = {
     for (const change of changes) if (change.action !== "skipped") plannedProductFiles.set(change.path, change.action === "removed" ? null : Buffer.from(change.content!).toString("utf8"));
     const agentsMarkdown = dryRun && plannedProductFiles.has("AGENTS.md") ? plannedProductFiles.get("AGENTS.md")! : await readAgentsMarkdown(root);
     const lint = lintBrain({ root, notes, problems, brainConfig: brain!.config, indexMarkdown: dryRun && concepts.index !== null ? concepts.index : await readOptional(join(root, "index.md")), agentsMarkdown,
-      pendingPaths: dryRun ? new Set(concepts.changes.filter((change) => change.action === "created").map((change) => change.path)) : undefined, plannedProductFiles, skillsLock: lock, home });
+      pendingPaths: dryRun ? new Set(concepts.changes.filter((change) => change.action === "created").map((change) => change.path)) : undefined, plannedProductFiles, skillsLock: lock, home, checkAgreed: !dryRun });
     const competing = competingCopies({ treeRoot: root, names: manifest!.skills.map((skill) => skill.name), home, brainRoot: root, brainSettings: plannedProductFiles.get(".claude/settings.json") });
     if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
     let commit: string | null = null;
@@ -380,8 +410,10 @@ export const upgradeCommand: Command = {
           try {
             await exec("git", ["push"], { cwd: root });
             pushed = true;
+            await clearFailedPush(root).catch(() => undefined);
           } catch (error) {
             warnings.push({ code: "PUSH_FAILED", message: String(error) });
+            await recordFailedPush(root, now, error).catch(() => undefined);
           }
         }
       }
@@ -411,7 +443,7 @@ export const upgradeCommand: Command = {
         projects: reports, next: nextLines(reports) },
       human: [
         `${written.length} files ${dryRun ? "would change" : "changed"}, ${unchanged} unchanged`,
-        ...(wouldRefuse !== null ? [`The upgrade would stop before writing: ${refusalText(wouldRefuse, operation, uncommitted)}`] : []),
+        ...(wouldRefuse !== null ? [`The upgrade would stop before writing: ${refusalText(wouldRefuse, operation, uncommitted, agreedRefusal)}`] : []),
         ...(wouldRefuse === null && uncommitted !== null && uncommitted.unrelated.length > 0 ? [leftAsTheyWere(uncommitted.unrelated.length)] : []),
         ...(hookLine(secretScan) === null ? [] : [hookLine(secretScan)!]),
         `${notionMigrationsLine(product.root, migrations)}\n${projectsHuman(reports)}`,
@@ -536,16 +568,31 @@ function footprintOf(root: string, written: readonly Change[], log: string | nul
   return { files, folders, moved: new Set(converted.flatMap(({ from, to }) => [from, to])), log };
 }
 
-function isNotePath(path: string): boolean {
-  const parts = path.split("/");
-  return path.endsWith(".md") && (NOTE_FOLDERS as readonly string[]).includes(parts[0]!) && parts.length > 1 && parts.every((part) => !part.startsWith("."));
-}
-
 function withNote(notes: readonly Note[], path: string, text: string | null): Note[] {
   const others = notes.filter((note) => note.path !== path);
   const parsed = text === null ? null : parseNote(path, text);
   if (parsed !== null && !("code" in parsed)) others.push(parsed);
   return others.sort((a, b) => compareCodePoints(a.path, b.path));
+}
+
+function changedKnowledge(before: readonly Note[], after: readonly Note[]): Array<{ before: Note; after: Note }> {
+  const earlier = new Map(before.map((note) => [note.id, note]));
+  return after.flatMap((note) => {
+    const was = earlier.get(note.id);
+    return isKnowledge(note) && was !== undefined && was.raw !== note.raw ? [{ before: was, after: note }] : [];
+  });
+}
+
+async function committedNotes(root: string, context: GitContext, status: StatusRead | null, written: ReadonlyArray<{ path: string }>): Promise<Note[]> {
+  const upgraded = new Set(written.map(({ path }) => path));
+  const notes: Note[] = [];
+  for (const { path } of status?.entries ?? []) {
+    if (!isNotePath(path) || upgraded.has(path)) continue;
+    const text = (await headBytes(root, context, path))?.toString("utf8");
+    const parsed = text === undefined ? null : parseNote(path, text);
+    if (parsed !== null && !("code" in parsed)) notes.push(parsed);
+  }
+  return notes;
 }
 
 function configOf(text: string | null): Record<string, unknown> {
@@ -566,7 +613,8 @@ function firstStatusChange(before: StatusRead, after: StatusRead): string | null
   return paths.find((path) => before.raw.get(path) !== after.raw.get(path)) ?? null;
 }
 
-function refusalText(code: ErrorCode, operation: string | null, uncommitted: UncommittedReport | null): string {
+function refusalText(code: ErrorCode, operation: string | null, uncommitted: UncommittedReport | null, agreed: BrainError | null): string {
+  if (code === "AGREED_UNREADABLE" && agreed !== null) return agreed.message;
   if (code === "BRAIN_DIRTY" && uncommitted !== null) return conflictLines(uncommitted).join("\n");
   if (code === "GIT_IDENTITY_MISSING") return IDENTITY_MESSAGE;
   return gitOperationMessage(operation ?? "conflicts");

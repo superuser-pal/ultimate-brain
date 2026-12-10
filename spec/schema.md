@@ -79,11 +79,14 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── reports/YYYY-MM-DD-weekly-review.md   type: view, view_kind weekly_review, one per ISO week, dated by its Monday (0075; weekly-review.md §2)
 ├── memories/YYYY/MM/YYYY-MM-DD-<slug>.md type: memory (v2 loop)
 ├── _proposals/YYYY-MM-DD-<slug>.md      type: proposal
+├── packs/<destination>.md, packs/chatgpt-short.md   GENERATED context packs (not notes; cli.md §5.48; 0.20.0)
 ├── _assistant/dismissals.json   Ultimate Assistant's skipped findings (JSON, not a note; assistant.md §8)
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
 ├── _agreed/state.json          the last agreed state of each reviewed note, as hashes (JSON, not a note; cli.md §5.10.1; 0.20.0)
 ├── _runs/<job>.json, _runs/lock   this computer's scheduled runs, their bound and the run lock (JSON, not a note; gitignored, never in Git; cli.md §5.21.1; 0.20.0)
+├── _runs/push.json             the last push a command saw fail on this computer (JSON, not a note; gitignored, never in Git; cli.md §5.2, §5.15; 0.20.0)
 ├── _runs/sync.json       this computer's newest Notion pull and the plans applied from it (JSON, not a note; gitignored, never in Git; cli.md §5.14; 0.20.0)
+├── _runs/inputs.json     the run ledger: what this computer's runs had to take in, and how each input ended, by id (JSON, not a note; gitignored, never in Git; cli.md §5.50; 0.20.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
 └── .claude/agents/brain-reader.md   the sub-agent that reads source text, with reading tools only (product-owned; capture-and-review §16; 0.20.0)
 ```
@@ -261,7 +264,7 @@ Immutable snapshot of input. **Its body and the fields above `summary` in the ta
 | `captured` | timestamp | ✔ |
 | `origin_edited` | timestamp (Notion `last_edited_time`) | |
 | `kind` | `minutes`·`document`·`email`·`chat`·`note`·`capture`·`task`·`row`; absent means `minutes`; `document` with a `url:` key; with an `app:` key, `email` for `gmail`, `document` for `drive`, `chat` for `slack` and `row` for `sheets` (0.20.0) | ✔ with a `file:`, `url:` or `app:` key (0036), and on a `row` |
-| `file_name` | the original file's name, without its folder (`acme-brief.pdf`) | ✔ with a `file:` or `app:drive/` key |
+| `file_name` | the original file's name, without its folder (`acme-brief.pdf`). On a `capture` (0.20.0) it is the name of a file that is on the Inbox row, given when the capture has no text of its own (cli §5.5, `EMPTY_CAPTURE`); the capture is still the row, never that file: the file's own source has a `file:` key and `attached_to`, which a capture can't have | ✔ with a `file:` or `app:drive/` key |
 | `converter` | what turned the file into text, with its version: `markitdown 0.1.8`, `claude-read`, `web-fetch <model id>`, or `verbatim` for a text file taken as it is (0042) | ✔ with a `file:`, `url:` or `app:drive/` key (0036) |
 | `repo` | the name of the linked repo the file came from (§12 `repos`, 0042) | with `repo_path` and `commit`, all three or none; only with a `file:` key |
 | `repo_path` | the file's path in that repo, forward slashes | as `repo` |
@@ -469,6 +472,8 @@ Only sync writes `notion_fields`. The CLI never pushes these values to Notion: `
 ## 9. Provenance markers (0004)
 
 In bodies, a sentence or bullet not stated by a cited source ends with `^[inferred]`; one where sources disagree or are unclear ends with `^[ambiguous]`. Unmarked = stated by a source in `sources`. No other `^[...]` markers are valid.
+
+**A quote, a number or a date** must be in the passage its line cites; one worked out from others (a sum, a difference, a share) carries `^[inferred]` (0138 §2, 0140 §2; 0.20.0). What is compared, and how: [cli/lint.md](cli/lint.md) §5.10.2.
 
 ## 10. Freshness (0011)
 
@@ -680,7 +685,7 @@ Every decided proposal keeps the record of its decision in its own file, applied
 - **It records what the caller said. It is no proof that a person answered:** an agent that passes `decided_by: chat` is recorded as `chat`. Proof would need a confirmation channel the product doesn't have.
 - **The fingerprint** is `sha256:<64 hex>` of the proposal's frontmatter as it is in the file when the decision is written, as JSON (keys sorted, no spaces, UTF-8), without the keys that change after a proposal is written: `updated`, `status`, `decision`, `closed_reason`, `undone_at`, `dropped`, `item_decisions`, `revisions`, `weekly`, `notion`, `notion_published`, `last_synced`. It is not the reflection `fingerprint` of §11.4, which names a finding. It covers the proposal's file, not the drafts a `review_notes` lists.
 - **Written by the program, never given:** every command that writes a `decision` (`apply`, with `--record-only` too, `cleanup apply`, `cleanup ticks`) writes it in the same operation; one in the input is `INPUT_INVALID`. When a later decision replaces one not applied yet (cli.md §5.7), the record is the later one's. Nothing else changes it afterwards: applying, settling, an undo and an upgrade leave it as it is. It isn't compared when a decision is given again.
-- **One record per proposal:** a `review_notes`'s `item_decisions` are written with its decision and have no fingerprint of their own. A proposal closed `withdrawn` was decided by nobody and has no record. One closed `stale` keeps its record: it was decided, and not applied.
+- **One record per proposal:** a `review_notes`'s `item_decisions` are written with its decision and get no fingerprint of their own. The `proposed_hash` an entry from before 0.16.0 may have (§11.2; 64 hex, no `sha256:`) is another thing, the hash of that item's proposed text on its Review page: it is history, and nothing reads it as this record. A proposal closed `withdrawn` was decided by nobody and has no record. One closed `stale` keeps its record: it was decided, and not applied.
 - **Decided before 0.20.0:** a `decision` without `proposed_hash` is valid and stays as it is, also when it is applied later. No upgrade fills it in: a hash made today would say what the file holds today, not what was decided.
 - The record adds no text: the new key is a hash.
 
@@ -948,6 +953,7 @@ An entry other than `ignored` that lacks its Area or Project, its purpose or its
 
 Errors: `.md` file in a note folder without frontmatter `id`; unparseable frontmatter; invalid frontmatter vs schema; missing required field; malformed or duplicate ID; type in wrong folder; frontmatter reference to a missing ID; in a note the brain writes, a broken relative link, a `[[wikilink]]` or an unknown `^[...]` marker (not checked in a source or a Document with `origin: whole`, someone else's text kept as it is, 0091); source body hash mismatch (§4 source); a view cited as a source; `facts` key without a matching accepted timeline entry (unless contested); one side of a `supersedes`/`superseded_by` pair missing (§6); `decided_in`/`raised_in` disagreeing with the meeting's lists; superseded decision without `valid_until`; superseded decision without a `superseded_by` relation (0005); decision without `sources` (0005); memory reach lists not matching `scope`; proposal `status` and `decision` not matching §11.1; a product-owned file (shipped skill file, AGENTS.md rules block) differing from the installed package (0038); a source's `notion_parts` naming a part above its body's part count (§4 source); a `review_notes` listing a note that isn't a knowledge note, or a note listed by two `review_notes` proposals, unless one excluded it and the other has `deferred_from` = that one (0041, 0045); a source's `replaces` naming no source, or a source replaced by two others (0045); a `reference` with no `sources` unless `learned`, `promoted` or `workflow`, or an `update_body` whose target isn't a `reference` or is a `promoted` one (0045, 0049); `promoted_from` naming a note that isn't a decision or a learned Document with a `con-` id (a former concept), or set without `origin: promoted` (0049, 0071); a `type: concept` note (`concept-retired`: run `brain upgrade`, 0071); `_assistant/dismissals.json` unreadable, invalid, or with a repeated key (`assistant-dismissals`, 0072).
 Warnings: unknown frontmatter key; freshness (§10); summary longer than 200 chars; knowledge note with no `sources` (except area, goal, project; decisions are an error above); generated block of a view out of date (re-run `brain views`); `index.md` out of date (re-run `brain index`); a reviewed note changed without your yes (0.20.0, cli.md §5.10.1).
+Also a warning (0.20.0): a quote, a number or a date that is not in the passage its line cites (§9).
 Rule codes, output format and the folders scanned are in [cli.md](cli.md) §5.10 and §3.7.
 
 ## 16. Derived view contract (normative)
