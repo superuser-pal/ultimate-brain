@@ -215,7 +215,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-513 | The run ledger and its counts: the CLI and its scenarios | `src/`, `tests/`, `eval/e2e/` | after CC-512 and CC-510 | `todo` |
 | CC-514 | An edit nobody agreed, a record of each decision: the contract | `spec/cli/`, `spec/schema.md`, `spec/weekly-review.md` | wave 1 | `todo` |
 | CC-515 | An edit nobody agreed, a record of each decision: the CLI | `src/`, `tests/` | after CC-514 | `todo` |
-| CC-516 | Backup signals in `brain status`: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1 | `todo` |
+| CC-516 | Backup signals in `brain status`: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1 | `done` (#612) |
 | CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `todo` |
 | CC-518 | The secret scan stops a commit when it can't run | `spec/setup.md`, `spec/cli/`, `src/`, `templates/brain/`, `tests/` | wave 1 | `todo` |
 | CC-520 | Staged publication for unattended runs: the design and its decision | a design document, a decision | wave 1 | `todo` |
@@ -616,7 +616,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** the code and tests for CC-514's contract, nothing it doesn't define; the weekly row's line through `weekly plan` and `record`, within the row's word cap.
 **Acceptance:** each contract rule has a test named in the PR; the six cases of CC-514 are tests; a finding is reported once and not again after it is marked; no finding's text holds the changed words; an upgraded brain reports nothing for its history; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-516 · `brain status` says whether the brain is backed up: the contract and the CLI (0142 §3.9) · `in progress`
+### CC-516 · `brain status` says whether the brain is backed up: the contract and the CLI (0142 §3.9) · `done` (#612)
 **Release:** 0.20.0
 **Changelog:** `brain status` says when notes are not committed, when commits have not reached your backup, and when a push was seen to fail.
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.9, in `status`'s file after CC-505. Three signals, each its own line and its own field in `--json`: notes changed and not committed (a count, no names of withheld notes); commits ahead of the last known upstream (from the local record, with no fetch); a push the program saw fail (recorded by the command that pushed, cleared by the next push that works). "No upstream" keeps its own message. The status line and the unattended run's report carry the worst one. The program commits and pushes nothing new by itself.
