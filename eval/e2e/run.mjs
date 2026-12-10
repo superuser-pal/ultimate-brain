@@ -20,12 +20,12 @@ import { scoreAgent } from "../memory-0.12/native/results.mjs";
 import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
-import { prepConnected } from "./lib/connected.mjs";
 import { scenarios } from "./lib/scenarios.mjs";
 import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } from "./lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
+import { prepConnected } from "./lib/connected.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
