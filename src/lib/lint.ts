@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
-import { installedProduct, SUB_AGENT } from "./skills.ts";
+import { installedProduct, SUB_AGENTS } from "./skills.ts";
 import { competingCopies, competingMessage } from "./skills-competing.ts";
 import { checkedNames, incompatibleMessage, LOCK, pinState, skillDrift, type Lock, type Pin } from "./skills-pin.ts";
 import { comparePrecedence, satisfies } from "./skills-range.ts";
@@ -22,6 +22,7 @@ import { contextFor, eligibleNotes, indexNotes, loadSuppressions, restrictionOf 
 import { describeErrors, loadSchemas } from "./schemas.ts";
 import { deriveView, generatedBlockRange, type ViewKind } from "./views.ts";
 import { factoryProblems, orphanWorkflows } from "./factories.ts";
+import { databaseProblems, strayDatabaseSwitches } from "./databases.ts";
 import { listWorkflows, workflowRecordProblems } from "./workflow-store.ts";
 import { decodePath, linkTargets } from "./lint-links.ts";
 import { fingerprintProblem, heldFingerprints, holdsWholeText, mergeFingerprint, nearDuplicatePairs, reflectedNotes } from "./reflect.ts";
@@ -109,6 +110,8 @@ export function lintBrain(input: LintInput): Issue[] {
     add("error", "brain-config", "brain.json", 1, null, describeErrors(schemas.brain.errors).join("; "));
   } else {
     for (const message of [...factoryProblems(input.brainConfig as Record<string, unknown>, input.notes), ...orphanWorkflows(input.brainConfig as Record<string, unknown>, listWorkflows(input.root))]) add("error", "factory-record", "brain.json", 1, null, message);
+    for (const message of databaseProblems(input.brainConfig as Record<string, unknown>, input.notes)) add("error", "database-registry", "brain.json", 1, null, message);
+    for (const message of strayDatabaseSwitches(input.brainConfig as Record<string, unknown>)) add("warning", "database-registry", "brain.json", 1, null, message);
   }
 
   let lineageContext: ReturnType<typeof contextFor> | undefined;
@@ -580,14 +583,16 @@ function lintProductFiles(input: LintInput, add: Add): void {
   try { product = installedProduct(); } catch (error) { add("error", "product-file", "AGENTS.md", 1, null, `installed package not found: ${String(error)}`); return; }
   const message = `product files differ from ultimate-brain ${product.version}; run brain upgrade, or file a finding`;
   const template = join(product.root, "templates/brain/AGENTS.md");
-  const agentTemplate = join(product.root, "templates/brain", SUB_AGENT);
-  if (!existsSync(template) || !existsSync(agentTemplate)) { add("error", "product-file", "AGENTS.md", 1, null, "installed package not found: missing product files"); return; }
+  const agentTemplates = SUB_AGENTS.map((path) => [path, join(product.root, "templates/brain", path)] as const);
+  if (!existsSync(template) || agentTemplates.some(([, file]) => !existsSync(file))) { add("error", "product-file", "AGENTS.md", 1, null, "installed package not found: missing product files"); return; }
   const block = /<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/.exec(readFileSync(template, "utf8"))?.[0];
   const agents = planned?.get("AGENTS.md") ?? (existsSync(join(root, "AGENTS.md")) ? readFileSync(join(root, "AGENTS.md"), "utf8") : null);
   const actual = agents?.match(/<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/g) ?? null;
   if (block === undefined || actual?.length !== 1 || actual[0] !== block) add("error", "product-file", "AGENTS.md", 1, null, message);
-  const agent = planned?.has(SUB_AGENT) ? planned.get(SUB_AGENT)! : readRegularFile(join(root, SUB_AGENT));
-  if (agent !== readFileSync(agentTemplate, "utf8")) add("error", "product-file", SUB_AGENT, 1, null, message);
+  for (const [path, file] of agentTemplates) {
+    const agent = planned?.has(path) ? planned.get(path)! : readRegularFile(join(root, path));
+    if (agent !== readFileSync(file, "utf8")) add("error", "product-file", path, 1, null, message);
+  }
   lintSkills(input, product, add);
 }
 
