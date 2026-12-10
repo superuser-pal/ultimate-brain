@@ -2,13 +2,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { attentionOf, fingerprinted, prerequisitesOf, type Attention, type AttentionInput, type AttentionWarning } from "./attention.ts";
+import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
-import { unattendedRuns } from "./runs.ts";
+import { logLinesOf, unattendedRuns } from "./runs.ts";
 import { scheduleFacts, type ScheduleFacts } from "./schedule-status.ts";
 import type { SecureStore } from "./secure-store.ts";
+import { setupFinished } from "./setup.ts";
 import { guardPin, homeOf, statusSkills, type StatusSkills } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import { loadSuppressions } from "./suppressions.ts";
@@ -58,6 +60,8 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
   const branch = context.branch ?? await branchCheck(root);
   const skills = context.skills ?? statusSkills(root, installedProduct(), homeOf(env));
   const schedule = context.schedule ?? await scheduleFacts(root, config, env, home, now, context.store, context.host);
+  const backup = await backupFacts(root, branch.branch);
+  const setupLines = await logLinesOf(root, "setup");
   const attempt = await weeklyAttempt(root);
   const unfinished = attempt !== null && now.getTime() - Date.parse(attempt.started) > 2 * 3_600_000 ? attempt : null;
   const repos = await Promise.all(linkedRepos(config).map(async (repo) => ({ name: repo.name, path: repo.path, found: (await workTreeTop(expandPath(repo.path, home))) !== null })));
@@ -65,6 +69,8 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     config,
     ...(context.host === undefined ? {} : { host: context.host }),
     branchWarning: branch.warning,
+    backup,
+    setupFinished: backup !== null && backup.upstream === null && await setupFinished(root, config, setupLines),
     suppressionProblems: loadSuppressions(root).problems.length,
     skills,
     skillsMessage: ["invalid", "incompatible", "missing"].includes(skills.state) ? skillsMessageOf(root) : null,
@@ -74,7 +80,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     repos,
     tasksStatusNote: context.tasksStatusNote ?? null,
     modules: modulesOf(config) as unknown as Record<string, boolean>,
-    prerequisites: await prerequisitesOf(root),
+    prerequisites: prerequisitesOf(setupLines),
   };
   return { input, attention: attentionOf(input), all: fingerprinted(input) };
 }

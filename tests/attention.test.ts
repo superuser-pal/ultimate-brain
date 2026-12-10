@@ -99,9 +99,9 @@ test("status says at most three warnings, then how many more", async (context) =
   const status = await cli(dir, home, ["status"], { json: false });
   assert.equal(status.code, 0);
   const lines = status.text.split("\n");
-  const repoLines = lines.filter((line) => line.startsWith("The linked repo "));
-  assert.equal(repoLines.length, 3);
   const json = await cli(dir, home, ["status"]);
+  const messages = json.json.data.attention.warnings.map((warning: { message: string }) => warning.message);
+  assert.deepEqual(lines.filter((line) => messages.includes(line)), messages.slice(0, 3));
   const extra = keysOf(json).length - 3;
   assert.ok(lines.includes(`${extra} more: say "show my brain's warnings".`), status.text);
   assert.ok(lines.indexOf(`${extra} more: say "show my brain's warnings".`) < lines.findIndex((line) => line.startsWith("Owner: ")));
@@ -115,6 +115,8 @@ test("the fingerprint holds the host only for a computer's warning, and attentio
     config: { settings: { gh: "off", markitdown: "off" }, acknowledged: { backlog: { fingerprint: "sha256:stale", at: NOW } } },
     host: "h",
     branchWarning: { message: "Not on the working branch." },
+    backup: null,
+    setupFinished: true,
     suppressionProblems: 0,
     skills: { state: "pinned", drift: [], competing: [] },
     skillsMessage: null,
