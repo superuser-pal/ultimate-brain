@@ -44,7 +44,7 @@ test("query scores one note as one BM25 document: title and aliases ×3, summary
     raw: "---\nid: con-00000001\n---\nauth one\nauth two\nauth three\nauth four\n",
   };
   const context: QueryContext = { repo: null, project: null, area: null };
-  const [candidate] = rankCandidates([note], ["auth"], new Set(["concept"]), context);
+  const [candidate] = rankCandidates([note], ["auth"], new Set(["concept"]), context, (kept) => kept);
   // Terms: title and alias [auth decision authentication] ×3 (9; `auth` matches 6), summary [auth summary] ×2 (4; 2),
   // other strings [con 00000001 concept auth team 2026 12 03] (8; 1), body [auth one auth two auth three auth four] (8; 4).
   // One note: N 1, df 1, |d| = avgdl = 29, f 13.

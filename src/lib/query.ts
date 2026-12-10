@@ -70,18 +70,15 @@ export function queryTypes(value: string | undefined): ReadonlySet<QueryType> {
   return new Set(types as QueryType[]);
 }
 
-export async function queryContext(repoPath: string | undefined): Promise<QueryContext> {
-  const root = repoPath === undefined ? process.cwd() : resolve(repoPath);
+export async function queryContext(folder: string): Promise<QueryContext> {
+  const root = resolve(folder);
   let directory: boolean;
   try {
     directory = (await stat(root)).isDirectory();
   } catch {
     directory = false;
   }
-  if (!directory) {
-    if (repoPath === undefined) return { repo: null, project: null, area: null };
-    throw new BrainError("USAGE", `--repo must be a directory: ${repoPath}`);
-  }
+  if (!directory) throw new BrainError("USAGE", `--repo must be a directory: ${folder}`);
 
   const read = await readMarker(root, "USAGE", `.brain in ${root}`);
   if (read === null) return { repo: null, project: null, area: null };
@@ -98,11 +95,11 @@ export function rankCandidates(
   tokens: readonly string[],
   types: ReadonlySet<string>,
   context: QueryContext,
-  eligible?: (note: Note) => Note | null,
+  eligible: (note: Note) => Note | null,
 ): QueryCandidate[] {
   const searched = notes
     .filter((note) => types.has(note.type))
-    .flatMap((note) => { const kept = eligible === undefined ? note : eligible(note); return kept === null ? [] : [kept]; });
+    .flatMap((note) => { const kept = eligible(note); return kept === null ? [] : [kept]; });
   const scores = bm25Scores(searched.map(documentTerms), tokens, isCjkTerm);
   const ranked = searched
     .map((note, index) => ({ note, score: round4(scores[index]! + boost(note, context)) }))
@@ -352,11 +349,11 @@ export function searchCandidates(
   tokens: readonly string[],
   types: ReadonlySet<string>,
   context: QueryContext,
-  eligible?: (note: Note) => Note | null,
+  eligible: (note: Note) => Note | null,
 ): { candidates: QueryCandidate[]; unresolved: Unresolved | null } {
   const searched = notes
     .filter((note) => types.has(note.type))
-    .flatMap((note) => { const kept = eligible === undefined ? note : eligible(note); return kept === null ? [] : [kept]; });
+    .flatMap((note) => { const kept = eligible(note); return kept === null ? [] : [kept]; });
   const stems = new Map<string, string>();
   const norm = (term: string): string => { let found = stems.get(term); if (found === undefined) { found = isCjkTerm(term) ? term : stem(term); stems.set(term, found); } return found; };
   const groups = tokens.map((token) => {
@@ -501,16 +498,16 @@ export function readIds(value: string): string[] {
   return ids;
 }
 
-export function readNotes(notes: readonly Note[], ids: readonly string[], eligible: (note: Note) => Note | null, memories: ReadonlyMap<string, Note>,
-  viewWithheld?: (view: Note) => WithheldView | null): ReadNote[] {
+export function readNotes(notes: readonly Note[], ids: readonly string[], eligible: (note: Note) => Note | null,
+  viewWithheld: (view: Note) => WithheldView | null): ReadNote[] {
   const byId = new Map(notes.map((note) => [note.id, note]));
   return ids.map((id): ReadNote => {
     const note = byId.get(id);
     if (note === undefined) return { id, status: "withheld", reason: "unknown" };
     if (note.type === "proposal") return { id, status: "withheld", reason: "not_eligible" };
-    const view = note.type === "view" ? viewWithheld?.(note) ?? null : null;
+    const view = note.type === "view" ? viewWithheld(note) : null;
     if (view !== null) return { id, status: "withheld", reason: "restricted", cause: view.cause, rebuild: view.rebuild };
-    const kept = note.type === "memory" ? memories.get(id) ?? null : eligible(note);
+    const kept = eligible(note);
     if (kept === null) return { id, status: "withheld", reason: note.type === "memory" ? "not_eligible" : "restricted" };
     const target = supersededBy(note);
     const withheld = titleWithheld(kept);

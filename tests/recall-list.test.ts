@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { RULES_BLOCK_LINE } from "../src/commands/recall.ts";
+import { RULES_BLOCK_LINE } from "../src/lib/answers.ts";
 import { serializeNewFile } from "../src/lib/frontmatter.ts";
 import { myRules } from "../src/lib/my-rules.ts";
 import { brain, initCopy } from "./helpers.ts";

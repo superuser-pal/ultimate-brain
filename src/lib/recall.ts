@@ -34,15 +34,15 @@ const NO_CALLER: RecallCaller = { repo: null, project: null, area: null, stacks:
 
 export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, "utf8") / 3);
 
-export async function readCaller(repoPath: string | undefined): Promise<{ root: string; caller: RecallCaller }> {
-  const root = repoPath === undefined ? process.cwd() : resolve(repoPath);
+export async function readCaller(folder: string): Promise<{ root: string; caller: RecallCaller }> {
+  const root = resolve(folder);
   let directory: boolean;
   try {
     directory = (await stat(root)).isDirectory();
   } catch {
     directory = false;
   }
-  if (!directory) throw new BrainError("USAGE", `--repo must be a directory: ${repoPath ?? root}`);
+  if (!directory) throw new BrainError("USAGE", `--repo must be a directory: ${folder}`);
   const read = await readMarker(root, "USAGE", `.brain in ${root}`);
   if (read === null) return { root, caller: { ...NO_CALLER } };
   const marker = read.value;
@@ -266,7 +266,7 @@ function scored(candidates: readonly Candidate[], query: string, caller: RecallC
     if (list(note.attributes.areas).some((area) => areas.includes(area))) attributes.area = AREA_MATCH;
     return { ...note, attributes };
   });
-  return rankCandidates(notes, queryTerms(query), MEMORY_TYPES, { repo: caller.repo, project: caller.project, area: AREA_MATCH })
+  return rankCandidates(notes, queryTerms(query), MEMORY_TYPES, { repo: caller.repo, project: caller.project, area: AREA_MATCH }, (note) => note)
     .map((candidate) => {
       const found = byId.get(candidate.id)!;
       const result: SearchResult = { ...packMemory(found.note), score: candidate.score };

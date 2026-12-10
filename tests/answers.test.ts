@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { ANSWERS, answersWorld, recordedAnswer } from "./answers-world.ts";
+import { findCandidates, findMemories, listReach, openingPack, readInFull, type AnswerCaller } from "../src/lib/answers.ts";
+import { openBrain, type Brain } from "../src/lib/brain.ts";
+import { queryTypes, type QueryType } from "../src/lib/query.ts";
+import { ANSWERS, answersWorld, EXCLUDED_WORD, MEMORY, PARTLY_WITHHELD, PROPOSAL, recordedAnswer } from "./answers-world.ts";
 import { area, snapshot, world } from "./assistant-world.ts";
 import { brain } from "./helpers.ts";
 import { configure, withDatabases } from "./weekly-world.ts";
@@ -84,4 +87,62 @@ test("query doesn't search proposals: --types proposal is USAGE, alone or in a l
     assert.equal(run.json.error.code, "USAGE");
     assert.equal(run.json.error.message, "--types must contain only: area, goal, project, person, org, meeting, decision, question, concept, reference, source, view, memory");
   }
+});
+
+const everyAnswer = (brainOpened: Brain, caller: AnswerCaller): (() => Promise<unknown>)[] => [
+  () => findCandidates(brainOpened, caller, { question: "vendor database budget wombat", types: new Set<QueryType>([...queryTypes(undefined), "view", "memory"]), limit: 50 }),
+  () => readInFull(brainOpened, caller, { ids: [PARTLY_WITHHELD, PROPOSAL, ...Object.values(MEMORY)], historical: false }),
+  () => openingPack(brainOpened, caller, { budget: 4000 }),
+  () => findMemories(brainOpened, caller, { query: "database wombat", limit: 50, includeSuperseded: false }),
+  () => listReach(brainOpened, caller),
+];
+
+function keysOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(keysOf);
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) => [key, ...keysOf(item)]);
+}
+
+test("the answer module returns no raw text, no excluded text, and no memory outside the caller's reach", async (context) => {
+  const { dir, repo } = await answersWorld(context);
+  const opened = await openBrain({ brainFlag: dir });
+  for (const answer of everyAnswer(opened, { folder: repo })) {
+    const value = await answer();
+    const text = JSON.stringify(value);
+    assert.equal(keysOf(value).includes("raw"), false, text);
+    assert.equal(text.toLowerCase().includes(EXCLUDED_WORD), false, text);
+    assert.doesNotMatch(text, /The wombat database is shared|The draft database rule|Migrate the database on Fridays/);
+  }
+  const { data } = await readInFull(opened, { folder: repo }, { ids: [PARTLY_WITHHELD, PROPOSAL, ...Object.values(MEMORY)], historical: false });
+  assert.deepEqual(data.notes.map((note) => [note.id, note.status === "ok" ? note.restricted : note.reason]), [
+    [PARTLY_WITHHELD, true], [PROPOSAL, "not_eligible"], [MEMORY.general, false], [MEMORY.project, false],
+    [MEMORY.otherProject, "not_eligible"], [MEMORY.draft, "not_eligible"], [MEMORY.superseded, "not_eligible"],
+  ]);
+});
+
+test("the answer module reads for the caller it is given: another folder gets only general memories", async (context) => {
+  const { dir } = await answersWorld(context);
+  const { memories } = await listReach(await openBrain({ brainFlag: dir }), { folder: dirname(dir) });
+  assert.deepEqual(memories.map((memory) => memory.id), [MEMORY.general]);
+});
+
+test("the answer module never returns a proposal, even to a caller that gets the type past the compiler", async (context) => {
+  const { dir, repo } = await answersWorld(context);
+  const { data } = await findCandidates(await openBrain({ brainFlag: dir }), { folder: repo }, { question: "supabase auth", types: new Set(["proposal"]) as unknown as ReadonlySet<QueryType>, limit: 50 });
+  assert.deepEqual(data.candidates, []);
+});
+
+test("every answer refuses an interrupted write and a broken skills pin, on a brain opened before either", async (context) => {
+  const { dir, repo } = await answersWorld(context);
+  const opened = await openBrain({ brainFlag: dir });
+  const answers = everyAnswer(opened, { folder: repo });
+  for (const answer of answers) await answer();
+
+  await mkdir(join(dir, "_journal"));
+  await writeFile(join(dir, "_journal/op-1234abcd.json"), "{}");
+  for (const answer of answers) await assert.rejects(answer, { code: "RECOVERY_NEEDED" });
+  await rm(join(dir, "_journal"), { recursive: true });
+
+  await writeFile(join(dir, "skills.lock.json"), "{}");
+  for (const answer of answers) await assert.rejects(answer, { code: "SKILLS_PIN_INVALID" });
 });
