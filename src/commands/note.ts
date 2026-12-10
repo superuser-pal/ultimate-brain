@@ -1,6 +1,6 @@
 import type { Command } from "../lib/command.ts";
 import { assertNoProblems, isRecord, readJsonInput, unknownKeys } from "../lib/input.ts";
-import { assertStagedValid, checkNoteInput, stageNotes, type NoteInput, type SkippedNote } from "../lib/note-new.ts";
+import { assertQuotesInPassages, assertStagedValid, checkNoteInput, stageNotes, type NoteInput, type SkippedNote } from "../lib/note-new.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 
@@ -24,10 +24,11 @@ export const noteNewCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const staged = stageNotes(workspace, record.notes as NoteInput[], (index) => `/notes/${index}`, { now, withheldMatch: true });
     assertStagedValid(workspace, staged.pointers, "/notes");
+    assertQuotesInPassages(workspace, staged.pointers);
     const warnings = lintWarnings(workspace.warnings());
 
     if (!dryRun) {
-      await workspace.commit(staged.created.map((note) => ({ op: "note-new", id: note.id, title: note.title })), now);
+      await workspace.commit(staged.created.map((note) => ({ op: "note-new", id: note.id, title: workspace.get(note.id)?.attributes.pulled_by === undefined ? note.title : "" })), now);
     }
     const human = staged.created.map((note) => `${dryRun ? "would create" : "created"} ${note.path}\n`).join("")
       + staged.skipped.map((skip) => `skipped notes[${skip.input_index}]: ${skipReason(skip)}\n`).join("");

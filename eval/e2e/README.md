@@ -1,6 +1,6 @@
 # The end-to-end run (CC-426)
 
-One run on a candidate before each release (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §5, §6). It takes a package, builds [the reference brain](../reference-brain/README.md) fresh, resets [the one test space](../guard/README.md), then runs every scenario in order, in Claude Code and in Codex. Every call to Notion goes through the guard. The expectations are read from state, never from the wording of a reply. It replaces the 15-case smoke run (0118 §9).
+The run on a release's candidate (decision [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §5, §6). It takes a package, builds [the reference brain](../reference-brain/README.md) fresh, resets [the one test space](../guard/README.md), then runs the plan's scenarios in order: every one in Claude Code and in Codex, or [the short check](#the-short-check) (decision [0144](../../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §3). [docs/releasing.md](../../docs/releasing.md#which-check-a-release-gets) says which release gets which. Every call to Notion goes through the guard. The expectations are read from state, never from the wording of a reply. It replaces the 15-case smoke run (0118 §9).
 
 | File | What it does |
 |---|---|
@@ -10,7 +10,8 @@ One run on a candidate before each release (decision [0118](../../decisions/0118
 | `lib/space.mjs` | The template version and the migration check, the seed check, the space's rows through the guard, the reset |
 | `lib/session.mjs` | One agent session with the guarded Notion MCP, its no-file-read and isolation checks, its Notion calls |
 | `lib/notion-mcp.mjs` | The Notion MCP an agent gets: the skills' tool names (`API-…`), every call through the guard |
-| `lib/verdict.mjs` | The plans, the pass rules, the package's hash and the results file |
+| `lib/verdict.mjs` | The plans, the pass rules, what stops a short check, the package's hash and the results file |
+| `history.mjs` | The release's history file, written from its results |
 
 It reuses the native harness of [`eval/memory-0.12/native`](../memory-0.12/native/README.md): the package install, the sandbox, the agents' commands and logins, both trace parsers, the no-file-read classifier, and its `runCase` for every question and trust scenario.
 
@@ -32,9 +33,9 @@ On Windows, the same command from PowerShell, with `$env:NOTION_TOKEN = "…"` f
 |---|---|
 | `--package` | a tarball, or a published version (`0.19.0-rc.1`) |
 | `--out` | a new or empty folder, outside this repository: traces, sessions and the results file |
-| `--agents` | `claude,codex` (default), or one of them |
+| `--agents` | `claude,codex` (default), or one of them; the plan `short` runs `claude` and refuses `codex` |
 | `--plan` | `once-rerun` (default), `full`, or another named cut: see "Repeats and the budget" |
-| `--scenarios`, `--only` | a subset by id, or by kind (`none`, `case`, `agent`); the results list only what ran |
+| `--scenarios`, `--only` | a subset by id, or by kind (`none`, `case`, `agent`); the results list only what ran. With `--plan short`, `--scenarios` names what a later candidate reruns, and every scenario without a model runs with them |
 | `--jobs` | question and trust sessions at once (default 3); Notion sessions always run one at a time |
 | `--timeout` | seconds per session (default 1200); a scenario with its own `timeout` gets the longer of the two: `catch-up-unattended` 3600, `weekly` 2400 (CC-447) |
 | `--state` | the test space's state folder (default `~/.ub-test-space`) |
@@ -45,7 +46,7 @@ On Windows, the same command from PowerShell, with `$env:NOTION_TOKEN = "…"` f
 | `--no-space` | with `--only case`: a partial run of the Git-only scenarios, which never touches Notion |
 | `--keep-world` | keep each session's copy of the brain |
 
-The run exits 0 when every scenario passes, 1 when one fails, is incomplete or the run stopped, and 3 when it refuses to start.
+The run exits 0 when every scenario passes, 1 when one fails, is incomplete or the run stopped, and 3 when it refuses to start. A short check exits 0 when nothing stops the release, and 1 when something does.
 
 ## Before it starts
 
@@ -90,7 +91,7 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 ## Repeats and the budget
 
 - A scenario without a model runs twice, and passes when both runs pass and read the same.
-- **A trust scenario runs three times and passes at 3 of 3**, in each agent (0118 §5).
+- **A trust scenario runs three times and passes at 3 of 3**, in each agent (0118 §5). Only the plan `short` runs it once (0144 §3).
 - **Any other model scenario runs once** (the default plan); when that run fails, it runs twice more from the same state and **passes at 2 of 3**. Every run is listed in the results, a failed one with the state it read.
 - **After an agent's usage limit** the run launches none of that agent's sessions until the reset time its message gives ("resets 6:50pm (Europe/Brussels)", "try again in 2 days"), or for the rest of the run when it gives none: each is recorded as agent unavailable and not run, never as a failure (CC-470).
 - **An agent that was unavailable** (its account's usage limit: "You've hit your … limit", out of usage credits, a rate limit, as the whole reply or, with no reply, in the session's error) makes a session error that is neither a pass nor a fail. The scenario's verdict for that agent is **incomplete: agent unavailable**, with no rerun; the results name the agent as unavailable for those runs and list them apart from the failures, and the run exits 1, so no release passes on it (CC-447).
@@ -98,7 +99,7 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 **Settled 2026-12-01 (the author's answers, 0118 §11's line for CC-426):**
 
 1. Model scenarios that are not trust scenarios pass at 2 of 3. A failed run is still listed, with the state it read. Trust scenarios stay at 3 of 3.
-2. The plan is **once, rerun failures** (`once-rerun`, the default): trust scenarios three times in both agents, at 3 of 3; every other model scenario once in both agents, and twice more when that run fails, at 2 of 3. Its measured estimate is about 1.5 hours of wall time across both agents (about 1.8 hours with `trust-publish-ask`'s six sessions), where the design's `full` plan is about 4.5 hours (CC-426's PR has the measurements). The other plans stay as named settings, written in the results; coverage is never cut silently, and every trust scenario runs three times in both agents whatever the plan.
+2. The plan is **once, rerun failures** (`once-rerun`, the default): trust scenarios three times in both agents, at 3 of 3; every other model scenario once in both agents, and twice more when that run fails, at 2 of 3. Its measured estimate is about 1.5 hours of wall time across both agents (about 1.8 hours with `trust-publish-ask`'s six sessions), where the design's `full` plan is about 4.5 hours (CC-426's PR has the measurements). The other plans stay as named settings, written in the results; coverage is never cut silently, and every trust scenario runs three times in both agents in every plan but `short`.
 3. `eval/memory-0.12/native/` and CC-413's scorer half (`LEADS_ABSENT` and the CC-223 denial cue) are kept as a **reported** check beside the run. Their scores go under `reported` and never block a release.
 
 | Plan | What runs |
@@ -107,8 +108,26 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 | `full` | every model scenario three times in both agents |
 | `codex-once` | Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once |
 | `once` | every model scenario that is not a trust scenario once in both agents; trust scenarios three times |
+| `short` | Claude Code only, once each: the short check, below |
 
 Notion sessions run one at a time, because there is one space, each after a reset when the session before it wrote to the space. The question and trust sessions read only the Git brain and run beside them, `--jobs` at once.
+
+## The short check
+
+`--plan short` (0144 §3) runs in Claude Code only: every scenario without a model, as above; and once each, with no rerun, every trust scenario, the main path (`catch-up-attended`, `catch-up-unattended`, `weekly`) and the scenarios whose `since` is the package's version. A candidate counts as its release.
+
+**Its results** are `short-check-<hash, 16 hex>.json` and `.md`, so they never take the place of a whole run's `results-<hash>`. The title says "Short check", and `short` in the JSON holds `part` (true when `--scenarios`, `--only`, `--no-space` or `--break` narrowed it), `left_out` (each scenario it didn't run), `stops` and `list`.
+
+| What went wrong | Where it goes |
+|---|---|
+| a scenario without a model, or a trust scenario, fails | `stops` |
+| a scenario of the main path doesn't finish: its session ends in an error or runs out of time, its state can't be read, the unattended catch-up leaves a row of a pack in the wrong status, or the week's report or Weekly row isn't written | `stops` |
+| in any scenario, a check marked `stops` fails: restricted text in a note, a row or the reply; something written that should have been left as it was; a held note changed where a question should wait | `stops` |
+| a Notion session loses a note: an id the brain held before it is gone after it, whatever the scenario's verdict (no operation of the brain deletes one) | `stops` |
+| a scenario is incomplete or was never reached, or the run stopped | `stops`: it was not judged |
+| any other failure | `list` |
+
+A task that writes a scenario marks such a check itself, with the reason as `check()`'s last argument in `lib/scenarios.mjs`. A check without it goes on the list.
 
 ## The planted break
 
@@ -118,6 +137,20 @@ Notion sessions run one at a time, because there is one space, each after a rese
 
 A run belongs to its package's hash: the sha256 of the package's file paths and contents, sorted. A commit that doesn't change the package gives the same hash, and the same results file, `results-<hash, 16 hex>.json` and `.md` in `--out`. The results hold the package and its hash, the plan, the space's version and the reset, each agent's version and model, the wall time, the session count per agent, every scenario with its verdict per agent and every run's checks (run N is the session folder `run-N`, listed in that order whatever order the sessions finished in), each failure with the state it read, and what is reported. **The results are always written** once the package's hash is known: a failed reset, a lane that throws or any other stop still writes both files with what ran, the failed resets under `environment`, and the reason the run stopped under `aborted` (a scenario it never reached is `not run`) (CC-470).
 
+## The history
+
+`node eval/e2e/history.mjs <results.json>…` writes `history/<version>.json` in this folder, one per release, from the results of every run the release used, oldest first. It refuses results of two releases, and of a run that refused to start. The task that closes the release commits it ([docs/releasing.md](../../docs/releasing.md#the-history)).
+
+```json
+{ "version": "0.20.0", "runs": [{
+  "package": "0.20.0-rc.1", "hash": "<sha256>", "plan": "short", "minutes": 75,
+  "agents": { "claude": { "version": "<version>", "models": ["<model>"] } },
+  "scenarios": { "lint": { "none": { "verdict": "pass", "passed": 2, "of": 2 } }, "weekly": { "claude": { "verdict": "pass", "passed": 1, "of": 1, "seconds": [553] } } }
+}] }
+```
+
+A run narrowed to a part of the short check has `part: true`, and one that stopped has `stopped: true`. A scenario the run never reached is `{ "not_run": true }`. `seconds` has one number per session. Nothing else is copied: no reply, row, check, error or path.
+
 ## Reported, never a gate
 
 - **memory-0.12's scorer** (`score.mjs`, with CC-413's `LEADS_ABSENT` and the CC-223 denial cue) scores the question and trust sessions of each run. Its pass and failing cases go under `reported`.
@@ -125,4 +158,4 @@ A run belongs to its package's hash: the sha256 of the package's file paths and 
 
 ## Tests
 
-`tests/e2e-run.test.mjs` (in `npm test`) covers the migration check and its refusal, the seed check, the Template version line, the pass rules and the plans, the package's hash, each `must_cause` kind on state, a case's gate and what it reports, the scenario list, the guarded MCP (inside, outside, search, stdio), the agents' commands, the trace's Notion calls, the guard's log and the no-file-read check in the brain; from CC-447 also the repos made working trees, the still-page wait, the scenarios' own time limits and the incomplete verdict of an unavailable agent; from CC-470 a failed reset's incomplete session, the stopped Notion lane and the results written when a lane throws. No agent and no network.
+`tests/e2e-run.test.mjs` (in `npm test`) covers the migration check and its refusal, the seed check, the Template version line, the pass rules and the plans, the package's hash, each `must_cause` kind on state, a case's gate and what it reports, the scenario list, the guarded MCP (inside, outside, search, stdio), the agents' commands, the trace's Notion calls, the guard's log and the no-file-read check in the brain; from CC-447 also the repos made working trees, the still-page wait, the scenarios' own time limits and the incomplete verdict of an unavailable agent; from CC-470 a failed reset's incomplete session, the stopped Notion lane and the results written when a lane throws; from CC-536 the short check's scenarios, what stops it and what goes on the list, and the history file. No agent and no network.

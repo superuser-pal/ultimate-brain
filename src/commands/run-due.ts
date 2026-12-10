@@ -118,7 +118,8 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     let outcome = ended;
     if (outcome.outcome === "complete" || outcome.outcome === "waiting" || (outcome.outcome === "failed" && (outcome.reason === "exit" || outcome.reason === "no-outcome"))) {
       const outside = await outsideWriteList(root, JOB_TABLE[chosen.job].writeList, baseline);
-      if (outside.length > 0) outcome = { outcome: "failed", reason: "wrote-outside", paths: outside };
+      if (outside === null) outcome = { outcome: "failed", reason: "git-unreadable" };
+      else if (outside.length > 0) outcome = { outcome: "failed", reason: "wrote-outside", paths: outside };
     }
     const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome) };
     await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));

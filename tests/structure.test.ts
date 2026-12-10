@@ -107,6 +107,37 @@ test("a note in the awaiting-cleanup form is listed by id only and sorts as an e
   ]));
 });
 
+test("the databases you keep follow the entries in the registry's order, then Tasks; a block can hold them alone", () => {
+  const entry = (name: string, extra: Record<string, unknown>) => ({ name, title: name.toUpperCase(), app: "notion", id: NOTION(5), area: AREA_CLIENTS, purpose: "What it\n is for", write: "no", state: "known", ...extra });
+  const heading = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add):";
+  const config = {
+    modules: { domains: false, tasks: true },
+    notion: { tasks: { database: NOTION(6) } },
+    databases: [
+      entry("zoo", { state: "source", write: "yes" }),
+      entry("crm", { state: "reference", area: AREA_HEALTH }),
+      entry("books", { app: "sheets", id: "sheet-id", sheet: "Tab 1", area: undefined, project: PRJ_PAUSED }),
+      entry("old", { state: "ignored" }),
+      entry("next", { id: undefined }),
+    ],
+  };
+  const notes = [note("area", AREA_CLIENTS, { title: "Clients" }), note("area", AREA_HEALTH, {}, { titleWithheld: true }), note("project", PRJ_PAUSED, { title: "Paused work", notion_fields: { status: "On Hold" } })];
+  const tasks = `- Tasks — notion ${NOTION(6)} · your tasks (0018) · may write: the tasks an ingest creates (capture-and-review §6)`;
+  assert.equal(structureBlock(notes, config), block([
+    `- (title withheld: awaiting cleanup) — ${AREA_HEALTH}`,
+    `- Clients — ${AREA_CLIENTS}`,
+    "",
+    heading,
+    `- ZOO (zoo) — notion ${NOTION(5)} · under Clients — ${AREA_CLIENTS} · connected: the rows you mark come in · may write · What it is for`,
+    `- CRM (crm) — notion ${NOTION(5)} · under (title withheld: awaiting cleanup) — ${AREA_HEALTH} · connected: read when asked, nothing kept · read-only · What it is for`,
+    `- BOOKS (books) — sheets sheet-id · tab Tab 1 · under Paused work — ${PRJ_PAUSED} · known only, never read · read-only · What it is for`,
+    tasks,
+  ]));
+  assert.equal(structureBlock([], { ...config, databases: [] }), block([heading, tasks]));
+  assert.equal(structureBlock([], { ...config, databases: [], modules: { tasks: false } }), undefined, "Tasks off lists no Tasks database");
+  assert.equal(structureBlock([], { ...config, databases: [], notion: { tasks: { database: "" } } }), undefined);
+});
+
 // --- placement (unit) ---
 
 const RULES = `<!-- ultimate-brain:rules:start v1 -->\nrules\n${RULES_END}\n\n## My rules\n\nmine\n`;

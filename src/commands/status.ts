@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
+import { worstBackup } from "../lib/backup.ts";
 import { branchCheck } from "../lib/branch.ts";
 import { buildIndex } from "../lib/index-builder.ts";
 import { lintBrain } from "../lib/lint.ts";
@@ -113,6 +114,7 @@ export const statusCommand: Command = {
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
       branch,
       packs: input.packs,
+      backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
     };
     const setup = setupLine(data.setup);

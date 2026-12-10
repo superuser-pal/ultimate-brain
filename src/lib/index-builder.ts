@@ -199,7 +199,7 @@ function entryFields(note: Note): Record<string, unknown> {
     decision: [["date", a.date], ["assessment", a.assessment]],
     question: [["kind", a.kind], ["status", questionStatus(note)]],
     meeting: [["date", a.date]],
-    source: [["source_key", a.source_key]],
+    source: [["source_key", a.source_key], ["file_name", a.file_name], ["attached_to", a.attached_to]],
     view: [["view_kind", a.view_kind], ["project", a.project]],
     proposal: [["kind", a.kind], ["status", a.status], ["target", a.target]],
     memory: [["scope", a.scope]],

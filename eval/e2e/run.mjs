@@ -4,7 +4,7 @@
 // traces in --out (outside this repository) and writes one results file keyed by the package's hash.
 //
 //   NOTION_TOKEN=… node eval/e2e/run.mjs --package <file.tgz | version> --out <new folder>
-//        [--agents claude,codex] [--plan once-rerun|full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent]
+//        [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short] [--scenarios <id,…>] [--only none,case,agent]
 //        [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>]
 //        [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]
 // See eval/e2e/README.md.
@@ -23,8 +23,8 @@ import { planCounts } from "../reference-brain/link.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
 import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
-import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "./lib/state.mjs";
-import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "./lib/verdict.mjs";
+import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } from "./lib/state.mjs";
+import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
@@ -44,15 +44,19 @@ export const BREAK = {
 export function parseArgs(argv) {
   const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback);
   const list = (v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : null);
+  const plan = opt("--plan", DEFAULT_PLAN);
+  const planAgents = PLANS[plan]?.agents ?? ["claude", "codex"];
   const a = {
-    package: opt("--package"), out: opt("--out"), agents: list(opt("--agents", "claude,codex")), plan: opt("--plan", DEFAULT_PLAN),
+    package: opt("--package"), out: opt("--out"), agents: list(opt("--agents", planAgents.join(","))), plan,
     scenarios: list(opt("--scenarios")), only: list(opt("--only")), jobs: Number(opt("--jobs", "3")), timeout: Number(opt("--timeout", "1200")),
     claudeConfig: opt("--claude-config", process.env.NATIVE_CLAUDE_CONFIG_DIR), codexHome: opt("--codex-home", process.env.NATIVE_CODEX_HOME),
     state: opt("--state", defaultState()), anchor: opt("--anchor"), break: argv.includes("--break"), memoryNative: opt("--memory-native"),
     setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"),
   };
-  const bad = !a.package || !a.out || a.agents.some((x) => !["claude", "codex"].includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
-  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]");
+  const bad = !a.package || !a.out || a.agents.some((x) => !planAgents.includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
+  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]");
+  const unknown = a.plan === "short" ? (a.scenarios ?? []).filter((id) => !scenarios().some((s) => s.id === id)) : [];
+  if (unknown.length) throw new Error(`no such scenario: ${unknown.join(", ")}`);
   return a;
 }
 
@@ -238,10 +242,10 @@ export async function settleLanes(lanes) {
   return settled.flatMap((r, i) => (r.status === "rejected" ? [`${names[i]} stopped: ${tail(r.reason)}`] : []));
 }
 
-export function assembleResults({ identity, plan, agents, started, all, torun, skipped, runs, sessions, reported, environment = [], aborted = null, now = Date.now() }) {
+export function assembleResults({ identity, plan, agents, started, all, torun, skipped, runs, sessions, reported, environment = [], aborted = null, part = false, now = Date.now() }) {
   const none = torun.filter((s) => s.run === "none");
   const agentsShown = torun.some((s) => s.run !== "none") ? agents : [];
-  return {
+  const results = {
     identity, plan: { name: plan, describe: PLANS[plan].describe }, agents: ["none", ...agentsShown].filter((x) => x !== "none" || none.length),
     time: { wall_s: Math.round((now - started) / 1000), sessions },
     ...(aborted ? { aborted } : {}), ...(environment.length ? { environment } : {}),
@@ -261,9 +265,12 @@ export function assembleResults({ identity, plan, agents, started, all, torun, s
     }), ...Object.entries(skipped).map(([id, why]) => ({ id, title: all.find((s) => s.id === id)?.title, skipped: why, agents: {} }))],
     reported,
   };
+  if (plan === "short") results.short = { part, left_out: all.filter((s) => !torun.includes(s) && !skipped[s.id]).map((s) => s.id), ...sortShortCheck(results.scenarios, aborted) };
+  return results;
 }
 
 export function runOutcome(results) {
+  if (results.short) return { failed: results.short.stops.length > 0, incomplete: false, aborted: Boolean(results.aborted) };
   const counted = (verdict) => results.scenarios.some((s) => s.blocking !== false && Object.values(s.agents).some((v) => v.blocking !== false && v.verdict === verdict));
   return { failed: counted("fail"), incomplete: counted("incomplete"), aborted: Boolean(results.aborted) };
 }
@@ -290,14 +297,14 @@ async function main() {
   const hash = packageHash(tarball);
   const latest = latestMigration(pkg.installed);
   const identity = { package: { ...pkg.package, hash }, cli_version: pkg.cli_version, snapshot: pkg.snapshot, agents: {}, space: { latest } };
-  const name = resultsName(hash);
+  const name = resultsName(hash, a.plan);
   const write = (results) => writeResults(out, name, results);
   const refuse = (message) => { write({ identity, refused: message }); console.error(message); process.exit(3); };
-  const progress = { all: [], torun: [], skipped: {}, runs: {}, sessions: Object.fromEntries(a.agents.map((x) => [x, 0])), reported: {}, environment: [], aborts: [], tokenFile: null };
+  const progress = { all: scenarios(), torun: [], skipped: {}, runs: {}, sessions: Object.fromEntries(a.agents.map((x) => [x, 0])), reported: {}, environment: [], aborts: [], tokenFile: null };
   try { await stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress }); }
   catch (e) { progress.aborts.push(`the run stopped: ${tail(e)}`); say(progress.aborts.at(-1)); }
   finally { if (progress.tokenFile) rmSync(progress.tokenFile, { force: true }); }
-  const results = assembleResults({ identity, plan: a.plan, agents: a.agents, started, ...progress, aborted: progress.aborts.join("; ") || null });
+  const results = assembleResults({ identity, plan: a.plan, agents: a.agents, started, ...progress, part: Boolean(a.scenarios || a.only || a.noSpace || a.break), aborted: progress.aborts.join("; ") || null });
   if (a.break) {
     const failed = results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "fail")).map((s) => s.id).sort();
     const expectedFail = [...BREAK.git.readBy, ...BREAK.row.readBy].sort();
@@ -396,8 +403,8 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
   }
 
   // ---- The scenarios to run --------------------------------------------------------------------------------------
-  const all = progress.all = scenarios();
-  const wanted = all.filter((s) => (!a.scenarios || a.scenarios.includes(s.id)) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
+  const all = progress.all;
+  const wanted = all.filter((s) => inPlan(s, a.plan, pkg.package.version, a.scenarios) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
   for (const s of wanted) {
     if (s.since && !newer(pkg.package.version, s.since)) skipped[s.id] = `added in ${s.since}; the package is ${pkg.package.version}`;
     else if (s.setupCopy && !a.setupCopy) skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
@@ -435,7 +442,7 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
       };
       let checks;
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson }); } catch (e) { checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }]; }
+      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson }); } catch (e) { checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }]; }
       record(s, "none", { round, ok: runOk({ checks }), checks });
       say(`${s.id} round ${round}: ${runOk({ checks }) ? "pass" : "fail"}`);
       if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
@@ -493,7 +500,7 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
     }
     const startedAt = new Date().toISOString();
     const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
-    let session, checks;
+    let session, checks, lost = [];
     try {
       ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile } }));
       sessions[agent]++;
@@ -501,14 +508,15 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
       const rows = (await readRows(guard, ctx.state)).rows;
       const after = notesOf(w.brain);
       const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
+      lost = lostNotes(pristine, after);
       const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
       const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w };
       checks = await s.judge(state);
     } catch (e) {
-      checks = [{ name: "the scenario runs", ok: false, read: e.message.slice(0, 300) }];
+      checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }];
     }
-    const run = { n, ok: runOk({ checks, session }), checks, error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : {}), violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
+    const run = { n, ok: runOk({ checks, session }), checks, ...(lost.length ? { lost } : {}), error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : {}), violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
     say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
     if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
     // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard

@@ -13,10 +13,10 @@ import { appendLog } from "../lib/log.ts";
 import { isRecord } from "../lib/input.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { storedBlock, storedModules, withModules } from "../lib/modules.ts";
-import { compareCodePoints, NOTE_FOLDERS, parseNote, scanNotes, type Note } from "../lib/notes.ts";
+import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "../lib/notes.ts";
 import { planStructureText, readAgentsMarkdown, structureBlock } from "../lib/structure.ts";
 import { indexNotes, loadSuppressions, type Loaded } from "../lib/suppressions.ts";
-import { assertPlainPath, installedProduct, SUB_AGENT } from "../lib/skills.ts";
+import { assertPlainPath, installedProduct, SUB_AGENTS } from "../lib/skills.ts";
 import { notionMigrations, notionMigrationsLine } from "../lib/notion-migrations.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
@@ -31,7 +31,8 @@ import {
 } from "../lib/upgrade-git.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
-import { hookLine, hookWarnings, installSecretScanHook } from "../lib/secret-scan.ts";
+import { clearFailedPush, recordFailedPush } from "../lib/backup.ts";
+import { hookLine, hookWarnings, installSecretScanHook, scanStoppedMessage } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
 const START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
@@ -105,12 +106,14 @@ export const upgradeCommand: Command = {
     else changes.push({ path: "AGENTS.md", action: "updated", content: agentsText! });
     if (!(await exists(join(root, "CLAUDE.md")))) changes.push({ path: "CLAUDE.md", action: "created", content: "@AGENTS.md\n" });
     else unchanged += 1;
-    const agentTemplate = await readFile(join(product.root, "templates/brain", SUB_AGENT));
-    await assertPlainPath(root, SUB_AGENT);
-    const agentBefore = await readOptionalBuffer(join(root, SUB_AGENT));
-    if (agentBefore === null) changes.push({ path: SUB_AGENT, action: "created", content: agentTemplate });
-    else if (agentBefore.equals(agentTemplate)) unchanged += 1;
-    else changes.push({ path: SUB_AGENT, action: "updated", content: agentTemplate });
+    for (const path of SUB_AGENTS) {
+      const agentTemplate = await readFile(join(product.root, "templates/brain", path));
+      await assertPlainPath(root, path);
+      const agentBefore = await readOptionalBuffer(join(root, path));
+      if (agentBefore === null) changes.push({ path, action: "created", content: agentTemplate });
+      else if (agentBefore.equals(agentTemplate)) unchanged += 1;
+      else changes.push({ path, action: "updated", content: agentTemplate });
+    }
 
     await assertPlainPath(root, ".gitignore");
     const ignoreBefore = await readOptionalBuffer(join(root, ".gitignore"));
@@ -362,7 +365,7 @@ export const upgradeCommand: Command = {
         await commitOnly(root, paths, `upgrade: ultimate brain ${version}, skills ${manifest!.name} ${manifest!.version}`);
         commit = (await exec("git", ["rev-parse", "--short", "HEAD"], { cwd: root })).stdout.trim();
       } catch (error) {
-        const reason = error instanceof GitFailure || error instanceof Error ? error.message : String(error);
+        const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? (error instanceof Error ? error.message : String(error));
         const left = await undoWrites(root, done, [...footprint.folders]);
         await restoreIndex(root, context, paths, before);
         throw new BrainError("UPGRADE_NOT_COMMITTED", [
@@ -380,14 +383,17 @@ export const upgradeCommand: Command = {
           try {
             await exec("git", ["push"], { cwd: root });
             pushed = true;
+            await clearFailedPush(root).catch(() => undefined);
           } catch (error) {
             warnings.push({ code: "PUSH_FAILED", message: String(error) });
+            await recordFailedPush(root, now, error).catch(() => undefined);
           }
         }
       }
     }
-    const secretScan = await installSecretScanHook(root, dryRun);
-    warnings.push(...hookWarnings(secretScan));
+    const hook = await installSecretScanHook(root, dryRun);
+    const secretScan = hook.result;
+    warnings.push(...hookWarnings(hook));
     const migrations = await notionMigrations(product.root, brain!.config);
     let definitionsDiffer = false;
     if (!dryRun) {
@@ -533,11 +539,6 @@ function footprintOf(root: string, written: readonly Change[], log: string | nul
     }
   }
   return { files, folders, moved: new Set(converted.flatMap(({ from, to }) => [from, to])), log };
-}
-
-function isNotePath(path: string): boolean {
-  const parts = path.split("/");
-  return path.endsWith(".md") && (NOTE_FOLDERS as readonly string[]).includes(parts[0]!) && parts.length > 1 && parts.every((part) => !part.startsWith("."));
 }
 
 function withNote(notes: readonly Note[], path: string, text: string | null): Note[] {

@@ -76,7 +76,7 @@ test("a trust scenario passes only at 3 of 3; another model scenario at 2 of 3",
 test("a cut is a named plan, and every trust scenario keeps three runs in both agents", () => {
   const trust = { run: "case", trust: true };
   const other = { run: "agent" };
-  for (const plan of Object.keys(PLANS)) for (const agent of ["claude", "codex"]) assert.equal(runsFor(trust, agent, plan), 3, `${plan} ${agent}`);
+  for (const plan of Object.keys(PLANS).filter((p) => p !== "short")) for (const agent of ["claude", "codex"]) assert.equal(runsFor(trust, agent, plan), 3, `${plan} ${agent}`);
   assert.equal(runsFor(other, "claude", "full"), 3);
   assert.equal(runsFor(other, "codex", "codex-once"), 1);
   assert.equal(runsFor(other, "claude", "codex-once"), 3);

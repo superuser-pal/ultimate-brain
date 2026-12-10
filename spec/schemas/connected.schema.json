@@ -60,7 +60,7 @@
             "properties": {
               "rule": { "enum": ["drive"] },
               "key": { "description": "The file's source key: which file it is. One entry per key.", "type": "string", "pattern": "^app:drive/[0-9A-Za-z_-]+$" },
-              "path": { "description": "The file's path under the rule's folder, forward slashes.", "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$" },
+              "path": { "description": "The file's path under the rule's folder, forward slashes, keys removed (capture-and-review §14.7).", "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$" },
               "digest": { "description": "sha256 of <key>\\n<modifiedTime> (cli.md §5.46.2).", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
               "reason": { "enum": ["transient", "duplicate", "empty"] },
               "at": { "$ref": "#/$defs/utc" }

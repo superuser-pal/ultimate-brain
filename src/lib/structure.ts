@@ -1,6 +1,8 @@
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { databasesOf, type DatabaseEntry } from "./databases.ts";
+import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { STYLE_END, STYLE_START } from "./style.ts";
@@ -13,6 +15,12 @@ const RULES_END = "<!-- ultimate-brain:rules:end -->";
 
 const INTRO = "Written by `brain index` from your Domain, Area and Project notes (active Projects only); edits inside this block are overwritten. Use it to place what you write. It never authorises a new Domain, Area or Project, and it is not a source for an answer.";
 const LOOKUP = "For what belongs to an Area or a Project, read its brief: find it with `brain query --candidates \"<its title>\" --types view --json` and read it with `brain query --read <id> --json`. For its tasks, query the Notion Tasks database filtered by its Notion page id, every time: never act on a task list from an earlier session.";
+const DATABASES = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add):";
+const STATE_WORDS: Readonly<Record<string, string>> = {
+  known: "known only, never read",
+  source: "connected: the rows you mark come in",
+  reference: "connected: read when asked, nothing kept",
+};
 
 export type StructureAction = "created" | "updated" | "removed" | "unchanged";
 
@@ -23,7 +31,8 @@ export function structureBlock(notes: readonly Note[], config: Record<string, un
   const domains = domainsOn ? sorted(unique.filter((note) => note.type === "domain" && live(note))) : [];
   const areas = sorted(unique.filter((note) => note.type === "area" && live(note)));
   const projects = sorted(unique.filter((note) => note.type === "project" && live(note) && activeOrUnsynced(note)));
-  if (domains.length === 0 && areas.length === 0 && projects.length === 0) return undefined;
+  const databases = databaseLines(unique, config);
+  if (domains.length === 0 && areas.length === 0 && projects.length === 0 && databases.length === 0) return undefined;
 
   const domainIds = new Set(domains.map((note) => note.id));
   const areaIds = new Set(areas.map((note) => note.id));
@@ -46,7 +55,35 @@ export function structureBlock(notes: readonly Note[], config: Record<string, un
   const orphans = projects.filter((project) => typeof project.attributes.area !== "string" || !areaIds.has(project.attributes.area));
   if (orphans.length > 0) lines.push("- No area", ...orphans.map((project) => `  ${entry(project)}`));
 
-  return [STRUCTURE_START, "## Your structure", "", INTRO, "", ...lines, "", LOOKUP, STRUCTURE_END].join("\n");
+  return [STRUCTURE_START, "## Your structure", "", INTRO, ...paragraph(lines), ...paragraph(databases.length === 0 ? [] : [DATABASES, ...databases]), "", LOOKUP, STRUCTURE_END].join("\n");
+}
+
+function paragraph(lines: readonly string[]): string[] {
+  return lines.length === 0 ? [] : ["", ...lines];
+}
+
+function databaseLines(notes: readonly Note[], config: Record<string, unknown>): string[] {
+  const lines = databasesOf(config).filter((database) => database.id !== undefined && database.state !== "ignored").map((database) => databaseLine(notes, database));
+  const tasks = record(record(config.notion).tasks).database;
+  if (modulesOf(config).tasks && typeof tasks === "string" && tasks !== "") lines.push(`- Tasks — notion ${tasks} · your tasks (0018) · may write: the tasks an ingest creates (capture-and-review §6)`);
+  return lines;
+}
+
+function databaseLine(notes: readonly Note[], database: DatabaseEntry): string {
+  const placeId = String(database.area ?? database.project);
+  const place = notes.find((note) => note.id === placeId);
+  const placeTitle = place === undefined ? placeId : shownTitle(place);
+  const tab = database.sheet === undefined ? "" : ` · tab ${oneLine(database.sheet)}`;
+  const write = database.write === "yes" ? "may write" : "read-only";
+  return `- ${oneLine(String(database.title))} (${database.name}) — ${database.app} ${database.id}${tab} · under ${placeTitle} — ${placeId} · ${STATE_WORDS[database.state]} · ${write} · ${oneLine(String(database.purpose))}`;
+}
+
+function shownTitle(note: Note): string {
+  return titleWithheld(note) ? "(title withheld: awaiting cleanup)" : oneLine(String(note.attributes.title ?? ""));
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
 }
 
 export function withStructureBlock(text: string, block: string | undefined): { text: string; action: StructureAction } | undefined {
@@ -140,7 +177,7 @@ export function activeOrUnsynced(project: Note): boolean {
 
 function entry(note: Note): string {
   const notion = typeof note.attributes.notion === "string" && note.attributes.notion !== "" ? ` · Notion ${note.attributes.notion}` : "";
-  return `- ${titleWithheld(note) ? "(title withheld: awaiting cleanup)" : oneLine(String(note.attributes.title ?? ""))} — ${note.id}${notion}`;
+  return `- ${shownTitle(note)} — ${note.id}${notion}`;
 }
 
 function sorted(notes: readonly Note[]): Note[] {
