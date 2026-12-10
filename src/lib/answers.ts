@@ -3,7 +3,7 @@ import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Brain } from "./brain.ts";
-import { carriedText, type CarriedText } from "./carried-text.ts";
+import { carriedText, namesIn, type CarriedText } from "./carried-text.ts";
 import type { Warning } from "./command.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
 import { selectKeyLayer, type KeyLayer } from "./key-layer.ts";
@@ -92,7 +92,7 @@ function carriedFrom(brain: Brain, { notes, loaded, identity, unread }: Awaited<
   const { eligible } = ruleFor(brain.root, notes, loaded, identity, false);
   const exclusions = contextFor(notes, loaded);
   const keptOut = notes.filter((note) => eligible(note) === null || !nothingRestricted(note, exclusions)).map((note) => note.path);
-  return carriedText(brain.root, notes.map((note) => note.path), [...keptOut, ...unread]);
+  return carriedText(brain.root, notes.map((note) => note.path), [...keptOut, ...unread], namesIn(brain.root));
 }
 
 function guard(brain: Brain): void {

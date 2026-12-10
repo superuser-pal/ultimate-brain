@@ -1,5 +1,6 @@
+import { readdirSync, type Dirent } from "node:fs";
+import { isAbsolute, join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isAbsolute, posix, relative } from "node:path";
 
 import { NOTE_FOLDERS } from "./notes.ts";
 import { PASSAGE_REF } from "./selection.ts";
@@ -10,7 +11,10 @@ export type CarriedText = (text: string, fromPath: string) => string;
 const A_NOTE = "a note";
 const LINK = /!?\[((?:\\.|[^[\]\\]|\[[^[\]]*\])*)\]\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)/g;
 const LINK_TITLE = /\s+(?:"[^"]*"|'[^']*'|\([^()]*\))$/;
-const WORD = /[^\s"'`<>()[\]{}|,;*“”‘’«»—–…]+/g;
+const WORD_END = "\\s\"'`<>()[\\]{}|,;*“”‘’«»—–…";
+const WORD = new RegExp(`[^${WORD_END}]+`, "g");
+const SPLIT_NAME = new RegExp(`[${WORD_END}]`);
+const NOT_WALKED = new Set([".git", "node_modules"]);
 const WEB = /^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|www\.)/i;
 const FILE_URL = /^file:\/\//i;
 const DRIVE_OR_SERVER = /^(?:[A-Za-z]:[\\/]|\\\\)/;
@@ -27,7 +31,8 @@ function inOwnFolder(path: string): boolean {
   return segments.length > 1 && OWN_FOLDERS.has(segments[0]!) && !segments.every((segment) => FOLDER_NAMES.has(segment));
 }
 
-export function carriedText(root: string, paths: readonly string[], keptOut: readonly string[]): CarriedText {
+export function carriedText(root: string, paths: readonly string[], keptOut: readonly string[], names: readonly string[] = []): CarriedText {
+  const splitNames = splitNamesPattern(names);
   const known = new Set([...paths, ...keptOut].map(folded));
   const hidden = new Set(keptOut.map(folded));
   const among = (places: readonly string[], set: ReadonlySet<string>) =>
@@ -53,10 +58,39 @@ export function carriedText(root: string, paths: readonly string[], keptOut: rea
       if (!isFileOfBrain(target, fromPath)) return link;
       return among(insideBrain(root, target, fromPath), hidden) ? A_NOTE : label;
     })
+    .replace(splitNames, (path) => (isFileOfBrain(path.replace(/[#?%]/g, encodeURIComponent), fromPath) ? A_NOTE : path))
     .replace(WORD, (word) => {
       const bare = word.replace(/[.:!?_]+$/, "");
       return isFileOfBrain(bare, fromPath) ? `${A_NOTE}${word.slice(bare.length)}` : word;
     });
+}
+
+function entriesOrNone(folder: string): Dirent[] {
+  try {
+    return readdirSync(folder, { withFileTypes: true });
+  } catch (error) {
+    if (["EACCES", "EPERM", "ENOENT"].includes((error as NodeJS.ErrnoException).code ?? "")) return [];
+    throw error;
+  }
+}
+
+export function namesIn(root: string, folder = ""): string[] {
+  return entriesOrNone(join(root, folder)).filter((entry) => !NOT_WALKED.has(entry.name)).flatMap((entry) => {
+    const path = posix.join(folder, entry.name);
+    return entry.isDirectory() ? [path, ...namesIn(root, path)] : [path];
+  });
+}
+
+function splitNamesPattern(names: readonly string[]): RegExp {
+  const endings = new Set<string>();
+  for (const name of names) {
+    const segments = name.split("/");
+    segments.forEach((segment, index) => { if (SPLIT_NAME.test(segment)) endings.add(segments.slice(index).join("/")); });
+  }
+  if (endings.size === 0) return /(?!)/g;
+  const spellings = [...endings].sort((left, right) => right.length - left.length).flatMap((ending) => [...new Set([ending.normalize("NFC"), ending.normalize("NFD")])]);
+  const patterns = spellings.map((ending) => ending.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("/", "[\\\\/]").replace(/\\\.md$/i, "(?:\\.md)?"));
+  return new RegExp(`(?<![\\p{L}\\p{N}_./\\\\-])(?:[^${WORD_END}]*[\\\\/])?(?:${patterns.join("|")})(?![\\p{L}\\p{N}_-])`, "giu");
 }
 
 function plainPath(target: string): string {
@@ -79,7 +113,10 @@ function insideBrain(root: string, target: string, fromPath: string): string[] {
     const fromRoot = path.replace(/^\/+/, "");
     return path.startsWith("/") && (inOwnFolder(fromRoot) || !fromRoot.includes("/")) ? [fromRoot] : [];
   }
-  return [posix.join(posix.dirname(fromPath), path), posix.normalize(path)].filter(isWithin);
+  const fromRoot = posix.normalize(path);
+  const places = [posix.join(posix.dirname(fromPath), path), fromRoot].filter(isWithin);
+  const afterClimbing = fromRoot.replace(/^(?:\.\.\/)+/, "");
+  return afterClimbing !== fromRoot && inOwnFolder(afterClimbing) ? [...places, afterClimbing] : places;
 }
 
 const isWithin = (place: string): boolean => place !== "" && place !== "." && place !== ".." && !place.startsWith("../") && !isAbsolute(place);

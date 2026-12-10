@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { ChildProcess } from "node:child_process";
-import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -10,6 +10,7 @@ import { keyLayer } from "../src/lib/answers.ts";
 import { openBrain } from "../src/lib/brain.ts";
 import { carriedText } from "../src/lib/carried-text.ts";
 import { buildForms, DESTINATIONS, readPackContent, type PackContent } from "../src/lib/pack.ts";
+import { selectKeyLayer } from "../src/lib/key-layer.ts";
 import { estimateTokens } from "../src/lib/recall.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { answersWorld, AREA, EXCLUDED_LINE, EXCLUDED_WORD, INPUT, LIVE_LINE, MEMORY, PROJECT, put } from "./answers-world.ts";
@@ -515,4 +516,69 @@ test("a web link that is private still refuses the pack, and one that isn't stay
   assert.match(await read(dir, SHORT), /^- Read \[the guide\]\(https:\/\/example\.invalid\/guide\.md\)$/m);
   await rules(dir, `- Read [the page](https://www.notion.so/Plan-${NOTION_PAGE})`);
   assert.deepEqual((await cli(dir, ["pack", "chatgpt"])).json.error.details, [{ kind: "id", item: "rule", rule: 2 }]);
+});
+
+const QUOKKA_FILE = "knowledge/decisions/2026-12-01-quokka-budget.md";
+
+test("a fact's key, a status, a priority, an end date, a decision's date and its assessment go through the carried-text rules too", async (context) => {
+  const dir = await excludedWorld(context);
+  const see = `see ${QUOKKA_FILE}`;
+  await project(dir, "prj-cccc0001", "Roadmap", { status: "Active", priority: see, dates: { end: see } }, { facts: { [see]: "yes" } });
+  await decision(dir, "dec-cccc0001", "Go", { projects: ["prj-cccc0001"], date: see });
+  assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
+  const full = await read(dir, FULL);
+  assert.ok(full.includes("- Status: Active · Priority: see a note\n- Ends: see a note\n- See a note: yes\n- Decision see a note: Go (accepted)\n"), full);
+  assert.equal(full.toLowerCase().includes(EXCLUDED_WORD), false);
+
+  const carried = (text: string) => text.replace(/Active|accepted/, "a note");
+  const notes = [
+    { id: "prj-cccc0002", type: "project", path: "p.md", body: "", raw: "", attributes: { title: "P", lifecycle: "reviewed", notion_fields: { status: "Active" } } },
+    { id: "dec-cccc0002", type: "decision", path: "d.md", body: "", raw: "", attributes: { title: "D", lifecycle: "reviewed", projects: ["prj-cccc0002"], assessment: "accepted", date: "2026-12-01" } },
+  ];
+  const [only] = selectKeyLayer(notes, () => true, {}, carried).projects;
+  assert.deepEqual([only!.status, only!.decisions[0]!.assessment], ["a note", "a note"]);
+});
+
+test("a path that climbs out of the brain into one of its own folders is a file of the brain, with either separator; one to somewhere else stays", async (context) => {
+  const dir = await excludedWorld(context);
+  const climbing = [`..\\${QUOKKA_FILE.replaceAll("/", "\\")}`, `../../${QUOKKA_FILE}`, `./../${QUOKKA_FILE.replace(/\.md$/, "")}`, `[The quokka budget](../${QUOKKA_FILE})`];
+  await rules(dir, ...climbing.map((path) => `- See ${path} first`), "- Not ../../../../etc/wombat.md");
+  assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
+  const full = await read(dir, FULL);
+  assert.equal(full.split("\n").filter((line) => line === "- See a note first").length, climbing.length, full);
+  assert.ok(full.includes("- Not ../../../../etc/wombat.md\n"));
+  assert.equal(full.toLowerCase().includes(EXCLUDED_WORD), false);
+});
+
+test("a bare path whose real name has a space goes whole, the longest name first; with no such file the path ends at the space", async (context) => {
+  const dir = await fixtureCopy(context);
+  for (const path of ["sources/files/secret plan.pdf", "sources/files/secret plan.pdf copy.pdf", "sources/my files/plan.pdf", "reports/Ana's plan, (v2) #1.md"]) {
+    await mkdir(dirname(join(dir, path)), { recursive: true });
+    await writeFile(join(dir, path), "A synthetic file.\n");
+  }
+  const cases: Array<[string, string]> = [
+    ["Read sources/files/secret plan.pdf, then go", "Read a note, then go"],
+    ["Read sources/files/secret plan.pdf copy.pdf now", "Read a note now"],
+    ["Read ..\\sources\\files\\Secret Plan.pdf now", "Read a note now"],
+    ["Read sources/my files/plan.pdf or sources/my files", "Read a note or a note"],
+    ["Read reports/Ana's plan, (v2) #1.md and Ana's plan, (v2) #1.md", "Read a note and a note"],
+    ["Read reports/Ana's plan, (v2) #1 now", "Read a note now"],
+    ["Read sources/files/other plan.pdf now", "Read a note plan.pdf now"],
+    ["My secret plan.pdf and https://example.invalid/sources/files/secret plan.pdf", "My secret plan.pdf and https://example.invalid/sources/files/secret plan.pdf"],
+  ];
+  await rules(dir, ...cases.map(([text]) => `- ${text}`));
+  const { rules: carried } = await readPackContent(await openBrain({ brainFlag: dir }));
+  assert.deepEqual(carried.map((rule) => rule.text), cases.map(([, expected]) => expected));
+});
+
+test("a folder that can't be read doesn't stop a pack", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async (context) => {
+  const dir = await fixtureCopy(context);
+  const locked = join(dir, "locked");
+  await mkdir(locked);
+  await chmod(locked, 0o000);
+  try {
+    assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
+  } finally {
+    await chmod(locked, 0o755);
+  }
 });

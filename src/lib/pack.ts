@@ -151,7 +151,7 @@ function personItem(person: KeyPerson): Item {
 function described(item: "area" | "project", note: KeyArea, first: readonly Line[]): Line[] {
   const listed: Line[] = [
     ...first,
-    ...note.decisions.map((decision) => [plain("- Decision "), from("decision", decision, decision.date), plain(": "), named("decision", decision), plain(` (${decision.assessment})`)]),
+    ...note.decisions.map((decision) => [plain("- Decision "), from("decision", decision, decision.date), plain(": "), named("decision", decision), plain(" ("), from("decision", decision, decision.assessment), plain(")")]),
     ...[false, true].flatMap((risk) => note.questions.filter((question) => question.risk === risk).map((question) => [plain(risk ? "- Open risk: " : "- Open question: "), named("question", question)])),
   ];
   return [

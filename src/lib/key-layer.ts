@@ -55,7 +55,7 @@ function select(notes: readonly Note[], owner: string | null, carried: CarriedTe
     ...keyNote(note),
     summary: carriedScalar(note.attributes.summary, note) ?? "",
     decisions: currentDecisions(notes, belongs).filter(reviewed).slice(0, RECENT_DECISIONS)
-      .map((decision) => ({ ...keyNote(decision), date: String(decision.attributes.date ?? ""), assessment: String(decision.attributes.assessment) })),
+      .map((decision) => ({ ...keyNote(decision), date: carriedScalar(decision.attributes.date, decision) ?? "", assessment: carriedScalar(decision.attributes.assessment, decision) ?? "" })),
     questions: unansweredQuestions(notes, belongs).filter(reviewed).map((question) => ({ ...keyNote(question), risk: question.attributes.kind === "risk" })),
   });
 
@@ -69,10 +69,10 @@ function select(notes: readonly Note[], owner: string | null, carried: CarriedTe
         ...described(project, (note) => belongsToProject(note, project)),
         area: area !== undefined && areaIds.has(area.id) ? keyNote(area) : null,
         goal: goal?.type === "goal" && goal.attributes.lifecycle !== "draft" ? keyNote(goal) : null,
-        status: scalar(fields.status),
-        priority: scalar(fields.priority),
-        ends: scalar(record(fields.dates).end),
-        facts: factsOf(project, byId).map(({ key, value }) => ({ key, value: typeof value === "string" ? carried(value, project.path) : keyNote(value) })),
+        status: carriedScalar(fields.status, project),
+        priority: carriedScalar(fields.priority, project),
+        ends: carriedScalar(record(fields.dates).end, project),
+        facts: factsOf(project, byId).map(({ key, value }) => ({ key: formatFactKey(carried(key, project.path)), value: typeof value === "string" ? carried(value, project.path) : keyNote(value) })),
       };
     }),
     people: notes
@@ -88,8 +88,7 @@ function select(notes: readonly Note[], owner: string | null, carried: CarriedTe
 }
 
 function factsOf(project: Note, byId: ReadonlyMap<string, Note>): Array<{ key: string; value: string | Note }> {
-  return Object.entries(record(project.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right)).flatMap(([name, value]): Array<{ key: string; value: string | Note }> => {
-    const key = formatFactKey(name);
+  return Object.entries(record(project.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right)).flatMap(([key, value]): Array<{ key: string; value: string | Note }> => {
     if (typeof value !== "string" || !NOTE_ID.test(value)) return [{ key, value: String(value) }];
     const person = byId.get(value);
     return person?.type === "person" ? [{ key, value: person }] : [];
