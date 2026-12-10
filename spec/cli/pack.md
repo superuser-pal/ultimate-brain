@@ -14,7 +14,7 @@ In order, the command:
 3. runs the private-content scan on each text (§5.43.1). A hit in any of them refuses the whole pack with `PACK_NOT_SAFE`: no file is written, and an earlier pack stays as it was;
 4. writes the destination's files, all or none, replacing the earlier ones.
 
-It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <destination>`) and pushes per `settings.push`. No scheduled job makes a pack.
+It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <destination>`) and pushes per `settings.push`. No scheduled job makes a pack: the command is refused while one runs (`NOT_IN_A_JOB`, §4.2).
 
 ```json
 { "data": {
