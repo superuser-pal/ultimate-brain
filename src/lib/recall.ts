@@ -7,7 +7,7 @@ import { kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type Tas
 import { compareCodePoints, type Note } from "./notes.ts";
 import { queryTerms, queryTypes, queryWords, rankCandidates } from "./query.ts";
 import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-tasks.ts";
-import { answerNote, citeLabel, contextFor, eligibleNote, titleWithheld, type Loaded } from "./suppressions.ts";
+import { answerNote, citeLabel, contextFor, eligibleNote, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
 
 export interface RecallCaller { repo: string | null; project: string | null; area: string | null; stacks: string[] }
@@ -34,15 +34,15 @@ const NO_CALLER: RecallCaller = { repo: null, project: null, area: null, stacks:
 
 export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, "utf8") / 3);
 
-export async function readCaller(repoPath: string | undefined): Promise<{ root: string; caller: RecallCaller }> {
-  const root = repoPath === undefined ? process.cwd() : resolve(repoPath);
+export async function readCaller(folder: string): Promise<{ root: string; caller: RecallCaller }> {
+  const root = resolve(folder);
   let directory: boolean;
   try {
     directory = (await stat(root)).isDirectory();
   } catch {
     directory = false;
   }
-  if (!directory) throw new BrainError("USAGE", `--repo must be a directory: ${repoPath ?? root}`);
+  if (!directory) throw new BrainError("USAGE", `--repo must be a directory: ${folder}`);
   const read = await readMarker(root, "USAGE", `.brain in ${root}`);
   if (read === null) return { root, caller: { ...NO_CALLER } };
   const marker = read.value;
@@ -266,7 +266,7 @@ function scored(candidates: readonly Candidate[], query: string, caller: RecallC
     if (list(note.attributes.areas).some((area) => areas.includes(area))) attributes.area = AREA_MATCH;
     return { ...note, attributes };
   });
-  return rankCandidates(notes, queryTerms(query), MEMORY_TYPES, { repo: caller.repo, project: caller.project, area: AREA_MATCH })
+  return rankCandidates(notes, queryTerms(query), MEMORY_TYPES, { repo: caller.repo, project: caller.project, area: AREA_MATCH }, (note) => note)
     .map((candidate) => {
       const found = byId.get(candidate.id)!;
       const result: SearchResult = { ...packMemory(found.note), score: candidate.score };
@@ -303,10 +303,15 @@ export function listMemories(notes: readonly Note[], loaded: Loaded, caller: Rec
 const archivedArea = (note: Note): boolean => (typeof note.attributes.notion_fields === "object" && note.attributes.notion_fields !== null && (note.attributes.notion_fields as Record<string, unknown>).archived === true)
   || note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
 
-export function trackLists(notes: readonly Note[], caller: RecallCaller, inBrain: boolean): Array<{ area: string; title: string; track: string[] }> {
+export interface TrackList { area: string; title: string | null; cite?: string; track: string[] }
+
+export function trackLists(notes: readonly Note[], loaded: Loaded, caller: RecallCaller, inBrain: boolean): TrackList[] {
+  const context = contextFor(notes, loaded);
   const wanted = inBrain ? null : new Set(callerAreas(caller, notes));
   return notes
     .filter((note) => note.type === "area" && !archivedArea(note) && list(note.attributes.track).length > 0 && (wanted === null || wanted.has(note.id)))
-    .map((note) => ({ area: note.id, title: String(note.attributes.title ?? ""), track: list(note.attributes.track) }))
-    .sort((a, b) => compareCodePoints(a.title, b.title) || compareCodePoints(a.area, b.area));
+    .map((note): TrackList => titleWithheld(publishableNote(note, context))
+      ? { area: note.id, title: null, cite: citeLabel(note), track: [] }
+      : { area: note.id, title: String(note.attributes.title ?? ""), track: list(note.attributes.track) })
+    .sort((a, b) => compareCodePoints(a.title ?? "", b.title ?? "") || compareCodePoints(a.area, b.area));
 }

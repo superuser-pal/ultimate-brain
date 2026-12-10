@@ -1,12 +1,7 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-
+import { findCandidates, readInFull } from "../lib/answers.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
-import { scanNotes, type Note } from "../lib/notes.ts";
-import { readCaller, shownMemories } from "../lib/recall.ts";
-import { answerNote, contextFor, requireSuppressions, viewDependencies, withheldView } from "../lib/suppressions.ts";
-import { queryContext, queryTerms, queryTypes, readIds, readNotes, searchCandidates } from "../lib/query.ts";
+import { queryTypes, readIds } from "../lib/query.ts";
 
 export const queryCommand: Command = {
   name: "query",
@@ -29,32 +24,16 @@ export const queryCommand: Command = {
     const limit = parseLimit(args.options.limit as string | undefined);
     const types = queryTypes(args.options.types as string | undefined);
     const ids = read === undefined ? [] : readIds(read);
-    const repo = args.options.repo as string | undefined;
-    const [context, scanned] = await Promise.all([queryContext(repo), scanNotes(brain!.root)]);
-    const loaded = requireSuppressions(brain!.root);
-    const eligibility = contextFor(scanned.notes, loaded);
-    const warnings = scanned.problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path }));
-    const memories = async (superseded: boolean): Promise<Map<string, Note>> => shownMemories(scanned.notes, loaded, (await readCaller(repo)).caller, superseded);
-    const current = await memories(false);
-    const dependencies = viewDependencies(scanned.notes, (path) => existsSync(join(brain!.root, path)));
-    const viewWithheld = (note: Note) => withheldView(note, dependencies, eligibility);
-    const eligibleOf = (note: Note): Note | null => note.type === "view" ? (viewWithheld(note) === null ? note : null) : answerNote(note, eligibility);
+    const caller = { folder: (args.options.repo as string | undefined) ?? process.cwd() };
 
     if (read !== undefined) {
-      const notes = readNotes(scanned.notes, ids, eligibleOf, historical ? await memories(true) : current, viewWithheld);
-      const withheld = notes.filter((note) => note.status === "withheld").length;
-      return { data: { context, notes }, warnings, human: `${notes.length - withheld} read, ${withheld} withheld.\n` };
+      const answer = await readInFull(brain!, caller, { ids, historical });
+      const withheld = answer.data.notes.filter((note) => note.status === "withheld").length;
+      return { ...answer, human: `${answer.data.notes.length - withheld} read, ${withheld} withheld.\n` };
     }
-    const shown = types.has("memory") ? current : new Map<string, Note>();
-    const found = searchCandidates(scanned.notes, queryTerms(question!), types, context,
-      (note) => note.type === "memory" ? shown.get(note.id) ?? null : eligibleOf(note));
-    const candidates = found.candidates.slice(0, limit);
-
-    return {
-      data: { query: question, tokens: queryTerms(question!), context, candidates, ...(found.unresolved === null ? {} : { unresolved: found.unresolved }) },
-      warnings,
-      human: `${candidates.length} candidate${candidates.length === 1 ? "" : "s"}.\n`,
-    };
+    const answer = await findCandidates(brain!, caller, { question: question!, types, limit });
+    const count = answer.data.candidates.length;
+    return { ...answer, human: `${count} candidate${count === 1 ? "" : "s"}.\n` };
   },
 };
 

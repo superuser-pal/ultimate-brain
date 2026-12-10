@@ -12,6 +12,7 @@ import { assertNoProblems, isRecord, readJsonInput } from "../lib/input.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { compareCodePoints, scanNotes } from "../lib/notes.ts";
 import { reportLinks } from "../lib/report-body.ts";
+import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { loadSchemas } from "../lib/schemas.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
@@ -92,7 +93,7 @@ export const weeklyPlanCommand: Command = {
     };
     return {
       data: summary,
-      warnings: scanned.problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path })),
+      warnings: leftOutCounts(scanned.problems),
       human: data.quiet
         ? `${data.week}: quiet, nothing to write.\n`
         : `${data.week}: ${data.changes.length} changes, ${shown} findings to consider, ${data.clusters.length} clusters to judge${data.clusters_left.length > 0 ? ` (${data.clusters_left.length} beyond the budget)` : ""}.\n`,

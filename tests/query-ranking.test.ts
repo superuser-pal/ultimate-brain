@@ -16,7 +16,7 @@ function note(id: string, attributes: Record<string, unknown>, body = ""): Note 
   return { id, type: "concept", path: `knowledge/concepts/${id}.md`, attributes, body, raw: `---\n---\n${body}` };
 }
 
-const rank = (notes: Note[], query: string, context = NONE): QueryCandidate[] => rankCandidates(notes, queryTerms(query), CONCEPT, context);
+const rank = (notes: Note[], query: string, context = NONE): QueryCandidate[] => rankCandidates(notes, queryTerms(query), CONCEPT, context, (candidate) => candidate);
 const ids = (candidates: QueryCandidate[]): string[] => candidates.map((candidate) => candidate.id);
 const round4 = (value: number): number => Math.round(value * 10_000) / 10_000;
 /** One term's BM25 weight, written out from §5.13 step 3. */

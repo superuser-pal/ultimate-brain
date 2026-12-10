@@ -6,6 +6,7 @@ import type { Command, Warning } from "../lib/command.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { buildIndex } from "../lib/index-builder.ts";
 import { scanNotes } from "../lib/notes.ts";
+import { leftOutPaths } from "../lib/scan-warnings.ts";
 import { planStructure, structureStale } from "../lib/structure.ts";
 import { indexNotes, requireSuppressions } from "../lib/suppressions.ts";
 
@@ -25,7 +26,7 @@ export const indexCommand: Command = {
     const structure = await planStructure(root, published, brain!.config);
 
     const warnings: Warning[] = [
-      ...problems.map((problem) => ({ code: problem.code, message: `${problem.path}: ${problem.message}`, path: problem.path })),
+      ...leftOutPaths(problems),
       ...built.duplicates.map((duplicate) => ({
         code: "DUPLICATE_ID",
         message: `${duplicate.id} in ${duplicate.path} is also in ${duplicate.kept}; kept ${duplicate.kept}`,
