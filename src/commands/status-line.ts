@@ -3,6 +3,7 @@ import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+import { worstBackup, type BackupFacts } from "../lib/backup.ts";
 import { collectAttention } from "../lib/brain-attention.ts";
 import { openBrain, type Brain } from "../lib/brain.ts";
 import type { Command, CommandContext, InputSource, Warning } from "../lib/command.ts";
@@ -209,7 +210,7 @@ function processStdin(): InputSource {
 async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]> {
   const env = context.environment.env ?? process.env;
   const root = brain.root;
-  const { attention } = await collectAttention({
+  const { attention, input } = await collectAttention({
     root, config: brain.config, env, home: context.environment.homeDirectory ?? homedir(), now: context.now, store: noStore(),
     ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),
   });
@@ -217,6 +218,7 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
   const trust = [
     ...(journalExists(root) ? ["recovery needed"] : []),
     ...Object.entries(TRUST_ITEMS).filter(([key]) => keys.includes(key)).map(([, item]) => item),
+    ...backupItem(input.backup, attention.warnings),
   ];
   const runs: string[] = [];
   for (const [pattern, words] of RUN_ITEMS) {
@@ -230,6 +232,18 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
   const decisions = waiting === 0 ? [] : [`${waiting} decision${waiting === 1 ? "" : "s"} waiting`];
   const week = await weekToTick(root, workspace);
   return [...trust, ...runs, ...decisions, ...(week === null ? [] : [week])];
+}
+
+function backupItem(backup: BackupFacts | null, warnings: ReadonlyArray<{ key: string }>): string[] {
+  const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  switch (worstBackup(warnings)) {
+    case "backup-push-failed": return ["backup failed"];
+    case "backup-unreadable": return ["backup unreadable"];
+    case "backup-none": return ["no backup"];
+    case "backup-ahead": return [`${counted(backup!.ahead!, "change")} not backed up`];
+    case "backup-uncommitted": return [`${counted(backup!.uncommitted!, "note")} not saved`];
+    case null: return [];
+  }
 }
 
 async function weekToTick(root: string, workspace: Workspace): Promise<string | null> {

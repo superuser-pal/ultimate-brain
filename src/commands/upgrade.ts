@@ -13,7 +13,7 @@ import { appendLog } from "../lib/log.ts";
 import { isRecord } from "../lib/input.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { storedBlock, storedModules, withModules } from "../lib/modules.ts";
-import { compareCodePoints, NOTE_FOLDERS, parseNote, scanNotes, type Note } from "../lib/notes.ts";
+import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "../lib/notes.ts";
 import { planStructureText, readAgentsMarkdown, structureBlock } from "../lib/structure.ts";
 import { indexNotes, loadSuppressions, type Loaded } from "../lib/suppressions.ts";
 import { assertPlainPath, installedProduct, SUB_AGENTS } from "../lib/skills.ts";
@@ -31,6 +31,7 @@ import {
 } from "../lib/upgrade-git.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
+import { clearFailedPush, recordFailedPush } from "../lib/backup.ts";
 import { hookLine, hookWarnings, installSecretScanHook, scanStoppedMessage } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
@@ -382,8 +383,10 @@ export const upgradeCommand: Command = {
           try {
             await exec("git", ["push"], { cwd: root });
             pushed = true;
+            await clearFailedPush(root).catch(() => undefined);
           } catch (error) {
             warnings.push({ code: "PUSH_FAILED", message: String(error) });
+            await recordFailedPush(root, now, error).catch(() => undefined);
           }
         }
       }
@@ -536,11 +539,6 @@ function footprintOf(root: string, written: readonly Change[], log: string | nul
     }
   }
   return { files, folders, moved: new Set(converted.flatMap(({ from, to }) => [from, to])), log };
-}
-
-function isNotePath(path: string): boolean {
-  const parts = path.split("/");
-  return path.endsWith(".md") && (NOTE_FOLDERS as readonly string[]).includes(parts[0]!) && parts.length > 1 && parts.every((part) => !part.startsWith("."));
 }
 
 function withNote(notes: readonly Note[], path: string, text: string | null): Note[] {
