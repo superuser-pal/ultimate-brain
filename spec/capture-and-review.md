@@ -370,6 +370,7 @@ From 0.16.0 there is no Review database. A proposal (schema §11) is a file in `
 | A link between notes | `add_link`, folded | taken in with its part's yes | waits, folded |
 | A fact the note doesn't have yet | `update_fact` with no `before`, folded | taken in with its part's yes | waits, folded |
 | A new value for a fact the brain holds | `update_fact` with `before`, `contradiction` | **asked** in its part, before its yes | waits |
+| A value for a fact the brain holds only as contested (0.20.0) | `update_fact` or `contradiction`, its `before` the contested entries (cli §5.6) | **asked** in its part, before its yes. The question names each entry of `before` with its source, and says that a yes to the `update_fact` makes the new value the current one and closes the others | waits |
 | A new body for a Document | `update_body` | **asked** | waits |
 | A restated line replaced after a correction | `replace_line`, a correction group (weekly-review.md §8) | **asked** | waits |
 | A new decision replacing an older one | `supersede` | **asked** | waits |
@@ -699,6 +700,8 @@ An unattended catch-up writes a row only for Keep as document with Only keep fil
 **The source** is the row: `note new` writes it with the key `notion:<row page id>`, the original's `kind`, `checked_from` = the original's source id, `changes` = What changed as the row shows it (without the `File:` line), `notion` = the row's page id and the body read from the page (its date mentions as cli.md §5.14.7 "Date mentions" says) (schema §4). With Document asked ticked, the same batch writes a `whole` Document of it, `reviewed`: it is the text the user checked, word for word. The box is cleared once it is written (cli §5.14.2).
 
 **What the items cite (0098 §5, 0077).** Every item of the ingest cites the checked source: its passages are that source (it has no paragraph identities, eligibility.md §1), never the original. The original stays in the brain, linked by `checked_from`, so every item traces back: item → checked source → original. For eligibility the checked source and its original are **one input**: §5.1's lineage follows `checked_from` to the original, so a suppression on the original's input, recorded before or after the row was taken in, reaches the checked source, the items citing it and its `whole` Document, and neither supports the other independently.
+
+**A value the row changes is asked (0098 §2).** A value of the checked row that differs from one the brain holds is a question of its own in its part, even when the user made the change, and the brain holds a value it has only as contested entries too (0.20.0): the proposal names them as its `before` and is never folded into the part's yes (§7.2, cli §5.6). Example: the kitchen project holds its quote only as 12800 EUR and 13900 EUR, both contested, and the checked row says 14500 EUR. The question names both values with their sources; on a yes 14500 EUR is the current value and both entries are superseded, kept as history.
 
 After the ingest the row is published as a source: Brain ID, Brain Status Done and Summary; its Name and body are never sent (cli §5.14.4).
 

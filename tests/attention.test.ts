@@ -128,6 +128,7 @@ test("the fingerprint holds the host only for a computer's warning, and attentio
     } as unknown as AttentionInput["schedule"],
     weeklyUnfinished: null,
     backlog: true,
+    changedHook: null,
     repos: [],
     tasksStatusNote: null,
     modules: { orgs: false, documents: true },
