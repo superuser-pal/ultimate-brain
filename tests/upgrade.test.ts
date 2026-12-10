@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
-import { brain, initCopy } from "./helpers.ts";
+import { brain, brainOnPath, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-03T10:22:00Z";
 const START = /<!-- ultimate-brain:rules:start[^>]*-->/;
@@ -264,6 +264,7 @@ test("upgrade keeps its commit when push fails", async (context) => {
   assert.equal((await git(target, ["status", "--porcelain", "--", "_runs"])).trim(), "", "the record is gitignored");
   assert.equal((await brain(["status", "--brain", target, "--now", NOW, "--json"], root)).json.data.backup.worst, "backup-push-failed");
 
+  const savedPath = process.env.PATH; context.after(() => { process.env.PATH = savedPath; }); process.env.PATH = (await brainOnPath(root)).PATH;
   const remote = join(root, "remote.git"); await exec("git", ["init", "--bare", remote]); await git(target, ["remote", "set-url", "origin", remote]);
   await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift again\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift again"]);
   const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
