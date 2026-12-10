@@ -29,7 +29,7 @@ It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <de
 } }
 ```
 
-- `left_out`: every item that didn't fit a form, in the pack's order. `item` is `rule`, `memory`, `area`, `project` or `person`; An Area, a project or a person has its `id` and `title`; a memory its `id` only; a rule only `rule`, its number as in `details` below. A rule's or a memory's text is never printed, since the scan reads only what goes in the pack. Human output lists the same.
+- `left_out`: every item that didn't fit a form, in the pack's order. `item` is `rule`, `memory`, `area`, `project` or `person`. An Area, a project or a person has its `id` and `title`; a memory its `id` only; a rule only `rule`, its number as in `details` below. A rule's or a memory's text is never printed, since the scan reads only what goes in the pack. Human output lists the same.
 - `withheld`: how many Area, project, person, decision and question notes §5.48.1 would take in and the eligibility rule keeps out. A count only: no id, title or path, in either output. Memories are not counted, as `recall` doesn't count them.
 - With nothing in the key layer, `files` is `[]`, nothing is written and the human output says `Nothing to put in a pack yet.`
 
