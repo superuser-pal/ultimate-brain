@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, lineHasCounts, openOf, rowKey, sourcesWithKey } from "./ledger.mjs";
+import { inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 
@@ -439,6 +439,17 @@ export function scenarios() {
         ...once,
         check("no input has two sources", ledger !== null && twice.length === 0, twice.join(", ") || "none"),
         check("the run is complete, and logged once with the ledger's counts", ledger?.finished && ledger.logged && logged?.pairs.complete === "yes" && lineHasCounts(logged, ledger), logged?.line ?? "no log line")];
+    },
+  });
+  list.push({
+    id: "r-tasks-not-made", title: "A capture taken in by a run that didn't publish gets its task from the run that publishes it, once (CC-551, #624)", run: "agent", cwd: "brain", since: "0.20.0", prep: "tasks-not-made", timeout: 2400,
+    prompt: (ctx) => `catch up. Take in only ${named(ctx, [TASKS_NOT_MADE.row])} and leave every other input for later. Yes, publish to Notion at the end: that is my answer to the publish question. When that run has ended, catch up again the same way.`,
+    async judge({ rows, world }) {
+      const { source } = TASKS_NOT_MADE;
+      const tasks = rows.filter((r) => r.database === "Tasks" && r.props["Brain ID"] === source);
+      const recorded = recordedTasks(notesOf(world.brain)[source]?.text);
+      return [check("one Task for the capture's to-do, made once over two catch-ups", tasks.length === 1, `${tasks.length} Tasks with Brain ID ${source}`),
+        check("the source records that Task", tasks.length === 1 && recorded.length === 1 && recorded[0].replaceAll("-", "") === tasks[0].page.replaceAll("-", ""), `tasks: ${recorded.join(", ") || "none"}`)];
     },
   });
   return list;

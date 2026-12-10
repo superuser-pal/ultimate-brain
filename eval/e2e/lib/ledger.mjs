@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 export const LEFT_OUT_ROW = "inb:note-ready";
 export const INTERRUPTED = { ledger: "led-e2e00001", closed: { row: "inb:note-ready", source: "src-e2e00001", kind: "note" }, written: { row: "inb:chat-ready", source: "src-e2e00002", kind: "chat" } };
+export const TASKS_NOT_MADE = { ledger: "led-e2e00002", row: "inb:capture-ready", source: "src-e2e00003", kind: "capture" };
 
 const COUNTS = ["inputs", "left", "skipped", "open", "failed"];
 const compact = (page) => page.replaceAll("-", "").toLowerCase();
@@ -57,4 +58,33 @@ export function prepInterruptedRun({ brain, cli, ctx, folder, now }) {
     const r = cli(args);
     if (!r.json?.ok) throw new Error(`the interrupted run couldn't be prepared: brain ${args.slice(0, 2).join(" ")}: ${r.json?.error?.message ?? r.stderr}`);
   }
+}
+
+export function recordedTasks(text) {
+  const front = /^---\n([\s\S]*?)\n---/.exec(text ?? "")?.[1] ?? "";
+  const inline = /^tasks: *\[(.*)\]$/m.exec(front);
+  if (inline) return inline[1].split(",").map((id) => id.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const block = /^tasks:\n((?: +- .+\n?)+)/m.exec(front);
+  return block ? block[1].split("\n").map((line) => line.replace(/^ +- /, "").trim().replace(/^"|"$/g, "")).filter(Boolean) : [];
+}
+
+export function prepTasksNotMade({ brain, cli, ctx, folder, now }) {
+  const time = now.toISOString().replace(/\.\d{3}Z$/, "Z");
+  const { ledger: id, row, source, kind } = TASKS_NOT_MADE;
+  const key = rowKey(ctx, row);
+  const record = ctx.records[row];
+  const input = `inp-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`;
+  const ledger = { id, mode: "unattended", only: null, slot: null, attempts: [time], touched: time, snapshot: null, places: { notion: { state: "listed" } }, inputs: { [input]: { key, kind: "row", place: "notion", at: time, before: null, outcome: null } }, steps_failed: [], finished: null, logged: false, counts: null };
+  mkdirSync(join(brain, "_runs"), { recursive: true });
+  const file = join(brain, "_runs", "inputs.json");
+  writeFileSync(file, `${JSON.stringify({ version: 1, ledgers: [ledger] }, null, 2)}\n`);
+  const notes = join(folder, "tasks-not-made.json");
+  writeFileSync(notes, JSON.stringify({ notes: [{ type: "source", id: source, title: record.properties.Name.value, file_date: time.slice(0, 10), frontmatter: { source_key: key, kind, notion: dashed(ctx.state.map[row].page), summary: record.properties.Name.value }, body: record.body }] }));
+  for (const args of [["note", "new", "--input", notes], ["inputs", "close", input, "--run", id, "--taken", "--no-notes"], ["inputs", "finish", "--run", id]]) {
+    const r = cli(args);
+    if (!r.json?.ok) throw new Error(`the run that didn't publish couldn't be prepared: brain ${args.slice(0, 2).join(" ")}: ${r.json?.error?.message ?? r.stderr}`);
+  }
+  const written = JSON.parse(readFileSync(file, "utf8"));
+  for (const l of written.ledgers) if (l.id === id) l.logged = true;
+  writeFileSync(file, `${JSON.stringify(written, null, 2)}\n`);
 }
