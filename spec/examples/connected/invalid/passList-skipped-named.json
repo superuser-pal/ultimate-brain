@@ -1,0 +1,6 @@
+{
+  "files": [],
+  "skipped": [
+    { "rule": "gmail", "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "why": "never", "sender": "billing@bank.example" }
+  ]
+}

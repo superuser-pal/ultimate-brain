@@ -46,23 +46,38 @@
       ]
     },
     "passList": {
-      "description": "_connected/passed.json: the files passed over, path, digest and reason only, never content (capture-and-review §14.6).",
+      "description": "_connected/passed.json: the files passed over (capture-and-review §14.6) and the items a pull read and didn't keep (§14.3), never their content.",
       "type": "object",
-      "required": ["files"],
+      "required": ["files", "skipped"],
       "additionalProperties": false,
       "properties": {
         "files": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["rule", "path", "digest", "reason", "at"],
+            "required": ["rule", "key", "path", "digest", "reason", "at"],
             "additionalProperties": false,
             "properties": {
               "rule": { "enum": ["drive"] },
+              "key": { "description": "The file's source key: which file it is. One entry per key.", "type": "string", "pattern": "^app:drive/[0-9A-Za-z_-]+$" },
               "path": { "description": "The file's path under the rule's folder, forward slashes.", "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$" },
               "digest": { "description": "sha256 of <key>\\n<modifiedTime> (cli.md §5.46.2).", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
               "reason": { "enum": ["transient", "duplicate", "empty"] },
               "at": { "$ref": "#/$defs/utc" }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["rule", "digest", "why"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": { "type": "string", "pattern": "^(gmail|drive|slack|database:[a-z0-9][a-z0-9-]*)$" },
+              "digest": { "description": "The item's digest, or its never digest with why never (cli.md §5.46.2): it names nothing.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+              "why": { "enum": ["never", "same", "failed"] }
             }
           }
         }

@@ -1,5 +1,9 @@
 {
   "files": [
-    { "rule": "drive", "path": "Invoices/2026-11-acme.pdf", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "reason": "transient", "at": "2026-12-07T09:25:00Z" }
+    { "rule": "drive", "key": "app:drive/1SyntheticFileIdAAAA", "path": "Invoices/invoice.pdf", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "reason": "transient", "at": "2026-12-07T09:25:00Z" },
+    { "rule": "drive", "key": "app:drive/1SyntheticFileIdBBBB", "path": "Invoices/invoice.pdf", "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "reason": "transient", "at": "2026-12-07T09:25:00Z" }
+  ],
+  "skipped": [
+    { "rule": "gmail", "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "why": "never" }
   ]
 }
