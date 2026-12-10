@@ -333,7 +333,7 @@ Creates a brain from `templates/brain/` (CC-02, CX-03).
 2. If `<path>` exists and is non-empty: refuse with `TARGET_NOT_EMPTY` unless `--force`. With `--force`, template files whose path already exists are **left untouched** and listed in `skipped`; nothing is ever overwritten.
    Then the package snapshot (skills-delivery §2.3) must be compatible with the running CLI, else `SKILLS_SNAPSHOT_INVALID` (§5.28) and nothing is written. A `<path>` that doesn't exist yet is refused before it is created.
 3. Copy the template. npm never packs files named `.gitignore`, so the template stores it as `templates/brain/gitignore` and `init` writes it to the new brain as `.gitignore` (reported in `created` under that name; a `--force` run skips it like any other existing file). `templates/brain/gitattributes` is written as `.gitattributes` the same way (0.15.2, decision 0097): its line `* text=auto eol=lf` keeps every text file LF in the working tree on every system, as §3.6 rule 5 requires, so Git on Windows doesn't check notes out with CRLF. Write `brain.json` from the template with `schema_version: 1` and `owner.name` = `--owner` (default: the `user.name` from `git config`, else `"Owner"`).
-   The template includes `.claude/agents/ultimate-assistant.md`, the Ultimate Assistant sub-agent ([assistant.md](assistant.md) §10): product-owned, copied like every template file.
+   The template includes `.claude/agents/ultimate-assistant.md`, the Ultimate Assistant sub-agent ([assistant.md](assistant.md) §10): product-owned, copied like every template file; and from 0.20.0 `.claude/agents/brain-reader.md`, the sub-agent that reads source text with reading tools only (capture-and-review §16.3), copied the same way.
    Copy every skill of the package snapshot, its listed files only, to `<path>/.agents/skills/` (Codex) and to `<path>/.claude/skills/` (Claude Code) (0029, 0038, 0059); `snapshot.json` and the snapshot's optional top-level files are not copied. Write `skills.lock.json` (skills-delivery §3) with `installed_by` = the running version. All are product-owned and listed in `created`; with `--force`, existing files, the lock included, are skipped like template files, and the result can be any pin state.
 4. Run `index` (an empty index).
 5. Log `- <timestamp> init - "<owner name>" schema=1` (no machine paths in the log).
@@ -3634,7 +3634,7 @@ A row's **body** is its `values` as lines `<Role>: <value>`, in the order Title,
 ```json
 { "data": {
     "rule": "drive", "refused": false, "untagged": 0,
-    "listed": 40, "left_out": 0, "duplicate": 0, "passed": 0, "repeated": [], "unread": { "image": 3 },
+    "listed": 40, "left_out": 0, "duplicate": 0, "passed": 0, "repeated": [], "unread": { "image": 3 }, "stale": [],
     "batches": [
       { "area": "area-2m7c4h8n", "items": [
         { "key": "app:drive/1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "path": "Invoices/2026-11.pdf", "mime": "application/pdf", "changed": "2026-11-30T09:00:00Z", "digest": "sha256:…", "never_digest": "sha256:…", "replaces": null }
@@ -3643,7 +3643,7 @@ A row's **body** is its `values` as lines `<Role>: <value>`, in the order Title,
     "taken": 20, "left": 17
 } }
 ```
-A row's item has `body` and no `path`, `mime` or `changed`. The plan is the skill's to keep in the run's temporary folder, outside the brain, until `pull record`.
+A row's item has `body` and no `path`, `mime` or `changed`. `stale` is the digests of the rule's `skipped` entries that match no listed item, by its digest or its never digest: the item is gone or no longer tagged, it changed, or the never line that dropped it did. The list must therefore be whole, every page of it; an entry dropped because an item was missing from one list costs one more read of that item. The plan is the skill's to keep in the run's temporary folder, outside the brain, until `pull record`.
 
 #### 5.46.3 `pull record`
 
@@ -3652,7 +3652,7 @@ Input: `{ "plan": <the data of pull plan>, "taken": [ "<key>" ], "never": [ "<ke
 It writes, as one operation (§3.6, all or nothing):
 - the tag check: the rule's `check` (`_connected/<app>.json`, or the entry's `check` in `brain.json` `databases`) becomes `{ "state": "refused", "at", "untagged" }` for a refused plan, else `{ "state": "passed", "at" }`, `at` being now;
 - the pass list, `files`: each `passed` entry, with the plan's `path` and `digest`, `rule` and `at`, replacing the entry of the same `key`;
-- what isn't to be planned first again, `skipped`: each `never` key as its never digest, each `same` and `failed` key as its digest, with `rule` and `why`; a `failed` entry goes when its item is given in another list. So every item a plan returned and the skill settled is in the brain, in the pass list or here, and the next plan reaches the items behind it;
+- what isn't to be planned first again, `skipped`: each `never` key as its never digest, each `same` and `failed` key as its digest, with `rule` and `why`; a `failed` entry goes when its item is given in another list. It also takes out of `skipped` the plan's `stale` digests for this rule (none with a refused plan), and every entry whose rule is gone: an app with no rule file, or a database whose `state` isn't `source`. So the list holds entries only for items each rule's last pull still listed, and can't grow past them. Every item a plan returned and the skill settled is in the brain, in the pass list or here, and the next plan reaches the items behind it;
 - one `pull` log line of counts (§3.9).
 
 ```json

@@ -1023,7 +1023,7 @@ A conclusion is never stored as a fact, and the decision gate (brain-ingest's ex
 
 The framing (§14.5) and trust rule 1 say that an instruction inside a source is not followed. With this section, a reader in Claude Code can't follow one. It covers every input, not only connected sources. CC-452 builds the file and its test, CC-381 the skills' words.
 
-**Open until the author answers** (0140 §3's To settle; the text below takes the recommended answer, and CC-451's row has the options): (8) which sub-agents are readers (§16.1), (9) how an item's text reaches the reader (§16.2), (10) Codex (§16.4).
+**Settled by the author** on 2026-12-10 (0140 §3's To settle; questions 8 to 10 of CC-451's row): which sub-agents are readers (§16.1), the session fetching each item and passing a file (§16.2), and no reader in Codex (§16.4).
 
 ### 16.1 Which sub-agents
 
