@@ -1,6 +1,6 @@
 # Staged publication: the design
 
-For CC-520 ([0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.10). Nothing here is built in 0.20.0: 0.22.0's scope review (CC-528) plans the build, with the result of CC-529's trial of a program that reads and writes Notion. A command or file name marked *new* is a working name for that contract.
+For CC-520 ([0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.10), decided in [0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md). Nothing here is built in 0.20.0: 0.22.0's scope review (CC-528) plans the build, with the result of CC-529's trial of a program that reads and writes Notion. A command or file name marked *new* is a working name for that contract.
 
 ## 1. The design in short
 
@@ -10,13 +10,15 @@ A run writes in two places. Git can undo what it wrote; Notion can't. So the two
 2. **Note it, then send it.** Before each group of Notion writes, the program notes on this computer what is about to be written and where. The agent makes the writes. The program notes how each ended.
 3. **Look before trying again.** A write whose end is unknown (no reply, a crash) is never repeated blind. Notion is read first. If the write is there, it is recorded. If it is not, it is sent again. If nobody can tell, it waits for you.
 
+A session, when you say "catch up", follows the same steps as a scheduled run ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §4).
+
 Most of this exists. The pull of 0.20.0 (CC-509) already finds most pages a lost run created, and the comparison of three values already settles most property writes. The design adds one small local file, and closes the cases those two can't see.
 
 ## 2. What happens today
 
 | A run stops, or gets no reply, … | Today, with 0.20.0's contracts | Right? |
 |---|---|---|
-| after creating the page of a person, org, area, goal, project, domain, Document or source row, before recording it | the next pull finds the page by its Brain ID and links it (`updates` sets `notion`; `LINK_WAITING` until applied) | yes, no second page |
+| after creating the page of a person, org, area, goal, project, domain, Document or source row, before recording it | the next pull finds the page by its Brain ID and links it (`updates` sets `notion`; `LINK_WAITING` until applied). A source's Inbox row is also looked up by its Brain ID just before it is created (brain-ingest references/notion.md) | yes, no second page |
 | … and the page was a Document with a body | the page is linked, but it has no text baseline, so the body is held (row 9 of cli §5.14.7) and you are asked to accept a page nobody edited | no: a question caused by the machinery |
 | after changing a property, before recording it | the next pull finds Notion and the brain equal, and records it | yes |
 | … and the brain's value changed again before that pull | both differ from the baseline, so the brain's own write is read as your edit | no: a false question |
@@ -24,10 +26,10 @@ Most of this exists. The pull of 0.20.0 (CC-509) already finds most pages a lost
 | after creating a Meetings row from a transcript file, before its log line | the file makes a row again | no: a second meeting |
 | after creating a task, before recording it | capture-and-review §6.3 names this limit: it can be created again | no: a second task |
 | after publishing a meeting or a row, before creating its tasks (pages go first) | it is Done, so no later run reads it | **no: no later run makes the tasks** |
-| after committing an input's notes, before publishing it | it is still Ready. With subjects and ids (a selected input), it is read again and each item with no recorded task gets one. Any other meeting, row or file is found already in: its page is published, and the list of its tasks went with the session | selected: yes. **Any other: no later run makes the tasks** |
+| after committing an input's notes, before publishing it | it is still Ready. With subjects and ids (a selected input), it is read again and each item with no recorded task gets one: the run ledger keeps it closed, and the skill still sends it through selection.md §6 (brain-ingest references/ledger.md). Any other meeting, row or file is found already in: its page is published, and the list of its tasks went with the session | selected: yes. **Any other: no later run makes the tasks** |
 | halfway through appending minutes to a meeting | nothing is logged, and you are asked to delete the part | partly: the next run has no record of it |
 
-The second of the two task cases needs no crash. A scheduled run with `settings.publish: ask`, the default, commits its inputs and leaves the publication to your next session. That session publishes the pages, and no rule hands it the first run's task list. The to-dos are still in the source's text, and in a meeting note's Action items, and the first run's report is to list them; no step reads them from there. You can still make such a task yourself. Both task cases are issue [#624](https://github.com/superuser-pal/ultimate-brain/issues/624), found by reading the rules, not in a run.
+The second of the two task cases needs no crash. A scheduled run with `settings.publish: ask`, the default, commits its inputs and leaves the publication to your next session. That session publishes the pages, and no rule hands it the first run's task list. The to-dos are still in the source's text, and in a meeting note's Action items, and the first run's report is to list them; no step reads them from there. You can still make such a task yourself. Both task cases are issue [#624](https://github.com/superuser-pal/ultimate-brain/issues/624), found by reading the rules, not in a run. It is tested now, and if it is real a stopgap ships in 0.20.0 (CC-551, see #624). This design stays the full fix, in 0.22.0: it keeps the task list on the computer until each task is settled (§3.1).
 
 A timeout that Notion finished is not a rare theory. Notion documents it: "A write can save its change and still return 503", and "Notion cannot always tell you whether a write was saved, so check the object's current state before you retry it" ([request limits](https://developers.notion.com/reference/request-limits), read 2026-12-10). The test harness met the same family and its guard has followed this design's rule since CC-470: a call that may create twice is sent again only when Notion provably didn't take it, or after looking and finding nothing.
 
@@ -85,7 +87,7 @@ Every entry left `sending` is settled before anything new is sent, at the start 
 |---|---|---|---|---|
 | Create a page the pull covers (people, orgs, areas, goals, projects, domains, Documents, source rows) | nothing more: the pull itself, by Brain ID | linked by `sync apply`, as today | sent again | — |
 | Create a report, the week's row, a Factory | one query of its database by Brain ID, as Factories do today | linked | sent again | — |
-| Create a task or a Meetings row, which have no id of their own | the rows created in that database from the minute of the send until 10 minutes later | one with the same link back and title (a task), or the same Name and Date (a meeting): recorded | no unknown row was created in those minutes: sent again | a row was created then but reads differently, such as a task you renamed: `unsure` |
+| Create a task or a Meetings row, which have no id of their own | the rows created in that database from the minute of the send until 10 minutes later | one with the same link back and title (a task), or the same Name and Date (a meeting): recorded | no unknown row was created in those minutes: sent again | a row was created then but reads differently, such as a task you renamed: `unsure`, asked in the next session; nothing is made until you answer ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §2) |
 | Set properties | nothing more: the pull. A value whose hash is in `sent` is the brain's own write, not your edit | recorded | sent again if the brain still wants it | a third value: you changed it, and it is asked as any conflict |
 | Replace a body or a toggle's inside | the page, as the guard of 0062 does | written whole again: a replace has the same end however often it runs. A page created by this entry and not edited after it isn't asked about | the same | edited since: held, and asked as today |
 | Append minutes | the page | all there: logged. None there: written | — | part of them: never completed or repeated by the brain. Named once, with what to delete |
@@ -121,7 +123,7 @@ Each step needs the one before it, so wherever a run stops, what is done is true
 - **This run.** The entry `page/per-3h8w2n6c` was noted before the call and stays `sending`. The run doesn't create the page again. It goes on with the other writes; a project that links to Lucía is written without that link, as for any page not there yet. The report says "1 page to check at the next run".
 - **The next run.** Its pull reads People and finds a row with Lucía's Brain ID. `sync apply` links it, the entry is removed, and the project's link is sent.
 - **Why there is no second page.** A create is sent only for a note with no page, after a pull made later than the last attempt. Had the page not been there, that same pull would have said so, and only then is it created.
-- **The same with a task.** "Send Ana the deck" was created and the reply lost. The next run asks Tasks for the rows created between 07:48 and 07:58, finds one linked to that meeting with that title, and records it. If you had renamed it, it asks you (question 2).
+- **The same with a task.** "Send Ana the deck" was created and the reply lost. The next run asks Tasks for the rows created between 07:48 and 07:58, finds one linked to that meeting with that title, and records it. If you had renamed it, the next session asks you whether that task is the one it made, and nothing is made until you answer ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §2).
 
 ### Case 2: a crash between two writes of one input
 
@@ -150,7 +152,7 @@ Two kinds of uncommitted files look alike, and are told apart first:
 - **What a stopped run left.** The ledger names it: an input `written` and not closed. The run finishes that input from what is there and commits it. Nothing is written twice (cli §5.50.3).
 - **Yours: everything else.** Today parts of the run fail on them (`DIRTY_TREE`, when it takes in a meeting with a selection), and the rest goes on around them.
 
-**What this run does with yours is question 1.** As recommended: it first commits them alone, as "Your changes, saved before the catch-up", then runs as usual. If they can't be committed safely (lint finds an error in them, the secret scan stops them, a merge or rebase is half done), it changes nothing, takes nothing in, and says which files.
+**What this run does with yours** ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §1): it first saves them in a commit of their own, "Your changes, saved before the catch-up", then runs as usual. If they can't be saved safely (a broken note, a password in the text, a half-finished merge), it does nothing and names the files.
 
 - **The next run** starts on a clean tree. If you haven't fixed the files, it says the same again, and the inputs still wait where they were.
 - **Why nothing is duplicated.** Nothing is sent from a file that isn't committed, so every page sent can be traced to a commit, and the next run compares against the same text.
@@ -163,7 +165,7 @@ Two kinds of uncommitted files look alike, and are told apart first:
 - **What is on disk.** Ten entries `sending`. The last ten pages have no entry, because they were never tried; Git still knows they are due.
 - **The next run.** It pulls first. If Notion is still away, it sends nothing. If it is back, the ten are settled by that pull, and then everything still due is sent in one publication.
 - **Why nothing is duplicated.** The first twenty have their page and their baseline. The next ten are looked up. The last ten were never sent.
-- **When the next run comes is question 3.**
+- **When the next run comes** ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §3): the run is tried once more about an hour later, then waits for the next scheduled run. The same holds for a run that ran out of time or was cut off. A run that needs you is not tried again.
 
 ## 5. Two effects outside Git and Notion
 
@@ -229,17 +231,17 @@ Page bodies and minutes stay with the agent in both outcomes (0144 §7), so the 
 - If `_runs/` is deleted, pages are still found by the next pull. The list of tasks not sent yet is lost, as it is today with the session (§2).
 - Whether a Notion query lists a page created seconds before is not documented. That is why a missing page is looked for again by a later run before it is made.
 
-## 10. Questions for the author
+## 10. The author's answers
 
-Each has a recommendation, which §3 and §4 follow. The answers are recorded in the decision.
+The author answered on 2026-12-10, each time the recommended option. They are recorded in [0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md), with the examples they were asked with.
 
-1. **Your unsaved changes when a scheduled run starts.** Save them first in a commit of their own and go on (recommended); leave them alone and take in only what doesn't touch them; or do nothing until you have saved them.
-2. **When the brain can't tell whether a task arrived.** Ask you (recommended); make it again, and risk two; or leave it, and risk none.
-3. **When Notion fails halfway through a scheduled run.** Try once more about an hour later (recommended); wait for the next scheduled time; or try every 15 minutes until it works.
-4. **Sessions too.** The same steps when you are there (recommended), or scheduled runs only.
+1. **Your unsaved changes when a scheduled run starts:** saved first, in a commit of their own, then the run goes on. If they can't be saved safely, the run does nothing and names the files (case 4).
+2. **When the brain can't tell whether a task arrived:** it asks in the next session whether that task is the one it made, and makes nothing until then (§3.4, case 1).
+3. **When Notion fails halfway through a scheduled run,** or a run ran out of time or was cut off: one more try about an hour later, then the next run (case 5).
+4. **Sessions too:** a session follows the same steps as a scheduled run (§1).
 
 ## 11. For the build
 
-- **The contract** goes beside `sync render` and `sync record` in `spec/cli/`, with the order of §3.6 in cli §6. It amends what it replaces: "No dedupe here" (§5.14.5), "a run that stops" (capture-and-review §6.3), "don't retry a failed MCP write" in brain-sync, and the write-list check, which must not count a file you changed before the run as the run's own.
+- **The contract** goes beside `sync render` and `sync record` in `spec/cli/`, with the order of §3.6 in cli §6. It amends what it replaces: "No dedupe here" (§5.14.5), "a run that stops" (capture-and-review §6.3), "don't retry a failed MCP write" in brain-sync, and the write-list check, which must not count a file you changed before the run as the run's own. It also holds the commit that saves your changes at the run's start, and `run-due`'s one retry about an hour later ([0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §1, §3).
 - **CC-529 should also note:** whether the agent's Notion tools pass on an error's details; how soon a created page shows in a query; whether a lookup can see the trash; how often a write gets no reply.
 - **Tests:** the five cases and §5's two, each with a made-up Notion that does the write and drops the reply, as `tests/guard.test.mjs` has; one end-to-end scenario that stops a catch-up between two tasks and runs it again.
