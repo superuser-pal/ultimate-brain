@@ -81,3 +81,52 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 | `view-stale` | warning | a view's generated block is out of date |
 | `index-stale` | warning | `index.md` would change on `brain index` (path `index.md`), or the structure block of `AGENTS.md` would (path `AGENTS.md`, §5.8.1) |
 | `agents-md-size` | warning | the brain's `AGENTS.md` is 28 KiB (28,672 bytes) or more: `AGENTS.md is <n> KiB; Codex reads only its first 32 KiB, so "My rules", at its end, may be cut: shorten "My rules".` (0.20.0, 0125 §4; [memory.md](../memory.md) §3.4) |
+
+#### 5.10.2 A quote, a number and a date against the passage they cite (0.20.0, [0138](../../decisions/0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) §2, [0140](../../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §2)
+
+| Rule | Sev | What it finds |
+|---|---|---|
+| `quote-not-in-passage` | warning | a quote, a number or a date on a body line that is not in the passage the line cites |
+
+**The level.** `brain lint` gives a warning for every note on disk, whenever it was written: a note doesn't record the version that wrote it. The stop is at the writing: `brain note new` refuses a new draft with a wrong quote (§5.5). A draft written by hand, without the CLI, gets only the warning. Numbers and dates are a warning everywhere.
+
+**Which notes.** Knowledge notes, except a Document with `origin: whole` (someone else's text, kept as it is). Code blocks and HTML comments are not read.
+
+**What a line is compared with.**
+- **A line with passage references** (`^[src-…#¶n:hash]`): the passages it cites. With several, one that holds the value is enough. If one of them can't be read exactly (no such source or passage, or a hash that doesn't match), the line is not compared: `passage-ref` and `extract-passages` report that.
+- **A line with none:** by schema §9 it is stated by a source in `sources`, so it is compared with the inputs listed there, when they have no paragraph identities. A meeting leads to its `source`, and a source to the versions it `replaces`. One input that holds the value is enough. The line is not compared when:
+  - `sources` is empty, or an entry leads to no text the brain holds, to an extract, or to a source whose body doesn't match its `content_hash`;
+  - it is a heading, a `Source:` line, or carries `^[ambiguous]`;
+  - it links a decision, a question, a Document, a meeting or a memory that isn't in `sources`: it may say what that note holds;
+  - the text is the user's: a Document with `origin: promoted` or `workflow`, or a note with a `Source: user-correction:…` line.
+- **A line with `^[inferred]`** is never compared.
+- **What the brain stores with an input counts as part of it:** its title and its date, and a meeting's title, date and attendees (names and aliases).
+
+**Kept-out text.** A finding never depends on text that eligibility.md §2 rule 3 keeps out, so it can't be used to guess what that text holds:
+- a line that cites a passage that is not live, with a value no live passage of the line holds, always gets the finding "was not compared" below, whatever the passage holds;
+- a line with no reference is not compared when any input, meeting or attendee it would be read with is restricted, wholly or in part;
+- while a suppression record can't be read, nothing is compared (`suppression-record` reports it).
+
+**Quotes.** Text between “ ”, " ", « » or „ “ on one line, of three words or more. Single quote marks are not read, since they are also apostrophes; neither are straight marks that don't pair up on the line.
+- **The normal form:** case, spacing, the kind of quote mark and the kind of dash are ignored, and so are Markdown's own marks and punctuation at the quote's two ends. A full date counts by its day, as below. Words are compared whole.
+- **A cut** (`…` or `...`, in brackets or not): each piece must be in the same passage, in order. A cut that drops a "not" is no finding.
+- A quote that is only a link to a note is that note's title, and is not compared.
+
+**Numbers.** Four kinds: a number with a currency, a number with a unit, a percentage, and a number of four or more digits. A number that is part of a word, a code, a time, a version or a link is not read.
+- **The normal form:** digit grouping, the decimal mark and the currency's place are ignored, and `80k` is 80,000. Where a number can be read two ways (`1.234`), either reading may match.
+- **The currency or unit** must not be another one: 95,000 USD doesn't match 95,000 EUR. A number with none in the passage matches. Only common units are known, in English and Spanish.
+- A number the passage writes in words before the same unit ("three weeks", in English or Spanish) can't be read exactly: no finding.
+- A year that is the year of the input's own date is in the input.
+
+**Dates.** A full date: a day, a month and a year.
+- **The normal form** is the calendar day, whatever the written form: `2026-11-14`, `14 November 2026`, `Nov 14, 2026`, `14 de noviembre de 2026`, `14/11/2026`. Where day and month can be read two ways, either may match.
+- **A date mention the ingest resolved** (§5.14.7, "Date mentions") is read as its day, without its time; a range is its two days; the tag of a page read before 0.18.0 is read the same way.
+- A day and month with no year in the passage match that day in any year, and a month name the CLI doesn't know matches any month.
+- `(as of YYYY-MM-DD)` (schema §10) is the brain's own stamp and is not read.
+
+**The finding** is one per line and kind, with the note's path, id and line. The message names the kind and the reference (or the ids in `sources`), never the quote, the value or any text of the passage:
+- `a quote on this line is not in src-4m9q2x7c#¶4:3fa1c2d9` (or `a number`, `a date`);
+- `a number on this line is not in mtg-8c4n2p7w, which this note cites`;
+- `a quote on this line was not compared: src-4m9q2x7c#¶4:3fa1c2d9 is kept out of the brain`.
+
+It approves nothing and changes nothing: no finding is no proof that a line is true, and an old note's fix is a proposal (0003). A draft with a finding doesn't get the checked mark (0123 §8), once that exists. The check calls no Notion and gives the same result on macOS and Windows.
