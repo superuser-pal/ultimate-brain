@@ -11,6 +11,7 @@
 **Amended by:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) (2026-12-02): §1's planned sets are 0.20.0, 0.21.0, 0.22.0 and 1.0.0
 **Amended by:** [0135](0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md) (2026-12-07; 0.20.0): §6 step 4: a release's first candidate gets the whole run, and each later one reruns every scenario without a model, every scenario a fix since the last candidate touches, and every scenario that failed or did not finish; a fix outside the package reruns what it touches on the same candidate
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §1's planned sets are 0.20.0, 0.21.0, 0.22.0, 0.23.0, 0.24.0 and 1.0.0; §6: `release.mjs` stops without the candidate's end-to-end verdict under 0135's rules
+**Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 0.20.0 to 0.24.0): §5 and §6: 0.20.0, 0.21.0, 0.22.0 and 0.24.0 are released after a short check in Claude Code; the whole end-to-end run in both agents is on 0.23.0's candidate; a patch is unchanged
 
 ## Context
 

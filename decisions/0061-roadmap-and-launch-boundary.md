@@ -22,6 +22,7 @@
 **Amended by:** [0121](0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) (2026-11-30; 0.19.0): 0.19.0 also gives each area's Brief the brain's weekly read, by explicit roadmap change after the cutoff
 **Amended by:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) (2026-12-01; 0.20.0): by explicit roadmap change, the access layer joins 0.20.0, led by connected sources (email, chat, files and calendar pulled through each app's connector by a tag you set), with what the Agentic Ops study adds; Español moves to 0.21.0 and 1.0.0 follows it
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): release order, an explicit roadmap change after the cutoff: 0.20.0 is re-cut as trusted runs with an access slice, 0.21.0 is the gateway, 0.22.0 sync in code, 0.23.0 the features moved out of 0.20.0, 0.24.0 Español, and 1.0.0 follows 0.24.0
+**Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10): the release order is 0142's; 0.20.0 to 0.22.0 are built one after the other with a short check each, 0.23.0 gets the one functional test, and the beta opens with 1.0.0-rc.1
 
 ## Context
 
