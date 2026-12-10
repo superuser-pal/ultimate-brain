@@ -263,3 +263,21 @@ test("lint accepts a clean-up proposal closed as undone, approved by cleanup, an
   const [issue] = await statusIssues();
   assert.match(issue?.message ?? "", /undone/);
 });
+
+test("agents-md-size warns from 28 KiB, since Codex reads only the first 32 KiB and My rules sits at the end", async (context) => {
+  const fixture = await fixtureCopy(context);
+  const path = join(fixture, "AGENTS.md");
+  const text = await readFile(path, "utf8");
+  const pad = (bytes: number) => Buffer.from(`${text}${"- a rule\n".repeat(Math.ceil((bytes - Buffer.byteLength(text)) / 9))}`).subarray(0, bytes).toString("utf8");
+  const at = async (bytes: number) => {
+    await writeFile(path, `${pad(bytes - 1)}\n`);
+    assert.equal(Buffer.byteLength(await readFile(path, "utf8")), bytes);
+    const run = await brain(["lint", "--brain", fixture, "--json"]);
+    return run.json.data.issues.filter((issue: { rule: string }) => issue.rule === "agents-md-size");
+  };
+  assert.deepEqual(await at(28 * 1024 - 1), []);
+  const issues = await at(28 * 1024);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].severity, "warning");
+  assert.equal(issues[0].message, 'AGENTS.md is 28 KiB; Codex reads only its first 32 KiB, so "My rules", at its end, may be cut: shorten "My rules".');
+});

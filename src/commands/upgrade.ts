@@ -30,6 +30,8 @@ import {
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
+import { RUNS_IGNORE } from "../lib/run-log.ts";
+import { hookLine, hookWarnings, installSecretScanHook } from "../lib/secret-scan.ts";
 
 const exec = promisify(execFile);
 const START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
@@ -113,9 +115,10 @@ export const upgradeCommand: Command = {
     await assertPlainPath(root, ".gitignore");
     const ignoreBefore = await readOptionalBuffer(join(root, ".gitignore"));
     const ignoreText = ignoreBefore?.toString("utf8") ?? null;
-    if (ignoreText === null) changes.push({ path: ".gitignore", action: "created", content: `${WEEKLY_IGNORE}\n` });
-    else if (ignoreText.split(/\r?\n/).some((line) => line.trim() === WEEKLY_IGNORE)) unchanged += 1;
-    else changes.push({ path: ".gitignore", action: "updated", content: `${ignoreText}${ignoreText === "" || ignoreText.endsWith("\n") ? "" : "\n"}${WEEKLY_IGNORE}\n` });
+    const ignoreMissing = [WEEKLY_IGNORE, RUNS_IGNORE].filter((entry) => !(ignoreText ?? "").split(/\r?\n/).some((line) => line.trim() === entry));
+    if (ignoreText === null) changes.push({ path: ".gitignore", action: "created", content: ignoreMissing.map((entry) => `${entry}\n`).join("") });
+    else if (ignoreMissing.length === 0) unchanged += 1;
+    else changes.push({ path: ".gitignore", action: "updated", content: `${ignoreText}${ignoreText === "" || ignoreText.endsWith("\n") ? "" : "\n"}${ignoreMissing.map((entry) => `${entry}\n`).join("")}` });
 
     await assertPlainPath(root, ".gitattributes");
     const attributesText = (await readOptionalBuffer(join(root, ".gitattributes")))?.toString("utf8") ?? null;
@@ -383,6 +386,8 @@ export const upgradeCommand: Command = {
         }
       }
     }
+    const secretScan = await installSecretScanHook(root, dryRun);
+    warnings.push(...hookWarnings(secretScan));
     const migrations = await notionMigrations(product.root, brain!.config);
     let definitionsDiffer = false;
     if (!dryRun) {
@@ -400,13 +405,14 @@ export const upgradeCommand: Command = {
       exitCode: definitionsDiffer || reports.some((report) => report.state === "unfinished") || wouldRefuse !== null ? 1 : 0,
       data: { dry_run: dryRun, dirty: dryRun ? status !== null && status.entries.length > 0 : undefined, version, files: changes.map(({ path, action }) => ({ path, action })), unchanged, converted: concepts.converted,
         skills: { from, to: { name: manifest!.name, version: manifest!.version }, retired, previous_cli: previousCli, competing },
-        lint: { errors: lint.filter((x) => x.severity === "error").length, warnings: lint.filter((x) => x.severity === "warning").length }, notion_migrations: migrations, commit, pushed,
+        lint: { errors: lint.filter((x) => x.severity === "error").length, warnings: lint.filter((x) => x.severity === "warning").length }, notion_migrations: migrations, commit, pushed, secret_scan: secretScan,
         uncommitted, would_refuse: dryRun ? wouldRefuse : undefined,
         projects: reports, next: nextLines(reports) },
       human: [
         `${written.length} files ${dryRun ? "would change" : "changed"}, ${unchanged} unchanged`,
         ...(wouldRefuse !== null ? [`The upgrade would stop before writing: ${refusalText(wouldRefuse, operation, uncommitted)}`] : []),
         ...(wouldRefuse === null && uncommitted !== null && uncommitted.unrelated.length > 0 ? [leftAsTheyWere(uncommitted.unrelated.length)] : []),
+        ...(hookLine(secretScan) === null ? [] : [hookLine(secretScan)!]),
         `${notionMigrationsLine(product.root, migrations)}\n${projectsHuman(reports)}`,
       ].join("\n"),
     };

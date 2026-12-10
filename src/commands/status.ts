@@ -14,7 +14,8 @@ import { databaseId, modulesOf } from "../lib/modules.ts";
 import { expandPath, linkedRepos, workTreeTop } from "../lib/repos.ts";
 import { unattendedRuns, weeklyRun } from "../lib/runs.ts";
 import { ATTEMPT_PATH, readState, weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
-import { scheduleStatus } from "../lib/schedule.ts";
+import { collectAttention } from "../lib/brain-attention.ts";
+import { scheduleFacts } from "../lib/schedule-status.ts";
 import { setupLine, setupStatus } from "../lib/setup.ts";
 import { effectiveStyle, type Style } from "../lib/style.ts";
 import { contextFor, indexNotes, loadSuppressions, restrictionOf } from "../lib/suppressions.ts";
@@ -83,7 +84,13 @@ export const statusCommand: Command = {
       unresolved_lineage: restrictions.filter((entry) => entry.whole).length,
       problems: loaded.problems,
     };
-    const { branch, warning } = await branchCheck(brain!.root);
+    const branchResult = await branchCheck(brain!.root);
+    const { branch, warning } = branchResult;
+    const env = environment.env ?? process.env;
+    const home = environment.homeDirectory ?? homedir();
+    const skills = statusSkills(brain!.root, installedProduct(), homeOf(environment.env));
+    const facts = await scheduleFacts(brain!.root, brain!.config, env, home, now, environment.secureStore, environment.hostname);
+    const { attention } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
     const data = {
       schema_version: brain!.config.schema_version,
       owner: (brain!.config.owner as Record<string, unknown>).name,
@@ -93,21 +100,24 @@ export const statusCommand: Command = {
       tasks_status_note: taskNote,
       modules: modulesOf(brain!.config),
       settings,
-      schedule: await scheduleStatus(brain!.root, brain!.config, environment.env ?? process.env, environment.homeDirectory ?? homedir()),
+      schedule: facts.block,
       unattended: { ...(await unattendedRuns(brain!.root)), weekly: await weeklyOf(brain!.root, now) },
       repos,
       index_stale: currentIndex !== index || issues.some((issue) => issue.rule === "index-stale" && issue.path === "AGENTS.md"),
       views_stale: viewStale,
       suppressions,
       last_log: lastLog,
-      skills: statusSkills(brain!.root, installedProduct(), homeOf(environment.env)),
+      skills,
       product: { path: installedProduct().root },
       weekly_snapshot: weeklySnapshotPath(brain!.root, environment.homeDirectory ?? homedir()),
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
       branch,
+      attention,
     };
     const setup = setupLine(data.setup);
-    const first = [setup, warning?.message ?? null].filter((line) => line !== null).map((line) => `${line}\n`).join("");
+    const shown = attention.warnings.slice(0, 3).map((item) => item.message);
+    const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
+    const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
     return { data, warnings: warning === null ? [] : [warning], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
   },
 };
@@ -163,7 +173,7 @@ async function findLastLogLine(root: string): Promise<string | null> {
   return null;
 }
 
-function tasksStatusNote(config: Record<string, unknown>, input: unknown, now: Date): string | null {
+export function tasksStatusNote(config: Record<string, unknown>, input: unknown, now: Date): string | null {
   const notion = isRecord(config.notion) ? config.notion : {};
   const tasks = isRecord(notion.tasks) ? notion.tasks : {};
   const properties = isRecord(tasks.properties) ? tasks.properties : {};

@@ -1,0 +1,193 @@
+import { createHash } from "node:crypto";
+import { hostname } from "node:os";
+
+import { isRecord } from "./input.ts";
+import { logLinesOf } from "./runs.ts";
+import { JOB_NAMES, scheduleSetting, type Job } from "./schedule.ts";
+import type { ScheduleFacts } from "./schedule-status.ts";
+import type { StatusSkills } from "./skills-pin.ts";
+import { dayMonth, whenOf } from "./slots.ts";
+
+export interface AttentionWarning {
+  key: string;
+  message: string;
+  acknowledgeable: boolean;
+  fingerprint: string;
+}
+
+export interface Attention {
+  warnings: AttentionWarning[];
+  acknowledged: Array<{ key: string; at: string }>;
+  off_by_choice: Array<{ key: string; message: string }>;
+}
+
+export interface AttentionInput {
+  config: Record<string, unknown>;
+  host?: string;
+  branchWarning: { message: string } | null;
+  suppressionProblems: number;
+  skills: Pick<StatusSkills, "state" | "drift" | "competing">;
+  skillsMessage: string | null;
+  schedule: ScheduleFacts;
+  weeklyUnfinished: { week: string; started: string; mode: string } | null;
+  backlog: boolean;
+  repos: ReadonlyArray<{ name: string; path: string; found: boolean }>;
+  tasksStatusNote: string | null;
+  modules: Record<string, boolean>;
+  prerequisites: Record<string, string> | null;
+}
+
+export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
+  "catch-up": { name: "catch-up", say: "catch up" },
+  "weekly-review": { name: "weekly review", say: "weekly review" },
+};
+
+const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|agent-sign-in|run-problem:.*|run-missed:.*)$/;
+const COMPUTER = /^(schedule-.*|repo-not-found:.*)$/;
+
+export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
+
+const PROBLEM_WORDS: Record<string, string> = {
+  timeout: "ran out of time",
+  exit: "stopped with an error",
+  "no-outcome": "stopped with an error",
+  died: "was stopped before it finished",
+  "skill-missing": "didn't find its skill: say \"upgrade my brain\"",
+  "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
+  "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
+};
+
+const MODULE_NAMES: Record<string, string> = { orgs: "Orgs", documents: "Documents", reports: "Reports", tasks: "Tasks", planning: "Planning", domains: "Domains", factories: "Factories" };
+
+export function fingerprintOf(key: string, facts: readonly string[], host: string | null): string {
+  return `sha256:${createHash("sha256").update(JSON.stringify([key, ...facts, ...(host === null ? [] : [host])])).digest("hex")}`;
+}
+
+function problemWords(job: Job, input: AttentionInput): { words: string; when: string } | null {
+  const facts = input.schedule;
+  const last = facts.block.jobs[job].last;
+  const agent = facts.block.agent === "codex" ? "Codex" : "Claude Code";
+  if (last !== null && last.where === "here" && (last.outcome === "failed" || last.outcome === "not-run") && !(last.outcome === "failed" && (last.reason === "sign-in" || last.reason === "secret-store"))) {
+    const reason = last.reason ?? "exit";
+    let words = PROBLEM_WORDS[reason];
+    if (reason === "wrote-outside") words = `changed files it may not: ${(last.paths ?? []).join(", ")}; check them in a session`;
+    if (reason === "agent-not-found") words = `didn't find ${agent}: say "schedule my brain"`;
+    if (words === undefined) words = last.outcome === "not-run" ? "didn't run" : "stopped with an error";
+    return { words, when: last.slot };
+  }
+  const line = facts.lineFailures[job];
+  if (last !== null && last.outcome === "complete" && line !== null && line.failed > 0) {
+    return { words: `had ${line.failed} failure${line.failed === 1 ? "" : "s"}${line.failures === "" ? "" : `: ${line.failures}`}`, when: last.slot };
+  }
+  if (job === "weekly-review" && input.weeklyUnfinished !== null) return { words: PROBLEM_WORDS.died!, when: input.weeklyUnfinished.started };
+  return null;
+}
+
+function signInWarning(input: AttentionInput): string | null {
+  const { block, latestLocal } = input.schedule;
+  const failed = latestLocal !== null && latestLocal.outcome === "failed" && (latestLocal.reason === "sign-in" || latestLocal.reason === "secret-store") ? latestLocal.reason : null;
+  const missing = block.token?.state === "missing" && block.entry.installed === true;
+  if (failed === null && !missing) return null;
+  if (failed === "sign-in") {
+    return block.agent === "codex"
+      ? "Scheduled runs can't sign in to Codex: run codex login."
+      : "Scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set.";
+  }
+  return "Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set.";
+}
+
+export function currentWarnings(input: AttentionInput): Array<{ key: string; message: string; facts: string[] }> {
+  const out: Array<{ key: string; message: string; facts: string[] }> = [];
+  const add = (key: string, message: string, facts: string[] = []) => out.push({ key, message, facts });
+  const { block } = input.schedule;
+  const signIn = signInWarning(input);
+  if (signIn !== null) add("agent-sign-in", signIn);
+  for (const job of JOB_NAMES) {
+    const problem = problemWords(job, input);
+    if (problem !== null) add(`run-problem:${job}`, `The ${JOB_WORDS[job].name} at ${whenOf(problem.when)} ${problem.words}.`, [problem.when]);
+  }
+  for (const job of JOB_NAMES) {
+    const missed = block.jobs[job].missed;
+    if (missed.length === 0) continue;
+    const more = missed.length > 1 ? ` (and ${missed.length - 1} earlier)` : "";
+    add(`run-missed:${job}`, `The ${JOB_WORDS[job].name} didn't run on ${whenOf(missed[0]!)}${more}: say "${JOB_WORDS[job].say}" to run it now, or "skip it".`, [...missed]);
+  }
+  if (input.branchWarning !== null) add("off-working-branch", input.branchWarning.message);
+  if (input.suppressionProblems > 0) add("suppressions-unreadable", `${input.suppressionProblems} suppression records can't be read, so restricted text stays hidden until they are fixed: brain lint names them.`);
+  if (["invalid", "incompatible", "missing"].includes(input.skills.state)) add("skills-invalid", input.skillsMessage ?? `The brain's skills are ${input.skills.state}: run brain upgrade.`, [input.skills.state]);
+  for (const job of JOB_NAMES) {
+    const last = block.jobs[job].last;
+    if (last !== null && last.outcome === "waiting") add(`run-waiting:${job}`, `The ${JOB_WORDS[job].name} needs you: ${last.says ?? ""}`.trimEnd(), [last.slot]);
+  }
+  for (const job of JOB_NAMES) {
+    const status = block.jobs[job];
+    if (typeof status.slot === "object" && status.slot !== null && status.installed === false) add(`schedule-not-installed:${job}`, 'Your schedule isn\'t installed on this computer: say "schedule my brain".');
+  }
+  if (block.entry.matches === false) add("schedule-mismatch", 'Your schedule on this computer doesn\'t match the brain\'s: say "schedule my brain".');
+  if (scheduleSetting(input.config) === "on") add("schedule-not-recorded", 'Your schedule isn\'t in the brain yet: say "schedule my brain".');
+  if (block.entry.old.length > 0) add("schedule-old-entries", 'Your schedule still uses its old entries on this computer: say "schedule my brain" to update them.', [...block.entry.old]);
+  for (const repo of input.repos) if (!repo.found) add(`repo-not-found:${repo.name}`, `The linked repo ${repo.name} isn't at its path on this computer.`, [repo.path]);
+  if (input.skills.state === "drift") add("skills-drift", `${input.skills.drift.length} skill file${input.skills.drift.length === 1 ? " differs" : "s differ"} from the pinned snapshot: run brain upgrade to restore ${input.skills.drift.length === 1 ? "it" : "them"}.`, [...input.skills.drift]);
+  if (input.skills.competing.length > 0) add("skills-competing", `${input.skills.competing.length} competing skill copies; see data.skills.competing and remove them.`, [String(input.skills.competing.length)]);
+  if (input.backlog) add("backlog", "Backlog growing: run more often or raise the budget.");
+  if (input.tasksStatusNote !== null) add("tasks-status", input.tasksStatusNote);
+  return out;
+}
+
+export function acknowledgedOf(config: Record<string, unknown>): Record<string, { fingerprint: string; at: string }> {
+  const value = config.acknowledged;
+  if (!isRecord(value)) return {};
+  const out: Record<string, { fingerprint: string; at: string }> = {};
+  for (const [key, entry] of Object.entries(value)) if (isRecord(entry) && typeof entry.fingerprint === "string" && typeof entry.at === "string") out[key] = { fingerprint: entry.fingerprint, at: entry.at };
+  return out;
+}
+
+export function fingerprinted(input: AttentionInput): AttentionWarning[] {
+  const host = input.host ?? hostname();
+  return currentWarnings(input).map(({ key, message, facts }) => ({
+    key,
+    message,
+    acknowledgeable: !neverAcknowledged(key),
+    fingerprint: fingerprintOf(key, [message, ...facts], COMPUTER.test(key) ? host : null),
+  }));
+}
+
+export function attentionOf(input: AttentionInput): Attention {
+  const acknowledged = acknowledgedOf(input.config);
+  const warnings: AttentionWarning[] = [];
+  const quiet: Array<{ key: string; at: string }> = [];
+  for (const warning of fingerprinted(input)) {
+    const entry = acknowledged[warning.key];
+    if (warning.acknowledgeable && entry !== undefined && entry.fingerprint === warning.fingerprint) quiet.push({ key: warning.key, at: entry.at });
+    else warnings.push(warning);
+  }
+  return { warnings, acknowledged: quiet, off_by_choice: offByChoice(input) };
+}
+
+function offByChoice(input: AttentionInput): Array<{ key: string; message: string }> {
+  const out: Array<{ key: string; message: string }> = [];
+  const setting = scheduleSetting(input.config);
+  const jobWords: Record<Job, string> = { "catch-up": "Daily catch-up", "weekly-review": "Weekly review" };
+  for (const job of JOB_NAMES) {
+    if (setting === "off" || input.schedule.block.jobs[job].slot === "off") out.push({ key: `schedule:${job}`, message: `${jobWords[job]}: off by your choice.` });
+  }
+  const paused = input.schedule.block.paused;
+  if (paused !== null) {
+    const until = paused.until === null ? "until you resume them" : `until ${dayMonth(new Date(Date.parse(paused.until) - 1).toISOString()).replace(/^\w+ /, "")}`;
+    out.push({ key: "paused", message: `Scheduled runs: paused by you ${until}.` });
+  }
+  for (const [name, on] of Object.entries(input.modules)) if (!on) out.push({ key: `module:${name}`, message: `${MODULE_NAMES[name] ?? name}: off by your choice.` });
+  const settings = isRecord(input.config.settings) ? input.config.settings : {};
+  if (settings.gh === "off") out.push({ key: "gh", message: "The GitHub CLI: off by your choice." });
+  if (settings.markitdown === "off") out.push({ key: "markitdown", message: "MarkItDown: off by your choice." });
+  const prerequisites = input.prerequisites;
+  if (prerequisites?.credits === "no") out.push({ key: "notion-credits", message: "Notion Brain Assistant: not set up (no Notion credits)." });
+  if (prerequisites !== null && prerequisites.meetings !== undefined && !prerequisites.meetings.split(",").map((entry) => entry.trim()).includes("notion-ai")) {
+    out.push({ key: "minutes-prompt", message: "The minutes prompt: not set up (your meetings don't use Notion AI)." });
+  }
+  return out;
+}
+
+export async function prerequisitesOf(root: string): Promise<Record<string, string> | null> {
+  return (await logLinesOf(root, "setup")).filter((line) => line.pairs.step === "prerequisites").at(-1)?.pairs ?? null;
+}

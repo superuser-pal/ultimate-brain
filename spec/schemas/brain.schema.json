@@ -148,6 +148,12 @@
             "auto": { "description": "on: mechanical items are applied alone, each in its own commit with an undo; off: they are offered as doubtful items.", "enum": ["on", "off"], "default": "on" }
           }
         },
+        "switches": {
+          "description": "What reaches outside the computer, each off until switched on (decision 0123 §3, spec/schema.md §12, cli.md §5.44): a switch's name to on or off; absent: off. Written only by brain switch on and off.",
+          "type": "object",
+          "propertyNames": { "pattern": "^(gmail|drive|slack|claude-desktop|database:[a-z0-9][a-z0-9-]*)$" },
+          "additionalProperties": { "enum": ["on", "off"] }
+        },
         "status_line": {
           "description": "The status line (decision 0112 §6, cli.md §5.42): show on or off (absent: off), and the statusLine value the brain's .claude/settings.json held before brain status-line on wrote its own (null when none).",
           "type": "object",
@@ -166,6 +172,26 @@
             "explain": { "description": "How much the agent explains.", "enum": ["expert", "some", "plain"] },
             "length": { "description": "How long its answers are.", "enum": ["short", "normal", "full"] },
             "directness": { "description": "What comes first.", "enum": ["answer-first", "context-first"] }
+          }
+        }
+      }
+    },
+    "secret_scan": {
+      "description": "The brain's secret scan (decision 0123 §3, spec/schema.md §12, cli.md §5.45): the findings the user allowed, each by its fingerprint with a reason. Written only by brain secrets allow.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["fingerprint", "reason", "at"],
+            "additionalProperties": false,
+            "properties": {
+              "fingerprint": { "$ref": "#/$defs/hash" },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "at": { "$ref": "#/$defs/utc" }
+            }
           }
         }
       }

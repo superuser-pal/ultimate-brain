@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { access, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
@@ -283,8 +283,10 @@ async function scheduleEnv(context: TestContext, platform = "darwin") {
   context.after(() => rm(root, { recursive: true, force: true }));
   const bin = join(root, "bin");
   await mkdir(bin);
-  await writeFile(join(bin, "claude"), "#!/bin/sh\n");
-  await chmod(join(bin, "claude"), 0o755);
+  for (const name of ["claude", "brain"]) {
+    await writeFile(join(bin, name), "#!/bin/sh\n");
+    await chmod(join(bin, name), 0o755);
+  }
   // A launchctl spy on PATH: the override must keep every call away from it.
   const spied = join(root, "launchctl-called");
   await writeFile(join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> '${spied}'\n`);
@@ -306,51 +308,42 @@ async function tree(dir: string): Promise<string[]> {
 
 const absent = (path: string) => access(path).then(() => false, () => true);
 
-function intervals(plist: string): string[] {
-  return [...plist.matchAll(/<dict>\s*<key>Hour<\/key>\s*<integer>(\d+)<\/integer>\s*<key>Minute<\/key>\s*<integer>(\d+)<\/integer>(?:\s*<key>Weekday<\/key>\s*<integer>(\d+)<\/integer>)?\s*<\/dict>/g)]
-    .map((match) => `${match[1]}:${match[2]}${match[3] === undefined ? "" : ` day ${match[3]}`}`);
-}
-
 async function schedule(dir: string, args: string[], env: NodeJS.ProcessEnv, home: string) {
   const out: string[] = [];
   const code = await runCli(["schedule", ...args, "--brain", dir, "--json"], { io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } }, env, homeDirectory: home });
   return { code, json: JSON.parse(out.join("")) };
 }
 
-test("schedule install writes a launchd agent that runs claude -p in the brain at the given times with the pinned model; list and remove", { skip: process.platform === "win32" ? "the fake claude is a shell script; the Windows entries are tested in tests/schedule.test.ts (CC-369)" : false }, async (context) => {
+const OWN = (line: string) => line.startsWith("brain.json ") || line.startsWith(".gitignore ") || line.startsWith(`_runs${sep}`);
+
+test("schedule install writes the one launchd agent that runs brain run-due in the brain every 15 minutes; list and remove", { skip: process.platform === "win32" ? "the fake commands are shell scripts; the Windows entries are tested in tests/schedule.test.ts" : false }, async (context) => {
   const dir = await fixtureCopy(context);
   const { agents, bin, spied, env, home } = await scheduleEnv(context);
   const before = await tree(dir);
   const installed = await schedule(dir, ["install", "catch-up", "--at", "13:00,07:00", "--days", "fri,mon", "--model", "claude-sonnet-5-5"], env, home);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   const data = installed.json.data;
-  assert.match(data.label, /^eu\.ultimate-brain\.[a-z0-9-]+-[0-9a-f]{8}\.catch-up$/);
+  assert.match(data.label, /^eu\.ultimate-brain\.[a-z0-9-]+-[0-9a-f]{8}\.run-due$/);
   assert.equal(data.path, join(agents, `${data.label}.plist`));
   assert.deepEqual([data.times, data.days, data.prompt, data.written, data.replaced, data.loaded, data.cron], [["07:00", "13:00"], ["mon", "fri"], "catch up unattended", true, false, false, null]);
-  assert.deepEqual(data.command, [join(bin, "claude"), "-p", "catch up unattended", "--model", "claude-sonnet-5-5"]);
-  assert.deepEqual(installed.json.warnings, [{ code: "FOLDER_TRUST", message: `Open Claude Code in ${await realpath(dir)} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` }], "catch-up needs the trusted folder too (cli.md §5.21)");
+  assert.deepEqual(data.command, [join(bin, "brain"), "run-due", "--brain", await realpath(dir)]);
+  assert.deepEqual(installed.json.warnings, [{ code: "FOLDER_TRUST", message: `Open Claude Code in ${await realpath(dir)} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` }]);
 
   const plist = await readFile(data.path, "utf8");
   assert.match(plist, new RegExp(`<key>Label</key>\\s*<string>${data.label.replaceAll(".", "\\.")}</string>`));
-  assert.match(plist, /<key>ProgramArguments<\/key>\s*<array>\s*<string>[^<]*\/claude<\/string>\s*<string>-p<\/string>\s*<string>catch up unattended<\/string>\s*<string>--model<\/string>\s*<string>claude-sonnet-5-5<\/string>/);
   assert.ok(plist.includes(`<key>WorkingDirectory</key>\n  <string>${await realpath(dir)}</string>`), "runs in the brain folder");
-  assert.deepEqual(intervals(plist), ["7:0 day 1", "7:0 day 5", "13:0 day 1", "13:0 day 5"], "each time on each day, in order");
+  assert.match(plist, /<key>StartInterval<\/key>\s*<integer>900<\/integer>/);
   assert.match(plist, /<key>RunAtLoad<\/key>\s*<false\/>/);
 
   const again = await schedule(dir, ["install", "catch-up", "--at", "08:30", "--model", "claude-opus-5-5"], env, home);
   assert.equal(again.json.data.replaced, true);
-  const replaced = await readFile(data.path, "utf8");
-  assert.deepEqual(intervals(replaced), ["8:30"], "the replacement has the new time and no days");
-  assert.match(replaced, /<string>--model<\/string>\s*<string>claude-opus-5-5<\/string>/);
-  assert.equal(replaced.includes("claude-sonnet-5-5"), false);
   const listed = await schedule(dir, ["list"], env, home);
-  assert.deepEqual(listed.json.data.schedules, [{ job: "catch-up", label: data.label, path: data.path, times: ["08:30"], days: null, agent: "claude", model: "claude-opus-5-5", prompt: "catch up unattended", matches: true }]);
+  assert.deepEqual(listed.json.data.schedules, [{ job: "run-due", label: data.label, path: data.path, every: 15, agent: "claude", matches: true }]);
 
   assert.equal((await schedule(dir, ["remove", "catch-up"], env, home)).json.data.removed, true);
   assert.equal((await schedule(dir, ["remove", "catch-up"], env, home)).json.data.removed, false, "a second remove is a no-op");
   assert.deepEqual((await schedule(dir, ["list"], env, home)).json.data.schedules, []);
-  // From 0.17.0 the schedule is kept in brain.json (0110 §7), and nothing else in the brain is written.
-  assert.deepEqual((await tree(dir)).filter((line) => !line.startsWith("brain.json ")), before.filter((line) => !line.startsWith("brain.json ")), "schedule writes nothing in the brain but settings.schedule");
+  assert.deepEqual((await tree(dir)).filter((line) => !OWN(line)), before.filter((line) => !OWN(line)), "schedule writes nothing in the brain but settings.schedule, .gitignore and _runs/");
   assert.deepEqual(JSON.parse(await readFile(join(dir, "brain.json"), "utf8")).settings.schedule, { runner: "system", agent: "claude", model: "claude-opus-5-5", catch_up: "off", weekly_review: "off" });
   assert.equal(await absent(spied), true, "launchctl is never called under UB_LAUNCH_AGENTS_DIR");
   assert.equal(await absent(join(home, "Library", "Logs")), true, "no log folder is made under UB_LAUNCH_AGENTS_DIR");
@@ -375,12 +368,12 @@ test("schedule install makes a relative PATH entry absolute", async (context) =>
   const { bin, env, home } = await scheduleEnv(context);
   const installed = await schedule(dir, ["install", "catch-up", "--at", "07:00", "--model", "claude-sonnet-5-5", "--dry-run"], { ...env, PATH: relative(process.cwd(), bin) }, home);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
-  assert.equal(installed.json.data.command[0], join(bin, "claude"));
+  assert.equal(installed.json.data.command[0], join(bin, "brain"));
   assert.equal(installed.json.data.written, false, "a dry run writes nothing");
   assert.deepEqual(installed.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"], "a dry run warns too");
 });
 
-test("schedule install elsewhere prints the cron line and writes nothing", { skip: process.platform === "win32" ? "the fake claude is a shell script; the Windows entries are tested in tests/schedule.test.ts (CC-369)" : false }, async (context) => {
+test("schedule install elsewhere prints the cron line and writes nothing outside the brain", { skip: process.platform === "win32" ? "the fake commands are shell scripts; the Windows entries are tested in tests/schedule.test.ts" : false }, async (context) => {
   const dir = await fixtureCopy(context);
   const { agents, env, home, spied } = await scheduleEnv(context, "linux");
   const before = await tree(dir);
@@ -389,12 +382,12 @@ test("schedule install elsewhere prints the cron line and writes nothing", { ski
   assert.deepEqual([installed.json.data.path, installed.json.data.written], [null, false]);
   assert.equal(installed.json.data.cron.length, 1);
   assert.deepEqual(installed.json.warnings.map((warning: any) => warning.code), ["FOLDER_TRUST"], "the cron line needs the trusted folder too");
-  assert.match(installed.json.data.cron[0], /^0 7 \* \* 6,0 mkdir -p "\$HOME\/\.ultimate-brain\/logs" && cd '.+' && PATH='.+' '.+\/claude' '-p' 'catch up unattended' '--model' 'claude-sonnet-5-5' >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.catch-up\.log" 2>&1$/);
+  assert.match(installed.json.data.cron[0], /^\*\/15 \* \* \* \* mkdir -p "\$HOME\/\.ultimate-brain\/logs" && cd '.+' && PATH='.+' '.+\/brain' 'run-due' '--brain' '.+' >> "\$HOME\/\.ultimate-brain\/logs\/eu\.ultimate-brain\..+\.run-due\.log" 2>&1$/);
   await assert.rejects(readFile(agents), "no LaunchAgents folder was made");
   const listed = await schedule(dir, ["list"], env, home);
   assert.deepEqual([listed.json.data.schedules, listed.json.warnings[0].code], [[], "SCHEDULE_NOT_MANAGED"]);
   assert.equal((await schedule(dir, ["remove", "catch-up"], env, home)).json.data.removed, false);
-  assert.deepEqual((await tree(dir)).filter((line) => !line.startsWith("brain.json ")), before.filter((line) => !line.startsWith("brain.json ")), "nothing written in the brain but settings.schedule");
+  assert.deepEqual((await tree(dir)).filter((line) => !OWN(line)), before.filter((line) => !OWN(line)), "nothing written in the brain but settings.schedule, .gitignore and _runs/");
   assert.equal(await absent(spied), true);
   assert.equal(await absent(join(home, ".ultimate-brain")), true, "nothing written outside it either");
 });

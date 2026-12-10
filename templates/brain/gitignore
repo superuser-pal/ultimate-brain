@@ -6,3 +6,5 @@ node_modules/
 .*.tmp
 # the weekly review's attempt marker (weekly-review.md §9.5)
 _weekly/attempt.json
+# the local run log of scheduled runs (cli.md §5.21.1)
+_runs/

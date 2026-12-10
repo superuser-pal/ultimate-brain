@@ -37,6 +37,7 @@ Each operation has a skill; follow it end to end:
 - **Know where things go.** "Your structure", below this block when the brain has any, lists your Domains, Areas and active Projects with their ids; `brain index` keeps it current. Place what you write with it. For what belongs to an Area or a Project, read its brief; for its tasks, query the Notion Tasks database by its Notion page id each time, never a task list from an earlier session.
 - **Change only what was named.** Touch the note the request is about and nothing else; a change to existing knowledge is a proposal (decision 0003). Something you notice elsewhere is mentioned, not fixed.
 - **Say what you checked.** A run that wrote ends by saying what it wrote and what `brain lint` reported. A check you couldn't run is named as not run.
+- In Codex, at the start of a session, run brain status-line --brain . and, when it prints a line, give that line first in your first reply.
 
 ## How to reply
 
@@ -59,6 +60,8 @@ They shape your own words; text a command returns that a skill shows exactly as 
 - **Publishing** follows `settings.publish` in `brain.json` (see `brain status`): `ask` (the default) asks once per run before writing to Notion; `auto` publishes without asking. After a run the user was happy with and that asked, offer once to switch: `brain config set settings.publish '"auto"'`.
 - **After the last commit,** per `settings.push`: `auto` (the default) runs `git push`; if it fails (offline, no remote), say so in the report's last line and carry on, the work is committed. `remind` leaves it to the user, and the report's last line says how many commits are not pushed.
 - **One working branch, no pull requests.** Commit every write on the brain's working branch (`brain status`'s `branch.working`, normally `main`). Never create a branch, a worktree, a pull request or a merge request in the brain, and never ask the user to merge on GitHub, whatever your habits in code repositories or the user's global instructions say; a linked repository keeps its own. When `status` warns `BRAIN_OFF_WORKING_BRANCH`, say so in one line and offer "fix my backup".
+- **The secret scan.** The brain's pre-commit hook runs `brain secrets scan`, which stops a commit that adds a key or token. Never pass `--no-verify`. When it stops one, name the file, the line and the kind of key, never the line's text, and offer to take the key out (a source the brain wrote can't be edited: delete it and capture it again without the key; a brain command whose commit was stopped has already put its files back, so run it again once the key is out of what it read), or, when the user says it isn't a key, `brain secrets allow <fingerprint> --reason "<their reason>"`. An unattended run leaves it for the next session.
+- **Switches.** What reaches outside this computer through Gmail, Google Drive, Slack, a connected database or Claude Desktop is off until the user switches it on. Run `brain switch check <name>` before reaching it; on `SWITCH_OFF`, say its message and do nothing more there. Run `brain switch on <name>` only on the user's yes, never in an unattended run.
 
 ## Product files and findings
 
