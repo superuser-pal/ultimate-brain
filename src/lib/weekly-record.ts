@@ -210,9 +210,22 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
   return row;
 }
 
+export interface NamedUnmatched { note: Note; fields: string[]; nameless: "title" | "withheld" | null }
+
+export function unmatchedLine(named: readonly NamedUnmatched[], left: number): string | null {
+  if (named.length === 0) return null;
+  const parts = named.map(({ note, fields, nameless }) => {
+    const path = posix.relative("reports", note.path);
+    const name = nameless === null ? `[${String(note.attributes.title ?? note.id)}](${path})` : nameless === "title" ? `[${note.type} ${note.id}](${path})` : `${note.type} ${note.id}`;
+    return `${name} (${fields.join(", ")})`;
+  });
+  const rest = left === 0 ? "" : ` ${left} more note${left === 1 ? " waits" : "s wait"} for the next review.`;
+  return `**Changed without your yes:** ${parts.join("; ")}.${rest} If a change is yours, say *that change is mine* in Claude Code or Codex.`;
+}
+
 export interface Rendered { body: string; header: string[]; problems: InputProblem[]; words: number }
 
-export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null): Rendered {
+export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null): Rendered {
   const { plan, selection } = input;
   const problems: InputProblem[] = [];
   const monday = mondayOf(plan.local_date);
@@ -295,6 +308,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     waitingLine,
     ...(clarify > 0 ? [`${clarify} correction match${clarify === 1 ? " needs" : "es need"} clarification: say "weekly review corrections".`] : []),
     ...(partialLine !== "" ? [partialLine] : []),
+    ...(unmatched === null ? [] : [unmatched]),
   ];
   const itemKeys = new Set(selection.items.map((item) => item.key));
   const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;

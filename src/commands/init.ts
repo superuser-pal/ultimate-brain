@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { AGREED_PATH, baselineNotes, serializeAgreed } from "../lib/agreed.ts";
 import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
@@ -103,6 +104,13 @@ export const initCommand: Command = {
       const { notes } = await scanNotes(root);
       const index = buildIndex(notes).markdown;
       await atomicWriteFile(root, "index.md", index);
+    }
+
+    if (await exists(join(root, AGREED_PATH))) skipped.push(AGREED_PATH);
+    else {
+      await ensureDirectory(root, dirname(AGREED_PATH));
+      await atomicWriteFile(root, AGREED_PATH, serializeAgreed(baselineNotes((await scanNotes(root)).notes)));
+      created.push(AGREED_PATH);
     }
 
     const logPath = `log/${now.toISOString().slice(0, 7)}.md`;

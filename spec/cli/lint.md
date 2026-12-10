@@ -88,6 +88,7 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 |---|---|---|
 | `unmatched-edit` | warning | a field of a reviewed note differs from its last agreed value, and no weekly row has named it yet: `<field> changed without your yes: say "that change is mine" if it is` |
 | `agreed-state` | error | `_agreed/state.json` isn't readable JSON, fails `spec/schemas/agreed.schema.json`, or repeats a note id. One issue, at that path, line 1; `unmatched-edit` then reports nothing |
+| `agreed-state` | warning | the file is missing, and `skills.lock.json`'s `installed_by` is 0.20.0 or later (its release candidates included). One issue, at that path, line 1: `missing, so no change to a reviewed note is checked: put it back from Git, or run brain upgrade, which takes today's notes as agreed` |
 
 **What is compared.** The note as it is in the working tree against its last agreed state, which `_agreed/state.json` keeps. Lint reads no commit, so:
 - an edit reads the same committed or not;
@@ -96,7 +97,7 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 
 A note is compared when it has an agreed state, whatever its `lifecycle` says now (a hand edit from `reviewed` to `archived` is a finding on `lifecycle`). A note with `lifecycle: reviewed` and no agreed state was set reviewed by nobody's yes: one finding, on `lifecycle`. A draft that was never reviewed isn't compared. A reviewed note whose file was deleted gives no finding of this rule; its entry stays, so the file put back reads as before.
 
-**The fields.** Each frontmatter key on its own, each fact as `facts.<key>`, and the `body` as one field. Left out: `id`, `notion_fields`, and every field whose Owner is system (schema §3, §4), except `type`, which is compared. Keys the type's schema doesn't declare are one field, `other`, so a key made of someone's words is never named.
+**The fields.** Each frontmatter key on its own, each fact as `facts.<key>`, and the `body` as one field. Left out: `id`, `notion_fields`, and every field whose Owner is system (schema §3, §4), except `type`, which is compared. Keys the type's schema doesn't declare, and a fact whose key isn't a fact key (schema §5), are one field, `other`, so a key made of someone's words is never named.
 
 **The finding** is one issue per note and field, with the note's path and id and the field's name in the message; never the old or the new text. `line` is the key's line, the first line of the body, or 1 when the field was removed.
 
@@ -109,7 +110,7 @@ A note is compared when it has an agreed state, whatever its `lifecycle` says no
 ```
 
 - `agreed`: each field the note had when it was last agreed, with its hash. A field not in it was absent. A note nobody agreed has no `agreed`, only the `reported` `lifecycle` once a row has named it.
-- `reported`: each unmatched field a weekly row has named, with the hash of the value it had then (`null` when the field was removed) and the row's week. Absent when there is none.
+- `reported`: each unmatched field a weekly row has named, with the hash of the value it had then (`null` when the field was removed) and the row's week. `week` is `null` for a value that was uncommitted when the baseline was taken (below): no row named it, and none will. Absent when there is none.
 - **The hash** is the first 16 hex characters of the SHA-256 of the value as JSON (keys sorted, no spaces, UTF-8), so YAML's layout doesn't count. The body is hashed as text, with CRLF read as LF and blank lines at its start and end dropped.
 
 **What counts as agreed.** Three things, and nothing else:
@@ -117,18 +118,69 @@ A note is compared when it has an agreed state, whatever its `lifecycle` says no
 2. **Any other write by a command of the program**: a note created, a Lifecycle you set in Notion, accepted wording, a relation's other half. A skill or an agent that edits the file itself is no command.
 3. **A change you marked as yours** (§5.49).
 
-**How a command keeps it.** Every command that writes a knowledge note updates `_agreed/state.json` in the same operation (§3.6, and its journal when it has one), and lists it among the paths it changed, so it goes in the same commit:
+**How a command keeps it.** Every command that writes a knowledge note updates `_agreed/state.json` in the same operation (§3.6, and its journal when it has one), and lists it among the paths it changed, so it goes in the same commit. **The notes are written first, this file last.** A failure restores both (§3.6), and `recover` undoes both when there is a journal. A crash between the two, in a command with no journal, leaves the new note with its old agreed state: a finding you can mark (§5.49), never a change that passes as agreed and never a lost one.
 - **The note becomes `reviewed`**, or is created so: its entry is the whole note as written. Your yes covers the draft as it was, hand edits included.
 - **The note stays `reviewed`:** only the fields the write changed. A field that matched `agreed` gets its new hash there. A field that didn't match stays unmatched, since adding to a text doesn't agree the rest of it; when it matched `reported`, the new hash goes there, so it isn't named again. **A whole value you decided is agreed, whatever was there before:** the value an `update_fact`, `contradiction`, `set_field`, `notion_correction` or `answer` sets, the body of an `update_body`, accepted wording, a value you set in Notion.
 - **The note leaves `reviewed`:** its entry is removed.
-- **`cleanup undo`** (and a ticked `U`) puts back the entries of the notes it restores as they were in the commit's parent.
+- **`cleanup undo`** (and a ticked `U`) gives each field it restores the hashes it had in the commit's parent, and a note whose entry the clean-up removed its whole entry from there. A field it doesn't change keeps what was marked or named since. With no such file in the parent, the undo counts as any other write.
 
 The file is no part of a Weekly row item's base, nor of the files an undo checks for changes: every command touches it.
 
 **Once.** A finding ends, and lint stops naming it, when a weekly row has named it ([weekly-review.md](../weekly-review.md) §3.2), when you mark it (§5.49), or when the field has its agreed value again. Until then each lint names it; lint writes nothing. A later edit of a field a row has named is a new finding, since the value differs from `reported`.
 
-**The baseline.** `init` writes the file with no notes. `upgrade` writes it when it is missing, from every reviewed note as it is that day, uncommitted edits included (§5.15 step 5b): nothing that happened before is ever a finding. With no file, lint reports nothing of this rule and no other command creates it.
+**The baseline.** `init` writes the file from the reviewed notes the folder already has, usually none. `upgrade` writes it when it is missing, from every reviewed note as it is that day (§5.15 step 5b): nothing that happened before is ever a finding. With no file, `unmatched-edit` reports nothing and no other command creates it.
 
-**An unreadable file** (a merge left unfinished): a command that would write a knowledge note, `brain mine`, `weekly plan` and `weekly record` refuse with `AGREED_UNREADABLE` and write nothing, rather than lose what was agreed. The message says to finish the merge, or to remove the file and run `brain upgrade`, which takes that day's notes as the new baseline.
+**An uncommitted edit on that day** is in the baseline and in no commit yet, so both forms are accepted: `agreed` is the committed note, and each field the working tree has otherwise goes to `reported` with its hash there and `week: null`. Whether you then commit the edit or discard it, and on another computer that pulls the upgrade without it, nothing is a finding; a third value is. A note counts when either form is reviewed, matched by `id`; one with no committed form is taken as it is.
+
+**An unreadable file** (a merge left unfinished): a command that would write a knowledge note (`upgrade` too, when step 5a converts one), `brain mine`, `weekly plan` and `weekly record` refuse with `AGREED_UNREADABLE` and write nothing, rather than lose what was agreed. The message says to finish the merge, or to remove the file and run `brain upgrade`, which takes that day's notes as the new baseline.
 
 **What it is not.** It shows a change that went around the program. It is no lock: who can edit a note can edit this file too.
+
+#### 5.10.2 A quote, a number and a date against the passage they cite (0.20.0, [0138](../../decisions/0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) §2, [0140](../../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §2)
+
+| Rule | Sev | What it finds |
+|---|---|---|
+| `quote-not-in-passage` | warning | a quote, a number or a date on a body line that is not in the passage the line cites |
+
+**The level.** `brain lint` gives a warning for every note on disk, whenever it was written: a note doesn't record the version that wrote it. The stop is at the writing: `brain note new` refuses a new draft with a wrong quote (§5.5). A draft written by hand, without the CLI, gets only the warning. Numbers and dates are a warning everywhere.
+
+**Which notes.** Knowledge notes, except a Document with `origin: whole` (someone else's text, kept as it is). Code blocks and HTML comments are not read.
+
+**What a line is compared with.**
+- **A line with passage references** (`^[src-…#¶n:hash]`): the passages it cites. With several, one that holds the value is enough. If one of them can't be read exactly (no such source or passage, or a hash that doesn't match), the line is not compared: `passage-ref` and `extract-passages` report that.
+- **A line with none:** by schema §9 it is stated by a source in `sources`, so it is compared with the inputs listed there, when they have no paragraph identities. A meeting leads to its `source`, and a source to the versions it `replaces`. One input that holds the value is enough. The line is not compared when:
+  - `sources` is empty, or an entry leads to no text the brain holds, to an extract, or to a source whose body doesn't match its `content_hash`;
+  - it is a heading, a `Source:` line, or carries `^[ambiguous]`;
+  - it links a decision, a question, a Document, a meeting or a memory that isn't in `sources`: it may say what that note holds;
+  - the text is the user's: a Document with `origin: promoted` or `workflow`, or a note with a `Source: user-correction:…` line.
+- **A line with `^[inferred]`** is never compared.
+- **What the brain stores with an input counts as part of it:** its title and its date, and a meeting's title, date and attendees (names and aliases).
+
+**Kept-out text.** A finding never depends on text that eligibility.md §2 rule 3 keeps out, so it can't be used to guess what that text holds:
+- on a line that cites a passage that is not live, a quote that no live passage of the line holds always gets the finding "was not compared" below, whatever the kept-out passage holds; a number or a date there gets none;
+- a line with no reference is not compared when any input, meeting or attendee it would be read with is restricted, wholly or in part;
+- while a suppression record can't be read, nothing is compared (`suppression-record` reports it).
+
+**Quotes.** Text between “ ”, " ", « » or „ “ on one line, of three words or more. Single quote marks are not read, since they are also apostrophes; neither are straight marks that don't pair up on the line.
+- **The normal form:** case, spacing, the kind of quote mark and the kind of dash are ignored, and so are Markdown's own marks and punctuation at the quote's two ends. A full date counts by its day, as below. Words are compared whole.
+- **A cut** (`…` or `...`, in brackets or not): each piece must be in the same passage, in order. A cut that drops a "not" is no finding.
+- A quote that is only a link to a note is that note's title, and is not compared.
+
+**Numbers.** Four kinds: a number with a currency, a number with a unit, a percentage, and a number of four or more digits. A number that is part of a word, a code, a time, a version or a link is not read.
+- **The normal form:** digit grouping, the decimal mark and the currency's place are ignored, and `80k` is 80,000. Where a number can be read two ways (`1.234`), either reading may match.
+- **The currency or unit** must not be another one: 95,000 USD doesn't match 95,000 EUR. A number with none in the passage matches. Only common units are known, in English and Spanish.
+- A number the passage writes in words before the same unit ("three weeks", in English or Spanish) can't be read exactly: no finding.
+- A year that is the year of the input's own date is in the input.
+
+**Dates.** A full date: a day, a month and a year.
+- **The normal form** is the calendar day, whatever the written form: `2026-11-14`, `14 November 2026`, `Nov 14, 2026`, `14 de noviembre de 2026`, `14/11/2026`. Where day and month can be read two ways, either may match.
+- **A date mention the ingest resolved** (§5.14.7, "Date mentions") is read as its day, without its time; a range is its two days; the tag of a page read before 0.18.0 is read the same way.
+- A day and month with no year in the passage match that day in any year, and a month name the CLI doesn't know matches any month.
+- `(as of YYYY-MM-DD)` (schema §10) is the brain's own stamp and is not read.
+
+**The finding** is one per line and kind, with the note's path, id and line. The message names the kind and the reference (or the ids in `sources`), never the quote, the value or any text of the passage:
+- `a quote on this line is not in src-4m9q2x7c#¶4:3fa1c2d9` (or `a number`, `a date`);
+- `a number on this line is not in mtg-8c4n2p7w, which this note cites`;
+- `a quote on this line was not compared: src-4m9q2x7c#¶4:3fa1c2d9 is kept out of the brain`.
+
+It approves nothing and changes nothing: no finding is no proof that a line is true, and an old note's fix is a proposal (0003). A draft with a finding doesn't get the checked mark (0123 §8), once that exists. The check calls no Notion and gives the same result on macOS and Windows.

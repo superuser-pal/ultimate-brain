@@ -22,9 +22,10 @@ export function newNotePath(type: string, title: string, date: string, taken: (p
   }
 }
 
-export function sourceFolder(sourceKey: unknown): "notion" | "files" | "text" {
+export function sourceFolder(sourceKey: unknown): "notion" | "files" | "text" | "apps" {
   if (typeof sourceKey === "string") {
     if (sourceKey.startsWith("file:")) return "files";
+    if (sourceKey.startsWith("app:")) return "apps";
     if (sourceKey.startsWith("url:") || sourceKey.startsWith("agent:")) return "text";
   }
   return "notion";

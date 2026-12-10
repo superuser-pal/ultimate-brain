@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { AGREED_PATH } from "../src/lib/agreed.ts";
 import { openBrain } from "../src/lib/brain.ts";
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { applyBoundPlan, parseVerified } from "../src/lib/sync-apply.ts";
@@ -10,7 +11,7 @@ import { bindPlan, planRunSaver, readPull, requireApplicable, type PlanRun } fro
 import { parsePlan } from "../src/lib/sync.ts";
 import { textHash } from "../src/lib/wording.ts";
 import { Workspace } from "../src/lib/workspace.ts";
-import { approveNote } from "./helpers.ts";
+import { agreeAllNotes, approveNote } from "./helpers.ts";
 import { EDITED, MARIA, MARIA_PATH, NOW, PROJECT, at, bench, mariaRow, projectRow, type Bench } from "./pull-bench.ts";
 
 const QUESTION = "que-8n3v5x1d";
@@ -365,4 +366,41 @@ test("a note with new Notion fields and a baseline to set has one updates item",
   await b.edit(MARIA_PATH, (a) => { a.notion_published = { Role: "Designer" }; });
   const { plan } = await b.planned([mariaRow({ Role: "Product Manager", Email: "new@acme.example" })]);
   assert.deepEqual(plan.updates.map((item: any) => [item.id, item.notion_fields.email, item.published.Role]), [[MARIA, "new@acme.example", "Product Manager"]]);
+});
+
+test("wording accepted in Notion is agreed with its item, and a resumed apply keeps it", async (context) => {
+  const b = await bench(context);
+  const { verified, based, unbased, keys } = await everyKind(b);
+  for (const note of [based, unbased]) await approveNote(b.dir, note.path);
+  await agreeAllNotes(b.dir);
+  const agreedBodies = async () => {
+    const { notes } = JSON.parse(await readFile(join(b.dir, AGREED_PATH), "utf8"));
+    return [based, unbased].map((note) => notes[note.id].agreed.body);
+  };
+  const before = await agreedBodies();
+  const planned = await b.planned([documentRow(DOCUMENT_PAGES.based), documentRow(DOCUMENT_PAGES.unbased)]);
+  await stopApply(b, planned.path, verified, (run) => run.items[keys[5]!] !== undefined, true);
+  const stopped = await agreedBodies();
+  assert.notEqual(stopped[0], before[0]);
+  assert.equal(stopped[1], before[1]);
+  const left = await b.file({ verified: verified.verified.slice(1) });
+  await b.ok(["sync", "apply", "--input", planned.path, "--verified", left]);
+  const after = await agreedBodies();
+  assert.equal(after[0], stopped[0]);
+  assert.notEqual(after[1], before[1]);
+  const { issues } = (await b.run(["lint"])).json.data;
+  assert.deepEqual(issues.filter((issue: any) => [based.path, unbased.path].includes(issue.path) && ["unmatched-edit", "agreed-state"].includes(issue.rule)), []);
+});
+
+test("an unreadable agreed state refuses the plan before its first item, with --dry-run too, unless no knowledge note is written", async (context) => {
+  const b = await bench(context);
+  const { path, verifiedPath } = await everyKind(b);
+  await mkdir(join(b.dir, "_agreed"), { recursive: true });
+  await writeFile(join(b.dir, AGREED_PATH), "{");
+  const before = [await brainState(b), await b.record(), await readFile(join(b.dir, MARIA_PATH), "utf8")];
+  for (const flags of [["--dry-run"], []]) assert.equal((await b.run(["sync", "apply", "--input", path, "--verified", verifiedPath, ...flags])).json.error?.code, "AGREED_UNREADABLE");
+  assert.deepEqual([await brainState(b), await b.record(), await readFile(join(b.dir, MARIA_PATH), "utf8")], before);
+
+  const empty = await b.planned([]);
+  await b.ok(["sync", "apply", "--input", empty.path]);
 });

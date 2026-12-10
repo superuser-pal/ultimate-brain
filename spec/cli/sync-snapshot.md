@@ -51,7 +51,7 @@ Either way no snapshot is written, and the pull record stays as it was, so nothi
             "rows": [ { "database": "inbox", "page_id": "…", "last_edited": "…", "at": "…", "default_name": false, "files": true, "document_asked": false, "only_keep": false, "changed_from": [], "file": null } ] }
 ```
 
-- `databases`: those whose `ready` query finished. `brain sync` on its own saves neither: the list is empty, and the snapshot is as good for `sync plan` as before. Neither query is expected (above).
+- `databases`: those whose `ready` query finished. `brain sync` on its own saves neither: the list is empty, and the snapshot is as good for `sync plan` as before. Neither query is expected (above), and neither is the read of its database: an Inbox read by `inbox.ready` alone is `SNAPSHOT_INCOMPLETE`, since the rows the brain published are not in it.
 - `rows`: one per page in any reply of the two databases whose Brain Status is Ready, whatever the query's name, so a Ready row with a Brain ID is here too. A page that isn't Ready, an `Example · ` one, one in the trash, and an Inbox row of Kind Ask, Report, Catch-up or Weekly are left out. A row is here **and** in the snapshot's own `rows` when the rules above pass it there; a row with no Brain ID is only here.
 - `at` is a meeting's Date, else the page's created time. `default_name` says whether the Name is blank or a default one (capture-and-review §8). `files`, `document_asked` and `only_keep` say whether the property holds something. `changed_from` and `file` are a checked row's original and the name of its `File: ` line (§5.35). No other value is copied.
 

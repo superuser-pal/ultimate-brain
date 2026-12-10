@@ -1,4 +1,5 @@
 import type { Dismissal } from "./assistant-dismissals.ts";
+import { unmatchedFields, type AgreedNotes } from "./agreed.ts";
 import { computeFindings, taskStateOf, type RankedFinding, type Snapshot } from "./assistant-findings.ts";
 import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
@@ -43,12 +44,14 @@ export interface PlanData {
   cleanup_auto: boolean;
   done: DoneEntry[];
   carry: CarryEntry[];
+  unmatched?: UnmatchedNote[];
   earlier_open: number;
   budget: { minutes: number; max_judged: number };
   input_hash: string;
   quiet: boolean;
 }
 
+export interface UnmatchedNote { note: string; fields: Array<{ field: string; hash: string | null; week: string | null }> }
 export interface DoneEntry { kind: "task" | "project"; title: string; project: string | null; date: string; url: string }
 export interface CarryEntry {
   week: string; label: string; part: "A" | "C"; proposal: string; key: string; category: string;
@@ -127,6 +130,17 @@ export interface PlanInput {
   now: Date;
   titles?: readonly TitleChange[];
   cleanup?: TidyPlan;
+  agreed?: AgreedNotes | null;
+}
+
+export function standingUnmatched(notes: readonly Note[], agreed: AgreedNotes | null, week: string): UnmatchedNote[] {
+  if (agreed === null) return [];
+  return notes.flatMap((note) => {
+    const fields = unmatchedFields(note, agreed[note.id])
+      .filter(({ reported }) => reported === null || reported.week === week)
+      .map(({ field, hash, reported }) => ({ field, hash, week: reported?.week ?? null }));
+    return fields.length === 0 ? [] : [{ note: note.id, fields }];
+  }).sort((a, b) => compareCodePoints(a.note, b.note));
 }
 
 export function correctionCursor(state: WeeklyState | null, week: string): Cursor {
@@ -313,6 +327,8 @@ export function computePlan(input: PlanInput): PlanData {
   const cleanup = input.cleanup?.items ?? [];
   const cleanupSettings = isRecord(config.settings) && isRecord(config.settings.cleanup) ? config.settings.cleanup : {};
 
+  const unmatched = standingUnmatched(notes, input.agreed ?? null, week);
+
   const input_hash = hashOf({
     changes: changes.map(({ key, date, before, after }) => ({ key, date, before, after })),
     findings: findings.map((finding) => ({ key: finding.key, evidence: finding.evidence, current: isRecord(finding.subject) ? finding.subject.current ?? null : null })),
@@ -320,11 +336,13 @@ export function computePlan(input: PlanInput): PlanData {
     blocked: blocked.map((subject) => subject.key),
     corrections: corrections.map((claim) => ({ claim: claim.claim, old: claim.old, new: claim.new, targets: claim.targets.map(({ note, field, line, before_hash }) => ({ note, field, line, before_hash })) })),
     ...(cleanup.length + done.length + carry.length === 0 ? {} : { cleanup: cleanup.map((item) => item.fingerprint), done: done.map((entry) => [entry.url, entry.date]), carry: carry.map((entry) => entry.proposal) }),
+    ...(unmatched.length === 0 ? {} : { unmatched: unmatched.map(({ note, fields }) => [note, fields.map(({ field, hash }) => [field, hash])]) }),
   });
   const critical = criticalPending(pending, new Map([...proposals, ...eligible].map((note) => [note.id, note])));
   const queuedTargets = corrections.some((claim) => claim.targets.some((target) => target.pending === null));
   const nothing = changes.length === 0 && !findings.some((finding) => finding.repetition.show && !leftAlone(finding)) && ordered.length === 0 && critical.length === 0 && !queuedTargets
-    && cleanup.length === 0 && carry.length === 0 && done.length === 0;
+    && cleanup.length === 0 && carry.length === 0 && done.length === 0
+    && !unmatched.some(({ fields }) => fields.some((entry) => entry.week === null));
   const unchanged = thisWeek !== undefined && thisWeek.input_hash === input_hash;
   const quiet = live && (nothing || unchanged);
 
@@ -334,7 +352,7 @@ export function computePlan(input: PlanInput): PlanData {
     report: thisWeek === undefined ? null : { id: thisWeek.report, path: thisWeek.path },
     changes, inputs, findings, skipped_signals: result.skipped_signals, task_analysis, clusters, clusters_left, corrections,
     pending, week_state, earlier_open, budget: { minutes: settings.minutes, max_judged: settings.max_judged }, input_hash, quiet,
-    source: cleanupSource(now), cleanup, cleanup_auto: cleanupSettings.auto !== "off", done, carry,
+    source: cleanupSource(now), cleanup, cleanup_auto: cleanupSettings.auto !== "off", done, carry, unmatched,
   };
 }
 

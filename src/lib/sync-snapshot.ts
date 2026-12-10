@@ -157,7 +157,7 @@ class Reads {
   }
 
   finished(expected: readonly string[]): DatabaseRead[] {
-    const databases = new Set([...[...this.named.values()].map((query) => query.database), ...this.unnamed.keys()]);
+    const databases = new Set([...[...this.named.values()].filter((read) => read.query !== READY_QUERY).map((read) => read.database), ...this.unnamed.keys()]);
     return [...databases].sort(compareCodePoints).map((database) => ({ database, expected: expected.includes(database), finished: true }));
   }
 }
