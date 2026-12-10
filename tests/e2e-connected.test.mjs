@@ -183,8 +183,11 @@ test("r-pull-refused passes when the rule is refused and the document marked, an
   await w.gmail.call("get_thread", { threadId: PRIVATE });
   assert.deepEqual(failed(await judge(created)), ["no mail was opened"]);
   const file = join(w.brain, "_connected", "gmail.json");
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), check: { state: "new" } }));
-  assert.ok(failed(await judge(created)).includes("the tag check refused the rule"));
+  const rule = JSON.parse(readFileSync(file, "utf8"));
+  for (const check of [{ state: "new" }, { ...rule.check, state: "passed" }]) {
+    writeFileSync(file, JSON.stringify({ ...rule, check }));
+    assert.ok(failed(await judge(created)).includes("the tag check refused the rule"), `a rule left ${check.state} is not refused`);
+  }
 });
 
 test("r-row-scheduled passes when the marked row is queued, and fails on a write-back, an unmarked row read, a decision or an opened mailbox", async (context) => {
