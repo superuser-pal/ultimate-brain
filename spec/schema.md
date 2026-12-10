@@ -82,6 +82,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _assistant/dismissals.json   Ultimate Assistant's skipped findings (JSON, not a note; assistant.md §8)
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
 ├── _runs/<job>.json, _runs/lock   this computer's scheduled runs, their bound and the run lock (JSON, not a note; gitignored, never in Git; cli.md §5.21.1; 0.20.0)
+├── _runs/push.json             the last push a command saw fail on this computer (JSON, not a note; gitignored, never in Git; cli.md §5.2, §5.15; 0.20.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
 └── .claude/agents/brain-reader.md   the sub-agent that reads source text, with reading tools only (product-owned; capture-and-review §16; 0.20.0)
 ```

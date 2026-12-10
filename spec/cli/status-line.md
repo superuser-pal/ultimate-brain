@@ -14,7 +14,7 @@ Prints **one short line naming what waits**, or nothing when nothing does. Offli
 
 | Priority | Item | From (§5.2) |
 |---|---|---|
-| 1. trust and recovery | `recovery needed` (a `_journal/` file), `not on its branch`, `restricted notes unreadable`, `skills broken` | the journal; `off-working-branch`, `suppressions-unreadable`, `skills-invalid` |
+| 1. trust and recovery | `recovery needed` (a `_journal/` file), `not on its branch`, `restricted notes unreadable`, `skills broken`, then one item for the backup: `backup failed`, `no backup`, `3 changes not backed up` (`1 change`) or `2 notes not saved` (`1 note`) | the journal; `off-working-branch`, `suppressions-unreadable`, `skills-invalid`; `backup.worst` (0142 §3.9) |
 | 2. a failed or missed run | `can't sign in`, `catch-up failed`, `weekly failed`, `catch-up missed`, `weekly missed`, `catch-up needs you`, `weekly needs you` | `agent-sign-in`, `run-problem:<job>`, `run-missed:<job>`, `run-waiting:<job>` (not when acknowledged) |
 | 3. decisions waiting | `3 decisions waiting` (`1 decision waiting`) | `proposal list --waiting`'s `total` (§5.6) |
 | 4. the week's row unread | `week: 4 to tick` | the latest weekly report (weekly-review.md §2) that is published (its view has `notion`) and has Actions or doubtful items (`counts.actions` + `counts.doubtful` > 0), when no `weekly-ticks` log line has its week: no catch-up has read its ticks yet |
