@@ -253,6 +253,8 @@ brain upgrade
 
 `brain upgrade` refreshes the brain's product-owned rules and skills, then commits and pushes. It never touches your notes. Your uncommitted work stays as it is and out of its commit; when a change of yours is in a file it must write, it stops before writing and lists each such file with what to do.
 
+**Coming from a version before 0.20.0 with a schedule on?** Say "schedule my brain" to your agent once, after the upgrade, on the computer that runs it. What else changes: [Coming to 0.20.0](docs/setup.md#updating-later).
+
 To undo an upgrade, or to remove Ultimate Brain from your computer: [Going back to an earlier version](docs/setup.md#going-back-to-an-earlier-version) and [Uninstalling](docs/setup.md#uninstalling).
 
 ## How it's built

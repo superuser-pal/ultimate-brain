@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { promisify } from "node:util";
+
+import { SECRET_SCAN_HOOK } from "../src/lib/secret-scan.ts";
 
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
@@ -48,7 +53,31 @@ test("the README and the setup guide name no later source as present", async () 
 test("going back before 0.20.0 removes the schedule first, then goes back, then installs it again", async () => {
   const setup = await read("docs/setup.md");
   const back = setup.slice(setup.indexOf("## Going back to an earlier version"), setup.indexOf("## Uninstalling"));
-  const order = ["brain schedule remove --here", "git revert <its id>", "npm install -g ultimate-brain@<the version you had>", ".git/hooks/pre-commit", "`brain schedule install`"].map((step) => back.indexOf(step));
+  const order = ["brain schedule remove --here", "git revert <its id>", "npm install -g ultimate-brain@<the version you had>", "(#removing-the-check-for-keys)", "`brain schedule install`"].map((step) => back.indexOf(step));
   assert.ok(order.every((at) => at >= 0), String(order));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
+
+test("the guide's command removes the product's hook on this system, and leaves a hook of the user's own", async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), "brain-guide-hook-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const hooks = join(folder, ".git", "hooks");
+  await mkdir(hooks, { recursive: true });
+  const hook = join(hooks, "pre-commit");
+  await writeFile(hook, SECRET_SCAN_HOOK);
+  const setup = await read("docs/setup.md");
+  const part = setup.slice(setup.indexOf("### Removing the check for keys"), setup.indexOf("## Uninstalling"));
+  const windows = process.platform === "win32";
+  const block = new RegExp(`\`\`\`${windows ? "powershell" : "sh"}\\r?\\ncd ~/brain\\r?\\n([^\\r\\n]+)`).exec(part);
+  assert.ok(block, "the command");
+  const run = () => promisify(execFile)(windows ? "powershell.exe" : "sh", windows ? ["-NoProfile", "-NonInteractive", "-Command", block[1]!] : ["-c", block[1]!], { cwd: folder })
+    .then(({ stdout }) => stdout.trim(), (error: { stdout: string }) => error.stdout.trim());
+  assert.equal(await run(), "Removed");
+  await assert.rejects(readFile(hook), { code: "ENOENT" });
+  assert.equal(await run(), "", "nothing left to remove");
+
+  const own = "#!/bin/sh\n# not ultimate_brain_hook=secret-scan\nexit 0\n";
+  await writeFile(hook, own);
+  assert.equal(await run(), "");
+  assert.equal(await readFile(hook, "utf8"), own);
 });

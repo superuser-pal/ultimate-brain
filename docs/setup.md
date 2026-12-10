@@ -88,9 +88,9 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
 
       | At the time it's due | What happens |
       |---|---|
-      | Asleep | Nothing wakes your computer. It runs within about 15 minutes of when it wakes. |
-      | Off | It runs within about 15 minutes of when the computer is on and you're logged in. |
-      | You're logged out | It runs within about 15 minutes of when you log in. |
+      | Asleep | Nothing wakes your computer. It runs at most about 15 minutes after it wakes. |
+      | Off | It runs at most about 15 minutes after the computer is on and you're logged in. |
+      | You're logged out | It runs at most about 15 minutes after you log in. |
 
       After several missed times, a job runs once, not once for each. More: [A missed run](#a-missed-run).
     - **Trust the folder first.** Open Claude Code in your brain folder once and accept its trust dialog before the first run: a scheduled run never shows that dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)).
@@ -333,7 +333,9 @@ These checks stop mistakes. They are not a lock.
 
 ### A missed run
 
-Your next session names it: "The weekly review didn't run on Mon 7 Dec at 08:00". It runs by itself within about 15 minutes of when you're back and logged in. To run it now, say "catch up" or "weekly review"; to leave it, say "skip it". A run that found nothing to do isn't missed.
+Your next session names it: "The weekly review didn't run on Mon 7 Dec at 08:00". It is called missed 30 minutes after its time. It still runs by itself, at most about 15 minutes after you're back and logged in, on a Mac and on Windows. To run it now, say "catch up" or "weekly review"; to leave it, say "skip it". A run that found nothing to do isn't missed.
+
+**After a longer absence,** only the times of the last 7 days count. Each job runs once, for the latest of them, and takes in everything that waits. Older times are not run or named.
 
 When it says "Scheduled runs can't sign in to Claude Code", run the two commands of **Keep it signed in** ([the settings](#the-settings), item 12).
 
@@ -538,11 +540,31 @@ git revert <its id>
 npm install -g ultimate-brain@<the version you had>
 ```
 
-`brain upgrade --json` names the version you had as `previous_cli`. **Going back to a version before 0.20.0,** also delete the file `.git/hooks/pre-commit` in your brain folder, if `brain upgrade` put it there (it has the line `ultimate_brain_hook=secret-scan`). The older version can't run that check, so it would stop every save. Then, if you had a schedule, set it up again with the older version: `brain schedule install` uses the times kept in your brain. That version doesn't know about pauses, so if yours is paused, wait until you want the runs again.
+`brain upgrade --json` names the version you had as `previous_cli`. **Going back to a version before 0.20.0,** also [remove the check for keys](#removing-the-check-for-keys) from your brain folder. The older version can't run it, so it would stop every save. Then, if you had a schedule, set it up again with the older version: `brain schedule install` uses the times kept in your brain. That version doesn't know about pauses, so if yours is paused, wait until you want the runs again.
 
 Installing the older version alone isn't enough: on a brain whose skills are newer, `brain lint` reports `skills-incompatible` and `brain upgrade` refuses, and both name the version the skills need.
 
 An upgrade also refreshes the rules and skills in each repository linked to your brain, without committing there. The revert doesn't reach them: in each linked repository, discard those changes with Git, or run `brain link` again once the older version is installed.
+
+### Removing the check for keys
+
+The check that runs at each save is a small file, `pre-commit`, in a hidden part of your brain folder. Without a version of Ultimate Brain that can run it, it stops every save. These lines delete the file only if it has the line that marks it as Ultimate Brain's, and then say "Removed". Another program's file stays.
+
+On a Mac or Linux, in a terminal:
+
+```sh
+cd ~/brain
+grep -qsx 'ultimate_brain_hook=secret-scan' .git/hooks/pre-commit && rm .git/hooks/pre-commit && echo Removed
+```
+
+On Windows, in PowerShell:
+
+```powershell
+cd ~/brain
+if (Select-String -Quiet -Pattern '^ultimate_brain_hook=secret-scan$' -Path .git/hooks/pre-commit) { Remove-Item .git/hooks/pre-commit; 'Removed' }
+```
+
+If you changed that file yourself, copy it first. If you added `brain secrets scan` to a file of your own instead, delete that line there. A later `brain upgrade` to 0.20.0 or newer puts the check back.
 
 ## Uninstalling
 
@@ -564,4 +586,4 @@ Setup put things in these places outside your brain folder. Remove the ones you 
 
 Setup may also have set your Git name and email for every repository on this computer, when they were missing. Leave them unless you want them gone: `git config --global --unset user.name` and `git config --global --unset user.email`.
 
-Then delete the brain folder itself, or keep it.
+Then delete the brain folder itself, or keep it. **If you keep it,** [remove the check for keys](#removing-the-check-for-keys) from it, on each computer that has a copy: with the `brain` command gone, that check stops every save in the folder.
