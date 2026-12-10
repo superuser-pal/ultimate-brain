@@ -49,6 +49,8 @@ export function brainCategory(args) {
 
 // ---- shell ----
 
+const ESCAPED_IN_DOUBLE_QUOTES = new Set(["$", "`", '"', "\\", "\n"]);
+
 /**
  * Splits a shell command into simple commands: [{ words, redirects, sub? }]. Handles quotes, backslashes, `;`, `&&`,
  * `||`, `|`, `&`, newlines, parentheses, redirections and `$(…)` / backticks (their text is split too, as `sub`).
@@ -155,7 +157,7 @@ export function splitShell(text, vars = {}, opts = {}) {
       let j = i + 1;
       let out = "";
       while (j < text.length && text[j] !== '"') {
-        if (text[j] === "\\" && j + 1 < text.length) { out += text[j + 1]; j += 2; continue; }
+        if (text[j] === "\\" && ESCAPED_IN_DOUBLE_QUOTES.has(text[j + 1])) { out += text[j + 1]; j += 2; continue; }
         if (text[j] === "$" && text[j + 1] === "(") { j = takeSub(j); continue; }
         if (text[j] === "$") { const e = expand(j, true); if (e) { out += e[0]; j = e[1]; continue; } }
         out += text[j++];
@@ -253,6 +255,17 @@ export function unwrapShell(command) {
 
 // ---- paths ----
 
+const ON_WINDOWS = sep === "\\";
+const gitBashDriveToWindows = (path) => (ON_WINDOWS ? path.replace(/^\/([a-zA-Z])(?=\/|$)/, "$1:/") : path);
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function brainPathPattern(root) {
+  if (!ON_WINDOWS) return new RegExp(`${literal(root)}(?:/[^\\s'"\`)\\];,]*)?(?![\\w.-])`, "g");
+  const folder = root.replace(/^[a-zA-Z]:/, "").split(/[\\/]+/).map(literal).join("[\\\\/]+");
+  const drive = /^([a-zA-Z]):/.exec(root)?.[1];
+  return new RegExp(`${drive ? `(?:${drive}:|/${drive})` : ""}${folder}(?:[\\\\/][^\\s'"\`)\\];,]*)?(?![\\w.-])`, "gi");
+}
+
 function under(base, path) {
   const rel = relative(base, path);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel)) ? rel.split(sep).join("/") : null;
@@ -260,7 +273,8 @@ function under(base, path) {
 
 /** A path as the call names it, resolved against `cwd`; a glob's magic part is kept (it only narrows a brain path). */
 function absolute(path, cwd) {
-  return normalize(isAbsolute(path) ? path : join(cwd, path));
+  const named = gitBashDriveToWindows(path);
+  return normalize(isAbsolute(named) ? named : join(cwd, named));
 }
 
 /** Where a path falls: { rel, access } when under the brain, else null. */
@@ -299,9 +313,8 @@ function brainPathIn(path, roots, ctx, named = path) {
 function embeddedBrainPaths(word, ctx, { folderAlone = true } = {}) {
   const found = [];
   for (const root of ctx.brainAliases ?? [ctx.brain]) {
-    const re = new RegExp(`${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/[^\\s'"\`)\\];,]*)?(?![\\w.-])`, "g");
-    for (const m of word.matchAll(re)) {
-      const hit = brainPath(normalize(m[0]), ctx);
+    for (const m of word.matchAll(brainPathPattern(root))) {
+      const hit = brainPath(normalize(gitBashDriveToWindows(m[0])), ctx);
       const alone = hit?.rel === "" && !/^[\\/]/.test(word.slice(m.index + m[0].length));
       if (alone && (!folderAlone || BRAIN_OPTION.test(word.slice(0, m.index)))) continue;
       if (hit && !found.some((f) => f.path === hit.path)) found.push(hit);
