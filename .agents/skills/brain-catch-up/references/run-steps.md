@@ -1,6 +1,6 @@
 # Run steps (SKILL.md step 3)
 
-Detail for the catch-up's step 3, "Run, in this order". Read the section of a step when the run reaches it with work. The step in SKILL.md keeps its stops; this page holds the rest.
+Detail for the catch-up's step 3, "Run, in this order". Read the section of a step when the run reaches it with work. The step in SKILL.md keeps its stops; this page holds the rest. Every commit of the run that holds a note also holds `_agreed/state.json` when it changed, the publish commit included (brain-apply references/edits-without-your-yes.md).
 
 ## The bar (decision 0043)
 

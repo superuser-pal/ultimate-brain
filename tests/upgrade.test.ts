@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
-import { brain, initCopy } from "./helpers.ts";
+import { brain, brainOnPath, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-03T10:22:00Z";
 const START = /<!-- ultimate-brain:rules:start[^>]*-->/;
@@ -280,6 +281,17 @@ test("upgrade keeps its commit when push fails", async (context) => {
   const { root, target } = await freshBrain(context); await gitBrain(target); await git(target, ["remote", "add", "origin", "file:///missing/remote.git"]);
   const branch = (await git(target, ["branch", "--show-current"])).trim(); await git(target, ["config", `branch.${branch}.remote`, "origin"]); await git(target, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]); await git(target, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root); assert.equal(run.code, 0); assert.ok(run.json.data.commit); assert.ok(run.json.warnings.some((warning: { code: string }) => warning.code === "PUSH_FAILED"));
+  const record = JSON.parse(await readFile(join(target, "_runs/push.json"), "utf8"));
+  assert.deepEqual(record, { version: 1, at: NOW, commit: (await git(target, ["rev-parse", "HEAD"])).trim(), reason: "the push failed" });
+  assert.equal((await git(target, ["status", "--porcelain", "--", "_runs"])).trim(), "", "the record is gitignored");
+  assert.equal((await brain(["status", "--brain", target, "--now", NOW, "--json"], root)).json.data.backup.worst, "backup-push-failed");
+
+  const savedPath = process.env.PATH; context.after(() => { process.env.PATH = savedPath; }); process.env.PATH = (await brainOnPath(root)).PATH;
+  const remote = join(root, "remote.git"); await exec("git", ["init", "--bare", remote]); await git(target, ["remote", "set-url", "origin", remote]);
+  await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift again\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift again"]);
+  const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(again.json.data.pushed, true, again.stdout);
+  assert.equal(existsSync(join(target, "_runs/push.json")), false, "a push that works removes the record");
 });
 
 test("upgrade refuses GIT_IDENTITY_MISSING before writing when Git has no identity, and the dry run reports it (0103)", async (context) => {

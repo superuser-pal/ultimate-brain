@@ -51,7 +51,7 @@ export function applyQuestionStatus(workspace: Workspace, items: readonly Questi
     if (item.status === "answered") document.attributes.answer = `Marked Answered in Notion on ${item.at}; the answer was not recorded.`;
     else { document.attributes.dropped = item.at; document.attributes.lifecycle = "archived"; }
     document.attributes.updated = formatDate(now);
-    workspace.save(note.path, document);
+    workspace.save(note.path, document, item.status === "answered" ? ["answer"] : []);
     if (workspace.newErrors().length > 0) { workspace.restore(checkpoint); results.push({ ...base, result: "failed", reason: "INVALID_RESULT" }); continue; }
     results.push({ ...base, result: "applied" });
     log.push({ op: "sync-question", id: note.id, title: String(document.attributes.title), pairs: [["status", item.status]] });

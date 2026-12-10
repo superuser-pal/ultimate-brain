@@ -6,7 +6,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain log <op> [<id>] [--title <title>] [<key>=<value>…]
 ```
 
-Appends one line (§3.9) for operations the CLI cannot see, such as a whole ingest. `<op>` matches `^[a-z][a-z0-9-]*$`; `<id>` must exist if given (`-` for none); title defaults to the note's title.
+Appends one line (§3.9) for operations the CLI cannot see, such as a whole ingest. `<op>` matches `^[a-z][a-z0-9-]*$`; `find` is taken by `brain log find` (§5.51), which reads the lines back. `<id>` must exist if given (`-` for none); title defaults to the note's title.
 
 ```sh
 brain log ingest mtg-8c4n2p7w created=4 proposals=3 tasks=1 --json

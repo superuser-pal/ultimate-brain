@@ -7,7 +7,7 @@ lifecycle: draft
 org: org-6d1f9z3k
 aliases: [Carlos]
 projects: [prj-9x4t1b7e]
-sources: [mtg-5r2k8v3a]
+sources: [mtg-5r2k8v3a, mtg-8c4n2p7w]
 facts:
   role: Tech lead
 timeline:

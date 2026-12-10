@@ -166,7 +166,9 @@ test("a decision given in chat is applied with its words recorded (capture-and-r
   assert.equal(applied.json.data.decisions[0].result, "applied", applied.stdout);
   const stored = await attributes(dir, fact.path);
   assert.equal(stored.status, "applied");
-  assert.deepEqual(stored.decision, { action: "approve", note: words, decided_at: SAID, decided_by: "chat" });
+  const { proposed_hash: fingerprint, ...decision } = stored.decision;
+  assert.match(fingerprint, /^sha256:[0-9a-f]{64}$/);
+  assert.deepEqual(decision, { action: "approve", note: words, decided_at: SAID, decided_by: "chat" });
   assert.equal((await attributes(dir, PROJECT_PATH)).facts.launch_date, "2027-03");
   assert.deepEqual(await lintErrors(dir), []);
 });

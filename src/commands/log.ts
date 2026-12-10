@@ -2,6 +2,7 @@ import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { LEDGER_MISSING, ledgerToLog, markLogged, unattendedPairs } from "../lib/inputs-log.ts";
 import { appendLog, formatLogLine } from "../lib/log.ts";
+import { findLogLines } from "../lib/log-find.ts";
 import { withRunSlot } from "../lib/run-slot.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { waitingProposals } from "../lib/proposals.ts";
@@ -60,5 +61,25 @@ export const logCommand: Command = {
     if (ledger !== undefined) warnings.push(...await markLogged(brain!.root, ledger.id));
     const line = formatLogLine(now, entry);
     return { data: { path, line }, warnings, human: `${line}\n` };
+  },
+};
+
+export const logFindCommand: Command = {
+  name: "log find",
+  usage: "brain log find <op> [<key>=<value>…] [--json]",
+  summary: "Find the log's lines of one op, without their titles or free text. Read-only.",
+  options: {},
+  needsBrain: true,
+  async run({ args, brain }) {
+    const [op, ...rest] = args.positionals;
+    if (op === undefined || !OP.test(op)) throw new BrainError("USAGE", "brain log find needs an <op> matching [a-z][a-z0-9-]*");
+    const filters = rest.map((argument): [string, string] => {
+      const [, key, value] = /^([a-z][a-z0-9_]*)=(.+)$/s.exec(argument) ?? [];
+      if (key === undefined || value === undefined) throw new BrainError("USAGE", `Expected <key>=<value>, got "${argument}"`);
+      return [key, value];
+    });
+    const { lines, warnings } = await findLogLines(brain!.root, op, filters);
+    const human = lines.map((line) => `${[line.at, line.op, line.id ?? "-", ...Object.entries(line.pairs).map(([key, value]) => `${key}=${value}`)].join(" ")}\n`).join("");
+    return { data: { lines }, warnings, human };
   },
 };

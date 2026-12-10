@@ -10,7 +10,7 @@ The ledger lists what a run was given and records what became of each input. `br
 
 | The ingest | Run |
 |---|---|
-| Meetings or the Inbox in Notion | brain-sync's Pull first, its apply included. With its snapshot, also save two queries, each read to its last page, empty ones included: `meetings.ready.<n>.json` (Brain Status Ready, or Reviewed) and `inbox.ready.<n>.json` (Brain Status Ready). Then `brain inputs list --only notion --snapshot <snapshot.json>` |
+| Meetings or the Inbox in Notion | brain-sync's Pull first, its apply included. Before its `sync snapshot`, also save two queries in the pull's folder, each read to its last page, empty ones included: `meetings.ready.<n>.json` (Brain Status Ready, or Reviewed) and `inbox.ready.<n>.json` (Brain Status Ready). They come on top of the pull's own Inbox queries, never in their place: with `inbox.ready` alone, the Inbox wasn't read (`SNAPSHOT_INCOMPLETE`). Then `brain inputs list --only notion --snapshot <snapshot.json>` |
 | The drop folder | `brain inputs list --only drop-folder` |
 | One file the user names | `brain inputs list --file <path>` |
 | A linked repo | `brain inputs list --only repo:<name>` |
@@ -47,6 +47,8 @@ The reply's `data` has `run` (the id every later command takes), `resumed` (an e
 For all that are left at once: `brain inputs close --rest --run <run> --deferred budget` without the user, or `--deferred question --code LEFT_BY_USER` in a session. It leaves out the inputs marked `written`: finish those.
 
 - **`INPUT_NOT_SETTLED`:** `details.missing` names what isn't there yet (its source, or the part a new note waits in). Do it, then close again. Never pick another outcome to get past it.
+- **Its source or extract is written and `note new` refused its notes** (a wrong quote): the input stays open. Correct the quote, send the notes again ([extraction.md](extraction.md)), then close it `--taken`. Never `--taken --no-notes`, though `INPUT_NOT_SETTLED` names it: the notes would be lost.
+- **One command at a time:** never run two `brain inputs` commands in parallel, since one close can be lost.
 - **`LEDGER_NOT_OPEN`:** run `inputs list` again and use its run.
 - **`WRITE_CONFLICT`:** run the same command again.
 

@@ -310,6 +310,24 @@ test("a named query is finished only with its pages 1 to n, each but the last wi
   assert.match(problemsOf(unexpected), /INCOMPLETE_READ: the query of the domains database/, "expected or not");
 });
 
+test("a ready query and a connected database's reply are never the read of a database of the space (cli §5.14)", async (context) => {
+  const { dir } = await setup(context);
+  const inputs = async (except: string[], name: string, value: unknown) => {
+    const folder = await emptyReplies(dir, join(dir, "..", "ready"), NOW, except);
+    await save(folder, value, name);
+    return (await snapshot(dir, [folder], false)).run;
+  };
+  for (const name of ["inbox.ready.1.json", "meetings.ready.1.json", "clients.1.json"]) {
+    const run = await inputs(["inbox"], name, reply([]));
+    assert.deepEqual([run.json.error?.code, run.json.error?.details], ["SNAPSHOT_INCOMPLETE", { missing: ["inbox"] }], name);
+  }
+  const clients = page("4d5e6f70-8192-4a3b-9c4d-5e6f708192a3", "e1000000-0000-4000-8000-000000000031", { Name: title("Globex") });
+  for (const except of [["inbox"], []]) assert.equal((await inputs(except, "clients.1.json", reply([clients]))).json.error?.code, "INPUT_INVALID");
+  assert.equal(await pullRecord(dir), undefined, "none of them is recorded as a pull");
+  assert.match(problemsOf(await inputs([], "inbox.ready.1.json", reply([], true))), /INCOMPLETE_READ: the ready query of the inbox database/);
+  assert.equal((await inputs([], "inbox.ready.1.json", reply([]))).code, 0, "next to the Inbox's own read");
+});
+
 test("a result whose database is not the file name's is INPUT_INVALID", async (context) => {
   const { dir, tmp } = await setup(context);
   const { run } = await snapshot(dir, [await save(tmp, reply([mariaPage]), "orgs.1.json")]);

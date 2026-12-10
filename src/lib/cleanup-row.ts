@@ -145,7 +145,7 @@ export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: R
   if (isRecord(document.attributes.facts)) document.attributes.facts = Object.fromEntries(Object.entries(document.attributes.facts).filter(([key]) => !before.facts.has(key)));
   document.body = bodyOf(proposed);
   document.attributes.updated = today;
-  workspace.save(note.path, document);
+  workspace.save(note.path, document, ["body"]);
   const after = restrictionOf(workspace.get(note.id)!, contextFor(workspace.notes, requireSuppressions(workspace.root)));
   if (after.lines.size > 0 || after.timeline.size > 0 || after.facts.size > 0) throw new CleanupSkip("STILL_RESTRICTED", "the text still holds statements that rest on excluded content");
   const again = workspace.edit(workspace.get(note.id)!);

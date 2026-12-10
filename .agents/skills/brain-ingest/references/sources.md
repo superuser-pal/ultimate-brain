@@ -162,7 +162,7 @@ Then run SKILL.md steps 8 to 11 as they are: the changes by subject, the parts (
 
 ## 7. Log, commit, publish
 
-1. Run `brain log ingest <source id> created=<n> proposals=<n> tasks=<n>`. Commit: `ingest: <title> (<kind>) (<n> new, <n> waiting)`. Then close the input in the ledger ([ledger.md](ledger.md)).
+1. Run `brain log ingest <source id> created=<n> proposals=<n> tasks=<n>`. Commit, `_agreed/state.json` included: `ingest: <title> (<kind>) (<n> new, <n> waiting)`. Then close the input in the ledger ([ledger.md](ledger.md)).
 2. *(Notion, per `settings.publish`)* Publish behind a current pull (brain-sync references/publishing.md), following [notion.md](notion.md) "Publish" for each write, pages before tasks:
    1. **Pages:** `sync render --changed --plan <plan.json>`, write, `sync record`: the new notes and the Documents accepted in their part (a `draft` Document has no page) and the **source itself**, rendered as its Inbox row (a capture's row is updated: Kind only if empty, Summary, what it produced, Brain Status Done; any other source gets a new row, with its digest as the body: [notion.md](notion.md), "Inbox bodies"). An attachment has no row: its notes appear on the parent's.
    2. *(Tasks)* **Tasks,** now that the Inbox row exists for their backlink: `brain sync tasks --source <source id>`, create each item once, `sync record` the page ids. An item still pending (a project not in Notion) isn't created; list it in the report. Commit `publish: <title>`. If a write fails, the next render produces it again; a capture whose row wasn't updated stays Ready and is skipped as a duplicate next time.

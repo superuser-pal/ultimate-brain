@@ -11,7 +11,7 @@ With `settings.publish: ask`, ask before step 2: a no needs no pull.
 
 **Renders without a plan.** Three, and no other:
 - `--preview`: to look at or show what would be sent. Its payloads are never written to Notion.
-- `--pending <render.json>`: the pending relations of an earlier render of this publication, from its saved `data`. Repeat with each new reply until none is left. `--changed --plan <plan.json>` again does the same.
+- `--pending <render.json>`: the pending relations of an earlier render of this publication, from the saved `data` of its reply, not the whole reply. Repeat with each new reply's `data` until none is left. `--changed --plan <plan.json>` again does the same.
 - `--first`: the brain's first publication, while nothing of it is in Notion (brain-setup's seeding).
 
 **Never edit `plan.json` or `snapshot.json`.** What a run decides about an item is an option of `sync apply` (`--verified`, `--hold`: accepted-wording.md step 5).
@@ -23,7 +23,7 @@ Each of these has a next step: take it once, and report only if it is refused ag
 | Code | Reason | Next step |
 |---|---|---|
 | `PULL_REQUIRED` | `NO_PLAN` | render again with the current pull's `--plan`; with none, pull (step 2) |
-| | `NO_RECORD`, `TOO_OLD` | pull again |
+| | `NO_RECORD`, `TOO_OLD` | pull again (an unattended catch-up: its unattended.md, step 6) |
 | | `OTHER_SNAPSHOT` | there is a newer pull: render `--changed` with its plan; without that plan, pull again |
 | | `APPLY_UNFINISHED` | run the same `sync apply` again, with the same options, then render |
 | | `OTHER_PLAN` | render with the plan applied last |

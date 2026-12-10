@@ -18,7 +18,7 @@ It runs in a session only, in the brain or with `--brain <brain path>`. With no 
 3. Paste the text of `packs/chatgpt-short.md` into ChatGPT's custom instructions, in place of the earlier one.
 
 **Claude** (`packs/claude.md`):
-1. In the claude.ai project, remove the old `claude.md`.
+1. In the claude.ai project, remove the old `claude.md` or `claude.txt`.
 2. Add `packs/claude.md` to the project's files. If the app refuses a `.md` file, upload a copy named `claude.txt`.
 
 An uploaded pack is a copy: it doesn't change when the brain does. `brain status` names a pack older than what it shows; make it again and upload it again.
