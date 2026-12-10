@@ -2,6 +2,8 @@
 
 Claude Code or Codex runs your brain. ChatGPT is optional (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §8.5): through Notion's MCP it can read your Notion space and run the same Notion Brain Assistant skills, "prep my 3pm", "what's due today", "tidy that capture", from their one text, [notion/brain-assistant.md](../notion/brain-assistant.md). You don't need it, and nothing in your brain depends on it.
 
+**Only want ChatGPT to know the background of your work?** You don't need this page's connection: say "make my context pack for ChatGPT" to your agent and upload the file it makes ([A context pack for ChatGPT or Claude](setup.md#a-context-pack-for-chatgpt-or-claude)). You can also use both, in one project.
+
 **What ChatGPT can and can't do here:**
 - It sees **your Notion space**, not your brain folder: it answers from what the brain has published to Notion, which can lag your brain until the next publish.
 - It **writes only Notion**, and only what the skills allow: a capture's text after your yes, your operational fields (a task's status or due date, for example). It never takes anything into your brain: that stays a Claude Code or Codex session.

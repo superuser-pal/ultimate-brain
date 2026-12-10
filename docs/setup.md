@@ -23,7 +23,7 @@ The brain folder is where your knowledge is kept. Notion is where you read it, r
 
 Setup checks all of these at once, at the start. It asks you two questions, since nothing can read your Notion plan: whether you have Business or Enterprise with Notion credits, and where your meeting transcripts come from. Install everything and sign in to `gh` before you say "set up my brain", with the commands for your computer in Get started's step 1 (Mac or Windows): without them, setup stops at step 1 and gives the same commands.
 
-On a Mac and on Windows alike, the weekly review and a daily catch-up can run on their own, with Claude Code or Codex (see the settings, item 12).
+On a Mac and on Windows alike, the weekly review and a daily catch-up can run on their own, with Claude Code (see the settings, item 12). A scheduled run in Codex isn't ready yet.
 
 ## The steps
 
@@ -63,7 +63,7 @@ You judge the parts only you can ("are these your commitments?"). Setup never in
 
 Step 2 shows one screen with every setting filled in. Change any of them later by asking your agent in your brain folder, for example "turn on markitdown", "change my drop folder" or "back up: remind me".
 
-1. **Brain folder.** The folder `brain init` made. Everything the brain knows is here. `--set-default` records it, so `brain` finds it from anywhere.
+1. **Brain folder.** The folder `brain init` made. Everything the brain knows is here. Keep it in an ordinary folder such as `~/brain`, never a temporary one: there, Claude Code may not load your brain's rules, yours included. `--set-default` records it, so `brain` finds it from anywhere.
 2. **Git identity.** Your name and email, for all your repositories or for this one only. Every change the brain makes is a commit with this name, so you can see and undo it.
 3. **Backup.** A private copy of your brain on GitHub, so nothing is lost and another machine can use it. The screen shows `Backup: a private GitHub repository, created for you`: setup creates it with `gh`, named after your brain folder, unless your brain already has one, which it keeps. It must be private, since your notes are about real people and real work: setup checks that it is, and stops if it isn't (see [Your backup is public](#your-backup-is-public-remote-public)).
 4. **Drop folder.** Default `~/Documents/brain-dropbox/`, created for you. The next catch-up reads the files you drop here: documents, exports, notes. Each brain has its own: when another brain on this computer already reads `~/Documents/brain-dropbox/`, setup proposes a folder named after the new brain, such as `~/Documents/client-brain-dropbox/`, and says why.
@@ -81,20 +81,36 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
 11. **GitHub CLI (`gh`).** Shown `on`, since step 1 already checked that it is signed in. It creates your backup, checks that it stays private, and files your setup report for you. Early access needs it, so it can't be turned off.
 
 12. **The schedule.** Asked in step 8, on a Mac and on Windows alike: "Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either." Say a change as you would to a person ("the weekly review on Fridays at 17:00"). It is offered only after first value passes, so nothing runs on its own in a brain that hasn't proved it works.
-    - **What runs.** Your computer's own scheduler starts your agent in your brain folder at those times: launchd on a Mac, Task Scheduler on Windows. With Claude Code it runs `claude -p`, with Codex `codex exec`, each with the model setup pins (with Claude Code a Sonnet model, with Codex the one you use; you can name another). The catch-up only takes in what you've marked ready. The weekly review writes the week's Inbox row and does only the mechanical clean-up on its own, each with an undo; you tick the rest in that row and set it Ready, and the next catch-up applies your ticks ([the weekly row](../notion/views-guide.md#the-weekly-row)).
-    - **What your computer needs.** Setup says it in one line for yours:
+    - **Use Claude Code for the schedule.** A scheduled run in Codex isn't ready yet. If you work in Codex, Claude Code can still run the schedule, when it is installed and signed in. A schedule you already set up with Codex is left as it is.
+    - **What runs.** Your computer's own scheduler (launchd on a Mac, Task Scheduler on Windows) starts `brain run-due` every 15 minutes. When a job is due, that starts Claude Code in your brain folder (`claude -p`) with the model setup pins: a Sonnet model, or another you name. The catch-up only takes in what you've marked ready. The weekly review writes the week's Inbox row and does only the mechanical clean-up on its own, each with an undo; you tick the rest in that row and set it Ready, and the next catch-up applies your ticks ([the weekly row](../notion/views-guide.md#the-weekly-row)).
+    - **Before your yes,** your agent shows what each job reads, what it may write, what it never does, what it can cost and how to turn it off, with the lines of **My rules** it will follow. Say "what runs on its own?" to see it again.
+    - **What your computer needs.** The same on a Mac and on Windows: your computer runs these while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back.
 
-      | At the time it's due | On a Mac | On Windows |
-      |---|---|---|
-      | Asleep | Runs when the Mac wakes; several missed times run once ([launchd.plist](https://keith.github.io/xcode-man-pages/launchd.plist.5.html)). | The computer is woken, and it runs ([WakeToRun](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-waketorun)). |
-      | Off | Skipped: it runs at the next time ([Apple's Scheduling Timed Jobs](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/ScheduledJobs.html)). | Set to start as soon as it can once the computer is on again and you're logged in, about 10 minutes later ([StartWhenAvailable](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-startwhenavailable); Microsoft's page doesn't say for certain that this covers a daily or weekly time). |
-      | You're logged out | Doesn't run ([Apple's Creating Launch Daemons and Agents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)). | Doesn't run: it runs only while you're logged in ([TASK_LOGON_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/ne-taskschd-task_logon_type)). |
+      | At the time it's due | What happens |
+      |---|---|
+      | Asleep | Nothing wakes your computer. It runs within about 15 minutes of when it wakes. |
+      | Off | It runs within about 15 minutes of when the computer is on and you're logged in. |
+      | You're logged out | It runs within about 15 minutes of when you log in. |
 
-      Nothing is lost by a missed run: the next catch-up takes in everything that waits. On a Mac, a weekly review missed because the Mac was off waits for next Monday, or say "weekly review" in your agent when you want it.
-    - **With Claude Code,** open Claude Code in your brain folder once and accept its trust dialog before the first run: a scheduled run never shows that dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)). **With Codex** there is no such step: the scheduled command itself lets it edit your brain folder and reach the network ([Codex non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)).
+      After several missed times, a job runs once, not once for each. More: [A missed run](#a-missed-run).
+    - **Trust the folder first.** Open Claude Code in your brain folder once and accept its trust dialog before the first run: a scheduled run never shows that dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)).
+    - **Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. Once the schedule is installed, you can save a sign-in that lasts a year. Open a terminal of your own, not the chat with your agent, and run:
+
+      ```sh
+      claude setup-token
+      ```
+
+      Copy the token it prints. Then run this, and paste the token when it asks:
+
+      ```sh
+      brain schedule token set
+      ```
+
+      With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.
     - **Change it later** by saying "schedule my brain", or say what you want ("the weekly review on Fridays at 17:00", "stop the daily catch-up"). `brain schedule list` shows what is set on this computer. A Windows brain set up before 0.17.0 never had the question: your agent offers it once after the upgrade.
 13. **How the brain talks to you.** Default Standard. Simple uses plain words, short answers and the answer first. Custom lets you choose how much it explains, how long its answers are and what comes first. Change it any time: "talk to me more simply", "shorter answers", "go back to normal".
+14. **The status line.** Default `off`. A short line that names what waits for you ([The status line](#the-status-line)). Turn it on later with "show my brain in the status line"; "remove it" takes it away.
 
 ## When something goes wrong
 
@@ -287,7 +303,112 @@ Your computer's scheduler refused the entry: launchd on a Mac, Task Scheduler on
 
 ### Something else
 
-Ask "where am I in setup?" or run `brain status`. Say "show my setup report" to see every step and what failed. It holds no names or content, and goes to us only if you say yes.
+Ask "where am I in setup?" or run `brain status`. Say "show my setup report" to see every step and what failed. It holds no names or content, and goes to us only if you say yes. After setup, say "report this problem" ([Report a problem](#report-a-problem)).
+
+## Day to day
+
+What to say to your agent in your brain folder, and what happens. Your agent has a longer guide and answers from it: ask "how do I…?".
+
+### Your rules
+
+Tell your agent how you want your brain to work, and it keeps that as a rule: "from now on, keep minutes under one page". It shows you the exact line and saves it after your yes. Every session in your brain follows it, and so does every scheduled run.
+
+- **Where they are:** under **My rules**, at the end of `AGENTS.md` in your brain folder, one line each. `brain upgrade` never touches them.
+- **Only what you say becomes a rule.** When a new one contradicts an old one, your agent shows both and asks which stands.
+- **To drop one:** "forget that rule".
+
+### What the brain uses about you
+
+Ask "what do you use about me here?". You get one list: how your agent talks to you, the brain's fixed rules, your rules, what it remembers that counts in this folder, and what it tracks for each Area. Each comes with how to change it. For example, a memory marked *inferred* is something your agent concluded and you approved: say what is wrong, and it offers a correction. The list is an answer in the chat and is saved nowhere.
+
+### What a scheduled run may not change
+
+- **It can't change how your brain works.** While a job runs, the `brain` command refuses to change your settings, what is switched on, your modules, the schedule, your linked folders and the brain's version. The run writes no rule and no memory, and it never reads your mail.
+- **What it changed is checked.** After a run, the files it changed are compared with the list you saw before your yes. Any other file is named: "The catch-up … changed files it may not".
+- **What a catch-up took in is counted.** The `brain` command lists what it found ready and how each item ended. When a run leaves something out, you are told ("The catch-up … didn't account for everything: 1 input left out"), and the next one goes on from there.
+- **What needs you waits** for your next session: the run decides nothing you haven't decided.
+
+These checks stop mistakes. They are not a lock.
+
+### A missed run
+
+Your next session names it: "The weekly review didn't run on Mon 7 Dec at 08:00". It runs by itself within about 15 minutes of when you're back and logged in. To run it now, say "catch up" or "weekly review"; to leave it, say "skip it". A run that found nothing to do isn't missed.
+
+When it says "Scheduled runs can't sign in to Claude Code", run the two commands of **Keep it signed in** ([the settings](#the-settings), item 12).
+
+### The status line
+
+A short line with what waits for you, such as `Brain: weekly missed · 3 decisions waiting`. Say "show my brain in the status line"; "remove it" takes it away. With nothing waiting, there is no line.
+
+- **In Claude Code** it is under the prompt, only in your brain folder. It stays blank until you accept Claude Code's question about trusting the folder.
+- **In Codex** it is the first line of the session.
+
+### Documents someone else wrote
+
+When you bring in a document you didn't write, your agent shows what it takes from it in three groups before your yes: facts, the author's conclusions and the author's recommendations. A recommendation never becomes your decision. If a report says "move the launch to April", your brain keeps it as a question, and later answers say "the report recommends…".
+
+### Mail you label in Gmail
+
+Your agent can bring in the emails you label. Your agent needs its own connection to Gmail; if it is missing or signed out, the agent says so.
+
+1. **Set it up once:** say "bring in my emails labelled For the brain". Your agent shows five lines: what to take, the label, the Area it goes under, what never to take ("anything from my bank") and when. Your yes saves them and switches Gmail on.
+2. **Label** a message in Gmail with **For the brain**, or the name you chose. You make the label in Gmail.
+3. **Pull it in a session:** say "pull my tagged mail", or "catch up" if you chose that. Each email is shown like anything else you bring in, and you say what goes in.
+
+- **Only in a session with you.** A scheduled run never reads your mail.
+- **The label is checked every time.** If the list holds an email without it, the whole pull is refused and nothing is taken.
+- **Keys are taken out.** A key or token in a format the brain knows is removed before the email is saved. An ordinary password isn't recognised, so don't label an email that has one.
+- **To stop:** "stop pulling Gmail" switches it off and keeps your choices. "Forget the Gmail rule" removes them. What already came in stays.
+
+Google Drive, Google Sheets and Slack come in 0.21.0.
+
+### The databases you keep
+
+Your own Notion databases, such as a reading list or a client list, stay yours. The brain can know about them without copying them. When your agent first meets one, it asks once: connect it, keep it known only, or ignore it. To start yourself, say "connect my Reading list database".
+
+- **Connected, with rows you mark:** tick **For the brain** on a row, and the next catch-up takes it in. A scheduled catch-up reads the ticked rows too, and leaves its questions for you. Your agent asks before it adds that checkbox.
+- **Connected, to look things up:** "what stage is Acme in?" reads the database at that moment and keeps nothing.
+- **Known only:** listed in your brain, never read. **Ignored:** not mentioned again.
+
+The brain changes a row of yours only if you allowed it for that database, and then only after your yes to the exact change.
+
+### A context pack for ChatGPT or Claude
+
+A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing.
+
+Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder.
+
+- **ChatGPT:** in your ChatGPT project, delete the old `chatgpt.md` first, since a new file doesn't replace it. Add `packs/chatgpt.md` to the project's files. Then copy the text of `packs/chatgpt-short.md`, a short form of at most 1,500 characters, into ChatGPT's custom instructions.
+- **Claude:** in your claude.ai project, remove the old `claude.md`, then add `packs/claude.md` to its files. If Claude refuses the file, upload a copy named `claude.txt`.
+
+**What stays out:** tasks, meetings, drafts you haven't reviewed, and anything you excluded. **What is in:** people's names, and whatever you wrote in your rules and summaries, so read the file before you upload it. If the pack would hold an email address, a key, a folder path of your computer or a Notion id, it isn't made, and your agent names the note to correct.
+
+**It is a copy.** When your work changes, make it and upload it again. Claude Desktop reading your brain directly, through an extension, comes in 0.21.0.
+
+### A save that was stopped
+
+Each time your brain saves (Git calls it a commit), it checks what is new for keys and tokens, the codes that open your accounts. The message says which of two things happened:
+
+- **"1 key or token in what you're committing".** Take the key out of the file it names, then save again. If it isn't a key, tell your agent why, and it allows that one text.
+- **"The brain's secret scan couldn't run".** Nothing was checked, so nothing was saved. Do what the message says: usually update Ultimate Brain, or save from a terminal where `brain --version` works. If you can't wait, say "pass this one commit" to your agent, or run this in your brain folder and save again:
+
+  ```sh
+  git config brain.secretScan pass-once
+  ```
+
+  It counts for one save and is recorded on your computer. It never lets through a key the check found.
+
+### A change without your yes
+
+When a note you had reviewed changes some other way than through the brain, for example because you edited the file by hand, the weekly review names it once: "**Changed without your yes:** Use Supabase for auth (body)". It names the note and the part, never the text. If it was you, say "that change is mine". If it wasn't, ask your agent to show you the change. Nothing is undone or blocked on its own.
+
+### Warnings, and "I know"
+
+Your agent opens a session with what needs you, three lines at most. "Show my brain's warnings" lists them all. Say "I know" about one, and it stays quiet until the thing it names changes. A failed backup, a missed run and a sign-in that stopped working can't be silenced that way.
+
+### Report a problem
+
+When Ultimate Brain itself goes wrong, say "report this problem". Your agent shows you a short report of versions, settings, counts and error codes, with no names and nothing from your notes. Only after your yes is it sent, as a public issue under your GitHub name. If something private is still in it, there is nothing to send: your agent says which lines, and stops.
 
 ## Your backup, and "fix my backup"
 
@@ -307,6 +428,18 @@ Not backed up: <reason>. Say "fix my backup".
 | `GitHub sign-in needed` | `gh` or Git needs you to sign in again |
 | `GitHub can't be reached; check your connection` | no network, or GitHub didn't answer |
 | `the push failed` | anything else |
+
+`brain status`, and your agent when a session opens, also say when your work hasn't reached the backup:
+
+| The line | What it means | Say |
+|---|---|---|
+| `Not backed up: <reason>.` | the backup after an upgrade failed | "fix my backup" |
+| `Can't tell whether your brain is backed up: its history couldn't be read.` | Git couldn't read your brain folder | "fix my backup" |
+| `Your brain has no backup on this computer` | there is no private copy yet | "fix my backup", or "I know" |
+| `3 changes not backed up yet` | saved on this computer, not in the backup | "fix my backup", or "I know" |
+| `2 changed notes not saved in your brain's history yet, so no backup has them` | you edited notes and nothing saved them | "save my changes", or "I know" |
+
+They go by what this computer last saw: `brain status` doesn't contact GitHub.
 
 With "Back up after each run: remind me", the last line is instead `<n> changes not backed up yet (Back up after each run: remind me).` A scheduled catch-up that finds the brain off its working branch runs nothing and writes, in the scheduler's log: `Not run: off-working-branch. The brain is not on its working branch; say "fix my backup" in a session in the brain.`
 
@@ -378,6 +511,11 @@ The template is the quick way, and needs no Notion AI. If you prefer to build th
 
 See the README's [Update](../README.md#update). `brain upgrade` also names any Notion changes a new release adds to your space, and your agent applies them when you ask.
 
+**Coming to 0.20.0 from an earlier version:**
+- **If you have a schedule,** say "schedule my brain" once, on the computer that runs it. Until then the old entries keep running: a missed run isn't named, and the checks in [What a scheduled run may not change](#what-a-scheduled-run-may-not-change) don't cover them. On Windows, the new schedule no longer wakes your computer: a run due while it sleeps starts after it wakes.
+- **If your schedule uses Codex,** nothing is turned off. A scheduled run in Codex isn't ready yet, so change it to Claude Code: say "schedule my brain" and choose Claude Code.
+- **A save can now be stopped** when the check for keys can't run, not only when it finds one ([A save that was stopped](#a-save-that-was-stopped)).
+
 ## Going back to an earlier version
 
 An upgrade refreshes the rules and skills in your brain, in one commit named `upgrade: ultimate brain <version>, …`. It doesn't change what your notes say; when a release changes how notes are stored, the same commit moves them. To go back, undo that commit and install the version you had, in either order:
@@ -389,7 +527,9 @@ git revert <its id>
 npm install -g ultimate-brain@<the version you had>
 ```
 
-`brain upgrade --json` names the version you had as `previous_cli`. Installing the older version alone isn't enough: on a brain whose skills are newer, `brain lint` reports `skills-incompatible` and `brain upgrade` refuses, and both name the version the skills need.
+`brain upgrade --json` names the version you had as `previous_cli`. **Going back to a version before 0.20.0,** also delete the file `.git/hooks/pre-commit` in your brain folder, if `brain upgrade` put it there (it has the line `ultimate_brain_hook=secret-scan`). The older version can't run that check, so it would stop every save.
+
+Installing the older version alone isn't enough: on a brain whose skills are newer, `brain lint` reports `skills-incompatible` and `brain upgrade` refuses, and both name the version the skills need.
 
 An upgrade also refreshes the rules and skills in each repository linked to your brain, without committing there. The revert doesn't reach them: in each linked repository, discard those changes with Git, or run `brain link` again once the older version is installed.
 
@@ -402,6 +542,7 @@ Setup put things in these places outside your brain folder. Remove the ones you 
 | What | Where | How to remove it |
 |---|---|---|
 | The scheduled runs | On a Mac, `~/Library/LaunchAgents/eu.ultimate-brain.*.plist`. On Windows, Task Scheduler tasks named `eu.ultimate-brain.*`, with copies in `%LOCALAPPDATA%\ultimate-brain\tasks`. On Linux, lines you added to your crontab. | On a Mac or Windows, in your brain folder: `brain schedule remove --here` (every run of this brain on this computer). On Linux, delete the lines with `crontab -e`. |
+| The sign-in for scheduled runs, if you saved one (the token that `claude setup-token` makes) | On a Mac, the Keychain: an item named `Ultimate Brain: scheduled Claude Code runs`. On Windows, the Credential Manager, under Windows Credentials: `eu.ultimate-brain/claude-token/…`. | `brain schedule remove --here`, the row above, deletes it too. If it says the token couldn't be deleted, run `brain schedule token remove` in a terminal. Do it before you remove the `brain` command, and on each computer where you saved one. |
 | The `brain` command | npm's global folder | `npm uninstall -g ultimate-brain` |
 | The default brain setting | `~/.config/ultimate-brain/` | Delete the folder. |
 | Run state and logs | `~/.ultimate-brain/`; on a Mac, `~/Library/Logs/ultimate-brain/`; on Windows, `%LOCALAPPDATA%\ultimate-brain\` | Delete the folders. |
