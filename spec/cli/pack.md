@@ -30,7 +30,7 @@ It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <de
 ```
 
 - `left_out`: every item that didn't fit a form, in the pack's order. `item` is `rule`, `memory`, `area`, `project` or `person`. An Area, a project or a person has its `id` and `title`; a memory its `id` only; a rule only `rule`, its number as in `details` below. A rule's or a memory's text is never printed, since the scan reads only what goes in the pack. Human output lists the same.
-- `withheld`: how many Area, project, person, decision and question notes §5.48.1 would take in and the eligibility rule keeps out. A count only: no id, title or path, in either output. Memories are not counted, as `recall` doesn't count them.
+- `withheld`: how many Area, project, person, decision and question notes §5.48.1 would take in and the eligibility rule keeps out. A count only: no id, title or path, in either output. Memories are not counted, as `recall` doesn't count them. A decision or question out for its `stance` is not counted either: the table keeps it out, as it does a draft, and `withheld` tells the user how much the eligibility rule hid, not what the pack leaves out by design.
 - With nothing in the key layer, `files` is `[]`, nothing is written and the human output says `Nothing to put in a pack yet.`
 
 `PACK_NOT_SAFE` has `details` = `[ { "kind", "item", "id", "path" } ]`, one per kind (§5.43.1) and note: the note whose text the line shows, with `item` as above, or `decision`, `question` or `goal`. For a rule it is `{ "kind", "item": "rule", "rule": <n> }`, its place from 1 among the lines `recall --list` gives. Never the value, the line or a title, which may hold the value. The way through is to correct the note (a proposal) or the rule, then make the pack again.
@@ -48,9 +48,10 @@ The key layer is what matters day to day ([design principle 8](../../docs/design
 | Area | each live Area (§5.8.1) | an archived one |
 | Project | each project §5.8.1 lists: live, and Active or with no status yet | Planned, On Hold, Done, Cancelled, archived |
 | Person | each `reviewed` person in the `people` of a project that is in | the owner (`brain.json` `owner.person`); anyone in no such project |
-| Decision, open question, risk | `reviewed`, as schema §16.1 items 4 and 5 choose them for a project that is in; for an Area that is in, by the same filters, order and limits, those whose `area` it is and whose `projects` is empty | a draft; one of a project that is out |
+| Decision, open question, risk | `reviewed`, as schema §16.1 items 4 and 5 choose them for a project that is in; for an Area that is in, by the same filters, order and limits, those whose `area` it is and whose `projects` is empty | a draft; one with a `stance` (below); one of a project that is out |
 
 - **A new item rises by the user's agreement only** (0116 §4): a draft is never in, and a person comes in when an agreed change puts them on an active project.
+- **What someone else's document says stays out** (0.20.0, CC-550, #649; [0112](../../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10, [capture-and-review.md](../capture-and-review.md) §15.3): a decision with a `stance` (`fact` or `conclusion`, schema §4) and a question with `stance` `recommendation` are out, as a draft is. The pack's line says neither whose it is nor where it came from, so in an app's project it would read as yours. The filters, order and limits apply to the rest: a decision left out frees its place for the next one.
 - **An excluded note is out,** whatever the table says: eligibility.md §2, and §6 rule 3 for one excluded in part.
 - **Out by their kind:** sources, meetings, Documents, reports and every view, the area's read and a brief's user block included. The pack is built from the notes a brief is built from, never from the brief.
 - **Tasks are not in a pack:** they live in Notion, which the CLI doesn't read. What is next is a project's end date, its key facts and its open questions.
