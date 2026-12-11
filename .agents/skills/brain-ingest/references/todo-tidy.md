@@ -55,14 +55,14 @@ a or b tracks it as [track.md](track.md) says (steps 3 and 4), with the owner th
 
 ## 4. Finish
 
-Run `brain index`, `brain views`, `brain lint`; stop on a lint error in a file this run wrote. `brain log tidy-questions - converted=<n> dropped=<n>`, then commit in the brain repo: `tidy: <n> to-do questions converted, <n> dropped, <n> tracked`. Publish (`brain sync render --changed` → MCP → `brain sync record`, references/notion.md), commit `publish: to-do tidy`, and push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
+Run `brain index`, `brain views`, `brain lint`; stop on a lint error in a file this run wrote. `brain log tidy-questions - converted=<n> dropped=<n>`, then commit in the brain repo: `tidy: <n> to-do questions converted, <n> dropped, <n> tracked`. Publish behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>` → MCP → `brain sync record` (references/notion.md), commit `publish: to-do tidy`, and push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
 
 Report in three lines (SKILL.md step 13):
 
 ```
 Done: 2 to-do questions turned into tasks · 1 dropped · 3 questions tracked
 Needs you: nothing
-Next: nothing; the tasks are in Notion (Tasks → Questions)
+Next: nothing; the tasks are in Notion (Tasks)
 ```
 
 A dropped question is never listed again, and no later re-read of its meeting turns its line into a task (extraction.md, "Re-reads").

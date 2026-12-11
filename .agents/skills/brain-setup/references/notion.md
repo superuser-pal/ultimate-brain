@@ -19,7 +19,7 @@ The Notion half of setup: the template, the agent's connection, the brain's data
 Run the brain-connect-notion skill's procedure, with two differences:
 
 - **Skip its step 0:** the modules were chosen on the settings screen.
-- **The template version** is stored by its step 4a (from the `Template version: NNNN` line in the System callout on the space's top page). A space without the line (built from the prompts, or older) leaves it unknown; that is not a failure.
+- **The template version** is stored by its step 4a (from the `Template version: NNNN` line in the System callout on the space's top page, which may sit inside a column). A space without the line (built from the prompts, or older) leaves it unknown; that is not a failure.
 
 A database still missing: log `result=failed reason=database-missing`, name the databases missing (from `notion.missing`), and stop: in a duplicate of the template, a missing database means the duplicate is incomplete or the connection can't see it.
 
@@ -27,7 +27,7 @@ Once `brain status` shows `checks.databases` passing, commit with brain-connect-
 
 ### The Example rows (decisions 0084, 0087)
 
-The Notion template carries invented rows that show a filled space, at least one in every database on Brain Data (a Domain, an Area, a Project, a Person, an Org, a Meeting, Tasks, one of them a question followed up, an Inbox row, a Document, a Goal and a Key Result), each titled with the prefix **`Example · `**: the word `Example`, a space, the middle dot `·` (U+00B7), a space, matched exactly, case included. Nothing in the brain may ever be made from one, so they go now, before identities, seeding, a sync or an ingest reads Notion.
+A template published from 0.20.0 carries no Example rows: the search below finds none, and step 4 goes on with `examples=0`. A duplicate of an earlier one carries invented rows that show a filled space, at least one in every database on Brain Data (a Domain, an Area, a Project, a Person, an Org, a Meeting, Tasks, one of them a question followed up, an Inbox row, a Document, a Goal and a Key Result), each titled with the prefix **`Example · `**: the word `Example`, a space, the middle dot `·` (U+00B7), a space, matched exactly, case included. Nothing in the brain may ever be made from one, so they go now, before identities, seeding, a sync or an ingest reads Notion.
 
 1. **Only in a duplicate of the template:** `notion.template_version` was stored by step 4a. Without it (a space built from the prompts, which has no Example rows, or a duplicate whose Template version line was deleted, which can't be told from one), search nothing: log `step=connect result=done examples=0`. The skills that read Notion still leave out any Example row (brain-sync, brain-ingest, brain-catch-up, brain-apply, ultimate-assistant).
 2. **Find them.** Query **every database on the duplicate's Brain Data page** (each id stored in `notion.databases`, and `notion.tasks.database` only when it is the Tasks database on Brain Data), whether its module is on or off, for the rows whose title starts with `Example · `, all pages of each (a title `starts_with` filter, or read the titles and match them yourself). Never search a database outside Brain Data, such as the user's own tasks database (decision 0018).
