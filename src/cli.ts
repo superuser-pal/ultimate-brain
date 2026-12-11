@@ -21,6 +21,7 @@ import { reportFixCommand, reportNewCommand } from "./commands/report.ts";
 import { SCHEDULE_COMMANDS } from "./commands/schedule.ts";
 import { runDueCommand } from "./commands/run-due.ts";
 import { ackCommand } from "./commands/ack.ts";
+import { packCommand } from "./commands/pack.ts";
 import { problemReportCommand } from "./commands/problem-report.ts";
 import { STATUS_LINE_COMMANDS } from "./commands/status-line.ts";
 import { repoAddCommand, repoChangesCommand, repoHealthCommand, repoKitCheckCommand, repoKitWriteCommand, repoNewCommand, repoRecordCommand, repoRefreshCommand, repoShowCommand, repoTasksCommand, repoUnlinkCommand } from "./commands/repo.ts";
@@ -55,7 +56,7 @@ export const COMMANDS: readonly Command[] = [
   initCommand, statusCommand, configGetCommand, configSetCommand, configUnsetCommand, idNewCommand, indexCommand, lintCommand, logCommand, logFindCommand, noteNewCommand, proposalNewCommand, proposalListCommand, proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, sourceFullTextCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceCheckCommand, sourceExtractCommand, minutesCheckCommand, minutesRowCommand, recoverCommand, reportNewCommand, reportFixCommand, repoAddCommand, repoChangesCommand, repoRecordCommand, repoKitCheckCommand, repoKitWriteCommand, repoRefreshCommand, repoShowCommand, repoHealthCommand, repoTasksCommand, repoUnlinkCommand, repoNewCommand, questionDropCommand, applyCommand,
   assistantFindingsCommand, assistantDismissCommand,
   syncTrackedCommand, syncWordingCommand, syncSnapshotCommand, syncPlanCommand, syncApplyCommand, syncRenderCommand, syncTasksCommand, syncRecordCommand, viewsCommand, linkCommand, queryCommand, reflectCommand, recallCommand, upgradeCommand, modulesListCommand, modulesOnCommand, modulesOffCommand,
-  ...SCHEDULE_COMMANDS, runDueCommand, ackCommand, ...STATUS_LINE_COMMANDS, problemReportCommand, ...WEEKLY_COMMANDS, ...CLEANUP_COMMANDS, ...WORKFLOW_COMMANDS, ...FACTORY_COMMANDS, ...AREA_COMMANDS, ...SWITCH_COMMANDS, ...SECRETS_COMMANDS, ...DATABASE_COMMANDS, ...PULL_COMMANDS,
+  ...SCHEDULE_COMMANDS, runDueCommand, ackCommand, ...STATUS_LINE_COMMANDS, problemReportCommand, packCommand, ...WEEKLY_COMMANDS, ...CLEANUP_COMMANDS, ...WORKFLOW_COMMANDS, ...FACTORY_COMMANDS, ...AREA_COMMANDS, ...SWITCH_COMMANDS, ...SECRETS_COMMANDS, ...DATABASE_COMMANDS, ...PULL_COMMANDS,
 ];
 
 setCommandTable(COMMANDS);

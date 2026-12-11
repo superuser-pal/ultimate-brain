@@ -133,6 +133,7 @@ test("the fingerprint holds the host only for a computer's warning, and attentio
     changedHook: null,
     repos: [],
     tasksStatusNote: null,
+    packs: [],
     modules: { orgs: false, documents: true },
     prerequisites: null,
   };

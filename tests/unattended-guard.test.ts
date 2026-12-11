@@ -36,6 +36,7 @@ const ARGUMENTS: Record<string, string[]> = {
   "schedule remove": ["catch-up"],
   "schedule dismiss": ["catch-up"],
   "status-line on": ["--agent", "claude"],
+  pack: ["chatgpt"],
 };
 
 async function cli(args: readonly string[], env: NodeJS.ProcessEnv, home: string) {
