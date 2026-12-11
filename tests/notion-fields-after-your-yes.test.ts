@@ -1,5 +1,3 @@
-// CC-325: Brain Assistant sets your operational fields after your yes (decision 0101 §3): its Instructions, Tools and access,
-// Weekly review, the Notion design, the views guide, spec/weekly-review.md §13 and migration 0030's part A. Text checks only.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -67,7 +65,6 @@ test("Weekly review asks the task items in numbered options and sets only what w
   assert.doesNotMatch(weekly, /I set it myself/);
   assert.doesNotMatch(weekly, /Never edit a task/);
   assert.match(weekly, /\*\*Description:\*\*[^\n]*and set what I agree on its tasks\./);
-  // Since CC-372 (0110, the author's answer of 2026-11-20): the rounds ask the tasks Focus first names (step 8) and, in a row written before 0.17.0, its task items with the row's suggestion first (step 10).
   assert.match(weekly, /\n8\. The tasks Focus first names: ask me about them in one round, numbered in the row's order/);
   assert.match(weekly, /d\) leave it"/);
   assert.match(weekly, /Set nothing yet\./);
@@ -119,7 +116,6 @@ test("migration 0030 is 0.17.0's one migration: part A by hand with read-backs, 
   assert.match(a5, /Brain Status still reads New/);
   assert.match(a5, /move the four test rows to the trash/);
   for (const [part, task] of [["C", "CC-329"]]) {
-    // Each part names its task (CC-329 filled part C).
     assert.match(migration, new RegExp(`## Part ${part} · [^\\n]*${task}\\)\\n`));
   }
   assert.match(migration, /change it to `Template version: 0030`/);
@@ -129,7 +125,6 @@ test("migration 0030 is 0.17.0's one migration: part A by hand with read-backs, 
   const readme = await read("notion/migrations/README.md");
   assert.match(readme, /\[0030\][^\n]*0\.17\.0's one migration[^\n]*CC-325 \(release 0\.17\.0\)[^\n]*\|$/m);
   const template = await read("notion/TEMPLATE.md");
-  // The template includes 0030; a later release's migration moves the version on (0031 in 0.18.0).
   const version = template.match(/\| \*\*Template version\*\* \| `(\d{4})` \|/)?.[1];
   assert.ok(version && version >= "0030");
 });

@@ -12,10 +12,6 @@ import {
 import { brain, withPassages } from "./helpers.ts";
 import { readText, runWeek } from "./weekly-world.ts";
 
-// Decision 0120 §4 (0.19.0, CC-437): the `no_area` signal (spec/assistant.md §3.2 to §3.5, §4.1, §6.1), `findings --signal`, `place_note` as a
-// set_field on a meeting (cli.md §5.6, §5.31; schema §11), and the weekly row's Needs a place line and "Put … in …" items (weekly-review.md §3.3,
-// §6.1). Synthetic brains only: every name is invented.
-
 const WORK = domain("dom-aaaaaaa1", "Work");
 const CLIENTS = "area-aaaaaaa1";
 const FINANCE = "area-aaaaaaa2";
@@ -25,7 +21,6 @@ const AREAS = [
   area(CLIENTS, "Clients", { domain: "dom-aaaaaaa1", notion: areaPage(1) }),
   area(FINANCE, "Finance", { domain: "dom-aaaaaaa1", notion: areaPage(2) }),
   area(OLD, "Old shop", { domain: "dom-aaaaaaa1", notion: areaPage(3), lifecycle: "archived" }),
-  // An Area whose page wasn't published yet: a task can't be put in it from here (§3.4).
   area(LAB, "Lab", { domain: "dom-aaaaaaa1" }),
 ];
 const AREA_ROWS = [areaRow(1, CLIENTS, "Clients"), areaRow(2, FINANCE, "Finance"), areaRow(3, OLD, "Old shop", { archived: true })];
@@ -40,7 +35,6 @@ const PROJECT_ROWS = [projectRow(1, "prj-aaaaaaa1", "Acme website"), projectRow(
 const factoryPage = (n: number) => page("d0", n);
 const FACTORIES = [
   { id: "fac-aaaaaaa1", name: "acme-api", path: "/work/acme-api", area: CLIENTS, notion: factoryPage(1) },
-  // brain.json may keep a Factory's page undashed (schema §12).
   { id: "fac-aaaaaaa2", name: "ledger", path: "/work/ledger", area: FINANCE, notion: factoryPage(2).replaceAll("-", "") },
 ];
 const decision = (id: string, title: string, fields: Record<string, unknown>) => note({ id, type: "decision", title, date: daysAgo(5), created: daysAgo(5), assessment: "accepted", ...fields });
@@ -55,17 +49,17 @@ test("no_area on a task: none when a catch-up fills it from its projects or Fact
   const root = await world(context, [WORK, ...AREAS, ...PROJECTS], { modules: { factories: true }, factories: FACTORIES });
   const run = await findings(root, snapshot({
     tasks: [
-      task(1, "Fix the header", { projects: [projectPage(1)] }), // certain: its one project's Area
-      task(2, "Ship the API", { factories: [factoryPage(1)] }), // certain: its one Factory's Area
-      task(3, "Align the two", { projects: [projectPage(1), projectPage(2)] }), // projects in two Areas
-      task(4, "Call someone"), // neither a project nor a Factory
-      task(5, "Done thing", { status: "Done" }), // closed
-      task(6, "Old idea", { status: "Won't Do" }), // closed
-      task(7, "Placed already", { areas: [areaPage(2)] }), // has an Area
-      task(8, "Two factories", { factories: [factoryPage(1), factoryPage(2)] }), // Factories in two Areas
-      task(9, "Outside project", { projects: [projectPage(9)] }), // a project outside the brain: nothing certain
-      task(10, "Archived and lab", { projects: [projectPage(3), projectPage(4)] }), // an archived Area doesn't count; Lab has no page
-      task(11, "Factory over project", { projects: [projectPage(1)], factories: [factoryPage(2)] }), // the project decides: certain
+      task(1, "Fix the header", { projects: [projectPage(1)] }),
+      task(2, "Ship the API", { factories: [factoryPage(1)] }),
+      task(3, "Align the two", { projects: [projectPage(1), projectPage(2)] }),
+      task(4, "Call someone"),
+      task(5, "Done thing", { status: "Done" }),
+      task(6, "Old idea", { status: "Won't Do" }),
+      task(7, "Placed already", { areas: [areaPage(2)] }),
+      task(8, "Two factories", { factories: [factoryPage(1), factoryPage(2)] }),
+      task(9, "Outside project", { projects: [projectPage(9)] }),
+      task(10, "Archived and lab", { projects: [projectPage(3), projectPage(4)] }),
+      task(11, "Factory over project", { projects: [projectPage(1)], factories: [factoryPage(2)] }),
     ],
     projects: PROJECT_ROWS, areas: AREA_ROWS,
   }), ["--signal", "no_area", "--limit", "20"]);
@@ -122,7 +116,7 @@ test("no_area on a meeting: within 90 days; suggested by its projects, else by r
     meeting("mtg-aaaaaaa1", "Kickoff call", daysAgo(10), { projects: ["prj-aaaaaaa1"] }),
     meeting("mtg-aaaaaaa2", "Edge sync", daysAgo(90)),
     meeting("mtg-aaaaaaa3", "Old sync", daysAgo(91)),
-    meeting("mtg-aaaaaaa4", "Next week", "2026-11-12"), // a later date counts too
+    meeting("mtg-aaaaaaa4", "Next week", "2026-11-12"),
     meeting("mtg-aaaaaaa5", "Placed meeting", daysAgo(3), { area: FINANCE }),
     meeting("mtg-bbbbbbb1", "Planning chat", daysAgo(4)),
     decision("dec-bbbbbbb1", "Use the blue theme", { area: CLIENTS, ...names("mtg-bbbbbbb1") }),
@@ -133,7 +127,6 @@ test("no_area on a meeting: within 90 days; suggested by its projects, else by r
     meeting("mtg-ddddddd1", "Clear lead chat", daysAgo(4)),
     decision("dec-ddddddd1", "Renew the hosting", { area: CLIENTS, ...names("mtg-ddddddd1") }),
     decision("dec-ddddddd2", "Move the launch", { area: CLIENTS, ...names("mtg-ddddddd1") }),
-    // Named in a list, not a scalar: any frontmatter field counts.
     note({ path: "knowledge/questions/que-ddddddd3.md", id: "que-ddddddd3", type: "question", title: "Who pays?", status: "open", area: FINANCE, relations: [{ type: "about", target: "mtg-ddddddd1" }] }),
     meeting("mtg-eeeeeee1", "Muddled chat", daysAgo(4)),
     decision("dec-eeeeeee1", "Pick a printer", { area: CLIENTS, ...names("mtg-eeeeeee1") }),
@@ -142,15 +135,12 @@ test("no_area on a meeting: within 90 days; suggested by its projects, else by r
     decision("dec-eeeeeee4", "Try the sensor", { area: LAB, ...names("mtg-eeeeeee1") }),
     meeting("mtg-fffffff1", "Lone chat", daysAgo(4)),
     decision("dec-fffffff1", "Keep the logo", { area: CLIENTS, ...names("mtg-fffffff1") }),
-    decision("dec-fffffff2", "Close the shop", { area: OLD, ...names("mtg-fffffff1") }), // an archived Area doesn't count
-    // A proposal naming it isn't a related note.
+    decision("dec-fffffff2", "Close the shop", { area: OLD, ...names("mtg-fffffff1") }),
     note({ path: "_proposals/prp-fffffff3.md", id: "prp-fffffff3", type: "proposal", title: "x", area: CLIENTS, target: "mtg-fffffff1" }),
-    // Three Areas tied at the top: no clear lead and no two-way tie, so none (0120 §7).
     meeting("mtg-hhhhhhh1", "Three-way chat", daysAgo(4)),
     decision("dec-hhhhhhh1", "Book the venue", { area: CLIENTS, ...names("mtg-hhhhhhh1") }),
     decision("dec-hhhhhhh2", "Pay the venue", { area: FINANCE, ...names("mtg-hhhhhhh1") }),
     decision("dec-hhhhhhh3", "Test the venue", { area: LAB, ...names("mtg-hhhhhhh1") }),
-    // A meeting's people are its attendees; another note's its people (§3.3 step 2).
     meeting("mtg-ggggggg1", "Studio visit", daysAgo(4), { attendees: ["per-ggggggg1"] }),
     project("prj-ggggggg1", "Studio fit-out", CLIENTS, { notion: projectPage(7), people: ["per-ggggggg1"], ...recent }),
     meeting("mtg-ggggggg2", "Studio walk", daysAgo(20), { area: CLIENTS, attendees: ["per-ggggggg1"] }),
@@ -221,7 +211,7 @@ test("no_area on Documents and sources: archived Documents, minutes, attachments
 test("no_area ranks last among structure findings; --signal, --scope, --exclude and assistant dismiss take its keys", async (context) => {
   const root = await world(context, [
     WORK, ...AREAS, ...PROJECTS,
-    area("area-aaaaaaa5", "Spare", { notion: areaPage(5) }), // no Domain, nothing active
+    area("area-aaaaaaa5", "Spare", { notion: areaPage(5) }),
     meeting("mtg-aaaaaaa1", "Kickoff call", daysAgo(10), { projects: ["prj-aaaaaaa1"] }),
     meeting("mtg-aaaaaaa2", "Edge sync", daysAgo(20)),
   ]);
@@ -235,7 +225,6 @@ test("no_area ranks last among structure findings; --signal, --scope, --exclude 
   assert.equal(only.json.data.total, 2);
   assert.equal((await findings(root, snap, ["--signal", "no_such_signal"])).json.error.code, "USAGE");
 
-  // Scope: its projects, their Areas and Domains, and its suggested Areas.
   assert.deepEqual(keys(await findings(root, snap, ["--signal", "no_area", "--scope", CLIENTS])), ["no_area:mtg-aaaaaaa1"]);
   assert.deepEqual(keys(await findings(root, snap, ["--signal", "no_area", "--scope", "dom-aaaaaaa1"])), ["no_area:mtg-aaaaaaa1"]);
   assert.deepEqual(keys(await findings(root, snap, ["--signal", "no_area", "--scope", FINANCE])), []);
@@ -267,7 +256,6 @@ test("the snapshot's task factories: optional, page ids only", async (context) =
 test("place_note: a meeting whose people point to one Area has it proposed, written only after a yes, and its finding is gone", async (context) => {
   const root = await world(context, [
     WORK, ...AREAS, ...PROJECTS,
-    // Its attendees are the people of two notes in Clients (a project's people, another meeting's attendees).
     meeting("mtg-aaaaaaa1", "Kickoff call", daysAgo(10), { attendees: ["per-ggggggg1"], source: "src-aaaaaaa9" }),
     source("src-aaaaaaa9", "Kickoff call minutes", { captured: stampAgo(10) }),
     project("prj-ggggggg1", "Studio fit-out", CLIENTS, { notion: projectPage(7), people: ["per-ggggggg1"], ...recent }),
@@ -281,7 +269,6 @@ test("place_note: a meeting whose people point to one Area has it proposed, writ
   assert.deepEqual([finding.key, finding.evidence.basis, finding.recommendations[0].action, finding.recommendations[0].value], ["no_area:mtg-aaaaaaa1", "related", "place_note", CLIENTS]);
   assert.equal(await area(), undefined, "findings writes nothing");
 
-  // §6.1: place_note is a set_field on the meeting's area.
   const input = join(dirname(root), "proposal.json");
   await writeFile(input, JSON.stringify(withPassages({ proposals: [{ kind: "set_field", target: "mtg-aaaaaaa1", field: "area", after: finding.recommendations[0].value, why: "no Area, 2 of its 2 related notes are in Clients", source: "agent:ultimate-assistant/20261106T100000Z", finding: finding.key }] })));
   const created = await brain(["proposal", "new", "--brain", root, "--input", input, "--now", AS_OF, "--json"]);
@@ -297,7 +284,6 @@ test("place_note: a meeting whose people point to one Area has it proposed, writ
   assert.equal(await area(), CLIENTS);
   assert.deepEqual(keys(await findings(root, snap, ["--signal", "no_area"])), []);
 
-  // A meeting is the only new target: a person still can't take an area.
   await writeFile(input, JSON.stringify(withPassages({ proposals: [{ kind: "set_field", target: "src-aaaaaaa9", field: "domain", after: CLIENTS, why: "x", source: "agent:ultimate-assistant/20261106T100000Z" }] })));
   assert.equal((await brain(["proposal", "new", "--brain", root, "--input", input, "--now", AS_OF, "--json"])).json.error.code, "INPUT_INVALID");
 });
@@ -326,6 +312,5 @@ test("weekly words a task's placement as Put … in …, by the Area's title", (
   const get = (id: string) => notes.find((candidate) => candidate.id === id);
   const placement = { kind: "notion_change", database: "tasks", page: taskPage(1), page_title: "Call someone", property: "area", value_before: [], value_after: [areaPage(1)], finding: `no_area:notion:${taskPage(1)}` };
   assert.equal(changeText(placement, get, notes), 'Put "Call someone" in Clients');
-  // The same change from another finding keeps the Notion change's words.
   assert.equal(changeText({ ...placement, finding: `task_no_project:notion:${taskPage(1)}` }, get, notes), "Set the area of Call someone to Clients");
 });
