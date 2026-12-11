@@ -1,5 +1,3 @@
-// Shared by the tests of the maintainers' scripts (tests/scripts-*.test.mjs): release.mjs, task.mjs, pr-format.mjs,
-// merge.mjs, merge-ready.mjs, main-guard.mjs and the git hooks. One file per script group, so node --test runs them in parallel.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,18 +8,13 @@ import { withBlock } from "../scripts/skills-integration.mjs";
 import { forkState, PRODUCT, prBody, releaseNotes, sha, startMock, TOKEN, writePackage } from "./fixtures/github-mock.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
-// Skipped on Windows (decision 0097 §4): the maintainers' release and PR scripts (docs/releasing.md); their tests stub git, gh and npm with shell scripts, and run on macOS and in Ubuntu CI.
 export const test = process.platform === "win32"
   ? (name, ...rest) => nodeTest(name, { skip: "maintainers' tooling, not run on Windows (decision 0097 §4)" }, () => {})
   : nodeTest;
 
-// Every git these tests start, directly or through a script, runs without a detached `git maintenance` that could still be
-// writing into a temp repo while the test removes it (ENOTEMPTY, CC-230). Each scripts-*.test.mjs imports `test` from here, so
-// this runs in every one of their processes.
 disableGitAutoMaintenance();
 
 export const source = resolve(import.meta.dirname, "..");
-/** A vendored fork snapshot (phase B, skills-delivery §9) that the mock's release brain-v1.0.0 matches; its range admits every version the tests use. */
 export const VENDORED = { name: "ultimate-brain-skills", version: "1.0.0", cli: ">=0.0.0 <2.0.0", commit: sha("m1") };
 
 export function temporaryRoot() {
@@ -32,7 +25,6 @@ export function temporaryRoot() {
   return root;
 }
 
-// The skills-integration check (CC-106) never reaches the real GitHub API from a test: it points at a closed port unless a test starts the mock.
 export const offline = { UB_GITHUB_API: "http://127.0.0.1:65535", GH_TOKEN: TOKEN };
 
 export function run(script, args, { root, env = {}, input } = {}) {
@@ -44,7 +36,6 @@ export function run(script, args, { root, env = {}, input } = {}) {
   });
 }
 
-/** `run` without blocking this process, so an in-process mock server can answer the script. */
 export function runAsync(script, args, { root, env = {} } = {}) {
   const child = spawn(process.execPath, [join(source, "scripts", script), ...args], { cwd: root, env: { ...process.env, ...offline, UB_ROOT: root, ...env } });
   const result = { stdout: "", stderr: "" };
@@ -53,10 +44,6 @@ export function runAsync(script, args, { root, env = {} } = {}) {
   return new Promise((done) => child.on("close", (status) => done({ ...result, status })));
 }
 
-/**
- * A mock GitHub API whose skills integration is current: the fork's release 1.0.0 was assessed, in a closed issue. `edit(state)` changes it.
- * Returns the env that points the check at it.
- */
 export async function integrationMock(t, edit = () => {}) {
   const block = {
     format: 1,
@@ -90,15 +77,12 @@ export function fakeCommands(root, scripts) {
   return `${bin}:${process.env.PATH}`;
 }
 
-/** A file's text as the fake gh prints it inside single quotes: the contents API's raw form (CC-419). */
 export function taskRows(rows) {
   return rows.replace(/'/g, "'\\''");
 }
 
-/** A fake npm logged in as an owner of the package. */
 export const npmOwner = 'case "$1" in whoami) printf tester ;; owner) printf "tester <tester@example.test>\\n" ;; esac';
 
-/** Fakes for a release dry run of 0.4.0 from a clean main; `ci` is the gh body for the workflow runs request. */
 export function releaseDryRun(root, { npm = npmOwner, ci = "printf 'CI\\tpush\\tmain\\tcompleted\\tsuccess\\n'" } = {}) {
   writeFileSync(join(root, "CHANGELOG.md"), "# Changelog\n");
   writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n");
@@ -117,7 +101,6 @@ export function releaseDryRun(root, { npm = npmOwner, ci = "printf 'CI\\tpush\\t
   });
 }
 
-/** A real repository for release 1.2.3 with a bare origin; `npm` is the fake npm body, `moreTasks` rows after its task. Returns the PATH and the origin path. */
 export function releaseRepository(t, root, npm, moreTasks = "") {
   writeFileSync(join(root, "CHANGELOG.md"), "## 1.2.3 — unreleased\n");
   writeFileSync(join(root, "build/TASKS.md"), `### CX-1 · One · \`done\` (#1)\n**Release:** 1.2.3\n**Changelog:** One\n${moreTasks}`);
@@ -142,7 +125,6 @@ export function releaseRepository(t, root, npm, moreTasks = "") {
   return { path, origin };
 }
 
-/** Fakes for a release dry run of `version` (0.9.0 on) from a clean main, with a valid package snapshot; returns the PATH. */
 export function gateDryRun(root, version = "0.9.0", snapshot = VENDORED) {
   writeFileSync(join(root, "CHANGELOG.md"), "# Changelog\n");
   writeFileSync(join(root, "build/TASKS.md"), `### CC-1 · One · \`done\` (#12)\n**Release:** ${version}\n**Changelog:** One\n`);
@@ -162,7 +144,6 @@ export function gateDryRun(root, version = "0.9.0", snapshot = VENDORED) {
   });
 }
 
-/** The fork's history after release 1.0.0 with one merged PR `m2`, and an open integration issue holding `changes` (§11.2). */
 export function forkChange(state, { body, release, changes, issues = [] }) {
   const history = [{ label: "c1" }, { label: "m1", pull: { number: 1, body: prBody("none") } }, { label: "m2", pull: { number: 2, body } }];
   state.fork = forkState({ history, releases: [{ version: "1.0.0", at: "m1", body: releaseNotes(VENDORED.cli) }, ...(release === undefined ? [] : [{ version: release, at: "m2" }])] });
@@ -175,7 +156,6 @@ export function forkChange(state, { body, release, changes, issues = [] }) {
 
 export const parseBlockOf = (body) => JSON.parse(/<!-- skills-integration\n([\s\S]*?)\n-->/.exec(body)[1]);
 
-/** A repository with an origin at `parent/origin.git`, holding `tasks` as build/TASKS.md on main. */
 export function taskRepository(tasks) {
   const parent = mkdtempSync(join(tmpdir(), "ultimate-brain-task-"));
   const root = join(parent, "repo");
@@ -224,7 +204,6 @@ export function prFormatPath(root, baseLog, headLog) {
   });
 }
 
-/** pr-format fakes where CC-2 sits in TASKS.md on the base and the head's rows come from `headTasks` and `headHistory` (undefined: the file is missing). */
 export function historyFormatPath(root, headTasks, headHistory, historyError = "gh: Not Found (HTTP 404)") {
   const both = "### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n\n### CC-2 · Two · `done` (#2)\n**Release:** 0.4.0\n**Changelog:** Two\n";
   const missing = `echo '${historyError}' >&2; exit 1`;
@@ -293,7 +272,6 @@ export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n
   });
 }
 
-/** pr-format fakes for the PR of CX-1 whose head has the rows `headRows`; the base has only CC-2's row, as for a task whose row was added on its branch (CC-116). */
 export function ownRowPath(root, headRows) {
   return fakeCommands(root, {
     gh: `case "$1 $2" in

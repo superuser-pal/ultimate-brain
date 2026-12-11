@@ -1,7 +1,3 @@
-/**
- * Fixture snapshots and a temporary package root for the pinned-skills tests (spec/skills-delivery.md §12.1). Synthetic content only;
- * no network, never the real fork or a real brain. Run this file to regenerate the committed snapshot.json of A and B.
- */
 import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,14 +23,12 @@ export const FORK_META = (version: string): ManifestMeta => ({
   targets: (name) => (name === "brain-query" ? ["brain", "linked_repo"] : ["brain"]),
 });
 
-/** A temp folder removed after the test. */
 export async function temp(context: TestContext, prefix = "skills-"): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   context.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
 
-/** A copy of fixture snapshot `a` or `b`, optionally with its manifest changed (integrity recomputed unless `keepIntegrity`). */
 export async function snapshotCopy(context: TestContext, name: "a" | "b", change?: (manifest: Manifest) => void, keepIntegrity = false): Promise<string> {
   const folder = join(await temp(context), name);
   await cp(join(SNAPSHOTS, name), folder, { recursive: true });
@@ -47,7 +41,6 @@ export async function snapshotCopy(context: TestContext, name: "a" | "b", change
   return folder;
 }
 
-/** One invalid snapshot per §2.3 reason id, each a damaged copy of A. */
 export async function invalidSnapshots(context: TestContext): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   const damaged = async (id: string, damage: (folder: string) => Promise<void>) => {
@@ -75,7 +68,6 @@ export async function invalidSnapshots(context: TestContext): Promise<Record<str
   return out;
 }
 
-/** A package root as the installed-package lookup sees it (cli.md §5.15): package.json, the AGENTS.md template and `.agents/skills`. */
 export async function productRoot(context: TestContext, snapshot: string, version = "0.9.0"): Promise<string> {
   const root = await temp(context, "skills-product-");
   await writeFile(join(root, "package.json"), `${JSON.stringify({ name: "ultimate-brain", version })}\n`);
@@ -89,7 +81,6 @@ export async function productRoot(context: TestContext, snapshot: string, versio
 
 export interface Run { code: number; json: any; stdout: string; stderr: string }
 
-/** Run the CLI in-process against `product`, with `HOME` set to `home` (empty string: HOME unset). */
 export async function run(args: readonly string[], options: { product: string; home: string }): Promise<Run> {
   setInstalledProductRootForTests(options.product, false);
   const stdout: string[] = [];
@@ -103,11 +94,8 @@ export async function run(args: readonly string[], options: { product: string; h
   return { code, json, stdout: out, stderr: stderr.join("") };
 }
 
-/** A git brain made by `brain init` from `product`, committed, so upgrade can run. */
 export async function initBrain(context: TestContext, product: string, home: string): Promise<string> {
   const target = join(await temp(context, "skills-brain-"), "brain");
-  // CI runners have no global Git identity, so init with Git would stop with GIT_IDENTITY_MISSING (spec/cli.md §5.1 step 0, CC-291):
-  // init writes the files, and the repository gets its own identity here.
   const init = await run(["init", target, "--owner", "Test Owner", "--now", "2026-12-03T10:22:00Z", "--no-git", "--json"], { product, home });
   if (init.code !== 0) throw new Error(init.stdout + init.stderr);
   await git(target, ["init", "-q"]);

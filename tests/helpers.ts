@@ -16,21 +16,14 @@ export { disableGitAutoMaintenance };
 
 export const FIXTURE_BRAIN = join(import.meta.dirname, "fixtures", "brain-acme");
 const REPO = join(import.meta.dirname, "..");
-/** A brain receives only skill folders: the snapshot's top-level files stay in the package (spec/skills-delivery.md §9.6). */
 const TOP_LEVEL = new Set(["snapshot.json", "LICENSE", "NOTICE.md", "README.md"]);
 const skillFolder = (source: string) => (path: string) => !(dirname(path) === source && TOP_LEVEL.has(basename(path)));
 
-// No background git maintenance in a test that imports these helpers (CC-158).
 disableGitAutoMaintenance();
 
-/** Removal of a test's temp folder retries a busy or still-filling directory instead of failing the test (CC-158). */
 const REMOVE = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 } as const;
 
 let packageRoot: string | undefined;
-/**
- * The package as the published CLI sees it: package.json, the AGENTS.md template, and the vendored `.agents/skills/` as it is, its
- * manifest, LICENSE and NOTICE.md included (§9.1). Built once per test process in a temp folder.
- */
 export async function testPackageRoot(): Promise<string> {
   if (packageRoot !== undefined) return packageRoot;
   const root = mkdtempSync(join(tmpdir(), "brain-package-"));
@@ -47,24 +40,18 @@ export async function testPackageRoot(): Promise<string> {
 
 let preparedFixture: Promise<string> | undefined;
 
-/**
- * The fixture brain as each test receives it, built once per test process (CC-333): the fixture, the shipped skill folders, the brain
- * template's AGENTS.md and agents, and the structure block. Nothing in it depends on the folder it is built in.
- */
 function prepareFixture(): Promise<string> {
   preparedFixture ??= (async () => {
     const parent = mkdtempSync(join(tmpdir(), "brain-fixture-template-"));
     process.on("exit", () => rmSync(parent, REMOVE));
     const brain = join(parent, "brain-acme");
     cpSync(FIXTURE_BRAIN, brain, { recursive: true });
-    // Fixtures stay product-neutral; whole-brain lint tests receive the shipped skill folders at runtime.
     const shipped = join(REPO, ".agents", "skills");
     rmSync(join(brain, ".agents", "skills"), { recursive: true, force: true });
     cpSync(shipped, join(brain, ".agents", "skills"), { recursive: true, filter: skillFolder(shipped) });
     cpSync(shipped, join(brain, ".claude", "skills"), { recursive: true, filter: skillFolder(shipped) });
     cpSync(join(REPO, "templates", "brain", "AGENTS.md"), join(brain, "AGENTS.md"));
     cpSync(join(REPO, "templates", "brain", ".claude", "agents"), join(brain, ".claude", "agents"), { recursive: true });
-    // The structure block, as `brain index` writes it after the fixture's notes (cli.md §5.8.1), so the copy is current.
     const config = JSON.parse(await readFile(join(brain, "brain.json"), "utf8")) as Record<string, unknown>;
     const structure = await planStructure(brain, indexNotes((await scanNotes(brain)).notes, loadSuppressions(brain)), config);
     if (structure.after !== undefined) await writeFile(join(brain, "AGENTS.md"), structure.after);
@@ -73,13 +60,11 @@ function prepareFixture(): Promise<string> {
   return preparedFixture;
 }
 
-/** Copy the fixture brain, as prepareFixture builds it, to a temp dir that is removed after the test. */
 export async function fixtureCopy(context: TestContext): Promise<string> {
   const prepared = await prepareFixture();
   const parent = await mkdtemp(join(tmpdir(), "brain-test-"));
   context.after(() => rm(parent, REMOVE));
   const brain = join(parent, "brain-acme");
-  // cpSync: several times faster than fs.promises.cp for a tree of small files.
   cpSync(prepared, brain, { recursive: true });
   return brain;
 }
@@ -91,13 +76,6 @@ export async function agreeAllNotes(root: string): Promise<void> {
 
 const initTemplates = new Map<string, Promise<{ folder: string; run: CliRun }>>();
 
-/**
- * What `brain init <target> --owner <owner> --no-git --now <now> --json` writes, without running init per test (CC-333): init runs once per
- * test process for each owner and date, into a template folder, and each call copies that folder to `target`. Nothing init writes there
- * depends on the target's path (template files, the skill trees, the lock, the index and the log), and `--no-git` writes no `.git`. A test
- * of init itself (its output, `--set-default`, the home folder, Git) runs the real command. Returns the template's run: its code and
- * output, with the template's path in `path_abs`.
- */
 export async function initCopy(target: string, { owner = "Test Owner", now }: { owner?: string; now: string }): Promise<CliRun> {
   const key = JSON.stringify([owner, now]);
   let template = initTemplates.get(key);
@@ -120,11 +98,9 @@ export interface CliRun {
   code: number;
   stdout: string;
   stderr: string;
-  /** Parsed stdout, for `--json` runs. */
   json: any;
 }
 
-/** Run the CLI in-process with captured output and an isolated environment. */
 export async function brain(
   args: readonly string[],
   home = tmpdir(),
@@ -149,7 +125,6 @@ export async function brain(
   return { code, stdout: out, stderr: stderr.join(""), json };
 }
 
-/** A brain whose Review has no Decided property yet: rows keep the old layout (Proposed with the detail, `notion.review_sections` off). */
 export async function withoutReviewSections(dir: string): Promise<void> {
   const { readFile, writeFile } = await import("node:fs/promises");
   const path = join(dir, "brain.json");
@@ -158,17 +133,11 @@ export async function withoutReviewSections(dir: string): Promise<void> {
   await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-/** Makes a draft note reviewed, as approving it does: only reviewed knowledge gets a Notion page (0071). */
 export async function approveNote(dir: string, path: string): Promise<void> {
   const file = join(dir, path);
   await writeFile(file, (await readFile(file, "utf8")).replace(/^lifecycle: draft$/m, "lifecycle: reviewed"));
 }
 
-/**
- * A `proposal new` input as 0.13.0 takes it (cli §5.6, eligibility.md §9.1): every item without `passages` names its whole source, and every
- * review_notes names each listed note's. For tests of other rules, whose inputs were written before the field; a test of the passages rules
- * writes its passages itself.
- */
 export function withPassages<T>(input: T): T {
   if (input === null || typeof input !== "object" || !Array.isArray((input as { proposals?: unknown }).proposals)) return input;
   const proposals = ((input as unknown as { proposals: unknown[] }).proposals).map((item) => {
