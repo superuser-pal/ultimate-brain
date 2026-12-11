@@ -9,9 +9,6 @@ import { checkMinutes, neededFor } from "../src/lib/minutes-check.ts";
 import { captionParagraphs, localDate, nameAndDate } from "../src/lib/minutes-row.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
-// CC-327 (decision 0101 §8.1, §8.3): `brain minutes check` and `brain minutes row` (spec/cli.md §5.36, §5.37; capture-and-review §3.4.2,
-// §3.4.3). Synthetic minutes, transcripts and files only.
-
 const FIXTURES = join(import.meta.dirname, "fixtures", "minutes-0079");
 const fixture = (name: string): string => readFileSync(join(FIXTURES, name), "utf8");
 const LEAN = fixture("lean-summary.md");
@@ -48,14 +45,11 @@ async function check(context: TestContext, minutes: string, options: { transcrip
   return { code: json.code, data: json.json.data, error: json.json.error, human: human.stdout };
 }
 
-// --- brain minutes check (cli §5.36) ---
-
 test("minutes whose quotes all occur once pass: ok, every item counted, exit 0", async (context) => {
   const { code, data, human } = await check(context, LEAN);
   assert.equal(code, 0);
   assert.deepEqual(data, { ok: true, shape: "lean", items: 11, passing: 11, needed: 10, failures: [], follow_ups: 3, problems: [] });
   assert.equal(human, "Minutes check: 11 of 11 items pass (10 needed) · 3 follow-ups\nok\n");
-  // The divided layout (0106 §13) reads the same.
   assert.deepEqual(checkMinutes(DIVIDED, TRANSCRIPT, false), data);
 });
 
@@ -67,7 +61,6 @@ test("a paraphrased quote fails its item and is named; above the bar the minutes
   assert.deepEqual([data.items, data.passing, data.needed], [11, 10, 10]);
   assert.deepEqual(data.failures, [{ id: "s1.i2", reason: "not-found", quote: "We decided to move the spring planting day" }]);
   assert.equal(human.split("\n")[2], "[s1.i2] not-found: “We decided to move the spring planting day”");
-  // A stretch doesn't pass: extract-plan would place this quote by rule 2, the check doesn't.
   const joined = swap(LEAN, "“We agreed to move the spring planting day”", "“We agreed to move the spring planting day to the second Saturday of April, as Ben said he will confirm”");
   assert.deepEqual(checkMinutes(joined, TRANSCRIPT, false).failures.map((failure) => [failure.id, failure.reason]), [["s1.i2", "not-found"]]);
 });
@@ -108,7 +101,6 @@ test("every to-do of Quick follow-ups needs its own q id", () => {
   data = checkMinutes(swap(LEAN, "`[q3]`", "[q1]"), TRANSCRIPT, false);
   assert.equal(data.ok, false);
   assert.deepEqual(data.problems.map((problem) => [problem.code, problem.id]), [["DUPLICATE_FOLLOW_UP", "q1"]]);
-  // A plain bullet in the group is not a to-do: no q id needed.
   data = checkMinutes(swap(LEAN, "- [ ] Ask Carla for the shed key `[q3]`", "- Ask Carla for the shed key"), TRANSCRIPT, false);
   assert.deepEqual([data.ok, data.problems, data.follow_ups], [true, [], 2]);
 });
@@ -139,7 +131,6 @@ test("minutes read through Notion's markdown export, escapes and all, are checke
 
 test("a page the brain wrote minutes on before is ALREADY_WRITTEN unless --again; another page is not", async (context) => {
   const dir = await fixtureCopy(context);
-  // The page id as the MCP may give it, without dashes and in upper case.
   let result = await check(context, LEAN, { dir, log: [`page=${PAGE.replace(/-/g, "").toUpperCase()} items=11 passing=11 mode=attended`] });
   assert.equal(result.code, 1);
   assert.deepEqual(result.data, { ok: false, shape: null, items: 0, passing: 0, needed: 0, failures: [], follow_ups: 0, problems: [{ code: "ALREADY_WRITTEN", reason: "the brain wrote minutes on this page before: only the user's ask writes them again (--again)" }] });
@@ -165,8 +156,6 @@ test("an unreadable or empty file is INPUT_INVALID; a missing option is a usage 
   result = await run(["--minutes", join(folder, "minutes.md"), "--transcript", join(folder, "minutes.md")]);
   assert.deepEqual([result.code, result.json.error.code], [2, "USAGE"]);
 });
-
-// --- brain minutes row (cli §5.37) ---
 
 const VTT = `WEBVTT
 Kind: captions
@@ -266,7 +255,6 @@ test("a file already made a row is refused with FILE_ALREADY_A_ROW, naming its p
   const rowPage = "0a0b0c0d-1e2f-4a3b-8c4d-5e6f7a8b9c11";
   const logged = await brain(["log", "meeting-file", "-", `page=${rowPage}`, `hash=${first.data.hash}`, "--brain", first.dir, "--now", NOW, "--json"]);
   assert.equal(logged.code, 0, logged.stdout);
-  // The same bytes under another name are the same file.
   const again = await row(context, "renamed.vtt", VTT, { dir: first.dir });
   assert.equal(again.code, 4);
   assert.equal(again.error.code, "FILE_ALREADY_A_ROW");

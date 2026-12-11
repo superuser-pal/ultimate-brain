@@ -6,8 +6,6 @@ import { test } from "node:test";
 import { parseSummary, planExtract } from "../src/lib/selection.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
-// CC-112 (decision 0067): quick follow-ups, the Scope toggle and the quote placement rule (capture-and-review §4.1, §4.2). Synthetic data only.
-
 const TRANSCRIPT = [
   "Alice opened the meeting and welcomed everyone.",
   "We agreed the launch moves to March because the vendor slipped.",
@@ -246,7 +244,6 @@ Selection: Meeting only
 - [s2.i1] Alice's holiday plans. "holiday plans in Lisbon"
 `;
   const plan = planExtract(parseSummary(summary), TRANSCRIPT);
-  // Recorded from the 0.8.1 parser before CC-112.
   assert.deepEqual({ ok: plan.ok, mappings: plan.mappings, copied: plan.copied.map((entry) => [entry.n, entry.items]), uncovered: plan.uncovered, problems: plan.problems }, {
     ok: true,
     mappings: [

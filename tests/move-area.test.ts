@@ -8,12 +8,11 @@ import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.t
 import { fixtureCopy, withPassages } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// CC-251, decision 0092: set_field moves a decision, question, Document or source to another Area (spec/cli.md §5.6, §5.7; schema §4 source, §11.2).
 const NOW = "2026-12-10T09:00:00Z";
 const DECIDED = "2026-12-10T09:05:00Z";
 const AGENT = "agent:ultimate-assistant/20261210T090000Z";
 const PROJECT = "prj-9x4t1b7e";
-const PRODUCT = "area-2m7c4h8n"; // the fixture's Clients Area, where the ingest files everything
+const PRODUCT = "area-2m7c4h8n";
 const GTM = "area-6p3r8t2w";
 const GTM_PAGE = "5d4c3b2a-1908-4f7e-8d6c-5b4a39281706";
 const BODY = "## Pricing\n\n- Three tiers\n- Annual discount of 15%\n";
@@ -43,7 +42,6 @@ const move = (target: string, after = GTM, extra: Record<string, unknown> = {}) 
 
 interface Ingested { dir: string; source: { id: string; path: string }; whole: { id: string; path: string }; learned: { id: string; path: string }; part: { id: string; path: string }; decision: { id: string; path: string }; question: { id: string; path: string }; review: { id: string; path: string } }
 
-/** A synthetic brain after an ingest of one pricing document into Clients, plus a new Area, Go-to-market. */
 async function ingested(context: TestContext): Promise<Ingested> {
   const dir = await fixtureCopy(context);
   await writeFile(join(dir, "areas/go-to-market.md"), `---\nid: ${GTM}\ntype: area\ntitle: Go-to-market\nsummary: Go-to-market.\nlifecycle: reviewed\nsources: [notion:${GTM_PAGE}]\ncreated: 2026-12-10\nupdated: 2026-12-10\nnotion: ${GTM_PAGE}\n---\n`);
@@ -75,7 +73,6 @@ test("set_field area on a draft decision, a draft question and a learned Documen
   assert.ok(created.json.data.created.every((entry: { before: string }) => entry.before === PRODUCT));
   for (const entry of created.json.data.created) assert.equal((await attributes(dir, entry.path)).area, PRODUCT, "the Review row's Area is the note's own Area");
 
-  // Many moves, one yes in chat (0092 §5): one apply with every decision.
   const applied = await run(dir, ["apply"], approve(...ids));
   assert.equal(applied.code, 0, applied.stdout);
   assert.deepEqual(applied.json.data.decisions.map((entry: { result: string }) => entry.result), ["applied", "applied", "applied"]);
@@ -88,18 +85,14 @@ test("set_field area on a draft decision, a draft question and a learned Documen
   assert.equal((await attributes(dir, brainDir.part.path)).area, PRODUCT, "a part Document moves only when named");
   assert.equal((await attributes(dir, brainDir.source.path)).area, PRODUCT, "a learned Document doesn't move its source");
 
-  // Views: the Go-to-market brief lists them, the Clients brief no longer does.
   assert.equal((await run(dir, ["views"])).code, 0);
   const gtm = await readFile(join(dir, "areas/briefs/go-to-market.md"), "utf8");
-  // Drafts show as waiting for your decision (schema §16.1): one each under decisions, questions and Documents.
   assert.equal(gtm.match(/1 note waiting for your decision/g)?.length, 3, gtm);
-  // Once reviewed, the decision is listed by title in Go-to-market and not in Clients.
   await writeFile(join(dir, brainDir.decision.path), (await readFile(join(dir, brainDir.decision.path), "utf8")).replace(/^lifecycle: draft$/m, "lifecycle: reviewed"));
   assert.equal((await run(dir, ["views"])).code, 0);
   assert.ok((await readFile(join(dir, "areas/briefs/go-to-market.md"), "utf8")).includes("Offer three pricing tiers"));
   assert.equal((await readFile(join(dir, "areas/briefs/clients.md"), "utf8")).includes("Offer three pricing tiers"), false);
 
-  // The next publish: the learned Document, once reviewed, goes out with Area Go-to-market.
   await writeFile(join(dir, brainDir.learned.path), (await readFile(join(dir, brainDir.learned.path), "utf8")).replace(/^lifecycle: draft$/m, "lifecycle: reviewed"));
   await setDocuments(dir);
   const rendered = await run(dir, ["sync", "render", "--ids", brainDir.learned.id]);
@@ -130,7 +123,6 @@ test("a source and its whole Document move together, whichever is named; the sou
   assert.equal((await attributes(dir, brainDir.whole.path)).area, GTM);
   for (const note of [brainDir.learned, brainDir.part, brainDir.decision, brainDir.question]) assert.equal((await attributes(dir, note.path)).area, PRODUCT, "only the group moves");
 
-  // Only `area` and `updated` changed on the source: body, content_hash and every other field are as they were.
   const after = parseFrontmatter(await readFile(join(dir, brainDir.source.path), "utf8"));
   const old = parseFrontmatter(before);
   assert.equal(after.body, old.body);
@@ -138,13 +130,11 @@ test("a source and its whole Document move together, whichever is named; the sou
   assert.equal(after.attributes.area, GTM);
   await lintClean(dir);
 
-  // The whole Document (reviewed at creation) goes out with Area Go-to-market at the next publish.
   await setDocuments(dir);
   const document = await run(dir, ["sync", "render", "--ids", brainDir.whole.id]);
   assert.equal(document.code, 0, document.stdout);
   assert.deepEqual(document.json.data.items[0].properties.Area, { type: "relation", value: [GTM_PAGE] });
 
-  // The reverse: naming the whole Document moves the source back with it.
   const byWhole = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.whole.id, PRODUCT)] });
   assert.equal(byWhole.code, 0, byWhole.stdout);
   const back = await run(dir, ["apply"], approve(byWhole.json.data.created[0].id));
@@ -162,7 +152,6 @@ test("a decision or question with projects is refused, naming the project; a lat
   assert.equal(refused.json.error.details[0].pointer, "/proposals/0/target");
   assert.match(refused.json.error.message, /Acme website \(prj-9x4t1b7e\)/);
 
-  // Written while the question had no project; it gains one before the apply.
   const written = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.question.id)] });
   const path = join(dir, brainDir.question.path);
   const document = parseFrontmatter(await readFile(path, "utf8"));
@@ -187,12 +176,10 @@ test("BEFORE_MISMATCH, NO_CHANGE, DUPLICATE_PENDING, STALE_PROPOSAL and fix hold
   const duplicate = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.source.id)] });
   assert.deepEqual(duplicate.json.data.skipped, [{ input_index: 0, reason: "DUPLICATE_PENDING", existing: id }]);
 
-  // A group already in the Area is NO_CHANGE; one with a member elsewhere is not.
   await run(dir, ["apply"], approve(id));
   const moved = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.whole.id)] });
   assert.deepEqual(moved.json.data.skipped, [{ input_index: 0, reason: "NO_CHANGE" }]);
 
-  // Stale: the decision moved after the proposal was written.
   const decision = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.decision.id)] });
   const path = join(dir, brainDir.decision.path);
   const document = parseFrontmatter(await readFile(path, "utf8"));
@@ -203,19 +190,16 @@ test("BEFORE_MISMATCH, NO_CHANGE, DUPLICATE_PENDING, STALE_PROPOSAL and fix hold
   document.attributes.area = PRODUCT;
   await writeFile(path, serializeFrontmatter(document));
 
-  // Fix: another Area, never another kind of note.
   const fixable = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.learned.id)] });
   const fixId = fixable.json.data.created[0].id;
   const wrong = await run(dir, ["apply"], { decisions: [{ proposal: fixId, action: "fix", note: "the project", fixes: [{ value: PROJECT }], decided_at: DECIDED, decided_by: "chat" }] });
   assert.equal(wrong.json.data.decisions[0].reason, "INVALID_RESULT");
 
-  // A meeting takes a set_field on its area from 0.19.0 (place_note, 0120 §4; tests/no-area.test.ts); a person never does.
   const person = await run(dir, ["proposal", "new"], { proposals: [move("per-3h8w2n6c")] });
   assert.equal(person.json.error?.code, "INPUT_INVALID", person.stdout);
   await lintClean(dir);
 });
 
-// CC-271: a moved source's Inbox row gets its new Area once, replacing the one it has (spec/cli.md §5.14.4, §5.7).
 test("a source moved by set_field sends its Inbox row's new Area once, without if_empty; a source never moved keeps if_empty (CC-271)", async (context) => {
   const brainDir = await ingested(context);
   const { dir } = brainDir;
@@ -234,21 +218,18 @@ test("a source moved by set_field sends its Inbox row's new Area once, without i
     assert.equal(recorded.code, 0, recorded.stdout);
   };
 
-  // Never moved: Area comes from the produced notes, if_empty, so an Area you set on the row stands.
   const first = await render();
   assert.equal(first.action, "create");
   assert.deepEqual(first.properties.Area, { type: "relation", value: [PRODUCT_PAGE], mode: "if_empty" });
   await record(first);
   assert.equal((await render())?.properties.Area, undefined, "nothing changed, nothing sent");
 
-  // A learned Document moved on its own doesn't move the source: its row's Area stays if_empty.
   const learned = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.learned.id)] });
   assert.equal((await run(dir, ["apply"], approve(learned.json.data.created[0].id))).json.data.decisions[0].result, "applied");
   const unmoved = await render();
   assert.deepEqual(unmoved.properties.Area, { type: "relation", value: [PRODUCT_PAGE, GTM_PAGE].sort(), mode: "if_empty" });
   await record(unmoved);
 
-  // The source moved (here through its whole Document, the group, 0092 §3): Area = the source's new area, replacing the row's.
   const moved = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.whole.id)] });
   assert.equal((await run(dir, ["apply"], approve(moved.json.data.created[0].id))).json.data.decisions[0].result, "applied");
   const after = await render();
@@ -257,18 +238,15 @@ test("a source moved by set_field sends its Inbox row's new Area once, without i
   assert.equal(after.properties.Project, undefined, "Project is unchanged, so not sent");
   assert.deepEqual(after.published.Area, [GTM_PAGE]);
   await record(after);
-  // Once: the render after sync record sends nothing.
   assert.equal((await render())?.properties.Area, undefined);
   const changed = await run(dir, ["sync", "render", "--changed"]);
   assert.equal(changed.code, 0, changed.stdout);
   assert.equal(changed.json.data.items.some((item: { id: string }) => item.id === brainDir.source.id), false, "the source isn't selected again");
 
-  // A later move back sends its new Area once.
   const back = await run(dir, ["proposal", "new"], { proposals: [move(brainDir.source.id, PRODUCT)] });
   assert.equal((await run(dir, ["apply"], approve(back.json.data.created[0].id))).json.data.decisions[0].result, "applied");
   assert.deepEqual((await render()).properties.Area, { type: "relation", value: [PRODUCT_PAGE] });
 
-  // The whole Document shows the source's Area as before.
   await setDocuments(dir);
   const document = await run(dir, ["sync", "render", "--ids", brainDir.whole.id]);
   assert.deepEqual(document.json.data.items[0].properties.Area, { type: "relation", value: [PRODUCT_PAGE] });

@@ -8,10 +8,8 @@ import { bodyHash } from "../src/lib/proposals.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// Concepts become learned Documents (decision 0071, spec/schema.md §4, spec/cli.md §5.15 step 5a).
 const NOW = "2026-12-10T09:00:00Z";
 const SOURCE = "src-7w3c9k5m";
-/** A document source: unlike minutes, it has an Inbox row. */
 const BRIEF = "src-6e7f8g9h";
 const AREA = "area-2m7c4h8n";
 const PROJECT = "prj-9x4t1b7e";
@@ -27,7 +25,6 @@ const exists = (path: string) => stat(path).then(() => true, () => false);
 const errors = (run: { json: { data: { issues: Array<{ severity: string; rule: string; path: string }> } } }) =>
   run.json.data.issues.filter((issue) => issue.severity === "error");
 
-/** Two concept notes as a brain before 0.9.1 holds them: published, linked from a decision, one linking the other. */
 async function withConcepts(dir: string): Promise<void> {
   const source = await noteNew(dir, { notes: [{ type: "source", id: BRIEF, title: "Hosting brief", file_date: "2026-12-03", frontmatter: { source_key: "agent:test/hosting-brief", kind: "document", summary: "How Acme hosts the site." }, body: "Blue-green, edge cache.\n" }] });
   assert.equal(source.code, 0, source.stdout);
@@ -64,7 +61,6 @@ updated: 2026-12-03
 
 Pages are cached at the edge; deploys follow the [deployment model](./deployment-model.md "how we ship").
 `);
-  // A Document already holds caching.md's slug, so the converted one becomes caching-2.md.
   await mkdir(join(dir, "knowledge/references"), { recursive: true });
   await writeFile(join(dir, "knowledge/references/caching.md"), `---
 id: ref-4c5d6e7f
@@ -98,7 +94,6 @@ test("note new writes a learned Document as a draft in knowledge/references and 
   assert.equal(note.origin, "learned");
   assert.equal(note.lifecycle, "draft");
 
-  // A learned Document keeps the concept's rule: sources are optional.
   const sourceless = await noteNew(dir, { notes: [{ type: "reference", title: "Pairing", frontmatter: { origin: "learned", summary: "Two people, one screen." }, body: "Pairing.\n" }] });
   assert.equal(sourceless.code, 0, sourceless.stdout);
 
@@ -157,7 +152,6 @@ test("brain upgrade turns every concept into a learned Document, rewrites the li
   assert.deepEqual(attributes.sources, [BRIEF]);
   for (const key of ["notion", "last_synced", "notion_published"]) assert.equal(key in attributes, false, `${key} is cleared`);
   assert.match(model, /See \[caching\]\(caching-2\.md#warm-up\) and \[Maria\]\(\.\.\/people\/maria-lopez\.md\)\./);
-  // Both moved to the same folder, so this link still reaches its file and stays as written.
   assert.match(await readFile(join(dir, "knowledge/references/caching-2.md"), "utf8"), /\[deployment model\]\(\.\/deployment-model\.md "how we ship"\)/);
   assert.match(await readFile(join(dir, DECISION), "utf8"), /\[deployment model\]\(\.\.\/references\/deployment-model\.md\)/);
   const index = await readFile(join(dir, "index.md"), "utf8");
@@ -169,7 +163,6 @@ test("brain upgrade turns every concept into a learned Document, rewrites the li
   assert.deepEqual(errors(lint), []);
   assert.equal(lint.json.data.issues.some((issue: { rule: string }) => issue.rule === "index-stale"), false);
 
-  // Reachable from its project, area and source: render publishes it to Documents with both relations, and the source's Inbox row lists it.
   const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
   config.notion.databases.documents = "a1000000-0000-4000-8000-00000000000e";
   config.notion.databases.inbox = "a1000000-0000-4000-8000-00000000000c";
@@ -254,7 +247,6 @@ Nested.
   assert.ok(await exists(join(dir, "knowledge/concepts/kept/notes.txt")), "a folder still holding a file stays");
 });
 
-// Links to old concept notes inside proposals (CC-136, dogfood #220).
 const DECISION_ID = "dec-7k2m9q4x";
 const MARIA = "knowledge/people/maria-lopez.md";
 const TABLE = "knowledge/references/caching.md";
@@ -277,7 +269,6 @@ async function apply(dir: string, ids: string[]) {
 test("brain upgrade rewrites the concept links inside every proposal, and the pending ones still apply", async (context) => {
   const dir = await fixtureCopy(context);
   await withConcepts(dir);
-  // The Caching table links a concept, so its body changes too: the update_body against it must not go stale.
   const table = await readFile(join(dir, TABLE), "utf8");
   await writeFile(join(dir, TABLE), `${table}\nSee the [caching idea](../concepts/caching.md).\n`);
   const tableBody = parseFrontmatter(await readFile(join(dir, TABLE), "utf8")).body;
@@ -298,7 +289,6 @@ test("brain upgrade rewrites the concept links inside every proposal, and the pe
   const body = await attributesOf(dir, updateBody);
   assert.equal(body.content, "| Page | TTL |\n\nPer the [caching idea](caching-2.md).\n");
   assert.equal(body.before_hash, bodyHash(parseFrontmatter(await readFile(join(dir, TABLE), "utf8")).body), "before_hash follows the rewritten body");
-  // Read from the concept's old folder, written for its new one: the moved sibling gets its new name; the table link still reaches its file.
   assert.equal((await attributesOf(dir, onConcept)).content, "Also [caching](caching-2.md) and the [table](../references/caching.md).\n");
   const item = (await attributesOf(dir, newItem)).note as { type: string; frontmatter: Record<string, unknown>; body: string };
   assert.equal(item.type, "reference");
@@ -323,7 +313,6 @@ test("brain upgrade again on a converted brain repairs the concept links it miss
   await withConcepts(dir);
   assert.equal((await brain(["upgrade", "--brain", dir, "--now", NOW, "--json"])).code, 0);
 
-  // As 0.9.1 left them: links to the old paths in a proposal's text, and a note an old skill wrote after the conversion.
   const missed = await proposal(dir, "prp-6f7g8h9j", { kind: "add_to_note", target: DECISION_ID, status: "applied", decision: { action: "approve", decided_at: "2026-12-05T08:00:00Z", decided_by: "notion" },
     content: "See [model](../concepts/deployment-model.md), [caching](../concepts/caching.md#ttl) and [gone](../concepts/gone.md).\n" });
   const maria = await readFile(join(dir, MARIA), "utf8");
