@@ -1,10 +1,14 @@
+import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { assertNoProblems, escapePointer, isRecord, type InputProblem } from "./input.ts";
+import { compareCodePoints } from "./notes.ts";
+import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
 export interface SnapshotInput {
   path: string;
+  modified: string;
   value: unknown;
 }
 
@@ -12,10 +16,12 @@ export interface SnapshotConfig {
   databases: Record<string, string>;
   taskProperties: Record<string, string>;
   factories: boolean;
+  brain: string;
+  expected: readonly string[];
 }
 
 export interface BuiltSnapshot {
-  snapshot: { as_of: string; rows: Row[] };
+  snapshot: SnapshotBinding & { as_of: string; rows: Row[] };
   examples_left_out: number;
   databases: Record<string, number>;
   warnings: Array<{ code: string; message: string }>;
@@ -24,6 +30,7 @@ export interface BuiltSnapshot {
 type Row = Record<string, unknown> & { database: string; page_id: string; last_edited: string | null; properties: Record<string, unknown> };
 
 const EXAMPLE = "Example · ";
+const READY_QUERY = "ready";
 const SNAPSHOT_DATABASES = new Set<string>(DATABASES);
 
 const compactId = (id: string): string => id.replaceAll("-", "").toLowerCase();
@@ -110,12 +117,52 @@ function shape(database: string, properties: Record<string, unknown>, config: Sn
 const isReply = (value: unknown): value is { results: unknown[]; has_more?: unknown } => isRecord(value) && value.object === "list" && Array.isArray(value.results);
 const isRows = (value: unknown): value is { rows: unknown[] } => isRecord(value) && Object.keys(value).length === 1 && Array.isArray(value.rows);
 
+interface ReplyName { database: string; query: string | null; page: number }
+
+function replyName(path: string): ReplyName | undefined {
+  const match = /^([a-z_]+)(?:\.([a-z0-9-]+))?\.([1-9]\d*)\.json$/.exec(basename(path));
+  return match === null || !SNAPSHOT_DATABASES.has(match[1]!) ? undefined : { database: match[1]!, query: match[2] ?? null, page: Number(match[3]) };
+}
+
+class Reads {
+  private readonly named = new Map<string, { database: string; query: string | null; pages: Array<{ page: number; more: boolean }> }>();
+  private readonly unnamed = new Map<string, boolean>();
+
+  addNamed(name: ReplyName, more: boolean): void {
+    const key = `${name.database}.${name.query ?? ""}`;
+    const query = this.named.get(key) ?? { database: name.database, query: name.query, pages: [] };
+    query.pages.push({ page: name.page, more });
+    this.named.set(key, query);
+  }
+
+  addUnnamed(database: string, more: boolean): void {
+    this.unnamed.set(database, (this.unnamed.get(database) ?? false) || !more);
+  }
+
+  problems(): InputProblem[] {
+    const problems: InputProblem[] = [];
+    for (const { database, query, pages } of this.named.values()) {
+      const sorted = [...pages].sort((a, b) => a.page - b.page);
+      const finished = sorted.every((entry, index) => entry.page === index + 1 && entry.more === (index < sorted.length - 1));
+      if (!finished) problems.push({ pointer: "", message: `INCOMPLETE_READ: the ${query === null ? "" : `${query} `}query of the ${database} database did not finish: save its pages 1 to the last, one file each (follow next_cursor until it is null)` });
+    }
+    for (const [database, done] of this.unnamed) if (!done) problems.push({ pointer: "", message: `INCOMPLETE_READ: every saved reply of the ${database} database has has_more true: save its last page (follow next_cursor until it is null)` });
+    return problems;
+  }
+
+  finished(expected: readonly string[]): DatabaseRead[] {
+    const databases = new Set([...[...this.named.values()].filter((read) => read.query !== READY_QUERY).map((read) => read.database), ...this.unnamed.keys()]);
+    return [...databases].sort(compareCodePoints).map((database) => ({ database, expected: expected.includes(database), finished: true }));
+  }
+}
+
 export function buildSnapshot(inputs: readonly SnapshotInput[], config: SnapshotConfig, asOf: string): BuiltSnapshot {
   const problems: InputProblem[] = [];
   const warnings: BuiltSnapshot["warnings"] = [];
   const keys = databaseKeys(config);
   const fromReplies = new Map<string, Row>();
-  const ended = new Map<string, boolean>();
+  const reads = new Reads();
+  let readFrom = asOf;
   const extra: Array<{ row: Row; pointer: string }> = [];
   let examples = 0;
 
@@ -134,6 +181,9 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
     }
     if (!isReply(input.value)) { problems.push({ pointer: at, message: "is neither a Notion query reply (\"object\": \"list\" with results) nor a rows file ({ \"rows\": [...] } only)" }); continue; }
     const more = input.value.has_more === true;
+    const name = replyName(input.path);
+    if (name !== undefined) reads.addNamed(name, more);
+    if (input.modified < readFrom) readFrom = input.modified;
     input.value.results.forEach((page, index) => {
       const p = `${at}/results/${index}`;
       if (!isRecord(page) || page.object !== "page") return problems.push({ pointer: p, message: "must be a page object" });
@@ -145,7 +195,8 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       const database = keys.get(compactId(parent));
       if (database === undefined) return problems.push({ pointer: `${p}/parent/database_id`, message: "is no database in brain.json notion.databases or notion.tasks.database" });
       if (!SNAPSHOT_DATABASES.has(database)) return problems.push({ pointer: `${p}/parent/database_id`, message: `is the ${database} database, which is not a snapshot database` });
-      ended.set(database, (ended.get(database) ?? false) || !more);
+      if (name === undefined) reads.addUnnamed(database, more);
+      else if (name.database !== database) return problems.push({ pointer: `${p}/parent/database_id`, message: `is the ${database} database, and the file is named as a page of ${name.database}` });
       if (page.in_trash === true || page.archived === true) return;
       const properties: Record<string, unknown> = {};
       let title: string | null = null;
@@ -169,7 +220,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
     });
   }
 
-  for (const [database, done] of ended) if (!done) problems.push({ pointer: "", message: `INCOMPLETE_READ: every saved reply of the ${database} database has has_more true: save its last page (follow next_cursor until it is null)` });
+  problems.push(...reads.problems());
 
   const rows = new Map(fromReplies);
   const extraPages = new Set<string>();
@@ -192,9 +243,12 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   }
 
   assertNoProblems(problems);
+  const finished = reads.finished(config.expected);
+  requireEveryRead(config.expected, finished);
   const sorted = [...rows.values()].sort((a, b) => a.database === b.database ? (a.page_id < b.page_id ? -1 : a.page_id > b.page_id ? 1 : 0) : a.database < b.database ? -1 : 1);
-  const snapshot = { as_of: asOf, rows: sorted };
-  parseSnapshot(structuredClone(snapshot));
+  const unsigned = { version: 2 as const, brain: config.brain, as_of: asOf, read_from: readFrom, reads: finished, rows: sorted };
+  parseSnapshot(structuredClone(unsigned));
+  const snapshot = { ...unsigned, digest: snapshotDigest(unsigned) };
   const databases: Record<string, number> = {};
   for (const row of sorted) databases[row.database] = (databases[row.database] ?? 0) + 1;
   return { snapshot, examples_left_out: examples, databases, warnings };

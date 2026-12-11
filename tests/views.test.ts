@@ -3,7 +3,8 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { approveNote, brain, fixtureCopy, FIXTURE_BRAIN } from "./helpers.ts";
+import { approveNote, fixtureCopy, FIXTURE_BRAIN } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const BRIEF = "projects/acme-website/brief.md";
 const DECISION_LOG = "projects/acme-website/decision-log.md";

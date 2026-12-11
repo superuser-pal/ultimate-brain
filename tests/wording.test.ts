@@ -5,7 +5,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { gitBodyOf, textHash } from "../src/lib/wording.ts";
-import { approveNote, brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { approveNote, fixtureCopy, withPassages } from "./helpers.ts";
+import { asIfPlanned, brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T10:05:00Z";
 const PAGE = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
@@ -48,6 +49,12 @@ async function plan(dir: string, rows: unknown[]) {
   return result.json.data;
 }
 
+async function applyVerified(dir: string, planned: any, changes: Record<string, unknown> = {}, flags: string[] = []) {
+  const file = join(dir, "..", `verified-${Math.random().toString(36).slice(2)}.json`);
+  await writeFile(file, JSON.stringify({ verified: planned.accepted_wording.map((item: any) => ({ note: item.note, fingerprint: item.fingerprint, page_edited_at: item.page_edited_at, ...changes })) }));
+  return run(dir, ["sync", "apply", "--verified", file, ...flags], planned);
+}
+
 const documentRow = (w: unknown) => ({ database: "documents", page_id: PAGE, last_edited: "2026-12-10T10:00:00Z", properties: {}, wording: w });
 
 async function bodyOf(dir: string, path: string): Promise<string> {
@@ -69,8 +76,7 @@ test("an accepted Write up goes into the Git Document byte for byte, after the s
   assert.equal(unverified.json.data.accepted_wording[0].reason, "UNVERIFIED");
   assert.equal(await bodyOf(dir, document.path), `\n${SEED}`);
   // Verified: the text lands exactly, with its provenance and baselines.
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  const applied = await run(dir, ["sync", "apply"], planned);
+  const applied = await applyVerified(dir, planned);
   assert.equal(applied.code, 0, applied.stdout);
   assert.equal(applied.json.data.accepted_wording[0].result, "applied");
   assert.equal(await bodyOf(dir, document.path), `\n${ACCEPTED}`);
@@ -145,13 +151,13 @@ test("Git moving between plan and apply writes nothing", async (context) => {
   const dir = await fixtureCopy(context);
   const document = await promotedDocument(dir);
   const planned = await plan(dir, [documentRow(wording())]);
-  const item = planned.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
   const file = join(dir, document.path);
   const stored = parseFrontmatter(await readFile(file, "utf8"));
   stored.body = `${stored.body}\nEdited in Git meanwhile.\n`;
   await writeFile(file, serializeFrontmatter(stored));
-  const applied = await run(dir, ["sync", "apply"], planned);
+  const stale = await applyVerified(dir, planned);
+  assert.deepEqual([stale.json.error.code, stale.json.error.details], ["PLAN_STALE", { reason: "BASELINE_CHANGED" }]);
+  const applied = await applyVerified(dir, asIfPlanned(planned));
   assert.equal(applied.code, 1);
   assert.equal(applied.json.data.accepted_wording[0].reason, "GIT_CHANGED");
   assert.match(await bodyOf(dir, document.path), /Edited in Git meanwhile/);
@@ -162,9 +168,7 @@ test("an approved Related knowledge appendix goes after the accepted wording, wh
   const dir = await fixtureCopy(context);
   const document = await promotedDocument(dir);
   const planned = await plan(dir, [documentRow(wording())]);
-  const item = planned.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  assert.equal((await run(dir, ["sync", "apply"], planned)).code, 0);
+  assert.equal((await applyVerified(dir, planned)).code, 0);
   const appendix = "## Related knowledge\n\n- [Firebase auth](../decisions/2026-10-01-use-firebase-for-auth.md): the earlier decision this builds on.";
   const proposal = await run(dir, ["proposal", "new"], { proposals: [{ kind: "add_to_note", title: "Related knowledge for the login page", target: document.id, content: appendix, source: "src-7w3c9k5m", why: "Related knowledge for the accepted write-up" }] });
   assert.equal(proposal.code, 0, proposal.stdout);
@@ -320,13 +324,13 @@ test("a promoted Document with a pending revision gets its properties; an accept
   assert.deepEqual(whole.items, []);
   assert.deepEqual(whole.skipped, [{ id: document.id, reason: "WORDING_PENDING" }]);
   // A row without `accepted` (as the skill writes when it moves a declined import into wording_held) fails closed.
-  const moved = { ...drafted, wording_waiting: [], wording_held: [{ page_id: PAGE, note: document.id, reason: "UNACCEPTED_DRAFT" }] };
+  const moved = { ...asIfPlanned(drafted), wording_waiting: [], wording_held: [{ page_id: PAGE, note: document.id, reason: "UNACCEPTED_DRAFT" }] };
   assert.deepEqual((await renderWith(dir, document.id, moved)).items, []);
   // So does an accepted_wording item, and a row the plan does not name leaves the note rendered as before.
   const importing = await plan(dir, [documentRow(wording())]);
   assert.equal(importing.accepted_wording.length, 1);
   assert.deepEqual((await renderWith(dir, document.id, importing)).items, []);
-  const unrelated = { ...drafted, wording_waiting: [{ page_id: PAGE, note: "ref-0000aaaa", reason: "REVISION_PENDING", accepted: false }] };
+  const unrelated = { ...asIfPlanned(drafted), wording_waiting: [{ page_id: PAGE, note: "ref-0000aaaa", reason: "REVISION_PENDING", accepted: false }] };
   const asBefore = await renderWith(dir, document.id, unrelated);
   assert.deepEqual(asBefore.skipped, []);
   assert.deepEqual(asBefore.items, free.json.data.items);
@@ -347,9 +351,7 @@ test("an accepted refreshed report is imported exactly and keeps its six section
   const planned = await plan(dir, [reportRow(page, wording({ body_markdown: refreshed }), { "Brain ID": report.id })]);
   assert.equal(planned.accepted_wording.length, 1);
   assert.equal(planned.accepted_wording[0].kind, "report");
-  const item = planned.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  const applied = await run(dir, ["sync", "apply"], planned);
+  const applied = await applyVerified(dir, planned);
   assert.equal(applied.code, 0, applied.stdout);
   assert.equal(await bodyOf(dir, report.path), `\n${refreshed}`);
   const reportLint = await run(dir, ["lint"]);
@@ -391,9 +393,7 @@ test("a Notion mention in a report resolves to the note published as that page; 
   await writeFile(file, serializeFrontmatter(maria));
   const known = await plan(dir, [reportRow(page, wording({ body_markdown: withMention(knownPage) }), { "Brain ID": report.id })]);
   assert.equal(known.accepted_wording.length, 1);
-  const item = known.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  assert.equal((await run(dir, ["sync", "apply"], known)).code, 0);
+  assert.equal((await applyVerified(dir, known)).code, 0);
   assert.deepEqual(parseFrontmatter(await readFile(join(dir, report.path), "utf8")).attributes.generated_from, ["per-3h8w2n6c"]);
 });
 
@@ -402,9 +402,7 @@ test("accepted text that starts with blank lines round-trips: the next Notion ed
   const document = await promotedDocument(dir);
   const leading = `\n\n${ACCEPTED}`;
   const planned = await plan(dir, [documentRow(wording({ body_markdown: leading }))]);
-  const item = planned.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  assert.equal((await run(dir, ["sync", "apply"], planned)).code, 0);
+  assert.equal((await applyVerified(dir, planned)).code, 0);
   assert.equal(await bodyOf(dir, document.path), `\n${leading}`);
   // The user edits and accepts again in Notion; Git has not moved, so this is a plain import.
   const again = await plan(dir, [documentRow(wording({ body_markdown: `${leading}More.\n`, accepted_at: "2026-12-10T10:02:00Z", page_edited_at: "2026-12-10T10:02:00Z" }))]);
@@ -442,9 +440,9 @@ test("--skip-conflicted does not echo a clear_accepted entry for a conflicted ro
   const planned = await plan(dir, [documentRow(wording({ body_markdown: SEED }))]); // level: accepted, nothing to import
   assert.deepEqual(planned.clear_accepted, [{ page_id: PAGE, note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(SEED) }]);
   planned.conflicts.push({ database: "documents", page_id: PAGE, brain_id: document.id, code: "BOTH_CHANGED", message: "x" });
-  const skipped = await run(dir, ["sync", "apply", "--skip-conflicted"], planned);
+  const skipped = await run(dir, ["sync", "apply", "--skip-conflicted"], asIfPlanned(planned));
   assert.deepEqual(skipped.json.data.clear_accepted, []);
-  const attended = await run(dir, ["sync", "apply"], planned);
+  const attended = await run(dir, ["sync", "apply"], asIfPlanned(planned));
   assert.deepEqual(attended.json.data.clear_accepted, [{ page_id: PAGE, note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(SEED) }]);
 });
 
@@ -458,8 +456,7 @@ test("a malformed Notion mention is unresolved; a report item must match its not
   const valid = await plan(dir, [reportRow(page, wording({ body_markdown: REPORT.replace("On track.", "Shipped.") }), { "Brain ID": report.id })]);
   const item = valid.accepted_wording[0];
   item.kind = "document";
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  const applied = await run(dir, ["sync", "apply"], valid);
+  const applied = await applyVerified(dir, asIfPlanned(valid));
   assert.equal(applied.json.data.accepted_wording[0].reason, "KIND_MISMATCH");
   assert.match(await bodyOf(dir, report.path), /On track/);
 });
@@ -477,9 +474,11 @@ test("Adopt Notion: from an accepted no-baseline row, the skill's item is import
   assert.deepEqual(unaccepted.accepted_wording, []);
   // Accepted: waiting NO_BASELINE; the snapshot's own accepted_at goes into the skill's item.
   const accepted = await plan(dir, [documentRow(wording())]);
-  assert.deepEqual(accepted.wording_waiting, [{ page_id: PAGE, note: document.id, reason: "NO_BASELINE", accepted: true }]);
-  const adopt = { page_id: PAGE, kind: "document", note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(ACCEPTED), markdown: ACCEPTED, base: textHash(SEED), unattended_ok: false, diff: { added: 1, removed: 1 }, verified: { fingerprint: textHash(ACCEPTED), page_edited_at: "2026-12-10T10:00:00Z" } };
-  const applied = await run(dir, ["sync", "apply"], { as_of: NOW, create: [], updates: [], corrections: [], decisions: [], conflicts: [], ignored: [], accepted_wording: [adopt] });
+  const adopt = { page_id: PAGE, kind: "document", note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(ACCEPTED), markdown: ACCEPTED, base: textHash(SEED), unattended_ok: false, diff: { added: 12, removed: 2 } };
+  assert.deepEqual(accepted.wording_waiting, [{ page_id: PAGE, note: document.id, reason: "NO_BASELINE", accepted: true, adopt }]);
+  const verified = join(dir, "..", "adopt.json");
+  await writeFile(verified, JSON.stringify({ verified: [{ note: document.id, fingerprint: adopt.fingerprint, page_edited_at: adopt.page_edited_at, adopt: true }] }));
+  const applied = await run(dir, ["sync", "apply", "--verified", verified], accepted);
   assert.equal(applied.code, 0, applied.stdout);
   assert.equal(await bodyOf(dir, document.path), `\n${ACCEPTED}`);
   const level = await plan(dir, [documentRow(wording({ accepted: false, accepted_at: null, body_markdown: ACCEPTED }))]);
@@ -491,7 +490,7 @@ test("a row-8 clear is dropped when its baseline update failed or its note is go
   const document = await promotedDocument(dir);
   const planned = await plan(dir, [documentRow(wording({ body_markdown: SEED }))]);
   assert.equal(planned.clear_accepted.length, 1);
-  const gone = { ...planned, updates: [{ id: "ref-00000000", published: { "@notion_body": "x" } }], clear_accepted: [{ page_id: PAGE, note: "ref-00000000", accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(SEED) }, ...planned.clear_accepted] };
+  const gone = { ...asIfPlanned(planned), updates: [{ id: "ref-00000000", published: { "@notion_body": "x" } }], clear_accepted: [{ page_id: PAGE, note: "ref-00000000", accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(SEED) }, ...planned.clear_accepted] };
   const applied = await run(dir, ["sync", "apply"], gone);
   assert.deepEqual(applied.json.data.clear_accepted.map((item: { note: string }) => item.note), [document.id]);
 });
@@ -515,9 +514,7 @@ test("an acceptance younger than two minutes is not unattended_ok; --record-only
   assert.equal(young.accepted_wording[0].unattended_ok, false);
   const old = await plan(dir, [documentRow(wording())]);
   assert.equal(old.accepted_wording[0].unattended_ok, true);
-  const item = old.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
-  const recordOnly = await run(dir, ["sync", "apply", "--record-only"], old);
+  const recordOnly = await applyVerified(dir, old, {}, ["--record-only"]);
   assert.equal(recordOnly.json.data.accepted_wording[0].reason, "RECORD_ONLY");
   assert.equal(await bodyOf(dir, document.path), `\n${SEED}`);
 });
@@ -527,12 +524,11 @@ test("module off: a Document with wording is ignored; the apply refuses a page i
   const document = await promotedDocument(dir);
   const planned = await plan(dir, [documentRow(wording())]);
   const item = planned.accepted_wording[0];
-  item.verified = { fingerprint: item.fingerprint, page_edited_at: item.page_edited_at };
   item.page_id = "0f0f0f0f-1111-4222-8333-444455556666";
-  const mismatch = await run(dir, ["sync", "apply"], planned);
+  const mismatch = await applyVerified(dir, asIfPlanned(planned));
   assert.equal(mismatch.json.data.accepted_wording[0].reason, "NOTION_ID_MISMATCH");
-  const stale = { ...planned.accepted_wording[0], page_id: PAGE, verified: { fingerprint: item.fingerprint, page_edited_at: "2026-12-10T10:09:00Z" } };
-  const changed = await run(dir, ["sync", "apply"], { ...planned, accepted_wording: [stale] });
+  item.page_id = PAGE;
+  const changed = await applyVerified(dir, asIfPlanned(planned), { page_edited_at: "2026-12-10T10:09:00Z" });
   assert.equal(changed.json.data.accepted_wording[0].reason, "UNVERIFIED");
   const configPath = join(dir, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
@@ -597,8 +593,7 @@ test("a workflow Document's accepted wording returns like a promoted one's (conn
   await writeFile(file, serializeFrontmatter(document));
   const planned = await plan(dir, [documentRow(wording())]);
   assert.equal(planned.accepted_wording.length, 1);
-  planned.accepted_wording[0].verified = { fingerprint: planned.accepted_wording[0].fingerprint, page_edited_at: planned.accepted_wording[0].page_edited_at };
-  const applied = await run(dir, ["sync", "apply"], planned);
+  const applied = await applyVerified(dir, planned);
   assert.equal(applied.json.data.accepted_wording[0].result, "applied", applied.stdout);
   assert.equal(await bodyOf(dir, path), `\n${ACCEPTED}`);
 });

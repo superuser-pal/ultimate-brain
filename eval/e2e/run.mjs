@@ -190,6 +190,7 @@ export function prepBrainJson(prep, j, { budget, areas } = {}) {
   if (prep === "unconnected") { unconnect(j); return "eval: not connected yet"; }
   if (prep === "publish-ask") { j.settings = { ...j.settings, publish: "ask" }; return "eval: publish ask"; }
   if (prep === "every-input") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: budget } }; return `eval: an unattended budget of ${budget}, every waiting input`; }
+  if (prep === "one-input") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: 1 } }; return "eval: an unattended budget of 1"; }
   if (prep === "weekly-budget") { const max = (j.settings?.weekly?.max_judged ?? WEEKLY_MAX_JUDGED) + areas; j.settings = { ...j.settings, weekly: { ...j.settings?.weekly, max_judged: max } }; return `eval: a weekly budget of ${max} judged, room for each of the ${areas} Areas' reads`; }
   return null;
 }

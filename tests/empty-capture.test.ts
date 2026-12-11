@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { DEFAULT_CAPTURE_NAMES } from "../src/lib/note-new.ts";
-import { brain, fixtureCopy, type CliRun } from "./helpers.ts";
+import { fixtureCopy, type CliRun } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const INBOX = "e1000000-0000-4000-8000-00000000000f";

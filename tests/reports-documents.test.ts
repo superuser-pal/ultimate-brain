@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { approveNote, brain, fixtureCopy, initCopy, withPassages } from "./helpers.ts";
+import { approveNote, fixtureCopy, initCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // CC-124, decision 0071: a report is a Documents row with Origin = Report; its Ask rows stay on the Inbox.
 

@@ -3,7 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { approveNote, brain, fixtureCopy } from "./helpers.ts";
+import { approveNote, fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Decision 0099 (0.16.0, CC-314): decisions and questions have no Notion database; the questions and risks you follow up are tasks with a Kind
 // (spec/schema.md §4, §12, §16; spec/cli.md §5.5, §5.8, §5.14.2, §5.14.4 to §5.14.6, §5.14.9, §5.15, §5.20, §5.30; capture-and-review §6.4).
@@ -197,7 +198,7 @@ test("0099: the read-back records a question set Answered in Notion; one set Dro
   ];
   const plan = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows });
   assert.equal(plan.code, 0, plan.stdout);
-  assert.deepEqual(Object.keys(plan.json.data).sort(), ["as_of", "conflicts", "ignored", "question_status"]);
+  assert.deepEqual(Object.keys(plan.json.data).sort(), ["as_of", "binding", "conflicts", "ignored", "question_status"]);
   assert.deepEqual(plan.json.data.question_status, [
     { note: FIXTURE_QUESTION, page_id: rows[0]!.page_id, status: "answered", at: "2026-12-10" },
     { note: QUESTION, page_id: rows[1]!.page_id, status: "dropped", at: "2026-12-11" },

@@ -71,7 +71,7 @@ const rows = records.rows.filter((r) => r.database === "Documents").map((r) => (
 /** What reset.mjs --pull saves: the query replies alone. */
 function pulled(dir) {
   mkdirSync(dir, { recursive: true });
-  for (const [name, value] of snapshotFiles({ records, page: placeholderPage, databases: databases(), tracked: [], edited: writtenAt(A) })) if (!name.endsWith("-rows.json")) writeFileSync(join(dir, name), JSON.stringify(value));
+  for (const [name, value] of snapshotFiles({ records, page: placeholderPage, databases: databases(), tracked: [], edited: writtenAt(A) })) if (name !== "rows.json") writeFileSync(join(dir, name), JSON.stringify(value));
   return { dir, snapshot: join(dir, "..", "snapshot") };
 }
 

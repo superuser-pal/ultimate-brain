@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // CC-251, decision 0092: set_field moves a decision, question, Document or source to another Area (spec/cli.md §5.6, §5.7; schema §4 source, §11.2).
 const NOW = "2026-12-10T09:00:00Z";

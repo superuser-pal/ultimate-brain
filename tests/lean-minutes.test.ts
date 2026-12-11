@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { buildExtractPlan } from "../src/lib/extract.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // CC-196 (decision 0079): the lean minutes shape, the id → quote join and quick follow-ups becoming Task inputs
 // (capture-and-review §3.3, §4.1, §4.6, §6.3; cli §5.14.5, §5.14.6, §5.22, §5.23). Synthetic data only.

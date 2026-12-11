@@ -11,7 +11,8 @@ import { promisify } from "node:util";
 
 import { blockOf, aroundBlock } from "./upgrade-0-12-fixture.ts";
 import { committedFixture, tempRepo } from "./fixture-templates.ts";
-import { brain, brainOnPath, testPackageRoot } from "./helpers.ts";
+import { brainOnPath, testPackageRoot } from "./helpers.ts";
+import { brain, ignoreRuns } from "./pull-fixture.ts";
 import { run as product } from "./skills-fixtures.ts";
 
 const exec = promisify(execFile);
@@ -552,6 +553,7 @@ test("factory overview --written: one commit of brain.json and the log; only the
   const config = await c.config();
   config.factories[0] = { ...config.factories[0], notion: PAGE, last_synced: NOW, published: { Name: "Workshop kit" } };
   await writeFile(join(c.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  await ignoreRuns(c.dir);
   await c.commitBrain();
   const input = { by: "session", plan: "One thing." };
   const first = await overviewOf(c, id, input);

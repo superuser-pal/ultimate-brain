@@ -159,7 +159,7 @@ if (arg("--pull")) {
     let n = 0;
     for (let cursor; ;) {
       const page = await api("POST", `/data_sources/${found[name].source}/query`, { page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }, `data source ${found[name].source}`);
-      writeFileSync(join(out, `${name.toLowerCase().replace(/ /g, "_")}-${String(++n).padStart(2, "0")}.json`), JSON.stringify(page));
+      writeFileSync(join(out, `${name.toLowerCase().replace(/ /g, "_")}.${++n}.json`), JSON.stringify(page));
       rows += page.results.length;
       if (!page.has_more) break;
       cursor = page.next_cursor;

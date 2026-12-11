@@ -7,7 +7,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { textHash } from "../src/lib/wording.ts";
-import { approveNote, brain, fixtureCopy } from "./helpers.ts";
+import { approveNote, fixtureCopy } from "./helpers.ts";
+import { brain, emptyReplies, ignoreRuns } from "./pull-fixture.ts";
 
 // CC-402: a date mention has one written form, its plain_text in a block read (cli §5.14.7 "Date mentions"). The skills
 // convert; the CLI reads no page. So the conversion here only checks that the fixture's two replies of one page (invented
@@ -60,7 +61,7 @@ async function tree(dir: string): Promise<Record<string, string>> {
   const files: Record<string, string> = {};
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     const path = join(entry.parentPath, entry.name);
-    if (entry.isFile() && !/^\.git[\\/]/.test(relative(dir, path))) files[relative(dir, path)] = createHash("sha256").update(await readFile(path)).digest("hex");
+    if (entry.isFile() && !/^(\.git|_runs)[\\/]/.test(relative(dir, path))) files[relative(dir, path)] = createHash("sha256").update(await readFile(path)).digest("hex");
   }
   return files;
 }
@@ -111,6 +112,7 @@ for (const [name, recorded] of [["a block read", EXPECTED], ["the tags, sent in 
   test(`a body recorded from ${name} plans nothing when its page is unchanged, and no file changes`, async (context) => {
     const dir = await fixtureCopy(context);
     const id = await documentHolding(dir, recorded);
+    await ignoreRuns(dir);
     const before = await tree(dir);
     for (const accepted of [false, true]) {
       const planned = await plan(dir, recorded, accepted);
@@ -139,7 +141,7 @@ test("a text property with the mentions normalizes to this form (cli §5.14.10)"
     properties: { Name: { type: "title", title: [{ type: "text", text: { content: "Maria" }, plain_text: "Maria" }] }, Summary: { type: "rich_text", rich_text: rich } } }] };
   const [input, output] = [join(dir, "..", "reply.json"), join(dir, "..", "snapshot.json")];
   await writeFile(input, JSON.stringify(reply));
-  const result = await brain(["sync", "snapshot", "--input", input, "--output", output, "--brain", dir, "--now", NOW, "--json"]);
+  const result = await brain(["sync", "snapshot", "--input", input, "--input", await emptyReplies(dir, join(dir, "..", "replies"), NOW, ["people"]), "--output", output, "--brain", dir, "--now", NOW, "--json"]);
   assert.equal(result.code, 0, result.stdout);
   assert.equal(JSON.parse(await readFile(output, "utf8")).rows[0].properties.Summary, `${DATES.join("; ")}; `);
 });
