@@ -265,6 +265,12 @@ With the author's yes to read it, the agent reads **every** page of the template
 node scripts/skills-pages-check.mjs <pages.json>
 ```
 
+**In a user's own space, no clone is needed** (CC-422): the script ships in the package with the texts it reads. The user's agent, with their yes to read their Skills database, writes the same file outside the brain and runs the installed copy, `<product.path>` being `data.product.path` of `brain status --json`. It compares with the texts of the installed version, so `brain upgrade` and the migrations it names come first:
+
+```sh
+node "<product.path>/scripts/skills-pages-check.mjs" <pages.json>
+```
+
 It compares them with "Skills" of [notion/brain-assistant.md](../notion/brain-assistant.md) (Write minutes' body with [notion/minutes-format.md](../notion/minutes-format.md)), in either layout ([notion-space-design.md](notion-space-design.md) §5), and prints `same`, `differs`, `missing` or `extra` per skill. It reads no Notion: `same` is about the text in the file, and a mention counts by its page's name, so whether it opens the right page is First things first's check (spec/setup.md §6.4). Fix each with the author's yes, in the place that page keeps its text: replace a page that `differs`, publish a `missing` one ([Prompt 9](../notion/prompts/09-assistant-and-guide.md) §2), and move an `extra` page to the trash when brain-assistant.md no longer has its skill. (In a user's own Skills database, a skill they wrote themselves is `extra` too, and stays.) Read again until every skill is `same` and the script exits 0.
 
 **The release's U rows say so.** The row that publishes the release's template always carries the sentence "compare every skill page with notion/brain-assistant.md and trash a retired one", and the row for the author's own space says the same for their Skills database.

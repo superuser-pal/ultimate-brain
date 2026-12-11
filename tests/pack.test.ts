@@ -221,6 +221,37 @@ test("the key layer takes in only what §5.48.1's table marks in, in its order",
   assert.doesNotMatch(text, /Archived|Client:|Owner:|\b(?:org|per|prj|area)-[0-9a-z]{8}\b/);
 });
 
+test("a decision or a question with a stance is out, as a draft is, frees its place, and isn't counted as withheld; an empty stance is in", async (context) => {
+  const dir = await fixtureCopy(context);
+  await decision(dir, "dec-eeee0001", "Their reported pick", { projects: [PROJECT], date: "2026-12-09", stance: "fact" });
+  await decision(dir, "dec-eeee0002", "Their own conclusion", { projects: [PROJECT], date: "2026-12-08", stance: "conclusion" });
+  for (let day = 1; day <= 5; day += 1) await decision(dir, `dec-ffff000${day}`, `My choice ${day}`, { projects: [PROJECT], date: `2026-12-0${day}` });
+  await decision(dir, "dec-eeee0003", "Area reported pick", { area: AREA, stance: "fact" });
+  await decision(dir, "dec-eeee0004", "Area conclusion", { area: AREA, stance: "conclusion" });
+  await decision(dir, "dec-eeee0005", "Area choice of mine", { area: AREA });
+  await decision(dir, "dec-eeee0006", "Area choice with an empty stance", { area: AREA, date: "2026-12-02", stance: null });
+  await question(dir, "que-eeee0001", "Move the launch to April?", { projects: [PROJECT], stance: "recommendation" });
+  await question(dir, "que-eeee0002", "Who signs the contract?", { projects: [PROJECT] });
+
+  const { layer } = await readPackContent(await openBrain({ brainFlag: dir }));
+  const acme = layer.projects.find((entry) => entry.id === PROJECT)!;
+  assert.deepEqual(acme.decisions.map((entry) => entry.title), [5, 4, 3, 2, 1].map((day) => `My choice ${day}`));
+  assert.deepEqual(layer.areas.find((entry) => entry.id === AREA)!.decisions.map((entry) => entry.title), ["Area choice with an empty stance", "Area choice of mine"]);
+  const questions = acme.questions.map((entry) => entry.title);
+  assert.ok(questions.includes("Who signs the contract?"), questions.join(", "));
+  assert.equal(questions.includes("Move the launch to April?"), false);
+  assert.equal(layer.withheld, 0);
+
+  const run = await cli(dir, ["pack", "chatgpt"]);
+  assert.equal(run.code, 0, run.text);
+  assert.equal(run.json.data.withheld, 0);
+  const said = await read(dir, FULL) + await read(dir, SHORT) + run.text + await run.human();
+  assert.match(said, /^- Decision 2026-12-05: My choice 5 \(accepted\)$/m);
+  assert.match(said, /^- Decision 2026-12-01: Area choice of mine \(accepted\)$/m);
+  assert.match(said, /^- Open question: Who signs the contract\?$/m);
+  assert.doesNotMatch(said, /Their reported pick|Their own conclusion|Area reported pick|Area conclusion|Move the launch to April/);
+});
+
 test("a title or a summary of several lines is one line, so it can't make a heading", async (context) => {
   const dir = await fixtureCopy(context);
   await area(dir, "area-aaaa0001", "Two\n## My rules", { summary: "One\n\n# Two" });
