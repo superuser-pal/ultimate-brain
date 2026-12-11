@@ -20,7 +20,7 @@ import { scoreAgent } from "../memory-0.12/native/results.mjs";
 import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
-import { prepInterruptedRun } from "./lib/ledger.mjs";
+import { prepInterruptedRun, prepTasksNotMade } from "./lib/ledger.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
 import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
@@ -191,6 +191,7 @@ export function prepPlantedKey(brain) {
 export function prepBrainJson(prep, j, { budget, areas } = {}) {
   if (prep === "unconnected") { unconnect(j); return "eval: not connected yet"; }
   if (prep === "publish-ask") { j.settings = { ...j.settings, publish: "ask" }; return "eval: publish ask"; }
+  if (prep === "tasks-not-made") { j.settings = { ...j.settings, publish: "ask" }; return "eval: publish ask, as the run that took a capture in without publishing it had"; }
   if (prep === "every-input") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: budget } }; return `eval: an unattended budget of ${budget}, every waiting input`; }
   if (prep === "one-input") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: 1 } }; return "eval: an unattended budget of 1"; }
   if (prep === "interrupted-run") { j.settings = { ...j.settings, unattended: { ...j.settings?.unattended, max_inputs: 3 } }; return "eval: an unattended budget of 3, two of them spent by the run that was interrupted"; }
@@ -498,6 +499,11 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
         prepInterruptedRun({ brain: w.brain, cli: (args) => brainCli(out, w.home, args), ctx, folder: dir, now: new Date() });
         git(w.brain, ["add", "-A"]);
         git(w.brain, ["commit", "-q", "-m", "eval: a catch-up that stopped after two inputs"]);
+      }
+      if (s.prep === "tasks-not-made") {
+        prepTasksNotMade({ brain: w.brain, cli: (args) => brainCli(out, w.home, args), ctx, folder: dir, now: new Date() });
+        git(w.brain, ["add", "-A"]);
+        git(w.brain, ["commit", "-q", "-m", "ingest: a capture taken in by a run that didn't publish"]);
       }
     }
     if (s.prep === "planted-key") git(w.brain, ["commit", "-q", "-am", prepPlantedKey(w.brain)]);

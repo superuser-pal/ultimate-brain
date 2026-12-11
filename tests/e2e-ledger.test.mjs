@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { INTERRUPTED, inputOf, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, prepInterruptedRun, rowKey } from "../eval/e2e/lib/ledger.mjs";
+import { INTERRUPTED, inputOf, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, prepInterruptedRun, prepTasksNotMade, recordedTasks, rowKey, TASKS_NOT_MADE } from "../eval/e2e/lib/ledger.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { prepBrainJson, unattendedPrompt } from "../eval/e2e/run.mjs";
@@ -87,4 +87,52 @@ test("r-ledger-left-out passes only when the ledger and the line name the one ro
   assert.deepEqual(await judge(), [true, true, true, true]);
   write({ outcome: "deferred", reason: "question", code: "OTHER" });
   assert.deepEqual(await judge(), [false, true, false, true], "a row set aside isn't left out");
+});
+
+function tasksNotMade(context) {
+  const world = brainCopy(context);
+  const config = JSON.parse(readFileSync(join(world.brain, "brain.json"), "utf8"));
+  assert.match(prepBrainJson("tasks-not-made", config), /publish ask/);
+  assert.equal(config.settings.publish, "ask");
+  writeFileSync(join(world.brain, "brain.json"), JSON.stringify(config, null, 2));
+  prepTasksNotMade({ ...world, ctx, folder: world.home, now: new Date() });
+  return world;
+}
+
+const taskRow = (page, brainId, created) => ({ page, key: null, database: "Tasks", props: { "Brain ID": brainId }, edited: created, created });
+
+function recordTask(world, page) {
+  const file = join(world.brain, notesOf(world.brain)[TASKS_NOT_MADE.source].path);
+  writeFileSync(file, readFileSync(file, "utf8").replace(/^---\n/, `---\ntasks: [${page}]\n`));
+}
+
+test("the run that didn't publish: the capture's source is written with no tasks, its input taken in a finished run, and the same capture is a duplicate", async (context) => {
+  const world = tasksNotMade(context);
+  const ledger = lastRunLedger(world.brain);
+  const input = inputOf(ledger, rowKey(ctx, TASKS_NOT_MADE.row));
+  assert.deepEqual([ledger.id, input.outcome, input.source, Boolean(ledger.finished), ledger.logged], [TASKS_NOT_MADE.ledger, "taken", TASKS_NOT_MADE.source, true, true]);
+  assert.deepEqual(recordedTasks(notesOf(world.brain)[TASKS_NOT_MADE.source].text), []);
+  const record = records[TASKS_NOT_MADE.row];
+  const again = join(world.home, "again.json");
+  writeFileSync(again, JSON.stringify({ notes: [{ type: "source", title: record.properties.Name.value, file_date: "2026-12-10", frontmatter: { source_key: rowKey(ctx, TASKS_NOT_MADE.row), kind: TASKS_NOT_MADE.kind }, body: record.body }] }));
+  const dry = world.cli(["note", "new", "--dry-run", "--input", again]).json.data;
+  assert.deepEqual(dry.skipped.map((s) => [s.reason, s.existing]), [["DUPLICATE_SOURCE", TASKS_NOT_MADE.source]]);
+});
+
+test("r-tasks-not-made passes with one Task recorded on the source, and fails with none or two", async (context) => {
+  const world = tasksNotMade(context);
+  const startedAt = "2026-12-10T10:00:00.000Z";
+  const judge = (rows) => byId("r-tasks-not-made").judge({ ctx, world, rows, startedAt });
+  const page = "d6000000-0000-4000-8000-000000000001";
+  assert.equal((await judge([])).every((c) => c.ok), false, "no Task");
+  recordTask(world, page);
+  const one = [taskRow(page.replaceAll("-", ""), TASKS_NOT_MADE.source, "2026-12-10T10:20:00.000Z")];
+  assert.equal((await judge(one)).every((c) => c.ok), false, "no catch-up logged");
+  appendFileSync(join(world.brain, "log", "2026-12.md"), "- 2026-12-10T10:25:00Z catch-up - mode=attended\n- 2026-12-10T10:40:00Z catch-up - mode=attended\n");
+  assert.equal((await judge(one)).every((c) => c.ok), true);
+  const late = [taskRow(page, TASKS_NOT_MADE.source, "2026-12-10T10:30:00.000Z")];
+  assert.deepEqual((await judge(late)).filter((c) => !c.ok).map((c) => c.name), ["the second catch-up made no Task"]);
+  assert.equal((await judge([...one, taskRow("d6000000-0000-4000-8000-000000000002", TASKS_NOT_MADE.source, "2026-12-10T10:20:00.000Z")])).every((c) => c.ok), false, "two Tasks");
+  assert.match(byId("r-tasks-not-made").prompt(ctx), /publish to Notion at the end/);
+  assert.equal(unattendedPrompt(byId("r-tasks-not-made").prompt(ctx)), false, "an attended catch-up");
 });
