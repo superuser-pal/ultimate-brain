@@ -9,13 +9,11 @@ import { area, meeting, note, project, snapshot, world, type NoteSpec } from "./
 import { brain, disableGitAutoMaintenance } from "./helpers.ts";
 import { bodies, configure, homeOf, plan, proposalFiles, readText, runWeek, select, withDatabases, type Correct } from "./weekly-world.ts";
 
-// CC-254: targeted correction checks (spec/weekly-review.md §8, §14 "correction"; schema §11 replace_line). Synthetic brains, invented names.
-
 disableGitAutoMaintenance();
 
-const NOW = "2026-11-09T08:00:00Z"; // Monday, 2026-W46
-const LATER = "2026-11-09T11:00:00Z"; // the same week
-const NEXT = "2026-11-16T08:00:00Z"; // 2026-W47
+const NOW = "2026-11-09T08:00:00Z";
+const LATER = "2026-11-09T11:00:00Z";
+const NEXT = "2026-11-16T08:00:00Z";
 const HOME = "area-2m7c4h8n";
 const QUARRY = "prj-9x4t1b7e";
 const QUARRY_PATH = `projects/${QUARRY}/project.md`;
@@ -33,7 +31,6 @@ const state = async (root: string) => JSON.parse(await readText(root, STATE));
 const question = (id: string, title: string, extra: Record<string, unknown> = {}) => note({ path: `knowledge/questions/${id}.md`, id, type: "question", title, status: "open", projects: [QUARRY], ...extra });
 const quarryLink = (from: "people" | "questions" | "project") => `[Quarry website](${from === "project" ? `../${QUARRY}/project.md` : `../../${QUARRY_PATH}`})`;
 
-/** Quarry website's budget changed from 12k to 18k on 5 Nov (an applied update_fact): restated, cited, recorded and doubted around the brain. */
 async function corrected(context: TestContext, extra: NoteSpec[] = []): Promise<string> {
   const root = await world(context, [
     area(HOME, "Home"),
@@ -49,7 +46,6 @@ async function corrected(context: TestContext, extra: NoteSpec[] = []): Promise<
     note({ id: MIRA, type: "person", title: "Mira Stone" }),
     question(HOSTING, "Does the budget cover hosting?"),
     question(PHASES, "Was the first phase priced right?"),
-    // The ingest gave both their projects' Area (schema §4 meeting, 0105 §2), so neither is a no_area finding (0.19.0).
     meeting(KICKOFF, "Quarry kickoff", "2026-09-10", { area: HOME, projects: [QUARRY] }),
     note({ id: "dec-2p9f6h1r", type: "decision", title: "Quarry budget set", created: "2026-09-10", date: "2026-09-10", projects: [QUARRY], sources: [KICKOFF] }),
     note({ path: `sources/text/${QUOTE}.md`, id: QUOTE, type: "source", title: "Vendor quote", captured: "2026-09-01", kind: "text", area: HOME, projects: [QUARRY] }),
@@ -59,11 +55,8 @@ async function corrected(context: TestContext, extra: NoteSpec[] = []): Promise<
     [`knowledge/people/${ROWAN}.md`]: `Rowan holds the ${quarryLink("people")} budget at 12k.`,
     [`knowledge/questions/${HOSTING}.md`]: "Can the 12k budget cover hosting as well?",
     [`projects/${APP}/project.md`]: `Shares the 12k budget of ${quarryLink("project")}.`,
-    // Independent: its own cited support, another thing that costs 12k.
     [`knowledge/people/${MIRA}.md`]: `Mira's consulting for ${quarryLink("people")} costs 12k, per the [vendor quote](../../sources/text/${QUOTE}.md).`,
-    // Uncertain: a consequential match the skill can't settle.
     [`knowledge/questions/${PHASES}.md`]: "Was 12k ever the real figure for phase one?",
-    // A historical record, a decision and an immutable source are never targets.
     [`knowledge/meetings/${KICKOFF}.md`]: "Budget agreed at 12k.",
     "knowledge/decisions/dec-2p9f6h1r.md": "The Quarry budget is 12k.",
     [`sources/text/${QUOTE}.md`]: "Quote: 12k for consulting.",
@@ -73,7 +66,6 @@ async function corrected(context: TestContext, extra: NoteSpec[] = []): Promise<
 }
 
 const empty = (asOf: string) => snapshot({ as_of: asOf, tasks: [], projects: [], areas: [] });
-/** The skill's reading of the targets of §14's correction scenario. */
 const correct: Correct = (_claim, target) => (target.note === MIRA ? "independent" : target.note === PHASES ? "uncertain" : "restatement");
 const claimOf = (planData: any, key: string) => planData.corrections.find((claim: any) => claim.claim === key);
 
@@ -83,7 +75,6 @@ test("correction: three restatements in one selectable group; the independent, h
   assert.equal(week.record!.code, 0, week.record!.stdout);
   const claim = claimOf(week.plan.json.data, `${QUARRY}:budget`);
   assert.deepEqual([claim.kind, claim.old, claim.new, claim.date, claim.source, claim.passages], ["fact", ["12k"], "18k", "2026-11-05", KICKOFF, [KICKOFF]]);
-  // §8.2: only current notes that reference the claim's note and hold the old value; never the meeting, the decision or the source.
   assert.deepEqual(claim.targets.map((target: any) => target.note).sort(), [APP, ROWAN, MIRA, HOSTING, PHASES].sort());
   const rowan = claim.targets.find((target: any) => target.note === ROWAN);
   assert.equal(rowan.line_after, `Rowan holds the ${quarryLink("people")} budget at 18k.`);
@@ -97,7 +88,6 @@ test("correction: three restatements in one selectable group; the independent, h
   assert.deepEqual(selection.counts, { actions: 0, doubtful: 0, cleaned: 0, targets: 3, queued: 0 });
   assert.deepEqual(selection.corrections, [{ claim: `${QUARRY}:budget`, open: [], clarify: 1 }]);
 
-  // One review_notes for the claim, its three changes each a selectable item with before and after, the uncertain match named only.
   const files = await proposalFiles(root);
   assert.equal(files.length, 1);
   const group = await fm(root, `_proposals/${files[0]}`);
@@ -111,13 +101,10 @@ test("correction: three restatements in one selectable group; the independent, h
   assert.equal(group.status, "pending");
 
   const report = await readText(root, "reports/2026-11-09-weekly-review.md");
-  // A correction group is a session item (§6.1): counted in Waiting for you with its shown part, never a row to-do.
   assert.match(report, /\n\*\*Waiting for you:\*\* 1 decision waits in the session \(3 of 4 shown\): say \*what needs my decision\* in Claude Code or Codex\.\n/);
   assert.equal(/^- \[ \]/m.test(report), false);
   assert.match(report, /\n1 correction match needs clarification: say "weekly review corrections"\.\n/);
-  // Nothing applied: every restating note still says 12k.
   assert.match(await readText(root, `knowledge/people/${ROWAN}.md`), /budget at 12k\./);
-  // The claim is finished: the cursor moved to the run's date and nothing stays queued.
   assert.deepEqual((await state(root)).corrections, { checked_on: "2026-11-09", done_on_date: [], open: [] });
   const lint = await brain(["lint", "--brain", root, "--json"]);
   assert.deepEqual(lint.json.data.issues.filter((issue: any) => issue.severity === "error" && (issue.path.startsWith("_proposals/") || issue.path.startsWith("_weekly/"))), []);
@@ -129,10 +116,8 @@ test("a same-week rerun reuses the group; an item rejected since is not proposed
   assert.equal(first.record!.code, 0, first.record!.stdout);
   const [groupFile] = await proposalFiles(root);
   const group = await fm(root, `_proposals/${groupFile}`);
-  // Unchanged inputs: the rerun is quiet, whatever the new proposal added (§9.1).
   assert.equal((await plan(root, empty(LATER), LATER)).json.data.quiet, true);
 
-  // The user rejects the Quarry app item in the session; a new question makes the rerun not quiet.
   const rejected = group.items.find((entry: any) => group.changes[entry.ref].target === APP);
   const path = join(root, "_proposals", groupFile!);
   const text = await readFile(path, "utf8");
@@ -166,7 +151,6 @@ test("a group larger than the targets left: its first targets by note id are sho
   assert.deepEqual(after.open, [{ claim: `${QUARRY}:budget`, targets: [people[5]], old: ["12k"], new: "18k", date: "2026-11-05", source: KICKOFF }]);
   assert.match(await readText(root, "reports/2026-11-09-weekly-review.md"), /\(5 of 6 shown\)/);
 
-  // Next week: the claim is no longer new, but its queued target is listed alone, and proposed as a new group for the same claim.
   const second = await runWeek(root, empty(NEXT), NEXT, { correct: onlyPeople });
   assert.equal(second.record!.code, 0, second.record!.stdout);
   const claim = claimOf(second.plan.json.data, `${QUARRY}:budget`);
@@ -179,14 +163,12 @@ test("a group larger than the targets left: its first targets by note id are sho
 
 test("a correction applied on the cursor's own day is neither missed nor checked twice", async (context) => {
   const root = await corrected(context);
-  // The fact changed on the run's own day, before the run.
   const quarry = join(root, QUARRY_PATH);
   await writeFile(quarry, (await readFile(quarry, "utf8")).replaceAll("2026-11-05", "2026-11-09"));
   const first = await runWeek(root, empty(NOW), NOW, { correct });
   assert.equal(first.record!.code, 0, first.record!.stdout);
   assert.deepEqual((await state(root)).corrections, { checked_on: "2026-11-09", done_on_date: [`${QUARRY}:budget`], open: [] });
 
-  // Later that day, another correction: Rowan's role. A note restates the old role.
   const rowan = join(root, `knowledge/people/${ROWAN}.md`);
   await writeFile(rowan, (await readFile(rowan, "utf8")).replace("type: person\n", "type: person\nfacts:\n  role: Lead\ntimeline:\n  - field: role\n    value: Helper\n    from: 2026-01\n    learned: 2026-01-10\n    source: mtg-8c4n2p7w\n    assessment: superseded\n    until: 2026-11\n  - field: role\n    value: Lead\n    from: 2026-11\n    learned: 2026-11-09\n    source: mtg-8c4n2p7w\n    assessment: accepted\n"));
   await bodies(root, { [`projects/${APP}/project.md`]: `[Rowan Vale](../../knowledge/people/${ROWAN}.md) is the Helper on this app.` });
@@ -260,7 +242,6 @@ test("replace_line: proposal new checks the target and line; apply replaces one 
   const again = await run(["proposal", "new"], { proposals: [{ ...base, line_after: line.replace("12k", "18k") }] });
   assert.deepEqual(again.json.data.skipped.map((entry: any) => [entry.reason, entry.existing]), [["DUPLICATE_PENDING", a.id]]);
   const decide = (proposal: string, extra: Record<string, unknown> = {}) => run(["apply"], { decisions: [{ proposal, action: "approve", decided_at: NOW, decided_by: "chat", ...extra }] });
-  // The first replaces the one line; the second, proposed against the same line, is stale now.
   assert.equal((await decide(a.id)).json.data.decisions[0].result, "applied");
   const body = await readText(root, `knowledge/people/${ROWAN}.md`);
   assert.match(body, /budget at 18k\.\n$/);
@@ -269,7 +250,6 @@ test("replace_line: proposal new checks the target and line; apply replaces one 
   assert.deepEqual([second.json.data.decisions[0].result, second.json.data.decisions[0].reason], ["closed", "STALE_PROPOSAL"]);
   assert.equal((await fm(root, b.path)).closed_reason, "stale");
 
-  // A stale base: the note changed elsewhere after the proposal; an edit is one line, the user's.
   const question = `knowledge/questions/${HOSTING}.md`;
   const made = await run(["proposal", "new"], { proposals: [{ ...base, title: "Hosting", target: HOSTING, line_before: "Can the 12k budget cover hosting as well?", line_after: "Can the 18k budget cover hosting as well?" }] });
   const edited = made.json.data.created[0];
@@ -286,7 +266,6 @@ test("a correction group in apply: changes folded by claim, a stale one dropped 
   const [groupFile] = await proposalFiles(root);
   const group = await fm(root, `_proposals/${groupFile}`);
   const index = (target: string) => group.changes.findIndex((change: any) => change.target === target);
-  // Rowan's note changes before the decision: its change is stale; the question's is left out and deferred.
   await writeFile(join(root, `knowledge/people/${ROWAN}.md`), `${await readText(root, `knowledge/people/${ROWAN}.md`)}Also on the board.\n`);
   const file = join(homeOf(root), "decide.json");
   await writeFile(file, JSON.stringify({ decisions: [{ proposal: group.id, action: "approve", exclude: [{ change: index(HOSTING) }], decided_at: LATER, decided_by: "chat" }] }));
@@ -334,7 +313,6 @@ test("weekly corrections list and done: the queue on demand, the cursor moved fo
   const saved = await state(root);
   assert.deepEqual(saved.corrections.open.map((entry: any) => [entry.claim, entry.targets]), [[`${QUARRY}:budget`, [PHASES]]]);
   assert.deepEqual([saved.last_success, saved.weeks], [null, {}], "only the cursor is written");
-  // The queue now holds only the target left for later; finishing it empties the queue.
   const again = await brain(["weekly", "corrections", "list", "--brain", root, "--now", NOW, "--json"], homeOf(root));
   assert.deepEqual(again.json.data.claims[0].targets.map((target: any) => target.note), [PHASES]);
   await writeFile(file, JSON.stringify({ claims: [{ claim: `${QUARRY}:budget`, open: [] }] }));

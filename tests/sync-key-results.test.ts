@@ -7,10 +7,6 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// A goal's Key Results, changed in Notion, reach the goal's notion_fields as one update (cli.md §5.14.2, schema.md §4 goal; CC-458).
-// Before CC-458, sync plan made one update per Key Result, each from the goal's Git state and holding the row's raw Notion
-// properties (`Kind`, not `kind`), and sync apply refused each as INVALID_RESULT: 0.19.0-rc.1's end-to-end run, 21 failed.
-
 const NOW = "2026-12-10T09:00:00Z";
 const GOAL = "gol-4p9r2w6t";
 const GOAL_PAGE = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
@@ -47,8 +43,6 @@ const fieldsOf = async (dir: string) => parseFrontmatter(await readFile(join(dir
 test("a goal's Key Results changed in Notion are one update holding them all, and sync apply takes it (CC-458)", async (context) => {
   const dir = await fixtureCopy(context);
   const planned = await plan(dir, "snapshot", [goalRow(), servicePage, revenue, clients]);
-  // One update for the goal, its Key Results sorted by name then page id, in the goal note's shape (schema.md §4 goal):
-  // no Notion property names, no Goal relation, no Key Result Progress formula, a date as its day, empty values left out.
   assert.deepEqual(planned.updates, [{ id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.68, archived: false, key_results: [REVENUE, SERVICE_PAGE, CLIENTS] } }]);
   assert.deepEqual(planned.conflicts, []);
   const applied = await apply(dir, "snapshot", planned);
@@ -56,7 +50,6 @@ test("a goal's Key Results changed in Notion are one update holding them all, an
   assert.deepEqual((await fieldsOf(dir)).key_results, [REVENUE, SERVICE_PAGE, CLIENTS]);
   const lint = await brain(["lint", "--brain", dir, "--json"]);
   assert.ok(!lint.stdout.includes(GOAL_PATH), lint.stdout);
-  // Once applied, the same rows plan nothing.
   assert.deepEqual((await plan(dir, "again", [goalRow(), servicePage, revenue, clients])).updates, []);
 });
 
@@ -65,10 +58,8 @@ test("Progress and Key Results changed together are still one update; Progress s
   const planned = await plan(dir, "snapshot", [revenue, goalRow(0.7), servicePage]);
   assert.equal(planned.updates.length, 1);
   assert.deepEqual(planned.updates[0], { id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.7, archived: false, key_results: [REVENUE, SERVICE_PAGE] } });
-  // Progress is a Notion-owned field (notion_fields), never a correction of a brain-owned one.
   assert.deepEqual(planned.corrections, []);
   await apply(dir, "snapshot", planned);
-  // Progress alone changing again keeps the Key Results: the goal's update holds both.
   const next = await plan(dir, "progress", [goalRow(0.75), revenue, servicePage]);
   assert.deepEqual(next.updates, [{ id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.75, archived: false, key_results: [REVENUE, SERVICE_PAGE] } }]);
 });
@@ -79,10 +70,8 @@ test("a goal's Key Results are those the snapshot holds: one gone from Notion le
   const removed = await plan(dir, "removed", [goalRow(), revenue, clients]);
   assert.deepEqual(removed.updates, [{ id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.68, archived: false, key_results: [REVENUE, CLIENTS] } }]);
   await apply(dir, "removed", removed);
-  // A snapshot with no Key Results row at all (the database not read) leaves them as they are.
   const goalOnly = await plan(dir, "goal-only", [goalRow(0.5)]);
   assert.deepEqual(goalOnly.updates, [{ id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.5, archived: false, key_results: [REVENUE, CLIENTS] } }]);
-  // A Key Result whose goal row isn't in the snapshot still lands, on the goal's stored fields.
   const krOnly = await plan(dir, "kr-only", [revenue, { ...clients, properties: { ...clients.properties, Current: 2 } }]);
   assert.deepEqual(krOnly.updates, [{ id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.68, archived: false, key_results: [REVENUE, { ...CLIENTS, current: 2 }] } }]);
 });
@@ -97,7 +86,6 @@ test("a Key Result with no Name or no Kind is a conflict, and the goal keeps its
   assert.deepEqual(planned.updates, [{ id: GOAL, notion_fields: { as_of: NOW, status: "Active", progress: 0.68, archived: false, key_results: [{ ...REVENUE, current: 7000 }, SERVICE_PAGE] } }]);
   const applied = await apply(dir, "incomplete", planned);
   assert.deepEqual(applied.updates.map((u: { id: string; result: string }) => [u.id, u.result]), [[GOAL, "applied"]]);
-  // A Kind the brain doesn't know is ignored, and the stored entry stays as well.
   const objective = { ...servicePage, properties: { ...servicePage.properties, Kind: "Objective" } };
   const unknown = await plan(dir, "unknown-kind", [goalRow(), { ...revenue, properties: { ...revenue.properties, Current: 7000 } }, objective]);
   assert.deepEqual(unknown.ignored, [{ database: "key_results", page_id: kr(2), brain_id: null, property: "Kind", reason: "UNKNOWN_OPTION" }]);

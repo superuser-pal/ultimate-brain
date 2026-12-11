@@ -1,4 +1,3 @@
-// CC-372: the guides, Brain Assistant's texts and the template's text for the weekly row and for scheduling on a Mac and on Windows (decision 0110). Text checks only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,7 +13,6 @@ function section(text: string, start: string, end: string): string {
   return text.slice(from, to < 0 ? undefined : to);
 }
 
-// The files this task owns. The vendored skills (CC-371) and the CLI's own text (CC-369) say the same through their own tasks.
 const GUIDES = [
   "README.md",
   "docs/setup.md",
@@ -72,7 +70,6 @@ test("Weekly review reads the two parts, decides nothing in the row, and ends wi
   assert.match(weekly, /Show the change toggle/);
   assert.ok(weekly.includes("Then set this row's Brain Status to Ready: the next catch-up applies your ticks."));
   assert.match(weekly, /none marked as a suggestion/, "Focus first suggests no value (the author's answer of 2026-11-20)");
-  // CC-384: the answer line names only the task options.
   const step8 = section(weekly, "\n8. ", "\n9. ");
   assert.match(step8, /The answer line names only these numbered task options: no row label \(A1, U1, C1\), and never the word tick\. The row's items are only ever ticked in the row\./);
   const examples = [...weekly.matchAll(/"Answer like ([^"]*)"/g)].map((match) => match[1]);
@@ -128,8 +125,6 @@ test("migration 0030's part D: the three texts by hand, each with its already-do
   assert.match(d, /Neither holds "6\. Then ask me about the task items in rounds of at most five" \(A3's text\) or "Ask me nothing to decide:"/);
   assert.match(d, /replace "not here\." with "not here, except a Weekly row's Actions and clean-up items, which I tick in that row\."/);
   const assistant = await read("notion/brain-assistant.md");
-  // A later migration may replace a passage part D quotes: brain-assistant.md then holds the replacement, and that
-  // migration names both (0032's A11 renames the brief toggles, decision 0121 §7).
   const replacedLater: Record<string, { migration: string; now: string }> = {
     "- Never touch a project's or area's \"Brief\"": { migration: "notion/migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md", now: "- Never touch a project's \"Project brief\"" },
   };

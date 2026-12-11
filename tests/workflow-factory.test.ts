@@ -1,4 +1,3 @@
-// A Factory as a workflow's destination (CC-397; spec/connected-workflows.md §2, §3.5, §4.1, §8.4, §12; decision 0113 §3, §4, §7).
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -20,7 +19,6 @@ const STATUS_MAP = { todo: "To Do", in_progress: "Doing", waiting: "Waiting On",
 const page = (n: number) => `6f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a${n.toString(16).padStart(2, "0")}`;
 
 interface Task { page: string; brain_id: string | null; title: string; status: string | null; archived: boolean; in_trash: boolean; edited: string; factory?: boolean }
-/** A task as the snapshot has it, with a Factory unless `factory: undefined`. */
 const task = (n: number, title: string, status: string | null = "To Do", extra: Partial<Task> = {}): Task =>
   ({ page: page(n), brain_id: null, title, status, archived: false, in_trash: false, edited: "2026-12-10T08:00:00Z", factory: true, ...extra });
 
@@ -30,7 +28,6 @@ async function temp(context: TestContext): Promise<string> {
   return path;
 }
 
-/** A brain with Factories on, and the folder of a linked repo (`acme-api`) and of a plain folder, each a Factory. */
 async function setup(context: TestContext, edit: (config: any) => void = () => {}) {
   const repo = await temp(context);
   const folder = await temp(context);
@@ -83,8 +80,6 @@ const code = (result: { json: any }) => result.json?.error?.code;
 const pointer = (result: { json: any }) => result.json?.error?.details?.[0]?.pointer;
 const FULL = { work_type: "Software", logging_level: "Full durable record", log_artifacts: [] };
 
-// ---------------------------------------------------------------- new (§3.5, §12)
-
 test("workflow new: a Factory as the destination, its record and its pointer; a linked repo's sets folder.repo", async (context) => {
   const c = await setup(context);
   const wf = await c.connect();
@@ -113,8 +108,6 @@ test("workflow new refuses: the module off, the relation not mapped, an unknown 
   const archived = await setup(context, (config) => { config.factories[1].archived = true; });
   assert.equal(code(await archived.create()), "UNKNOWN_ID");
 });
-
-// ---------------------------------------------------------------- set: move and end (§3.5)
 
 test("workflow set moves a Project's workflow to its folder's own Factory: ids kept, nothing else a destination, and nothing moves back", async (context) => {
   const c = await setup(context);
@@ -147,8 +140,6 @@ test("ending a plain folder's workflow archives its Factory in the same commit; 
   assert.equal((await c.set(linked, { state: "ended" })).code, 0);
   assert.equal((await c.config()).factories[0].archived, undefined);
 });
-
-// ---------------------------------------------------------------- reconcile (§4.1, §8.4)
 
 test("the snapshot's destination is the short form for a Factory alone", async (context) => {
   const c = await setup(context);
@@ -196,7 +187,6 @@ test("a task with a Factory and no Brain ID is the user's instruction: no UNKNOW
   assert.deepEqual([data.needs_you, data.ops, data.routine], [[], [], []]);
   assert.deepEqual((await c.show(wf)).items, []);
 
-  // Under a Project connected elsewhere, the same task is not that workflow's question; one with no Factory still is.
   const project = await c.connect({ folder_path: c.repo, folder: { repo: "acme-api" }, destination: { project: PROJECT } });
   const other = await c.reconcileOk(project, [task(1, "Speed up login"), task(4, "By hand under the Project", "To Do", { factory: undefined }), task(5, "Not a Factory's", "To Do", { factory: false })], FULL);
   assert.deepEqual(other.needs_you.map((entry: any) => entry.kind), ["UNKNOWN_TASK", "UNKNOWN_TASK"]);
@@ -225,7 +215,6 @@ test("reconcile: open_tasks lists To Do, Doing and empty, in progress first, wit
 });
 
 test("a task under a Project that isn't the Factory's stays the Factory's: listed, taken and reconciled as any other", async (context) => {
-  // The snapshot carries no Project: the Factory relation alone puts a task there (§8.4), so `acme-api`'s Projects are never read here.
   const c = await setup(context, (config) => { config.repos[0].projects = []; });
   const wf = await c.connect({ folder_path: c.repo, destination: { factory: "fac-7k2m9q4x" } });
   const other = task(1, "Under another Project");
@@ -236,8 +225,6 @@ test("a task under a Project that isn't the Factory's stays the Factory's: liste
   const [op] = (await c.show(wf)).ops;
   assert.deepEqual([op.kind, Object.hasOwn(op.payload, "project")], ["update_task", false]);
 });
-
-// ---------------------------------------------------------------- taking a task (§8.4)
 
 test("item put with task: one command saves the item, its origin and its page; the next reconcile sends the Brain ID and Doing", async (context) => {
   const c = await setup(context);
@@ -287,9 +274,7 @@ test("TASK_TAKEN: an item of any open workflow has the page, or the Brain ID is 
   assert.deepEqual([code(elsewhere), elsewhere.json.error.details], ["TASK_TAKEN", { workflow: null, item: null, holder: null }]);
   assert.equal(await c.git("rev-parse", "HEAD"), head);
   assert.equal((await c.take(other, task(3, "A meeting's", "To Do", { brain_id: "mtg-5r2k8v3a" }))).code, 0, "another kind of Brain ID holds nothing");
-  // The workflow ended: its task is free again.
   assert.equal((await c.set(wf, { state: "ended" })).code, 0);
-  // But a Brain ID that is one of its items' still holds it, whatever the page (§8.4).
   const held = await c.take(other, { ...mine, page: page(4), brain_id: id });
   assert.deepEqual([code(held), held.json.error.details.workflow, held.json.error.details.item], ["TASK_TAKEN", wf, id]);
   assert.equal((await c.take(other, mine)).code, 0);
@@ -302,7 +287,6 @@ test("the user's status wins: changed on both sides, Notion's is adopted with no
   await c.take(wf, mine);
   const id = (await c.show(wf)).items[0].id;
   await c.ok(["workflow", "item", "claim", wf, id, "--by", "Claude Code"]);
-  // The record says Doing since the take; meanwhile the user set Done.
   const data = await c.reconcileOk(wf, [{ ...mine, status: "Done" }]);
   assert.deepEqual(data.needs_you, []);
   const [item] = (await c.show(wf)).items;
@@ -322,8 +306,6 @@ test("a task taken with an empty status keeps the user's later status", async (c
   assert.equal(op.payload.status, "Doing", "unchanged in Notion: the record's goes out");
   assert.equal((await c.show(wf)).items[0].status, "in_progress");
 });
-
-// ---------------------------------------------------------------- what a Factory's workflow never does (§8.4, §9)
 
 test("adopt takes only Notion's own tasks on a Factory: a plan item never becomes a row", async (context) => {
   const c = await setup(context);
@@ -346,8 +328,6 @@ test("workflow summary refuses a Factory's workflow and names factory overview",
   assert.equal(code(result), "USAGE");
   assert.ok(result.json.error.message.includes("factory overview"));
 });
-
-// ---------------------------------------------------------------- render (§6.1, §12; 0113 §9, 0114)
 
 test("workflow render: a new item's task gets the Factory and the Factory's Area, and no Project; one not published waits", async (context) => {
   const c = await setup(context);

@@ -1,5 +1,3 @@
-// CC-356: the minutes layout (decision 0106 §13): the prompt, Check minutes, the template's example meeting and migration 0029's part C.
-// Text checks only; the parser's tests are in lean-minutes.test.ts.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +7,6 @@ const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 const MIGRATION = "notion/migrations/0029-new-task-on-home-clean-email-and-the-minutes-layout.md";
 
-/** The minutes prompt: the fenced text block of minutes-format.md. */
 async function prompt(): Promise<string> {
   const text = await read("notion/minutes-format.md");
   const start = text.indexOf("```text\n") + "```text\n".length;

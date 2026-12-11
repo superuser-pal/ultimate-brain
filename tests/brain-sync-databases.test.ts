@@ -4,8 +4,6 @@ import { test } from "node:test";
 
 import { DATABASES } from "../src/lib/sync.ts";
 
-// Every database `sync plan` accepts must be read by the brain-sync skill and named in its formats and in the spec: a database the
-// skill leaves out is never pulled, and its edits are lost to the brain (U-18; #216, where Domains was missed).
 const NAMES: Record<string, string> = {
   domains: "Domains", areas: "Areas", goals: "Goals", key_results: "Key Results", projects: "Projects", people: "People", orgs: "Orgs",
   decisions: "Decisions", questions: "Questions", documents: "Documents", review: "Review", inbox: "Inbox", tasks: "Tasks",

@@ -16,7 +16,6 @@ test("query returns deterministic ranked candidates, the superseded decision rig
   assert.equal(run.code, 0, run.stdout);
   assert.deepEqual(run.json.data.tokens, ["auth"]);
   const candidates = run.json.data.candidates;
-  // The superseded decision scores almost as high; §5.13 step 5 places it right after its successor, marked.
   assert.deepEqual(candidates.slice(0, 2).map((candidate: { id: string; score: number; superseded_by?: string }) => [candidate.id, candidate.score, candidate.superseded_by]), [
     ["dec-7k2m9q4x", 1.1995, undefined], ["dec-2p9f6h1r", 1.1657, "dec-7k2m9q4x"],
   ]);
@@ -45,9 +44,6 @@ test("query scores one note as one BM25 document: title and aliases ×3, summary
   };
   const context: QueryContext = { repo: null, project: null, area: null };
   const [candidate] = rankCandidates([note], ["auth"], new Set(["concept"]), context, (kept) => kept);
-  // Terms: title and alias [auth decision authentication] ×3 (9; `auth` matches 6), summary [auth summary] ×2 (4; 2),
-  // other strings [con 00000001 concept auth team 2026 12 03] (8; 1), body [auth one auth two auth three auth four] (8; 4).
-  // One note: N 1, df 1, |d| = avgdl = 29, f 13.
   assert.equal(candidate!.score, Math.round(Math.log(1 + 0.5 / 1.5) * 13 * 2.5 / (13 + 1.5) * 10_000) / 10_000);
   assert.equal(candidate!.score, 0.6448);
   assert.equal(candidate!.snippets.length, 3);
@@ -66,8 +62,6 @@ test("query applies linked repository project context and explicit type selectio
   });
   const plainDecision = plain.json.data.candidates.find((candidate: { id: string }) => candidate.id === "dec-7k2m9q4x");
   const contextDecision = contextual.json.data.candidates.find((candidate: { id: string }) => candidate.id === "dec-7k2m9q4x");
-  // The context's project is the subject when the question names none (step 3a): its note adds the attribute terms' sum (here
-  // every term, so step 3's sum again) and the boost adds 3, before rounding.
   assert.ok(Math.abs(contextDecision.score - (2 * plainDecision.score + 3)) <= 0.0002 + 1e-9, "the subject's sum and the boost of 3");
 
   const views = await brain(["query", "--candidates", "acme", "--types", "view", ...BRAIN]);
@@ -119,7 +113,6 @@ test("query reads the .brain that brain link writes: plain (no context), --proje
   const find = (run: { json: { data: { candidates: Array<{ id: string; score: number }> } } }) => run.json.data.candidates.find((candidate) => candidate.id === "dec-7k2m9q4x")!.score;
   assert.ok(Math.abs(find(contextual) - (2 * find(plain) + 3)) <= 0.0002 + 1e-9, "the project is the subject (step 3a) and the boost adds 3");
 
-  // From inside the repo, without --repo: the CLI reads the current folder's .brain (cli.md §5.13 step 4).
   const previous = process.cwd();
   process.chdir(projectRepo);
   try {

@@ -35,7 +35,6 @@ async function lintErrors(dir: string): Promise<unknown[]> {
   return lint.json.data.issues.filter((issue: { severity: string }) => issue.severity === "error");
 }
 
-/** The frontmatter of the note or proposal with this id. */
 async function byId(dir: string, id: string): Promise<Record<string, any>> {
   for (const path of await readdir(dir, { recursive: true })) {
     if (!path.endsWith(".md")) continue;
@@ -49,7 +48,6 @@ async function byId(dir: string, id: string): Promise<Record<string, any>> {
 
 const decided = (proposal: string, action: string, extra: Record<string, unknown> = {}) => ({ proposal, action, decided_at: "2026-12-10T08:00:00Z", decided_by: "notion", ...extra });
 
-/** One ingest of the sync: a new decision, a link, a fact change and a text addition. */
 async function ingestAll(dir: string) {
   const note = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Launch in March", frontmatter: { summary: "The Acme launch moves to March.", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: "We launch in March.\n" }] });
   assert.equal(note.code, 0, note.stdout);
@@ -64,7 +62,6 @@ async function ingestAll(dir: string) {
   return { created: created.json.data.created as Array<{ id: string; kind: string; path: string }>, decision };
 }
 
-/** The same ingest as a row written before 0.16.0 holds it: the fact change folded first among its changes (0045). */
 async function ingest(dir: string): Promise<{ row: Record<string, any>; decision: string }> {
   const { created, decision } = await ingestAll(dir);
   const row = created.find((entry) => entry.kind === "review_notes")!;

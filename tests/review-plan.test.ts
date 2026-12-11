@@ -24,7 +24,6 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
   return brain([...args, ...extra, "--brain", dir, "--now", now, "--json"]);
 }
 
-/** A Review row of the new layout as 0.15.x published it, read by the 0.16.0 transition (cli §5.14.8): a fact change, a text addition and a link. */
 async function published(dir: string) {
   const created = await run(dir, ["proposal", "new"], { proposals: [
     { kind: "review_notes", source: SYNC, notes: [] },
@@ -43,7 +42,6 @@ async function published(dir: string) {
 const row = (id: string, review: Record<string, unknown> | undefined, props: Record<string, unknown> = {}) => ({ database: "review", page_id: PAGE, last_edited: AFTER, properties: { "Brain ID": id, State: "Pending", ...props }, ...(review === undefined ? {} : { review }) });
 const submitted = (body: string, extra: Record<string, unknown> = {}) => ({ decided: true, decided_at: NOW, accept_all: false, page_edited_at: NOW, body_markdown: body, ...extra });
 const plan = async (dir: string, rows: unknown[], now = AFTER) => (await run(dir, ["sync", "plan", "--review-transition"], { as_of: now, rows }, now)).json.data;
-/** Replace the Decision line of the section with this item id. */
 const decide = decideItem;
 
 test("nothing is read until Decided is ticked: tokens typed in the page are ignored", async (context) => {
@@ -60,7 +58,7 @@ test("Submit decisions reads each item's token: one accepted and edited, one rej
   const { id, body, ids } = await published(dir);
   let page = decide(body, ids[0]!, "Accept");
   page = decide(page, ids[1]!, "Reject");
-  page = page.replace("2027-03", "2027-04"); // the user edits the proposed fact value of the first item
+  page = page.replace("2027-03", "2027-04");
   const out = await plan(dir, [row(id, submitted(page))]);
   assert.equal(out.review_decisions.length, 1);
   const [decision] = out.review_decisions;
@@ -110,7 +108,6 @@ test("an edit in a later minute than Decided at invalidates the row; the same mi
 test("a canonical base change holds Accept (BASE_CHANGED) but not Reject, and an item without a baseline is held", async (context) => {
   const dir = await fixtureCopy(context);
   const { id, body, ids } = await published(dir);
-  // The project's launch date changes in Git after the page was rendered: the fact item's base moved.
   const projectPath = "projects/acme-website/project.md";
   await writeFile(join(dir, projectPath), (await readFile(join(dir, projectPath), "utf8")).replace("launch_date: 2027-02", "launch_date: 2027-05"));
   const accept = await plan(dir, [row(id, submitted(decide(body, ids[0]!, "Accept")))]);
@@ -209,7 +206,6 @@ test("a plan with malformed review keys is refused, and an old plan without them
 test("a Review body written by markdown on create reads back as Notion returns it with every proposed_hash unchanged (decision 0068)", async (context) => {
   const dir = await fixtureCopy(context);
   const { id, body, ids } = await published(dir);
-  // Notion's markdown read gives a toggle's children indented by a tab.
   const notion = body.replace(/(<summary>Proposed final wording<\/summary>\n)([\s\S]*?)(\n<\/details>)/g, (_all, open: string, children: string, close: string) => open + children.split("\n").map((line) => (line === "" ? line : `\t${line}`)).join("\n") + close);
   assert.notEqual(notion, body, "the read-back differs from the rendered text");
   const untouched = await plan(dir, [row(id, { decided: false, decided_at: null, accept_all: false, page_edited_at: AFTER, body_markdown: notion })]);

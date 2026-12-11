@@ -11,14 +11,6 @@ import { run } from "./skills-fixtures.ts";
 import { skillsDiffer } from "../src/lib/upgrade-projects.ts";
 import { aroundBlock, blockOf, changedPaths, oldInstallation, PROJECT, PROJECTS, treeDigest, type OldInstallation, type ProjectName } from "./upgrade-0-12-fixture.ts";
 
-/**
- * CC-184 (decision 0077 §4): one `brain upgrade` brings the brain and every registered linked project to the corrected
- * instructions and skills, keeps what each project wrote itself, and reports what it couldn't finish.
- *
- * The acceptance runs on a synthetic 0.12.0 installation made with the published package (tests/upgrade-0-12-fixture.ts); the
- * other cases of cli.md §5.15 step 9 run on the fixture brain with the CLI under test, offline.
- */
-
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
 const NOW = "2026-11-10T10:00:00Z";
@@ -33,25 +25,21 @@ async function text(path: string): Promise<string> {
   return readFile(path, "utf8");
 }
 
-/** The per-project report of `brain upgrade --json` (cli.md §5.15 step 9), by name. */
 function projectsOf(run: { json: any }): Map<string, { state: string; reason: string | null; message: string | null; files: Array<{ path: string; action: string }> }> {
   const list = (run.json?.data?.projects ?? []) as Array<{ name: string; state: string; reason: string | null; message: string | null; files: Array<{ path: string; action: string }> }>;
   return new Map(list.map((project) => [project.name, project]));
 }
 
-/** `brain upgrade` by the CLI under test, with `HOME` set, so global competing copies are looked for (skills-delivery §5.2). */
 async function upgrade(install: OldInstallation, ...extra: string[]) {
   return run(["upgrade", "--brain", install.brain, "--now", NOW, ...extra], { product: await testPackageRoot(), home: install.home });
 }
 
-/** Digests of the brain and every project folder, keyed by folder. */
 async function digests(install: OldInstallation): Promise<Map<string, Map<string, string>>> {
   const out = new Map<string, Map<string, string>>();
   for (const [name, path] of [["brain", install.brain], ...Object.entries(install.projects)] as Array<[string, string]>) out.set(name, await treeDigest(path));
   return out;
 }
 
-/** Every file a skill of the lock lists, in both trees of `root`, holds the brain's pinned bytes. */
 async function assertPinnedSkills(install: OldInstallation, root: string, target: string): Promise<void> {
   const lock = JSON.parse(await text(join(install.brain, "skills.lock.json")));
   for (const skill of lock.snapshot.skills.filter((entry: { targets: string[] }) => entry.targets.includes(target))) {
@@ -112,7 +100,6 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
       assert.deepEqual(aroundBlock(now), owned[file], `owned ${file}: the project's text is unchanged`);
       assert.equal(blockOf(now), blockOf(await text(join(projects.owned, "AGENTS.md"))), `owned ${file}: Claude Code's copy of the block is the corrected one`);
     }
-    // Projects are not committed: `link` never commits either.
     assert.notEqual((await exec("git", ["status", "--porcelain"], { cwd: projects.plain, env: install.env })).stdout, "");
   });
 
@@ -147,7 +134,6 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
     const lock = JSON.parse(await text(join(install.brain, "skills.lock.json")));
     assert.deepEqual([lock.snapshot.name, lock.snapshot.version], [vendored.name, vendored.version], "the brain is pinned to the vendored snapshot");
     assert.deepEqual(first.json.data.skills.from, { name: old.name, version: old.version });
-    // Every file of the vendored snapshot, in both agents' trees: the brain's skills in the brain, the linked skills in each upgraded project.
     const targets: Array<[string, string]> = [[install.brain, "brain"], ...UPGRADED.map((name) => [projects[name], "linked_repo"] as [string, string])];
     for (const [root, target] of targets) {
       for (const skill of vendored.skills.filter((entry: { targets: string[] }) => entry.targets.includes(target))) {
@@ -157,7 +143,6 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
         }
       }
     }
-    // brain-query, the skill an agent in a linked project answers with, changed between the two snapshots, and the projects hold the new one.
     const before = await text(join(install.package.root, ".agents/skills/brain-query/SKILL.md"));
     const after = await text(join(REPO, ".agents/skills/brain-query/SKILL.md"));
     assert.notEqual(after, before);
@@ -184,18 +169,14 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
   });
 
   await context.test("a folder linked with brain link alone is outside the upgrade, and the output says how to bring it in", () => {
-    // The user's choice of 2026-11-10 (spec/eligibility.md §11 step 3): only brain.json `repos` entries count.
     assert.deepEqual(changedPaths(before.get("unregistered")!, afterSecond.get("unregistered")!), []);
     assert.equal(reported.has("unregistered"), false);
     assert.match(human.stdout, /^Folders linked with brain link alone aren't tracked by the upgrade: register them with brain repo add, or run brain link there again\.$/m);
   });
 });
 
-// The other cases of step 9's table, on the fixture brain with the CLI under test (no published package, no network).
-
 const AT = "2026-12-03T10:22:00Z";
 
-/** The fixture brain, with `names` linked by the CLI under test and registered in `repos`; HOME is an empty temp folder. */
 async function linkedBrain(context: import("node:test").TestContext, names: string[], register = names): Promise<{ dir: string; home: string; repo: (name: string) => string }> {
   const dir = await fixtureCopy(context);
   const home = join(dir, "..", "home");
@@ -240,7 +221,6 @@ test("a missing block, a CLAUDE.md block that differs, a global copy and a malfo
   assert.equal(run.code, 1);
   assert.match(run.json.data.next.at(-1), /^Start fresh agent sessions/);
 
-  // A global copy of a linked skill competes in every project (skills-delivery §5.2): the one fine project becomes unfinished too.
   await mkdir(join(home, ".claude/skills/brain-query"), { recursive: true });
   const global = await upgradeIn(dir, home);
   assert.deepEqual([global.projects.get("fine")!.state, global.projects.get("fine")!.reason], ["unfinished", "conflicting_copies"]);

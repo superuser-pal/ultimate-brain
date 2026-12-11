@@ -1,5 +1,3 @@
-// Black-box tests for CC-102 slice 2b: `brain workflow reconcile`, `resolve` and `adopt preview/apply`
-// (spec/connected-workflows.md §§3, 5, 6.2, 7, 8, 10, 11, 12, 14). Written before the code exists.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -31,7 +29,6 @@ const task = (pageId: string, brainId: string | null, title: string, status: str
 
 interface Options { start?: boolean; read_at?: string; now?: string; destination?: Record<string, unknown>; extra?: Record<string, unknown> }
 
-/** A brain with the Tasks (and Documents) module on, a clean Git history, and one connected workflow on a temp folder. */
 async function setup(context: TestContext) {
   const dir = await committedFixture(context, { message: "base", edit: (config) => { config.modules = { tasks: true, documents: true }; } });
   const scratch = dirname(dir);
@@ -91,7 +88,6 @@ async function setup(context: TestContext) {
   };
   const opState = (op: string, state: string, extra: string[] = [], now = NOW) => call(["workflow", "op", "state", wf, op, "--state", state, ...extra], now);
 
-  /** Opens and completes the item's create_task, as the skill does; the Notion task then has the page `pageId`. */
   const publish = async (id: string, pageId: string, others: Task[] = []) => {
     await reconcileOk(others);
     const op = (await openOps(id, "create_task"))[0];
@@ -117,7 +113,6 @@ async function setup(context: TestContext) {
   const resolve = async (answers: { id: string; choice: string }[], rev?: number) =>
     call(["workflow", "resolve", wf, "--rev", String(rev ?? (await show()).workflow.rev), "--input", await file({ answers })]);
 
-  /** An item published with a page, then renamed on both sides: BOTH_CHANGED. */
   const bothChanged = async () => {
     const p = await published("Draft the spec", page(1));
     assert.equal((await patchItem(p.id, { title: "Draft the spec (mine)" })).code, 0);
@@ -145,8 +140,6 @@ const gh = (title: string, meaning: string, extra: Record<string, unknown> = {})
 const notionItem = (pageId: string, title: string, rawStatus: string, meaning: string, brainId: string | null = null) =>
   ({ origin: { kind: "notion", ref: "tasks", key: pageId }, title, body: "", raw_status: rawStatus, meaning, depends_on: [], url: null, brain_id: brainId });
 const CONVENTION = { rule: "Status lives in TASKS.md", source: "AGENTS.md", choice: "decline" };
-
-// ---------------------------------------------------------------- reconcile: operations
 
 test("reconcile --start opens one create_task for an item with notion null, and a second run opens no other", async (context) => {
   const c = await setup(context);
@@ -188,14 +181,11 @@ test("an in_flight operation less than 10 minutes old is not replaced, stays in 
   assert.ok(data.busy.includes(op.id));
   const after = await c.openOps(id, "create_task");
   assert.deepEqual([after.length, after[0].id, after[0].state, after[0].payload.title], [1, op.id, "in_flight", "Add rate limiting"]);
-  // Less than 10 minutes old, it stays in flight even when Notion already has the task: nothing is resolved yet.
   const found = await c.reconcileOk([task(page(2), id, "Add rate limiting")], { read_at: "2026-12-10T09:05:00Z" });
   assert.ok(found.busy.includes(op.id));
   assert.equal((await c.openOps(id, "create_task"))[0].state, "in_flight");
   assert.equal((await c.item(id)).notion, null);
 });
-
-// ---------------------------------------------------------------- reconcile: interruption (§10.2)
 
 test("an interrupted create_task resolves to the task whose Brain ID is the item id, without a second task", async (context) => {
   const c = await setup(context);
@@ -223,8 +213,6 @@ test("an interrupted create_task with no such task goes back to pending", async 
   assert.deepEqual([open.length, open[0].id, open[0].state], [1, op.id, "pending"]);
   assert.ok(data.ops.includes(op.id));
 });
-
-// ---------------------------------------------------------------- reconcile: the §8.2 table
 
 test("Notion status changed, local unchanged: the Notion status is adopted", async (context) => {
   const c = await setup(context);
@@ -359,8 +347,6 @@ test("a destination task whose Brain ID is not a workflow item is UNKNOWN_TASK, 
   assert.deepEqual((await c.show()).workflow.needs_you.filter((candidate: any) => candidate.kind === "UNKNOWN_TASK"), []);
 });
 
-// ---------------------------------------------------------------- reconcile: destination settings (§8.1)
-
 test("Workflow Standard pauses the workflow and opens no operation; Connected resumes it", async (context) => {
   const c = await setup(context);
   const id = await c.addItem("Add rate limiting");
@@ -386,8 +372,6 @@ test("a changed Logging level is copied into settings as settings_changed", asyn
   const same = await c.reconcileOk([], { destination: { logging_level: "Tasks only" } });
   assert.ok(!same.routine.some((entry: any) => entry.kind === "settings_changed"), "no change, no routine entry");
 });
-
-// ---------------------------------------------------------------- reconcile: retries (§10.3)
 
 const LASTING = JSON.stringify({ code: "network", message: "x", lasting: false });
 
@@ -427,8 +411,6 @@ test("after runs_failed reaches 3, --start leaves the operation failed", async (
     }
   }
 });
-
-// ---------------------------------------------------------------- reconcile: order and artifacts
 
 test("data.ops is ordered create_task, update_task, publish_artifact, mark_original, then by target id", async (context) => {
   const c = await setup(context);
@@ -497,7 +479,6 @@ test("a changed file whose Document was edited after last_synced is DOCUMENT_BOT
   const c = await setup(context);
   const p = await c.published("Add rate limiting", page(1));
   const art = await c.addArtifact(p.id);
-  // A synthetic published Document (reference note) for the artifact; hand-written because `note new` is outside this slice.
   const noteId = "ref-4m8q2k6p";
   await mkdir(join(c.dir, "knowledge", "references"), { recursive: true });
   await writeFile(join(c.dir, "knowledge", "references", "rate-limit-plan.md"), [
@@ -520,8 +501,6 @@ test("a changed file whose Document was edited after last_synced is DOCUMENT_BOT
   const edited = await c.reconcileOk([p.task], { extra: { artifacts: [{ id: art, sha256: sha("plan v1") }], documents: [{ page: page(7), brain_id: noteId, edited: "2026-12-10T08:00:00Z" }] } });
   assert.deepEqual(edited.needs_you, [], "a Document edited with no local change asks nothing");
 });
-
-// ---------------------------------------------------------------- resolve
 
 test("resolve needs --rev, refuses a stale one, and refuses an unknown id or choice", async (context) => {
   const c = await setup(context);
@@ -606,8 +585,6 @@ test("resolve while paused records the answer but opens no operation", async (co
   assert.deepEqual(await c.openOps(b.id), []);
 });
 
-// ---------------------------------------------------------------- adopt preview
-
 const planItems = () => [
   md(K1, "Set up the limiter", "todo"),
   md(K2, "Wire it into the gateway", "in_progress", { raw_status: "[/]", depends_on: [K1] }),
@@ -689,7 +666,6 @@ test("adopt preview after an apply: update for a changed title or body (never st
   const wi = (key: string) => (c.show().then((data) => data.items.find((entry: any) => entry.origin.key === key).id as string));
 
   const changed = [md(K1, "Set up the rate limiter", "done", { body: "Per IP." }), md(K2, "Wire it into the gateway", "in_progress")];
-  // Missing means gone from a source the input reads (§11.2), so the input names the GitHub repo too.
   const result = await c.preview(c.adoptionInput(changed, { conventions: [CONVENTION], sources: [{ kind: "markdown", ref: "PLAN.md" }, { kind: "github", ref: "acme/acme-api" }] }));
   assert.equal(result.code, 0, result.stdout);
   const data = result.json.data;
@@ -700,8 +676,6 @@ test("adopt preview after an apply: update for a changed title or body (never st
   assert.deepEqual(data.untouched.map((entry: any) => [entry.key, entry.item, entry.reason]), [[K2, await wi(K2), "unchanged"]]);
   assert.deepEqual(data.missing.map((entry: any) => [entry.key, entry.item]), [[GH, await wi(GH)]]);
 });
-
-// ---------------------------------------------------------------- adopt apply
 
 const applyInput = (c: Awaited<ReturnType<typeof setup>>, extra: Record<string, unknown> = {}) =>
   c.adoptionInput(planItems(), { selected: [K1, K2, K3, K5, GH], treatments: { [GH]: "mark_transferred" }, conventions: [CONVENTION], ...extra });
@@ -725,7 +699,6 @@ test("adopt apply creates items with the adopted meaning, history and resolved d
   assert.equal(by(GH).progress[0].text, `Adopted from acme/acme-api ${GH} (In review there)`);
   assert.equal(done.progress[0].text, "Adopted from PLAN.md (done there)");
 
-  // One create_task per new item, and the map, runs and conventions recorded.
   const creates = await c.openOps(undefined, "create_task");
   assert.deepEqual(creates.map((op) => op.target).sort(), items.map((entry) => entry.id).sort());
   assert.deepEqual(creates.find((op) => op.target === limiter.id).payload.status, "To Do");
@@ -832,8 +805,6 @@ test("reconcile opens mark_original only once the item has a page; a marked op r
   assert.deepEqual(await c.openOps(id, "mark_original"), []);
   assert.equal((await c.adoption()).map[0].marked, true);
 });
-
-// ---------------------------------------------------------------- §14 shared checks
 
 test("a failed operation is retried at the next run while the summary says Work complete, 1 not yet in Notion.", async (context) => {
   const c = await setup(context);

@@ -57,7 +57,6 @@ const create = (file: string, content: string): Mutation => async (dir) => {
   await writeFile(join(dir, file), content);
 };
 
-/** One failing case per rule: [rule, severity, file the issue lands in, mutation]. */
 const CASES: Array<[string, "error" | "warning", string, Mutation]> = [
   ["not-a-note", "error", "knowledge/references/plain.md", create("knowledge/references/plain.md", "# no frontmatter\n")],
   ["unparseable", "error", "knowledge/references/bad.md", create("knowledge/references/bad.md", "---\ntitle: [oops\n---\n")],
@@ -148,7 +147,6 @@ test("every spec example passes or fails the JSON Schemas as labelled", async ()
   }
 });
 
-// spec/assistant.md (CC-108): each example is named after the $defs shape it shows (snapshot-…, dismissals-…, dismissInput-…).
 test("every brain.json example passes or fails its JSON Schema as labelled", async () => {
   const schemas = loadSchemas();
   const root = join(import.meta.dirname, "..", "spec", "examples", "brain");
@@ -160,7 +158,6 @@ test("every brain.json example passes or fails its JSON Schema as labelled", asy
   }
 });
 
-// The fixture brain has no skill pin; its `skills-unpinned` info (spec/skills-delivery.md §6.4) is not what these tests check.
 const issuesFor = async (dir: string, extra: string[] = []) =>
   ((await brain(["lint", ...extra, "--brain", dir, "--json"])).json.data.issues as Array<{ rule: string; path: string; line: number }>).filter((issue) => issue.rule !== "skills-unpinned");
 

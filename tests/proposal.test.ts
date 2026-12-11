@@ -235,26 +235,22 @@ test("proposal list filters by status and target and sorts by created then id", 
 
 test("proposal new handles review edge cases from #14", async (context) => {
   const dir = await fixtureCopy(context);
-  // A field named like an Object prototype key is just a new fact.
   const proto = await proposalNew(dir, [{ ...budget, field: "constructor" }], "--dry-run");
   assert.equal(proto.code, 0, proto.stdout);
   assert.equal(proto.json.data.created[0].before, undefined);
   assert.deepEqual(Object.keys(proto.json.data.created[0]), ["id", "kind", "title", "target", "path", "input_indexes"]);
 
-  // A new_item whose note is an already-captured source is refused, not silently accepted.
   const source = await readFile(join(dir, "sources/notion/2026-12-03-acme-sync-notion-minutes.md"), "utf8");
   const body = source.slice(source.indexOf("---\n", 4) + 4);
   const dup = await proposalNew(dir, [{ kind: "new_item", title: "Again", why: "w", source: "mtg-8c4n2p7w", note: { type: "source", title: "Again", frontmatter: { source_key: "notion:x" }, body } }]);
   assert.equal(dup.json.error.code, "INPUT_INVALID");
   assert.equal(dup.json.error.details[0].pointer, "/proposals/0/note");
 
-  // An error in an earlier item is reported against that item, not a later new_item.
   const note = { type: "reference", title: "Edge caching", frontmatter: { origin: "learned", summary: "S.", sources: ["mtg-8c4n2p7w"] }, body: "" };
   const blame = await proposalNew(dir, [{ ...budget, after: undefined }, { kind: "new_item", title: "New concept", why: "w", source: "mtg-8c4n2p7w", note }]);
   assert.equal(blame.json.error.code, "INPUT_INVALID");
   assert.deepEqual(blame.json.error.details.map((detail: { pointer: string }) => detail.pointer), ["/proposals/0"]);
 
-  // A source naming a note that does not exist is UNKNOWN_ID; sources, views and proposals are not targets.
   const unknownSource = await proposalNew(dir, [{ ...budget, source: "mtg-22222222" }]);
   assert.equal(unknownSource.json.error.code, "UNKNOWN_ID");
   assert.equal(unknownSource.json.error.details[0].pointer, "/proposals/0/source");

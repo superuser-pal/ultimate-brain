@@ -1,5 +1,3 @@
-// CC-329: the path without Notion AI (decision 0101 §7, §8): First things first's item 1 in migration 0030's part C, the
-// plan table in the guides and not in Start here (CC-391), and no shipped text requiring Notion AI. Text checks only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

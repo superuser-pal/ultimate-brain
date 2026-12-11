@@ -1,5 +1,3 @@
-// A changed document is checked as an Inbox row before it goes in (0.16.0, decision 0098 §4 to §7; spec/capture-and-review.md §12;
-// spec/cli.md §5.5, §5.6, §5.14.4, §5.35). Synthetic brains only.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -47,12 +45,10 @@ function fileKey(name: string): string {
   return `file:sha256:${createHash("sha256").update(name).digest("hex")}`;
 }
 
-/** The original: a converted file, recorded as a source with its Inbox row published (capture-and-review §12.3 step 1). */
 function originalItem(frontmatter: Record<string, unknown> = {}) {
   return { type: "source", title: "Ops plan", file_date: "2026-12-01", frontmatter: { source_key: fileKey("ops-plan.pdf"), kind: "document", file_name: "ops-plan.pdf", converter: "markitdown 0.1.8", summary: "The ops plan.", digest: "- Pilot, hiring, budget.", area: AREA, projects: [PROJECT], notion: ORIGINAL_ROW, ...frontmatter }, body: ORIGINAL_TEXT };
 }
 
-/** The checked row's source, as the skill writes it on "go" or Ready (cli §5.35 "Taking it in"). */
 function checkedItem(original: string, frontmatter: Record<string, unknown> = {}, body = CHECKED_TEXT) {
   return { type: "source", title: "Ops plan (changed)", file_date: "2026-12-02", frontmatter: { source_key: `notion:${CHECKED_ROW}`, kind: "document", notion: CHECKED_ROW, checked_from: original, changes: CHANGES, area: AREA, projects: [PROJECT], ...frontmatter }, body };
 }
@@ -64,7 +60,6 @@ async function setUp(dir: string): Promise<string> {
   return data.created[0].id as string;
 }
 
-/** Every file of the brain with its content hash, to show a command wrote nothing. */
 async function tree(dir: string): Promise<string[]> {
   const files = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
   return Promise.all(files.map(async (entry) => { const path = join(entry.parentPath, entry.name); return `${path.slice(dir.length)} ${createHash("sha256").update(await readFile(path)).digest("hex")}`; })).then((rows) => rows.sort());
@@ -87,7 +82,6 @@ test("a change asked in the session renders one row and takes nothing in; a row 
   });
   assert.equal(Object.hasOwn(row.properties, "Brain ID"), false, "the row has no source until it is taken in");
 
-  // Nothing is written: the row is never confirmed, so the brain holds the original's source and nothing else of the change.
   assert.deepEqual(await tree(dir), before);
   assert.deepEqual((await ok(dir, ["status"])).notes, notesBefore);
 });
@@ -117,7 +111,6 @@ test("source check refuses minutes, a capture, an unpublished original, a bad ch
   const unknown = await run(dir, ["source", "check"], { ...base, original: "src-2222222k" });
   assert.equal(unknown.json.error.code, "UNKNOWN_ID");
 
-  // A file attached to a capture: the row links the capture's row, and What changed names the file first.
   const attached = await ok(dir, ["note", "new"], { notes: [{ type: "source", title: "Budget sheet", frontmatter: { source_key: fileKey("budget.xlsx"), kind: "document", file_name: "budget.xlsx", converter: "markitdown 0.1.8", attached_to: capture.created[0].id }, body: "Budget: 40k.\nContingency: 5k.\n" }] });
   const fromFile = await ok(dir, ["source", "check"], { ...base, original: attached.created[0].id, file: "budget.xlsx", title: "Budget sheet (changed)", text: "Budget: 40k.\n", changes: ["Dropped: Contingency"] });
   assert.deepEqual(fromFile.properties["Changed from"], [CAPTURE_ROW]);
@@ -134,7 +127,6 @@ test("source check refuses minutes, a capture, an unpublished original, a bad ch
 test("\"go\" takes the row in: its items cite the checked source, the original stays linked and is never cited (0098 §5, CHECKED_ORIGINAL)", async (context) => {
   const dir = await fixtureCopy(context);
   const original = await setUp(dir);
-  // The user edited the row before "go": the source is the row as it is now.
   const edited = CHECKED_TEXT.replace("three regions", "three regions, from 4 March");
   const taken = await ok(dir, ["note", "new"], { notes: [checkedItem(original, {}, edited), { type: "decision", title: "Pilot covers 11 depots", frontmatter: { summary: "The pilot covers 11 depots.", date: "2026-12-02", assessment: "accepted", area: AREA, projects: [PROJECT], sources: ["src-5k2m8q4w"] }, body: "## Decision\nThe pilot covers 11 depots.\n" }].map((item, index) => index === 0 ? { ...item, id: "src-5k2m8q4w" } : item) });
   const [source, decision] = taken.created;
@@ -145,14 +137,12 @@ test("\"go\" takes the row in: its items cite the checked source, the original s
   assert.equal(file.body.replace(/^\n/, ""), edited, "the row as it is at go, edits included");
   assert.equal(parseFrontmatter(await readFile(join(dir, decision.path), "utf8")).attributes.lifecycle, "draft", "until the part's yes approves it");
 
-  // The part's questions and additions cite the checked source.
   const proposals = await ok(dir, ["proposal", "new"], { proposals: [
     { kind: "review_notes", source: source.id, subject: PROJECT, notes: [decision.id], note_passages: { [decision.id]: [source.id] } },
     { kind: "add_link", title: "Link", target: decision.id, field: "deciders", after: "per-3h8w2n6c", why: "Named in the plan.", source: source.id, subject: PROJECT, passages: [source.id] },
   ] });
   assert.equal(proposals.created.length, 1);
 
-  // The original is cited by nothing new: a note or a proposal that names it is refused.
   const noteOnOriginal = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Pilot covers 9 depots", frontmatter: { summary: "Nine depots.", date: "2026-12-01", assessment: "accepted", area: AREA, sources: [original] }, body: "## Decision\nNine depots.\n" }] });
   assert.equal(noteOnOriginal.json.error.code, "INPUT_INVALID");
   assert.equal(noteOnOriginal.json.error.details[0].pointer, "/notes/0/frontmatter/sources");
@@ -165,11 +155,9 @@ test("\"go\" takes the row in: its items cite the checked source, the original s
   const notePassage = await run(dir, ["proposal", "new"], { proposals: [{ kind: "review_notes", source: source.id, subject: "Hiring", notes: [decision.id], note_passages: { [decision.id]: [original] } }] });
   assert.equal(notePassage.json.error.details[0].pointer, `/proposals/0/note_passages/${decision.id}/0`);
 
-  // In the same batch, a checked version written before the note counts too.
   const sameBatch = await run(dir, ["note", "new"], { notes: [checkedItem(original, { source_key: "notion:c1000000-0000-4000-8000-000000000009", notion: "c1000000-0000-4000-8000-000000000009" }, "Another version.\n"), { type: "decision", title: "Nine", frontmatter: { summary: "Nine.", date: "2026-12-01", assessment: "accepted", area: AREA, sources: [original] }, body: "## Decision\nNine.\n" }] });
   assert.equal(sameBatch.json.error.details[0].pointer, "/notes/1/frontmatter/sources");
 
-  // The lint is clean: the checked source is a valid source and links its original.
   const lint = await ok(dir, ["lint"]);
   assert.equal(lint.errors, 0, JSON.stringify(lint.issues));
 });
@@ -186,7 +174,6 @@ test("a row set Ready and taken in without you: notes draft, additions and a rep
   assert.equal(parseFrontmatter(await readFile(join(dir, decision.path), "utf8")).attributes.lifecycle, "draft", "Ready approves the text, not the notes");
   assert.equal(parseFrontmatter(await readFile(join(dir, documentNote.path), "utf8")).attributes.lifecycle, "reviewed", "the whole Document is the checked text itself");
 
-  // The part's review_notes and a change to what the brain holds wait for the next session.
   const queued = await ok(dir, ["proposal", "new"], { proposals: [
     { kind: "review_notes", source: source.id, notes: [decision.id], note_passages: { [decision.id]: [source.id] } },
     { kind: "update_fact", title: "Acme website launch", target: PROJECT, field: "launch_date", after: "2027-03", why: "The checked plan moves the launch.", source: source.id, passages: [source.id] },
@@ -200,17 +187,14 @@ test("a row set Ready and taken in without you: notes draft, additions and a rep
 test("Keep as document with Only keep: only the kept part goes in; the original is a source only, What changed lists what was left out; origin part is refused (the author's answer of 2026-11-16)", async (context) => {
   const dir = await fixtureCopy(context);
   const original = await setUp(dir);
-  // The row of the part, with Document asked ticked.
   const row = await ok(dir, ["source", "check"], { original, file: null, title: "Ops plan: the pilot", text: CHECKED_TEXT, changes: ["Dropped: Hiring (section 2)", "Dropped: Appendix A (budget)"], document_asked: true });
   assert.equal(row.properties["Document asked"], true);
   assert.equal(row.properties["What changed"], "Dropped: Hiring (section 2)\nDropped: Appendix A (budget)");
 
-  // A part Document is no longer written: the part is the checked row.
   const part = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Ops plan: the pilot", frontmatter: { summary: "The pilot.", origin: "part", area: AREA, sources: [original] }, body: CHECKED_TEXT }] });
   assert.equal(part.json.error.code, "INPUT_INVALID");
   assert.equal(part.json.error.details[0].pointer, "/notes/0/frontmatter/origin");
 
-  // On go: the row's source and its whole Document; nothing is taken in from the original, not even a whole Document of it.
   const taken = await ok(dir, ["note", "new"], { notes: [
     { ...checkedItem(original, { changes: ["Dropped: Hiring (section 2)", "Dropped: Appendix A (budget)"] }), id: "src-5k2m8q4w" },
     { type: "reference", title: "Ops plan: the pilot", frontmatter: { summary: "The pilot section.", origin: "whole", area: AREA, projects: [PROJECT], sources: ["src-5k2m8q4w"] }, body: CHECKED_TEXT },
@@ -268,7 +252,6 @@ test("sync render publishes a checked row as a source: Brain ID, Done and Summar
   assert.deepEqual(item.properties["Brain ID"], { type: "rich_text", value: taken.created[0].id });
   assert.deepEqual(item.properties.Summary, { type: "rich_text", value: "The pilot section, checked." });
 
-  // The original's row keeps its digest body and its own Kind.
   const originalRender = await ok(dir, ["sync", "render", "--ids", original]);
   assert.equal(originalRender.items[0].page_id, ORIGINAL_ROW);
 });

@@ -1,4 +1,3 @@
-// CC-311: the Notion part of the checked row (0098 §4) and Keep as document on Tasks (0100), added to 0.16.0's one migration (CC-331). Text checks only.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -10,13 +9,11 @@ const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 const MIGRATION = `notion/migrations/${MIGRATION_0_16_0}`;
 
-/** The description a Notion step sets for a property: the quoted "Owner: …" text right before `for <property> in "<database>"`. */
 function promptDescription(prompt: string, property: string, database: string): string | undefined {
   const pattern = new RegExp(`"(Owner: [^"]*)" for ${property} in "${database}"`);
   return pattern.exec(prompt)?.[1];
 }
 
-/** The description migration 0027 sets for a property: the backquoted "Owner: …" text on the line that names it. */
 function migrationDescription(migration: string, property: string): string | undefined {
   const line = migration.split("\n").find((l) => l.trimStart().startsWith(`- ${property}: \`Owner: `));
   return line === undefined ? undefined : /`(Owner: [^`]*)`/.exec(line)?.[1];
@@ -24,7 +21,6 @@ function migrationDescription(migration: string, property: string): string | und
 
 test("0.16.0 has one Notion migration, and brain upgrade names it to a space at 0026", async () => {
   const files = (await readdir(join(root, "notion", "migrations"))).filter((f) => /^[0-9]{4}-.+\.md$/.test(f)).sort();
-  // 0.16.0's is 0027; the next number is 0.16.1's one migration (0028, CC-337 and CC-343), so CC-311's part is in 0027, not in a 0028 of 0.16.0.
   assert.equal(files.filter((f) => f.startsWith("0027-")).length, 1);
   assert.ok(files.includes(MIGRATION_0_16_0));
   assert.equal(files.filter((f) => f > MIGRATION_0_16_0)[0], "0028-first-things-first-and-domains.md");
@@ -95,10 +91,8 @@ test("the design, the views guide and the module guides agree on the Tasks butto
   assert.match(design, /\| Keep \| Keep as document \| Tasks \(0\.16\.0, 0100\) \| Document asked \| — \| Tasks \(acted on with Documents\) \|/);
   const guide = await read("notion/views-guide.md");
   assert.match(guide, /^\| Keep \| Keep as document \| Tasks \| Document asked → checked \(nothing else: decision 0100\) \|/m);
-  // Migration 0032 (0119 §1) puts the Alert first in the heading; the rest stays.
   assert.match(guide, /^\| Tasks \| (Alert, )?Keep, Status, Due, Kind \| Panel · Document asked, /m);
   assert.match(guide, /^\| Inbox \| .* \| Main · Domain, Document asked, Only keep, Kind, Changed from, What changed, /m);
-  // Migration 0032 (0122, CC-433) adds Favorite last in the panel.
   assert.match(guide, /^\| Documents \| .* Asked in, Task, Origin, Summary, Favorite \|/m);
   assert.match(guide, /Kind Changed\) shows here too/);
   const tasks = await read("notion/modules/tasks.md");

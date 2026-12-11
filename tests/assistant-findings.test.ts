@@ -7,8 +7,6 @@ import {
   AS_OF, area, areaPage, areaRow, daysAgo, domain, findings, keys, meeting, note, project, projectPage, projectRow, snapshot, stampAgo, task, taskPage, world,
 } from "./assistant-world.ts";
 
-// `brain assistant findings` (spec/assistant.md §3 and §4, cli.md §5.31). Synthetic brains only.
-
 const WORK = domain("dom-aaaaaaa1", "Work");
 const CLIENTS = area("area-aaaaaaa1", "Clients", { domain: "dom-aaaaaaa1", notion: areaPage(1) });
 const CLIENTS_ROW = areaRow(1, "area-aaaaaaa1", "Clients");
@@ -89,7 +87,6 @@ test("project_stalled fires at 21 days since the last task done or mention, not 
   assert.equal(run.code, 0, run.stdout);
   assert.deepEqual(keys(run), ["project_stalled:prj-bbbbbbb3", "project_stalled:prj-bbbbbbb1"]);
   const [tie, stalled] = run.json.data.findings;
-  // On equal dates the kind order decides: a task done before the project note's own update.
   assert.deepEqual(tie.evidence, { last_activity: { date: daysAgo(25), kind: "task_done", ref: taskPage(5) }, days_idle: 25 });
   assert.deepEqual(stalled.evidence, { last_activity: { date: daysAgo(21), kind: "meeting", ref: "mtg-bbbbbbb1" }, days_idle: 21 });
   assert.deepEqual(stalled.recommendations.map((r: { action: string; value: unknown }) => [r.action, r.value]), [
@@ -126,7 +123,6 @@ test("project_no_next_step and project_done_but_open: Someday isn't a next step,
     ],
     projects: [1, 2, 3, 4, 5, 6].map((n) => projectRow(n, `prj-ccccccc${n}`, `P${n}`)).concat([projectRow(7, "prj-ccccccc7", "Next year", { status: "Planned" }), projectRow(8, "prj-ccccccc8", "Tooling upgrade")]),
     areas: [CLIENTS_ROW, areaRow(2, "area-aaaaaaa2", "Tools")],
-    // A rollup that targets only an Area is a next step of every project of that Area (§2.2).
     repos: [{ name: "tools", rollup: { name: "tools", target: { area: "area-aaaaaaa2" }, counts: { todo: 0, in_progress: 0, waiting: 1, review: 0, done: 0, dropped: 0, unmapped: 0 } } }, { name: "site", rollup: { name: "site", target: { area: "area-aaaaaaa1", project: "prj-ccccccc5" }, counts: { todo: 1, in_progress: 0, waiting: 0, review: 0, done: 2, dropped: 0, unmapped: 0 } } }],
   }));
   assert.equal(run.code, 0, run.stdout);
@@ -150,7 +146,6 @@ test("a repo that serves several Projects is a next step of each of them, whatev
     project("prj-ccccccc2", "App", "area-aaaaaaa1", { notion: projectPage(2), ...recent }),
     project("prj-ccccccc3", "Not served", "area-aaaaaaa2", { notion: projectPage(3), ...recent }),
   ], { repos: [{ name: "tools", path: "/work/tools", area: "area-aaaaaaa2", projects: ["prj-ccccccc1", "prj-ccccccc2"], patterns: ["*.md"], commit: "" }] });
-  // `repo tasks` still gives the Area (linked-repos.md §2.3): the entry's Projects are read instead.
   const rollup = { name: "tools", target: { area: "area-aaaaaaa2" }, counts: { todo: 1, in_progress: 0, waiting: 0, review: 0, done: 0, dropped: 0, unmapped: 0 } };
   const rows = { projects: [projectRow(1, "prj-ccccccc1", "Site"), projectRow(2, "prj-ccccccc2", "App"), projectRow(3, "prj-ccccccc3", "Not served")], areas: [CLIENTS_ROW, areaRow(2, "area-aaaaaaa2", "Tools")] };
   const run = await findings(root, snapshot({ ...rows, repos: [{ name: "tools", rollup }] }));
@@ -186,7 +181,6 @@ test("project_misplaced needs 3 mentions with an Area and two thirds of them in 
     mention("mtg-ddddddd5", "prj-ddddddd2", "area-aaaaaaa2"),
     mention("mtg-ddddddd6", "prj-ddddddd2", "area-aaaaaaa2"),
     project("prj-ddddddd3", "Talk", "area-aaaaaaa2", { notion: projectPage(3), updated: daysAgo(2) }),
-    // Exactly two thirds (2 of 3) fires; 3 of 5 (3 × 3 < 2 × 5) doesn't.
     project("prj-ddddddd4", "Brochure", "area-aaaaaaa1", { notion: projectPage(4), updated: daysAgo(2) }),
     mention("mtg-ddddddd7", "prj-ddddddd4", "area-aaaaaaa2"),
     mention("mtg-ddddddd8", "prj-ddddddd4", "area-aaaaaaa2"),
@@ -232,12 +226,10 @@ test("project_duplicate: alike titles after the spelling step, or a title equal 
     project("prj-eeeeeee5", "Larkspur Bakery website", "area-aaaaaaa1", { notion: projectPage(5), updated: daysAgo(2) }),
     project("prj-eeeeeee6", "Larkspur Bakery packaging", "area-aaaaaaa1", { notion: projectPage(6), updated: daysAgo(2) }),
     project("prj-eeeeeee7", "Quayside Books catalogue redesign", "area-aaaaaaa1", { notion: projectPage(7), updated: daysAgo(2) }),
-    // Exactly two thirds of the union (2 of 3) is a duplicate; 3 of 5 isn't.
     project("prj-eeeeeee8", "Harbour mural", "area-aaaaaaa1", { notion: projectPage(8), created: "2026-08-01", updated: daysAgo(2) }),
     project("prj-eeeeeee9", "Harbour mural sketches", "area-aaaaaaa1", { notion: projectPage(9), created: "2026-09-01", updated: daysAgo(2) }),
     project("prj-eeeeeeea", "Delta river bridge", "area-aaaaaaa1", { notion: projectPage(10), updated: daysAgo(2) }),
     project("prj-eeeeeeeb", "Delta river bridge north span", "area-aaaaaaa1", { notion: projectPage(11), updated: daysAgo(2) }),
-    // The spelling step needs a stem of 5 characters: "logo" doesn't make "logos" the same word.
     project("prj-eeeeeeec", "Logo pack", "area-aaaaaaa1", { notion: projectPage(12), updated: daysAgo(2) }),
     project("prj-eeeeeeed", "Logos pack", "area-aaaaaaa1", { notion: projectPage(13), updated: daysAgo(2) }),
   ]);
@@ -286,7 +278,6 @@ test("task_no_project: no project, or every project it names closed; the Area's 
     areas: [areaRow(3, "area-aaaaaaa3", "Finance")],
   }));
   assert.equal(run.code, 0, run.stdout);
-  // Tasks 3 and 4 name only projects outside the brain, so they have no Area either (no_area, 0.19.0); task 2's closed project gives it one.
   assert.deepEqual(keys(run), [`task_no_project:notion:${taskPage(3)}`, `task_no_project:notion:${taskPage(2)}`, `task_no_project:notion:${taskPage(1)}`, `no_area:notion:${taskPage(3)}`, `no_area:notion:${taskPage(4)}`]);
   const byTitle = Object.fromEntries(run.json.data.findings.filter((f: { signal: string }) => f.signal === "task_no_project").map((f: { subject: { title: string } }) => [f.subject.title, f]));
   assert.deepEqual(byTitle["Renew the domain"].evidence, { projects: [], named: null });
@@ -416,12 +407,10 @@ test("dismissals leave out active skips, not expired ones, and a Suggestion reje
   const root = await world(context, [
     WORK, CLIENTS,
     project(projectId, "Acme website", "area-aaaaaaa1", { notion: projectPage(1), updated: daysAgo(2) }),
-    // One second under 30 days before as_of still counts as a skip; exactly 30 days doesn't.
     rejected("prp-aaaaaaa1", `task_overdue:notion:${taskPage(3)}`, "2026-10-07T10:00:01Z"),
     rejected("prp-aaaaaaa2", `task_overdue:notion:${taskPage(4)}`, "2026-10-07T10:00:00Z"),
   ]);
   await writeDismissals(root, [
-    // Active while until is after as_of: one second after is active, until equal to as_of has expired.
     { key: `task_overdue:notion:${taskPage(1)}`, reason: "waiting for the client", dismissed_at: "2026-10-07T10:00:01Z", until: "2026-11-06T10:00:01Z" },
     { key: `task_overdue:notion:${taskPage(2)}`, reason: "", dismissed_at: "2026-10-07T10:00:00Z", until: AS_OF },
   ]);

@@ -6,15 +6,12 @@ import { test } from "node:test";
 import { buildManifest, computeIntegrity, packageProblem, packageSnapshot, serializeManifest, validateSnapshot } from "../src/lib/skills-snapshot.ts";
 import { FORK_META, invalidSnapshots, productRoot, SNAPSHOTS, snapshotCopy } from "./skills-fixtures.ts";
 
-// spec/skills-delivery.md §2 and §2.3; §12.1 test 2.
-
 test("fixture snapshots A and B are valid and their integrity is recomputed equal", async () => {
   for (const [name, version] of [["a", "1.0.0"], ["b", "1.1.0"]] as const) {
     const folder = join(SNAPSHOTS, name);
     const check = validateSnapshot(folder);
     assert.equal(check.reason, null, name);
     assert.equal(check.manifest!.integrity, computeIntegrity(check.manifest!.skills));
-    // The committed manifest is what the generator writes, byte for byte.
     assert.equal(await readFile(join(folder, "snapshot.json"), "utf8"), serializeManifest(buildManifest(folder, FORK_META(version))));
   }
 });
@@ -43,7 +40,6 @@ test("the optional top-level files are ignored, and anything else at the top is 
   assert.equal(validateSnapshot(folder).reason, null);
   await mkdir(join(folder, "brain-query", "references", "nested"));
   await writeFile(join(folder, ".hidden"), "");
-  // Unlisted entries are reported in byte order of their path; an unlisted folder is one entry.
   assert.equal(validateSnapshot(folder).reason, "unlisted-entry: .hidden");
 });
 

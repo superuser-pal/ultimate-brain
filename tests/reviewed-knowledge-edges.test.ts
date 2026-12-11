@@ -7,8 +7,6 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { fixtureCopy, withPassages } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// Edge cases of decision 0071 (0.9.1, CC-125) that reviewed-knowledge.test.ts leaves out: spec/cli.md §5.14.4 and §5.14.6.
-// Since 0.16.0 a decision or question has no page (0099): the cases run on Documents, and a decision or question is never selected.
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
 const DECISION = "dec-7k2m9q4x";
@@ -20,7 +18,7 @@ const DOCUMENTS_DB = "a1000000-0000-4000-8000-0000000000d1";
 const PROMOTED = "ref-2p6k9m3w";
 const PLAIN = "ref-5t8c1q4z";
 const TRASHED = "ref-7w3n6d2k";
-const DOC = "con-1s6t8e2b"; // the fixture's draft reference, with no page
+const DOC = "con-1s6t8e2b";
 const DOC_FILE = "knowledge/references/row-level-security.md";
 
 async function run(dir: string, args: string[], input?: unknown) {
@@ -37,7 +35,6 @@ async function attributes(dir: string, path: string): Promise<Record<string, unk
   return parseFrontmatter(await readFile(join(dir, path), "utf8")).attributes;
 }
 
-/** Sets a top-level scalar of a note's frontmatter, or drops the key with `null`. */
 async function setField(dir: string, path: string, key: string, value: string | null): Promise<void> {
   const file = join(dir, path);
   const lines = (await readFile(file, "utf8")).split("\n");
@@ -54,7 +51,6 @@ async function setField(dir: string, path: string, key: string, value: string | 
   await writeFile(file, out.join("\n"));
 }
 
-/** A draft Document with a page, as a 0.9.0 brain holds one. */
 async function writeDocument(dir: string, id: string, origin: "promoted" | "whole", page: string): Promise<void> {
   await mkdir(join(dir, "knowledge", "references"), { recursive: true });
   await writeFile(join(dir, "knowledge", "references", `${id}.md`), [
@@ -75,7 +71,6 @@ const unpublish = async (dir: string) => {
   return result.json.data.items as Array<Record<string, any>>;
 };
 const ids = (items: Array<Record<string, any>>) => items.map((item) => item.id).sort();
-/** The fixture copy with the Documents database set. */
 async function documentsBrain(context: Parameters<typeof fixtureCopy>[0]): Promise<string> {
   const dir = await fixtureCopy(context);
   assert.equal((await run(dir, ["config", "set", "notion.databases.documents", `"${DOCUMENTS_DB}"`])).code, 0);
@@ -90,7 +85,6 @@ test("--unpublish-drafts skips a promoted Document and a page already trashed, a
   await writeDocument(dir, PLAIN, "whole", "e5000000-0000-4000-8000-000000000002");
   await writeDocument(dir, TRASHED, "whole", "e5000000-0000-4000-8000-000000000003");
   await setField(dir, `knowledge/references/${TRASHED}.md`, "notion_published", `{ "@trashed": "2026-12-01T00:00:00Z" }`);
-  // The fixture's draft question has a page from before 0.16.0: still not selected.
   assert.equal((await attributes(dir, QUESTION_FILE)).notion, QUESTION_PAGE);
   await reviewRow(dir, [QUESTION, DECISION, PROMOTED, PLAIN, TRASHED]);
 
@@ -147,7 +141,6 @@ test("render: a reviewed Document whose database id is empty creates no page and
   const items: Array<Record<string, any>> = result.json.data.items;
   assert.equal(byId(items, DOC), undefined, "nothing to create it in");
   assert.ok(result.json.warnings.some((warning: { code: string; id?: string }) => warning.code === "DATABASE_NOT_CONFIGURED" && warning.id === DOC), JSON.stringify(result.json.warnings));
-  // A page with news of its own is still an update; what must not appear is the empty-properties item that only waits for a page this render creates.
   for (const item of items) {
     const waitingOnly = Object.keys(item.properties).length === 0 && item.pending_relations.length > 0;
     assert.ok(!waitingOnly, `${item.id} is returned only to wait for a page that is never created`);

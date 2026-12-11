@@ -169,7 +169,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-413 | The scorer reads an abstention in the brain; Claude Code asks the brain's memory before saying it found nothing | `eval/memory-0.12/`, `tests/`, `docs/releasing.md`, the fork | first in 0.20.0's order; its fork text goes in CC-381's release | `dropped` |
 | CC-414 | Record 0117 and plan the factory starter in 0.19.0 | decision and amendment pointers, this plan, vision, v2-ideas, AGENTS.md | the author's triage of #502, 2026-11-27 | `done` (#514) |
 | CC-465 | No code comments: the ratchet check, the skill, decision 0126, src/ cleared | `scripts/`, `src/`, `decisions/`, `.claude/skills/`, AGENTS.md | the author's request of 2026-12-02 | `done` (#559) |
-| CC-466 | No code comments in tests/ | `tests/` | after CC-465 | `todo` |
+| CC-466 | No code comments in tests/ | `tests/` | after CC-465 | `done` (#666) |
 | CC-469 | Every release lowers the comment baseline and never raises it | `scripts/`, `decisions/`, `docs/releasing.md`, AGENTS.md | the author's request of 2026-12-02; stacked on CC-465 | `done` (#560) |
 | CC-418 | Add the 0.18.0 smoke run's trust-34 and trust-14 to CC-413 | this plan | the author's yes of 2026-11-27; merged after the 0.18.0 release | `done` (#516) |
 | CC-419 | Close 0.18.0: its section to HISTORY.md, U-47 and U-48 noted, rows CC-420 to CC-422 | this plan, HISTORY.md, `.gitignore`, `scripts/common.mjs` and its test | after 0.18.0 is released | `done` (#517) |
@@ -367,7 +367,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** (1) **Decision 0126**, code carries no comments: the scope, the allowed directives, the ratchet, the four categories and what each gets, and the order of CC-466 to CC-468. (2) **The check:** `scripts/comments.mjs` (`check`, `update`, `list`, `strip`), reading comments through the TypeScript compiler the repo already has; `scripts/comments-baseline.json`; `npm run lint:comments` in CI's `test` job and in the pre-commit hook when a staged file is TypeScript or JavaScript. (3) **The `/delete-comment` skill** in `.claude/skills/delete-comment/`. (4) **src/ sorted and cleared:** every comment block classified, the counts per category in the PR; one issue per excuse; one decision per topic for each reason recorded nowhere else; every comment in src/ removed with `strip` and the baseline lowered. (5) AGENTS.md's conventions name 0126.
 **Acceptance:** `tests/scripts-comments.test.mjs` holds that `strip` removes line, block and trailing comments and keeps directives, regular expressions, strings and template text; that `check` fails a file over its baseline (naming 0126) and a file under it until `update`; and that `update` never raises a count; `npm run lint:comments` passes with src/ at no comments in the baseline; the PR lists every excuse's issue and every new decision; `npm test`, `npm run typecheck`, `npm run test:package`, `node scripts/task.mjs check` and the leak check pass, and CI's `test` and `test-windows` are green.
 
-### CC-466 · No code comments in tests/ · `todo`
+### CC-466 · No code comments in tests/ · `done` (#666)
 **Release:** 0.20.0
 **Changelog:** development only: tests/ carries no comments.
 **Output:** `/delete-comment tests` (decision 0126 §3): each comment block in tests/ sorted, an issue per excuse, a decision per topic for a reason recorded nowhere else (a test's reason more often belongs in its name), the comments removed and the baseline lowered.

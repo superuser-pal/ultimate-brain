@@ -1,4 +1,3 @@
-// CC-361: Meetings' Brain Status uses the Inbox's names, New → Ready → Done, with Skipped kept (decision 0109). Text checks only.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join, sep } from "node:path";
@@ -26,7 +25,6 @@ test("the database prompt, the formula and the views read New, Ready and Done", 
   assert.match(formula, /add a formula property "Meetings to review"/, "the formula keeps its name (0109 §7)");
 
   const home = await read("notion/prompts/07a-home.md");
-  // From 0.20.0 Home has no To review (decision 0136 §2): the Meetings Space's "Which minutes need review?" lists the same meetings.
   assert.doesNotMatch(home, /"To review"/);
   assert.match(home, /named "Meetings": filter Brain Status is Done; sort Ingested At/);
 
@@ -36,7 +34,6 @@ test("the database prompt, the formula and the views read New, Ready and Done", 
   assert.match(meetings, /Tab "Ingested": [^\n]*filter Brain Status is Done and Ingested At/, "the tab keeps its label; its filter reads Done");
 
   const templates = await read("notion/prompts/06-templates.md");
-  // From 0.19.0 the area home has no "What needs me here?" (CC-433): meetings to review are on Home, and its Meetings tab lists them all.
   assert.doesNotMatch(templates, /What needs me here\?/);
   assert.match(templates, /tab "Meetings": Meetings \(views: "Upcoming" Date on or after today/);
 });
@@ -96,17 +93,17 @@ test("migration 0029 part D renames the options in place, after part C, and read
 test("no shipped text outside earlier migrations, history and read-before-0.16.2 notes names an old meeting status", async () => {
   const notionFiles: string[] = [];
   for (const entry of await readdir(join(root, "notion"), { recursive: true })) {
-    const path = `notion/${entry.split(sep).join("/")}`; // readdir gives \ on Windows
+    const path = `notion/${entry.split(sep).join("/")}`;
     if (!path.endsWith(".md")) continue;
     if (/^notion\/migrations\/00(0\d|1\d|2[0-8])-/.test(path)) continue;
     notionFiles.push(path);
   }
   const allowed = [
-    /Lifecycle/, // Documents' and People's Lifecycle, a different property (0109 keeps it)
-    /arrives Reviewed|and is Reviewed/, // a kept document's Lifecycle
-    /0\.16\.2|0109|migration 0029/, // a read-before-0.16.2 note, or the migration itself
-    /\*\*History \(retired/, // history
-    /\| Ingested \||Tab "Ingested"|Ready, Ingested, Calendar|Upcoming, Ready, Ingested|Upcoming · Ready · Ingested|\*\*Ready\*\*, \*\*Ingested\*\*/, // the tab label kept by 0109 §7
+    /Lifecycle/,
+    /arrives Reviewed|and is Reviewed/,
+    /0\.16\.2|0109|migration 0029/,
+    /\*\*History \(retired/,
+    /\| Ingested \||Tab "Ingested"|Ready, Ingested, Calendar|Upcoming, Ready, Ingested|Upcoming · Ready · Ingested|\*\*Ready\*\*, \*\*Ingested\*\*/,
   ];
   for (const path of ["README.md", "docs/notion-space-design.md", "docs/setup.md", ...notionFiles]) {
     if (path.endsWith(MIGRATION_FILE) || path === "notion/migrations/README.md") continue;
@@ -118,7 +115,6 @@ test("no shipped text outside earlier migrations, history and read-before-0.16.2
 });
 
 test("the vendored skills read a meeting's Reviewed as Ready and write Done, never Ingested", async () => {
-  // CC-365 moved the fetch and re-read detail from brain-ingest's SKILL.md to references/notion.md, which step 2 reads first.
   const ingest = await read(".agents/skills/brain-ingest/SKILL.md");
   assert.match(ingest, /\*\*Fetch\*\* \*\(Notion\)\*\. Read \[references\/notion\.md\]\(references\/notion\.md\), "Fetch", before it/);
   const query = await read(".agents/skills/brain-ingest/references/notion.md");

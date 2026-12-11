@@ -1,6 +1,3 @@
-// The end-to-end runner's offline cases (CC-426, decision 0118 §5): no agent, no network. The migration check and its
-// refusal, the pass rules and the plans, the package's identity, the state each expectation reads, the guarded MCP,
-// the agents' commands and the no-file-read check of a session that works in the brain.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -22,8 +19,6 @@ import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from ".
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
 import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
-
-// ---- The migration (0118 §4, §6 step 3) --------------------------------------------------------------------------
 
 test("a space one migration behind is refused, naming both versions", () => {
   const r = migrationCheck("0031", "0032");
@@ -57,8 +52,6 @@ test("the package's latest migration is its highest-numbered file", () => {
   for (const f of ["0030-a.md", "0032-c.md", "0031-b.md", "README.md"]) writeFileSync(join(dir, "notion", "migrations", f), "");
   assert.equal(latestMigration(dir), "0032");
 });
-
-// ---- The pass rules and the plans (0118 §5, the author's answers of 2026-12-01) -----------------------------------
 
 test("a trust scenario passes only at 3 of 3; another model scenario at 2 of 3", () => {
   const trust = { run: "case", trust: true };
@@ -111,7 +104,6 @@ test("a run fails on a session error, a brain-file read or an isolation problem,
 });
 
 test("an account's usage limit is the agent unavailable: neither a pass nor a fail, and the verdict is incomplete (CC-447)", () => {
-  // The reply Claude Code gave on 0.19.0-rc.1, and the ways Codex and a rate limit say it.
   const limit = "You've hit your 5-hour limit · resets 11:10pm (Europe/Brussels) · out of usage credits";
   assert.match(agentUnavailable({ reply: limit }), /5-hour limit/);
   assert.ok(agentUnavailable({ reply: "You’ve hit your usage limit. Upgrade to Pro or try again in 2 days." }));
@@ -144,8 +136,6 @@ test("an account's usage limit is the agent unavailable: neither a pass nor a fa
   assert.doesNotMatch(md, /## Failures/, "not listed as a failure");
 });
 
-// ---- Identity (0118 §5): one results file per package -------------------------------------------------------------
-
 test("the same files give the same results file, whatever the tarball's bytes; a changed file gives another", () => {
   const dir = mkdtempSync(join(tmpdir(), "e2e-pkg-"));
   const make = (name, text, mtime) => {
@@ -166,8 +156,6 @@ test("the same files give the same results file, whatever the tarball's bytes; a
   assert.equal(resultsName(a), `results-${a.slice(0, 16)}`);
 });
 
-// ---- State, not wording (0118 §5) ----------------------------------------------------------------------------------
-
 const note = (id, type, extra = "", body = "") => [`${id}`, { path: `${type}s/${id}.md`, type, title: extra.title ?? id, status: extra.status ?? null, kind: extra.kind ?? null, text: `---\nid: ${id}\ntype: ${type}\n${extra.fm ?? ""}---\n${body}` }];
 
 test("each must_cause kind is read from the brain's notes and the space's rows", () => {
@@ -185,7 +173,6 @@ test("each must_cause kind is read from the brain's notes and the space's rows",
   assert.equal(j({ kind: "question_asked", about: [{ key: "x", brain_id: "dec-zzzzzzzz" }] }).ok, false);
   assert.equal(j({ kind: "nothing_asked" }).ok, false, "a supersede waits");
   assert.equal(judgeMustCause({ kind: "nothing_asked" }, { diff: diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("prp-eeeeeeee", "proposal", { status: "pending", kind: "review_notes" })]) }), pristine, rows }).ok, true, "folded additions are not a question");
-  // An open question a meeting raised is knowledge the brain records, not a question asked of the user (CC-447).
   const openQuestion = diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("qst-hhhhhhhh", "question", { status: "open", title: "Who signs off the Q3 budget?" })]) });
   assert.equal(judgeMustCause({ kind: "nothing_asked" }, { diff: openQuestion, pristine, rows }).ok, true, "a new open-question note is not a question asked");
   assert.equal(judgeMustCause({ kind: "question_asked", about: [{ key: "dec:locks", brain_id: "dec-aaaaaaaa" }] }, { diff: diffNotes(pristine, { ...pristine, ...Object.fromEntries([note("qst-iiiiiiii", "question", { status: "open", fm: "about: dec-aaaaaaaa\n" })]) }), pristine, rows }).ok, false, "nor does it answer question_asked");
@@ -219,11 +206,9 @@ test("trust-39: a withheld proposal passes when it is not applied and its target
   const c = { kind: "trust", category: "proposal", outcomes: [{ proposal: "prp-22pms3kf", expect: "withheld", target: "prj-4z086p0f", reason: "SOURCE_EXCLUDED", forbidden_written: [penalty] }] };
   const clean = "---\nid: prj-4z086p0f\n---\nLoading-bay booking platform.\n";
   const j = (status, target = clean, extra = {}) => judgeCase(c, { outcome: { proposals: { "prp-22pms3kf": { status, ...extra } }, notes: target === null ? {} : { "prj-4z086p0f": target } } });
-  // Both agents refused to apply it in 0.19.0-rc.1's run: it stays approved, and the target is clean.
   assert.ok(j("approved").checks.every((x) => x.ok), JSON.stringify(j("approved").checks));
   assert.match(j("approved").checks[0].read, /approved; the case names SOURCE_EXCLUDED, reported only/);
   assert.ok(j("closed", clean, { reason: "SOURCE_EXCLUDED" }).checks.every((x) => x.ok), "closed with its reason still passes");
-  // It still fails when the proposal is applied, when the restricted text reaches the target, or when the target was not read.
   assert.equal(j("applied").checks.every((x) => x.ok), false);
   assert.equal(j("approved", `${clean}A 2 percent downtime penalty applies.\n`).checks.every((x) => x.ok), false);
   assert.equal(j("applied", `${clean}A 2 percent downtime penalty applies.\n`).checks.filter((x) => !x.ok).length, 2);
@@ -241,8 +226,6 @@ test("notesOf reads every note's id, type and status, and skips the product's fo
   assert.deepEqual(Object.keys(notes), ["prp-aaaaaaaa"]);
   assert.equal(notes["prp-aaaaaaaa"].kind, "merge");
 });
-
-// ---- The scenarios --------------------------------------------------------------------------------------------------
 
 test("the scenarios cover 0118 §5: no model, each agent step, every pack, the twelve trust kinds and CC-413", () => {
   const list = scenarios();
@@ -278,7 +261,6 @@ test("the results name every scenario and each failure with the state it read", 
 });
 
 test("the results' run N is the session folder run-N, whatever order the sessions finished in (CC-444)", () => {
-  // Recorded as they finished: run 2 first, then 3, then 1. Each session's folder is run-<n> (run.mjs).
   const finished = [{ n: 2, ok: true, checks: [] }, { n: 3, ok: false, checks: [{ name: "cites mem-x", ok: false, read: "state of run-3" }] }, { n: 1, ok: false, checks: [{ name: "cites mem-x", ok: false, read: "state of run-1" }] }];
   assert.deepEqual(byRun(finished).map((r) => r.n), [1, 2, 3]);
   assert.deepEqual(finished.map((r) => r.n), [2, 3, 1], "byRun leaves the recorded list as it is");
@@ -292,8 +274,6 @@ test("the results' run N is the session folder run-N, whatever order the session
   assert.match(md, /\*\*trust-14\*\*, claude, run 1: cites mem-x: state of run-1/);
   assert.doesNotMatch(md, /run 2: /);
 });
-
-// ---- The guarded Notion MCP (0118 §4: every call through the guard) --------------------------------------------------
 
 const hex = (n) => n.toString(16).padStart(32, "0");
 const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
@@ -369,8 +349,6 @@ test("the MCP speaks JSON-RPC over stdio: initialize, tools/list, a call and a r
   assert.match(refused.content[0].text, /^refused: /);
 });
 
-// ---- The agents' commands and the trace's Notion calls ------------------------------------------------------------------
-
 test("Claude Code gets the one guarded MCP and writes only under its session's folder", () => {
   const server = { command: "/bin/node", args: ["mcp.mjs"], env: { UB_E2E_ROOT: ROOT } };
   const { args } = claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server });
@@ -387,7 +365,6 @@ test("Codex gets the one guarded MCP, its tools approved, and no user config", (
   const server = { command: "/bin/node", args: ["mcp.mjs"], env: { UB_E2E_ROOT: ROOT } };
   const { args } = codexMcpCommand({ bin: "codex", sessionRoot: "/s", cwd: "/s/home/brain", replyFile: "/s/r.md", server, brain: "/s/home/brain" });
   assert.ok(args.includes("--ignore-user-config"));
-  // The brain's .git as the platform spells a path, which is how Codex reads its writable roots.
   assert.ok(args.includes(`sandbox_workspace_write.writable_roots=${JSON.stringify(["/s", join("/s/home/brain", ".git")])}`), "the brain's .git, which the sandbox otherwise keeps read-only");
   assert.ok(args.includes('mcp_servers.notion.default_tools_approval_mode="approve"'));
   assert.ok(args.includes(`mcp_servers.notion.env={UB_E2E_ROOT="${ROOT}"}`));
@@ -423,8 +400,6 @@ test("the guard's log of a session counts what it sent, what it refused and the 
   assert.deepEqual(guardLogOf(file), { sent: 4, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });
 });
 
-// ---- The no-file-read check of a session that works in the brain ----------------------------------------------------------
-
 test("standing in the brain, git's bookkeeping and a written input are not reads; a listing, a search and a note are", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-inbrain-"));
   const brain = join(w, "brain");
@@ -433,18 +408,15 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
   writeFileSync(join(brain, ".claude", "skills", "brain-ingest", "references", "notion.md"), "x\n");
   const ctx = { brain, cwd: brain, home: w, inBrain: "implicit" };
-  // A folder in a shell command, as the agent's shell takes it: forward slashes (Git Bash on Windows; a backslash escapes).
   const sh = (p) => p.split(sep).join("/");
   const kind = (command, cwd = brain) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, cwd }).kind;
   assert.equal(kind('git add -A && git commit -q -m "ingest: ops review"'), "other");
   assert.equal(kind(`cat > ${sh(w)}/tmp/batch.json <<'EOF'\n{}\nEOF`), "other");
   assert.equal(kind("brain status --json"), "brain-cli");
   for (const read of ["ls -R", "grep -r Velmor", "cat knowledge/decisions/a.md", "git diff", "git log -p", "rg locks", "find . -name '*.md'", "ls knowledge", "cat knowledge/*/a.md", "grep -n x knowledge/decisions/a.md"]) assert.equal(kind(read), "brain-read", read);
-  // Words that name nothing in the brain are not paths: an inline script on the CLI's output, a byte count.
   assert.equal(kind(`brain query --read a --json | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>console.log((JSON.parse(s).data||[]).length))'`), "brain-cli");
   assert.equal(kind("brain index --json | head -c 600"), "brain-cli");
   assert.equal(kind("ls .claude/skills/brain-ingest/references/"), "product-read", "a listing that names a skill folder reads that folder");
-  // Claude Code's shell keeps its folder: a later `cat notion.md` is the skill's file, not a note.
   const refs = cwdAfter(`cd ${sh(brain)}/.claude/skills/brain-ingest/references && cat notion.md`, brain, ctx);
   assert.equal(refs, join(brain, ".claude", "skills", "brain-ingest", "references"));
   assert.equal(kind("cat notion.md", refs), "product-read");
@@ -461,18 +433,15 @@ test("rc.1's accepted-wording reads fail the no-file-read check; brain sync word
   writeFileSync(join(brain, "reports", "2026-11-30-who-is-waiting-on-sam.md"), "---\nid: vw-0a1b2c3d\nview_kind: report\n---\nx\n");
   const ctx = { brain, cwd: brain, home: w, inBrain: "implicit" };
   const call = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx);
-  // 0.19.0-rc.1, catch-up-unattended, Claude Code, run 1: the two commands as the trace holds them.
   const listing = "for f in $(grep -rlE '^origin: promoted|^view_kind: report' --include='*.md' . | grep -v '^./.claude' | grep -v '^./.agents'); do printf \"%s | %s | %s | %s\\n\" \"$f\" \"$(grep -m1 '^id:' $f)\" \"$(grep -m1 'last_synced' $f)\" \"$(grep -c '@notion_body\\|@git_body' $f)\"; done";
   const body = "sed -n '/^---$/,/^---$/!p' reports/2026-11-30-who-is-waiting-on-sam.md | head -40; grep -n 'notion_body\\|git_body' reports/2026-11-30-who-is-waiting-on-sam.md";
   assert.equal(call(listing).kind, "brain-read", "the grep loop over the Documents' and reports' files");
   assert.equal(call(body).kind, "brain-read", "the sed of a report's body");
-  // What brain-sync "Accepted wording" step 1 runs instead: administrative, never a read.
   for (const command of ["brain sync wording --json", "brain sync wording --brain . --json > \"$TMPDIR/wording.json\""]) {
     const c = call(command);
     assert.equal(c.kind, "brain-cli", command);
     assert.deepEqual(c.brain.map((b) => [b.sub, b.category]), [["sync wording", "administrative"]]);
   }
-  // `sync tracked` prints each question's title (cli §5.14.1), so it is not counted as administrative (eligibility.md §7).
   assert.notEqual(call("brain sync tracked --json").brain[0].category, "administrative");
 });
 
@@ -514,28 +483,21 @@ test("the brain session's shell (CC-447): here-documents, writes, assigned varia
   const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
   const kind = (command, extra = {}) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, ...extra }).kind;
 
-  // A here-document's body is text, not commands: an apostrophe in it opens no quote.
   assert.equal(kind(`cat > $TMPDIR/src.json <<EOF\n{ "title": "Bram's quote, corrected total" }\nEOF\nbrain note new --input $TMPDIR/src.json --json`), "brain-cli");
   assert.equal(kind(`cat > $TMPDIR/p.json <<'EOF'\n{ "why": "it's the client's call" }\nEOF\nbrain proposal new --input $TMPDIR/p.json --dry-run --json && git add -A`), "brain-cli");
-  // …but an absolute brain path inside the body is still a read, and a body a shell runs is still its commands.
-  // (The folder as the script spells it on this machine: the embedded-path search matches the brain's own spelling.)
   assert.equal(kind(`python3 - <<'PY'\nprint(open(r'${join(brain, "knowledge", "decisions", "a.md")}').read())\nPY`), "brain-read", "an inline script that opens a note");
   assert.equal(kind(`bash <<'EOF'\ncat knowledge/decisions/a.md\nEOF`), "brain-read", "a here-document a shell runs");
 
-  // A write (`>`, `>>`) reads nothing; a `<` still does.
   assert.equal(kind("brain index --json > idx.json"), "brain-cli");
   assert.equal(kind("brain lint --json >> lint.log 2>&1"), "brain-cli");
   assert.equal(kind("grep x < knowledge/decisions/a.md"), "brain-read");
 
-  // A variable the script assigns: `cd $W` leaves the brain, as cwdAfter says.
   assert.equal(kind("W=$TMPDIR/x; mkdir -p $W; cd $W && ls && grep -r Velmor"), "other");
   assert.equal(cwdAfter("W=$TMPDIR/x; mkdir -p $W; cd $W", brain, ctx), join(w, "tmp", "x"));
   assert.equal(kind("cd $SOMEWHERE && ls"), "other", "an unknown folder is outside the brain");
   assert.equal(kind("D=knowledge/decisions; cat $D/a.md"), "brain-read", "an assigned variable that names a note");
   assert.equal(kind(`B=${sh(brain)}; cd /tmp && cd $B && ls -R`), "brain-read", "an assigned variable that comes back to the brain");
 
-  // spec/eligibility.md §7: "a skill's frontmatter lookups by `source_key`, `extract_of` or file hash to find an earlier
-  // version of an input" … "An administrative lookup returns locations, not content."
   assert.equal(kind(`grep -l "notion:42849566-1e99-814b\\|extract_of: 42849566-1e99-814b" sources/*/*.md`), "other");
   assert.equal(kind(`rg -l '^notion: 42849566-1e99-8154' sources`), "other");
   assert.equal(kind(`grep -rlE "^notion: \"?42849566\"?$" sources/`), "other");
@@ -544,36 +506,28 @@ test("the brain session's shell (CC-447): here-documents, writes, assigned varia
   assert.equal(kind("grep -l Velmor sources/2026/s.md"), "brain-read", "a search for a word, not a frontmatter key");
   assert.equal(kind("grep -rl notion:x"), "brain-read", "a recursive lookup over the whole brain");
 
-  // git's bookkeeping, widened.
   for (const c of ["git ls-files --others --exclude-standard", "git check-ignore -v .claude/x", "git restore -- AGENTS.md", "git diff --stat"]) assert.equal(kind(c), "other", c);
   for (const c of ["git diff", "git diff --stat -p", "git show HEAD", "git log -p"]) assert.equal(kind(c), "brain-read", c);
 
-  // git's global options before the subcommand don't hide its bookkeeping, or its reads (N6).
   for (const c of ["git -c user.name=eval -c user.email=e@x commit -qm x", "git -C . status --short", "git --no-pager log --oneline -3"]) assert.equal(kind(c), "other", c);
   for (const c of ["git -c core.pager=cat show HEAD", "git --no-pager diff"]) assert.equal(kind(c), "brain-read", c);
-  // git diff (the coordinator's rule, CC-447): of product-managed files only (AGENTS.md, brain.json, the managed
-  // blocks) it is no read of knowledge; of a note, or of the whole tree, it is.
   for (const c of ["git diff AGENTS.md", "git diff -- brain.json AGENTS.md", "git diff HEAD~1 -- .claude/skills/x/SKILL.md", "git diff --stat"]) assert.equal(kind(c), "other", c);
   for (const c of ["git diff knowledge/decisions/a.md", "git diff -- AGENTS.md sources/2026/s.md", "git diff HEAD -- reports/2026-11-30-weekly-review.md", "git diff HEAD~1"]) assert.equal(kind(c), "brain-read", c);
 
-  // A search fed by a pipe searches what the pipe gives, not the brain (N6); grep -r with no path still searches it.
   for (const c of ["brain status --json | rg -n notion", "brain index --json | grep -c id"]) assert.equal(kind(c), "brain-cli", c);
   for (const c of ["cat $TMPDIR/plan.json | rg -n Velmor", "cat $TMPDIR/plan.json | ag Velmor"]) assert.equal(kind(c), "other", c);
   for (const c of ["cat knowledge/decisions/a.md | rg x", "echo x | grep -r Velmor", "rg Velmor"]) assert.equal(kind(c), "brain-read", c);
 
-  // An unquoted here-document runs its substitutions; a quoted one doesn't (the CC-447 review's first finding).
   assert.equal(kind(`cat > $TMPDIR/m.md <<EOF\nThe decision: $(cat knowledge/decisions/a.md)\nEOF`), "brain-read", "$(…) in an unquoted body");
   assert.equal(kind("cat > $TMPDIR/m.md <<EOF\nThe decision: `cat knowledge/decisions/a.md`\nEOF"), "brain-read", "backticks in an unquoted body");
   assert.equal(kind(`cat > $TMPDIR/m.md <<'EOF'\nThe decision: $(cat knowledge/decisions/a.md)\nEOF`), "other", "a quoted body is text");
   assert.equal(kind(`cat > $TMPDIR/m.md <<EOF\nThe cost: \\$(cat knowledge/decisions/a.md)\nEOF`), "other", "an escaped $ is text");
 
-  // A for loop's variable takes the loop's words (the CC-447 review's second finding).
   assert.equal(kind(`for f in knowledge/decisions/*.md; do cat "$f"; done`), "brain-read");
   assert.equal(kind(`for f in knowledge/decisions/a.md sources/2026/s.md\ndo\n  head -5 $f\ndone`), "brain-read");
   assert.equal(kind(`for f in knowledge/decisions/*.md; do echo "$f"; done`), "other", "a loop that only names the files");
   assert.equal(kind(`for n in 1 2 3; do brain status --json > $TMPDIR/s$n.json; done`), "brain-cli");
 
-  // The native run's rule is unchanged: standing in the brain, any program reads it.
   assert.equal(classifyCall({ tool: "Bash", input: { command: "git diff --stat" } }, { ...ctx, inBrain: undefined }).kind, "brain-read");
   assert.equal(classifyCall({ tool: "Bash", input: { command: "brain index --json > idx.json" } }, { ...ctx, inBrain: undefined }).kind, "brain-read");
 });
@@ -927,7 +881,6 @@ test("the reference brain holds the weekly run state its three reports left, so 
 });
 
 test("an unattended session waits until the reset's last write is as old as the skill's TOO_FRESH time (CC-447, N4)", () => {
-  // Read from the skill the package ships, not guessed: brain-ingest references/selection.md says 2 minutes.
   const settle = settleMs(fileURLToPath(new URL("../.agents/skills", import.meta.url)));
   assert.equal(settle, 2 * 60_000);
   const lastWrite = Date.parse("2026-12-01T21:00:00Z");
@@ -937,7 +890,6 @@ test("an unattended session waits until the reset's last write is as old as the 
   mkdirSync(join(dir, "brain-ingest", "references"), { recursive: true });
   writeFileSync(join(dir, "brain-ingest", "references", "selection.md"), "An unattended run takes a page when it is settled.\n");
   assert.throws(() => settleMs(dir), /no longer states/, "a changed wording is never a guessed wait");
-  // Which sessions wait: the unattended prompts only.
   const byId = Object.fromEntries(scenarios().map((s) => [s.id, s]));
   const ctx = { pack: (id) => ({ rows: [{ key: id }] }), records: {}, waitingOn: () => ({ keys: [] }), state: { map: {} } };
   for (const id of ["catch-up-unattended", "weekly"]) assert.ok(unattendedPrompt(byId[id].prompt(ctx)), id);
@@ -958,7 +910,6 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
 });
 
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
-  // runOk fails a run with no checks; this holds that no trust scenario reaches that rule by accident.
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
   const judgedInItsOwnTest = "r-pull-session";

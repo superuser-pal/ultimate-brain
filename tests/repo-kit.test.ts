@@ -5,7 +5,6 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, write
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-/** A log line's value as log.ts writes it: quoted, with backslashes and quotes escaped, when it holds a space, a quote or a backslash (Windows paths). */
 const logValue = (value: string): string => /[\s"\\]/.test(value) ? `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"` : value;
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
@@ -32,8 +31,6 @@ type Repo = Awaited<ReturnType<typeof tempRepo>>;
 const sha = (text: string | Uint8Array) => createHash("sha256").update(text).digest("hex");
 const hash = (text: string | Uint8Array) => `sha256:${sha(text)}`;
 
-// ---- kit helpers -----------------------------------------------------------------------------------------------
-
 const ORDER = {
   top: ["kit_version", "name", "placement", "knowledge", "plan", "tasks", "methodology", "starter"],
   placement: ["area", "domain", "projects"],
@@ -44,7 +41,6 @@ const ORDER = {
   starter: ["name", "version"],
 };
 
-/** The canonical bytes of linked-repos.md §2.1 as the hub writes them (§2.2: `project` as `projects`), written here independently of the implementation. */
 function canon(kit: any): string {
   if (kit.placement?.project !== undefined) kit = { ...kit, placement: { ...kit.placement, projects: [kit.placement.project] } };
   const pick = (object: any, keys: string[]) => Object.fromEntries(keys.filter((key) => object[key] !== undefined).map((key) => [key, object[key]]));
@@ -57,7 +53,6 @@ function canon(kit: any): string {
   return `${JSON.stringify(out, null, 2)}\n`;
 }
 
-/** The same kit as compact JSON with every object's keys reversed (lists and status_map keep their order). */
 function scrambled(kit: any): string {
   const flip = (value: any, keep = false): any => {
     if (Array.isArray(value) || value === null || typeof value !== "object") return value;
@@ -91,7 +86,6 @@ async function inputFile(dir: string, text: string) {
 const BASE_FILES: Record<string, string> = { "decisions/0001-one.md": "# One\n", "TASKS.md": "- [ ] First\n", "AGENTS.md": "# Agents\n" };
 
 interface Linked { dir: string; repo: Repo; name: string; text: string; hash: string; head: string }
-/** A repo with its kit committed and linked with `repo add --kit` (the kit is left untracked with `commitKit: false`). */
 async function linked(context: TestContext, options: { dir?: string; kit?: any; files?: Record<string, string>; commitKit?: boolean } = {}): Promise<Linked> {
   const dir = options.dir ?? (await fixtureClone(context));
   const repo = await tempRepo(context);
@@ -155,7 +149,6 @@ notion_fields:
 One more project.
 `);
 }
-/** A `file:` source of a linked repo, made with `note new` (as in tests/repos.test.ts). */
 async function addSource(dir: string, name: string, repoPath: string, commit: string) {
   const text = `# ${repoPath}\n`;
   const item = {
@@ -167,8 +160,6 @@ async function addSource(dir: string, name: string, repoPath: string, commit: st
   const created = await brain(["note", "new", "--input", input, "--brain", dir, "--now", NOW, "--json"]);
   assert.equal(created.code, 0, created.stdout);
 }
-
-// ---- repo kit check --------------------------------------------------------------------------------------------
 
 test("repo kit check: every valid example has no problems and the hash of the bytes it read", async (context) => {
   const dir = await fixtureClone(context);
@@ -226,7 +217,7 @@ test("repo kit check --path reads <path>/brain-kit.json and hashes the bytes as 
   const dir = await fixtureClone(context);
   const repo = await tempRepo(context);
   await repo.commit("2026-11-01T10:00:00Z", { "a.md": "a\n" });
-  const bytes = `${JSON.stringify(makeKit(), null, 4)}\r\n\r\n`; // hand-formatted: never re-serialised before hashing
+  const bytes = `${JSON.stringify(makeKit(), null, 4)}\r\n\r\n`;
   await writeFile(join(repo.root, "brain-kit.json"), bytes);
   const result = await run(dir, ["repo", "kit", "check", "--path", repo.root]);
   assert.equal(result.code, 0, result.stdout);
@@ -298,8 +289,6 @@ test("repo kit check: a pattern that does not compile, or has no title group, is
   assert.deepEqual(await pointers("^[(?<title>]+(?<name>.+)$"), ["/tasks/source/pattern"], "contains the text but has no title group");
   assert.deepEqual(await pointers("^## (?<title>.+)$"), []);
 });
-
-// ---- repo kit write --------------------------------------------------------------------------------------------
 
 async function writeCase(context: TestContext, kit: any = makeKit()) {
   const dir = await fixtureClone(context);
@@ -455,8 +444,6 @@ test("repo kit write: the kit's name must be the name of the entry linked at tha
   assert.equal(mismatch.json.error.details[0].pointer, "/name");
 });
 
-// ---- repo add --kit --------------------------------------------------------------------------------------------
-
 test("repo add --kit records the kit's values and its hash", async (context) => {
   const link = await linked(context);
   const config = await readConfig(link.dir);
@@ -504,8 +491,6 @@ test("repo add --kit with no kit file is KIT_MISSING; a legacy repo add --patter
   assert.deepEqual((await readConfig(dir)).repos, [{ name: "acme-api", path: repo.root, area: AREA, patterns: ["decisions/*.md"], commit: "" }]);
 });
 
-// ---- repo changes ----------------------------------------------------------------------------------------------
-
 const changedPaths = (result: any) => result.json.data.files.map((file: { path: string }) => file.path);
 
 test("repo changes leaves out never_read matches and always brain-kit.json, even when a pattern matches it", async (context) => {
@@ -527,8 +512,6 @@ test("repo changes: brain-kit.json is left out of a legacy entry too, and a hand
   await writeFile(join(dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
   assert.deepEqual(changedPaths(await run(dir, ["repo", "changes", "legacy"])), ["package.json"]);
 });
-
-// ---- repo refresh ----------------------------------------------------------------------------------------------
 
 test("repo refresh: a legacy entry is NO_KIT", async (context) => {
   const dir = await fixtureClone(context);
@@ -576,7 +559,6 @@ test("repo refresh: reports what the kit change did, applies it, and logs repo-r
 
 test("repo refresh: adding a never-read path does not ask for a re-ingest", async (context) => {
   const link = await linked(context);
-  // Adding a pattern sets reingest (cli.md §5.29), so narrowing here only adds a never-read path.
   const next = makeKit({ knowledge: { patterns: ["decisions/**"], never_read: [".env*", "secrets/**", "docs/clients/**"] } });
   await writeFile(join(link.repo.root, "brain-kit.json"), canon(next));
   const result = await run(link.dir, ["repo", "refresh", "acme-api"]);
@@ -586,7 +568,6 @@ test("repo refresh: adding a never-read path does not ask for a re-ingest", asyn
   assert.equal(result.json.data.placement_changed, false);
 });
 
-/** A legacy link (`repo add --pattern`) ingested up to HEAD, its repo holding `files`. */
 async function legacyLinked(context: TestContext, files: Record<string, string> = {}) {
   const dir = await fixtureClone(context);
   const repo = await tempRepo(context);
@@ -596,7 +577,6 @@ async function legacyLinked(context: TestContext, files: Record<string, string> 
   return { dir, repo, head };
 }
 
-/** Move a test repo to a new temporary folder (cleaned up after the test); returns the new path. */
 async function moveRepo(context: TestContext, root: string): Promise<string> {
   const parent = await mkdtemp(join(tmpdir(), "brain-moved-"));
   context.after(() => rm(parent, { recursive: true, force: true }));
@@ -743,8 +723,6 @@ test("repo refresh --path: a clone of the same repo elsewhere is accepted with c
   assert.deepEqual([(await readConfig(link.dir)).repos[0].path, (await readConfig(link.dir)).repos[0].commit], [clone, link.head]);
 });
 
-// ---- repo show -------------------------------------------------------------------------------------------------
-
 test("repo show: current, changed, missing, invalid and none", async (context) => {
   const link = await linked(context);
   const entry = (await readConfig(link.dir)).repos[0];
@@ -788,8 +766,6 @@ test("repo show: a legacy entry has kit_status none and no kit", async (context)
   assert.equal(result.json.data.workflow, null);
   assert.equal((await run(dir, ["repo", "show", "missing"])).json.error?.code, "REPO_NOT_FOUND");
 });
-
-// ---- repo tasks ------------------------------------------------------------------------------------------------
 
 const lineKey = (title: string) => `line:${sha(title).slice(0, 12)}`;
 const tasksOf = (result: any) => result.json.data;
@@ -1007,8 +983,6 @@ test("repo tasks: refuses a legacy entry (NO_KIT), a connected kit (MODE_CONNECT
   assert.deepEqual([none.code, none.json.error.code], [4, "NO_TASKS"]);
 });
 
-// ---- repo health -----------------------------------------------------------------------------------------------
-
 test("repo health: a clean, recorded repo has no checks and exits 0", async (context) => {
   const link = await linked(context);
   assert.equal((await run(link.dir, ["repo", "record", "acme-api", "--commit", link.head])).code, 0);
@@ -1173,8 +1147,6 @@ test("repo health --input needs a name", async (context) => {
   assert.equal((await run(link.dir, ["repo", "health", "--input", input])).json.error?.code, "USAGE");
 });
 
-// ---- repo unlink -----------------------------------------------------------------------------------------------
-
 test("repo unlink removes the entry, keeps the repos key and the knowledge, leaves the repo alone, counts sources and logs", async (context) => {
   const link = await linked(context);
   await addSource(link.dir, "acme-api", "decisions/0001-one.md", link.head);
@@ -1199,8 +1171,6 @@ test("repo unlink removes the entry, keeps the repos key and the knowledge, leav
   assert.equal((await run(link.dir, ["repo", "unlink", "acme-api"])).json.error?.code, "REPO_NOT_FOUND");
 });
 
-// ---- repo new --------------------------------------------------------------------------------------------------
-
 const NEW_KIT = (over: Record<string, unknown> = {}) => makeKit({
   knowledge: { patterns: ["decisions/**", "docs/**", "README.md"], never_read: [".env*", "secrets/**"] },
   tasks: tasksWith(checklist),
@@ -1218,7 +1188,6 @@ async function newCase(context: TestContext, kit: any = NEW_KIT()) {
   const expectedKit = canon(withStarter(kit));
   const createBare = (extra: string[], path = target, starter = "generic") =>
     run(dir, ["repo", "new", "--path", path, "--starter", starter, "--input", input, ...extra]);
-  // A synthetic identity for the starter's commit: CI has no Git user (the no-identity case uses createBare).
   const create = async (extra: string[], path = target, starter = "generic") => {
     const identity: Record<string, string> = { GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.com" };
     const saved = Object.fromEntries(Object.keys(identity).map((key) => [key, process.env[key]]));
@@ -1252,7 +1221,6 @@ test("repo new writes exactly the starter's files with the placeholders filled a
   assert.equal(result.json.data.sha256, confirm);
   assert.ok([target, await realpath(target)].includes(result.json.data.path_abs), result.json.data.path_abs);
   assert.equal(JSON.parse(await readFile(join(target, "brain-kit.json"), "utf8")).starter.version, VERSION);
-  // git init and one commit with the starter's message; the tree is clean; it doesn't link the repo.
   const git = async (...args: string[]) => (await exec("git", ["-C", target, ...args])).stdout.trim();
   assert.equal(await git("rev-list", "--count", "HEAD"), "1");
   assert.equal(await git("log", "-1", "--format=%s"), "Start from the Ultimate Brain generic starter");
@@ -1262,7 +1230,6 @@ test("repo new writes exactly the starter's files with the placeholders filled a
   assert.deepEqual(result.json.warnings, []);
   assert.ok((await logOf(dir)).includes('repo-new - "acme-api"'));
   assert.equal((await readConfig(dir)).repos, undefined, "it doesn't link the repo");
-  // The starter's kit passes repo kit check, and the repo can be linked with repo add --kit.
   const check = await run(dir, ["repo", "kit", "check", "--path", target]);
   assert.deepEqual(check.json.data.problems, []);
   assert.equal((await run(dir, ["repo", "add", "acme-api", "--path", target, "--kit"])).code, 0);
@@ -1276,7 +1243,7 @@ test("repo new: connected and knowledge-only kits write no TASKS.md and the matc
 
   const { tasks: _tasks, ...rest } = NEW_KIT();
   const plain = await newCase(context, rest);
-  await mkdir(plain.target); // an empty folder is fine
+  await mkdir(plain.target);
   const result = await plain.create(["--confirm", plain.confirm]);
   assert.equal(result.code, 0, result.stdout);
   assert.equal(await exists(join(plain.target, "TASKS.md")), false);
@@ -1327,7 +1294,6 @@ test("repo new: tracked-in-repo needs the TASKS.md checklist source (KIT_INVALID
 });
 
 test("repo new: without a Git identity the commit is skipped with GIT_COMMIT_SKIPPED and the files stay", async (context) => {
-  // Depends on the CLI's git inheriting process.env; if the implementation scrubs the environment this case cannot be isolated.
   const home = await mkdtemp(join(tmpdir(), "brain-nohome-"));
   context.after(() => rm(home, { recursive: true, force: true }));
   const empty = join(home, "gitconfig");
@@ -1354,8 +1320,6 @@ test("repo new: without a Git identity the commit is skipped with GIT_COMMIT_SKI
 });
 
 void GOAL;
-
-// ---- path patterns (linked-repos.md §2.1a) ------------------------------------------------------------------------
 
 test("globMatch agrees with git ls-files -- ':(glob)<pattern>' on a fixture tree", async (context) => {
   const repo = await tempRepo(context);

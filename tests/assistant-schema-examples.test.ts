@@ -5,8 +5,6 @@ import { test } from "node:test";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
-// spec/examples/assistant/ against spec/schemas/assistant.schema.json (spec/assistant.md, cli.md §5.31, CC-143).
-// An example's name starts with the `$defs` entry it is an instance of: `snapshot-`, `dismissals-` or `dismissInput-`.
 const SPEC = join(import.meta.dirname, "..", "spec");
 const EXAMPLES = join(SPEC, "examples", "assistant");
 const DEFS = ["snapshot", "dismissals", "dismissInput"] as const;

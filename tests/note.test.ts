@@ -17,7 +17,6 @@ async function noteNew(dir: string, input: unknown, ...extra: string[]) {
 
 const MINUTES = "## Summary\nPlanning call with Acme.\n";
 
-/** A meeting, its source and a decision taken in it: a batch that references itself. */
 function meetingBatch() {
   return {
     notes: [
@@ -283,7 +282,6 @@ test("note new --dry-run validates and reports without writing", async (context)
 test("note new restores what it wrote when a later write fails", async (context) => {
   const dir = await fixtureCopy(context);
   const { rm } = await import("node:fs/promises");
-  // Paths are written in sorted order: knowledge/… first, then sources/notion/…, which is blocked by a file.
   await rm(join(dir, "sources/notion"), { recursive: true });
   await writeFile(join(dir, "sources/notion"), "not a folder");
   const run = await noteNew(dir, meetingBatch());
@@ -317,7 +315,6 @@ test("note new normalizes CRLF bodies, refuses them in sources, and checks file_
   });
   assert.deepEqual(bad.json.error.details.map((detail: { pointer: string }) => detail.pointer), ["/notes/0/body", "/notes/1/file_date"]);
 
-  // A source's path comes from file_date, never from a stray `date` key.
   const source = await noteNew(dir, { notes: [{ type: "source", title: "Minutes", file_date: "2026-12-08", frontmatter: { source_key: "notion:11111111-2222-4333-8444-555555555555", date: "2020-01-01" }, body: "x\n" }] });
   assert.equal(source.code, 0, source.stdout);
   assert.equal(source.json.data.created[0].path, "sources/notion/2026-12-08-minutes.md");
@@ -325,7 +322,6 @@ test("note new normalizes CRLF bodies, refuses them in sources, and checks file_
 
 test("note new refuses a batch that breaks an existing note", async (context) => {
   const dir = await fixtureCopy(context);
-  // The fixture question was raised in mtg-8c4n2p7w; point it at a meeting that does not exist yet.
   const path = join(dir, "knowledge/questions/who-owns-the-acme-mobile-app.md");
   await writeFile(path, (await readFile(path, "utf8")).replace("raised_in: mtg-8c4n2p7w", "raised_in: mtg-6b2d8f4h"));
   const run = await noteNew(dir, meetingBatch());

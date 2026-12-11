@@ -119,7 +119,6 @@ test("repo record and changes refuse unknown commits, non-ancestors and unknown 
   await run(dir, ["repo", "record", "product", "--commit", second]);
   assert.equal(await code("record", "product", "--commit", first), "REPO_COMMIT_UNKNOWN", "an older commit isn't after the recorded one");
 
-  // A recorded commit that history no longer contains (a rewritten branch).
   await repo.git("reset", "-q", "--hard", first);
   await repo.git("commit", "-q", "--amend", "-m", "rewritten");
   assert.equal(await code("changes", "product"), "REPO_COMMIT_UNKNOWN");

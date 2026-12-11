@@ -66,7 +66,6 @@ test("an explicit Use in brain under a Meeting only subject is copied when no ex
 
 test("missing, ambiguous, absent-id and cyclic references make an excluded item unmappable", () => {
   const text = "A repeated line.\n\nA repeated line.\n\nUnique line here.";
-  // An included item's missing or ambiguous quote is reported, not a blocker (decision 0067; tests/minutes-groups.test.ts).
   const summary = parseSummary("## [s1] A\nSelection: Meeting only\n- [s1.i1] a “A repeated line”\n- [s1.i2] b “not in transcript”\n- [s1.i3] c “Unique line here” (depends on [s9])\n- [s1.i4] d “Unique line here” (depends on [s1.i5])\n- [s1.i5] e “Unique line here” (depends on [s1.i4])\n");
   const reasons = planExtract(summary, text).problems.map((p) => `${p.id}:${p.reason.split(" ").slice(0, 3).join(" ")}`);
   assert.deepEqual(reasons, ["s1.i1:anchor in 2", "s1.i2:anchor not in", "s1.i3:depends on unknown", "s1.i4:depends on cycle", "s1.i5:depends on cycle"]);
@@ -309,14 +308,13 @@ test("a transcript paragraph that contains the reserved passage marker blocks th
 test("look-alike and invisible characters in a control cannot turn an exclusion into inclusion", () => {
   const transcript = "Public para.\n\nSecret words here.";
   const cases = [
-    "## [s1] Public\n- [s1.i1] P “Public para”\n\n## [s2] Private\n- [s2.i1] Meetіng only: S “Secret words”\n", // Cyrillic і
-    "## [s1] Public\n- [s1.i1] P “Public para”\n\n## [s2] Private\nSеlection: Meetіng only\n- [s2.i1] S “Secret words”\n", // Cyrillic е and і
+    "## [s1] Public\n- [s1.i1] P “Public para”\n\n## [s2] Private\n- [s2.i1] Meetіng only: S “Secret words”\n",
+    "## [s1] Public\n- [s1.i1] P “Public para”\n\n## [s2] Private\nSеlection: Meetіng only\n- [s2.i1] S “Secret words”\n",
   ];
   for (const summary of cases) {
     const plan = planExtract(parseSummary(summary), transcript);
     assert.equal(plan.ok, false, summary);
   }
-  // Zero-width characters and full-width forms are removed or folded, so the control is read as written: the paragraph stays out.
   for (const summary of [
     "## [s1] Public\n- [s1.i1] P “Public para”\n\n## [s2] Private\n- [s2.i1] Meeting​ only: S “Secret words”\n",
     "## [s1] Public\n- [s1.i1] P “Public para”\n\n## [s2] Private\nSel​ection: Meet​ing only\n- [s2.i1] S “Secret words”\n",

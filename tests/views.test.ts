@@ -101,7 +101,6 @@ test("a Brief lists reviewed notes only, with the waiting line when none is revi
   const fixtureBrief = await readFile(join(dir, BRIEF), "utf8");
   assert.equal(fixtureBrief.split(waiting).length - 1, 2, "the fixture's draft decision and question wait for your decision");
 
-  // A reviewed decision is listed; a second, draft one is left out with no waiting line.
   await writeFile(decisionPath, (await readFile(decisionPath, "utf8")).replace("lifecycle: draft", "lifecycle: reviewed"));
   await writeFile(join(dir, "knowledge/decisions/2026-12-05-use-postgres-row-level-security.md"), `---
 id: dec-4h6j8k2m
@@ -120,7 +119,6 @@ updated: 2026-12-05
 ## Decision
 Use row-level security.
 `);
-  // An answered question leaves Open questions even when reviewed.
   await writeFile(questionPath, (await readFile(questionPath, "utf8")).replace("lifecycle: draft", "lifecycle: reviewed").replace("kind: question", "kind: question\nanswer: dec-7k2m9q4x"));
 
   const run = await brain(["views", "--brain", dir, "--now", NOW, "--json"]);
@@ -175,7 +173,6 @@ Use row-level security.
 test("the decision log marks a draft as waiting for your decision and links a reviewed one here, but in Notion links neither (0099); approved, it reads as reviewed (CC-261)", async (context) => {
   const dir = await fixtureCopy(context);
   const draftPath = "knowledge/decisions/2026-12-05-use-postgres-row-level-security.md";
-  // A synthetic draft that once had a Draft row (a page from before 0.9.1): its line still links nowhere in Notion (0071).
   await writeFile(join(dir, draftPath), `---
 id: dec-4h6j8k2m
 type: decision
@@ -194,7 +191,6 @@ updated: 2026-12-05
 ## Decision
 Use row-level security.
 `);
-  // A draft under Superseded (not one the CLI writes itself) is marked after its link.
   await writeFile(join(dir, "knowledge/decisions/2026-11-20-use-auth0-for-auth.md"), `---
 id: dec-3g5h7j9k
 type: decision
@@ -216,7 +212,6 @@ updated: 2026-11-20
 ## Decision
 Use Auth0.
 `);
-  // The fixture's Supabase decision is reviewed here.
   await approveNote(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
   const supabasePath = join(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
   await writeFile(supabasePath, (await readFile(supabasePath, "utf8")).replace("lifecycle: reviewed\n", "lifecycle: reviewed\nnotion: 5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a\n"));
@@ -232,7 +227,6 @@ Use Auth0.
   assert.equal(render.code, 0, render.stdout);
   const section: string = render.json.data.items[0].sections["Decision log"];
   assert.match(section, /^- 2026-12-05 — Use Postgres row-level security — waiting for your decision$/m, "the draft is marked, with no link");
-  // Since 0.16.0 a decision has no page (0099): the reviewed one is its title alone too, and no old page id is sent.
   assert.match(section, /^- 2026-12-03 — Use Supabase for auth — accepted — supersedes /m, "the reviewed one is its title, with no link");
   assert.doesNotMatch(section, /4c5d6e7f8a9b4c0d8e1f2a3b4c5d6e7f|5d6e7f8a9b0c4d1e8f2a3b4c5d6e7f8a/);
 

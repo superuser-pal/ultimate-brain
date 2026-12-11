@@ -8,9 +8,6 @@ import { openBrain } from "../src/lib/brain.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { asIfPlanned, brain, emptyReplies } from "./pull-fixture.ts";
 
-// `brain sync snapshot` (cli §5.14.10, CC-269): synthetic Notion query replies (simulated MCP output) → the snapshot the
-// brain-sync skill writes by hand today, which `sync plan` takes unchanged. Synthetic brain: tests/fixtures/brain-acme.
-
 const NOW = "2026-12-10T09:00:00Z";
 const EDITED = "2026-12-10T08:00:00.000Z";
 const DB = {
@@ -28,7 +25,6 @@ const ACME = "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c";
 const AREA = "1a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d";
 const PROJECT = "2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e";
 
-// Notion property values as the API returns them.
 const rt = (value: string) => value === "" ? [] : [{ type: "text", text: { content: value }, plain_text: value }];
 const title = (value: string) => ({ type: "title", title: rt(value) });
 const text = (value: string) => ({ type: "rich_text", rich_text: rt(value) });
@@ -36,7 +32,6 @@ const select = (name: string | null) => ({ type: "select", select: name === null
 const status = (name: string) => ({ type: "status", status: { id: "s", name, color: "green" } });
 const checkbox = (value: boolean) => ({ type: "checkbox", checkbox: value });
 const relation = (...ids: string[]) => ({ type: "relation", relation: ids.map((id) => ({ id })), has_more: false });
-// The database id is written without dashes in the parent, as Notion may: the CLI compares ids without them.
 const page = (database: string, id: string, properties: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
   object: "page", id, created_time: EDITED, last_edited_time: EDITED, in_trash: false, archived: false,
   parent: { type: "data_source_id", data_source_id: "f0000000-0000-4000-8000-000000000001", database_id: database.replaceAll("-", "") },
@@ -44,7 +39,6 @@ const page = (database: string, id: string, properties: Record<string, unknown>,
 });
 const reply = (results: unknown[], more = false) => ({ object: "list", results, next_cursor: more ? "cursor-2" : null, has_more: more, type: "page_or_data_source", page_or_data_source: {} });
 
-/** The fixture with the Inbox, Documents and Tasks · Document asked configured. */
 async function setup(context: Parameters<typeof fixtureCopy>[0]): Promise<{ dir: string; tmp: string }> {
   const dir = await fixtureCopy(context);
   const path = join(dir, "brain.json");
@@ -73,7 +67,6 @@ async function snapshot(dir: string, inputs: string[], rest = true) {
   return { run, output, read: async () => JSON.parse(await readFile(output, "utf8")) };
 }
 
-/** Maria's People row: every property type of formats.md's table, a relation, a formula, a rollup of a relation and an empty value. */
 const mariaPage = page(DB.people, MARIA, {
   Name: title("Maria López"),
   Summary: text("Product manager at Acme since December 2026, previously designer."),
@@ -94,7 +87,6 @@ const mariaPage = page(DB.people, MARIA, {
   Created: { type: "created_time", created_time: EDITED },
   Ask: { type: "button", button: {} },
 });
-// The row the skill writes by hand today for the same page (formats.md).
 const mariaRow = {
   database: "people", page_id: MARIA, last_edited: EDITED,
   properties: {
@@ -124,7 +116,6 @@ const READS = ["areas", "documents", "goals", "inbox", "key_results", "orgs", "p
 
 test("query replies of each database give the snapshot the skill writes today, and sync plan takes it unchanged (cli §5.14.10)", async (context) => {
   const { dir, tmp } = await setup(context);
-  // People is read in two pages (a paged reply): the first has has_more true.
   await save(tmp, reply([mariaPage, examplePerson], true));
   await save(tmp, reply([carlosPage]));
   await save(tmp, reply([areaPage]));
@@ -132,7 +123,6 @@ test("query replies of each database give the snapshot the skill writes today, a
   await save(tmp, reply([inboxPage(INBOX_ASKED, "src-2k6m9p3t", true), inboxPage(INBOX_PLAIN, "src-7w3c9k5m", false), inboxPage("c3000000-0000-4000-8000-000000000003", "", true)]));
   await save(tmp, reply([reportPage(REPORT, true, "Lucía left Acme in June"), reportPage(REPORT_QUIET, false, ""), docPage]));
   await save(tmp, reply([taskPage(true), taskPage(false, "d4000000-0000-4000-8000-000000000002")]));
-  // The rows that are no query reply: a tracked task read by id, and the Document's wording.
   const wording = { accepted: true, accepted_at: "2026-12-09T10:00:00Z", page_edited_at: EDITED, body_markdown: "Text.\n", unconvertible: false, pending_revision: false, pending_refresh: false };
   await save(tmp, { rows: [
     { database: "tasks", page_id: TASK, last_edited: EDITED, properties: { Name: "Check go-live with hosting", Status: "To Do" }, status_group: "todo" },
@@ -155,7 +145,6 @@ test("query replies of each database give the snapshot the skill writes today, a
     { database: "tasks", page_id: TASK, last_edited: EDITED, properties: { Name: "Check go-live with hosting", "Document asked": true, Project: [PROJECT], Area: [AREA], Status: "To Do" }, status_group: "todo" },
     { database: "tasks", page_id: "d4000000-0000-4000-8000-000000000009", last_edited: null, properties: {}, unreadable: true },
   ] };
-  // Sorted by database, then page id.
   today.rows.sort((a, b) => a.database === b.database ? a.page_id.localeCompare(b.page_id) : a.database.localeCompare(b.database));
   const { digest, ...written } = await read();
   assert.deepEqual(written, { version: 2, brain: brainLabel((await openBrain({ brainFlag: dir, env: {} })).root), read_from: NOW, reads: READS, inputs: { databases: [], rows: [] }, ...today });
@@ -181,7 +170,6 @@ test("a file of another shape, a page of no configured or no snapshot database i
     assert.equal(run.code, 4, JSON.stringify(value));
     assert.equal(run.json.error.code, "INPUT_INVALID");
   }
-  // A rows file is checked as sync plan checks a snapshot row.
   const { run } = await snapshot(dir, [await save(tmp, { rows: [{ database: "people", page_id: MARIA, last_edited: EDITED, properties: {}, extra: 1 }] })]);
   assert.equal(run.code, 4);
   assert.match(JSON.stringify(run.json.error.details), /rows\/0\/extra/);
@@ -223,7 +211,6 @@ test("a rows file joins a query row only for a tracked task or a wording object,
     assert.equal(run.code, 4, name);
     assert.equal(run.json.error.code, "INPUT_INVALID", name);
   }
-  // A tracked task read later than the query: the later last_edited is kept, its properties joined.
   const later = "2026-12-10T08:45:00Z";
   const { run, read } = await snapshot(dir, [replies, await save(tmp, { rows: [{ database: "tasks", page_id: TASK, last_edited: later, properties: { Name: "Check go-live with hosting", Status: "Done" }, status_group: "complete", gone: true }] })]);
   assert.equal(run.code, 0, run.stdout);

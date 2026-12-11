@@ -9,9 +9,6 @@ import { buildExtractPlan } from "../src/lib/extract.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// CC-196 (decision 0079): the lean minutes shape, the id → quote join and quick follow-ups becoming Task inputs
-// (capture-and-review §3.3, §4.1, §4.6, §6.3; cli §5.14.5, §5.14.6, §5.22, §5.23). Synthetic data only.
-
 const FIXTURES = join(import.meta.dirname, "fixtures", "minutes-0079");
 const fixture = (name: string): string => readFileSync(join(FIXTURES, name), "utf8");
 const LEAN = fixture("lean-summary.md");
@@ -215,8 +212,6 @@ test("the inline-quote and legacy shapes read exactly as before 0.14.0", () => {
   assert.equal(JSON.stringify(plan(fixture("inline-summary.md"))), JSON.stringify(golden("inline-plan.json")), "key for key, in order");
 });
 
-// ---- CC-356 (decision 0106 §13): the divided layout, each section a heading and a divider, prefixes in bold (capture-and-review §3.3, §4.1). ----
-
 const DIVIDED = fixture("divided-summary.md");
 
 test("the divided layout gives the same items, ids, groups and selection as the same minutes in 0.14.0's layout", () => {
@@ -293,9 +288,6 @@ test("each prefix reads in bold, the bold around it stripped from the text", () 
   assert.deepEqual(codes(token), ["SELECTION_UNREADABLE"], "a token in bold on a readable line still fails closed");
 });
 
-// ---- CC-229: Markdown escapes (capture-and-review §4.3). The Notion API's markdown export writes `\[s1.i1\]`; the reader reads `[s1.i1]`. ----
-
-/** Every ASCII punctuation character escaped, as a Markdown writer may: the text Markdown reads is unchanged. */
 const escapeAll = (text: string): string => text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
 const unescapeBrackets = (text: string): string => text.replace(/\\([[\]])/g, "$1");
 
@@ -326,7 +318,6 @@ test("a Markdown escape on any punctuation reads as the character, in every shap
   assert.equal(JSON.stringify(plan(escapeAll(fixture("legacy-summary.md")))), golden("legacy-plan.json"), "legacy");
   const R = join(import.meta.dirname, "fixtures", "minutes-0067");
   assert.equal(JSON.stringify(plan(escapeAll(readFileSync(join(R, "blind-summary.md"), "utf8")), readFileSync(join(R, "transcript.md"), "utf8"))), golden("inline-0067-plan.json"), "0067 inline-quote");
-  // A backslash before a letter, a digit or a space is not an escape, and a doubled one is one backslash: both stay in the text read.
   const kept = plan(swap(LEAN, "- Open: whether the school group can join [s1.i5]", "- Open: whether C:\\temp or 2\\3 \\ can join \\\\[s1.i5]"));
   assert.equal(kept.items!.find((item) => item.id === "s1.i5")?.text, "Open: whether C:\\temp or 2\\3 \\ can join \\", "only the escape is removed");
 });
@@ -341,8 +332,6 @@ test("an escaped bracket inside a quote still places the quote", () => {
   assert.deepEqual(data.passages.find((entry) => entry.n === 2)?.items, ["s1.i1", "s1.i2"]);
   assert.ok(!data.quotes.some((entry) => entry.item === "s1.i2"), "placed word for word");
 });
-
-// ---- The CLI: extract, sync tasks, sync record, legacy_tasks and the cleanup plan ----
 
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
 

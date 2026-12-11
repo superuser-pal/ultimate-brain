@@ -33,7 +33,6 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   const agentsPath = join(target, "AGENTS.md");
   const shipped = await readFile(agentsPath, "utf8");
   const productBlock = shipped.slice(shipped.search(START), shipped.indexOf(END) + END.length);
-  // An old product block, plus the user's own rules below it.
   await writeFile(agentsPath, `${shipped.replace(productBlock, "<!-- ultimate-brain:rules:start v0 -->\nold rules\n<!-- ultimate-brain:rules:end -->")}\nCall Mike "Michael Chen".\n`);
   await writeFile(join(target, ".agents/skills/brain-ingest/SKILL.md"), "old skill\n");
   await writeFile(join(target, ".agents/skills/brain-ingest/references/retired.md"), "no longer shipped\n");
@@ -65,8 +64,6 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   assert.ok(again.json.data.unchanged > 0);
 });
 
-// CC-444: trust rule 2 in the rules block names `brain recall --search` beside `brain query --candidates` before the
-// brain is said to have nothing, and `brain upgrade` writes it into a brain whose block has the rule as before 0.19.0.
 const RULE_2_0_18 = "Search with `brain query --candidates`, then again in other words, before saying the brain has no note on something (it ranks titles, summaries and aliases, so there is no need to open `index.md`).";
 const RULE_2 = "Search with `brain query --candidates` (it ranks titles, summaries and aliases, so there is no need to open `index.md`) and `brain recall --search`, then again in other words, before saying the brain has nothing on something: `brain recall` searches the user's lessons (memories), which `--candidates` doesn't.";
 
@@ -85,8 +82,6 @@ test("rule 2 of the rules block names brain recall --search before claiming abse
   assert.equal(await readFile(agentsPath, "utf8"), shipped);
 });
 
-// CC-448: "Reading notes" in the rules block sends a fact question to the note of the project, person or org it belongs
-// to, as the linked folder's How: paragraph does (cli.md §5.12), and `brain upgrade` writes it over 0.19.0-rc.1's line.
 const FACTS_RC_1 = "- `facts` holds current values; `timeline` holds their history with an `assessment` each.\n";
 const FACTS = "- `facts` holds current values; `timeline` holds their history with an `assessment` each. For a date, budget, owner or other key fact, read the note of the project, person or org it belongs to, whether or not the search returned it: its `facts` and `timeline` say whether the value is current or `contested`.\n";
 
@@ -151,15 +146,12 @@ test("upgrade refuses symbolic links and wrong file types before writing anythin
     assert.equal(await readFile(join(outside, "precious.md"), "utf8"), "keep me\n", label);
   };
 
-  // A skill folder that is a link out of the brain.
   await rm(join(target, ".agents/skills/brain-query"), { recursive: true });
   await symlink(outside, join(target, ".agents/skills/brain-query"));
   await refuse("skill folder link");
-  // A file where a skill folder should be.
   await rm(join(target, ".agents/skills/brain-query"));
   await writeFile(join(target, ".agents/skills/brain-query"), "not a folder\n");
   await refuse("file instead of folder");
-  // The whole skills folder is a link.
   await rm(join(target, ".agents/skills/brain-query"));
   await rename(join(target, ".agents/skills"), join(root, "skills-copy"));
   await symlink(join(root, "skills-copy"), join(target, ".agents/skills"));
@@ -220,7 +212,6 @@ test("upgrade renames references to documents and writes a modules block with ev
   const { root, target } = await freshBrain(context);
   const configPath = join(target, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
-  // A brain made before 0.6.0: References, no modules block.
   delete config.modules;
   config.notion.databases = { review: "review-id", references: "refs-id", inbox: "inbox-id" };
   await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
@@ -231,7 +222,6 @@ test("upgrade renames references to documents and writes a modules block with ev
   assert.deepEqual(Object.keys(upgraded), ["schema_version", "owner", "budgets", "settings", "modules", "notion"]);
   assert.deepEqual(upgraded.modules, { domains: false, orgs: true, documents: true, reports: true, tasks: true, planning: true }, "no Knowledge module since 0.16.0 (0099)");
 
-  // A present block is the user's: a second upgrade leaves brain.json alone.
   upgraded.modules.reports = false;
   await writeFile(configPath, `${JSON.stringify(upgraded, null, 2)}\n`);
   const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);

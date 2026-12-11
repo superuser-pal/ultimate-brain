@@ -8,9 +8,6 @@ import { passageHash } from "../src/lib/selection.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// Your Notion edits to brain-owned values are asked in the session (0.16.0, decision 0101 §4; cli §5.14.2, §5.14.3, §5.14.4, §5.7).
-// Synthetic brain (tests/fixtures/brain-acme) and a simulated Notion snapshot.
-
 const NOW = "2026-12-10T09:00:00Z";
 const EDITED = "2026-12-10T08:00:00Z";
 const PROJECT = "prj-9x4t1b7e";
@@ -37,7 +34,6 @@ async function edit(dir: string, path: string, change: (attributes: Record<strin
 
 const attributes = async (dir: string, path: string) => parseFrontmatter(await readFile(join(dir, path), "utf8")).attributes;
 
-/** The project as last published: S holds what Notion shows. */
 async function published(dir: string): Promise<void> {
   await edit(dir, PROJECT_PATH, (a) => { a.notion_published = { Name: "Acme website", Summary: SUMMARY, "Key Facts": KEY_FACTS, "Brain ID": PROJECT }; });
 }
@@ -85,13 +81,11 @@ test("a key fact and a Summary edited in Notion become pending corrections; noth
   });
   assert.equal((await brain(["lint", "--brain", dir, "--json"])).json.data.errors, 0);
 
-  // The next plan finds them waiting, and render leaves your edits in Notion while they wait, out of `published` too.
   const again = await plan(dir, [edited]);
   assert.deepEqual([again.corrections, again.withdrawn], [[], []]);
   const item = await renderProject(dir);
   assert.ok(item === undefined || (!("Summary" in item.properties) && !("Key Facts" in item.properties) && !("Summary" in item.published) && !("Key Facts" in item.published)), JSON.stringify(item));
 
-  // Every correction is listed first, together, in group 1 (cli §5.6).
   const list = await waiting(dir);
   assert.deepEqual(list.slice(0, 2).map((entry) => [entry.kind, entry.group]), [["notion_correction", 1], ["notion_correction", 1]]);
 });
@@ -117,11 +111,9 @@ test("an accepted key fact writes its notion-edit timeline entry; a rejected Sum
   const timeline = project.timeline as Array<Record<string, unknown>>;
   assert.deepEqual(timeline.at(-1), { field: "launch_date", value: "2027-03", from: "2026-12-10", learned: "2026-12-10", source: "notion-edit", assessment: "accepted" });
   assert.deepEqual(timeline.filter((entry) => entry.field === "launch_date" && entry.value === "2027-02").map((entry) => entry.assessment), ["superseded"]);
-  // S follows the decision: the key's S is Notion's value, Summary's S is the rejected edit.
   assert.deepEqual(project.notion_published, { Name: "Acme website", Summary: newSummary, "Key Facts": "Budget: 80000 EUR · Launch date: 2027-03", "Brain ID": PROJECT });
   assert.equal((await brain(["lint", "--brain", dir, "--json"])).json.data.errors, 0);
 
-  // The next publish puts the brain's Summary back over the rejected edit, and sends no Key Facts: Notion already shows them.
   const item = await renderProject(dir);
   assert.equal(item!.properties.Summary!.value, SUMMARY);
   assert.equal(item!.properties["Key Facts"], undefined);
@@ -134,7 +126,6 @@ test("an unattended run leaves both corrections pending: written, never applied,
   const data = await plan(dir, [projectRow({ Summary: "Rebuilt by an automation.", "Key Facts": "Budget: 80000 EUR · Launch date: 2027-04" })]);
   const applied = await syncApply(dir, data, ["--skip-conflicted", "--record-only"]);
   assert.deepEqual(applied.corrections.map((item: Record<string, unknown>) => item.result), ["written", "written"]);
-  // The unattended catch-up then applies what was decided before; nothing here was decided.
   const nothing = await brain(["apply", "--brain", dir, "--now", NOW, "--json"]);
   assert.equal(nothing.code, 0, nothing.stdout);
   assert.deepEqual(nothing.json.data.decisions, []);
@@ -150,7 +141,6 @@ test("a waiting correction is updated when edited again, and withdrawn when set 
   const first = (await waiting(dir))[0]!;
   assert.equal(first.after, "Product lead");
 
-  // Edited again: the same proposal gets the new value, still one question.
   const again = await plan(dir, [{ ...row("Head of product"), last_edited: "2026-12-10T08:30:00Z" }]);
   assert.deepEqual(again.corrections.map((item: Record<string, unknown>) => [item.value, item.proposal]), [["Head of product", first.id]]);
   const updated = await syncApply(dir, again);
@@ -158,7 +148,6 @@ test("a waiting correction is updated when edited again, and withdrawn when set 
   const now = (await waiting(dir)).filter((entry) => entry.kind === "notion_correction");
   assert.deepEqual(now.map((entry) => [entry.id, entry.after, entry.observed_at, entry.title]), [[first.id, "Head of product", "2026-12-10T08:30:00Z", "Maria López: Role → Head of product"]]);
 
-  // Set back in Notion: withdrawn, closed with no decision.
   const back = await plan(dir, [row("Product Manager")]);
   assert.deepEqual([back.corrections, back.withdrawn], [[], [{ proposal: first.id, reason: "SET_BACK" }]]);
   const closed = await syncApply(dir, back);
@@ -167,7 +156,6 @@ test("a waiting correction is updated when edited again, and withdrawn when set 
   assert.deepEqual([record.status, record.closed_reason, record.decision], ["closed", "withdrawn", undefined]);
   assert.equal((await brain(["lint", "--brain", dir, "--json"])).json.data.errors, 0);
 
-  // A new edit, then the brain's value moves (an ingest changed the role): withdrawn, and the property is a conflict, not a correction.
   await syncApply(dir, await plan(dir, [row("Product lead")]));
   const second = (await waiting(dir))[0]!;
   await edit(dir, "knowledge/people/maria-lopez.md", (a) => { a.facts = { role: "Chief product officer" }; });
@@ -188,10 +176,8 @@ test("a fixed correction applies your value with user-correction provenance; a s
   const maria = await attributes(dir, "knowledge/people/maria-lopez.md");
   assert.equal((maria.facts as Record<string, unknown>).role, "Head of product");
   assert.equal((maria.timeline as Array<Record<string, unknown>>).at(-1)!.source, `user-correction:${String(proposal.id)}`);
-  // S is Notion's value, so the next publish sends your fixed value over the edit.
   assert.equal((maria.notion_published as Record<string, unknown>).Role, "Product lead");
 
-  // A stale correction: the target's value moved before the decision.
   await published(dir);
   await syncApply(dir, await plan(dir, [projectRow({ Summary: "Edited in Notion." })]));
   const stale = (await waiting(dir)).find((entry) => entry.field === "summary")!;
@@ -250,12 +236,10 @@ test("a pending correction on one key holds Key Facts whole: a brain change to a
   await syncApply(dir, await plan(dir, [projectRow({ "Key Facts": "Budget: 80000 EUR · Launch date: 2027-03" })]));
   const correction = (await waiting(dir)).find((entry) => entry.kind === "notion_correction")!;
   assert.equal(correction.property, "Key Facts/launch_date");
-  // The brain learns a new budget while your launch date edit waits.
   await edit(dir, PROJECT_PATH, (a) => { a.facts = { ...(a.facts as Record<string, unknown>), budget: "95000 EUR" }; });
   const held = await renderProject(dir);
   assert.ok(held === undefined || (!("Key Facts" in held.properties) && !("Key Facts" in held.published)), JSON.stringify(held));
 
-  // Decided: the next publish sends Key Facts with the brain's budget and the accepted launch date.
   assert.equal((await decide(dir, [{ proposal: correction.id, action: "approve", note: "a", decided_at: NOW, decided_by: "chat" }])).json.data.decisions[0].result, "applied");
   const sent = await renderProject(dir);
   assert.equal(sent!.properties["Key Facts"]!.value, "Budget: 95000 EUR · Launch date: 2027-03");

@@ -63,9 +63,6 @@ test("proposal new skips a change that rests on excluded evidence, a mixed one w
     addition(target, `${LIVE_LINE}\n\n${EXCLUDED_LINE}`),
   ] });
   assert.equal(out.code, 0, out.stdout);
-  // CC-177 before 0077 kept the mixed text (index 4); 0077 §1 withholds it whole (eligibility.md §4.2). Since CC-179 every item names its
-  // passages (here, withPassages names the whole source for a text that cites none): the current version as a whole input that has a
-  // suppression record is not live either (index 3), so only the item on a live paragraph is written (eligibility.md §9.2, schema §11.5).
   assert.deepEqual(out.json.data.skipped, [
     { input_index: 0, reason: "SOURCE_EXCLUDED" },
     { input_index: 2, reason: "SOURCE_EXCLUDED" },
@@ -122,7 +119,6 @@ test("a fix that keeps the proposed text is checked like an approve; one that re
   const [kept, replaced] = out.json.data.decisions as Array<{ result: string; reason?: string }>;
   assert.equal(kept.result, "closed", out.stdout);
   assert.equal(kept.reason, "SOURCE_EXCLUDED");
-  // The user's own wording is not judged as excluded evidence; here the brain's lint then refuses it for another reason (an extract is cited by passage).
   assert.notEqual(replaced.reason, "SOURCE_EXCLUDED", out.stdout);
   const everything = (await brain(["query", "--candidates", "pricing decision price", "--brain", dir, "--json"])).stdout;
   assert.ok(!everything.includes("The price was 95,000"));
@@ -198,10 +194,9 @@ test("a mixed item is withheld whole on apply, an independent live one applies, 
   const staged = await run(dir, ["proposal", "new"], { proposals: [addition(target, MIXED), addition(target, LIVE_LINE)] });
   assert.equal(staged.code, 0, staged.stdout);
   const [mixed, live] = staged.json.data.created as Array<{ id: string; path: string }>;
-  // The user approved the mixed item in chat before the exclusion; it was recorded, not applied yet.
   const recorded = await brain(["apply", "--record-only", "--input", await input(dir, approve(mixed!.id)), "--brain", dir, "--now", NOW, "--json"]);
   assert.equal(recorded.json.data.decisions[0].result, "recorded", recorded.stdout);
-  await exclude(); // made between the proposal's creation and its apply
+  await exclude();
 
   const out = await run(dir, ["apply"], { decisions: [...approve(mixed!.id).decisions, ...approve(live!.id).decisions] });
   assert.deepEqual((out.json.data.decisions as Array<{ result: string; reason?: string }>).map((entry) => [entry.result, entry.reason ?? null]), [["closed", "SOURCE_EXCLUDED"], ["applied", null]], out.stdout);
@@ -211,7 +206,6 @@ test("a mixed item is withheld whole on apply, an independent live one applies, 
   assert.ok(!note.includes("95,000") && !note.includes("A mixed remark."), "neither the whole mixed text nor its live part is written");
   assert.ok(note.includes("A kept remark."), "the independent live item is applied");
 
-  // Re-proposed from the live passage alone: a new pending item, which the earlier Approve does not reach.
   const again = await run(dir, ["proposal", "new"], { proposals: [addition(target, MIXED_LIVE)] });
   assert.deepEqual([again.code, again.json.data.skipped], [0, []], again.stdout);
   const fresh = again.json.data.created[0] as { id: string; path: string };
@@ -265,12 +259,11 @@ test("a value the user typed that restates excluded content is applied as their 
   const entries = (project.timeline as Array<Record<string, unknown>>).filter((entry) => entry.field === "budget");
   assert.deepEqual(entries.at(-1) === undefined ? null : [entries.at(-1)!.value, entries.at(-1)!.source, entries.at(-1)!.assessment], ["95,000", `user-correction:${fact}`, "accepted"]);
   assert.ok(!entries.some((entry) => entry.value === "95k" || entry.source === "src-ex1a3b4c"), "the proposal's excluded value is not written as history");
-  // Apply refuses a result that adds lint errors (cli §3.6.3), so "applied" also says both notes still lint.
 });
 
 test("an approved Review row of the new layout, applied from chat, withholds its mixed item and applies the independent ones (eligibility §4.1, §9.2)", async (context) => {
   const dir = await fixtureCopy(context);
-  const { note: draft, exclude } = await excludableDecision(dir, SYNC, PROJECT, true); // the draft cites a live and an excluded passage
+  const { note: draft, exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
   const staged = await run(dir, ["proposal", "new"], { proposals: [
     { kind: "review_notes", source: SYNC, notes: [draft.id] },
     addition("con-1s6t8e2b", MIXED, SYNC),

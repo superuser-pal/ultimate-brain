@@ -61,7 +61,6 @@ test("brain index --json lists every note and computed backlinks", async () => {
   ]);
   assert.deepEqual(backlinks["con-1s6t8e2b"], [{ type: "related_to", source: "dec-7k2m9q4x" }]);
   assert.deepEqual(backlinks["gol-4p9r2w6t"], [{ type: "goal_of", source: "prj-9x4t1b7e" }]);
-  // The persisted supersession pair is not a computed backlink.
   assert.equal(
     (backlinks["dec-2p9f6h1r"] ?? []).some((link: { type: string }) => link.type.startsWith("supersed")),
     false,

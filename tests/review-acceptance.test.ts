@@ -18,7 +18,6 @@ const CONCEPT = "con-1s6t8e2b";
 const PAGE = "6a7b0000-0000-4000-8000-0000000000aa";
 
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
-/** A review apply is a journaled, committed operation (§7.11): it needs a Git brain with a clean tree. */
 function settle(dir: string) {
   if (!existsSync(join(dir, ".git"))) { git(dir, "init", "-q"); git(dir, "config", "user.email", "t@example.com"); git(dir, "config", "user.name", "T"); }
   git(dir, "add", "-A");
@@ -47,7 +46,6 @@ async function pathOf(dir: string, id: string): Promise<string> {
 }
 async function errors(dir: string) { return (await run(dir, ["lint"])).json.data.issues.filter((issue: { severity: string }) => issue.severity === "error"); }
 
-/** A Review row of the new layout as 0.15.x published it, read by the 0.16.0 transition (cli §5.14.8): a fact change, a text addition, a new draft decision and a link. Items: 0 fact, 1 text, 2 note, 3 link. */
 async function published(dir: string) {
   const note = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Launch in March", frontmatter: { summary: "s", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: "Launch moves to March.\n" }] });
   assert.equal(note.code, 0, note.stdout);
@@ -67,7 +65,6 @@ async function published(dir: string) {
 }
 const decide = (body: string, itemId: string, token: string) => body.replace(new RegExp(`(## \\[[a-z]+ · ${itemId}\\][\\s\\S]*?\\nDecision: )Pending`), `$1${token}`);
 const row = (id: string, body: string, extra: Record<string, unknown> = {}) => ({ database: "review", page_id: PAGE, last_edited: AFTER, properties: { "Brain ID": id, State: "Pending" }, review: { decided: true, decided_at: NOW, accept_all: false, page_edited_at: NOW, body_markdown: body, ...extra } });
-/** Plan the submitted page, have the "skill" verify every item, apply, and return both. */
 async function submit(dir: string, id: string, body: string, mutate?: (plan: any) => void) {
   const plan = (await run(dir, ["sync", "plan", "--review-transition"], { as_of: AFTER, rows: [row(id, body)] }, AFTER)).json.data;
   for (const decision of plan.review_decisions) for (const item of decision.items) item.verified = { snapshot_hash: item.snapshot_hash, proposed_hash: item.proposed_hash };
@@ -76,13 +73,11 @@ async function submit(dir: string, id: string, body: string, mutate?: (plan: any
   return { plan, applied, results: (applied.json.data?.review_results ?? []) as Array<{ item_id: string; result: string; reason?: string; deferred_to?: string }> };
 }
 
-// CC-82: one submission mixing a row of the new layout with a legacy row, partial decisions, a revision request, a stale base and reruns.
 test("a new-layout row and a legacy row decided together: exact partial decisions apply, a revision waits, a stale base holds, and reruns change nothing", async (context) => {
   const dir = await fixtureCopy(context);
   await ignoreRuns(dir);
   const { id, body, ids, draft } = await published(dir);
 
-  // A legacy row: a proposal written the 0045 way, published by 0.15.x without item sections, decided with Approve.
   const legacyCreated = await run(dir, ["proposal", "new"], { proposals: [{ kind: "update_fact", title: "Budget", target: PROJECT, field: "budget", after: "95000 EUR", why: "Raised.", source: SYNC }] });
   const legacy = legacyCreated.json.data.created[0].id as string;
   const legacyPath = join(dir, await pathOf(dir, legacy));
@@ -90,7 +85,6 @@ test("a new-layout row and a legacy row decided together: exact partial decision
   Object.assign(legacyDocument.attributes, { notion: "6a7b0000-0000-4000-8000-0000000000ee", notion_published: { "Brain ID": legacy, Name: "Budget" } });
   await writeFile(legacyPath, serializeFrontmatter(legacyDocument));
 
-  // Item 0: accepted with the user's value; item 1: rejected; item 2: revision requested; item 3 left pending.
   let page = decide(body, ids[0]!, "Accept").replace("2027-03", "2027-04");
   page = decide(page, ids[1]!, "Reject");
   page = decide(page, ids[2]!, "Request revision").replace(new RegExp(`(## \\[[a-z]+ · ${ids[2]}\\][\\s\\S]*?Decision: Request revision)`), "$1\nRevision request: shorter please");
@@ -112,19 +106,16 @@ test("a new-layout row and a legacy row decided together: exact partial decision
   assert.deepEqual(await errors(dir), []);
   assert.equal((await attributes(dir, draft.path)).lifecycle, "draft", "the draft whose revision was requested is untouched until it is accepted");
 
-  // The page still holds the user's pending work; since 0.16.0 no publish writes a Review row at all.
   assert.ok(plan.review_pending.some((entry: { proposal: string }) => entry.proposal === id));
   const publish = await run(dir, ["sync", "render", "--ids", id]);
   assert.deepEqual(publish.json.data.items, [], publish.stdout);
 
-  // Reruns change nothing, and no revision applies before it is accepted.
   const head = git(dir, "rev-parse", "HEAD");
   const again = await run(dir, ["sync", "apply"], plan, AFTER);
   const rerun = again.json.data.review_results as Array<{ result: string }>;
   assert.ok(rerun.length > 0 && rerun.every((entry) => entry.result === "skipped"), again.stdout);
   assert.equal(git(dir, "rev-parse", "HEAD"), head, "a no-op rerun commits nothing");
 
-  // A stale base: the target of item 3 moved after the page was rendered, so accepting it holds.
   const concept = await pathOf(dir, CONCEPT);
   await writeFile(join(dir, concept), (await readFile(join(dir, concept), "utf8")).replace(/^tags: .*$/m, "$&\nprojects: [prj-9x4t1b7e]"));
   const stale = await run(dir, ["sync", "plan", "--review-transition"], { as_of: AFTER, rows: [row(id, decide(page, ids[3]!, "Accept"))] }, AFTER);

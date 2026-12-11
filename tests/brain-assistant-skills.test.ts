@@ -1,6 +1,3 @@
-// CC-283: Brain Assistant's Skills database holds eleven pages, the ten skills of notion/brain-assistant.md and
-// Write minutes, whose body is the minutes prompt of notion/minutes-format.md, from one source (decision 0106 §3).
-// Text checks only: the pages are built the way Prompt 9 tells the agent to publish them.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +6,6 @@ import { test } from "node:test";
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 
-/** The ```text blocks of a Markdown text, in order, without their fences. */
 function textBlocks(markdown: string): string[] {
   const blocks: string[] = [];
   let current: string[] | null = null;
@@ -25,7 +21,6 @@ function textBlocks(markdown: string): string[] {
 
 type Entry = { name: string; description: string | undefined; blocks: string[]; text: string };
 
-/** The entries under "## Skills": each "### Name" heading outside a fence, up to the next one. */
 function skillEntries(assistant: string): Entry[] {
   const section = assistant.slice(assistant.indexOf("\n## Skills\n"));
   const entries: { name: string; lines: string[] }[] = [];
@@ -42,9 +37,6 @@ function skillEntries(assistant: string): Entry[] {
   });
 }
 
-/** Prompt 9 §2 (CC-385): one page per skill, its name the title, its text block in Description, its body empty. An
- *  entry with no text block names its source on its "**Text:**" line: its Description line goes in Description and
- *  the body is the one text block of the file that line links (Write minutes: minutes-format.md). */
 async function publishedPages() {
   const pages = [];
   for (const entry of skillEntries(await read("notion/brain-assistant.md"))) {
@@ -76,7 +68,6 @@ test("publishing Brain Assistant's skills creates eleven pages: the ten skills a
     } else {
       assert.match(page.description, /^Goal: /, `${page.title}'s Description is its text block`);
       assert.equal(page.body, "", `${page.title}'s body is empty`);
-      // A rich_text item holds 2000 characters and the block is cut at line ends, so no line may be longer.
       for (const line of page.description.split("\n")) assert.ok(line.length < 2000, `${page.title}: a line fits one item`);
     }
   }
@@ -96,7 +87,6 @@ test("the prompt, the setup and the specs name one place for a skill's text: Des
 });
 
 test("Write minutes' body equals the minutes prompt, which has one source: minutes-format.md", async () => {
-  // The minutes prompt, read on its own: the fenced text block under minutes-format.md's opening paragraphs.
   const minutes = await read("notion/minutes-format.md");
   const start = minutes.indexOf("```text\n") + "```text\n".length;
   const prompt = minutes.slice(start, minutes.indexOf("\n```\n", start));

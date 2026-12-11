@@ -1,4 +1,3 @@
-// CC-350: Clean email acts only on captures with Brain Status New, as Tidy capture does (decision 0106 §3, finding F-0010). Text checks only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";

@@ -1,4 +1,3 @@
-// CC-343: the Domain rollups, the Domains page template's views and no Domains · Type, in the Notion design and migration 0028 (decision 0105). Text checks only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +8,6 @@ const read = (path: string) => readFile(join(root, path), "utf8");
 const MIGRATION = "notion/migrations/0028-first-things-first-and-domains.md";
 const DESCRIPTION = "Owner: Notion. Derived from the Area's Domain; you never edit it.";
 
-/** The current design files, prompts and guides: none may list Domains · Type (0105 §3). Migration 0016 and its history are left out. */
 const CURRENT = [
   "docs/notion-space-design.md",
   "notion/prompts/02-databases.md",
@@ -78,7 +76,6 @@ test("migration 0028's Domains part: rollups, Type after a yes, the template vie
 test("the Domains page template lists projects, meetings and documents, and the template's Example Domain lists all three", async () => {
   const guide = await read("notion/views-guide.md");
   const section = guide.slice(guide.indexOf("## 9a. The Domains page template"), guide.indexOf("## 10. Navigation"));
-  // Since 0.18.0 it is the Domain's home (decision 0113 §8): every view also holds the one Domain filter.
   for (const database of ["| Tabs: Projects | Projects | Projects |", "| Tabs: Meetings | Meetings | Meetings |", "| Tabs: Documents | Documents | Documents |"]) assert.ok(section.includes(database), database);
   assert.match(section, /Every filter also holds the Domain filter:\*\* \*\*Domain\*\* contains \*\*This page\*\*/);
   const design = await read("docs/notion-space-design.md");

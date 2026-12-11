@@ -26,11 +26,8 @@ test("a new brain starts with the onboarding defaults, and modules lists what ea
     ["domains", false], ["orgs", true], ["documents", true], ["reports", true], ["tasks", true], ["planning", false], ["factories", false],
   ]);
   const byName = Object.fromEntries(list.json.data.modules.map((module: { name: string }) => [module.name, module]));
-  // Knowledge is retired in 0.16.0 (0099): decisions and questions have no database.
   assert.equal(byName.knowledge, undefined);
-  // The new-brain block turns Tasks on (0078 §4); its default, for a key absent from a block, stays off.
   assert.deepEqual(byName.tasks, { name: "tasks", on: true, default: false, databases: [], missing: ["tasks"] });
-  // A report is a Documents row (0071): Reports uses the Documents database.
   assert.deepEqual([byName.reports.databases, byName.reports.missing], [["documents"], ["documents"]]);
 
   const status = await brain(["status", "--brain", target, "--json"], root);
@@ -43,7 +40,6 @@ test("modules on and off switch one key, log the change, and write nothing when 
   const configPath = join(target, "brain.json");
   const before = JSON.parse(await readFile(configPath, "utf8"));
 
-  // Planning is off in a new brain (0078 §4).
   const on = await brain(["modules", "on", "planning", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(on.code, 0, on.stdout);
   assert.deepEqual(on.json.data, { module: "planning", on: true, changed: true, missing: ["goals", "key_results"] });

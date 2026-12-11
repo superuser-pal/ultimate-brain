@@ -10,8 +10,6 @@ import { promisify } from "node:util";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 import { brain, initCopy } from "./helpers.ts";
 
-// `brain status`'s `branch` block and the warning BRAIN_OFF_WORKING_BRANCH (spec/cli.md §5.2, 0086 §1, §2), on synthetic
-// brains only. Every git here sees only the brain's own configuration, never the machine's.
 const EMPTY_GLOBAL = join(await mkdtemp(join(tmpdir(), "branch-gitconfig-")), "gitconfig");
 await writeFile(EMPTY_GLOBAL, "");
 process.env.GIT_CONFIG_GLOBAL = EMPTY_GLOBAL;
@@ -26,7 +24,6 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return (await exec("git", args, { cwd })).stdout.trim();
 }
 
-/** A brain made by `brain init` in a temp folder that is also the home directory; with `commit`, one commit on `main`. */
 async function gitBrain(context: TestContext, commit = true): Promise<{ home: string; target: string }> {
   const home = await realpath(await mkdtemp(join(tmpdir(), "brain-branch-")));
   context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
@@ -93,7 +90,6 @@ test("a brain on another branch gets the warning, with the branch's commits in u
   assert.deepEqual(result.branch, { working: "main", from: "main", current: "add-notes", on_working: false, unmerged: [{ branch: "add-notes", commits: 2 }] });
   const message = `The brain is on branch add-notes, not its working branch main. ${FIX}`;
   assert.deepEqual(offWarnings(result.warnings), [{ code: "BRAIN_OFF_WORKING_BRANCH", message }]);
-  // Human output: the message as one line, after the setup line, before the rest.
   const lines = result.human.split("\n");
   assert.match(lines[0], /^Setup: /);
   assert.equal(lines[1], message);
@@ -154,14 +150,12 @@ test("origin/HEAD names the working branch when its local branch exists; else ma
   assert.deepEqual(result.branch, { working: "trunk", from: "origin-head", current: "trunk", on_working: true, unmerged: [] });
   assert.deepEqual(offWarnings(result.warnings), []);
 
-  // origin/HEAD naming a branch with no local copy falls through to main.
   await git(target, ["switch", "-q", "main"]);
   await git(target, ["branch", "-q", "-D", "trunk"]);
   await git(target, ["branch", "-q", "other"]);
   result = await status(target, home);
   assert.deepEqual([result.branch.working, result.branch.from], ["main", "main"]);
 
-  // master when there is no main.
   await git(target, ["branch", "-q", "-m", "main", "master"]);
   result = await status(target, home);
   assert.deepEqual([result.branch.working, result.branch.from, result.branch.on_working], ["master", "master", true]);
@@ -176,7 +170,6 @@ test("several branches, none of them main or master and no origin/HEAD: working 
   assert.deepEqual(offWarnings(result.warnings), [{ code: "BRAIN_OFF_WORKING_BRANCH", message: `Can't tell which branch is the brain's working branch: 2 branches, none of them main or master. ${FIX}` }]);
 });
 
-/** Every file under `.git`, with its content hash and modification time. */
 async function gitTree(dir: string, prefix = ""): Promise<string[]> {
   const out: string[] = [];
   for (const entry of (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1))) {

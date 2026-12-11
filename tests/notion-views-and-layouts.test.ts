@@ -1,6 +1,3 @@
-// CC-433: the author's views and layouts (decisions 0119 §6, 0120 §5, 0121 §7, 0122): Home in one layout, the Area and
-// Project page templates as one tabs block, the label rule, Favorite on Documents, and migration 0032's part B. The design,
-// the views guide, the prompts and the migration describe the same pages, view by view. Text checks only.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,12 +14,10 @@ function between(text: string, from: string, to: string): string {
   return text.slice(start, end < 0 ? undefined : end);
 }
 
-/** A Markdown table's rows as cells, the header and separator left out. */
 function rows(section: string): string[][] {
   return section.split("\n").filter((l) => l.startsWith("|")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim())).slice(2);
 }
 
-/** A label of Home, the Domain home and the Area and Project pages: one or two words, never a question (the author's rule). */
 function isShortLabel(label: string): boolean {
   const words = label.replace(/\s*\*\([^)]*\)\*/g, "").trim().split(/\s+/);
   return !label.includes("?") && words.length >= 1 && words.length <= 2;
@@ -49,7 +44,6 @@ test("Home: the design, the views guide and Prompt 7a name the same views, in on
     assert.ok(homeRow.includes(`**${label}**`), `the design names view ${id}, ${label}`);
     assert.ok(prompt.includes(`"${label}"`), `Prompt 7a names view ${id}, ${label}`);
   }
-  // The tabs, in order, in the three places.
   const tabsAt = (text: string) => HOME_TABS.map((t) => text.indexOf(`**${t}**`));
   const order = tabsAt(between(homeRow, "**Then one tabs block:**", "**Then** a toggle heading"));
   assert.deepEqual([...order].sort((a, b) => a - b), order, "the design's tab order");
@@ -75,12 +69,10 @@ test("Home keeps what the brain and the skills rely on: the Inbox view and the b
   assert.equal(view("2"), undefined);
   const meetingsSpace = rows(between(guide, "## 3. Meetings", "## 4. Projects")).find(([, tab]) => tab === "Review")!;
   assert.equal(meetingsSpace[4], "Brain Status is New · Date is on or before today");
-  // The Weekly and Catch-up rows wait in the Inbox view (spec/weekly-review.md §15.7, decision 0110 §4).
   assert.equal(view("5b")[5], "Brain Status is New or Ready");
   assert.match(view("5b")[8]!, /The week's review \(Kind Weekly\) and a catch-up's summary \(Kind Catch-up\) show here until they are Done/);
   assert.equal(view("6")[5], "Brain Status is Done");
   assert.equal(view("7")[6], "Ingested At, descending");
-  // "Which areas have no domain?" left Home for the Plan Space's Areas tab, with its filter.
   const plan = rows(between(guide, "## 5. Plan", "## 6. Review"));
   const noDomain = plan.find(([n]) => n === "3b")!;
   assert.deepEqual([noDomain[2], noDomain[4]], ["Which areas have no domain?", "Domain is empty · Archived is unchecked"]);
@@ -100,7 +92,6 @@ test("Documents · Favorite is yours and Notion-only, in the design, the prompts
   assert.ok(b1.includes('`{ "Favorite": { "checkbox": {}, "description": "Owner: you." } }`'));
   assert.match(b1, /\*\*Read back\*\* the data source: Favorite is a `checkbox`/);
   assert.match(b1, /Never rename or replace a property of yours/);
-  // The CLI reads no property its table doesn't name (cli.md §5.14.2, "Not read"), so the brain never maps it.
   assert.match(await read("spec/cli/sync-plan.md"), /\*\*Not read \(0\.16\.1,[^\n]*A property this table and the rules above don't name is not read/);
   for (const path of ["spec/cli.md", ...(await readdir(join(root, "spec/cli"))).map((name) => `spec/cli/${name}`)]) assert.doesNotMatch(await read(path), /Favorite/, path);
 });
@@ -126,12 +117,10 @@ test("the Areas and Projects page templates: the design, the views guide and Pro
       const line = c.prompt.split("\n").find((l) => l.includes(`tab "${tab}"`))!;
       assert.ok(line.endsWith(`showing ${show}.`), `${c.db} · ${tab}: Prompt 6 shows ${show}`);
     }
-    // No Reports and no My notes in either template, and no question heading.
     assert.doesNotMatch(c.prompt, /My notes|"Reports"|\?"/, `${c.db}: Prompt 6`);
     assert.doesNotMatch(c.prompt, /Origin is Report[,.]/);
     assert.match(c.row, /Origin is not Report/);
   }
-  // The brain's toggles are outside the tabs: the Area's last, the Project's after the tabs, then the gray line.
   const areas = cases[0]!.prompt, projects = cases[1]!.prompt;
   assert.ok(areas.indexOf('toggle heading 2 "Area brain brief"') > areas.indexOf('tab "Factories"'));
   assert.match(areas, /below the tabs block and outside it, a toggle heading 2 "Area brain brief"/);
@@ -140,9 +129,7 @@ test("the Areas and Projects page templates: the design, the views guide and Pro
   assert.match(cases[0]!.row, /Last, the "Area brain brief" toggle heading/);
   assert.match(cases[0]!.row, /\*\*Gone from the template in 0\.19\.0:\*\* "What needs me here\?" \(what needs you is on Home\), "What came in\?" [^|]*"Reports" and "My notes"/);
   assert.match(cases[1]!.row, /No "Reports" and no "My notes" in the template/);
-  // The Area page's heading: At a glance, Domain, then Archive this; the rest collapsed.
   assert.match(design, /\| Areas \| At a glance, Domain \(with the Domains module;[^|]*\), Archive \(0\.19\.0\) \| Brain ID, Last Synced; from 0\.19\.0 every other property too, in collapsed property groups/);
-  // The unchanged templates keep their question headings.
   for (const heading of ['"How are the key results moving?"', '"Which meetings were they in?"', '"Who works there?"', 'A toggle "My notes".']) assert.ok(prompt.includes(heading), heading);
 });
 
@@ -171,16 +158,13 @@ test("part B: every step says who does it, how to tell it is done and its read-b
     assert.match(body, /\*\*Read back/, `${id}: has its read-back`);
   }
   assert.match(partB, /Notion's API can't put a view in a tab, change a view's filter, edit a page template or a page layout/);
-  // The order: Plan takes "Which areas have no domain?" before Home's Domains tab goes.
   assert.match(between(partB, "### B2 · ", "\n### B3"), /before B3 deletes that tab/);
   assert.match(between(partB, "### B3 · ", "\n### B4"), /"Which areas have no domain\?" is in Plan already \(B2\)/);
-  // Home: renamed views keep their filters; the replaced ones are named.
   const b3 = between(partB, "### B3 · ", "\n### B4");
   for (const [from, to] of [["Which minutes need review?", "To review"], ["What's in my inbox?", "Inbox"], ["How are my areas?", "Areas"], ["What's due across areas?", "Due"], ["What's active?", "Active"], ["What's due today?", "Due today"], ["What came in lately?", "Came in"], ["Which meetings did it take in?", "Meetings"]]) {
     assert.ok(b3.includes(`"${from}"`) && b3.includes(`\`${to}\``), `B3 renames ${from} to ${to}`);
   }
   assert.match(b3, /delete the heading "What's on today\?", and the views this layout replaces: the Domains tab's gallery "Which domain\?"[^.]*and the Meetings tab's "Which meetings are today\?"/);
-  // Existing Area and Project pages: never changed by the template, never their My notes; two brain toggles stop the agent.
   const b7 = between(partB, "### B7 · ", "\n### B8");
   assert.match(b7, /\*\*Nothing changes on your pages here,\*\* and nothing deletes your My notes or any text you wrote/);
   assert.match(b7, /\*\*the agent stops\*\*/);
@@ -188,7 +172,6 @@ test("part B: every step says who does it, how to tell it is done and its read-b
   for (const step of ["### B5 · ", "### B7 · "]) assert.match(between(partB, step, "\n### "), /never (the API's option that erases|erasing)/);
   const design = await read("docs/notion-space-design.md");
   assert.match(design, /\*\*An existing Area or Project page\*\* \(0\.19\.0, CC-433\) keeps its body too: a template change reaches new pages only/);
-  // Verify lists part B; the README and the views guide point at it.
   const verify = between(migration, "Part B:\n", "\nThe last steps:");
   assert.ok(verify.split("\n").filter((l) => l.startsWith("- [ ] ")).length >= 7);
   assert.match(await read("notion/migrations/README.md"), /Part B: the author's views and layouts \(CC-433\): Documents · Favorite/);

@@ -1,5 +1,3 @@
-// A mock GitHub REST API for the skills-integration check (spec/skills-delivery.md §11, CC-106): the product's issues and the fork's
-// releases, history, PRs and vendored schema. Tests never call the real API. Synthetic data only.
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -11,27 +9,14 @@ export const FORK = "example/ultimate-brain-skills";
 export const TOKEN = "test-token";
 export const SCHEMA = readFileSync(join(SOURCE, "spec", "schemas", "skills-snapshot.schema.json"), "utf8");
 
-/** A 40-hex commit id from a short label. */
 export const sha = (label) => createHash("sha1").update(label).digest("hex");
 
-/** A PR body declaring `impact` (§10.4), with `Product:` links. */
 export const prBody = (impact, links = []) => [`Fork change.`, "", ...(impact === undefined ? [] : [`Brain impact: ${impact}`]), ...links.map((link) => `Product: ${link}`)].join("\n");
 
-/**
- * The fork's state: `history` is its `main`, oldest first; each commit is `{ label, pull? }`, and a commit with a `pull` (`{ number, body }`)
- * is that PR's merge commit, unless `plain` makes it an ordinary commit the API still associates with the PR. `releases` are `{ version, at }` with `at` a history label,
- * and for vendoring (§9.2) optionally `draft`, `body` (the release notes), `annotated` (the tag is a tag object) and `assets`
- * (`{ id, name, bytes, redirect? }`; `redirect` answers with a 302 to a signed URL).
- */
 export function forkState({ history, releases = [], schema = SCHEMA }) {
   return { history: history.map((commit) => ({ ...commit, sha: sha(commit.label) })), releases: releases.map((release) => ({ ...release, commit: sha(release.at) })), schema };
 }
 
-/**
- * Starts the mock. `state` = `{ fork, issues, schemaCommit, down?, forkDown?, token?, comparePageCap?, compareTruncated? }` (compare pages at most
- * `comparePageCap` commits, 100 by default; `compareTruncated` returns only the first page); `issues` are product issues and PRs:
- * `{ number, title?, body?, state?, labels?, pull_request?, updated? }`. Returns `{ url, state, requests, close }`; writes change `state.issues`.
- */
 export async function startMock(state) {
   state.issues ??= [];
   const requests = [];
@@ -42,7 +27,6 @@ export async function startMock(state) {
       const url = new URL(request.url, "http://mock");
       requests.push({ method: request.method, path: url.pathname, query: url.search, body: text === "" ? undefined : JSON.parse(text) });
       const send = (status, value) => { response.writeHead(status, { "content-type": "application/json" }); response.end(value === undefined ? "" : JSON.stringify(value)); };
-      // A release asset's signed download URL (§9.2 step 3) takes no Authorization header, as GitHub's storage refuses one.
       if (url.pathname.startsWith("/signed/")) {
         if (request.headers.authorization !== undefined) return send(400, { message: "Authorization not allowed" });
         const asset = assetById(state, Number(url.pathname.slice("/signed/".length)));
@@ -63,7 +47,6 @@ export async function startMock(state) {
         if (rest === "/commits/main") return send(200, { sha: history.at(-1).sha });
         if (rest === "/releases") return send(200, state.fork.releases.map((release) => ({ tag_name: `brain-v${release.version}`, draft: release.draft ?? false })));
         let match;
-        // Vendoring (§9.2): a release by tag with its notes and assets, the tag ref and tag object, and an asset's bytes.
         if ((match = /^\/releases\/tags\/brain-v(.+)$/.exec(rest))) {
           const release = state.fork.releases.find((entry) => entry.version === decodeURIComponent(match[1]));
           if (release === undefined) return send(404, { message: "Not Found" });
@@ -150,16 +133,10 @@ function view(issue) {
 
 const PACKAGE_SKILL = "---\nname: brain-apply\ndescription: Synthetic fixture skill.\n---\n";
 const PACKAGE_HASH = createHash("sha256").update(PACKAGE_SKILL).digest("hex");
-/** The integrity of every package snapshot `writePackage` writes: one skill, the same bytes. */
 export const PACKAGE_INTEGRITY = `sha256-${createHash("sha256").update(`${PACKAGE_HASH}  brain-apply/SKILL.md\n`).digest("hex")}`;
 
-/** The notes lines a fork release ends with (§10.2), for a package snapshot of range `cli`. */
 export const releaseNotes = (cli, integrity = PACKAGE_INTEGRITY) => `Release notes.\n\nIntegrity: ${integrity}\nTarball-SHA256: ${"0".repeat(64)}\nCLI: ${cli}\n`;
 
-/**
- * Writes a valid package snapshot at `<root>/.agents/skills` and the product's snapshot schema at `<root>/spec/schemas` (§2). A fork
- * snapshot (`ultimate-brain-skills`) also gets the LICENSE and NOTICE.md a vendored release carries (§9.1).
- */
 export function writePackage(root, { name = "ultimate-brain", version = "0.9.0", cli = ">=0.9.0 <0.10.0", commit } = {}) {
   const folder = join(root, ".agents", "skills", "brain-apply");
   mkdirSync(folder, { recursive: true });

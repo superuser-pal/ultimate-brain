@@ -6,7 +6,6 @@ import { test } from "node:test";
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 
-/** The Workflow settings of spec/connected-workflows.md §4 (decision 0059), options in order. */
 const settings = [
   { name: "Workflow", type: "select", options: ["Standard", "Connected"] },
   { name: "Work type", type: "select", options: ["Software", "General"] },

@@ -1,4 +1,3 @@
-// CC-296: proposals are decided in the session (decisions 0096 and 0098 §1–§3; capture-and-review §7, cli §5.6, §5.7, §5.14.8).
 import assert from "node:assert/strict";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +18,6 @@ const CONCEPT = "con-1s6t8e2b";
 const CONCEPT_PATH = "knowledge/references/row-level-security.md";
 const QUESTION = "que-8n3v5x1d";
 const DECISION = "dec-7k2m9q4x";
-/** The fixture's own pending proposal: an add_to_note of its own (group 4). */
 const FIXTURE_PENDING = "prp-9d3f7h2k";
 
 async function run(dir: string, args: string[], input?: unknown, now = NOW) {
@@ -51,21 +49,18 @@ async function lintErrors(dir: string): Promise<unknown[]> {
   return (await run(dir, ["lint"])).json.data.issues.filter((issue: { severity: string }) => issue.severity === "error");
 }
 
-/** A draft decision from the sync, as an ingest writes it. */
 async function draft(dir: string, title: string): Promise<string> {
   const note = await run(dir, ["note", "new"], { notes: [{ type: "decision", title, frontmatter: { summary: `${title}.`, date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: `${title}.\n` }] });
   assert.equal(note.code, 0, note.stdout);
   return note.json.data.created[0].id as string;
 }
 
-/** The answer given in the session (capture-and-review §7.6): `decided_by: chat`, the user's words in `note`. */
 const said = (proposal: string, action: string, extra: Record<string, unknown> = {}) => ({ proposal, action, decided_at: SAID, decided_by: "chat", note: "yes", ...extra });
 
 const ADDITION = { kind: "add_to_note", title: "RLS in the auth plan", target: CONCEPT, content: "Carlos will use RLS for the auth migration.", why: "Carlos said so.", source: SYNC };
 const LINK = { kind: "add_link", title: "link", target: CONCEPT, field: "projects", after: PROJECT, why: "Said in the sync.", source: SYNC };
 const CONFLICT = { kind: "update_fact", title: "Launch date: March", target: PROJECT, field: "launch_date", after: "2027-03", why: "Maria moved the launch to March.", source: SYNC };
 
-/** One ingest of the sync: a new decision, an addition, a link, and a fact that conflicts with what the brain holds. */
 async function ingest(dir: string) {
   const decision = await draft(dir, "Launch in March");
   const created = await run(dir, ["proposal", "new"], { proposals: [{ kind: "review_notes", source: SYNC, notes: [decision] }, ADDITION, LINK, CONFLICT] });
@@ -154,8 +149,6 @@ test("a mixed waiting list comes in 0096 §5's order: changes, then answers, the
     [link!.id, 4], [FIXTURE_PENDING, 4],
   ], "the sync's two parts are listed together, in the place of its first");
   assert.deepEqual(out.counts, { waiting: 7, held: 0, in_weekly_row: 0 });
-  // The skill asks them in rounds of at most five, a source's parts counting as one question (capture-and-review §7.5): here the first round
-  // is the change, the answer, the sync, the kickoff and the link; "more" asks the fixture's own addition.
 });
 
 test("a decision given in chat is applied with its words recorded (capture-and-review §7.6)", async (context) => {
@@ -204,7 +197,6 @@ test("the transition applies a decided row once and leaves a pending one (cli §
   const created = await run(dir, ["proposal", "new"], { proposals: [CONFLICT, { kind: "add_link", title: "tag", target: CONCEPT, field: "tags", after: "auth", why: "Said.", source: KICKOFF }] });
   assert.equal(created.code, 0, created.stdout);
   const [fact, link] = created.json.data.created as Array<{ id: string; path: string }>;
-  // Both were published by 0.15.x as Review rows.
   const pages = ["6a7b0000-0000-4000-8000-0000000000c1", "6a7b0000-0000-4000-8000-0000000000c2"];
   for (const [index, entry] of [fact!, link!].entries()) {
     const document = parseFrontmatter(await readFile(join(dir, entry.path), "utf8"));
@@ -224,7 +216,6 @@ test("the transition applies a decided row once and leaves a pending one (cli §
   assert.equal((await attributes(dir, PROJECT_PATH)).facts.launch_date, "2027-03");
   assert.equal((await attributes(dir, link!.path)).status, "pending", "the row nobody decided stays pending, asked in the session");
 
-  // Read again, the decided row is terminal: nothing is applied twice.
   const again = await run(dir, ["sync", "plan", "--review-transition"], { as_of: NOW, rows });
   assert.deepEqual(again.json.data.decisions, []);
   assert.ok(again.json.data.ignored.some((item: { brain_id: string; reason: string }) => item.brain_id === fact!.id && item.reason === "ALREADY_TERMINAL"), again.stdout);
@@ -252,7 +243,6 @@ test("a source with two subjects decided part by part takes in only the parts sa
   assert.equal(hiring.title, "From Acme sync, Hiring: 1 new note and 1 link");
   assert.equal((await attributes(dir, fact.path)).subject, "Pilot rollout", "the question keeps its part's subject");
 
-  // Yes to Hiring only: its note and link go in; nothing of the Pilot part does, and its question doesn't hold Hiring back.
   const applied = await run(dir, ["apply"], { decisions: [said(hiring.id, "approve", { note: "yes to hiring" })] });
   assert.equal(applied.json.data.decisions[0].result, "applied", applied.stdout);
   assert.equal((await byId(dir, hiringNote)).lifecycle, "reviewed");
@@ -262,7 +252,6 @@ test("a source with two subjects decided part by part takes in only the parts sa
   const queued = (await waiting(dir)).waiting.filter((entry) => entry.id !== FIXTURE_PENDING);
   assert.deepEqual(queued.map((entry) => [entry.id, entry.group, entry.subject]), [[fact.id, 1, "Pilot rollout"], [pilot.id, 3, "Pilot rollout"]]);
 
-  // Yes to the Pilot part while its question is still open: the part goes in, the question stays as it was.
   const second = await run(dir, ["apply"], { decisions: [said(pilot.id, "approve")] });
   assert.equal(second.json.data.decisions[0].result, "applied", second.stdout);
   assert.equal((await byId(dir, pilotNote)).lifecycle, "reviewed");
@@ -270,7 +259,6 @@ test("a source with two subjects decided part by part takes in only the parts sa
   assert.equal((await attributes(dir, fact.path)).status, "pending");
   assert.equal((await attributes(dir, PROJECT_PATH)).facts.launch_date, "2027-02");
 
-  // A foldable item of a source with parts but none with its subject is refused, so it never becomes a question by mistake.
   const stray = await run(dir, ["proposal", "new"], { proposals: [{ kind: "review_notes", source: KICKOFF, subject: "Pilot rollout", notes: [] }, { ...ADDITION, source: KICKOFF, subject: "Budget" }] });
   assert.equal(stray.json.error?.code, "INPUT_INVALID", stray.stdout);
   assert.ok(stray.json.error.details.some((problem: { pointer: string }) => problem.pointer === "/proposals/1/subject"), stray.stdout);

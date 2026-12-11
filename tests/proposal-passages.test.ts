@@ -1,5 +1,3 @@
-// CC-179: every proposal names its passages, checked at `proposal new` and before apply; legacy proposals and older-layout Review rows
-// (0077 §3, eligibility.md §9, schema §11.5, cli §5.6 and §5.7). Synthetic brain and input only.
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -16,7 +14,6 @@ const SYNC = "mtg-8c4n2p7w";
 const PROJECT = "prj-9x4t1b7e";
 const SECRET = "Pricing was 95,000.";
 const LIVE = "A live paragraph.";
-/** ¶2 of the input's first version: excluded once `exclude()` runs. ¶1 stays live in every version. */
 const EXCLUDED_P = `src-ex1a3b4c#¶2:${passageHash(SECRET)}`;
 const LIVE_P = `src-ex1a3b4c#¶1:${passageHash(LIVE)}`;
 const LIVE_P2 = `src-ex2a3b4c#¶1:${passageHash(LIVE)}`;
@@ -34,7 +31,6 @@ const budget = (passages: unknown, source = "src-ex1a3b4c", after = "95,000 EUR"
 async function attributes(dir: string, path: string): Promise<Record<string, any>> {
   return parseFrontmatter(await readFile(join(dir, path), "utf8")).attributes as Record<string, any>;
 }
-/** Rewrite a proposal as one written before 0.13.0 (or before 0.8.0, without `items`): the passages field is not there. */
 async function legacy(dir: string, path: string, withoutItems = false): Promise<void> {
   const document = parseFrontmatter(await readFile(join(dir, path), "utf8"));
   const a = { ...document.attributes } as Record<string, unknown>;
@@ -52,7 +48,6 @@ test("an update_fact whose value comes from an excluded paragraph is closed on a
   const fact = staged.json.data.created[0] as { id: string; path: string };
   assert.deepEqual((await attributes(dir, fact.path)).passages, [EXCLUDED_P], "the passages are stored as given");
   await exclude();
-  // After the exclusion, the same change sourced on the current version is not written; one on its live paragraph is.
   const again = await run(dir, ["proposal", "new"], { proposals: [budget([EXCLUDED_P], "src-ex2a3b4c", "96,000 EUR"), budget([LIVE_P2], "src-ex2a3b4c", "97,000 EUR")] });
   assert.equal(again.code, 0, again.stdout);
   assert.deepEqual(again.json.data.skipped, [{ input_index: 0, reason: "SOURCE_EXCLUDED" }]);
@@ -77,7 +72,6 @@ test("the kinds with no text are judged by their passages: a link, a merge and a
     { kind: "add_link", title: "link", target: CONCEPT, field: "projects", after: PROJECT, why, source, passages: [EXCLUDED_P] },
     { kind: "merge", title: "merge", target: "per-9t2c6m4a", merge_into: "per-3h8w2n6c", why, source, passages: [LIVE_P, EXCLUDED_P] },
     { kind: "contradiction", title: "contradiction", target: PROJECT, field: "launch_date", after: "2027-05", why, source, passages: [EXCLUDED_P] },
-    // Another source, so it is not grouped with the first link into one proposal (0037), which would rest on both.
     { kind: "add_link", title: "live link", target: CONCEPT, field: "tags", after: "pricing", why, source: SYNC, passages: [LIVE_P] },
   ] });
   assert.equal(staged.code, 0, staged.stdout);
@@ -114,15 +108,12 @@ test("proposal new refuses an item with no passages, and checks the ones it name
   await refused(budget([`src-ex1a3b4c#¶3:${passageHash("No such paragraph.")}`]), "INPUT_INVALID", "/proposals/0/passages/0");
   await refused(budget([`src-zz1a3b4c#¶1:${passageHash(LIVE)}`]), "UNKNOWN_ID", "/proposals/0/passages");
   await refused(budget(["just words"]), "INPUT_INVALID", "/proposals/0/passages/0");
-  // The references in the text are among the passages.
   await refused({ kind: "add_to_note", title: "t", target: TARGET, content: `A kept remark. ^[${LIVE_P}]`, why: "w", source: "src-ex1a3b4c", passages: ["src-ex1a3b4c"] }, "INPUT_INVALID", "/proposals/0/passages");
-  // A review_notes names its notes' passages in note_passages, one list per note; a notion_change takes none.
   const draft = await run(dir, ["note", "new"], { notes: [{ type: "question", title: "Who pays for hosting", frontmatter: { summary: "Open.", kind: "question", projects: [PROJECT], sources: [SYNC] }, body: "Nobody said.\n" }] });
   const id = draft.json.data.created[0].id as string;
   await refused({ kind: "review_notes", source: SYNC, notes: [id] }, "INPUT_INVALID", "/proposals/0/note_passages");
   await refused({ kind: "review_notes", source: SYNC, notes: [id], note_passages: { [id]: [SYNC], "que-2b2b2b2b": [SYNC] } }, "INPUT_INVALID", "/proposals/0/note_passages/que-2b2b2b2b");
   await refused({ kind: "review_notes", source: SYNC, notes: [id], passages: [SYNC], note_passages: { [id]: [SYNC] } }, "INPUT_INVALID", "/proposals/0/passages");
-  // An input with no paragraph identities is its own passage, and an entry that names no input is allowed.
   const ok = await run(dir, ["proposal", "new"], { proposals: [
     { kind: "review_notes", source: SYNC, notes: [id], note_passages: { [id]: [SYNC] } },
     { ...budget([SYNC], SYNC), after: "81,000 EUR" },
@@ -154,11 +145,9 @@ test("a legacy proposal applies when its input has no suppression record, and is
   await exclude();
   const out = await run(dir, ["apply"], approve(onInput!.id, onSync!.id));
   const [withheld, applied] = out.json.data.decisions as Array<Record<string, unknown>>;
-  // The value is live, but a legacy item on an input with a suppression record has no established support: never applied on trust.
   assert.deepEqual([withheld!.result, withheld!.reason, withheld!.input, withheld!.legacy], ["closed", "SOURCE_EXCLUDED", INPUT, true], out.stdout);
   assert.equal(applied!.result, "applied", "a legacy proposal whose input has no suppression record applies normally");
   assert.equal((await attributes(dir, "projects/acme-website/project.md")).facts.budget, "80000 EUR");
-  // With no suppression record in the brain at all, nothing is withheld.
   const clean = await fixtureCopy(context);
   const plain = await run(clean, ["proposal", "new"], { proposals: [{ ...budget([SYNC], SYNC), after: "82,000 EUR" }] });
   await legacy(clean, plain.json.data.created[0].path);
@@ -171,11 +160,9 @@ test("a legacy proposal on the current version is withheld by its input; a store
   const listed = await run(dir, ["proposal", "new"], { proposals: [{ kind: "add_to_note", title: "Kept", target: CONCEPT, content: `A kept remark. ^[${LIVE_P}]`, why: "Kept.", source: "src-ex1a3b4c", passages: [LIVE_P] }] });
   assert.equal(listed.code, 0, listed.stdout);
   const edited = listed.json.data.created[0] as { id: string; path: string };
-  // The file now cites an excluded passage its list does not name (written by hand, or by an older skill): the cited line is judged too.
   const document = parseFrontmatter(await readFile(join(dir, edited.path), "utf8"));
   await writeFile(join(dir, edited.path), serializeNewFile({ ...document.attributes, content: `A kept remark. ^[${LIVE_P}]\n\nThe price was 95,000. ^[${EXCLUDED_P}]` }, document.body));
   await exclude();
-  // Written on the current version after the exclusion, then read as legacy: no cited passage, so its input decides.
   const current = await run(dir, ["proposal", "new"], { proposals: [budget([LIVE_P2], "src-ex2a3b4c", "91,000 EUR")] });
   assert.equal(current.code, 0, current.stdout);
   const onCurrent = current.json.data.created[0] as { id: string; path: string };
@@ -216,7 +203,6 @@ test("an older-layout review_notes approved whole drops only its unsupported ite
   assert.deepEqual((lint.json.data.issues as Array<{ severity: string; path: string }>).filter((issue) => issue.severity === "error" && issue.path.startsWith("_proposals/")), [], "dropped's source_excluded entry passes the schema");
 });
 
-// Three drafts on the excluded input, each judged by its own claims (the user's choice of 2026-11-11, reading eligibility.md §9.3 for note items).
 async function drafts(dir: string): Promise<string[]> {
   const draft = (title: string, body: string) => ({ type: "question", title, frontmatter: { summary: "Open.", kind: "question", projects: [PROJECT], sources: ["src-ex1a3b4c"] }, body });
   const made = await run(dir, ["note", "new"], { notes: [
@@ -240,14 +226,12 @@ test("an older-layout row on an excluded input: only the draft citing the exclud
   assert.equal(staged.code, 0, staged.stdout);
   const created = staged.json.data.created as Array<{ id: string; kind: string; path: string }>;
   const row = created.find((entry) => entry.kind === "review_notes")!;
-  // The fact change folded first, as a row written before 0.16.0 holds it (0045).
   await foldAsBefore(dir, row.id, created.find((entry) => entry.kind === "update_fact")!.id);
   await legacy(dir, row.path, true);
   await exclude();
   const out = await run(dir, ["apply"], approve(row.id));
   const [result] = out.json.data.decisions as Array<Record<string, any>>;
   assert.deepEqual([result!.result, result!.input, result!.legacy], ["applied", INPUT, true], out.stdout);
-  // The drafts whose own claims are live stay reviewable; the folded change and the link have no claims of their own and are withheld.
   assert.deepEqual(result!.withheld, [{ change: 0 }, { note: excluded }, { link: 0 }]);
   const notes = Object.fromEntries(result!.notes.map((entry: Record<string, unknown>) => [entry.id, entry.result]));
   assert.equal(notes[excluded!], "archived");
@@ -329,7 +313,6 @@ test("proposal list marks a held item without its wording; a proposal that is no
   assert.deepEqual(row.changes[0], { kind: "update_fact", target: PROJECT, field: "hosting_budget" });
   assert.equal(row.changes[1].content, "The sync agreed on row-level security.");
   assert.ok(typeof row.title === "string", "one item is not held, so the row keeps its title");
-  // The held wording itself is looked for, and the slug its title would give.
   for (const wording of ["The price was 95,000", "Price: 95,000", "Budget 95,000", "95,000.", "price-95-000"]) assert.ok(!list.stdout.includes(wording), `no held wording in the listing: ${wording}`);
   const human = await brain(["proposal", "list", "--status", "pending", "--brain", dir]);
   assert.match(human.stdout, /held: rests on content you excluded from the brain/);

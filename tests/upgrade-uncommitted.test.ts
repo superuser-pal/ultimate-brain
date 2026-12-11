@@ -10,8 +10,6 @@ import { promisify } from "node:util";
 import { setUpgradeHooksForTests } from "../src/commands/upgrade.ts";
 import { brain, initCopy } from "./helpers.ts";
 
-// spec/cli.md §5.15 "Uncommitted work" (decision 0103, CC-336): synthetic brains, checked in both the working files and the Git index.
-
 const NOW = "2026-12-03T10:22:00Z";
 const LOG = "log/2026-12.md";
 const SKILL = ".agents/skills/brain-query/SKILL.md";
@@ -22,7 +20,6 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return (await exec("git", args, { cwd, maxBuffer: 64 * 1024 * 1024 })).stdout;
 }
 
-/** A brain in Git with one commit, and one committed drift in a product-owned file so the upgrade has something to write. */
 async function gitBrain(context: TestContext): Promise<{ home: string; target: string; write: (path: string, text: string) => Promise<void> }> {
   const home = await mkdtemp(join(tmpdir(), "brain-uncommitted-"));
   context.after(() => rm(home, { recursive: true, force: true }));
@@ -48,7 +45,6 @@ async function gitBrain(context: TestContext): Promise<{ home: string; target: s
 const run = (home: string, target: string, ...extra: string[]) => brain(["upgrade", "--brain", target, "--now", NOW, "--json", ...extra], home);
 const human = (home: string, target: string, ...extra: string[]) => brain(["upgrade", "--brain", target, "--now", NOW, ...extra], home);
 
-/** The index (every entry) and the status, to show the user's staging is untouched. */
 async function gitState(target: string): Promise<{ index: string; status: string; head: string }> {
   return {
     index: await git(target, ["ls-files", "-s"]),
@@ -63,7 +59,6 @@ async function bytes(target: string, paths: readonly string[]): Promise<Record<s
   return out;
 }
 
-/** Untracked diagram (space, non-ASCII), modified draft, staged edit and partly staged file: the four kinds 0103 keeps. */
 async function unrelatedWork(target: string, write: (path: string, text: string) => Promise<void>): Promise<string[]> {
   await write("diagrams/launch flow é.excalidraw", "{\"type\":\"excalidraw\"}\n");
   await write("knowledge/references/draft-pricing.md", "---\nid: ref-4h7k2m9q\ntype: reference\ntitle: Pricing\nsummary: Draft.\nlifecycle: draft\n---\nSecond.\n");
@@ -97,7 +92,6 @@ test("upgrade proceeds around unrelated untracked, modified, staged and partly s
   assert.equal(result.json.data.would_refuse, undefined);
   assert.equal(result.json.data.dirty, undefined);
 
-  // Bytes and staging state are unchanged; the commit holds the upgrade's files only.
   assert.deepEqual(await bytes(target, paths), filesBefore);
   assert.equal(await git(target, ["diff", "--cached", "--binary"]), stagedBefore);
   assert.equal(await git(target, ["diff", "--binary"]), unstagedBefore);
@@ -110,7 +104,6 @@ test("upgrade proceeds around unrelated untracked, modified, staged and partly s
 
   const text = await human(home, target, "--dry-run");
   assert.equal(text.code, 0);
-  // A repeated upgrade is a no-op: nothing to write, every uncommitted path unrelated, nothing committed.
   const again = await run(home, target);
   assert.equal(again.code, 0, again.stdout);
   assert.deepEqual(again.json.data.files, []);
@@ -130,16 +123,15 @@ test("upgrade's human output says how many unrelated files it left as they were"
 
 test("upgrade refuses every conflict before writing, with exact paths, and leaves the tree and index unchanged", async (context) => {
   const { home, target, write } = await gitBrain(context);
-  // Committed: a rules block the upgrade replaces, so AGENTS.md is generated with the structure block (its inputs).
   const agents = await readFile(join(target, "AGENTS.md"), "utf8");
   await write("AGENTS.md", agents.replace(/(<!-- ultimate-brain:rules:start[^\n]*-->\n)/, "$1Old rules line.\n"));
   await git(target, ["commit", "-qam", "old rules"]);
   await unrelatedWork(target, write);
-  await write(".agents/skills/brain-ingest/my nötes.md", "mine\n"); // untracked in a skill folder: removed
-  await write(".claude/skills/brain-query/SKILL.md", "my edit\n"); // a managed file the upgrade replaces
+  await write(".agents/skills/brain-ingest/my nötes.md", "mine\n");
+  await write(".claude/skills/brain-query/SKILL.md", "my edit\n");
   await git(target, ["add", ".claude/skills/brain-query/SKILL.md"]);
-  await write(LOG, `${await readFile(join(target, LOG), "utf8")}- my line\n`); // the monthly log
-  await write("areas/clients.md", `---\nid: ${AREA}\ntype: area\ntitle: Clients\nsummary: Client work.\nlifecycle: reviewed\n---\n`); // an input of AGENTS.md
+  await write(LOG, `${await readFile(join(target, LOG), "utf8")}- my line\n`);
+  await write("areas/clients.md", `---\nid: ${AREA}\ntype: area\ntitle: Clients\nsummary: Client work.\nlifecycle: reviewed\n---\n`);
   const watched = [".agents/skills/brain-ingest/my nötes.md", ".claude/skills/brain-query/SKILL.md", LOG, "areas/clients.md", "AGENTS.md", SKILL, "notes.txt"];
   const filesBefore = await bytes(target, watched);
   const before = await gitState(target);
@@ -175,7 +167,6 @@ test("upgrade refuses every conflict before writing, with exact paths, and leave
     "",
   ].join("\n"));
 
-  // The dry run lists the same conflicts, exits 1 and writes nothing.
   const dry = await run(home, target, "--dry-run");
   assert.equal(dry.code, 1, dry.stdout);
   assert.equal(dry.json.data.would_refuse, "BRAIN_DIRTY");
@@ -190,7 +181,6 @@ test("upgrade refuses every conflict before writing, with exact paths, and leave
 
 test("upgrade: a note that feeds no generated file is unrelated, and a committed input is no conflict", async (context) => {
   const { home, target, write } = await gitBrain(context);
-  // AGENTS.md is rewritten (an old rules block), so its inputs matter; a reference note isn't one of them.
   const agents = await readFile(join(target, "AGENTS.md"), "utf8");
   await write("AGENTS.md", agents.replace(/(<!-- ultimate-brain:rules:start[^\n]*-->\n)/, "$1Old rules line.\n"));
   await write("areas/clients.md", `---\nid: ${AREA}\ntype: area\ntitle: Clients\nsummary: Client work.\nlifecycle: reviewed\n---\n`);
@@ -207,14 +197,11 @@ test("upgrade: a note that feeds no generated file is unrelated, and a committed
 
 test("upgrade: rename endpoints, a file where the upgrade needs a folder, and a file .gitignore hides are conflicts", async (context) => {
   const { home, target, write } = await gitBrain(context);
-  // A staged rename of a managed file: the old endpoint is recreated (changed), the new one is the user's (unrelated).
   await mkdir(join(target, "docs"), { recursive: true });
   await git(target, ["mv", "CLAUDE.md", "docs/claude notes.md"]);
-  // The log file is a folder holding the user's file: the upgrade needs a file there.
   await rm(join(target, LOG));
   await git(target, ["commit", "-qm", "no log this month", "--", LOG]);
   await write(`${LOG}/scratch.txt`, "mine\n");
-  // The sub-agent is created, but .gitignore hides it.
   await rm(join(target, ".claude/agents/ultimate-assistant.md"));
   await git(target, ["commit", "-qm", "no sub-agent", "--", ".claude/agents/ultimate-assistant.md"]);
   await write(".gitignore", `${await readFile(join(target, ".gitignore"), "utf8")}.claude/agents/\n`);
@@ -262,7 +249,6 @@ test("upgrade refuses GIT_OPERATION_IN_PROGRESS during a merge, and the dry run 
   assert.equal(dry.json.data.would_refuse, "GIT_OPERATION_IN_PROGRESS");
   assert.equal(dry.json.data.uncommitted, null);
 
-  // An unmerged entry alone (the merge state gone) still refuses.
   await rm(join(target, ".git/MERGE_HEAD"));
   const unmerged = await run(home, target);
   assert.equal(unmerged.json.error.code, "GIT_OPERATION_IN_PROGRESS");
@@ -302,10 +288,8 @@ test("a commit Git refuses undoes the upgrade's writes and keeps the user's stag
   assert.deepEqual(await bytes(target, watched), filesBefore);
   assert.deepEqual(await gitState(target), before);
 
-  // HEAD moving before the commit is refused the same way.
   await rm(hook);
   context.after(() => setUpgradeHooksForTests({}));
-  // Another commit lands on HEAD without touching the index (a plain `git commit` would take the user's staged work).
   setUpgradeHooksForTests({ beforeCommit: async () => {
     const commit = (await git(target, ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "elsewhere"])).trim();
     await git(target, ["update-ref", "HEAD", commit]);
@@ -317,7 +301,6 @@ test("a commit Git refuses undoes the upgrade's writes and keeps the user's stag
   assert.equal(await git(target, ["ls-files", "-s"]), before.index);
   setUpgradeHooksForTests({});
 
-  // Once the cause is gone, the next upgrade commits what the refused one would have.
   const retry = await run(home, target);
   assert.equal(retry.code, 0, retry.stdout);
   assert.ok(retry.json.data.commit);
@@ -368,7 +351,6 @@ test("upgrade: a concept it moves and a note feeding the rebuilt index.md confli
   await git(target, ["add", "."]);
   await git(target, ["commit", "-qm", "a concept"]);
   await write("knowledge/concepts/flywheel.md", "---\nid: con-5t8w2y6z\ntype: concept\ntitle: Flywheel\nsummary: A loop.\nlifecycle: draft\n---\nMy edit.\n");
-  // The index lists titles and summaries: a new title changes it, a new body doesn't.
   await write("knowledge/references/draft-pricing.md", "---\nid: ref-4h7k2m9q\ntype: reference\ntitle: Pricing v2\nsummary: Draft.\nlifecycle: draft\n---\nFirst.\n");
   await write("knowledge/references/staged.md", "---\nid: ref-8n3p6r2t\ntype: reference\ntitle: Staged\nsummary: Staged.\nlifecycle: draft\n---\nBody only.\n");
   const before = await gitState(target);

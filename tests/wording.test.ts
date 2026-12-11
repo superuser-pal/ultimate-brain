@@ -23,9 +23,7 @@ async function run(dir: string, args: string[], input?: unknown) {
   return brain([...args, ...extra, "--brain", dir, "--now", NOW, "--json"]);
 }
 
-/** A promoted Document published to Notion once: its baselines are what Notion served back and what Git held. */
 async function promotedDocument(dir: string, body = SEED): Promise<{ id: string; path: string }> {
-  // Only a reviewed decision is promoted (0071).
   await approveNote(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
   const created = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Login page", frontmatter: { summary: "The login decision.", origin: "promoted", promoted_from: "dec-7k2m9q4x" }, body }] });
   assert.equal(created.code, 0, created.stdout);
@@ -71,11 +69,9 @@ test("an accepted Write up goes into the Git Document byte for byte, after the s
   assert.equal(item.fingerprint, textHash(ACCEPTED));
   assert.equal(item.unattended_ok, true);
   assert.deepEqual(planned.wording_waiting, []);
-  // Without the skill's re-read the item is refused and nothing is written.
   const unverified = await run(dir, ["sync", "apply"], planned);
   assert.equal(unverified.json.data.accepted_wording[0].reason, "UNVERIFIED");
   assert.equal(await bodyOf(dir, document.path), `\n${SEED}`);
-  // Verified: the text lands exactly, with its provenance and baselines.
   const applied = await applyVerified(dir, planned);
   assert.equal(applied.code, 0, applied.stdout);
   assert.equal(applied.json.data.accepted_wording[0].result, "applied");
@@ -86,7 +82,6 @@ test("an accepted Write up goes into the Git Document byte for byte, after the s
   assert.equal((after.notion_published as Record<string, string>)["@git_body"], textHash(ACCEPTED));
   const lint = await run(dir, ["lint"]);
   assert.equal(lint.code, 0, lint.stdout);
-  // The next plan finds Notion and Git level, and asks the skill to clear Accepted.
   const next = await plan(dir, [documentRow(wording())]);
   assert.deepEqual(next.accepted_wording, []);
   assert.deepEqual(next.clear_accepted, [{ page_id: PAGE, note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(ACCEPTED) }]);
@@ -98,11 +93,9 @@ test("a body edited after acceptance gives no import, even when the edit made No
   const edited = await plan(dir, [documentRow(wording({ page_edited_at: "2026-12-10T10:01:00Z" }))]);
   assert.deepEqual(edited.accepted_wording, []);
   assert.deepEqual(edited.wording_waiting, [{ page_id: PAGE, note: document.id, reason: "EDITED_AFTER_ACCEPTANCE", accepted: true }]);
-  // Validation comes before the shortcut that consumes an acceptance: Notion equal to Git, edited later, is still stale.
   const level = await plan(dir, [documentRow(wording({ body_markdown: SEED, page_edited_at: "2026-12-10T10:01:00Z" }))]);
   assert.equal(level.wording_waiting[0].reason, "EDITED_AFTER_ACCEPTANCE");
   assert.deepEqual(level.clear_accepted, []);
-  // The same minute as the click is the known limit of decision 0058: it is not detected.
   const sameMinute = await plan(dir, [documentRow(wording({ page_edited_at: "2026-12-10T10:00:00Z" }))]);
   assert.equal(sameMinute.accepted_wording.length, 1);
 });
@@ -120,7 +113,6 @@ test("fail closed: no acceptance time, no baseline, an unconvertible block, an u
   const draft = await plan(dir, [documentRow(wording({ accepted: false, accepted_at: null }))]);
   assert.deepEqual(draft.wording_held, [{ page_id: PAGE, note: document.id, reason: "UNACCEPTED_DRAFT", accepted: false }]);
   assert.deepEqual(draft.accepted_wording, []);
-  // No baseline: nothing is imported and nothing is claimed to conflict.
   const file = join(dir, document.path);
   const stored = parseFrontmatter(await readFile(file, "utf8"));
   delete (stored.attributes.notion_published as Record<string, unknown>)["@notion_body"];
@@ -138,7 +130,6 @@ test("Git changing alone is no conflict; both changing is GIT_CHANGED; a Git bod
   const file = join(dir, document.path);
   const append = async (text: string) => { const stored = parseFrontmatter(await readFile(file, "utf8")); stored.body = `${stored.body}\n${text}\n`; await writeFile(file, serializeFrontmatter(stored)); };
   await append("A line added in Git.");
-  // Notion unchanged since the last sync (N = SN), Git changed (G ≠ SG): nothing to import.
   const gitOnly = await plan(dir, [documentRow(wording({ body_markdown: SEED }))]);
   assert.deepEqual(gitOnly.wording_waiting, []);
   assert.deepEqual(gitOnly.accepted_wording, []);
@@ -185,7 +176,6 @@ test("an approved Related knowledge appendix goes after the accepted wording, wh
 const REPORT = "## Where it stands\n\nOn track.\n\n## Timeline\n\n- Dec 1: kickoff\n\n## Decisions in force\n\nNone.\n\n## Open questions and risks\n\nNone.\n\n## People involved\n\nAlex.\n\n## Gaps\n\nNone.\n";
 
 async function publishedReport(dir: string): Promise<{ id: string; path: string }> {
-  // The Documents database must be configured for a report to be rendered (cli §5.14.4; on the Inbox before 0.9.1, 0071).
   const configPath = join(dir, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   config.notion.databases.inbox = "a1000000-0000-4000-8000-00000000000c";
@@ -209,7 +199,6 @@ test("a publish keeps a pending proposed refresh and an unaccepted report draft;
   const dir = await fixtureCopy(context);
   const report = await publishedReport(dir);
   const page = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
-  // Git moves on (a refresh in Git), so render would send the body.
   const stored = parseFrontmatter(await readFile(join(dir, report.path), "utf8"));
   stored.body = `\n${REPORT.replace("On track.", "Slipping.")}`;
   await writeFile(join(dir, report.path), serializeFrontmatter(stored));
@@ -222,7 +211,6 @@ test("a publish keeps a pending proposed refresh and an unaccepted report draft;
   const planFile = join(dir, "..", "plan.json");
   await writeFile(planFile, JSON.stringify(button));
   const held = await run(dir, ["sync", "render", "--ids", report.id, "--plan", planFile]);
-  // Not accepted: only the text waits (#221). The body, Refresh asked and the body baselines stay out.
   assert.equal(held.json.data.items.length, 1);
   assert.equal(held.json.data.items[0].body, null);
   assert.equal(Object.hasOwn(held.json.data.items[0].properties, "Refresh asked"), false);
@@ -235,14 +223,12 @@ test("a publish keeps a pending proposed refresh and an unaccepted report draft;
   assert.deepEqual(kept.json.data.skipped, [{ id: report.id, reason: "WORDING_PENDING" }]);
   assert.deepEqual(kept.json.data.items.map((item: { body: unknown }) => item.body), [null]);
 
-  // A queued full refresh waits while Notion text for that report is unresolved.
   const queued = await plan(dir, [reportRow(page, wording({ accepted: false, accepted_at: null, body_markdown: REPORT.replace("On track.", "A draft of mine.") }), { "Brain ID": report.id, "Refresh asked": true })]);
   assert.equal(queued.refresh_requests[0].wording_blocked, true);
 });
 
 const ASK = "e1000000-0000-4000-8000-0000000000a1";
 
-/** Renders `id` with the plan and returns the reply's data. */
 async function renderWith(dir: string, id: string, planned: unknown) {
   const planFile = join(dir, "..", `plan-${Math.random().toString(36).slice(2)}.json`);
   await writeFile(planFile, JSON.stringify(planned));
@@ -255,7 +241,6 @@ test("a report held with no baseline still gets its properties; only its text wa
   const dir = await fixtureCopy(context);
   const report = await publishedReport(dir);
   const page = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
-  // A report moved from the Inbox by migration 0019 and published before 0.8.0: no Origin and no body baselines in S.
   const file = join(dir, report.path);
   const stored = parseFrontmatter(await readFile(file, "utf8"));
   Object.assign(stored.attributes, { projects: ["prj-9x4t1b7e"], area: "area-2m7c4h8n", asked_in: ASK, notion_published: { "@content": "sha256:old", "@fixes": 0, Name: stored.attributes.title } });
@@ -278,7 +263,6 @@ test("a report held with no baseline still gets its properties; only its text wa
   assert.equal(Object.hasOwn(item.published, "@git_body"), false);
   assert.equal(item.published.Origin, "Report");
 
-  // Recording it keeps the body baselines as they were; the properties are now in step, so the next held render writes nothing.
   const recorded = await run(dir, ["sync", "record"], { records: [{ id: report.id, notion: page, synced_at: NOW, published: item.published }] });
   assert.equal(recorded.code, 0, recorded.stdout);
   const after = parseFrontmatter(await readFile(file, "utf8")).attributes.notion_published as Record<string, unknown>;
@@ -287,7 +271,6 @@ test("a report held with no baseline still gets its properties; only its text wa
   const again = await renderWith(dir, report.id, planned);
   assert.deepEqual(again.items, []);
   assert.deepEqual(again.skipped, [{ id: report.id, reason: "WORDING_PENDING" }]);
-  // Once the hold is resolved, the body goes out as before.
   const free = await run(dir, ["sync", "render", "--ids", report.id]);
   assert.equal(free.json.data.items[0].body, gitBodyOf(stored as never));
 });
@@ -306,7 +289,6 @@ test("a promoted Document with a pending revision gets its properties; an accept
   const free = await run(dir, ["sync", "render", "--ids", document.id]);
   assert.equal(free.json.data.items.length, 1);
 
-  // Not accepted, a Proposed revision on the page: the Project goes out, the body never does.
   const drafted = await plan(dir, [documentRow(wording({ accepted: false, accepted_at: null, pending_revision: true }))]);
   assert.deepEqual(drafted.wording_waiting, [{ page_id: PAGE, note: document.id, reason: "REVISION_PENDING", accepted: false }]);
   const held = await renderWith(dir, document.id, drafted);
@@ -316,17 +298,14 @@ test("a promoted Document with a pending revision gets its properties; an accept
   assert.ok(Object.hasOwn(held.items[0].properties, "Project"));
   assert.deepEqual(held.items[0].properties, free.json.data.items[0].properties);
 
-  // Accepted with a pending revision (row 5): any write would make the acceptance look stale, so nothing is rendered.
   const accepted = await plan(dir, [documentRow(wording({ pending_revision: true }))]);
   assert.deepEqual(accepted.accepted_wording, [], "a pending revision blocks the import, accepted or not");
   assert.deepEqual(accepted.wording_waiting, [{ page_id: PAGE, note: document.id, reason: "REVISION_PENDING", accepted: true }]);
   const whole = await renderWith(dir, document.id, accepted);
   assert.deepEqual(whole.items, []);
   assert.deepEqual(whole.skipped, [{ id: document.id, reason: "WORDING_PENDING" }]);
-  // A row without `accepted` (as the skill writes when it moves a declined import into wording_held) fails closed.
   const moved = { ...asIfPlanned(drafted), wording_waiting: [], wording_held: [{ page_id: PAGE, note: document.id, reason: "UNACCEPTED_DRAFT" }] };
   assert.deepEqual((await renderWith(dir, document.id, moved)).items, []);
-  // So does an accepted_wording item, and a row the plan does not name leaves the note rendered as before.
   const importing = await plan(dir, [documentRow(wording())]);
   assert.equal(importing.accepted_wording.length, 1);
   assert.deepEqual((await renderWith(dir, document.id, importing)).items, []);
@@ -383,7 +362,7 @@ test("a Notion mention in a report resolves to the note published as that page; 
   const dir = await fixtureCopy(context);
   const report = await publishedReport(dir);
   const page = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
-  const knownPage = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"; // Maria López's page in the fixture
+  const knownPage = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
   const withMention = (id: string) => REPORT.replace("Alex.", `[Maria](notion-page:${id}).`);
   const unknown = await plan(dir, [reportRow(page, wording({ body_markdown: withMention("11111111-2222-4333-8444-555566667777") }), { "Brain ID": report.id })]);
   assert.equal(unknown.wording_waiting[0].reason, "INVALID_REPORT_SHAPE");
@@ -404,7 +383,6 @@ test("accepted text that starts with blank lines round-trips: the next Notion ed
   const planned = await plan(dir, [documentRow(wording({ body_markdown: leading }))]);
   assert.equal((await applyVerified(dir, planned)).code, 0);
   assert.equal(await bodyOf(dir, document.path), `\n${leading}`);
-  // The user edits and accepts again in Notion; Git has not moved, so this is a plain import.
   const again = await plan(dir, [documentRow(wording({ body_markdown: `${leading}More.\n`, accepted_at: "2026-12-10T10:02:00Z", page_edited_at: "2026-12-10T10:02:00Z" }))]);
   assert.deepEqual(again.wording_waiting, []);
   assert.equal(again.accepted_wording.length, 1);
@@ -437,7 +415,7 @@ test("a malformed wording item in a plan is refused as input, not as a crash", a
 test("--skip-conflicted does not echo a clear_accepted entry for a conflicted row", async (context) => {
   const dir = await fixtureCopy(context);
   const document = await promotedDocument(dir);
-  const planned = await plan(dir, [documentRow(wording({ body_markdown: SEED }))]); // level: accepted, nothing to import
+  const planned = await plan(dir, [documentRow(wording({ body_markdown: SEED }))]);
   assert.deepEqual(planned.clear_accepted, [{ page_id: PAGE, note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(SEED) }]);
   planned.conflicts.push({ database: "documents", page_id: PAGE, brain_id: document.id, code: "BOTH_CHANGED", message: "x" });
   const skipped = await run(dir, ["sync", "apply", "--skip-conflicted"], asIfPlanned(planned));
@@ -452,7 +430,6 @@ test("a malformed Notion mention is unresolved; a report item must match its not
   const page = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
   const planned = await plan(dir, [reportRow(page, wording({ body_markdown: REPORT.replace("Alex.", "[Missing](notion-page:not-a-page).") }), { "Brain ID": report.id })]);
   assert.equal(planned.wording_waiting[0].reason, "INVALID_REPORT_SHAPE");
-  // A document-kind item aimed at a report would skip the report checks: it is refused.
   const valid = await plan(dir, [reportRow(page, wording({ body_markdown: REPORT.replace("On track.", "Shipped.") }), { "Brain ID": report.id })]);
   const item = valid.accepted_wording[0];
   item.kind = "document";
@@ -468,11 +445,9 @@ test("Adopt Notion: from an accepted no-baseline row, the skill's item is import
   const stored = parseFrontmatter(await readFile(file, "utf8"));
   delete stored.attributes.notion_published;
   await writeFile(file, serializeFrontmatter(stored));
-  // Unaccepted: held, with no acceptance time to build an item from. The user must click Accept first.
   const unaccepted = await plan(dir, [documentRow(wording({ accepted: false, accepted_at: null }))]);
   assert.deepEqual(unaccepted.wording_held, [{ page_id: PAGE, note: document.id, reason: "NO_BASELINE", accepted: false }]);
   assert.deepEqual(unaccepted.accepted_wording, []);
-  // Accepted: waiting NO_BASELINE; the snapshot's own accepted_at goes into the skill's item.
   const accepted = await plan(dir, [documentRow(wording())]);
   const adopt = { page_id: PAGE, kind: "document", note: document.id, accepted_at: "2026-12-10T10:00:00Z", page_edited_at: "2026-12-10T10:00:00Z", fingerprint: textHash(ACCEPTED), markdown: ACCEPTED, base: textHash(SEED), unattended_ok: false, diff: { added: 12, removed: 2 } };
   assert.deepEqual(accepted.wording_waiting, [{ page_id: PAGE, note: document.id, reason: "NO_BASELINE", accepted: true, adopt }]);
@@ -557,7 +532,6 @@ test("sync record: a null in published removes the old baseline, so a refreshed 
   const published = parseFrontmatter(await readFile(join(dir, report.path), "utf8")).attributes.notion_published as Record<string, unknown>;
   assert.equal(Object.hasOwn(published, "@notion_body"), false, "the old baseline is gone");
   assert.equal(published["@git_body"], textHash("refreshed\n"));
-  // The next plan has no baseline for the report: held (unaccepted) or waiting NO_BASELINE (accepted), never compared with the old one.
   const draft = await plan(dir, [reportRow(page, wording({ accepted: false, accepted_at: null, body_markdown: REPORT.replace("On track.", "Another text.") }), { "Brain ID": report.id })]);
   assert.deepEqual(draft.wording_held, [{ page_id: page, note: report.id, reason: "NO_BASELINE", accepted: false }]);
 });

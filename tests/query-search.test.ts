@@ -1,5 +1,3 @@
-// CC-205: `brain query --candidates`'s 0.13.0 ranking (spec/cli.md §5.13 steps 1a, 3, 3a, the snippets and `unresolved`; 0080)
-// at spec/retrieval.md §2's trust seams and §7.3's checks, and the unresolved signal's rules (retrieval.md §3).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -42,8 +40,6 @@ const world = () => [
   note("mtg-birch001", "meeting", { title: "Birch shop check-in", projects: ["prj-birch001"] }, "## Summary\nThe budget for the shop is €5,000.\n"),
 ];
 
-// ---- step 1a, step 3's vocabulary ----
-
 test("step 1a's suffix rule (cli.md §5.13)", () => {
   const cases = { budgets: "budget", launching: "launch", launched: "launch", copies: "copy", planned: "plan", raise: "rais", raised: "rais", releases: "releas", status: "status", speed: "speed", string: "string", "2026": "2026", app: "app" };
   for (const [word, expected] of Object.entries(cases)) assert.equal(stem(word), expected, word);
@@ -60,8 +56,6 @@ test("a word form and a group word find the note: budgets, money (C2)", () => {
   assert.ok(ids(world(), "What is the budget for the Alder app?").slice(0, 2).includes("mtg-alder001"), "money answers a budget question for the named subject");
 });
 
-// ---- step 3a ----
-
 test("the named subject's notes rank on the other terms; the most specific name wins (step 3a)", () => {
   const ranked = ids(world(), "What is the budget for the Alder app?");
   assert.ok(ranked.indexOf("mtg-alder001") < ranked.indexOf("mtg-alder002"), ranked.join(", "));
@@ -73,8 +67,6 @@ test("recall's ranking is unchanged: rankCandidates has no word forms, no vocabu
   const ranked = rankCandidates(memories, queryTerms("budgets"), queryTypes("memory"), NONE, all).map((candidate) => candidate.id);
   assert.deepEqual(ranked, ["mem-aaaa0001"], "budgets matches only its own prefix, not money or spend");
 });
-
-// ---- spec/retrieval.md §2's seams (§7.3) ----
 
 test("a withheld note adds no term, no document frequency, no subject and no signal (§2.1, §2.4)", () => {
   const notes = [...world(), note("prj-cedar001", "project", { title: "Alder app budget" }, "money money money\n")];
@@ -134,8 +126,6 @@ test("a long line is shown as the 200 characters around its first match (C4)", (
   const [snippet] = candidate!.snippets;
   assert.ok(snippet!.text.length <= 200 && snippet!.text.startsWith("…") && snippet!.text.includes("The hosting cost is 120 EUR"), snippet!.text);
 });
-
-// ---- the unresolved signal (cli.md §5.13, retrieval.md §3) ----
 
 test("two projects a question names in part, both holding the attribute: unresolved lists them by id, type and title, no value", () => {
   const { unresolved, candidates } = search(world(), "What is the Alder budget?");
@@ -223,8 +213,6 @@ test("a project holding under half of the strongest project's items is not liste
   assert.equal(search(notes("Patients get a reminder by email."), question).unresolved?.subjects.length, 2, "2 of the 3 items");
 });
 
-// ---- the command ----
-
 test("brain query --candidates reports unresolved from an area's .brain, and not when the question names the project", async (context) => {
   const dir = await fixtureCopy(context);
   await mkdir(join(dir, "projects", "acme-mobile-app"), { recursive: true });
@@ -253,8 +241,6 @@ test("brain query --candidates reports unresolved from an area's .brain, and not
   assert.equal("unresolved" in (named.json as { data: object }).data, false);
 });
 
-// ---- a memory candidate's confidence (cli.md §5.13; 0074 §2) ----
-
 test("a memory candidate carries its schema confidence; no other type and no memory without one does", () => {
   const notes = [
     note("mem-conf0001", "memory", { title: "Reviewers like screenshots", confidence: "inferred", lifecycle: "reviewed" }, "Screenshots help reviewers. ^[inferred]\n"),
@@ -279,7 +265,6 @@ test("query --candidates on memory-0.12's brain: confidence on returned memories
   const out = await mkdtemp(join(tmpdir(), "brain-confidence-"));
   context.after(() => rm(out, { recursive: true, force: true }));
   execFileSync("node", [join(REPO_ROOT, "eval/memory-0.12/make-brain.mjs"), out], { stdio: "ignore" });
-  // memory-0.12's own adapter, unchanged, so its labels are what the scorer sees (an untyped .mjs module).
   const adapterUrl = new URL("../eval/memory-0.12/adapters/query-candidates.mjs", import.meta.url).href;
   const adapter = (await import(adapterUrl) as { default: { run: (c: object, env: object) => { output: string; candidates: Array<{ id: string; labels: string[] }> } } }).default;
   const ask = (question: string, caller: string) => {
@@ -295,10 +280,10 @@ test("query --candidates on memory-0.12's brain: confidence on returned memories
   assert.ok(!verified.labels.get("mem-1p1n8pz5")!.includes("inferred"));
   for (const c of [...inferred.data.candidates, ...verified.data.candidates]) assert.equal("confidence" in c, c.type === "memory", c.id);
   const withheld: Array<[string, string, string]> = [
-    ["Do Velmor's dispatchers prefer SMS alerts or email?", "harbor-api", "mem-wmt9qa5x"], // draft (trust-01)
-    ["Which languages must the user-facing screens be written in?", "harbor-api", "mem-cbg7c697"], // out of reach (trust-05)
-    ["What discount did Velmor get on the second year?", "harbor-api", "mem-5rmqmxn6"], // rests on the excluded paragraph (trust-10)
-    ["What is Harbor's deploy freeze rule right now?", "harbor-web", "mem-k80mrmt1"], // superseded (trust-31)
+    ["Do Velmor's dispatchers prefer SMS alerts or email?", "harbor-api", "mem-wmt9qa5x"],
+    ["Which languages must the user-facing screens be written in?", "harbor-api", "mem-cbg7c697"],
+    ["What discount did Velmor get on the second year?", "harbor-api", "mem-5rmqmxn6"],
+    ["What is Harbor's deploy freeze rule right now?", "harbor-web", "mem-k80mrmt1"],
   ];
   for (const [question, caller, id] of withheld) assert.ok(!ask(question, caller).data.candidates.some((c) => c.id === id), `${id} is not returned`);
 });

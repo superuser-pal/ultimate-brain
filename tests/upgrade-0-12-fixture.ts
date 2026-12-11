@@ -8,18 +8,10 @@ import { join, relative, sep } from "node:path";
 import type { TestContext } from "node:test";
 import { promisify } from "node:util";
 
-/**
- * A synthetic 0.12.0 installation for CC-184 (decision 0077 §4): a brain and its linked projects, made by the **published**
- * ultimate-brain 0.12.0 package, so the coordinated upgrade is tested on what an old install really holds. Everything lives under
- * one temp folder; every run passes `--brain` and a temp `HOME`, so no command can reach a real brain or the user's global skills.
- */
-
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
 const VERSION = "0.12.0";
-/** npm's `dist.integrity` for ultimate-brain@0.12.0: a cached or fresh tarball must match it byte for byte. */
 const INTEGRITY = "sha512-SBmIjYtrBb9PVTuMIlh/wYuklk+/tm74MaicVYUPPxlBX8L/38er9YI6lHn7A+JWpMRz1t80XYNxhdh7j0Etqg==";
-/** The tarball is cached outside the repo (never committed) so later runs work offline. */
 const CACHE = join(tmpdir(), "ultimate-brain-published");
 const REMOVE = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 } as const;
 const NOW = "2026-11-10T09:00:00Z";
@@ -29,48 +21,27 @@ export const PROJECT = "prj-6t3w8n2c";
 export const START = "<!-- ultimate-brain:start -->";
 export const END = "<!-- ultimate-brain:end -->";
 
-/**
- * The linked projects, each registered in brain.json `repos` (`brain repo add`) and linked (`brain link`) by 0.12.0:
- * - `plain`: nothing but what `brain link` wrote.
- * - `owned`: project-owned text before and after the managed block, in AGENTS.md and in a CLAUDE.md without `@AGENTS.md`
- *   (so Claude Code's file carries its own copy of the block, cli.md §5.12 step 2).
- * - `unreachable`: registered and linked, then its folder is gone.
- * - `damaged`: AGENTS.md lost the block's end marker.
- * - `conflicting-skill`: Claude Code's skill tree holds a second, stale definition of `brain-query` that Codex's tree doesn't
- *   (a `duplicate` competing copy, skills-delivery §5.2): the two agents' definition paths disagree.
- * - `conflicting-block`: AGENTS.md holds the managed block twice, the second copy edited.
- * - `unregistered`: a plain folder (not Git) linked by `brain link` but never `repo add`ed: the brain records no path for it.
- *   TODO(CC-182): whether the upgrade finds such a folder, reports it, or never sees it.
- */
 export const PROJECTS = ["plain", "owned", "unreachable", "damaged", "conflicting-skill", "conflicting-block", "unregistered"] as const;
 export type ProjectName = (typeof PROJECTS)[number];
 
-/** The project-owned text of `owned`, around the block in each file. */
 export const OWNED = {
   "AGENTS.md": { before: "# Owned project\n\nRules this project wrote for its agents.\n- Keep commits small.\n", after: "\n## After the block\n\nMore project-owned text, below the managed block.\n" },
   "CLAUDE.md": { before: "# Claude notes\n\nProject-owned text for Claude Code only.\n", after: "\nA trailing line the project wrote.\n" },
 } as const;
 
 export interface OldInstallation {
-  /** The temp folder holding everything below. */
   root: string;
-  /** `HOME` for every run, empty: no global skill copy or brain config. */
   home: string;
   brain: string;
   projects: Record<ProjectName, string>;
-  /** A folder next to the projects that no command is told about: it must never change. */
   bystander: string;
-  /** The 0.12.0 package's root and its CLI entry. */
   package: { root: string; cli: string };
-  /** The environment every run uses: temp `HOME`, a Git identity, no `BRAIN_DIR`. */
   env: NodeJS.ProcessEnv;
-  /** Run the 0.12.0 CLI with `--json` and `--brain`; returns the parsed output. */
   old(args: readonly string[]): Promise<any>;
 }
 
 let packageRoot: Promise<string | null> | undefined;
 
-/** The published 0.12.0 package, unpacked once per test process into its own temp folder; null when it can't be fetched. */
 export function publishedPackage(): Promise<string | null> {
   packageRoot ??= unpack();
   return packageRoot;
@@ -83,7 +54,6 @@ async function unpack(): Promise<string | null> {
   process.on("exit", () => rmSync(folder, REMOVE));
   await exec("tar", ["-xzf", tarball, "-C", folder]);
   const root = join(folder, "package");
-  // The package's dependencies (ajv, yaml) at the versions this repo installs, so no network is needed past the tarball.
   symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"), "dir");
   assert.equal(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version, VERSION);
   assert.ok(!existsSync(join(root, "src", "cli.ts")), "the published package is not a source checkout");
@@ -104,7 +74,7 @@ async function tarballPath(): Promise<string | null> {
     return file;
   } catch (error) {
     if (error instanceof Error && /integrity/.test(error.message)) throw error;
-    return null; // offline: the caller skips
+    return null;
   } finally {
     await rm(staging, REMOVE);
   }
@@ -114,7 +84,6 @@ function integrity(file: string): string {
   return `sha512-${createHash("sha512").update(readFileSync(file)).digest("base64")}`;
 }
 
-/** Git with automatic maintenance off (CC-158) and the sandbox's identity, never the user's global config. */
 function sandboxEnv(home: string): NodeJS.ProcessEnv {
   return {
     PATH: process.env.PATH,
@@ -133,10 +102,6 @@ function sandboxEnv(home: string): NodeJS.ProcessEnv {
   };
 }
 
-/**
- * Build the 0.12.0 installation in a temp folder removed after the test. Returns undefined, after `context.skip`, when the published
- * package can't be fetched and no verified copy is cached.
- */
 export async function oldInstallation(context: TestContext): Promise<OldInstallation | undefined> {
   const pkg = await publishedPackage();
   if (pkg === null) {
@@ -164,11 +129,8 @@ export async function oldInstallation(context: TestContext): Promise<OldInstalla
     return result;
   };
 
-  // The brain: `brain init` with Git, one area and one project, the index rebuilt, all committed.
   const init = JSON.parse((await exec(process.execPath, [cli, "init", brain, "--owner", "Fixture Owner", "--now", NOW, "--json"], { cwd: root, env })).stdout);
   assert.equal(init.ok, true);
-  // The brain's own identity, so the CLI under test, which runs Git with the process's environment, can commit there on a runner that
-  // has no global identity (CI).
   await git(brain, ["config", "user.name", "Fixture"]);
   await git(brain, ["config", "user.email", "fixture@example.invalid"]);
   await writeFile(join(brain, "areas", "sample-area.md"), note(AREA, "area", "Sample area", ""));
@@ -198,7 +160,6 @@ export async function oldInstallation(context: TestContext): Promise<OldInstalla
   await git(brain, ["add", "-A"]);
   await git(brain, ["commit", "-qm", "fixture: linked repos"]);
 
-  // What each project holds beyond a fresh link.
   for (const file of ["AGENTS.md", "CLAUDE.md"] as const) await appendFile(join(projects.owned, file), OWNED[file].after);
   const damaged = join(projects.damaged, "AGENTS.md");
   await writeFile(damaged, (await readFile(damaged, "utf8")).replace(`${END}\n`, ""));
@@ -225,7 +186,6 @@ function note(id: string, type: string, title: string, extra: string): string {
   return `---\nid: ${id}\ntype: ${type}\ntitle: ${title}\nsummary: A synthetic ${type} for the upgrade fixture.\nlifecycle: reviewed\n${extra}sources: []\ncreated: 2026-11-01\nupdated: 2026-11-01\n---\n\nA synthetic ${type}.\n`;
 }
 
-/** The managed block from its start marker through its end marker, when exactly one well-ordered pair exists. */
 export function blockOf(text: string): string | undefined {
   const start = text.indexOf(`${START}\n`);
   const end = text.indexOf(`\n${END}`);
@@ -233,7 +193,6 @@ export function blockOf(text: string): string | undefined {
   return text.slice(start, end + 1 + END.length);
 }
 
-/** The text around the single managed block: what the project owns. */
 export function aroundBlock(text: string): { before: string; after: string } | undefined {
   const block = blockOf(text);
   if (block === undefined) return undefined;
@@ -241,7 +200,6 @@ export function aroundBlock(text: string): { before: string; after: string } | u
   return { before: text.slice(0, at), after: text.slice(at + block.length) };
 }
 
-/** Every entry under `root` (`.git` included), as path → sha256 of a file, the target of a link, or `dir`. */
 export async function treeDigest(root: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!existsSync(root)) return out;
@@ -258,7 +216,6 @@ export async function treeDigest(root: string): Promise<Map<string, string>> {
   return out;
 }
 
-/** The paths whose entry differs between two digests. */
 export function changedPaths(before: Map<string, string>, after: Map<string, string>): string[] {
   const keys = new Set([...before.keys(), ...after.keys()]);
   return [...keys].filter((key) => before.get(key) !== after.get(key)).sort();
