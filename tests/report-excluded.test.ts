@@ -37,7 +37,6 @@ test("a report line that links a note resting on excluded content is flagged (so
 test("sync render publishes a restricted note in its eligible form, so a copy published before the exclusion is re-rendered without the excluded text", async (context) => {
   const dir = await fixtureCopy(context);
   assert.equal((await run(dir, ["config", "set", "notion.databases.documents", JSON.stringify("a1000000-0000-4000-8000-00000000000d")])).code, 0);
-  // A Document: a decision has no page since 0.16.0 (0099).
   const { note, exclude } = await excludableDecision(dir, SYNC, PROJECT, true, "reference");
   await approveNote(dir, note.path);
   const before = (await run(dir, ["sync", "render", "--ids", note.id])).json.data.items[0];
@@ -86,7 +85,6 @@ test("a report written before an exclusion is withheld until it is refreshed, an
   const read = async () => (await run(dir, ["query", "--read", id])).json.data.notes[0];
   assert.equal((await read()).status, "ok");
   await exclude();
-  // The fixture's second version carries a date; a real extract carries the time it was captured, after the report was written.
   const v2 = join(dir, "sources/notion/2026-12-10-extract-v2.md");
   await writeFile(v2, (await readFile(v2, "utf8")).replace("captured: 2026-12-10", "captured: 2026-12-10T10:00:00Z"));
   assert.deepEqual(await read(), { id, status: "withheld", reason: "restricted", cause: "stale", rebuild: "refresh" }, "the report links no restricted note, and is still withheld: it is older than the exclusion");

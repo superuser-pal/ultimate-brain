@@ -8,14 +8,10 @@ import { textHash } from "../src/lib/wording.ts";
 import { brain as cli, fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// CC-262 (gate problem 10): a report the brain published and nobody edited refreshes with no Accept,
-// because its publish recorded the page's read-back (cli §5.14.6, §5.14.7).
-
 const NOW = "2026-12-10T10:05:00Z";
 const LATER = "2026-12-10T11:30:00Z";
 const PAGE = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
 const REPORT = "## Where it stands\n\n- On track.\n\n## Timeline\n\n- Dec 1: kickoff\n\n## Decisions in force\n\nNone.\n\n## Open questions and risks\n\nNone.\n\n## People involved\n\nAlex.\n\n## Gaps\n\nNone.\n";
-// What Notion serves back is not byte-equal to what render sent (§5.14.7, "Four hashes"): here a list marker.
 const READ_BACK = REPORT.replace("- On track.", "* On track.");
 
 async function run(dir: string, args: string[], input?: unknown, now = NOW) {
@@ -28,7 +24,6 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
   return (args[1] === "record" ? cli : brain)([...args, ...extra, "--brain", dir, "--now", now, "--json"]);
 }
 
-/** A report made the way setup's first-value check makes one (brain-query report mode): report new, never published yet. */
 async function newReport(dir: string): Promise<{ id: string; path: string }> {
   const configPath = join(dir, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
@@ -39,7 +34,6 @@ async function newReport(dir: string): Promise<{ id: string; path: string }> {
   return created.json.data;
 }
 
-/** Renders the report's first publish: a create carrying its body and `@git_body`. */
 async function firstPublish(dir: string, id: string) {
   const rendered = await run(dir, ["sync", "render", "--ids", id]);
   assert.equal(rendered.code, 0, rendered.stdout);
@@ -73,7 +67,6 @@ test("a report published with its read-back and not edited is refreshed by the n
   const after = await published(dir, report.path);
   assert.equal((after.notion_published as Record<string, unknown>)["@notion_body"], textHash(READ_BACK));
 
-  // The next catch-up: the page holds what the brain wrote (as Notion serves it), Refresh asked is ticked.
   const planned = await plan(dir, [row(report.id, wording(READ_BACK))]);
   assert.deepEqual(planned.wording_held, []);
   assert.deepEqual(planned.wording_waiting, []);
@@ -92,7 +85,6 @@ test("a report edited in Notion after its publish still waits for Accept, and th
   assert.deepEqual(held.wording_held, [{ page_id: PAGE, note: report.id, reason: "UNACCEPTED_DRAFT", accepted: false }]);
   assert.deepEqual(held.refresh_requests, [{ page_id: PAGE, report: report.id, wording_blocked: true }], "a refresh never overwrites the edit");
 
-  // The user clicks Accept: the edit comes back as accepted wording, with its difference from Git.
   const accepted = await plan(dir, [row(report.id, wording(edited, { accepted: true, accepted_at: "2026-12-10T11:10:00Z", page_edited_at: "2026-12-10T11:10:00Z" }))]);
   assert.equal(accepted.accepted_wording.length, 1);
   assert.equal(accepted.accepted_wording[0].note, report.id);
@@ -104,7 +96,6 @@ test("sync record warns NOTION_BODY_MISSING when a body is recorded without its 
   const dir = await fixtureCopy(context);
   const report = await newReport(dir);
   const item = await firstPublish(dir, report.id);
-  // What the gate's setup did: the item's published, no @notion_body.
   const recorded = await run(dir, ["sync", "record"], { records: [{ id: report.id, notion: PAGE, synced_at: NOW, published: item.published }] });
   assert.equal(recorded.code, 0, recorded.stdout);
   assert.equal(recorded.json.data.records[0].result, "recorded");
@@ -113,7 +104,6 @@ test("sync record warns NOTION_BODY_MISSING when a body is recorded without its 
   assert.equal(after.notion, PAGE);
   assert.equal(after.last_synced, NOW);
   assert.equal(Object.hasOwn(after.notion_published as object, "@notion_body"), false);
-  // Without the baseline the page is held (row 9): the symptom the warning names.
   const planned = await plan(dir, [row(report.id, wording(READ_BACK))]);
   assert.deepEqual(planned.wording_held, [{ page_id: PAGE, note: report.id, reason: "NO_BASELINE", accepted: false }]);
 });

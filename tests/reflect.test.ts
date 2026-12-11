@@ -11,7 +11,6 @@ import { brain, fixtureCopy, initCopy, withPassages } from "./helpers.ts";
 const NOW = "2026-11-08T10:00:00Z";
 const SESSION = "agent:brain-reflect/20261108T100000Z";
 
-/** A new, empty brain (no Git) for synthetic notes. */
 async function freshBrain(context: TestContext): Promise<string> {
   const parent = await mkdtemp(join(tmpdir(), "brain-reflect-"));
   context.after(() => rm(parent, { recursive: true, force: true }));
@@ -80,7 +79,6 @@ test("María López and M. Lopez are a near-duplicate pair and a near-duplicate 
   const dir = await freshBrain(context);
   await put(dir, "knowledge/people/maria-lopez.md", person("per-2a2a2a2a", "María López"));
   await put(dir, "knowledge/people/m-lopez.md", person("per-3b3b3b3b", "M. Lopez", { lifecycle: "draft" }));
-  // Not a pair: one name of one token against two, initials alone, another type.
   await put(dir, "knowledge/people/maria.md", person("per-4c4c4c4c", "Maria"));
   await put(dir, "knowledge/orgs/m-lopez.md", { id: "org-5d5d5d5d", type: "org", title: "M. Lopez", summary: "An org.", lifecycle: "reviewed", sources: [], created: "2026-09-01", updated: "2026-09-01" });
 
@@ -126,7 +124,6 @@ test("a term in three window inputs with no note is a recurring term; in two it 
   await put(dir, "sources/text/2026-10-20-one.md", textSource("src-1a1a1a1a", "Call one", "2026-10-20"), "We reviewed pricing tiers today.\nThe onboarding checklist slipped.\n");
   await put(dir, "sources/text/2026-10-25-two.md", textSource("src-2b2b2b2b", "Call two", "2026-10-25"), "Pricing tiers need work.\nAnother onboarding checklist pass.\n");
   await put(dir, "sources/text/2026-11-01-three.md", textSource("src-3c3c3c3c", "Call three", "2026-11-01"), "Draft pricing tiers for Q1.\n");
-  // Outside the window: not counted.
   await put(dir, "sources/text/2026-09-01-old.md", textSource("src-4d4d4d4d", "Old call", "2026-09-01"), "Onboarding checklist again.\n");
   const data = await reflect(dir);
   const terms = data.clusters.filter((cluster: { signal: string }) => cluster.signal === "recurring_term");
@@ -179,10 +176,8 @@ test("a skipped contradiction stays held until an input not in its evidence, cre
   await decide(dir, id, "reject", "2026-11-01T12:00:00Z");
   const held = [{ fingerprint, state: "skipped", proposal: id }];
   assert.deepEqual((await reflect(dir)).clusters.find((cluster: { key: string }) => cluster.key === "overtaken:per-2n2n2n2n").held, held);
-  // Created before the skip: still held.
   await put(dir, "knowledge/meetings/2026-10-28-two.md", meeting("mtg-4q4q4q4q", "Board two", "2026-10-28"), "Ana Ruiz presented.\n");
   assert.deepEqual((await reflect(dir)).clusters.find((cluster: { key: string }) => cluster.key === "overtaken:per-2n2n2n2n").held, held);
-  // Created on the skip's date, not in its evidence, naming her: released.
   await put(dir, "knowledge/meetings/2026-11-01-three.md", meeting("mtg-5r5r5r5r", "Board three", "2026-11-01"), "Ana Ruiz signed.\n");
   assert.deepEqual((await reflect(dir)).clusters.find((cluster: { key: string }) => cluster.key === "overtaken:per-2n2n2n2n").held, []);
 });
@@ -225,23 +220,17 @@ test("shared ground pairs two reviewed notes with two references in common; pagi
 
 test("one shared reference, an input dated on the update, initials alone, a two-letter name and a term with a number give no cluster (cli.md §5.32)", async (context) => {
   const dir = await freshBrain(context);
-  // shared_ground needs two references in common: the decision and Ines Park share only the org.
   await put(dir, "knowledge/decisions/2026-11-03-kickoff.md", { id: "dec-1h1h1h1h", type: "decision", title: "Hold the kickoff on site", summary: "s", lifecycle: "reviewed", date: "2026-11-03", assessment: "accepted", people: ["per-1j1j1j1j"], org: "org-1k1k1k1k", sources: [], created: "2026-11-03", updated: "2026-11-04" });
   await put(dir, "knowledge/people/ines-park.md", person("per-1m1m1m1m", "Ines Park", { org: "org-1k1k1k1k" }));
   await put(dir, "knowledge/orgs/kestrel.md", { id: "org-1k1k1k1k", type: "org", title: "Kestrel", summary: "s", lifecycle: "reviewed", sources: [], created: "2026-09-01", updated: "2026-09-01" });
-  // overtaken needs an input dated after the note's update: this one is dated on it.
   await put(dir, "knowledge/people/dana-reyes.md", person("per-1j1j1j1j", "Dana Reyes", { updated: "2026-10-15" }));
   await put(dir, "knowledge/meetings/2026-10-15-standup.md", meeting("mtg-1n1n1n1n", "Standup", "2026-10-15"), "Dana Reyes joined.\n");
-  // Two names match only with a position of equal tokens of two or more letters.
   await put(dir, "knowledge/people/m-l.md", person("per-1p1p1p1p", "M. L."));
   await put(dir, "knowledge/people/mark-lee.md", person("per-1q1q1q1q", "Mark Lee"));
-  // Nor when the only equal tokens are single letters: "A. B." and "A B".
   await put(dir, "knowledge/people/a-b-dotted.md", person("per-1w1w1w1w", "A. B."));
   await put(dir, "knowledge/people/a-b.md", person("per-1x1x1x1x", "A B"));
-  // A one-token name names a note only with 3 or more characters.
   await put(dir, "knowledge/people/bo.md", person("per-1r1r1r1r", "Bo"));
   await put(dir, "knowledge/meetings/2026-11-02-weekly.md", meeting("mtg-1s1s1s1s", "Weekly", "2026-11-02"), "Bo will call.\n");
-  // A term has no token that is only digits.
   for (const [id, title, captured] of [["src-1t1t1t1t", "Alpha", "2026-10-20"], ["src-1u1u1u1u", "Beta", "2026-10-25"], ["src-1v1v1v1v", "Gamma", "2026-11-01"]]) {
     await put(dir, `sources/text/${captured}-${title.toLowerCase()}.md`, textSource(id, title, captured), "Budget 2027.\n");
   }
@@ -261,7 +250,6 @@ test("common ground leaves out the meeting and the project two notes were taken 
   await put(dir, "knowledge/people/rui-sato.md", person("per-7d7d7d7d", "Rui Sato"));
   await put(dir, "knowledge/people/lea-novak.md", person("per-7f7f7f7f", "Lea Novak"));
   const shared = async () => (await reflect(dir)).clusters.filter((cluster: { signal: string }) => cluster.signal === "shared_ground");
-  // The meeting, the project and one person in common: one reference of common ground, no cluster.
   assert.deepEqual(await shared(), []);
   await put(dir, "knowledge/decisions/2026-11-02-pilot.md", taken("dec-7c7c7c7c", "Pilot in one region", ["per-7d7d7d7d", "per-7f7f7f7f"]), from);
   await put(dir, "knowledge/decisions/2026-11-02-vendor.md", taken("dec-7e7e7e7e", "Keep the current vendor", ["per-7d7d7d7d", "per-7f7f7f7f"]), from);
@@ -309,7 +297,6 @@ test("proposal new checks a fingerprint against its item and dedupes on it; lint
   assert.deepEqual(again.json.data.skipped, [{ input_index: 0, reason: "DUPLICATE_PENDING", existing: made.json.data.created[0].id }]);
   assert.equal((await lint(dir)).some((issue) => issue.rule === "proposal-fingerprint"), false);
 
-  // A stored fingerprint that no longer matches its proposal is an error.
   const path = made.json.data.created[0].path;
   const { readFile } = await import("node:fs/promises");
   await put(dir, "knowledge/people/maria.md", person("per-4c4c4c4c", "Maria"));

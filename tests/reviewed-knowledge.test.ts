@@ -7,13 +7,11 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { fixtureCopy, withPassages } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// Decision 0071 (0.9.1, CC-125): Notion shows reviewed knowledge. A concept or Document gets its page once it is reviewed; until then
-// it lives only in its Review row (spec/cli.md §5.14.4). Since 0.16.0 a decision or question gets no page at all (0099).
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
 const DECISION = "dec-7k2m9q4x";
 const DECISION_FILE = "knowledge/decisions/2026-12-03-use-supabase-for-auth.md";
-const DOC = "con-1s6t8e2b"; // "Row-level security": a draft reference, a Document once the Documents database is set
+const DOC = "con-1s6t8e2b";
 const DOC_FILE = "knowledge/references/row-level-security.md";
 const DOCUMENTS = "a1000000-0000-4000-8000-00000000000c";
 const DRAFT_PERSON = "per-9t2c6m4a";
@@ -34,7 +32,6 @@ async function attributes(dir: string, path: string): Promise<Record<string, unk
   return parseFrontmatter(await readFile(join(dir, path), "utf8")).attributes;
 }
 
-/** Sets a top-level scalar of a note's frontmatter, or drops the key (and its indented children) with `null`. */
 async function setField(dir: string, path: string, key: string, value: string | null): Promise<void> {
   const file = join(dir, path);
   const lines = (await readFile(file, "utf8")).split("\n");
@@ -67,7 +64,6 @@ async function record(dir: string, item: Record<string, any>, page = PAGE): Prom
   assert.equal(recorded.code, 0, recorded.stdout);
 }
 
-/** One Review notes row over the given drafts, as one ingest writes it. */
 async function reviewRow(dir: string, notes: string[]): Promise<string> {
   const created = await run(dir, ["proposal", "new"], { proposals: [{ kind: "review_notes", source: SYNC, notes }] });
   assert.equal(created.code, 0, created.stdout);
@@ -79,7 +75,6 @@ async function decide(dir: string, proposal: string, action: "approve" | "reject
   assert.equal(applied.code, 0, applied.stdout);
 }
 
-/** The fixture copy with the Documents database set, so a reference has a database to go to. */
 async function documentsBrain(context: Parameters<typeof fixtureCopy>[0]): Promise<string> {
   const dir = await fixtureCopy(context);
   const set = await brain(["config", "set", "notion.databases.documents", JSON.stringify(DOCUMENTS), "--brain", dir, "--json"]);
@@ -96,7 +91,6 @@ test("render: a draft Document gets no page and is skipped NOT_REVIEWED; a decis
   for (const item of data.items) {
     for (const pending of item.pending_relations) assert.ok(!pending.ids.includes(DOC), `${item.id} lists the draft in pending_relations`);
   }
-  // --ids skips the draft Document and the decision while a draft person renders, and still exits 0.
   const ids = await run(dir, ["sync", "render", "--ids", `${DOC},${DECISION},${DRAFT_PERSON}`]);
   assert.equal(ids.code, 0, ids.stdout);
   assert.deepEqual(ids.json.data.items.map((item: { id: string; action: string }) => [item.id, item.action]), [[DRAFT_PERSON, "create"]]);
@@ -110,7 +104,6 @@ test("render: a draft Document gets no page and is skipped NOT_REVIEWED; a decis
 
 test("render: approving the draft publishes it in the next run (0071)", async (context) => {
   const dir = await documentsBrain(context);
-  // Publish what is publishable, as an earlier run did, so only the approval is news.
   let next = 0;
   for (let round = 0; round < 3; round += 1) {
     for (const item of (await renderChanged(dir)).items) if (item.action !== "trash") await record(dir, item, item.page_id ?? `e1000000-0000-4000-8000-${String((next += 1)).padStart(12, "0")}`);
@@ -151,7 +144,6 @@ test("render: a disputed Document is created and keeps its page; an archived pag
 
 test("render --unpublish-drafts trashes the Draft pages a Review row still holds, and approval creates a new page (0071)", async (context) => {
   const dir = await documentsBrain(context);
-  // Two draft Documents with a page from before 0.9.1: one a pending Review row lists, one held by no row.
   const other = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Auth providers compared", frontmatter: { summary: "Three providers side by side.", origin: "learned", sources: [SYNC] }, body: "Supabase, Firebase and Auth0.\n" }] });
   assert.equal(other.code, 0, other.stdout);
   await setField(dir, other.json.data.created[0].path, "notion", "e3000000-0000-4000-8000-000000000003");

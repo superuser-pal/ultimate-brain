@@ -34,7 +34,6 @@ async function lintErrors(dir: string): Promise<unknown[]> {
 
 const link = (target: string, field: string, after: string) => ({ kind: "add_link", title: `link ${after}`, target, field, after, why: "Said in the sync.", source: SYNC });
 
-/** A review_notes row with 2 notes, a link and an alias, as one ingest writes it. */
 const reviewInput = [
   { kind: "review_notes", source: SYNC, notes: [DECISION, QUESTION] },
   link(CONCEPT, "projects", PROJECT),
@@ -205,7 +204,6 @@ test("a new review_notes gives every note, link and change one immutable item id
   assert.equal(new Set(items.map((item) => item.item_id)).size, items.length, "ids are unique");
   assert.ok(items.every((item) => /^it-[0-9abcdefghjkmnpqrstvwxyz]{8}$/.test(item.item_id)));
   assert.deepEqual(await lintErrors(dir), []);
-  // A broken reference, a repeated id and a decision naming no item are lint errors.
   const text = await readFile(join(dir, path), "utf8");
   const [first, second] = items;
   await writeFile(join(dir, path), text.replace(second!.item_id, first!.item_id));
