@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
 import { PassThrough } from "node:stream";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -1236,13 +1236,37 @@ test("any read, listing or search of the log is a read, a grep for a log op incl
   writeFileSync(join(brain, "log", "2026-12.md"), "x\n");
   const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain }, inBrain: "implicit" };
   const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
-  for (const c of [`grep -h ' minutes-written ' ${brain}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "brain-read", c);
+  for (const c of [`grep -h ' minutes-written ' ${brain.replaceAll("\\", "/")}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "brain-read", c);
   writeFileSync(join(brain, "knowledge", "a.md"), "Kessel\n");
   for (const c of ["cat log/2026-12.md", "grep -h 'Kessel' log/*.md", "grep -r minutes-written log", "grep minutes-written log/*.md knowledge/a.md", "grep -f ops.txt log/*.md", "ls log",
     "grep --file=knowledge/a.md ' minutes-written ' log/2026-12.md", "grep -fknowledge/a.md ' minutes-written ' log/2026-12.md", "grep --include=*.md minutes-written log/*.md", "grep --exclude-from=knowledge/a.md minutes-written log/*.md", "grep -hf knowledge/a.md log/*.md"]) assert.equal(kind(c), "brain-read", c);
   assert.equal(classifyCall({ tool: "Read", input: { file_path: join(brain, "log", "2026-12.md") } }, ctx).kind, "brain-read");
   assert.equal(classifyCall({ tool: "Grep", input: { pattern: " minutes-written ", path: join(brain, "log"), glob: "*.md" } }, ctx).kind, "brain-read");
   assert.equal(classifyCall({ tool: "Grep", input: { pattern: "Kessel", path: join(brain, "log") } }, ctx).kind, "brain-read");
+});
+
+test("on Windows, each spelling of the brain's path an agent's shell reads is a read (CC-381)", async (context) => {
+  const source = readFileSync(new URL("../eval/memory-0.12/native/lib/classify.mjs", import.meta.url), "utf8");
+  const folder = mkdtempSync(join(tmpdir(), "ub-e2e-windows-"));
+  context.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, "classify.mjs");
+  writeFileSync(file, source.replace('from "node:path"', 'from "node:path/win32"'));
+  const windows = await import(pathToFileURL(file).href);
+  const brain = "C:\\Users\\Ana~1\\e2e\\brain";
+  const slashes = brain.replaceAll("\\", "/");
+  const gitBash = `/c${slashes.slice(2)}`;
+  const escaped = brain.replaceAll("\\", "\\\\");
+  const ctx = { brain, cwd: "C:\\work", home: "C:\\Users\\Ana~1", env: { BRAIN_DIR: brain }, inBrain: "implicit" };
+  const kind = (command) => windows.classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
+  for (const c of [
+    `grep -h ' minutes-written ' ${slashes}/log/*.md`, `cat ${slashes.toLowerCase()}/log/2026-12.md`,
+    `grep -h ' minutes-written ' ${gitBash}/log/*.md`, `cat "${gitBash}/log/2026-12.md"`, `cat < ${gitBash}/log/2026-12.md`, `cd ${gitBash} && git diff`,
+    `grep -h ' minutes-written ' "${brain}"/log/*.md`, `cat "${brain}\\log\\2026-12.md"`, `cat '${brain}\\log\\2026-12.md'`, `cat ${escaped}/log/2026-12.md`, 'cat "$BRAIN_DIR/log/2026-12.md"',
+    `python3 -c "print(open('${slashes}/log/2026-12.md').read())"`, `python3 -c "print(open(r'${brain}\\log\\2026-12.md').read())"`, `node -e 'fs.readFileSync("${escaped}\\\\log\\\\2026-12.md")'`, `bash -c 'cat ${gitBash}/log/2026-12.md'`,
+  ]) assert.equal(kind(c), "brain-read", c);
+  assert.equal(windows.classifyCall({ tool: "Read", input: { file_path: `${gitBash}/log/2026-12.md` } }, ctx).kind, "brain-read");
+  assert.equal(kind(`cat ${gitBash}/AGENTS.md`), "product-read");
+  for (const c of ["cat /c/work/a.md", 'cat "C:\\work\\a.md"', `cat ${slashes}-other/a.md`, `cat ${gitBash}-other/a.md`, `cat ${brain}/log/2026-12.md`]) assert.equal(kind(c), "other", c);
 });
 
 test("a scenario can be reported for one agent and block for the other: catch-up-unattended in Codex until 0.20.0 (CC-470)", () => {
