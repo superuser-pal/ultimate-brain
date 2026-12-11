@@ -1,11 +1,11 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "0.0.0-local",
+  "version": "1.15.0",
   "cli": ">=0.20.0-0 <0.21.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "5b0f1cf898485fd2461118ee1d968808f1e9aaa8"
+    "commit": "811906277424fe369161e3820a93ac66ddb87ba6"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
