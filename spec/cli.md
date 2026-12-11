@@ -16,7 +16,7 @@ The CLI does the **deterministic** work: IDs, file writes, validation, index, vi
 
 Rules for every command:
 - **No network.** The CLI never calls Notion or any other service. Notion data enters only as JSON files written by a skill. From 0.20.0 `run-due` starts the brain's agent for a scheduled job, through one module (§5.21.4); the agent makes its own calls, and the CLI still makes none.
-- **No Git, except `init`, `upgrade`, `repo`, `source extract` and `recover`.** Commands write files; the skill commits. `source extract` and `recover` commit and restore their own journaled files (§5.23, §5.24). `init` creates the repository and its first commit, `upgrade` commits its own files (§5.15), and `repo` reads a linked repo with read-only Git commands (§5.16, 0042). `status` reads the brain's own Git identity and `origin` with read-only Git commands for its `setup` block (§5.2, 0078). `repo new` runs `git init` in the repo it creates and makes its first commit there, and never pushes (§5.29). The `workflow` write commands commit their own records under `_workflows/` as one journaled operation, and never push (connected-workflows.md §12). `factory overview` commits its one change to `brain.json` the same way, and `factory read` reads a Factory's plan files, at `HEAD` with read-only Git when the folder is a linked repo (§5.39, 0113). From 0.20.0 `run-due` reads what a run changed with read-only Git (`git rev-parse`, `git diff --name-only`, `git status --porcelain`) to check its write list (§5.21.3).
+- **No Git, except `init`, `upgrade`, `repo`, `source extract` and `recover`.** Commands write files; the skill commits. `source extract` and `recover` commit and restore their own journaled files (§5.23, §5.24). `init` creates the repository and its first commit, `upgrade` commits its own files (§5.15), and `repo` reads a linked repo with read-only Git commands (§5.16, 0042). `status` reads the brain's own Git identity and `origin` with read-only Git commands for its `setup` block (§5.2, 0078), and from 0.20.0 its uncommitted notes and its last known upstream for `backup` (0142 §3.9). `repo new` runs `git init` in the repo it creates and makes its first commit there, and never pushes (§5.29). The `workflow` write commands commit their own records under `_workflows/` as one journaled operation, and never push (connected-workflows.md §12). `factory overview` commits its one change to `brain.json` the same way, and `factory read` reads a Factory's plan files, at `HEAD` with read-only Git when the folder is a linked repo (§5.39, 0113). From 0.20.0 `run-due` reads what a run changed with read-only Git (`git rev-parse`, `git diff --name-only`, `git status --porcelain`) to check its write list (§5.21.3).
 - **No LLM.** Same input and same brain give the same output, except for new random IDs and the clock (see `--now`).
 - **Writes only inside the brain**, except `init` (the new brain folder, and the global config file with `--set-default`), `link` (three files in the target repo), `repo kit write` (`brain-kit.json` in a linked repo) and `repo new` (the new repo's folder) (§5.29, 0066), and `workflow new` and `workflow set --pointer` (the pointer `.brain-workflow.json` in the working folder, connected-workflows.md §3.2).
 
@@ -53,6 +53,7 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | "show my brain in the status line", "remove it" (0.20.0, 0112 §6) | setup (setup.md §7 item 14), or any session in the brain | `status-line on`, `status-line off` |
 | "report this problem" (0.20.0, 0112 §14) | the session | `problem-report`, then `gh issue create` (§5.43) |
 | "bring in my emails labelled For the brain", "pull what I tagged" (0.20.0, 0123 §2, 0125 §1 and §2) | the session, at its catch-up or on request (capture-and-review §14.4; the skills' words are CC-381's) | `switch check`, `switch on`, `pull rule`, `pull plan`, `pull record`, and the ingest's calls (`note new` takes the keys out, §5.5) |
+| "make my context pack for ChatGPT", "… for Claude" (0.20.0, 0142 §5.1) | the session (the skill's words are CC-381's) | `pack` (§5.48) |
 | making a database, a database met in the session, "connect it", "ignore it" (0.20.0, 0134 §2, §3, §7) | the session (capture-and-review §14.9) | `database add`, `database connect`, `database known`, `database ignore`, `database list`, `switch on`, `index` |
 | "what stage is Acme in?" on a connected database; a change to one of its rows (0.20.0, 0123 §2) | the session (capture-and-review §14.9.3, §14.9.6) | `switch check`, `database show`, and `log` (`row-write`) after a write |
 
@@ -210,6 +211,7 @@ Failure:
 | `SKILLS_DOWNGRADE` | 5 | `upgrade` would lower the pin's version under the same snapshot name (§5.28) |
 | `RECOVERY_NEEDED` | 5 | an interrupted multi-file write left `_journal/<op>.json`: every command except `recover` refuses until `brain recover` ran (capture-and-review §7.11) |
 | `DISMISSALS_UNREADABLE` | 5 | `_assistant/dismissals.json` cannot be read or fails its schema: `assistant findings`, `assistant dismiss` and `area read`/`area brief` (§5.40) refuse rather than show skipped findings again or replace the file (`lint` flags it; [assistant.md](assistant.md) §8) |
+| `LOG_UNREADABLE` | 5 | `log find`: `log/` or a month's file exists and can't be read; `details` `{ path }`; no line is shown, so a log that can't be read is never taken for one with no such line (§5.51; 0.20.0) |
 | `WEEKLY_STATE_UNREADABLE` | 5 | `_weekly/state.json` cannot be read or fails its schema: `weekly plan` and `weekly record` refuse rather than show every finding again or replace the file (`lint` flags it; [weekly-review.md](weekly-review.md) §9.5; 0.15.0) |
 | `WEEKLY_TOO_LONG` | 4 | `weekly record`: the report's body is over 450 words, the header and link targets not counted; nothing is written, and the skill shortens its own prose ([weekly-review.md](weekly-review.md) §3.4; 0.15.0) |
 | `SUPPRESSIONS_UNREADABLE` | 5 | a `_suppressions/` record cannot be read or is malformed: `query`, `views`, `source extract` and `source cleanup-plan` refuse rather than treat the brain as unrestricted, and never replace the damaged file (`status` reports it, `lint` flags it; capture-and-review §5.3) |
@@ -221,6 +223,7 @@ Failure:
 | `NOT_A_TERMINAL` | 2 | `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
 | `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
+| `PACK_NOT_SAFE` | 5 | `pack`: the private-content scan found something private in the pack; `details` names the note or rule and the kind, never the value; no file is written (§5.48; 0.20.0) |
 | `SWITCH_OFF` | 4 | what the command was asked to do reaches outside the computer through a switch that is off; `details` `{ switch, label, turn_on }`; nothing is read or written (§5.44; 0.20.0) |
 | `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0) |
 | `RULE_NOT_FOUND` | 4 | `pull plan` or `pull record` for an app with no source rule (`_connected/<app>.json`), or `pull rule --remove` with none (§5.46; 0.20.0) |
@@ -346,7 +349,7 @@ Global config schema: `{"brain": string}`, no other keys.
 Every command is in exactly one of two lists. A **writing command** can change a file, the schedule's entry or the secure store, in the brain or outside it. A **reading command** changes nothing. A command is listed by its name, whatever its options: `index --check` and `note new --dry-run` are writing commands. The lists are kept once in the code, in `src/lib/command-lists.ts`, and every rule about writing commands uses them; a new command is added there and here, and a test fails while it is in neither.
 
 - **Writing:** `init`, `config set`, `config unset`, `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo add`, `repo record`, `repo kit write`, `repo refresh`, `repo unlink`, `repo new`, `question drop`, `apply`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `run-due`, `ack`, `status-line on`, `status-line off`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow set`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory add`, `factory set`, `factory archive`, `factory overview`, `area brief`, `switch on`, `switch off`, `secrets allow`, `database add`, `database connect`, `database known`, `database ignore`, `pull rule`, `pull record`.
-- **Reading:** `status`, `config get`, `id new`, `lint`, `proposal list`, `proposal revise`, `source full-text`, `source diff`, `source extract-plan`, `source cleanup-plan`, `source check`, `minutes check`, `minutes row`, `repo changes`, `repo kit check`, `repo show`, `repo health`, `repo tasks`, `assistant findings`, `sync tracked`, `sync wording`, `sync plan`, `sync render`, `sync tasks`, `query`, `reflect`, `recall`, `modules`, `schedule list`, `schedule show`, `status-line`, `problem-report`, `weekly corrections list`, `cleanup plan`, `workflow find`, `workflow show`, `workflow render`, `workflow adopt preview`, `workflow publish-history`, `factory list`, `factory read`, `area read`, `switch`, `switch check`, `secrets scan`, `database list`, `database show`, `pull plan`.
+- **Reading:** `status`, `config get`, `id new`, `lint`, `log find`, `proposal list`, `proposal revise`, `source full-text`, `source diff`, `source extract-plan`, `source cleanup-plan`, `source check`, `minutes check`, `minutes row`, `repo changes`, `repo kit check`, `repo show`, `repo health`, `repo tasks`, `assistant findings`, `sync tracked`, `sync wording`, `sync plan`, `sync render`, `sync tasks`, `query`, `reflect`, `recall`, `modules`, `schedule list`, `schedule show`, `status-line`, `problem-report`, `weekly corrections list`, `cleanup plan`, `workflow find`, `workflow show`, `workflow render`, `workflow adopt preview`, `workflow publish-history`, `factory list`, `factory read`, `area read`, `switch`, `switch check`, `secrets scan`, `database list`, `database show`, `pull plan`.
 
 **The brain you are in** never chooses the brain; it is only compared with the one §4 resolved. Going up from the current folder (symbolic links resolved), the first of these decides:
 1. a folder with a `brain.json` file: you are in that brain;
@@ -406,6 +409,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.9 | `brain views` | [views.md](cli/views.md) |
 | 5.10 | `brain lint` | [lint.md](cli/lint.md) |
 | 5.10.1 | An edit nobody agreed | [lint.md](cli/lint.md) |
+| 5.10.2 | A quote, a number and a date against the passage they cite | [lint.md](cli/lint.md) |
 | 5.11 | `brain log` | [log.md](cli/log.md) |
 | 5.12 | `brain link` | [link.md](cli/link.md) |
 | 5.13 | `brain query --candidates` and `--read` | [query.md](cli/query.md) |
@@ -471,6 +475,10 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.46.2 | `pull plan` | [pull.md](cli/pull.md) |
 | 5.46.3 | `pull record` | [pull.md](cli/pull.md) |
 | 5.47 | `brain database` | [database.md](cli/database.md) |
+| 5.48 | `brain pack` | [pack.md](cli/pack.md) |
+| 5.48.1 | The key layer, as a pack reads it | [pack.md](cli/pack.md) |
+| 5.48.2 | The text | [pack.md](cli/pack.md) |
+| 5.48.3 | The destinations | [pack.md](cli/pack.md) |
 | 5.49 | `brain mine` | [mine.md](cli/mine.md) |
 | 5.50 | `brain inputs`: the run ledger | [inputs.md](cli/inputs.md) |
 | 5.50.1 | The ledger file | [inputs.md](cli/inputs.md) |
@@ -480,6 +488,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.50.5 | `inputs finish`, and the counts | [inputs.md](cli/inputs.md) |
 | 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
 | 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
+| 5.51 | `brain log find` | [log-find.md](cli/log-find.md) |
 
 ## 6. Standard sequences (for skills)
 
@@ -599,6 +608,8 @@ A request that asks no question runs as attended: a re-read, a `document_request
 - **in the log line** (§3.9), always, unless the run was a no-op;
 - **in one Inbox row of Kind Catch-up** (Kind Report before 0.9.1, 0071), only with Reports on (`modules.reports`), with `settings.publish: auto` (an unattended run with `ask` writes nothing to Notion, 0051), and when something needs the user or failed. The skill creates it through the MCP in the publish step: Name `Catch-up <D Mon>: <n> in, <n> need you` (`, <n> failed` added when one did; "1 meeting in, 1 needs you"), Kind = Catch-up, Brain Status = Done, no Brain ID, the report as its body. It is not a note and has no file in Git; its facts are in the log line. It is history, not a living report, so it stays in the Inbox (0071). A Refresh asked or What to fix on it (an Inbox that still has them) is ignored (`NOT_A_REPORT`, §5.14.2). A Notion failure can't write it, and after a failed Notion read (above) none is made; the log line still holds the run;
 - with Reports off or `publish: ask`, nowhere else: what needs the user waits where they act on it (the meeting or the row Ready, the decisions in `_proposals/`), and the next attended catch-up opens with the summary below. The skill's "Run on a schedule" section says so when it sets a schedule (CC-64): the summary row needs Reports on and `publish: auto`.
+
+**The backup in the report (0.20.0, decision 0142 §3.9).** After its push (or, with `settings.push` `remind`, its last commit) a run that isn't a no-op calls `brain status` again, and the report it prints ends, just before the outcome line, with one line about the backup: when its own push failed, setup.md §15.1's `Not backed up: <reason>. Say "fix my backup".`; else the message of `backup.worst` (§5.2), in place of §15.1's `remind` line; nothing when `worst` is `null`. The Catch-up row is written before the push, so it doesn't carry it. The unattended weekly review does the same after its own push.
 
 **The next attended catch-up** opens with the summary of the unattended runs since the last attended one, from `brain status` `unattended.catch_up` (§5.2), before its batch: "Since last time: 4 scheduled runs, 6 inputs in, 1 skipped, 3 decisions waiting, 1 failed: Notion login". Nothing when `catch_up` is `null`. Its own log line has no `mode`, which starts the count again.
 

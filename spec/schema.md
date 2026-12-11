@@ -79,10 +79,12 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── reports/YYYY-MM-DD-weekly-review.md   type: view, view_kind weekly_review, one per ISO week, dated by its Monday (0075; weekly-review.md §2)
 ├── memories/YYYY/MM/YYYY-MM-DD-<slug>.md type: memory (v2 loop)
 ├── _proposals/YYYY-MM-DD-<slug>.md      type: proposal
+├── packs/<destination>.md, packs/chatgpt-short.md   GENERATED context packs (not notes; cli.md §5.48; 0.20.0)
 ├── _assistant/dismissals.json   Ultimate Assistant's skipped findings (JSON, not a note; assistant.md §8)
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
 ├── _agreed/state.json          the last agreed state of each reviewed note, as hashes (JSON, not a note; cli.md §5.10.1; 0.20.0)
 ├── _runs/<job>.json, _runs/lock   this computer's scheduled runs, their bound and the run lock (JSON, not a note; gitignored, never in Git; cli.md §5.21.1; 0.20.0)
+├── _runs/push.json             the last push a command saw fail on this computer (JSON, not a note; gitignored, never in Git; cli.md §5.2, §5.15; 0.20.0)
 ├── _runs/sync.json       this computer's newest Notion pull and the plans applied from it (JSON, not a note; gitignored, never in Git; cli.md §5.14; 0.20.0)
 ├── _runs/inputs.json     the run ledger: what this computer's runs had to take in, and how each input ended, by id (JSON, not a note; gitignored, never in Git; cli.md §5.50; 0.20.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
@@ -470,6 +472,8 @@ Only sync writes `notion_fields`. The CLI never pushes these values to Notion: `
 ## 9. Provenance markers (0004)
 
 In bodies, a sentence or bullet not stated by a cited source ends with `^[inferred]`; one where sources disagree or are unclear ends with `^[ambiguous]`. Unmarked = stated by a source in `sources`. No other `^[...]` markers are valid.
+
+**A quote, a number or a date** must be in the passage its line cites; one worked out from others (a sum, a difference, a share) carries `^[inferred]` (0138 §2, 0140 §2; 0.20.0). What is compared, and how: [cli/lint.md](cli/lint.md) §5.10.2.
 
 ## 10. Freshness (0011)
 
@@ -949,6 +953,7 @@ An entry other than `ignored` that lacks its Area or Project, its purpose or its
 
 Errors: `.md` file in a note folder without frontmatter `id`; unparseable frontmatter; invalid frontmatter vs schema; missing required field; malformed or duplicate ID; type in wrong folder; frontmatter reference to a missing ID; in a note the brain writes, a broken relative link, a `[[wikilink]]` or an unknown `^[...]` marker (not checked in a source or a Document with `origin: whole`, someone else's text kept as it is, 0091); source body hash mismatch (§4 source); a view cited as a source; `facts` key without a matching accepted timeline entry (unless contested); one side of a `supersedes`/`superseded_by` pair missing (§6); `decided_in`/`raised_in` disagreeing with the meeting's lists; superseded decision without `valid_until`; superseded decision without a `superseded_by` relation (0005); decision without `sources` (0005); memory reach lists not matching `scope`; proposal `status` and `decision` not matching §11.1; a product-owned file (shipped skill file, AGENTS.md rules block) differing from the installed package (0038); a source's `notion_parts` naming a part above its body's part count (§4 source); a `review_notes` listing a note that isn't a knowledge note, or a note listed by two `review_notes` proposals, unless one excluded it and the other has `deferred_from` = that one (0041, 0045); a source's `replaces` naming no source, or a source replaced by two others (0045); a `reference` with no `sources` unless `learned`, `promoted` or `workflow`, or an `update_body` whose target isn't a `reference` or is a `promoted` one (0045, 0049); `promoted_from` naming a note that isn't a decision or a learned Document with a `con-` id (a former concept), or set without `origin: promoted` (0049, 0071); a `type: concept` note (`concept-retired`: run `brain upgrade`, 0071); `_assistant/dismissals.json` unreadable, invalid, or with a repeated key (`assistant-dismissals`, 0072).
 Warnings: unknown frontmatter key; freshness (§10); summary longer than 200 chars; knowledge note with no `sources` (except area, goal, project; decisions are an error above); generated block of a view out of date (re-run `brain views`); `index.md` out of date (re-run `brain index`); a reviewed note changed without your yes (0.20.0, cli.md §5.10.1).
+Also a warning (0.20.0): a quote, a number or a date that is not in the passage its line cites (§9).
 Rule codes, output format and the folders scanned are in [cli.md](cli.md) §5.10 and §3.7.
 
 ## 16. Derived view contract (normative)
