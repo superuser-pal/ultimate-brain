@@ -281,7 +281,7 @@ function laterVersion(workspace: Workspace, source: string, earlier: string): bo
   return false;
 }
 
-function reviewedIds(workspace: Workspace): Map<string, string> {
+export function reviewedIds(workspace: Workspace): Map<string, string> {
   const listed = new Map<string, string>();
   for (const note of workspace.notes) {
     if (note.type !== "proposal" || note.attributes.kind !== "review_notes" || !Array.isArray(note.attributes.notes)) continue;
@@ -850,6 +850,15 @@ function heldForm(note: Note, workspace: Workspace, context: Context): Record<st
   return out;
 }
 
+export function unreviewedDrafts(workspace: Workspace, source: Note, listed: ReadonlyMap<string, string>): { provenance: string; drafts: Note[] } {
+  const minutes = (source.attributes.kind ?? "minutes") === "minutes";
+  const meeting = minutes ? workspace.notes.find((note) => note.type === "meeting" && note.attributes.source === source.id) : undefined;
+  const provenance = meeting?.id ?? source.id;
+  const drafts = workspace.notes.filter((note) => KNOWLEDGE_TYPES.has(note.type) && note.attributes.lifecycle === "draft" && !listed.has(note.id)
+    && (note.id === meeting?.id || (Array.isArray(note.attributes.sources) && note.attributes.sources.includes(provenance))));
+  return { provenance, drafts };
+}
+
 export function stageBacklog(workspace: Workspace, now: Date): CreatedProposal[] {
   const today = formatDate(now);
   const listed = reviewedIds(workspace);
@@ -862,12 +871,9 @@ export function stageBacklog(workspace: Workspace, now: Date): CreatedProposal[]
   const start = workspace.checkpoint();
   try {
     for (const source of sources) {
-      const minutes = (source.attributes.kind ?? "minutes") === "minutes";
-      const meeting = minutes ? workspace.notes.find((note) => note.type === "meeting" && note.attributes.source === source.id) : undefined;
-      const provenance = meeting?.id ?? source.id;
-      const notes = workspace.notes
-        .filter((note) => KNOWLEDGE_TYPES.has(note.type) && note.attributes.lifecycle === "draft" && !listed.has(note.id) && !claimed.has(note.id)
-          && (note.id === meeting?.id || (Array.isArray(note.attributes.sources) && note.attributes.sources.includes(provenance))))
+      const { provenance, drafts } = unreviewedDrafts(workspace, source, listed);
+      const notes = drafts
+        .filter((note) => !claimed.has(note.id))
         .sort((a, b) => compareCodePoints(String(a.attributes.created), String(b.attributes.created)) || compareCodePoints(a.id, b.id));
       if (notes.length === 0) continue;
       for (const note of notes) claimed.add(note.id);

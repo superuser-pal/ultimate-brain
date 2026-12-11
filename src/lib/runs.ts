@@ -12,6 +12,8 @@ export interface UnattendedCatchUp {
   left: number;
   skipped: number;
   waiting: number;
+  open: number;
+  complete: boolean | null;
   last: string;
 }
 
@@ -39,6 +41,8 @@ export async function unattendedRuns(root: string): Promise<{ catch_up: Unattend
       left: count(latest, "left"),
       skipped: count(latest, "skipped"),
       waiting: count(latest, "waiting"),
+      open: count(latest, "open"),
+      complete: latest.pairs.complete === undefined ? null : latest.pairs.complete === "yes",
       last: latest.timestamp,
     },
     backlog,

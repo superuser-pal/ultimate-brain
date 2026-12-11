@@ -158,7 +158,7 @@ test("query replies of each database give the snapshot the skill writes today, a
   // Sorted by database, then page id.
   today.rows.sort((a, b) => a.database === b.database ? a.page_id.localeCompare(b.page_id) : a.database.localeCompare(b.database));
   const { digest, ...written } = await read();
-  assert.deepEqual(written, { version: 2, brain: brainLabel((await openBrain({ brainFlag: dir, env: {} })).root), read_from: NOW, reads: READS, ...today });
+  assert.deepEqual(written, { version: 2, brain: brainLabel((await openBrain({ brainFlag: dir, env: {} })).root), read_from: NOW, reads: READS, inputs: { databases: [], rows: [] }, ...today });
   assert.match(digest, /^sha256:[0-9a-f]{64}$/);
 
   const plan = async (file: string) => { const result = await brain(["sync", "plan", "--brain", dir, "--input", file, "--json"]); assert.equal(result.code, 0, result.stdout); return result.json.data; };
@@ -343,4 +343,38 @@ test("read_from is the earliest reply file's time, in whole seconds, never a row
   const areas = await at(await save(tmp, reply([areaPage]), "areas.1.json"), "2026-12-10T09:30:00Z");
   assert.equal((await (await snapshot(dir, [rows, people, areas])).read()).read_from, "2026-12-10T08:57:12Z");
   assert.equal((await (await snapshot(dir, [rows, areas])).read()).read_from, NOW);
+});
+
+test("the Ready queries of the Inbox and Meetings become the snapshot's inputs, and no other value of a row is copied", async (context) => {
+  const { dir, tmp } = await setup(context);
+  const ready = (id: string, database: string, properties: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
+    page(database, id, { Name: title("A private name"), "Brain Status": status("Ready"), ...properties }, extra);
+  const id = (number: number) => `c6000000-0000-4000-8000-00000000000${number}`;
+  const inbox = await save(tmp, reply([
+    ready(id(1), DB.inbox, { "Only keep": text("the prices"), "Document asked": checkbox(true), Files: { type: "files", files: [{ name: "a.pdf" }] } }),
+    ready(id(2), DB.inbox, { Kind: select("Ask") }),
+    ready(id(3), DB.inbox, { Name: title("Example · a capture") }),
+    ready(id(4), DB.inbox, { "Changed from": relation(id(1)), "What changed": text("File: a.pdf\nDropped: one line") }),
+    ready(id(5), DB.inbox, {}, { in_trash: true }),
+  ]), "inbox.ready.1.json");
+  const meetings = await save(tmp, reply([
+    ready(id(6), DB.meetings, { "Brain Status": status("Reviewed"), Date: { type: "date", date: { start: "2026-12-09T10:00:00Z", end: null } } }),
+    ready(id(7), DB.meetings, { "Brain Status": status("Done") }),
+  ]), "meetings.ready.1.json");
+  const made = await snapshot(dir, [inbox, meetings]);
+  assert.equal(made.run.code, 0, made.run.stdout);
+  const { inputs, rows } = await made.read();
+  const at = "2026-12-10T08:00:00Z";
+  const plain = { last_edited: at, at, default_name: false, files: false, document_asked: false, only_keep: false, changed_from: [], file: null };
+  assert.deepEqual(inputs, { databases: ["inbox", "meetings"], rows: [
+    { database: "inbox", page_id: id(1), ...plain, files: true, document_asked: true, only_keep: true },
+    { database: "inbox", page_id: id(4), ...plain, changed_from: [id(1)], file: "a.pdf" },
+    { database: "meetings", page_id: id(6), ...plain, at: "2026-12-09T10:00:00Z" },
+  ] });
+  assert.equal(rows.some((row: { database: string }) => row.database === "meetings"), false, "Meetings is read for the inputs only");
+  const planned = await brain(["sync", "plan", "--brain", dir, "--now", NOW, "--input", made.output, "--json"]);
+  assert.equal(planned.code, 0, planned.stdout);
+
+  const cut = await snapshot(dir, [await save(tmp, reply([], true), "inbox.ready.1.json")]);
+  assert.match(problemsOf(cut.run), /INCOMPLETE_READ: the ready query of the inbox database/);
 });

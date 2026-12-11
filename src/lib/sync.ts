@@ -111,7 +111,7 @@ export interface Snapshot { as_of: string; rows: SnapshotRow[]; tasks: TaskRow[]
 export function parseSnapshot(input: unknown): Snapshot {
   if (!isRecord(input)) assertNoProblems([{ pointer: "", message: "must be an object" }]);
   const record = input as Record<string, unknown>;
-  const problems = unknownKeys(record, ["as_of", "rows", "version", "brain", "read_from", "reads", "digest"], "");
+  const problems = unknownKeys(record, ["as_of", "rows", "version", "brain", "read_from", "reads", "inputs", "digest"], "");
   if (!isTimestamp(record.as_of)) problems.push({ pointer: "/as_of", message: "must be an ISO 8601 UTC timestamp" });
   if (!Array.isArray(record.rows)) problems.push({ pointer: "/rows", message: "must be a list" });
   (Array.isArray(record.rows) ? record.rows : []).forEach((value, index) => {

@@ -1,5 +1,6 @@
-import type { Command } from "../lib/command.ts";
+import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
+import { LEDGER_MISSING, ledgerToLog, markLogged, unattendedPairs } from "../lib/inputs-log.ts";
 import { appendLog, formatLogLine } from "../lib/log.ts";
 import { findLogLines } from "../lib/log-find.ts";
 import { withRunSlot } from "../lib/run-slot.ts";
@@ -45,18 +46,21 @@ export const logCommand: Command = {
       title ??= typeof note.attributes.title === "string" ? note.attributes.title : "";
     }
 
-    if (op === "catch-up" && pairs.some(([key, value]) => key === "mode" && value === "unattended")) {
+    const env = environment.env ?? process.env;
+    const unattended = pairs.some(([key, value]) => key === "mode" && value === "unattended");
+    const ledger = op === "catch-up" ? await ledgerToLog(brain!.root, unattended, env) : undefined;
+    const warnings: Warning[] = [];
+    if (op === "catch-up" && unattended) {
       const { waiting } = waitingProposals(await Workspace.open(brain!), undefined).counts;
-      const others = pairs.filter(([key]) => key !== "waiting");
-      const at = others.findIndex(([key]) => key === "failed");
-      others.splice(at === -1 ? others.length : at, 0, ["waiting", String(waiting)]);
-      pairs.splice(0, pairs.length, ...others);
+      pairs.splice(0, pairs.length, ...unattendedPairs(pairs, ledger, waiting));
+      if (ledger === undefined) warnings.push(LEDGER_MISSING);
     }
 
-    const entry = { op, id, title: title ?? "", pairs: withRunSlot(op, pairs, environment.env ?? process.env) };
+    const entry = { op, id, title: title ?? "", pairs: withRunSlot(op, pairs, env) };
     const path = await appendLog(brain!.root, now, [entry]);
+    if (ledger !== undefined) warnings.push(...await markLogged(brain!.root, ledger.id));
     const line = formatLogLine(now, entry);
-    return { data: { path, line }, human: `${line}\n` };
+    return { data: { path, line }, warnings, human: `${line}\n` };
   },
 };
 

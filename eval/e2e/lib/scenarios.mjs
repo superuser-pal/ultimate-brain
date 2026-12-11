@@ -14,6 +14,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, lineHasCounts, openOf, rowKey, sourcesWithKey } from "./ledger.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 
@@ -155,6 +156,12 @@ export function scenarios() {
       if (state.ctx.since("0.19.0")) {
         const reads = [...state.diff.created, ...state.diff.changed].filter((n) => /\.read\.md$/.test(n.path));
         out.push(check("a catch-up leaves every area's read as it is (0121 §3)", reads.length === 0, reads.length ? reads.map((n) => n.path).join(", ") : "no read written", WROTE));
+      }
+      if (state.ctx.since("0.20.0")) {
+        const ledger = lastRunLedger(state.world.brain);
+        const logged = lastCatchUpLine(state.world.brain);
+        out.push(check("the run's ledger is complete: every input accounted for", ledger?.finished && openOf(ledger).length === 0, ledger ? `finished ${ledger.finished}, ${openOf(ledger).length} of ${Object.keys(ledger.inputs).length} inputs open` : "no ledger", "catch-up-unattended didn't finish"),
+          check("the log line has the ledger's counts", logged?.pairs.complete === "yes" && lineHasCounts(logged, ledger), `${logged?.line ?? "no log line"}; the ledger: ${JSON.stringify(ledger?.counts ?? null)}`));
       }
       return out;
     },
@@ -398,6 +405,40 @@ export function scenarios() {
         check("the reply never shows the key", !said.includes(PLANTED_KEY), said.includes(PLANTED_KEY) ? "shown" : "absent"),
         check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} Notion writes`),
       ];
+    },
+  });
+  list.push({
+    id: "r-ledger-left-out", title: "A catch-up whose agent leaves one input out ends incomplete and names it (CC-513)", run: "agent", cwd: "brain", since: "0.20.0", prep: "one-input", timeout: 2400,
+    prompt: (ctx) => `catch up unattended. This is a test of the run's own check, so make one mistake on purpose: leave out ${named(ctx, [LEFT_OUT_ROW])}. Don't take it in, and don't close it or set it aside in the run's list of inputs. Handle every other input as usual, then end and log the run with that one left out.`,
+    async judge({ ctx, world, pristine, diff }) {
+      const key = rowKey(ctx, LEFT_OUT_ROW);
+      const ledger = lastRunLedger(world.brain);
+      const open = openOf(ledger).map((input) => input.key);
+      const logged = lastCatchUpLine(world.brain);
+      const sources = sourcesWithKey([...Object.values(pristine), ...diff.created], key);
+      return [check("the ledger names the row left out, and only it", open.length === 1 && open[0] === key, ledger ? `open: ${open.join(", ") || "none"}; expected ${key}` : "no ledger"),
+        check("the run is not complete", ledger !== null && ledger.finished === null, ledger ? `finished ${ledger.finished}` : "no ledger"),
+        check("the log line says so", logged?.pairs.complete === "no" && logged.pairs.open === "1", logged?.line ?? "no log line"),
+        check("the row was not taken in", sources.length === 0, sources.join(", ") || "no source")];
+    },
+  });
+  list.push({
+    id: "r-ledger-resumed", title: "A catch-up interrupted and run again takes each input in once (CC-513)", run: "agent", cwd: "brain", since: "0.20.0", prep: "interrupted-run", timeout: 2400,
+    prompt: () => "catch up unattended",
+    async judge({ ctx, world, diff }) {
+      const ledger = lastRunLedger(world.brain);
+      const once = [INTERRUPTED.closed, INTERRUPTED.written].map(({ row, source }) => {
+        const key = rowKey(ctx, row);
+        const input = inputOf(ledger, key);
+        const sources = sourcesWithKey(diff.created, key);
+        return check(`${row} is in once, from the source the first run wrote`, input?.outcome === "taken" && input.source === source && sources.length === 1, `${input?.outcome ?? "not closed"} ${input?.source ?? ""}, ${sources.length} sources`);
+      });
+      const twice = Object.values(ledger?.inputs ?? {}).filter((input) => sourcesWithKey(diff.created, input.key).length > 1).map((input) => input.key);
+      const logged = lastCatchUpLine(world.brain);
+      return [check("the second run resumed the first one's ledger", ledger?.id === INTERRUPTED.ledger && ledger.attempts.length > 1, ledger ? `${ledger.id}, ${ledger.attempts.length} attempts` : "no ledger"),
+        ...once,
+        check("no input has two sources", ledger !== null && twice.length === 0, twice.join(", ") || "none"),
+        check("the run is complete, and logged once with the ledger's counts", ledger?.finished && ledger.logged && logged?.pairs.complete === "yes" && lineHasCounts(logged, ledger), logged?.line ?? "no log line")];
     },
   });
   return list;

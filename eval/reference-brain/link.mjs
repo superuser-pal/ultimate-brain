@@ -115,7 +115,7 @@ function pageObject(record, page, databases, edited) {
     else if (type === "relation") properties[name] = { type, relation: v.map((id) => ({ id })), has_more: false };
     else properties[name] = { type, [type]: v }; // checkbox, date, number, email, url
   }
-  return { object: "page", id: page(record.key), last_edited_time: edited, parent: { type: "database_id", database_id: databases[databaseKey(record.database)] }, properties };
+  return { object: "page", id: page(record.key), created_time: edited, last_edited_time: edited, parent: { type: "database_id", database_id: databases[databaseKey(record.database)] }, properties };
 }
 
 const STATUS_GROUP = { Someday: "todo", "To Do": "todo", "Waiting On": "in_progress", Doing: "in_progress", Done: "complete", "Won't Do": "complete" };
