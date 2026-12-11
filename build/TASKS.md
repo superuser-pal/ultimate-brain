@@ -222,8 +222,6 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `done` (#638) |
 | CC-518 | The secret scan stops a commit when it can't run | `spec/setup.md`, `spec/cli/`, `src/`, `templates/brain/`, `tests/` | wave 1 | `done` (#613) |
 | CC-520 | Staged publication for unattended runs: the design and its decision | a design document, a decision | wave 1 | `done` (#656) |
-| CC-521 | Context packs: the contract | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md` | wave 1 | `todo` |
-| CC-520 | Staged publication for unattended runs: the design and its decision | a design document, a decision | wave 1 | `todo` |
 | CC-521 | Context packs: the contract | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md` | wave 1 | `done` (#597) |
 | CC-522 | Context packs: the CLI | `src/`, `tests/`, `eval/e2e/` | after CC-521 and CC-502 | `todo` |
 | CC-504 | Faster merges: one test run per push, `done` before the review, only serious findings block (0143) | decisions, `.github/`, `scripts/task.mjs`, `tests/`, `.claude/agents/`, AGENTS.md, docs/releasing.md | the author's yes of 2026-12-10 | `done` (#593) |
