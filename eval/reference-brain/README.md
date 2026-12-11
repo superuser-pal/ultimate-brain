@@ -14,6 +14,7 @@ The first part holds the contract, the story and the Notion side. The second par
 | `make-brain.mjs` | Writes the Git brain from the same seed, links it, and writes `expected-brain.json` |
 | `link.mjs` | Links the Git brain to the seed's rows with the product's own sync commands, and reports what does not agree |
 | `reset.mjs` | Writes the rows to the test space, and returns the space to them |
+| `sections.mjs` | Puts the brain's sections of an Area's or a Project's page back to the seed, for the reset |
 
 ## Run it
 
@@ -44,7 +45,17 @@ NOTION_TOKEN=… node eval/reference-brain/reset.mjs --check                    
 - **A row that is not in the seed goes to Notion's trash**, where it stays for 30 days. The script trashes only a row of one of the space's twelve databases, found by walking down from the root.
 - **Scratch** is one page under the root for checking a fact about Notion itself. A reset empties it.
 - **It reads back each body the brain compares.** After its writes, it reads the Markdown of each promoted, workflow and report Document it wrote, or whose map entry has no read-back yet, converts it as the sync-pull scenario does (`eval/e2e/lib/pull.mjs`, brain-sync accepted-wording.md step 3) and keeps its hash in the map as `notion_body` (`null` when the conversion can't take it). Notion gives a body back otherwise than it was sent: on 0.19.0-rc.2 a `https://www.notion.so/<id>` link came back as `https://app.notion.com/p/<id>` and a bare domain (`Fly.io`) as a link to it. The brain's conversion leaves both alone, so only a read-back gives the hash. The counts line says how many bodies it read back.
-- **Templates stay the space's.** A Domain, Area, Goal, Project, Person, Organisation or Factory is created from its database's default template, and its body is never written again.
+- **Templates stay the space's.** A Domain, Area, Goal, Project, Person, Organisation or Factory is created from its database's default template. Its body is never written again, the brain's sections of an Area and a Project aside.
+- **The brain's sections go back to the seed** on each Area and Project row of the seed (CC-491, `sections.mjs`), at every reset, whether or not the row itself changed. A section is a toggle heading at the top level of the page with exactly one of these names:
+
+  | Section | On | Put back as |
+  |---|---|---|
+  | `Area brain brief` | an Area | its heading kept, its content the seed's, which has none: emptied |
+  | `Project brief` | a Project | its heading kept, its content the seed's text, or none when the seed has none |
+  | `Decision log` | a Project | its heading kept, its content the seed's, which has none: emptied |
+  | `Workflow`, `Repo tasks · <repo>` | both | no template and no seed row has one: removed whole |
+
+  Every other block is kept: the template's, and one of yours that only resembles a section (another name, a plain toggle, a heading that doesn't open, a block inside another). Content that already matches is not written; blank lines and bold don't count as a difference. A heading that the page lacks is never added: when the seed has text for it, it is counted as not found. On a page the same reset created, it first waits up to 30 seconds for the template's heading when the seed has text for it. The last line gives the counts: set back, removed, already the seed's, not found.
 - **`--pull`** saves each query reply as a file, `<database key>.<n>.json` (`people.1.json`), as `brain sync snapshot` takes them. `brain sync snapshot --input <folder>` reads them, so `brain sync plan` can compare the space with the Git brain.
 - It also writes `databases.json`, the database ids that `make-brain.mjs --databases` puts in `brain.json`.
 
@@ -169,7 +180,7 @@ There is no `corrections` entry, no `BOTH_CHANGED`, no `UNKNOWN_BRAIN_ID` and no
 
 Each rule keeps one thing out of the comparison. Nothing else is skipped.
 
-- **A page's sections.** A project's Project brief and Decision log and an Area's Area brain brief are not compared: their `@content` hash is taken as rendered and recorded. The reset never writes a templated page's body, so the test space doesn't hold their text. They are recorded so that the brain, committed with its views built, has nothing to publish: before 0.19.0-rc.3 the end-to-end run built the views after the linking, and `sync-push` selected every area and project (CC-477).
+- **A page's sections.** A project's Project brief and Decision log and an Area's Area brain brief are not compared: their `@content` hash is taken as rendered and recorded. The test space doesn't hold the text whose hash is recorded: the reset puts the seed's own text there, a short Project brief and nothing in the other two (CC-491), and before it wrote none. Nothing compares the two, since `sync render` can't see a page's content. They are recorded so that the brain, committed with its views built, has nothing to publish: before 0.19.0-rc.3 the end-to-end run built the views after the linking, and `sync-push` selected every area and project (CC-477).
 - **`@notion_body`.** The hash of a body as Notion returns it, converted as the brain converts it. Offline it is the hash of the record's body. With a map, it is the map's `notion_body`, which the reset reads back: `{ "<seed key>": { "page": "…", "notion_body": "sha256:…" } }`. It is recorded both for a page whose text is Git's (the plan's baseline) and for a body the render sends. A page the map gives no read-back for takes no body baseline and is left over as `no_read_back`: the hash of the planned text is not what Notion gives back, and the next plan would hold the page as an unaccepted draft (0.19.0-rc.2).
 - **Key results.** The linker leaves them out of each goal's `notion_fields`, so a goal holds no `key_results` and the first real plan brings them in: one update per goal, holding all its key results (spec/cli.md §5.14.2), which `sync apply` takes. Up to 0.19.0-rc.1 the plan made an update per key result and `sync apply` refused each (CC-458).
 - **Properties the brain does not render** have nothing to compare: a report row's Lifecycle and Summary, a Factory's Overview as of, every rollup and formula.

@@ -21,15 +21,38 @@ const rc2ReadBack = (markdown) => markdown
   .replace(/https:\/\/www\.notion\.so\/([0-9a-f]{32})/g, "https://app.notion.com/p/$1")
   .replace(/(?<![\w[(/.])(Fly\.io)(?![\w\]])/g, "[$1](http://$1)");
 
-function fakeNotion({ readBack = (markdown) => markdown, drop = () => null } = {}) {
+const richText = (content) => [{ type: "text", text: { content }, plain_text: content }];
+const paragraph = (content) => ({ type: "paragraph", paragraph: { rich_text: content ? richText(content) : [] } });
+const toggleHeading = (name, ...inside) => ({ type: "heading_2", heading_2: { rich_text: richText(name), is_toggleable: true }, inside });
+const TEMPLATE = {
+  Areas: () => [{ type: "callout", callout: { rich_text: richText("Buttons") }, inside: [paragraph("New project")] }, { type: "unsupported", unsupported: {} }, toggleHeading("Area brain brief", paragraph(""))],
+  Projects: () => [{ type: "unsupported", unsupported: {} }, toggleHeading("Project brief", paragraph("")), toggleHeading("Decision log", paragraph("")), paragraph("The brain writes only inside its toggles.")],
+};
+
+function fakeNotion({ readBack = (markdown) => markdown, drop = () => null, templateAfter = 0 } = {}) {
   const names = Object.keys(DATABASES);
   const dbs = Object.fromEntries(names.map((name, i) => [id(100 + i), { name, source: id(200 + i) }]));
   const sources = Object.fromEntries(Object.entries(dbs).map(([db, v]) => [v.source, db]));
   const pages = new Map();
   const blocks = { [SPACE]: [{ id: DATA, type: "child_page", child_page: { title: "Brain Data" }, parent: { type: "page_id", page_id: SPACE } }], [DATA]: Object.keys(dbs).map((db) => ({ id: db, type: "child_database", parent: { type: "page_id", page_id: DATA } })) };
-  const writes = [], bodyReads = [];
+  const writes = [], bodyReads = [], written = [];
+  const blockOf = new Map();
+  const late = new Map();
   let n = 1000, clock = 0, creates = 0;
   const page = (k) => ({ object: "page", id: k, parent: pages.get(k).parent, in_trash: pages.get(k).in_trash, properties: pages.get(k).properties, last_edited_time: pages.get(k).edited });
+  const pageAbove = (key) => { let at = key; while (blockOf.has(at)) at = blockOf.get(at).parent.page_id ?? blockOf.get(at).parent.block_id; return at; };
+  const put = (parent, list) => {
+    for (const { inside = [], ...block } of list) {
+      const made = id(n++);
+      for (const t of block[block.type].rich_text ?? []) t.plain_text ??= t.text.content;
+      const held = { object: "block", id: made, ...block, has_children: inside.length > 0, parent: pages.has(parent) ? { type: "page_id", page_id: parent } : { type: "block_id", block_id: parent } };
+      blockOf.set(made, held);
+      (blocks[parent] ||= []).push(held);
+      put(made, inside);
+    }
+    if (blockOf.has(parent)) blockOf.get(parent).has_children = (blocks[parent] ?? []).length > 0;
+    if (pages.has(pageAbove(parent))) pages.get(pageAbove(parent)).edited = `t${clock++}`;
+  };
   const server = createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => { raw += d; }).on("end", () => {
@@ -37,12 +60,16 @@ function fakeNotion({ readBack = (markdown) => markdown, drop = () => null } = {
       const [, , kind, key, tail] = req.url.split("?")[0].split("/");
       const send = (status, value) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(value)); };
       if (req.method !== "GET" && tail !== "query") writes.push(`${req.method} /${kind}${key ? "/…" : ""}${tail ? `/${tail}` : ""}`);
+      if (req.method !== "GET" && tail !== "query" && key) written.push(key);
       if (kind === "pages" && req.method === "POST") {
         const dropped = drop(++creates, body);
         if (dropped === "before") return req.socket.destroy();
         const made = id(n++);
         pages.set(made, { parent: body.parent, in_trash: false, properties: body.properties, markdown: body.markdown ?? "", edited: `t${clock++}` });
         if (body.parent.page_id) (blocks[body.parent.page_id] ||= []).push({ id: made, type: "child_page", created_time: `c${String(n).padStart(6, "0")}`, child_page: { title: body.properties.title.title[0].text.content }, parent: body.parent });
+        const template = body.template?.type === "default" && TEMPLATE[dbs[sources[body.parent.data_source_id]]?.name];
+        if (template && templateAfter) late.set(made, { reads: templateAfter, template });
+        else if (template) put(made, template());
         if (dropped === "after") return req.socket.destroy();
         return send(200, page(made));
       }
@@ -57,13 +84,23 @@ function fakeNotion({ readBack = (markdown) => markdown, drop = () => null } = {
         if (req.method === "PATCH") { const p = pages.get(key); if (body.in_trash) p.in_trash = true; if (body.properties) Object.assign(p.properties, body.properties); p.edited = `t${clock++}`; }
         return send(200, page(key));
       }
+      if (kind === "blocks" && tail === "children" && req.method === "PATCH") { put(key, body.children); return send(200, { object: "list", results: blocks[key], has_more: false }); }
+      if (kind === "blocks" && req.method === "DELETE" && blockOf.has(key)) {
+        const above = blockOf.get(key).parent.page_id ?? blockOf.get(key).parent.block_id;
+        blocks[above] = blocks[above].filter((b) => b.id !== key);
+        put(above, []);
+        return send(200, blockOf.get(key));
+      }
+      if (kind === "blocks" && !tail && blockOf.has(key)) return send(200, blockOf.get(key));
+      if (kind === "blocks" && late.has(key) && late.get(key).reads-- === 0) { put(key, late.get(key).template()); late.delete(key); }
       if (kind === "blocks" && tail === "children") return send(200, { object: "list", results: (blocks[key] || []).filter((b) => !pages.get(b.id)?.in_trash), has_more: false });
       if (kind === "databases" && dbs[key]) return send(200, { object: "database", id: key, title: [{ plain_text: dbs[key].name }], data_sources: [{ id: dbs[key].source }], parent: { type: "page_id", page_id: DATA } });
       if (kind === "data_sources" && tail === "query" && sources[key]) return send(200, { object: "list", has_more: false, results: [...pages.keys()].filter((k) => pages.get(k).parent.data_source_id === key && !pages.get(k).in_trash).map(page) });
       send(404, { message: `no ${req.method} ${req.url}` });
     });
   });
-  return { server, writes, bodyReads, pages, sources: Object.fromEntries(Object.entries(dbs).map(([, v]) => [v.name, v.source])) };
+  const outline = (key) => (blocks[key] ?? []).map((b) => [b.type, (b[b.type].rich_text ?? []).map((t) => t.plain_text).join(""), ...(b.has_children ? [outline(b.id)] : [])]);
+  return { server, writes, written, bodyReads, pages, put, outline, blocks, sources: Object.fromEntries(Object.entries(dbs).map(([, v]) => [v.name, v.source])) };
 }
 
 const run = (port, state, ...args) => runIn({}, port, state, "--zone", "UTC", ...args);
@@ -247,5 +284,104 @@ test("a second page named Scratch under the root is trashed by the reset, and th
     assert.match(readFileSync(join(state, "calls.log"), "utf8"), /PATCH \/pages\/\S+ Scratch, a second page of that name, trashed/);
     const third = await run(port, state);
     assert.doesNotMatch(third.out, /more page/);
+  } finally { notion.server.close(); }
+});
+
+test("the reset puts the brain's sections of an Area and a Project back to the seed and keeps every other block (CC-491)", { timeout: 60_000 }, async () => {
+  const notion = fakeNotion();
+  await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
+  const port = notion.server.address().port;
+  const state = mkdtempSync(join(tmpdir(), "ub-reset-sections-"));
+  try {
+    const first = await run(port, state, "--root", SPACE);
+    assert.equal(first.code, 0, first.out);
+    assert.match(first.out, /brain sections: 16 set back, 0 removed, 27 already the seed's, 0 not found/, "16 projects have a brief in the seed");
+    const map = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+    const area = map["area:home"].page, project = map["prj:harbor"].page, bare = map["prj:podcast"].page;
+    const seeded = Object.fromEntries([area, project, bare].map((page) => [page, notion.outline(page)]));
+    assert.deepEqual(seeded[project][1], ["heading_2", "Project brief", [
+      ["paragraph", "Loading-bay booking platform for Velmor Freight's depots."],
+      ...build("2026-12-01").records.rows.find((r) => r.key === "prj:harbor").body.split("\n").filter((l) => l.startsWith("- ")).map((l) => ["bulleted_list_item", l.slice(2).replaceAll("**", "")]),
+    ]]);
+    const brief = notion.blocks[notion.blocks[project][1].id];
+    assert.deepEqual(brief[1].bulleted_list_item.rich_text.map((t) => t.annotations.bold), [true, false], "the topic's name is bold");
+
+    notion.writes.length = 0;
+    const second = await run(port, state);
+    assert.match(second.out, /updated 0 · .*brain sections: 0 set back, 0 removed, 43 already the seed's, 0 not found/);
+    assert.deepEqual(notion.writes, [], "nothing is written to a body that matches");
+
+    const section = (page, name) => notion.blocks[page].find((b) => b.type === "heading_2" && b.heading_2.rich_text[0].plain_text === name).id;
+    const own = [
+      toggleHeading("Project brief, my notes", paragraph("Mine")),
+      toggleHeading("project brief", paragraph("Mine")),
+      toggleHeading("Workflow ideas", paragraph("Mine")),
+      toggleHeading("Repo tasks", paragraph("Mine")),
+      { type: "toggle", toggle: { rich_text: richText("Decision log") }, inside: [paragraph("Mine")] },
+      { type: "heading_2", heading_2: { rich_text: richText("Area brain brief"), is_toggleable: false } },
+      { type: "callout", callout: { rich_text: richText("A box") }, inside: [toggleHeading("Workflow", paragraph("Mine"))] },
+    ];
+    const published = [{ type: "heading_3", heading_3: { rich_text: richText("Projects"), is_toggleable: false } }, { type: "bulleted_list_item", bulleted_list_item: { rich_text: richText("Published by a run") }, inside: [paragraph("Deeper")] }];
+    notion.put(section(area, "Area brain brief"), published);
+    notion.put(section(project, "Project brief"), published);
+    notion.put(section(project, "Decision log"), published);
+    notion.put(section(bare, "Project brief"), published);
+    for (const page of [area, project]) notion.put(page, [...own, toggleHeading("Workflow", paragraph("A run's")), toggleHeading("Repo tasks · harbor-api", paragraph("A run's"))]);
+    const stale = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+    for (const entry of Object.values(stale)) if (entry.page) entry.edited = notion.pages.get(entry.page).edited;
+    writeFileSync(join(state, "map.json"), JSON.stringify(stale));
+
+    notion.writes.length = 0;
+    const dry = await run(port, state, "--dry-run");
+    assert.equal(dry.code, 0, dry.out);
+    assert.deepEqual(notion.writes, [], "a dry run sends no write");
+    const third = await run(port, state);
+    assert.equal(third.code, 0, third.out);
+    assert.match(third.out, /updated 0 · .*brain sections: 4 set back, 4 removed, 39 already the seed's, 0 not found/, "a section an earlier reset left is found although its row is unchanged");
+    const emptied = (outline, name) => outline.map((b) => (b[1] === name && b[0] === "heading_2" && b[2] ? b.slice(0, 2) : b));
+    const before = { [area]: emptied(seeded[area], "Area brain brief"), [project]: emptied(seeded[project], "Decision log") };
+    for (const page of [area, project]) {
+      assert.deepEqual(notion.outline(page).slice(0, seeded[page].length), before[page]);
+      assert.deepEqual(notion.outline(page).slice(seeded[page].length).map((b) => b[1]), ["Project brief, my notes", "project brief", "Workflow ideas", "Repo tasks", "Decision log", "Area brain brief", "A box"]);
+      assert.doesNotMatch(JSON.stringify(notion.outline(page)), /Published by a run|A run's/);
+      assert.equal(JSON.stringify(notion.outline(page)).match(/"Mine"/g).length, 6, "a person's own blocks keep their content");
+    }
+    assert.deepEqual(notion.outline(bare), emptied(seeded[bare], "Project brief"), "no text in the seed, none on the page");
+
+    notion.writes.length = 0;
+    const fourth = await run(port, state);
+    assert.match(fourth.out, /updated 0 · .*brain sections: 0 set back, 0 removed, 43 already the seed's, 0 not found/);
+    assert.deepEqual(notion.writes, []);
+  } finally { notion.server.close(); }
+});
+
+test("the reset writes no section outside the space, waits for a late template and adds no heading (CC-491)", { timeout: 60_000 }, async () => {
+  const notion = fakeNotion({ templateAfter: 2 });
+  await new Promise((r) => notion.server.listen(0, "127.0.0.1", r));
+  const port = notion.server.address().port;
+  const state = mkdtempSync(join(tmpdir(), "ub-reset-sections-outside-"));
+  try {
+    const first = await run(port, state, "--root", SPACE);
+    assert.match(first.out, /brain sections: 16 set back, .* 0 not found/, first.out);
+
+    const map = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
+    const outside = [];
+    for (const key of ["area:home", "prj:harbor"]) {
+      const page = map[key].page;
+      notion.pages.get(page).parent = { type: "workspace", workspace: true };
+      notion.put(page, [toggleHeading(key === "area:home" ? "Area brain brief" : "Decision log", paragraph("Someone's")), toggleHeading("Workflow", paragraph("Someone's"))]);
+      outside.push([page, notion.outline(page), JSON.stringify(notion.blocks[page].flatMap((b) => [b.id, ...(notion.blocks[b.id] ?? []).map((c) => c.id)]))]);
+    }
+    const quill = map["prj:quill"].page;
+    notion.blocks[quill] = notion.blocks[quill].filter((b) => b.heading_2?.rich_text[0].plain_text !== "Project brief");
+    notion.written.length = 0;
+    const second = await run(port, state);
+    assert.equal(second.code, 0, second.out);
+    assert.match(second.out, /created 2 · .* 1 not found/, "the two rows are made again inside the space");
+    for (const [page, outline, ids] of outside) {
+      assert.deepEqual(notion.outline(page), outline);
+      assert.ok(!notion.written.includes(page) && !JSON.parse(ids).some((b) => notion.written.includes(b)), "no write names the page or a block of it");
+    }
+    assert.ok(!notion.outline(quill).some((b) => b[1] === "Project brief"));
   } finally { notion.server.close(); }
 });
