@@ -38,6 +38,7 @@
     "docs/setup.md",
     "docs/meetings-from-other-tools.md",
     "docs/chatgpt.md",
+    "scripts/skills-pages-check.mjs",
     "README.md",
     "LICENSE"
   ],
