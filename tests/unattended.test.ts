@@ -10,8 +10,6 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { fixtureCopy, withPassages } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// Decision 0051, spec/cli.md §3.9, §5.2, §5.14, §5.21, §6.1 (CC-63).
-
 const NOW = "2026-12-10T09:00:00Z";
 const MARIA = "per-3h8w2n6c";
 const MARIA_PAGE = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
@@ -33,8 +31,6 @@ async function setConfig(dir: string, change: (config: Record<string, any>) => v
   change(config);
   await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
 }
-
-// --- settings.unattended and the status summary -------------------------------------------------
 
 test("max_inputs: status shows 10 by default and the value set; 0 and a fraction are refused", async (context) => {
   const dir = await fixtureCopy(context);
@@ -88,8 +84,6 @@ test("log counts an unattended catch-up's waiting itself (spec/cli.md §5.11)", 
   assert.equal((await run(dir, ["apply"], { decisions: [{ proposal: pending.id, action: "reject", decided_at: NOW, decided_by: "chat", note: "no" }] })).code, 0);
   assert.match(await line(["catch-up", "-", "mode=unattended", "inputs=0", "failed=0"]), / inputs=0 waiting=0 failed=0 complete=no$/, "the count is of now");
 });
-
-// --- sync: --skip-conflicted and NOT_A_REPORT ------------------------------------------------------
 
 test("sync apply --skip-conflicted skips a conflicted row whole and the creates that depend on it (ROW_CONFLICTED)", async (context) => {
   const dir = await fixtureCopy(context);
@@ -158,7 +152,6 @@ test("a create depends on another through relations targets too: skipped under -
   assert.equal(skipped.code, 0, skipped.stdout);
   assert.deepEqual(skipped.json.data.create.map((item: any) => [item.id, item.result, item.reason]), [["per-9k4m2n7q", "skipped", "ROW_CONFLICTED"], ["org-5h2k8q1w", "skipped", "ROW_CONFLICTED"]]);
 
-  // Without the flag: an org whose id is already in use fails, and the person that points at it fails with it.
   const taken = { ...org, id: "org-6d1f9z3k" };
   const dependent = { ...person, frontmatter: { ...person.frontmatter, relations: [{ type: "about", target: "org-6d1f9z3k" }] } };
   const failed = await run(dir, ["sync", "apply"], { as_of: NOW, create: [taken, dependent], updates: [], corrections: [], decisions: [], conflicts: [], ignored: [] });
@@ -230,10 +223,8 @@ async function reportBrain(context: TestContext): Promise<{ dir: string; id: str
 
 test("sync render --skip-conflicted holds back a report with a What to fix nobody has read, after a failed publish (FIX_WAITING)", async (context) => {
   const { dir, id, page } = await reportBrain(context);
-  // An attended run records fix A, and its publish fails: the report is changed but not recorded.
   const proposal = await run(dir, ["proposal", "new"], { proposals: [{ kind: "update_fact", title: "Launch: March", target: "prj-9x4t1b7e", field: "launch_date", after: "2027-03", why: "The report was wrong.", source: "mtg-8c4n2p7w" }] });
   assert.equal((await run(dir, ["report", "fix", id, "--text", "Fix A", "--proposals", proposal.json.data.created[0].id])).code, 0);
-  // Then the user writes fix B, and an unattended run plans.
   const plan = (await run(dir, ["sync", "plan"], { as_of: NOW, rows: [{ database: "inbox", page_id: page, last_edited: NOW, properties: { "Brain ID": id, "What to fix": "Fix B" } }] })).json.data;
   assert.deepEqual(plan.report_fixes, [{ page_id: page, report: id, text: "Fix B" }]);
   const planFile = join(dir, "..", "plan.json");
@@ -267,7 +258,6 @@ test("sync plan: a Report row with no Brain ID holds no report (NOT_A_REPORT)", 
   const dir = await fixtureCopy(context);
   await setConfig(dir, (config) => { config.notion.databases.inbox = INBOX; });
   const page = "d1000000-0000-4000-8000-000000000001";
-  // The snapshot shape of §5.14.1: Brain ID (empty here), Refresh asked and What to fix, no Kind.
   const snapshot = { as_of: NOW, rows: [{ database: "inbox", page_id: page, last_edited: NOW, properties: { "Brain ID": "", "Refresh asked": true, "What to fix": "wrong date" } }] };
   const plan = (await run(dir, ["sync", "plan"], snapshot)).json.data;
   assert.deepEqual(plan.ignored.map((item: any) => [item.page_id, item.reason, item.property]), [[page, "NOT_A_REPORT", "Refresh asked"], [page, "NOT_A_REPORT", "What to fix"]]);
@@ -276,8 +266,6 @@ test("sync plan: a Report row with no Brain ID holds no report (NOT_A_REPORT)", 
   const off = (await run(dir, ["sync", "plan"], snapshot)).json.data;
   assert.deepEqual(off.ignored.map((item: any) => [item.reason, item.property]), [["MODULE_OFF", "Refresh asked"], ["MODULE_OFF", "What to fix"]]);
 });
-
-// --- brain schedule --------------------------------------------------------------------------------
 
 async function scheduleEnv(context: TestContext, platform = "darwin") {
   const root = await mkdtemp(join(tmpdir(), "schedule-"));
@@ -288,7 +276,6 @@ async function scheduleEnv(context: TestContext, platform = "darwin") {
     await writeFile(join(bin, name), "#!/bin/sh\n");
     await chmod(join(bin, name), 0o755);
   }
-  // A launchctl spy on PATH: the override must keep every call away from it.
   const spied = join(root, "launchctl-called");
   await writeFile(join(bin, "launchctl"), `#!/bin/sh\necho "$@" >> '${spied}'\n`);
   await chmod(join(bin, "launchctl"), 0o755);
@@ -296,7 +283,6 @@ async function scheduleEnv(context: TestContext, platform = "darwin") {
   return { agents, bin, spied, env: { PATH: bin, UB_LAUNCH_AGENTS_DIR: agents, UB_SCHEDULE_PLATFORM: platform } as NodeJS.ProcessEnv, home: root };
 }
 
-/** Every file under the brain, hidden ones and .git included, with a hash of its content. */
 async function tree(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true, recursive: true })) {

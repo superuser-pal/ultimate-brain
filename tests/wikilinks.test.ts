@@ -1,4 +1,3 @@
-// Other people's text keeps its links (decision 0091, spec/schema.md §1 and §15, spec/cli.md §5.10 and §5.14.4). Synthetic vault only.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -54,7 +53,6 @@ async function run(dir: string, args: string[], input?: unknown) {
   return brain([...args, ...extra, "--brain", dir, "--now", NOW, "--json"]);
 }
 
-/** A brain with the vault linked as repo `vault` and the Documents database configured. */
 async function vaultBrain(context: TestContext): Promise<{ dir: string; commit: string }> {
   const dir = await fixtureCopy(context);
   const root = await mkdtemp(join(tmpdir(), "brain-vault-"));
@@ -76,7 +74,6 @@ async function vaultBrain(context: TestContext): Promise<{ dir: string; commit: 
   return { dir, commit: await git("rev-parse", "HEAD") };
 }
 
-/** A file of the vault as a verbatim source, and its whole Document. */
 function kept(path: string, commit: string, id: string): Array<Record<string, unknown>> {
   const body = FILES[path]!;
   const name = path.split("/").pop()!;
@@ -92,7 +89,6 @@ async function keep(dir: string, notes: Array<Record<string, unknown>>): Promise
   return created.json.data.created;
 }
 
-/** Records a published page, as `sync record` does after the skill writes it. */
 async function publish(dir: string, id: string, page: string): Promise<void> {
   const [item] = (await run(dir, ["sync", "render", "--ids", id])).json.data.items;
   const recorded = await run(dir, ["sync", "record"], { records: [{ id, notion: page, synced_at: NOW, published: item.published }] });
@@ -112,7 +108,6 @@ test("a source and its whole Document keep wikilinks, foreign relative links and
   const rules = (lint.json.data.issues as Array<{ rule: string; path: string }>).filter((issue) => issue.path === source!.path || issue.path === whole!.path).map((issue) => issue.rule);
   for (const rule of ["wikilink", "broken-link", "unknown-marker"]) assert.ok(!rules.includes(rule), `${rule} is not checked in kept text`);
 
-  // A changed source body still fails source-hash.
   const path = join(dir, source!.path);
   await writeFile(path, (await readFile(path, "utf8")).replace("[[gamma]]", "gamma"));
   const changed = await run(dir, ["lint"]);
@@ -160,18 +155,15 @@ test("render links a wikilink to the one matching whole Document's page, else pl
     "",
   ].join("\n"), "gamma was never ingested; two files are named dup");
 
-  // Published as it is now; nothing new to send.
   await publish(dir, alpha!.id, PAGE.alpha);
   const alphaFile = await readFile(join(dir, alpha!.path), "utf8");
   const quiet = await run(dir, ["sync", "render", "--changed"]);
   assert.ok(!(quiet.json.data.items as Array<{ id: string }>).some((item) => item.id === alpha!.id), quiet.stdout);
 
-  // gamma ingested but not yet published: still plain text.
   const [, gamma] = await keep(dir, kept("notes/gamma.md", commit, "src-2c2c2c2c"));
   const unpublished = (await run(dir, ["sync", "render", "--ids", alpha!.id])).json.data.items as unknown[];
   assert.deepEqual(unpublished, [], "alpha's page is unchanged while gamma has no page");
 
-  // Once gamma's page exists, alpha's next render links it; alpha's file never changed.
   await publish(dir, gamma!.id, PAGE.gamma);
   const changed = (await run(dir, ["sync", "render", "--changed"])).json.data.items as Array<{ id: string; body: string | null }>;
   const update = changed.find((item) => item.id === alpha!.id);

@@ -7,7 +7,6 @@ import { passageHash } from "../src/lib/selection.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
-// CC-207 (spec/cli.md §5.5, eligibility.md §7): `note new` doesn't write a second person or org when the matching one is withheld.
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
 const PROJECT = "prj-9x4t1b7e";
@@ -27,8 +26,6 @@ async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }
 }
 
-/** Four notes rest on an input whose paragraph ¶2 the user then excludes: Dana Whitfield and Northwind Labs are withheld whole (a line with no
- *  passage), Ilse Brandt is in the awaiting-cleanup form (a live and an excluded line), Omar Haddad keeps his title and loses his alias. */
 async function world(context: TestContext) {
   const dir = await fixtureCopy(context);
   const { exclude } = await excludableDecision(dir, SYNC, PROJECT);
@@ -53,14 +50,12 @@ test("a new person matching one withheld whole is skipped WITHHELD_MATCH with it
     assert.equal(run.code, 0, run.stdout);
     assert.deepEqual(run.json.data.created, []);
     assert.deepEqual(run.json.data.skipped, [{ input_index: 0, reason: "WITHHELD_MATCH", existing: dana.id, cite: cite("person", dana.id) }]);
-    // Nothing of the withheld note: not its path, its body or its file name.
     assert.ok(!run.stdout.includes(dana.path) && !run.stdout.includes("Northwind data") && !run.stdout.includes("dana-whitfield"), run.stdout);
   }
   assert.equal(await exists(join(dir, "knowledge/people/dana-whitfield-2.md")), false);
   const human = await noteNew(dir, [person("Dana Whitfield")]);
   assert.equal(human.stdout, `skipped notes[0]: matches person ${dana.id}, whose name the brain withholds; not created again\n`);
 
-  // The answer surface still shows nothing: the rule adds nothing to `brain query`.
   const candidates = await brain(["query", "--candidates", "Dana Whitfield", "--types", "person", "--brain", dir, "--json"]);
   assert.ok(!candidates.json.data.candidates.some((c: { id: string }) => c.id === dana.id), candidates.stdout);
   const read = await brain(["query", "--read", dana.id, "--brain", dir, "--json"]);
@@ -81,7 +76,6 @@ test("an awaiting-cleanup person matches by title and by alias; an org by its ow
     { input_index: 1, reason: "WITHHELD_MATCH", existing: ilse.id, cite: cite("person", ilse.id) },
     { input_index: 2, reason: "WITHHELD_MATCH", existing: northwind.id, cite: cite("org", northwind.id) },
   ]);
-  // A person is not compared with an org of the same name.
   assert.deepEqual(run.json.data.created.map((note: { type: string; path: string }) => [note.type, note.path]), [["person", "knowledge/people/northwind-labs.md"]]);
   const human = await noteNew(dir, [{ type: "org", title: "Northwind Labs", frontmatter: { summary: "A data company.", sources: [SYNC] }, body: "x\n" }], "--dry-run");
   assert.equal(human.stdout, `skipped notes[0]: matches org ${northwind.id}, whose name the brain withholds; not created again\n`);
@@ -94,7 +88,6 @@ test("a withheld alias of a note whose title is shown matches without cite; a sh
   assert.deepEqual(run.json.data.skipped, [{ input_index: 0, reason: "WITHHELD_MATCH", existing: omar.id }]);
   const human = await noteNew(dir, [person("O. Haddad")], "--dry-run");
   assert.equal(human.stdout, `skipped notes[0]: matches person ${omar.id}, whose name the brain withholds; not created again\n`);
-  // The title is what `brain query` shows: the ingest matches it there, and this rule leaves it to the ingest.
   assert.deepEqual(run.json.data.created.map((note: { path: string }) => note.path), ["knowledge/people/omar-haddad-2.md"]);
   const read = await brain(["query", "--read", omar.id, "--brain", dir, "--json"]);
   assert.equal(read.json.data.notes[0].title, "Omar Haddad");
@@ -169,7 +162,6 @@ test("an approved new_item is the user's own and is written as before (CC-207)",
   assert.equal(run.code, 0, run.stdout);
   assert.equal(run.json.data.decisions[0].result, "applied", run.stdout);
   assert.ok(run.json.data.decisions[0].changed.includes("knowledge/people/dana-whitfield-2.md"), run.stdout);
-  // A new_item's note does not take distinct_from (cli §5.5).
   const { checkNoteInput } = await import("../src/lib/note-new.ts");
   assert.deepEqual(checkNoteInput(person("Dana Whitfield", { distinct_from: ["per-3k8m2q7x"] }), "/note", false).map((problem) => problem.pointer), ["/note/distinct_from"]);
 });

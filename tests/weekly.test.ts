@@ -11,10 +11,8 @@ import { runProblemLine, withRunSlot } from "../src/lib/run-slot.ts";
 import { brain } from "./pull-fixture.ts";
 import { bodies, configure, decide, homeOf, plan, prepare, proposalFiles, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
 
-// CC-253: `brain weekly plan`, `select` and `record` on synthetic weeks (spec/weekly-review.md §14, cli.md §5.34). Every name is invented.
-
-const NOW = "2026-11-09T08:00:00Z"; // Monday, 2026-W46
-const NEXT = "2026-11-16T08:00:00Z"; // 2026-W47
+const NOW = "2026-11-09T08:00:00Z";
+const NEXT = "2026-11-16T08:00:00Z";
 const HEALTH = "area-2m7c4h8n";
 const GARDEN = "area-6p3r8t2w";
 const SIGNAGE = "prj-9x4t1b7e";
@@ -24,7 +22,6 @@ const REPORT = "reports/2026-11-09-weekly-review.md";
 const STATE = "_weekly/state.json";
 const P = (n: number) => `b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** Extra stalled projects in Health, numbered from 3: more candidates than the limits hold. */
 const STALLED_IDS = ["2c6v8m3q", "5w9h2k7d", "7j3n6r8x", "3d8k2w6p", "8f4m7q2v"];
 const STALLED_NAMES = ["Orchard fence", "Tide charts", "Kiln repair", "Barn roof", "Seed library"];
 const stalled = (count: number): NoteSpec[] => Array.from({ length: count }, (_, index) =>
@@ -70,7 +67,6 @@ const busySnapshot = (now = NOW, parts: { stalled?: number; tasks?: ReturnType<t
   areas: [areaRow(1, HEALTH, "Health"), areaRow(2, GARDEN, "Garden")],
 });
 
-/** The skill's reading of a cluster: Lena Hart's role is overtaken by the meetings naming her; other clusters are nothing. */
 const judge: Judge = (cluster) => cluster.signal === "overtaken"
   ? { cluster: cluster.key, kind: "contradiction", fingerprint: `contradiction:${cluster.notes[0].id}:role`, targets: [cluster.notes[0].id], evidence: cluster.evidence.map((input: { id: string }) => input.id), subject: `${cluster.notes[0].title}: role`, decide: "now leads design?" }
   : null;
@@ -89,7 +85,6 @@ test("busy: one row with Your week and Clean-up, the caps held in priority order
 
   const selection = week.select!.json.data;
   const { actions, doubtful, targets } = selection.counts;
-  // §5: six stalled projects for five Actions; the contradiction is a session item (T); the empty Area is doubtful (C).
   assert.deepEqual([actions, doubtful, targets], [5, 1, 1], JSON.stringify(selection.counts));
   assert.deepEqual(selection.items.map((item: any) => [item.part, item.category]), [["T", "contradiction"], ...Array(5).fill(["A", "stalled"]), ["C", "structure"]]);
   assert.equal(selection.queued.length, 1, JSON.stringify(selection.queued));
@@ -112,7 +107,6 @@ test("busy: one row with Your week and Clean-up, the caps held in priority order
   const words = yours.split("\n").filter((line) => !line.startsWith("- [ ]")).join(" ").replace(/\]\([^)]*\)/g, "]").split(/\s+/).filter(Boolean).length;
   assert.ok(words <= 450, `${words} words`);
 
-  // Every row item and session item is a pending proposal: a weekly run applies nothing.
   const files = await proposalFiles(root);
   assert.equal(files.length, actions + doubtful + targets);
   for (const name of files) assert.equal((await frontmatter(root, `_proposals/${name}`)).status, "pending", name);
@@ -151,7 +145,6 @@ test("quiet: a first run with nothing to say, and a week where every finding was
   const tasks = [task(2, "Book the venue", { status: "Waiting On", projects: [P(2)] })];
   const week1 = await runWeek(root, busySnapshot(NOW, { tasks }), NOW, { judge });
   assert.equal(week1.record!.code, 0, week1.record!.stdout);
-  // The contradiction and the row's items are decided (an undecided row item would carry, §15.6); next week brings nothing new.
   for (const name of await proposalFiles(root)) {
     const decided = await decide(root, (await frontmatter(root, `_proposals/${name}`)).id, "reject", "2026-11-10T09:00:00Z");
     assert.equal(decided.code, 0, decided.stdout);
@@ -209,7 +202,6 @@ test("repeated finding: shown ones are counted, not items; new evidence and a ne
   assert.equal(week1.record!.code, 0, week1.record!.stdout);
   assert.deepEqual(week1.select!.json.data.items.map((item: any) => item.key), [`contradiction:${LENA}:role`, `project_stalled:${SIGNAGE}`, `area_empty:${GARDEN}`]);
 
-  // The user rejects the stalled project's proposal and dismisses the empty Area.
   const stalledRow = (await proposalFiles(root)).find((name) => name.includes("pinecrest"))!;
   const id = (await frontmatter(root, `_proposals/${stalledRow}`)).id;
   const rejected = await decide(root, id, "reject", "2026-11-10T09:00:00Z");
@@ -217,20 +209,18 @@ test("repeated finding: shown ones are counted, not items; new evidence and a ne
   assert.equal((await brain(["assistant", "dismiss", "--brain", root, "--json", "--now", "2026-11-10T09:00:00Z", "--input", await inputFile(root, { dismissals: [{ key: `area_empty:${GARDEN}`, reason: "keeping it for spring" }] })])).code, 0);
 
   const tasks = [
-    task(1, "Send the logo proposals", { due: "2026-11-02", projects: [P(1)] }), // a new due date, still late: new evidence
+    task(1, "Send the logo proposals", { due: "2026-11-02", projects: [P(1)] }),
     task(2, "Book the venue", { status: "Waiting On", projects: [P(2)] }),
-    task(3, "Draft the Harbor brief", { due: "2026-11-12", created: "2026-11-06T09:00:00Z", projects: [P(2)] }), // overdue since last week
+    task(3, "Draft the Harbor brief", { due: "2026-11-12", created: "2026-11-06T09:00:00Z", projects: [P(2)] }),
   ];
   const week2 = await runWeek(root, busySnapshot(NEXT, { tasks }), NEXT, { judge });
   assert.equal(week2.record!.code, 0, week2.record!.stdout);
   const items = week2.select!.json.data.items;
   const byKey = Object.fromEntries(items.map((item: any) => [item.key, item]));
-  // Overdue tasks are Focus first only (§6.1): shown again by the plan's repetition, never row items.
   const shownAgain = Object.fromEntries(week2.plan.json.data.findings.map((finding: any) => [finding.key, finding.repetition.because]));
   assert.equal(shownAgain[`task_overdue:notion:c0000000-0000-4000-8000-000000000001`], "evidence");
   assert.equal(shownAgain[`task_overdue:notion:c0000000-0000-4000-8000-000000000003`], "new");
   assert.match(section(await readText(root, "reports/2026-11-16-weekly-review.md"), "Your week"), /\*\*Focus first\*\*\n1\. (Send the logo proposals|Draft the Harbor brief): /);
-  // The contradiction on a reviewed note stays visible while unresolved, linking its pending proposal (T, in the session).
   const contradiction = byKey[`contradiction:${LENA}:role`];
   assert.deepEqual([contradiction?.because, contradiction?.write, contradiction?.part], ["critical", false, "T"]);
   assert.match(contradiction.proposal, /^prp-/);
@@ -324,15 +314,12 @@ test("record checks the shape: a highlight without its label, a dead link, too m
   const long = await record(root, { ...base, highlights: [ok, ...Array.from({ length: 5 }, () => `- **Open:** ${"word ".repeat(90).trim()} ([q](../knowledge/questions/que-7h3m9q2c.md), 5 Nov).`)] }, NOW);
   assert.equal(long.json.error.code, "WEEKLY_TOO_LONG", long.stdout);
   assert.equal(long.code, 4);
-  // A cleaned entry must be a proposal the clean-up applied (cli.md §5.34).
   const notCleaned = await record(root, { ...base, highlights: [ok], cleaned: [{ proposal: prepared.proposals[0]!.proposal, tidy: "pair_half", title: "Add the pair", commit: "op-00000000" }] }, NOW);
   assert.equal(notCleaned.json.error.code, "INPUT_INVALID", notCleaned.stdout);
-  // Embedded, the plan and its selection must belong together: a selection made from another plan is refused.
   const { input_hash: _hash, ...embeddedBase } = base;
   const otherPlan = await record(root, { ...embeddedBase, plan: prepared.plan.json.data, selection: { ...prepared.select!.json.data, input_hash: `sha256:${"0".repeat(64)}` }, highlights: [ok] }, NOW);
   assert.equal(otherPlan.json.error.code, "INPUT_INVALID", otherPlan.stdout);
   assert.ok(otherPlan.json.error.details.some((detail: any) => detail.pointer === "/selection/input_hash"), JSON.stringify(otherPlan.json.error.details));
-  // An unattended run publishes only with settings.publish: auto (weekly-review.md §9.3, cli.md §5.34); ask is the default.
   const asked = await record(root, { ...base, highlights: [ok], mode: "unattended", publish: true }, NOW);
   assert.equal(asked.json.error.code, "INPUT_INVALID", asked.stdout);
   assert.ok(asked.json.error.details.some((detail: any) => detail.pointer === "/publish" && /settings\.publish/.test(detail.message)), JSON.stringify(asked.json.error.details));
@@ -409,7 +396,6 @@ const renderIds = async (root: string, id: string, now = NOW) => (await brain(["
 const renderChanged = async (root: string, now = NOW) => (await brain(["sync", "render", "--changed", "--brain", root, "--json", "--now", now])).json.data;
 const recordPage = async (root: string, id: string, published: unknown, now = NOW) => brain(["sync", "record", "--brain", root, "--json", "--now", now, "--input", await inputFile(root, { records: [{ id, notion: PAGE, synced_at: now, published }] })]);
 
-/** A brain whose Inbox is configured and whose Documents and Reports modules are off, publishing unattended (0096 §7). */
 async function inboxOnly(context: TestContext): Promise<string> {
   const root = await busy(context);
   await configure(root, (config) => {
@@ -437,19 +423,16 @@ test("publishing: a busy week is one Inbox row, Kind Weekly, with Documents and 
     "Brain Status": { type: "select", value: "New" },
     "Brain ID": { type: "rich_text", value: id },
   });
-  // The row (§3.3, §15.5): an Action takes a Your note line; a doubtful item the Show the change toggle and Your note; the session's items are counted.
   assert.match(first.body, /^- \[ \] A1 · Set Pinecrest signage On Hold \(.+\)\n\tYour note:$/m);
   assert.match(first.body, /^- \[ \] C1 · Archive Garden · recommended: yes\n\t<details>\n\t<summary>Show the change<\/summary>\n\t\tArchived: no → yes\n\t<\/details>\n\tYour note:$/m);
   assert.match(first.body, /^\*\*Waiting for you:\*\* 1 decision waits in the session: say \*what needs my decision\* in Claude Code or Codex\.$/m);
   assert.equal(/_proposals\/|Review/.test(first.body), false, "no brain path and no Review row in Notion");
   assert.match(await readText(root, REPORT), /^- \[ \] C1 · .+ · \[Show the change\]\(\.\.\/_proposals\/[^)]+\)$/m, "in Git, the item links its proposal file");
 
-  // --changed selects it too, whatever the modules; nothing else is a Documents row.
   const changed = await renderChanged(root);
   assert.deepEqual(changed.items.filter((item: any) => item.id === id).map((item: any) => [item.database, item.action]), [["inbox", "create"]]);
   assert.equal(changed.items.some((item: any) => item.database === "documents"), false);
 
-  // Recorded, it is never taken in as an input: sync plan reads its Inbox row for nothing, and Document asked on it is no source.
   assert.equal((await recordPage(root, id, first.published)).code, 0);
   assert.equal((await renderChanged(root)).items.some((item: any) => item.id === id), false, "nothing changed since the publish");
   const planned = await brain(["sync", "plan", "--brain", root, "--json", "--input", await inputFile(root, { as_of: NOW, rows: [{ database: "inbox", page_id: PAGE, last_edited: NOW, properties: { "Brain ID": id, "Document asked": true } }] })]);
@@ -472,7 +455,6 @@ test("publishing: a same-week rerun updates the week's Inbox row in place, and t
   const rerun = await runWeek(root, busySnapshot(later), later, { judge, mode: "unattended", publish: true });
   assert.equal(rerun.record!.code, 0, rerun.record!.stdout);
   assert.equal(rerun.record!.json.data.id, id);
-  // A Weekly row is updated only with the user's ticks and notes read just before (cli.md §5.34, --row-state).
   const blind = await renderChanged(root, later);
   assert.deepEqual([blind.items.some((item: any) => item.id === id), blind.skipped.filter((entry: any) => entry.id === id).map((entry: any) => entry.reason)], [false, ["ROW_STATE_REQUIRED"]]);
   const rowState = await inputFile(root, [{ page: PAGE, items: [{ label: "A1", ticked: true, note: "" }, { label: "C1", ticked: false, note: "Keep it for spring" }] }]);
@@ -485,7 +467,6 @@ test("publishing: a same-week rerun updates the week's Inbox row in place, and t
   assert.deepEqual(Object.keys(updated[0].properties).sort(), ["Last Synced"], "Name, Kind, Brain Status and Brain ID are unchanged");
   assert.equal((await recordPage(root, id, updated[0].published, later)).code, 0);
 
-  // Each row item is decided (here in the session); the session's own items don't hold the row open (§15.4).
   const ids = Object.entries((await state(root)).weeks["2026-W46"].row).filter(([label]) => !label.startsWith("U")).map(([, slot]: [string, any]) => slot.proposal as string);
   assert.equal(ids.length, 2, JSON.stringify(ids));
   for (const [index, proposal] of ids.entries()) {
@@ -513,7 +494,6 @@ test("publishing: a weekly review kept as a 0.15.x Documents row is history, nev
   const week = await runWeek(root, busySnapshot(), NOW, { judge, mode: "unattended", publish: true });
   assert.equal(week.record!.code, 0, week.record!.stdout);
   const id = week.record!.json.data.id;
-  // What a 0.15.x publish left: the Documents page and its baseline, with Origin Report.
   assert.equal((await recordPage(root, id, { Name: "Weekly review · 9–15 Nov 2026", Origin: "Report", "Brain ID": id, "@content": "sha256:old" })).code, 0);
   assert.equal((await renderChanged(root)).items.some((item: any) => item.id === id), false, "--changed leaves it out silently");
   const named = await renderIds(root, id);
@@ -626,7 +606,6 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   assert.deepEqual(JSON.parse(await readFile(selectionFile, "utf8")), selected.json.data);
   assert.equal(selected.json.data.input_hash, summary.input_hash);
 
-  // A new plan drops the selection of the earlier one.
   await plan(root, busySnapshot(), NOW);
   await assert.rejects(readFile(selectionFile));
   const noSelection = await record(root, { input_hash: summary.input_hash, proposals: [], in_short: "Nothing new in your notes this week.", highlights: ["- Nothing new this week."], focus_first: ["- No overdue, stalled or blocked work."], cleaned: [], mode: "attended", publish: false, failures: [], notes_read: 0, seconds: 1 }, NOW);
