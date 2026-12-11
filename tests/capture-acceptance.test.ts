@@ -9,8 +9,6 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// CC-82: the selected-capture flow end to end on a synthetic brain (decision 0055). Synthetic inputs only.
-
 const NOW = "2026-12-10T09:00:00Z";
 const AFTER = "2026-12-10T09:10:00Z";
 const PAGE = "7a7b0000-0000-4000-8000-0000000000aa";
@@ -60,7 +58,7 @@ async function everyText(dir: string): Promise<string> {
   let all = "";
   for (const path of await readdir(dir, { recursive: true })) {
     if (path.startsWith(".git/") || path.startsWith(".agents/") || path.startsWith(".claude/")) continue;
-    try { all += await readFile(join(dir, path), "utf8"); } catch { /* a folder */ }
+    try { all += await readFile(join(dir, path), "utf8"); } catch {}
   }
   return all;
 }
@@ -73,7 +71,6 @@ test("mixed-subject meeting → extract → Tasks → exclusion after ingestion 
   const transcript = await file(dir, "transcript.txt", TRANSCRIPT);
   const first = await file(dir, "summary1.md", summary(""));
 
-  // 1. Untouched defaults, confirmed: only the selected paragraphs enter, and a preview can show them in full.
   const plan = await run(dir, ["source", "extract-plan", "--page", PAGE, "--summary", first, "--transcript", transcript]);
   assert.equal(plan.json.data.ok, true, plan.stdout);
   assert.deepEqual(plan.json.data.copied.map((entry: { n: number }) => entry.n), [2, 3, 5]);
@@ -87,12 +84,10 @@ test("mixed-subject meeting → extract → Tasks → exclusion after ingestion 
   assert.equal(git(dir, "status", "--porcelain").trim(), "");
   assert.ok(!(await everyText(dir)).includes("Lisbon"), "no excluded passage is stored in the brain");
 
-  // 2. The same selection read again writes nothing.
   const again = await run(dir, ["source", "extract", "--page", PAGE, "--title", "Launch sync", "--date", "2026-12-10", "--summary", first, "--transcript", transcript, "--previous", extract]);
   assert.equal(again.json.data.result, "UNCHANGED", again.stdout);
   assert.equal(git(dir, "log", "--oneline").trim().split("\n").length, 2, "a no-op rerun commits nothing");
 
-  // 3. Tasks: the owner's commitment, and someone else's only with Waiting On; an excluded item creates none.
   const owner = { title: "Book the venue", item: "s0.i2", projects: [PROJECT] };
   const waiting = { title: "Maria sends the revised plan", item: "s1.i2", status: "waiting_on", owner: "Maria", projects: [PROJECT] };
   const tasks = await run(dir, ["sync", "tasks", "--source", extract], { items: [owner, waiting] });
@@ -104,14 +99,12 @@ test("mixed-subject meeting → extract → Tasks → exclusion after ingestion 
   const recorded = await run(dir, ["sync", "record"], { records: [{ id: extract, synced_at: NOW, tasks: ["7a7b0000-0000-4000-8000-0000000000c1", "7a7b0000-0000-4000-8000-0000000000c2"], task_items: { "s0.i2": "7a7b0000-0000-4000-8000-0000000000c1", "s1.i2": "7a7b0000-0000-4000-8000-0000000000c2" } }] });
   assert.equal(recorded.json.data.records[0].result, "recorded", recorded.stdout);
 
-  // 4. Knowledge written from the extract cites its paragraphs: one claim on paragraph 2 (stays) and one on paragraph 3 (Maria's commitment).
   const passages = parseFrontmatter(await readFile(join(dir, written.json.data.path), "utf8")).attributes.passages as Array<{ n: number; hash: string }>;
   const ref = (n: number) => `^[${extract}#¶${n}:${passages.find((entry) => entry.n === n)!.hash}]`;
   const note = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Launch moves to March", frontmatter: { summary: "s", date: "2026-12-10", assessment: "accepted", projects: [PROJECT], sources: [extract] }, body: `The launch moves to March. ${ref(2)}\n\nMaria sends the revised plan by Friday. ${ref(3)}\n` }] });
   assert.equal(note.code, 0, note.stdout);
   const decision = note.json.data.created[0] as { id: string; path: string };
 
-  // 5. The user edits a token afterwards (Maria's item is now Meeting only) and sets Reviewed again: a new version, restriction at once.
   const second = await file(dir, "summary2.md", summary("Meeting only: "));
   const replan = await run(dir, ["source", "extract-plan", "--page", PAGE, "--summary", second, "--transcript", transcript, "--previous", extract]);
   assert.equal(replan.json.data.write_required, true);
@@ -124,7 +117,6 @@ test("mixed-subject meeting → extract → Tasks → exclusion after ingestion 
   const kept = await run(dir, ["query", "--candidates", "launch moves to March"]);
   assert.ok(JSON.stringify(kept.json.data).includes(decision.id), "the independent claim on paragraph 2 is still returned");
 
-  // 6. The cleanup row lists the claim, what stays, and the Task made from excluded content (never cancelled by the brain).
   const proposed = await run(dir, ["source", "cleanup-propose", "--page", PAGE], undefined, AFTER);
   assert.equal(proposed.json.data.result, "WRITTEN", proposed.stdout);
   const rowId = proposed.json.data.proposal as string;
@@ -134,7 +126,6 @@ test("mixed-subject meeting → extract → Tasks → exclusion after ingestion 
   const listed = await run(dir, ["proposal", "list", "--waiting"], undefined, AFTER);
   assert.ok(JSON.stringify(listed.json.data).includes(rowId), "the cleanup waits for a decision in the session");
 
-  // 7. A yes in the session to the Remove: the restricted line goes, the independent claim stays, the record is reconciled; a rerun does nothing.
   const decision7 = { decisions: [{ proposal: rowId, action: "approve", decided_at: AFTER, decided_by: "chat", note: "yes, remove it" }] };
   settle(dir);
   const applied = await run(dir, ["apply"], decision7, AFTER);
@@ -157,7 +148,6 @@ test("a Task needs the item that authorized it, and an included item whose parag
   config.notion.tasks.properties.owner = "Owner";
   await writeFile(join(dir, "brain.json"), JSON.stringify(config, null, 2));
   const transcript = await file(dir, "t.txt", TRANSCRIPT);
-  // s1.i1 is included but depends on s2.i1, which is Meeting only: its paragraph is not copied.
   const text = `## [s1] Launch
 Selection: Use in brain
 [s1.i1] Book the venue. "book the venue for the launch event" (depends on [s2.i1])

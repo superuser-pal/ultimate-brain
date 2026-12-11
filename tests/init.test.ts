@@ -131,9 +131,6 @@ test("init installs every shipped skill and --force leaves existing skill files 
   assert.equal(await readFile(join(other, ".agents", "skills", "brain-query", "SKILL.md"), "utf8"), "mine\n");
 });
 
-// --- Windows and a new machine (spec/cli.md §5.1; 0.15.2, decision 0097 §3) ---
-
-/** Set process environment variables for one test, and put the old values back after it. */
 function withEnv(context: TestContext, values: Record<string, string | undefined>): void {
   const saved = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
   for (const [key, value] of Object.entries(values)) {
@@ -148,7 +145,6 @@ function withEnv(context: TestContext, values: Record<string, string | undefined
   });
 }
 
-/** Git sees only `globalConfig` (no system file, no identity in the environment), and never guesses an identity. */
 async function isolatedGit(context: TestContext, root: string, globalConfig: string): Promise<void> {
   const file = join(root, "gitconfig");
   await writeFile(file, globalConfig);
@@ -176,7 +172,6 @@ test("init --set-default finds the home folder without the HOME variable, which 
   const home = join(root, "home");
   const target = join(root, "brain");
   await mkdir(home);
-  // os.homedir() reads USERPROFILE on Windows and HOME elsewhere: on Windows HOME is removed, as on a tester's machine.
   withEnv(context, process.platform === "win32" ? { HOME: undefined, USERPROFILE: home } : { HOME: home });
   const init = await run(["init", target, "--no-git", "--set-default", "--json"]);
   assert.equal(init.code, 0, init.stderr);
@@ -189,7 +184,6 @@ test("init expands a leading ~/ (and ~\\ on Windows) in the brain path itself, a
   const root = await scratch(context);
   const home = join(root, "home");
   await mkdir(home);
-  // `~\` is a home path only on Windows; elsewhere a backslash is part of a file name (cli.md §5.1).
   assert.equal(expandHomePath("~\\x", "/h", "darwin"), "~\\x");
   assert.equal(expandHomePath("~\\x", "/h", "win32"), join("/h", "x"));
   const paths: Array<[string, string]> = [["~/slash-brain", "slash-brain"]];
@@ -234,8 +228,6 @@ test("init commits the new brain when Git has a name and email (cli.md §5.1 ste
   assert.deepEqual(init.json.data.git, { initialized: true, committed: true });
   assert.deepEqual(init.json.warnings, []);
 });
-
-// --- Line endings (spec/cli.md §5.1 step 3, §5.15 step 1d; 0.15.2, decision 0097) ---
 
 test("init writes .gitattributes, so Git keeps every text file LF in the working tree, Windows included", async (context) => {
   const root = await scratch(context);

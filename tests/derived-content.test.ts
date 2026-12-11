@@ -1,5 +1,3 @@
-// CC-183: derived content keeps eligibility (spec/eligibility.md §6 rule 5, §8; cli.md §5.8, §5.9, §5.13.1 "Views", §5.14.4 "Restricted notes").
-// Every brain here is the synthetic fixture with a synthetic input whose second version drops one paragraph.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +11,7 @@ import { brain } from "./pull-fixture.ts";
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
 const PROJECT = "prj-9x4t1b7e";
-const LIVE_NOTE = "dec-7k2m9q4x"; // "Use Supabase for auth": cites the fixture's own meeting, no changed input
+const LIVE_NOTE = "dec-7k2m9q4x";
 const LIVE_PATH = "knowledge/decisions/2026-12-03-use-supabase-for-auth.md";
 const V2 = "sources/notion/2026-12-10-extract-v2.md";
 const LIVE = "A live paragraph.";
@@ -28,16 +26,13 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
 
 const read = async (dir: string, id: string) => (await run(dir, ["query", "--read", id])).json.data.notes[0];
 
-/** The six report sections, the first holding `first`; `links` go in the Timeline, relative to `reports/`. */
 const reportBody = (first: string, links: string[]) => `## Where it stands\n\n${first}\n\n## Timeline\n\n${links.length === 0 ? "- None" : links.map((link) => `- 2026-12-03 · ${link}`).join("\n")}\n\n## Decisions in force\n\n- None\n\n## Open questions and risks\n\n- None\n\n## People involved\n\n- None\n\n## Gaps\n\n- None\n`;
 
-/** Give the second extract version the full capture time the brain records, so a report's freshness can be judged against it. */
 async function captureAt(dir: string, at: string): Promise<void> {
   const file = join(dir, V2);
   await writeFile(file, (await readFile(file, "utf8")).replace(/^captured: .*$/m, `captured: ${at}`));
 }
 
-/** A hand-written report, for the cases `report new` never writes. */
 async function handReport(dir: string, id: string, frontmatter: string, links = ""): Promise<void> {
   await mkdir(join(dir, "reports"), { recursive: true });
   await writeFile(join(dir, `reports/2026-12-10-${id}.md`), `---\nid: ${id}\ntype: view\ntitle: Hand report ${id}\ncreated: 2026-12-10\nupdated: 2026-12-10\nview_kind: report\nquestion: q\n${frontmatter}\n---\n\n${reportBody(`On track. ${links}`, [])}`);
@@ -52,7 +47,6 @@ test("a report that links a view resting on an excluded note is withheld, to any
   assert.ok(brief.includes("Pricing call"), "the Brief links the decision while its evidence is live");
   const briefId = /^id: (vw-[0-9a-z]{8})$/m.exec(brief)![1]!;
 
-  // A report on the Brief, and a second report on the first: two levels above the note.
   const first = await run(dir, ["report", "new"], { title: "Website: where we stand", question: "Where does the website stand?", body: reportBody("See the brief.", ["Brief ([Acme website brief](../projects/acme-website/brief.md))"]) });
   assert.equal(first.code, 0, first.stdout);
   const firstPath = first.json.data.path as string;
@@ -61,14 +55,13 @@ test("a report that links a view resting on an excluded note is withheld, to any
   for (const id of [briefId, first.json.data.id, second.json.data.id]) assert.equal((await read(dir, id)).status, "ok", `${id} is read while nothing is excluded`);
 
   await exclude();
-  await captureAt(dir, "2026-12-10T08:00:00Z"); // before the reports: only what they rest on can withhold them
+  await captureAt(dir, "2026-12-10T08:00:00Z");
   assert.deepEqual(await read(dir, briefId), { id: briefId, status: "withheld", reason: "restricted", cause: "dependency", rebuild: "views" }, "the Brief rests on the decision");
   assert.deepEqual(await read(dir, first.json.data.id), { id: first.json.data.id, status: "withheld", reason: "restricted", cause: "dependency", rebuild: "refresh" }, "a report on the Brief is withheld though it links no restricted note itself");
   assert.deepEqual(await read(dir, second.json.data.id), { id: second.json.data.id, status: "withheld", reason: "restricted", cause: "dependency", rebuild: "refresh" }, "and so is a report on that report");
   const candidates = (await run(dir, ["query", "--candidates", "website overview brief", "--types", "view"])).json.data.candidates.map((candidate: { id: string }) => candidate.id);
   assert.deepEqual(candidates.filter((id: string) => [briefId, first.json.data.id, second.json.data.id].includes(id)), [], "none is a candidate");
 
-  // Canonical material stays: the decision in its awaiting-cleanup form with its live line, and the fixture's live decision whole.
   const decision = await read(dir, note.id);
   assert.equal(decision.status, "ok");
   assert.equal(decision.title, null);
@@ -77,14 +70,12 @@ test("a report that links a view resting on an excluded note is withheld, to any
   assert.equal(live.status, "ok");
   assert.equal(live.title, "Use Supabase for auth");
 
-  // A cycle: a report that links a report that links the first is judged once, and withheld only for what the cycle rests on.
   await handReport(dir, "vw-cyc1a2b3", "generated_from: [vw-cyc4d5e6]\ngenerated_at: 2026-12-10T12:00:00Z", "[other](2026-12-10-vw-cyc4d5e6.md)");
   await handReport(dir, "vw-cyc4d5e6", "generated_from: [vw-cyc1a2b3]\ngenerated_at: 2026-12-10T12:00:00Z", "[other](2026-12-10-vw-cyc1a2b3.md)");
   assert.equal((await read(dir, "vw-cyc1a2b3")).status, "ok", "a cycle of live reports is read");
   await handReport(dir, "vw-cyc4d5e6", `generated_from: [vw-cyc1a2b3, ${note.id}]\ngenerated_at: 2026-12-10T12:00:00Z`, "[other](2026-12-10-vw-cyc1a2b3.md)");
   assert.equal((await read(dir, "vw-cyc1a2b3")).cause, "dependency", "the cycle rests on the restricted decision through its other report");
 
-  // `brain views` writes the decision by type and id, outside generated_from, so the regenerated Brief no longer rests on it.
   assert.equal((await run(dir, ["views", "--project", PROJECT])).code, 0);
   assert.equal((await read(dir, briefId)).status, "ok", "the regenerated Brief is read again");
 });
@@ -98,10 +89,9 @@ test("a report written before an exclusion stays withheld after the note is clea
   assert.equal((await read(dir, id)).status, "ok");
 
   await exclude();
-  await captureAt(dir, "2026-12-10T10:00:00Z"); // the exclusion came after the report
+  await captureAt(dir, "2026-12-10T10:00:00Z");
   assert.deepEqual(await read(dir, id), { id, status: "withheld", reason: "restricted", cause: "stale", rebuild: "refresh" });
 
-  // The cleanup: the restricted line removed, the note resolved for the input, the record reconciled.
   const file = join(dir, note.path);
   const cleaned = (await readFile(file, "utf8")).replace(/^SECRET .*\n/m, "").replace(/^sources:/m, `lineage_cleared: [${INPUT}]\nsources:`);
   await writeFile(file, cleaned);
@@ -131,7 +121,6 @@ test("a report whose provenance or freshness can't be read is withheld whole, na
   await captureAt(dir, "2026-12-10T08:00:00Z");
   assert.equal((await read(dir, "vw-unr0a1b2")).status, "ok", "readable provenance, written after the exclusion");
 
-  // A proposal is never evidence: a report resting on one, by generated_from or by a link, is withheld (cli §5.13.1, "Views").
   const proposal = /^id: (prp-[0-9a-z]{8})$/m.exec(await readFile(join(dir, "_proposals/2026-12-03-acme-launch-jan-feb.md"), "utf8"))![1]!;
   await handReport(dir, "vw-prp0a1b2", `generated_from: [${proposal}]\ngenerated_at: 2026-12-10T12:00:00Z`);
   assert.deepEqual(await read(dir, "vw-prp0a1b2"), { id: "vw-prp0a1b2", status: "withheld", reason: "restricted", cause: "dependency", rebuild: "refresh" }, "generated_from names a proposal");
@@ -155,7 +144,6 @@ test("a report whose provenance or freshness can't be read is withheld whole, na
 
 test("index.md, the JSON index and the views keep no title, alias or summary of a restricted note, and show one with a restricted claim by type and id (eligibility.md §6 rule 5)", async (context) => {
   const dir = await fixtureCopy(context);
-  // Whole: an unmapped remark in the lineage of the changed input. Part: a live line beside the excluded one.
   const { note: whole, exclude } = await excludableDecision(dir, SYNC, PROJECT, "unmapped");
   const wholeFile = join(dir, whole.path);
   await writeFile(wholeFile, (await readFile(wholeFile, "utf8")).replace(/^title: .*$/m, "title: Budget cut to 40,000").replace(/^summary: .*$/m, "summary: Budget cut to 40,000 for launch").replace(/^sources:/m, "aliases: ['budget 40,000']\ntags: [budget-40k]\nsources:"));
@@ -213,7 +201,6 @@ test("sync render publishes a withheld report as a notice, and a decision with a
   assert.equal(report.code, 0, report.stdout);
   const reportId = report.json.data.id as string;
   const render = async (id: string) => (await run(dir, ["sync", "render", "--ids", id])).json.data.items[0];
-  // A decision has no page since 0.16.0 (0099): it is published through its project's sections only.
   const skipped = async (id: string) => { const data = (await run(dir, ["sync", "render", "--ids", id])).json.data; return { items: data.items, skipped: data.skipped }; };
 
   assert.deepEqual(await skipped(note.id), { items: [], skipped: [{ id: note.id, reason: "NO_DATABASE" }] });
@@ -231,7 +218,6 @@ test("sync render publishes a withheld report as a notice, and a decision with a
   assert.equal(withheld.properties["Refresh asked"], undefined, "a notice is no refresh: Refresh asked stays as you ticked it");
   assert.equal(withheld.published["@git_body"], undefined, "and it sets no wording baseline");
 
-  // The Decision log section of the project page: the regenerated view shows the note by type and id.
   assert.equal((await run(dir, ["views", "--project", PROJECT])).code, 0);
   const project = await render(PROJECT);
   assert.ok(!JSON.stringify(project).includes("95,000") && !JSON.stringify(project).includes("Price set"));
@@ -246,7 +232,6 @@ test("a live line's link to a note in the awaiting-cleanup form, or restricted w
   const whole = made.json.data.created[0] as { id: string; path: string };
   const slug = (path: string) => path.split("/").pop()!.replace(/\.md$/, "");
   const name = (path: string) => path.split("/").pop()!;
-  // A live meeting line and a live decision line link both, and the fixture's eligible decision.
   const meeting = join(dir, "knowledge/meetings/2026-12-03-acme-sync.md");
   await writeFile(meeting, `${await readFile(meeting, "utf8")}\nSee [the price call](../decisions/${name(part.path)}), [the budget](../decisions/${name(whole.path)}) and [the auth choice](../decisions/2026-12-03-use-supabase-for-auth.md).\nAlso [titled](../decisions/${name(part.path)} "Price") and ![shown](<../decisions/${name(whole.path)}>), [by reference][p] and <../decisions/${name(part.path)}>.\n\n[p]: ../decisions/${name(part.path)} "Price"\n`);
   const decision = join(dir, LIVE_PATH);
@@ -270,7 +255,6 @@ test("a live line's link to a note in the awaiting-cleanup form, or restricted w
     assert.ok(!out.stdout.includes(path), "and no path");
   }
 
-  // Published: since 0.16.0 a decision has no Notion page, so its body reaches no Notion surface (0099).
   await approveNote(dir, LIVE_PATH);
   const page = (await run(dir, ["sync", "render", "--ids", LIVE_NOTE])).json.data;
   assert.deepEqual(page.skipped, [{ id: LIVE_NOTE, reason: "NO_DATABASE" }]);

@@ -9,8 +9,6 @@ import { parseFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
 import { parseNote, type Note } from "../src/lib/notes.ts";
 import { bodyHash } from "../src/lib/proposals.ts";
 
-// Links to old concept notes inside proposals (CC-136, dogfood #220, spec/cli.md §5.15 step 5a), planned on notes held in memory:
-// every text field of a proposal, the note it is read for, the before_hash rule, and the repair of links a converted brain missed.
 async function emptyRoot(context: TestContext): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "brain-plan-"));
   context.after(() => rm(root, { recursive: true, force: true }));
@@ -74,7 +72,6 @@ test("the plan rewrites each text field of a proposal for the note it is written
   const changes = r.changes as Array<{ content: string; before_hash?: string }>;
   assert.equal(changes[0]!.content, "[idea](idea.md)");
   assert.equal(changes[0]!.before_hash, bodyHash(newBody));
-  // Written for the concept, read from knowledge/concepts/ (from _proposals/ the link would reach no note) and written for knowledge/references/.
   assert.equal(changes[1]!.content, "[self](idea.md)");
   assert.equal((r.revisions as Array<{ previous: string }>)[0]!.previous, "[self](idea.md)");
   assert.equal((after(result, project.path).note as { body: string }).body, "[idea](../../knowledge/references/idea.md)");
@@ -94,7 +91,6 @@ test("the plan repairs missed links by file name, and names the ones it cannot p
     learned("knowledge/references/dup-2.md", "con-4d4d4d4d"),
     learned("knowledge/references/dup-3.md", "con-5e5e5e5e"),
     learned("knowledge/references/plain.md", "ref-6f6f6f6f"),
-    // A conversion numbers from -2, so -1 is no former concept's file.
     learned("knowledge/references/solo-1.md", "con-7g7g7g7g"),
   ];
   const quiet = plan(root, notes);

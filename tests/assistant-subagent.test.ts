@@ -6,7 +6,6 @@ import { test, type TestContext } from "node:test";
 
 import { brain, initCopy } from "./helpers.ts";
 
-// The Ultimate Assistant sub-agent (spec/assistant.md §10): a product-owned file that init and upgrade write and lint checks.
 const NOW = "2026-12-03T10:22:00Z";
 const AGENT = ".claude/agents/ultimate-assistant.md";
 const READER = ".claude/agents/brain-reader.md";

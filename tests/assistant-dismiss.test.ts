@@ -7,8 +7,6 @@ import { test } from "node:test";
 import { area, areaPage, domain, project, projectPage, taskPage, world } from "./assistant-world.ts";
 import { brain } from "./helpers.ts";
 
-// `brain assistant dismiss` and the dismissal store (spec/assistant.md §8, cli.md §5.31), and the lint rule `assistant-dismissals`.
-
 const NOW = "2026-11-06T10:22:00Z";
 const STORE = join("_assistant", "dismissals.json");
 
@@ -105,7 +103,6 @@ test("dismiss checks every item before writing: key shapes, a pair's order, unkn
   await refused({ dismissals: [{ key: taskKey, reason: "" }, { key: taskKey, remove: true }] }, "INPUT_INVALID");
   await refused({ dismissals: [{ key: taskKey, reason: "", remove: true }] }, "INPUT_INVALID");
   await refused({ dismissals: [{ key: taskKey, reason: "" }, { key: "area_empty:area-zzzzzzz9", reason: "" }] }, "UNKNOWN_ID");
-  // A remove isn't checked against the notes: a skip whose note was deleted can still be removed.
   const gone = await dismiss(root, { dismissals: [{ key: "area_empty:area-zzzzzzz9", remove: true }] });
   assert.equal(gone.code, 0, gone.stdout);
   assert.deepEqual(gone.json.data.items, [{ key: "area_empty:area-zzzzzzz9", result: "unchanged" }]);

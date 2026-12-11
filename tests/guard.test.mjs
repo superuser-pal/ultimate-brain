@@ -1,4 +1,3 @@
-// The guard's offline cases (CC-425, decision 0118 §2, §4): no network, a made-up workspace behind a fake fetch.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -10,7 +9,6 @@ const id = (n) => n.toString(16).padStart(32, "0");
 const ROOT = id(1), DATA = id(2), DB = id(3), SOURCE = id(4), ROW = id(5), CALLOUT = id(6);
 const OTHER = id(20), OTHER_DB = id(21), OTHER_SOURCE = id(22), OTHER_ROW = id(23), MOVED = id(24);
 
-// A workspace: the test space under ROOT, and a second space beside it.
 function world(options = {}) {
   const objects = {
     [ROOT]: { kind: "pages", parent: { type: "workspace", workspace: true } },
@@ -23,7 +21,6 @@ function world(options = {}) {
     [OTHER_DB]: { kind: "databases", parent: { type: "page_id", page_id: OTHER }, data_sources: [{ id: OTHER_SOURCE }] },
     [OTHER_SOURCE]: { kind: "data_sources", parent: { type: "database_id", database_id: OTHER_DB } },
     [OTHER_ROW]: { kind: "pages", parent: { type: "data_source_id", data_source_id: OTHER_SOURCE } },
-    // A row that was in the space and was moved to the other one.
     [MOVED]: { kind: "pages", parent: { type: "data_source_id", data_source_id: OTHER_SOURCE } },
   };
   const sent = [];

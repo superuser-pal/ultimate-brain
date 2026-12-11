@@ -11,11 +11,7 @@ import { excludableDecision } from "./exclusion-fixture.ts";
 import { approveNote, fixtureCopy, type CliRun } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
-// Decision 0121 §1 to §5 (0.19.0, CC-440): `brain area read` and `brain area brief` (spec/cli.md §5.40), the `area_read` view (schema §16.3.1),
-// the snapshot's `meetings_to_review` (assistant.md §2.1), render's Area brain brief and Project brief (cli.md §5.14.4), and `brain views`
-// leaving the read alone. Synthetic brains only: every name is invented.
-
-const NOW = AS_OF; // 2026-11-06T10:00:00Z, a Friday in 2026-W45
+const NOW = AS_OF;
 const WORK = domain("dom-aaaaaaa1", "Work");
 const CLIENTS = "area-aaaaaaa1";
 const FINANCE = "area-aaaaaaa2";
@@ -56,7 +52,6 @@ const NOTES = [
   decision("dec-aaaaaaa3", "An older call", "prj-aaaaaaa1", daysAgo(30)),
   proposal("prp-aaaaaaa1", "prj-aaaaaaa1"),
   proposal("prp-aaaaaaa2", "prj-aaaaaaa6"),
-  // The week's row: U1 cleaned in Clients, C1 waits in Clients, C2 waits in Finance; a row item is no session question.
   proposal("prp-aaaaaaa4", "prj-aaaaaaa3", { status: "applied", weekly: "2026-W45", decision: { action: "approve", decided_at: "2026-11-02T08:00:00Z", decided_by: "cleanup" } }),
   proposal("prp-aaaaaaa5", "dec-aaaaaaa1", { weekly: "2026-W45" }),
   proposal("prp-aaaaaaa6", "prj-aaaaaaa6", { weekly: "2026-W45" }),
@@ -65,11 +60,11 @@ const NOTES = [
 const SNAPSHOT = {
   ...snapshot({
     tasks: [
-      task(1, "Send the quote", { projects: [projectPage(1)], due: daysAgo(2) }), // overdue, in Clients through its project
-      task(2, "Pay the invoice", { areas: [areaPage(2)], due: daysAgo(2) }), // overdue, in Finance
-      task(3, "An old one", { projects: [projectPage(1)], due: daysAgo(5), status: "Done" }), // done: not overdue
-      task(4, "Call the printer", { areas: [areaPage(1)], due: daysAgo(-3) }), // ties with Acme website's end: a task first
-      task(5, "Dropped idea", { areas: [areaPage(1)], due: daysAgo(-1), status: "Won't Do" }), // dropped: no deadline
+      task(1, "Send the quote", { projects: [projectPage(1)], due: daysAgo(2) }),
+      task(2, "Pay the invoice", { areas: [areaPage(2)], due: daysAgo(2) }),
+      task(3, "An old one", { projects: [projectPage(1)], due: daysAgo(5), status: "Done" }),
+      task(4, "Call the printer", { areas: [areaPage(1)], due: daysAgo(-3) }),
+      task(5, "Dropped idea", { areas: [areaPage(1)], due: daysAgo(-1), status: "Won't Do" }),
     ],
     projects: [1, 2, 3, 4, 5, 6].map((n) => projectRow(n, `prj-aaaaaaa${n}`, ["", "Acme website", "Beta portal", "Cedar app", "Delta site", "Echo shop", "Ledger"][n]!)).concat([projectRow(7, "prj-aaaaaaa7", "Old thing", { status: "Done", archived: true })]),
     areas: [areaRow(1, CLIENTS, "Clients"), areaRow(2, FINANCE, "Finance")],
@@ -89,7 +84,6 @@ const LINES = {
   cleanup: "Clean-up: 1 cleaned · 1 waits for you in this week's review",
 };
 
-/** The week's report and its row in `_weekly/state.json` (weekly-review.md §2, §3.3, §9.5), by hand: only what the Clean-up line reads. */
 async function weekReport(root: string): Promise<void> {
   await mkdir(join(root, "reports"), { recursive: true });
   await mkdir(join(root, "_weekly"), { recursive: true });
@@ -152,11 +146,9 @@ test("area read gathers the changes since the last read, the projects and the fi
   assert.deepEqual(run.json.warnings, []);
   await assert.rejects(readFile(join(root, READ), "utf8"), "read writes nothing");
 
-  // Gone quiet is the assistant's project_stalled on the same snapshot (assistant.md §3.3), not a rule of its own.
   const stalled = await findings(root, SNAPSHOT, ["--signal", "project_stalled", "--scope", CLIENTS, "--limit", "20"]);
   assert.deepEqual(stalled.json.data.findings.map((finding: { subject: { title: string } }) => finding.subject.title).sort(), ["Beta portal", "Cedar app", "Delta site", "Echo shop"]);
 
-  // By title, ignoring case and spaces around it; the same data.
   const byTitle = await areaRead(root, ["  clients "]);
   assert.equal(byTitle.code, 0, byTitle.stdout);
   assert.equal(byTitle.json.data.inputs, data.inputs);
@@ -187,7 +179,6 @@ test("area brief writes the read whole, first in its own file, and logs it; with
   const lint = await brain(["lint", "--brain", root, "--json"]);
   assert.deepEqual(lint.json.data.issues.filter((issue: { path: string }) => issue.path === READ), [], "lint accepts the read");
 
-  // The unchanged rule: an hour later nothing changed since the read and its lines are the same, so nothing is written (0121 §3).
   const later = "2026-11-06T11:00:00Z";
   const reread = await areaRead(root, [CLIENTS], SNAPSHOT, later);
   assert.deepEqual(reread.json.data.previous, { as_of: NOW, by: "weekly", inputs: first.json.data.inputs });
@@ -224,7 +215,6 @@ test("the week after a read that had changes, a quiet week keeps it and its date
   assert.equal(kept.json.data.as_of, NOW, "last week's date");
   assert.equal(await readFile(join(root, READ), "utf8"), written, "the file and its date as they were");
 
-  // A new overdue task: no change in the notes, but a line moved, so the read is rewritten with Nothing new and the new line.
   const overdue = { ...snapshot({ tasks: [task(1, "Send the quote", { projects: [projectPage(1)], due: "2026-11-10" })], projects: [projectRow(1, "prj-aaaaaaa1", "Acme website")], areas: [areaRow(1, CLIENTS, "Clients")], as_of: nextWeek }), meetings_to_review: [] };
   const moved = await areaRead(root, [CLIENTS], overdue, nextWeek);
   assert.deepEqual(moved.json.data.changes, []);
@@ -298,7 +288,6 @@ test("each computed line is left out with nothing to show; without a live snapsh
   assert.deepEqual(live.json.data.lines, { waiting: "Waiting on you: 1 proposal waiting", gone_quiet: null, next_deadline: null, goals: null, cleanup: null },
     "a zero part is left out; a past end date, an Achieved goal and an archived goal's key result are none; no report for the week, no Clean-up");
 
-  // No snapshot (or Notion unreachable): meetings and tasks count nothing, the brain's parts still do.
   const withTasks = { ...snapshot({ tasks: [task(1, "Late", { areas: [areaPage(1)], due: daysAgo(3) })], projects: [projectRow(1, "prj-aaaaaaa1", "Acme website")], areas: [areaRow(1, CLIENTS, "Clients")] }), meetings_to_review: [{ page_id: page("d0", 1), title: "Sync", date: daysAgo(1), areas: [areaPage(1)] }] };
   assert.equal((await areaRead(root, [CLIENTS], withTasks)).json.data.lines.waiting, "Waiting on you: 1 meeting to review · 1 task overdue · 1 proposal waiting");
   for (const snap of [null, { as_of: AS_OF, notion: "unreachable", repos: [] }]) {
@@ -308,7 +297,6 @@ test("each computed line is left out with nothing to show; without a live snapsh
     assert.deepEqual(blind.json.warnings.map((warning: { code: string }) => warning.code), ["NO_SNAPSHOT"]);
   }
 
-  // Nothing at all: only As of, Highlights and Recommendation.
   const bare = await world(context, [WORK, area(CLIENTS, "Clients", { domain: "dom-aaaaaaa1" })]);
   const brief = await areaBrief(bare, [CLIENTS, "--by", "session"], { highlights: ["Nothing new."], recommendation: null }, null);
   assert.equal(brief.code, 0, brief.stdout);
@@ -319,7 +307,7 @@ test("each computed line is left out with nothing to show; without a live snapsh
 test("Clean-up reads only this week's report: an earlier week's clean-up is never shown under a later As of", async (context) => {
   const root = await world(context, NOTES);
   await weekReport(root);
-  const nextWeek = "2026-11-10T10:00:00Z"; // 2026-W46: the W45 report is not this week's
+  const nextWeek = "2026-11-10T10:00:00Z";
   assert.equal((await areaRead(root, [CLIENTS], SNAPSHOT, nextWeek)).json.data.lines.cleanup, null);
   assert.equal((await areaRead(root, [CLIENTS, "--week", WEEK_REPORT], SNAPSHOT, nextWeek)).json.data.lines.cleanup, LINES.cleanup, "--week names it");
   const finance = await areaRead(root, [FINANCE]);
@@ -329,7 +317,6 @@ test("Clean-up reads only this week's report: an earlier week's clean-up is neve
 test("a restricted note is left out of what the read rests on, and the read never names it", async (context) => {
   const dir = await fixtureCopy(context);
   const now = "2026-12-10T09:00:00Z";
-  // Whole: an unmapped remark in the lineage of the changed input. Part: a live line beside the excluded one (the awaiting-cleanup form).
   const { note: whole, exclude } = await excludableDecision(dir, "mtg-8c4n2p7w", "prj-9x4t1b7e", "unmapped");
   const secret = "Pricing was 95,000.";
   const made = await brain(["note", "new", "--input", await file(dir, "note", { notes: [{ type: "decision", title: "Price set at 95,000", frontmatter: { summary: "Price set at 95,000.", date: "2026-12-04", assessment: "accepted", projects: ["prj-9x4t1b7e"], sources: ["mtg-8c4n2p7w"] }, body: `Vendor stays Acme. ^[src-ex1a3b4c#¶1:${passageHash("A live paragraph.")}]\n\nThe price is set at 95,000. ^[src-ex1a3b4c#¶2:${passageHash(secret)}]\n` }] }), "--brain", dir, "--now", now, "--json"]);
@@ -373,20 +360,16 @@ test("render: the Area brain brief holds the read, then the facts; without a rea
   assert.deepEqual(Object.keys(projectItem.sections), ["Project brief", "Decision log"]);
   assert.ok(!JSON.stringify(projectItem).includes("Launch moved to February"), "no other page gets the read");
 
-  // A page published before 0.19.0 recorded its content under "Brief": the new key changes the hash, so the next render sends the area
-  // once, as "Area brain brief"; the skill then finds the page's "Brief" toggle (cli §5.14.4).
   const oldHash = `sha256:${createHash("sha256").update(JSON.stringify({ Brief: factsText })).digest("hex")}`;
   const old = await run(["sync", "record", "--input", await file(dir, "record", { records: [{ id: "area-2m7c4h8n", notion: areaItem.page_id, synced_at: now, published: { ...areaItem.published, "@content": oldHash } }] })]);
   assert.equal(old.code, 0, old.stdout);
   const resent = (await run(["sync", "render", "--changed"])).json.data.items.find((item: { id: string }) => item.id === "area-2m7c4h8n");
   assert.deepEqual(Object.keys(resent.sections), ["Area brain brief"], "a page still holding Brief gets the new key's content");
 
-  // Recorded, the area isn't sent again; an edit in Notion is never read back, and the next read replaces the toggle's content.
   const record = await run(["sync", "record", "--input", await file(dir, "record", { records: [{ id: "area-2m7c4h8n", notion: areaItem.page_id, synced_at: now, published: areaItem.published }] })]);
   assert.equal(record.code, 0, record.stdout);
   const changed = async () => (await run(["sync", "render", "--changed"])).json.data.items.find((item: { id: string }) => item.id === "area-2m7c4h8n");
   assert.equal(await changed(), undefined);
-  // Something new in the area the week after: the next read is written.
   const projectFile = join(dir, "projects/acme-website/project.md");
   await writeFile(projectFile, (await readFile(projectFile, "utf8")).replace(/^updated: .*$/m, "updated: 2026-12-15"));
   const next = await brain(["area", "brief", "area-2m7c4h8n", "--input", await file(dir, "brief", { highlights: ["Launch confirmed."], recommendation: null }), "--by", "weekly", "--brain", dir, "--now", "2026-12-17T09:00:00Z", "--json"]);
@@ -400,7 +383,6 @@ test("brain views leaves the read and its date as they are, and the Documents mo
   assert.equal((await brain(["views", "--brain", root, "--now", NOW, "--json"])).code, 0);
   assert.equal((await areaBrief(root, [CLIENTS, "--by", "weekly"], INPUT)).code, 0);
   const read = await readFile(join(root, READ), "utf8");
-  // A change in the area rebuilds the facts; the read stays.
   const decisionPath = join(root, "knowledge/decisions/dec-aaaaaaa1.md");
   await writeFile(decisionPath, (await readFile(decisionPath, "utf8")).replace("title: Use a static site", "title: Use a static site generator"));
   const views = await brain(["views", "--brain", root, "--now", "2026-11-07T09:00:00Z", "--json"]);
