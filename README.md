@@ -13,11 +13,11 @@ This repository is the **product**: CLI, agent skills, schema, templates and the
 Ultimate Brain works end to end, and you are among the first people to use it outside its author's own setup.
 
 - **What may change.** Setup steps, wording and the Notion template change between versions. An update may ask you to run one more step.
-- **Your notes are safe from the product.** They are Markdown files in a Git repository on your computer: every change is a commit you can undo, and nothing your brain knows changes without your approval. Keep the backup on.
+- **Your notes are safe from the product.** They are Markdown files in a Git repository on your computer, and every change the brain saves there can be undone. New notes go in as drafts. A change to something your brain already knows waits for your yes, apart from a few small things such as repairing a broken link: [PRIVACY.md](PRIVACY.md) lists them. Keep the backup on.
 - **Your data.** Read [PRIVACY.md](PRIVACY.md) before you add client material.
 - **Expect issues and bugs** during the beta, with Claude Code, with Codex and with Gemini, which has only been tried in passing. When you find one, tell us.
 - **Updating, going back and uninstalling:** [Update](#update), below.
-- **Telling us what happened.** Open an issue on this repository with the **Beta feedback** template. Issues are public and appear under your GitHub name, so paste no notes, client names, Notion links or tokens. At the end of setup your agent offers to send a short report of counts and codes the same way, only if you say yes.
+- **Telling us what happened.** When Ultimate Brain itself goes wrong, say "report this problem" to your agent. It shows you a short report of versions, settings, counts and error codes, with nothing from your notes, and sends it only if you say yes. For anything else, open an issue on this repository with the **Beta feedback** template. Both are public and appear under your GitHub name, so paste no notes, client names, Notion links or tokens. At the end of setup your agent offers to send a short report of counts and codes the same way, only if you say yes.
 
 ## Get started
 
@@ -177,7 +177,7 @@ brain --version
 brain init ~/brain --set-default
 ```
 
-This makes `~/brain`: a Git repository of Markdown notes, where everything your brain knows lives. Choose another folder if you like. `--set-default` lets `brain` find it from anywhere.
+This makes `~/brain`: a Git repository of Markdown notes, where everything your brain knows lives. Choose another folder if you like, but an ordinary one, never a temporary folder: there, Claude Code may not load your brain's rules. `--set-default` lets `brain` find it from anywhere.
 
 ### 5. Say "set up my brain"
 
@@ -206,7 +206,7 @@ Your agent walks you through the rest, one step at a time: your settings, connec
 - **Meetings that feed your brain:** Notion AI, another tool or your agent writes the minutes, you set the meeting Ready, and the next catch-up turns it into your tasks and notes.
 - **Notion Brain Assistant's skills:** in Notion, with its buttons, when you have Notion credits (ask it "Run Today"); otherwise ask your agent for the same skills ("what's due today").
 - **A first check that passed:** tasks that are really yours, a report on your main project, notes in the right place, and an answer that cites its source.
-- **A schedule, if you keep it:** on a Mac or on Windows, your computer starts your agent (Claude Code or Codex) for the weekly review every Monday at 08:00 and a catch-up every day at 07:30, or at the times you choose. The weekly review is a row in your Notion Inbox: tick what you agree with, set it Ready, and the next catch-up does it.
+- **A schedule, if you keep it:** on a Mac or on Windows, your computer starts Claude Code for the weekly review every Monday at 08:00 and a catch-up every day at 07:30, or at the times you choose. A scheduled run in Codex isn't ready yet: use Claude Code for the schedule, even if you work in Codex. The weekly review is a row in your Notion Inbox: tick what you agree with, set it Ready, and the next catch-up does it.
 
 ### Later: your folders and your Domains
 
@@ -215,11 +215,32 @@ Two parts you turn on when you need them, by saying so in your agent. Each with 
 - **Factories.** A Factory is a working folder where agents build. Say "link the repo at ~/code/acme-api" in your brain folder, or "connect this work to Notion" in any other folder, and answer one message part by part. In Notion it has your tasks for it and an overview of what is being built, as fresh as the last session or catch-up. Write a task *Speed up login* with that Factory: the next session in the folder lists it, agrees with you how, and builds. The folder's detailed plan stays in the folder.
 - **Domain homes.** Say "turn on domains" to group your areas by part of your life or work. Home then opens with one card per Domain, and a card opens that Domain's page: what needs you there, its tasks, projects, meetings and documents.
 
+### What to say, day to day
+
+Say these to your agent in your brain folder. Each one is explained in [docs/setup.md](docs/setup.md#day-to-day), and your agent answers "how do I…?" from its own guide.
+
+| You want to | Say |
+|---|---|
+| Set a rule for how your brain works | "from now on, keep minutes under one page" |
+| See what it uses about you | "what do you use about me here?" |
+| See what runs by itself | "what runs on its own?" |
+| Pause the schedule while you're away | "pause my schedule until 5 January", "resume my schedule" |
+| Deal with a scheduled run that was missed | "catch up", "weekly review" or "skip it" |
+| See what waits for you under the prompt | "show my brain in the status line" |
+| Bring in mail you labelled in Gmail | "bring in my emails labelled For the brain" once, then "pull my tagged mail" |
+| Let it read a Notion database of yours | "connect my Reading list database" |
+| Take your context to another app | "make my context pack for ChatGPT", or "for Claude" |
+| Fix or finish the backup | "fix my backup", "save my changes" |
+| Answer for a change it didn't see you agree to | "that change is mine" |
+| Report a fault in Ultimate Brain | "report this problem" |
+
+Google Drive, Google Sheets, Slack and an extension for Claude Desktop come in 0.21.0.
+
 Why each step is there, every setting, and what to do when something fails: [docs/setup.md](docs/setup.md).
 
 Where your data goes, and what the review rules do and don't protect: [PRIVACY.md](PRIVACY.md). To report a security problem: [SECURITY.md](SECURITY.md).
 
-**Something went wrong, or felt hard?** Tell your agent "show my setup report". It shows a short report with no names or content, and sends it to us only if you say yes.
+**Something went wrong, or felt hard?** During setup, tell your agent "show my setup report"; later, "report this problem". Each shows a short report with no names or content, and sends it to us only if you say yes.
 
 ## Update
 
@@ -231,6 +252,8 @@ brain upgrade
 ```
 
 `brain upgrade` refreshes the brain's product-owned rules and skills, then commits and pushes. It never touches your notes. Your uncommitted work stays as it is and out of its commit; when a change of yours is in a file it must write, it stops before writing and lists each such file with what to do.
+
+**Coming from a version before 0.20.0 with a schedule on?** Say "schedule my brain" to your agent once, after the upgrade, on the computer that runs it. What else changes: [Coming to 0.20.0](docs/setup.md#updating-later).
 
 To undo an upgrade, or to remove Ultimate Brain from your computer: [Going back to an earlier version](docs/setup.md#going-back-to-an-earlier-version) and [Uninstalling](docs/setup.md#uninstalling).
 

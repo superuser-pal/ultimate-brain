@@ -42,21 +42,24 @@ test("no guide says Windows can't schedule, or that every weekly decision is mad
   assert.deepEqual(found, []);
 });
 
-test("setup's guide offers the two slots on a Mac and on Windows, with either agent, and says what the computer needs", async () => {
+test("setup's guide offers the two slots on a Mac and on Windows, with Claude Code, and says what the computer needs", async () => {
   const setup = await read("docs/setup.md");
   const item = section(setup, "12. **The schedule.**", "13. **How the brain talks to you.**");
   assert.ok(item.includes("Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either."));
   assert.match(item, /launchd on a Mac, Task Scheduler on Windows/);
-  assert.match(item, /`claude -p`, with Codex `codex exec`/);
+  assert.match(item, /`claude -p`/);
+  assert.match(item, /A scheduled run in Codex isn't ready yet/);
+  assert.doesNotMatch(item, /codex exec|is woken/);
   for (const row of ["| Asleep |", "| Off |", "| You're logged out |"]) assert.ok(item.includes(row), row);
-  assert.match(item, /https:\/\/learn\.microsoft\.com\/en-us\/windows\/win32\/taskschd\/tasksettings-waketorun/);
-  assert.match(item, /https:\/\/developer\.apple\.com\/library\/archive\/documentation\/MacOSX\/Conceptual\/BPSystemStartup\/Chapters\/ScheduledJobs\.html/);
+  assert.match(item, /a run missed while it was asleep or off runs within about 15 minutes of when you're back/);
   assert.match(item, /accept its trust dialog/);
+  for (const command of ["claude setup-token", "brain schedule token set", "brain schedule token remove"]) assert.ok(item.includes(command), command);
   assert.match(item, /`brain schedule remove --here`/);
   assert.match(setup, /\| 8 \| The schedule \| Keep, change or decline two times/);
   assert.match(setup, /### The schedule didn't install \(`schedule-not-loaded`\)/);
   const uninstall = section(setup, "## Uninstalling", "\n## ");
   assert.match(uninstall, /Task Scheduler tasks named `eu\.ultimate-brain\.\*`/);
+  assert.match(uninstall, /`claude setup-token` makes\)[^\n]*Keychain[^\n]*Credential Manager[^\n]*`brain schedule remove --here`/);
 });
 
 test("Weekly review reads the two parts, decides nothing in the row, and ends with tick, then Ready", async () => {
@@ -103,13 +106,15 @@ test("the views guide, the design and the template describe the weekly row witho
   assert.match(await read("notion/TEMPLATE.md"), /0\.17\.0's weekly row changes only Notion Brain Assistant's texts, in migration 0030's part D, and adds no Example row/);
 });
 
-test("the principles and the parity epic say scheduling is delivered in 0.17.0, with the Mac's powered-off gap deferred", async () => {
+test("the principles and the parity epic say scheduling is delivered in 0.17.0, with the Mac's powered-off gap closed in 0.20.0 and the audit left", async () => {
   const principles = section(await read("docs/design-principles.md"), "## 7.", "\n## ");
   assert.match(principles, /Its first known gap, scheduling, is delivered in 0\.17\.0/);
-  assert.match(principles, /a Mac that is off at a slot skips that run/);
+  assert.match(principles, /a Mac that is off at a slot skipped that run/);
+  assert.match(principles, /0\.20\.0 closes that one:[^\n]*What 0\.20\.0 leaves is the audit/);
   const epic = section(await read("docs/v2-ideas.md"), "### Epic: identical capabilities on macOS and Windows", "\n### ");
   assert.match(epic, /\*\*Delivered in 0\.17\.0 by \[0110\]/);
   assert.match(epic, /One difference stays named and deferred past 0\.17\.0/);
+  assert.match(epic, /\*\*Closed in 0\.20\.0\*\*[^\n]*\*\*What 0\.20\.0 leaves:\*\*/);
 });
 
 test("migration 0030's part D: the three texts by hand, each with its already-done check, and a read-back on a synthetic two-part row", async () => {
