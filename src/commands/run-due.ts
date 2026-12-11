@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } from "../lib/agent-start.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
+import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { JOB_TABLE } from "../lib/job-table.ts";
 import { journalExists } from "../lib/journal.ts";
 import {
@@ -118,7 +119,12 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     let outcome = ended;
     if (outcome.outcome === "complete" || outcome.outcome === "waiting" || (outcome.outcome === "failed" && (outcome.reason === "exit" || outcome.reason === "no-outcome"))) {
       const outside = await outsideWriteList(root, JOB_TABLE[chosen.job].writeList, baseline);
-      if (outside.length > 0) outcome = { outcome: "failed", reason: "wrote-outside", paths: outside };
+      if (outside === null) outcome = { outcome: "failed", reason: "git-unreadable" };
+      else if (outside.length > 0) outcome = { outcome: "failed", reason: "wrote-outside", paths: outside };
+    }
+    if (chosen.job === "catch-up" && outcome.outcome === "complete") {
+      const leftOut = await leftOutBy(root, running);
+      if (leftOut !== null) outcome = { outcome: "failed", reason: "incomplete", ...leftOut };
     }
     const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome) };
     await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));
@@ -128,7 +134,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   }
 }
 
-type Ended = ReadOutcome & { paths?: string[] };
+type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[] };
 
 function recordOf(outcome: Ended): Partial<Run> {
   const out: Partial<Run> = { outcome: outcome.outcome };
@@ -140,6 +146,8 @@ function recordOf(outcome: Ended): Partial<Run> {
   if (outcome.reason !== undefined) out.reason = outcome.reason;
   if (outcome.exit !== undefined) out.exit = outcome.exit;
   if (outcome.paths !== undefined) out.paths = outcome.paths;
+  if (outcome.open !== undefined) out.open = outcome.open;
+  if (outcome.places !== undefined) out.places = outcome.places;
   return out;
 }
 

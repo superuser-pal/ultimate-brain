@@ -1,0 +1,14 @@
+# The weekly run's pull (before it publishes)
+
+`brain sync render` publishes only behind a pull at most 3 hours old (brain-sync [references/publishing.md](../../brain-sync/references/publishing.md)), so an edit the user made in Notion is never written over. The weekly run reads and plans, and **applies nothing**: the user's edits stay for the next catch-up, and render leaves out each value they changed.
+
+Only when this run publishes: unattended with `publish: ask`, or when step 2 couldn't read Notion, skip all of this. When this session already pulled, use that plan while it is current. Otherwise, after step 9's commit:
+
+1. **Read** as brain-sync's Pull step 2 says. Step 2's snapshot of this skill is another file and doesn't count.
+2. **Save the replies and snapshot** as its step 3 says, in a new folder beside `weekly_snapshot`, `<base>.pull-<run id>/`: the replies in `notion/`, then `brain sync snapshot --input <folder>/notion --output <folder>/snapshot.json`. Never reuse an earlier run's folder: its files count as old.
+3. **Plan** once: `brain sync plan --input <folder>/snapshot.json`, its `data` saved as `<folder>/plan.json`. Stop there: no `sync apply`.
+4. **Render** every item of this run with `--plan <folder>/plan.json`.
+
+A refusal has its next step in publishing.md's table; take it once. Where that step is `sync apply`, or when the pull fails, publish nothing: the failure is `Notion read`, the report stays in Git, and the next publication sends it. `record` already ran with `publish` true, so say `not published` in the run's lines.
+
+A weekly review published as a Documents row in 0.15.x stays there as history: render skips it (`HISTORY`).

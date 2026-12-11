@@ -1,9 +1,7 @@
-// Synthetic weeks for the `brain weekly` tests (spec/weekly-review.md §14, CC-253). Every name is invented. The skill's model work is played by
-// `judge` (a fixed reading of each cluster) and `prose` (one bullet per shown change), so the CLI's half is tested on its own.
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { brain, withPassages, type CliRun } from "./helpers.ts";
+import { agreeAllNotes, brain, withPassages, type CliRun } from "./helpers.ts";
 
 process.env.TZ = "UTC";
 
@@ -15,13 +13,8 @@ async function file(root: string, value: unknown): Promise<string> {
   return path;
 }
 
-/** The test brain's home: the hand-off files go to <home>/.ultimate-brain/weekly/, beside the brain, never in it. */
 export const homeOf = (root: string) => dirname(root);
 
-/**
- * Run `brain weekly plan`. Its data is the short summary (planSummary); `summary` keeps it, and `json.data` becomes the full plan read from the
- * saved hand-off file, so tests can look at the candidates. A quiet plan saves no file: `json.data` stays the summary.
- */
 export async function plan(root: string, snap: unknown, now: string): Promise<CliRun & { summary?: any }> {
   const run: CliRun & { summary?: any } = await brain(["weekly", "plan", "--brain", root, "--snapshot", await file(root, snap), "--now", now, "--json"], homeOf(root));
   if (run.code === 0 && typeof run.json.data.file === "string") {
@@ -40,7 +33,6 @@ export async function record(root: string, input: unknown, now: string): Promise
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (date: string) => `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
 
-/** The skill's prose for Your week (weekly-review.md §3.2), written from the plan: In short, one Highlight per shown change (at most 6), Focus first. */
 export function prose(planData: any): { in_short: string; highlights: string[]; focus_first: string[] } {
   const label = (kind: string) => kind[0]!.toUpperCase() + kind.slice(1);
   const link = (change: any) => (change.path === null ? `[task](${change.url})` : `[${change.title}](../${change.path})`);
@@ -55,10 +47,8 @@ export function prose(planData: any): { in_short: string; highlights: string[]; 
 }
 
 export type Judge = (cluster: any) => any | null;
-/** The skill's verdict on one correction target (weekly-review.md §8.2); null leaves it unjudged (omitted, §10). */
 export type Correct = (claim: any, target: any) => "restatement" | "independent" | "historical" | "uncertain" | null;
 
-/** The proposal step 8 writes for a new item (weekly-review.md §6.2), all pending. */
 function proposalFor(item: any, planData: any, source: string): Record<string, unknown> {
   if (item.stream === "knowledge") {
     const finding = item.finding;
@@ -71,14 +61,12 @@ function proposalFor(item: any, planData: any, source: string): Record<string, u
   if (rec.action === "set_project_status") return { ...base, database: "projects", target: subject.id, page: subject.page_id, page_title: subject.title, property: "status", value_before: subject.current.status, value_after: rec.value };
   if (rec.action === "archive_area") return { ...base, database: "areas", target: subject.id, page: subject.page_id, page_title: subject.title, property: "archived", value_before: false, value_after: true };
   if (rec.action === "set_task_status") return { ...base, database: "tasks", page: subject.page_id, page_title: subject.title, property: "status", value_before: subject.current.status, value_after: rec.value };
-  // no_area (0.19.0): a placement's why is its evidence text, as assistant.md §6.3 writes it.
   if (rec.action === "place_note") return { kind: "set_field", target: subject.id, field: "area", after: rec.value, why: found.why ?? "no Area (synthetic)", source, finding: item.key };
   throw new Error(`no synthetic proposal for ${rec.action}`);
 }
 
 export interface Week { plan: CliRun; select?: CliRun; record?: CliRun; proposals: string[]; input?: any }
 
-/** Steps 3 to 8 of a run (weekly-review.md §1): plan, the skill's judgments played by `judge`, select, and the new proposals. */
 export async function prepare(root: string, snap: any, now: string, options: { judge?: Judge; judgeOnly?: number; correct?: Correct; nextSteps?: Array<{ key: string; task_title: string; why: string }> } = {}): Promise<{ plan: CliRun; select?: CliRun; proposals: Array<{ key: string; proposal: string }> }> {
   const planned = await plan(root, snap, now);
   if (planned.code !== 0) throw new Error(`plan failed: ${planned.stdout}${planned.stderr}`);
@@ -87,8 +75,6 @@ export async function prepare(root: string, snap: any, now: string, options: { j
   const judged = planData.clusters.slice(0, options.judgeOnly ?? planData.clusters.length);
   const findings = judged.map((cluster: any) => options.judge?.(cluster) ?? null).filter((finding: any) => finding !== null);
   const strip = ({ field: _f, before: _b, after: _a, why: _w, proposal: _p, ...rest }: any) => rest;
-  // The scheduled run's way: the plan by its input_hash, never copied into the input (cli.md §5.34).
-  // A target already waiting for a decision (pending) is not judged again (§8.2).
   const corrections = planData.corrections.flatMap((claim: any) => claim.targets.filter((target: any) => target.pending === null)
     .map((target: any) => ({ claim: claim.claim, note: target.note, verdict: options.correct?.(claim, target) ?? null })).filter((judgment: any) => judgment.verdict !== null));
   const selectInput = { input_hash: planData.input_hash, judged: { clusters: judged.map((cluster: any) => cluster.key), findings: findings.map(strip), corrections, ...(options.nextSteps === undefined ? {} : { next_steps: options.nextSteps }) } };
@@ -98,7 +84,6 @@ export async function prepare(root: string, snap: any, now: string, options: { j
   const source = `agent:brain-weekly-review/${now.replace(/[-:]/g, "")}`;
   for (const item of selected.json.data.items.filter((candidate: any) => candidate.write)) {
     if (item.proposal_input !== undefined) {
-      // A correction group, a next step or a mechanical item is written as select hands it over (weekly-review.md §6.2, §8.4).
       const created = await brain(["proposal", "new", "--brain", root, "--input", await file(root, { proposals: item.proposal_input }), "--now", now, "--json"]);
       if (created.code !== 0) throw new Error(`proposal new failed: ${created.stdout}${created.stderr}`);
       const group = (created.json.data.created.find((entry: any) => entry.kind === "review_notes") ?? created.json.data.created[0])?.id ?? created.json.data.skipped[0]?.existing;
@@ -115,7 +100,6 @@ export async function prepare(root: string, snap: any, now: string, options: { j
   return { plan: planned, select: selected, proposals };
 }
 
-/** One run of the weekly flow (weekly-review.md §1 steps 3 to 9). */
 export async function runWeek(root: string, snap: any, now: string, options: { judge?: Judge; judgeOnly?: number; correct?: Correct; nextSteps?: Array<{ key: string; task_title: string; why: string }>; cleaned?: unknown[]; mode?: "attended" | "unattended"; publish?: boolean; prose?: (planData: any) => { in_short: string; highlights: string[]; focus_first: string[] } } = {}): Promise<Week> {
   const prepared = await prepare(root, snap, now, options);
   if (prepared.select === undefined) return { plan: prepared.plan, proposals: [] };
@@ -125,7 +109,6 @@ export async function runWeek(root: string, snap: any, now: string, options: { j
   return { plan: prepared.plan, select: prepared.select, record: recorded, proposals: prepared.proposals.map((entry) => entry.proposal), input: recordInput };
 }
 
-/** Decide proposals in chat (`brain apply`): approve or reject. */
 export async function decide(root: string, proposal: string, action: "approve" | "reject", at: string): Promise<CliRun> {
   return brain(["apply", "--brain", root, "--input", await file(root, { decisions: [{ proposal, action, decided_at: at, decided_by: "chat" }] }), "--now", at, "--json"]);
 }
@@ -134,15 +117,14 @@ export async function readText(root: string, path: string): Promise<string> {
   return readFile(join(root, path), "utf8");
 }
 
-/** Append a body to notes written by `world` (which writes frontmatter only). */
 export async function bodies(root: string, entries: Record<string, string>): Promise<void> {
   for (const [path, text] of Object.entries(entries)) {
     const full = join(root, path);
     await writeFile(full, `${await readFile(full, "utf8")}\n${text}\n`);
   }
+  await agreeAllNotes(root);
 }
 
-/** Edit brain.json in place: the Notion databases a notion_change needs, the modules, settings. */
 export async function configure(root: string, change: (config: any) => void): Promise<void> {
   const path = join(root, "brain.json");
   const config = JSON.parse(await readFile(path, "utf8"));
@@ -154,7 +136,6 @@ export const withDatabases = (config: any) => {
   config.notion.databases = { ...config.notion.databases, projects: "a1000000-0000-4000-8000-00000000000a", areas: "a1000000-0000-4000-8000-00000000000b" };
 };
 
-/** Every file under the brain with a hash of its content: a quiet run leaves it identical. */
 export async function tree(root: string): Promise<string[]> {
   const { createHash } = await import("node:crypto");
   const { readdir } = await import("node:fs/promises");
@@ -168,7 +149,6 @@ export async function tree(root: string): Promise<string[]> {
   return out.sort();
 }
 
-/** The `weekly` log lines of the brain, oldest first. */
 export async function weeklyLines(root: string): Promise<string[]> {
   const { readdir } = await import("node:fs/promises");
   const lines: string[] = [];
@@ -178,7 +158,6 @@ export async function weeklyLines(root: string): Promise<string[]> {
   return lines;
 }
 
-/** The proposal files of the brain. */
 export async function proposalFiles(root: string): Promise<string[]> {
   const { readdir } = await import("node:fs/promises");
   return (await readdir(join(root, "_proposals")).catch(() => [] as string[])).filter((name) => name.endsWith(".md")).sort();

@@ -5,6 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { AGREED_PATH, baselineNotes, serializeAgreed } from "../lib/agreed.ts";
 import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
@@ -105,6 +106,13 @@ export const initCommand: Command = {
       await atomicWriteFile(root, "index.md", index);
     }
 
+    if (await exists(join(root, AGREED_PATH))) skipped.push(AGREED_PATH);
+    else {
+      await ensureDirectory(root, dirname(AGREED_PATH));
+      await atomicWriteFile(root, AGREED_PATH, serializeAgreed(baselineNotes((await scanNotes(root)).notes)));
+      created.push(AGREED_PATH);
+    }
+
     const logPath = `log/${now.toISOString().slice(0, 7)}.md`;
     const hadLog = await exists(join(root, logPath));
     await appendLog(root, now, [{ op: "init", id: "-", title: owner, pairs: [["schema", 1]] }]);
@@ -115,8 +123,9 @@ export const initCommand: Command = {
     const competing = competingCopies({ treeRoot: root, names: manifest.skills.map((skill) => skill.name), home: homeOf(environment.env), brainRoot: root });
     if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
     const git = await initializeGit(root, args.options["no-git"] === true, warnings);
-    const secretScan = git.initialized ? await installSecretScanHook(root, false) : { state: "not_git" as const, reason: null };
-    warnings.push(...hookWarnings(secretScan));
+    const hook = git.initialized ? await installSecretScanHook(root, false) : null;
+    const secretScan = hook?.result ?? { state: "not_git" as const, reason: null };
+    if (hook !== null) warnings.push(...hookWarnings(hook));
     let defaultConfig: { written: boolean; path_abs: string | null; previous: unknown };
     if (args.options["set-default"] === true) {
       defaultConfig = await writeDefaultConfig(root, home);

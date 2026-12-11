@@ -1,4 +1,3 @@
-// release.mjs: its checks before any change, the CHANGELOG it writes, the tag, the publish and the push, and the version checks.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -157,7 +156,6 @@ test("release 0.4.0 refuses missing task-row changelog data and invalid done suf
 });
 
 test("release refuses a version no task row has, dry run or not, before any change (#250)", (t) => {
-  // No row for 0.4.1 at all, on a dry run; only a dropped one, on a real run.
   for (const [tasks, dryRun] of [
     [undefined, true],
     ["### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n\n### CX-2 · Two · `dropped`\n**Release:** 0.4.1\n**Changelog:** Two\n", false],

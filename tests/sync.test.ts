@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
-import { approveNote, brain, fixtureCopy } from "./helpers.ts";
+import { approveNote, fixtureCopy } from "./helpers.ts";
+import { asIfPlanned, brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const MARIA = "per-3h8w2n6c";
@@ -273,8 +274,6 @@ test("sync apply creates a Notion-created note with its lifecycle and writes a c
   assert.match(log, /proposal-new prp-[0-9a-z]{8} "Maria López: Role → Product lead" kind=notion_correction target=per-3h8w2n6c/);
 });
 
-// --- sync apply runs creates in relation order (cli §5.14.3, CC-113) ---------------------------
-
 const page = (n: number) => `d1130000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const fromNotion = (type: string, id: string, title: string, n: number, frontmatter: Record<string, unknown> = {}) =>
   ({ type, id, title, lifecycle: "draft", frontmatter: { summary: title, notion: page(n), sources: [`notion:${page(n)}`], ...frontmatter }, body: "" });
@@ -322,7 +321,6 @@ test("sync apply reports creates in a relation cycle and still applies the rest"
     ["org-6z8x2c4v", "applied", undefined],
     ["org-2a4s6d8f", "failed", "RELATION_CYCLE"],
   ]);
-  // A create naming its own id is no cycle: whatever lint says of it, it is not RELATION_CYCLE.
   assert.notEqual(results(run)[4][2], "RELATION_CYCLE");
   const log = await readFile(join(dir, "log/2026-12.md"), "utf8");
   assert.match(log, /sync-create org-6z8x2c4v "Vandelay"/);
@@ -467,7 +465,6 @@ test("sync settles after one round trip for goals, projects and people created i
     { database: "projects", page_id: project, last_edited: "2026-12-10T08:00:00Z", properties: { Name: "Acme portal", Summary: null, Lifecycle: null, "Brain ID": null, "Key Facts": null, Area: [area], Goal: [goal], Client: [acme], People: [] } },
     { database: "people", page_id: person, last_edited: "2026-12-10T08:00:00Z", properties: { Name: "Ines Ortega", Summary: null, Lifecycle: null, "Brain ID": null, Role: "Engineer", Org: [acme] } },
   ];
-  // One sync: plan, apply, render, write to the simulated Notion, record. Returns the plan.
   const cycle = async (n: number) => {
     const plan = await brain(["sync", "plan", "--brain", dir, "--input", await input(dir, `snapshot${n}.json`, { as_of: NOW, rows }), "--json"]);
     assert.equal(plan.code, 0, plan.stdout);
@@ -505,7 +502,6 @@ test("sync keeps unpublished links and reports invalid Notion values before comp
     const file = join(dir, path); const document = parseFrontmatter(await readFile(file, "utf8"));
     change(document.attributes); await writeFile(file, serializeFrontmatter(document));
   };
-  // Carlos (per-9t2c6m4a) is on the project but has no Notion page; Maria is published.
   await edit("projects/acme-website/project.md", (a) => { a.notion_published = { People: [MARIA_PAGE], Summary: a.summary, Lifecycle: "Draft" }; });
   const plan = async (name: string, rows: unknown[]) => (await brain(["sync", "plan", "--brain", dir, "--input", await input(dir, name, { as_of: NOW, rows }), "--json"])).json.data;
   const project = (properties: Record<string, unknown>) => ({ database: "projects", page_id: projectPage, last_edited: "2026-12-10T08:00:00Z", properties: { "Brain ID": "prj-9x4t1b7e", ...properties } });
@@ -513,7 +509,6 @@ test("sync keeps unpublished links and reports invalid Notion values before comp
 
   assert.deepEqual(codes(await plan("people.json", [project({ People: [] })])), [[["BOTH_CHANGED", "People"]], [], []]);
   assert.deepEqual(codes(await plan("empty.json", [project({ Summary: "" })])), [[["REQUIRED_EMPTY", "Summary"]], [], []]);
-  // A space that still has Lifecycle on Projects: the brain ignores it there (0070).
   assert.deepEqual(codes(await plan("unknown.json", [project({ Lifecycle: "Foo" })])).flat(), []);
   assert.deepEqual(codes(await plan("stale.json", [project({ Lifecycle: null })])).flat(), []);
 });
@@ -577,7 +572,6 @@ test("a project the brain retires ticks Archived once, and Archived stays yours 
   assert.equal(record.code, 0, record.stdout);
   const settled = await render();
   assert.ok(settled === undefined || !Object.hasOwn(settled.properties, "Archived"));
-  // You untick it in Notion: the next sync pulls archived false, and the brain doesn't tick it again.
   const unticked = parseFrontmatter(await readFile(path, "utf8"));
   unticked.attributes.notion_fields = { ...(unticked.attributes.notion_fields as Record<string, unknown>), archived: false };
   await writeFile(path, serializeFrontmatter(unticked));
@@ -610,11 +604,9 @@ test("sync plan links an Inbox row to its source by Brain ID when the publish wa
   const created = await brain(["note", "new", "--brain", dir, "--now", NOW, "--input", await input(dir, "pasted-note.json", noteInput), "--json"]);
   assert.equal(created.code, 0, created.stdout);
 
-  // The run that created the page stopped before `sync record`: render still wants to create it.
   const before = await brain(["sync", "render", "--brain", dir, "--changed", "--json"]);
   assert.deepEqual(before.json.data.items.filter((item: { id: string }) => item.id === source).map((item: { action: string }) => item.action), ["create"]);
 
-  // The next pull passes the row's Brain ID only (cli §5.14.1): the plan links it.
   const snapshot = { as_of: NOW, rows: [{ database: "inbox", page_id: page, last_edited: NOW, properties: { "Brain ID": source } }] };
   const plan = await brain(["sync", "plan", "--brain", dir, "--input", await input(dir, "inbox-link.json", snapshot), "--json"]);
   assert.equal(plan.code, 0, plan.stdout);
@@ -630,7 +622,6 @@ test("sync plan links an Inbox row to its source by Brain ID when the publish wa
   assert.equal(after.json.data.items[0].action, "update");
   assert.equal(after.json.data.items[0].page_id, page);
 
-  // With Document asked ticked, the same row still asks for its Document, and still links.
   const asked = { as_of: NOW, rows: [{ database: "inbox", page_id: page, last_edited: NOW, properties: { "Brain ID": source, "Document asked": true, "Only keep": null } }] };
   const config2 = JSON.parse(await readFile(configPath, "utf8")); config2.modules = { ...(config2.modules ?? {}), documents: true }; await writeFile(configPath, JSON.stringify(config2, null, 2));
   const planAsked = await brain(["sync", "plan", "--brain", dir, "--input", await input(dir, "inbox-asked.json", asked), "--json"]);
@@ -638,7 +629,6 @@ test("sync plan links an Inbox row to its source by Brain ID when the publish wa
   assert.deepEqual(planAsked.json.data.updates, [], "already linked");
   assert.equal(planAsked.json.data.document_requests.length, 1);
 
-  // Another page claiming the same source is a mismatch; an unknown Brain ID is a conflict; a row with no Brain ID is nothing.
   const other = { as_of: NOW, rows: [
     { database: "inbox", page_id: "7f7f0000-0000-4000-8000-0000000000f6", last_edited: NOW, properties: { "Brain ID": source } },
     { database: "inbox", page_id: "7f7f0000-0000-4000-8000-0000000000f7", last_edited: NOW, properties: { "Brain ID": "src-00000000" } },
@@ -695,8 +685,6 @@ test("sync reads no Domains · Type: an old type leaves the domain note at the n
   assert.deepEqual(after.attributes.notion_fields, { as_of: NOW, archived: false });
   assert.equal((await brain(["lint", "--brain", dir, "--json"])).json.data.errors, 0);
 
-  // The Domain rollup Notion shows on Projects, Meetings and Documents is Notion's: never read, no conflict.
-  // Meetings rows are not a snapshot database (cli §5.14.1), so Projects and Documents carry the check here.
   const rows = [
     { database: "projects", page_id: "2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e", last_edited: NOW, properties: { "Brain ID": "prj-9x4t1b7e", Status: "Active" } },
     { database: "documents", page_id: "e4000000-0000-4000-8000-000000000004", last_edited: NOW, properties: { Name: "Venture plan" } },
@@ -705,7 +693,7 @@ test("sync reads no Domains · Type: an old type leaves the domain note at the n
   const withRollup = await brain(["sync", "plan", "--brain", dir, "--input", await input(dir, "with.json", { as_of: NOW, rows: rows.map((row) => ({ ...row, properties: { ...row.properties, Domain: [domainPage, domainPage] } })) }), "--json"]);
   assert.equal(without.code, 0, without.stdout);
   assert.equal(withRollup.code, 0, withRollup.stdout);
-  assert.deepEqual(withRollup.json.data, without.json.data);
+  assert.deepEqual(asIfPlanned(withRollup.json.data), asIfPlanned(without.json.data));
   assert.deepEqual(withRollup.json.data.conflicts, []);
   assert.ok(!JSON.stringify(withRollup.json.data).includes('"domain"'), JSON.stringify(withRollup.json.data));
 });

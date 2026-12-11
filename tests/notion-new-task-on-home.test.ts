@@ -1,4 +1,3 @@
-// CC-355: the New task button on Home (decision 0106 §12) in the Notion design, the views guide, prompt 7a, TEMPLATE.md and migration 0029. Text checks only.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -57,7 +56,6 @@ test("migration 0029 makes the button by hand, reads it back by name and action,
   assert.match(migration, /change it to `Template version: 0029`/);
   assert.match(migration, /- \[ \] \*\(API\)\* The System callout reads `Template version: 0029`\./);
 
-  // The template includes 0029; a later release's migration moves the version on (0030 in 0.17.0).
   const template = await read("notion/TEMPLATE.md");
   const version = Number(template.match(/\| \*\*Template version\*\* \| `(\d{4})` \|/)?.[1]);
   assert.ok(version >= 29, `Template version ${version}`);

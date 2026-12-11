@@ -29,7 +29,6 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
 const attributes = async (dir: string, path: string) => parseFrontmatter(await readFile(join(dir, path), "utf8")).attributes as Record<string, any>;
 const records = async (dir: string) => JSON.parse(await readFile(join(dir, "_suppressions", `${INPUT}.json`), "utf8")).records as Array<Record<string, any>>;
 
-/** A cleanup proposal for an input whose second version dropped the paragraph a decision rests on, waiting to be decided in the session. */
 async function setup(dir: string, withLive: boolean | "unmapped", reinclude = false) {
   const { note, exclude, reinclude: back } = await excludableDecision(dir, SYNC, PROJECT, withLive);
   await exclude();
@@ -42,7 +41,6 @@ async function setup(dir: string, withLive: boolean | "unmapped", reinclude = fa
   const items = (await attributes(dir, path)).items as Array<{ item_id: string; kind: string }>;
   return { note, id, path, items, ids: items.map((item) => item.item_id) };
 }
-/** One decision given in the session, applied by `brain apply` (cli §5.7). */
 async function decide(dir: string, id: string, decision: Record<string, unknown>) {
   const applied = await run(dir, ["apply"], { decisions: [{ proposal: id, decided_at: AFTER, decided_by: "chat", ...decision }] }, AFTER);
   return { applied, result: applied.json.data.decisions[0] as Record<string, any> };

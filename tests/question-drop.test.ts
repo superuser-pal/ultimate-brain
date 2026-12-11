@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
-// Decision 0071 (0.9.1, CC-126): the to-do tidy drops a question that was a to-do (spec/cli.md §5.30, capture-and-review §6.2).
 const QUESTION_FILE = "knowledge/questions/who-owns-the-acme-mobile-app.md";
 const QUESTION = "que-8n3v5x1d";
-const MEETING_TASK = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e"; // in the fixture meeting's `tasks`
+const MEETING_TASK = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e";
 const NOW = "2026-12-12T09:00:00Z";
 
 async function run(dir: string, args: string[], input?: unknown, now = NOW) {
@@ -27,7 +27,6 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
 const drop = (dir: string, items: unknown[]) => run(dir, ["question", "drop"], { items });
 const question = (dir: string) => readFile(join(dir, QUESTION_FILE), "utf8");
 
-/** A question has no Notion page since 0.16.0 (0099): rendering it is skipped, so a drop publishes nothing. */
 async function notRendered(dir: string): Promise<void> {
   const result = await run(dir, ["sync", "render", "--ids", QUESTION]);
   assert.equal(result.code, 0, result.stdout);
@@ -130,7 +129,6 @@ test("question drop: an archived question, or one you track, is refused; a Statu
   assert.equal((await drop(dir, [{ id: QUESTION }])).code, 0, "notion_fields.status is retired: only the read-back turned it into an answer");
 });
 
-// The tidy's Convert for a question from a selected capture (an extract): the item is the one the question's paragraph names (capture-and-review §6.2).
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
 function settle(dir: string) {
   if (!existsSync(join(dir, ".git"))) { git(dir, "init", "-q"); git(dir, "config", "user.email", "t@example.com"); git(dir, "config", "user.name", "T"); }
@@ -154,7 +152,6 @@ test("question drop: a to-do question from a selected capture converts with the 
   assert.equal(made.code, 0, made.stdout);
   const que = made.json.data.created[0].id as string;
 
-  // The skill reads the item from the marker of the cited paragraph: exactly one item cites ¶1.
   const marker = /<!-- passage ¶1 item ([^>]*?)\s*-->/.exec(source.body)![1]!.split(",").map((id) => id.trim());
   assert.deepEqual(marker, ["s1.i1"]);
   const withoutItem = await run(dir, ["sync", "tasks", "--source", extract], { items: [{ title: "Send Globex the revised quote", projects: ["prj-9x4t1b7e"] }] });

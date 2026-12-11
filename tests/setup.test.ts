@@ -8,8 +8,6 @@ import { promisify } from "node:util";
 
 import { brain, fixtureCopy, initCopy, testPackageRoot } from "./helpers.ts";
 
-// The CLI reads `git config` in the brain folder (spec/setup.md §5): every test here sees only the brain's own Git
-// configuration, never the machine's global or system identity. Each test file runs in its own process.
 const EMPTY_GLOBAL = join(await mkdtemp(join(tmpdir(), "setup-gitconfig-")), "gitconfig");
 await writeFile(EMPTY_GLOBAL, "");
 process.env.GIT_CONFIG_GLOBAL = EMPTY_GLOBAL;
@@ -24,7 +22,6 @@ async function git(cwd: string, args: string[]): Promise<string> {
   return (await exec("git", args, { cwd })).stdout;
 }
 
-/** A brain made by `brain init` (no Git), in a temp folder that also serves as the home directory. */
 async function freshBrain(context: TestContext): Promise<{ home: string; target: string }> {
   const home = await realpath(await mkdtemp(join(tmpdir(), "brain-setup-")));
   context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
@@ -41,7 +38,6 @@ async function editConfig(target: string, change: (config: any) => void): Promis
   await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-/** Every database of Core and of the new-brain modules (Knowledge, Orgs, Documents, Reports, Tasks), and the Tasks database. */
 async function connectDatabases(target: string): Promise<void> {
   await editConfig(target, (config) => {
     for (const [index, key] of ["areas", "projects", "meetings", "people", "review", "inbox", "decisions", "questions", "orgs", "documents"].entries()) {
@@ -67,7 +63,6 @@ async function logSetup(target: string, now: string, pairs: string[]): Promise<v
   assert.equal(result.code, 0, result.stdout);
 }
 
-/** `brain status --json`, plus the human form only when a test reads it (`withHuman`): each run starts the CLI. */
 async function status(target: string, home: string, withHuman = false): Promise<{ data: any; human: string }> {
   const json = await brain(["status", "--brain", target, "--json"], home);
   assert.equal(json.code, 0, json.stdout);
@@ -76,8 +71,6 @@ async function status(target: string, home: string, withHuman = false): Promise<
   assert.equal(human.code, 0, human.stderr);
   return { data: json.json.data, human: human.stdout };
 }
-
-// --- init (cli.md §5.1) and the new-brain modules (schema §12) ---
 
 test("init's human output ends with one next step: say \"set up my brain\" in the new brain (cli.md §5.1, 0078 §2)", async (context) => {
   const home = await realpath(await mkdtemp(join(tmpdir(), "brain-init-")));
@@ -90,7 +83,6 @@ test("init's human output ends with one next step: say \"set up my brain\" in th
     `Next: open Claude Code or Codex in ${target} and say "set up my brain"`,
     "",
   ].join("\n"));
-  // No path under the installed package (setup.md §1).
   assert.equal(result.stdout.includes(await realpath(await testPackageRoot())), false);
 });
 
@@ -104,7 +96,6 @@ test("a new brain starts with Documents, Reports and Tasks on, Planning and Doma
 
 test("a brain made before 0.14.0 keeps its modules: absent keys keep their old defaults, an absent block keeps every module but Domains; a knowledge key is not a module (schema §12, 0099)", async (context) => {
   const { home, target } = await freshBrain(context);
-  // The block a 0.6.0–0.13.x init wrote, and the same block with the off modules' keys left out.
   for (const block of [
     { domains: false, knowledge: true, orgs: true, documents: false, reports: false, tasks: false, planning: false },
     { domains: false, knowledge: true, orgs: true },
@@ -115,8 +106,6 @@ test("a brain made before 0.14.0 keeps its modules: absent keys keep their old d
   await editConfig(target, (config) => { delete config.modules; });
   assert.deepEqual((await status(target, home)).data.modules, { domains: false, orgs: true, documents: true, reports: true, tasks: true, planning: true, factories: false });
 });
-
-// --- config (cli.md §5.3, schema §12) ---
 
 test("config accepts notion.template_version as four digits and the three setup settings as on or off (cli.md §5.3, schema §12)", async (context) => {
   const { home, target } = await freshBrain(context);
@@ -147,8 +136,6 @@ test("config accepts notion.template_version as four digits and the three setup 
   assert.equal(lint.json.data.issues.filter((issue: { rule: string }) => issue.rule === "brain-config").length, 0, lint.stdout);
 });
 
-// --- track on area notes (schema §4, setup.md §11) ---
-
 test("lint accepts an area's track list of 1 to 8 short lowercase phrases and reports anything else (schema §4)", async (context) => {
   const target = await fixtureCopy(context);
   const path = join(target, "areas", "clients.md");
@@ -169,8 +156,6 @@ test("lint accepts an area's track list of 1 to 8 short lowercase phrases and re
     assert.match(issues[0].message, /track/, bad);
   }
 });
-
-// --- status: the setup block (cli.md §5.2, setup.md §5) ---
 
 test("status on a fresh brain: no check passes, nothing recorded, template version unknown, next is the Git identity (cli.md §5.2)", async (context) => {
   const { home, target } = await freshBrain(context);
@@ -201,13 +186,13 @@ test("status counts each check and recorded step, and next walks setup's order (
 
   await git(target, ["init", "-q"]);
   await git(target, ["config", "user.name", "Test Owner"]);
-  await expectNext("git_identity", 0, "set your Git identity"); // an email is needed too
+  await expectNext("git_identity", 0, "set your Git identity");
   await git(target, ["config", "user.email", "owner@example.test"]);
   await expectNext("remote", 1, "add a private remote");
   await git(target, ["remote", "add", "origin", "git@example.test:owner/brain.git"]);
   await expectNext("drop_folder", 2, "create the drop folder");
   await appendRules(target, "Drop folder: `~/Drop/brain`");
-  await expectNext("drop_folder", 2, "create the drop folder"); // the folder doesn't exist yet
+  await expectNext("drop_folder", 2, "create the drop folder");
   await mkdir(join(home, "Drop", "brain"), { recursive: true });
   await expectNext("language", 3, "say the language of your notes");
   await appendRules(target, "Language: English");
@@ -238,10 +223,10 @@ test("status counts each check and recorded step, and next walks setup's order (
   const done = await status(target, home, true);
   assert.equal(done.data.setup.finished, true);
   assert.deepEqual([done.data.setup.next, done.data.setup.required], [null, { done: 9, total: 9 }]);
-  assert.equal(done.human.split("\n")[0], "Owner: Test Owner");
+  assert.doesNotMatch(done.human, /^Setup:/m);
+  assert.equal(done.data.backup.worst, "backup-none", "its origin was never pushed to, and setup's line no longer speaks");
 });
 
-/** A brain whose setup has reached first value (setup.md §2 step 7): every check passes, every step before it is recorded. */
 async function brainAtFirstValue(context: TestContext): Promise<{ home: string; target: string }> {
   const { home, target } = await freshBrain(context);
   await git(target, ["init", "-q"]);
@@ -270,26 +255,19 @@ test("first value is recorded only by a passing line: a result=done line with a 
     assert.equal(human.split("\n")[0], `Setup: 9 of 9 done · next: check first value · ${SET_UP}`);
   };
 
-  // A result=done line with a check that failed.
   await logSetup(target, "2026-12-10T10:00:00Z", ["step=first-value", "result=done", "tasks=pass", "report=pass", "organised=fail", "answer=pass"]);
   await expectUnresolved({ at: "2026-12-10T10:00:00Z", tasks: "pass", report: "pass", organised: "fail", answer: "pass" });
-  // CC-188's form: three checks, no answer. Never read as success.
   await logSetup(target, "2026-12-10T10:05:00Z", ["step=first-value", "result=done", "tasks=pass", "report=pass", "organised=pass"]);
   await expectUnresolved({ at: "2026-12-10T10:05:00Z", tasks: "pass", report: "pass", organised: "pass", answer: null });
-  // An unresolved attempt as CC-213's contract writes it.
   await logSetup(target, "2026-12-10T10:10:00Z", ["step=first-value", "result=failed", "reason=first-value-unresolved", "tasks=pass", "report=pass", "organised=fail", "answer=unsuitable"]);
   await expectUnresolved({ at: "2026-12-10T10:10:00Z", tasks: "pass", report: "pass", organised: "fail", answer: "unsuitable" });
-  // Every check passes, but the line says failed: still unresolved.
   await logSetup(target, "2026-12-10T10:15:00Z", ["step=first-value", "result=failed", "reason=first-value-unresolved", "tasks=pass", "report=pass", "organised=pass", "answer=pass"]);
   await expectUnresolved({ at: "2026-12-10T10:15:00Z", tasks: "pass", report: "pass", organised: "pass", answer: "pass" });
-  // The user stopped after one check: the others are left out of the line and read null.
   await logSetup(target, "2026-12-10T10:20:00Z", ["step=first-value", "result=failed", "reason=first-value-unresolved", "report=pass"]);
   await expectUnresolved({ at: "2026-12-10T10:20:00Z", tasks: null, report: "pass", organised: null, answer: null });
-  // Any value but the four is reported as fail, and skip counts only for tasks.
   await logSetup(target, "2026-12-10T10:25:00Z", ["step=first-value", "result=done", "tasks=pass", "report=skip", "organised=yes", "answer=PASS"]);
   await expectUnresolved({ at: "2026-12-10T10:25:00Z", tasks: "pass", report: "fail", organised: "fail", answer: "fail" });
 
-  // A later passing line resolves it, and next moves to the schedule.
   await logSetup(target, "2026-12-10T10:30:00Z", ["step=first-value", "result=done", "tasks=pass", "report=pass", "organised=pass", "answer=pass"]);
   let { data, human } = await status(target, home, true);
   assert.equal(data.setup.recorded["first-value"], "2026-12-10T10:30:00Z");
@@ -297,7 +275,6 @@ test("first value is recorded only by a passing line: a result=done line with a 
   assert.deepEqual(data.setup.first_value, { at: "2026-12-10T10:30:00Z", tasks: "pass", report: "pass", organised: "pass", answer: "pass" });
   assert.equal(human.split("\n")[0], `Setup: 9 of 9 done · next: choose the schedule · ${SET_UP}`);
 
-  // The latest line is the state: a later unresolved attempt undoes it (setup.md §4.1).
   await logSetup(target, "2026-12-10T10:35:00Z", ["step=first-value", "result=failed", "reason=first-value-unresolved", "tasks=fail", "report=pass", "organised=pass", "answer=pass"]);
   ({ data } = await status(target, home));
   assert.deepEqual([data.setup.recorded["first-value"], data.setup.next, data.setup.first_value.tasks], [null, "first-value", "fail"]);
@@ -313,7 +290,6 @@ test("a tasks check skipped passes first value only while the Tasks module is of
   ({ data } = await status(target, home));
   assert.deepEqual([data.setup.recorded["first-value"], data.setup.next, data.setup.first_value.tasks], ["2026-12-10T10:00:00Z", "schedule", "skip"]);
 
-  // Turned on again, the skipped check no longer passes.
   await editConfig(target, (config) => { config.modules.tasks = true; });
   ({ data } = await status(target, home));
   assert.deepEqual([data.setup.recorded["first-value"], data.setup.next], [null, "first-value"]);
@@ -349,7 +325,6 @@ test("without Notion AI, status counts 7 required items and leaves the minutes p
   assert.deepEqual(data.setup.required, { done: 6, total: 9 });
   assert.equal(data.setup.next, "minutes-prompt");
 
-  // The latest prerequisites line decides; a minutes-prompt or brain-assistant line then counts for nothing.
   await logSetup(target, "2026-12-10T09:11:00Z", ["step=prerequisites", "result=done", "notion_ai=no", "custom_agents=no"]);
   await logSetup(target, "2026-12-10T09:20:00Z", ["step=brain-assistant", "result=done"]);
   ({ data, human } = await status(target, home, true));
@@ -379,22 +354,16 @@ test("from 0.17.0 the credits and meetings answers decide steps 4a and 4b: 7, 8 
     assert.equal(data.setup.next, next, answers.join(" "));
     assert.equal(human.split("\n")[0], `Setup: 6 of ${total} done · next: ${line} · ${SET_UP}`);
   };
-  // No credits and no Notion AI meeting notes: neither step is taken (7).
   await expect("2026-12-10T09:11:00Z", ["credits=no", "meetings=tool,paste"], 7, "owner_person", "set your identities");
-  // Notion AI meeting notes without credits: the minutes prompt only (8).
   await expect("2026-12-10T09:12:00Z", ["credits=no", "meetings=notion-ai,files"], 8, "minutes-prompt", "paste the minutes prompt");
-  // Credits without Notion AI meeting notes: Brain Assistant only (8).
   await expect("2026-12-10T09:13:00Z", ["credits=yes", "meetings=paste"], 8, "brain-assistant", "set up Notion Brain Assistant");
-  // Both (9).
   await expect("2026-12-10T09:14:00Z", ["credits=yes", "meetings=notion-ai"], 9, "minutes-prompt", "paste the minutes prompt");
-  // A step newly left out stays recorded but no longer counts.
   await logSetup(target, "2026-12-10T09:20:00Z", ["step=brain-assistant", "result=done"]);
   assert.deepEqual((await status(target, home)).data.setup.required, { done: 7, total: 9 });
   await logSetup(target, "2026-12-10T09:21:00Z", ["step=prerequisites", "result=done", "credits=no", "meetings=paste"]);
   const { data } = await status(target, home);
   assert.deepEqual(data.setup.required, { done: 6, total: 7 });
   assert.equal(data.setup.recorded["brain-assistant"], "2026-12-10T09:20:00Z");
-  // A pre-0.17.0 line (no credits key) is read as before: notion_ai=no leaves both out, anything else takes both.
   await logSetup(target, "2026-12-10T09:22:00Z", ["step=prerequisites", "result=done", "notion_ai=yes", "custom_agents=no"]);
   assert.deepEqual((await status(target, home)).data.setup.required, { done: 7, total: 9 });
 });
@@ -406,15 +375,12 @@ test("the drop folder and language are read only after the rules block's end and
   const path = join(target, "AGENTS.md");
   const shipped = await readFile(path, "utf8");
   const end = "<!-- ultimate-brain:rules:end -->";
-  // Above the end marker, and inside a comment below it (the template's own example is one): neither counts.
   await writeFile(path, shipped.replace(end, `Drop folder: ${join(home, "first")}\nLanguage: English\n${end}`).concat(`<!--\nDrop folder: ${join(home, "first")}\nLanguage: English\n-->\n`));
   assert.deepEqual(pick((await status(target, home)).data.setup.checks), [false, false]);
-  // The first line below the marker counts, even when a later one names an existing folder.
   await writeFile(path, `${shipped}\nDrop folder: ${join(home, "missing")}\nDrop folder: ${join(home, "second")}\nLanguage: Español\n`);
   assert.deepEqual(pick((await status(target, home)).data.setup.checks), [false, true]);
   await writeFile(path, `${shipped}\nDrop folder: \`~/second\`\n`);
   assert.deepEqual(pick((await status(target, home)).data.setup.checks), [true, false]);
-  // A file is not a folder.
   await writeFile(join(home, "a-file"), "");
   await writeFile(path, `${shipped}\nDrop folder: ~/a-file\n`);
   assert.deepEqual(pick((await status(target, home)).data.setup.checks), [false, false]);
@@ -424,9 +390,6 @@ function pick(checks: Record<string, boolean>): [boolean, boolean] {
   return [checks.drop_folder!, checks.language!];
 }
 
-// --- one drop folder per brain (CC-259, setup.md §7 item 4, cli.md §5.2) ---
-
-/** A second synthetic brain made by `brain init` next to the first, in the same home. */
 async function secondBrain(home: string, name: string): Promise<string> {
   const target = join(home, name);
   const init = await initCopy(target, { owner: "Second Owner", now: NOW });
@@ -439,7 +402,6 @@ async function setDefaultBrain(home: string, value: string): Promise<void> {
   await writeFile(join(home, ".config", "ultimate-brain", "config.json"), `${JSON.stringify({ brain: value })}\n`);
 }
 
-/** A plist as `brain schedule install` writes it, reduced to the key `list` reads back (cli.md §5.21). */
 async function scheduleBrain(home: string, label: string, brainFolder: string): Promise<void> {
   const agents = join(home, "Library", "LaunchAgents");
   await mkdir(agents, { recursive: true });
@@ -449,11 +411,9 @@ async function scheduleBrain(home: string, label: string, brainFolder: string): 
 
 test("a first brain is proposed the default drop folder, existing or not, when no other brain reads it (CC-259)", async (context) => {
   const { home, target } = await freshBrain(context);
-  // The default brain is this brain itself: it is never an "other" brain.
   await setDefaultBrain(home, target);
   await appendRules(target, "Drop folder: ~/Documents/brain-dropbox/");
   assert.deepEqual((await status(target, home)).data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: false, default_read_by: null, others: [] });
-  // A folder that exists but no brain the machine knows reads: still the default, shown as existing.
   await mkdir(join(home, "Documents", "brain-dropbox"), { recursive: true });
   assert.deepEqual((await status(target, home)).data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: true, default_read_by: null, others: [] });
 });
@@ -466,7 +426,6 @@ test("a second brain on the machine is proposed a drop folder named after it, ne
   const second = await secondBrain(home, "Client Brain");
   const others = [{ brain: first, folder: join(home, "Documents", "brain-dropbox") }];
   assert.deepEqual((await status(second, home)).data.setup.drop_folder, { proposed: "~/Documents/client-brain-dropbox/", exists: false, default_read_by: first, others });
-  // The first brain still gets the default: the second has no Drop folder line yet, so it reads nothing.
   assert.deepEqual((await status(first, home)).data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: true, default_read_by: null, others: [] });
 });
 
@@ -474,11 +433,9 @@ test("a scheduled brain counts too, and a folder named after the new brain that 
   const { home, target: first } = await freshBrain(context);
   await appendRules(first, "Drop folder: ~/Documents/brain-dropbox/");
   await scheduleBrain(home, "brain-1a2b3c4d", first);
-  // A third brain, also scheduled, reads the folder that would be named after the new one.
   const third = await secondBrain(home, "other");
   await appendRules(third, `Drop folder: ${join(home, "Documents", "client-brain-dropbox")}`);
   await scheduleBrain(home, "other-5e6f7a8b", third);
-  // A brain named "brain": its own name is the default's, so the next free one is -2.
   const parent = join(home, "work");
   await mkdir(parent);
   const named = await secondBrain(parent, "brain");
@@ -506,7 +463,6 @@ test("an unreadable default brain, an invalid config or plist, and a brain witho
 test("a brain scheduled on Windows counts too: the Description of each task's local copy (CC-369, cli.md §5.2)", async (context) => {
   const { home, target: first } = await freshBrain(context);
   await appendRules(first, "Drop folder: ~/Documents/brain-dropbox/");
-  // A task copy as `brain schedule install` keeps it on Windows, reduced to the Description `status` reads (cli.md §5.21).
   const tasks = join(home, "AppData", "Local", "ultimate-brain", "tasks");
   await mkdir(tasks, { recursive: true });
   const entry = JSON.stringify({ brain: first, job: "catch-up", times: ["07:30"], days: null, agent: "codex", model: "gpt-5.2-codex", prompt: "catch up unattended" }).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
@@ -547,7 +503,6 @@ test("databases follows the modules on, and owner_person needs an existing perso
   assert.equal((await status(target, home)).data.setup.checks.databases, false);
   await editConfig(target, (config) => { config.modules.planning = false; config.notion.databases.inbox = ""; });
   assert.equal((await status(target, home)).data.setup.checks.databases, false);
-  // Review is no longer core (0.16.0, 0096): a brain whose migration archived it, or that never had it, passes.
   await editConfig(target, (config) => { config.notion.databases.inbox = DB(1); delete config.notion.databases.review; });
   assert.equal((await status(target, home)).data.setup.checks.databases, true);
 
@@ -572,16 +527,12 @@ test("a brain connected before 0.14.0, with no setup line, is finished: no setup
   assert.equal(data.setup.checks.language, false);
   assert.equal(human.split("\n")[0], "Owner: Alex Example");
 
-  // The same brain once "set up my brain" has run on it: its setup lines decide, until a finished line.
   await logSetup(target, "2026-12-10T09:00:00Z", ["step=started", "result=done"]);
   const started = await status(target, tmpdir(), true);
   assert.equal(started.data.setup.finished, false);
   assert.match(started.human.split("\n")[0]!, /^Setup: \d of 9 done · next: /);
 });
 
-// --- upgrade: the Notion migrations newer than the template (cli.md §5.15, setup.md §9) ---
-
-/** A published package with Notion migrations 0023 to 0025 (and files that aren't migrations). */
 async function productWithMigrations(context: TestContext): Promise<string> {
   const root = await realpath(await mkdtemp(join(tmpdir(), "brain-product-")));
   context.after(() => rm(root, { recursive: true, force: true }));
@@ -607,7 +558,6 @@ test("upgrade names the package's Notion migrations newer than the template vers
   assert.equal(human.code, 0, human.stderr);
   assert.equal(human.stdout.split("\n")[1],
     `Notion: 2 migrations newer than your space: ${join(migrations, "0024-second.md")}, ${join(migrations, "0025-third.md")}. Ask your agent to apply them ("apply the Notion migrations").`);
-  // Upgrade never writes the version.
   assert.equal(JSON.parse(await readFile(join(target, "brain.json"), "utf8")).notion.template_version, "0023");
 
   await editConfig(target, (config) => { config.notion.template_version = "0024"; });

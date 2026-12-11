@@ -4,10 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { serializeNewFile } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
-
-// `brain sync wording` (cli §5.14.11, CC-459): the accepted-wording candidates of cli §5.14.7, their recorded @notion_body and `since`, by id, so the
-// skill never opens a note's or a report's file for them (eligibility.md §7, §10). Synthetic brain (tests/fixtures/brain-acme).
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const PAGE_A = "e2000000-0000-4000-8000-000000000001";
 const PAGE_B = "e2000000-0000-4000-8000-000000000002";
@@ -23,7 +21,6 @@ async function put(dir: string, path: string, attributes: Record<string, unknown
 const reference = (id: string, title: string, extra: Record<string, unknown>) => ({ id, type: "reference", title, summary: title, lifecycle: "draft", area: "area-2m7c4h8n", created: "2026-11-20", updated: "2026-11-30", ...extra });
 const report = (id: string, title: string, extra: Record<string, unknown>) => ({ id, type: "view", title, view_kind: "report", area: "area-2m7c4h8n", question: title, generated_from: ["dec-7k2m9q4x"], generated_at: "2026-11-30T08:00:00Z", created: "2026-11-30", updated: "2026-11-30", ...extra });
 
-/** Two published Documents (promoted, workflow), a published report, and a reference that is no candidate. */
 async function published(dir: string): Promise<void> {
   await put(dir, "knowledge/references/kiln-booking-plan.md", reference("ref-4k8m2p6q", "Kiln booking plan", { origin: "promoted", promoted_from: "dec-7k2m9q4x", notion: PAGE_A, notion_published: BASELINES, last_synced: "2026-11-30T07:15:00Z" }), "## Why\n\nThe kiln is shared.\n");
   await put(dir, "knowledge/references/glaze-workflow-notes.md", reference("ref-7t3w9x5z", "Glaze workflow notes", { origin: "workflow", notion: PAGE_B, notion_published: BASELINES, last_synced: "2026-11-30T09:00:00Z" }), "Glaze on Tuesdays.\n");
@@ -45,7 +42,6 @@ async function wording(dir: string) {
   return { data: run.json.data, stdout: run.stdout };
 }
 
-/** Only ids, page ids, timestamps, recorded hashes and reason codes: the keys of cli §5.14.11, and none of a note's text. */
 function holdsNoText(data: Record<string, unknown>, stdout: string, texts: string[]): void {
   assert.deepEqual(Object.keys(data).sort(), ["candidates", "no_since", "since"]);
   for (const item of data.candidates as Array<Record<string, unknown>>) assert.deepEqual(Object.keys(item).sort(), ["id", "kind", "notion_body", "page_id"]);
@@ -64,7 +60,6 @@ test("with Documents and Reports on: every candidate by id, and since is the ear
     { id: "vw-5c9e3g7j", kind: "report", page_id: PAGE_R, notion_body: "sha256:bb" },
   ]);
   assert.deepEqual(data.no_since, []);
-  // 07:15:00 is the earliest; Notion rounds edit times down to the minute (cli §5.14.7).
   assert.equal(data.since, "2026-11-30T07:13:00Z");
   holdsNoText(data, stdout, ["Kiln booking plan", "The kiln is shared", "Glaze on Tuesdays", "Where the kiln stands", "booked for March", "Supplier list"]);
   const human = await brain(["sync", "wording", "--brain", dir]);
@@ -119,7 +114,6 @@ test("a candidate with no baseline leaves no since: a missing @notion_body, a nu
   assert.equal(data.since, null);
   assert.deepEqual(data.no_since, [{ id: "ref-5m7n9p2q", reason: "no_baseline" }, { id: "ref-6p8q2r4s", reason: "no_baseline" }, { id: "vw-7q9r3s5t", reason: "no_baseline" }]);
   assert.equal(data.candidates.length, 6);
-  // The recorded hash is given only when it is a string: the date-mention check compares with it (cli §5.14.7, "A page read before").
   const body = (id: string) => data.candidates.find((item: { id: string }) => item.id === id).notion_body;
   assert.deepEqual([body("ref-5m7n9p2q"), body("ref-6p8q2r4s"), body("vw-7q9r3s5t")], [null, null, null]);
 });
@@ -127,7 +121,6 @@ test("a candidate with no baseline leaves no since: a missing @notion_body, a nu
 test("a report that brain query --read withholds is still listed by id, with none of its text", async (context) => {
   const dir = await fixtureCopy(context);
   await published(dir);
-  // No generated_at: the read can't show the report is safe and withholds it (cli §5.13.1, cause "unreadable").
   const withheld = report("vw-8r2s4t6v", "Who waits on the kiln", { notion: "e2000000-0000-4000-8000-000000000009", notion_published: BASELINES, last_synced: "2026-11-30T07:30:00Z" });
   delete (withheld as Record<string, unknown>).generated_at;
   await put(dir, "reports/2026-11-30-who-waits-on-the-kiln.md", withheld, REPORT_BODY.replace("The kiln is booked for March.", "Three potters wait on the kiln."));

@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
-// CC-144: the proposal kinds notion_change and set_field (spec/assistant.md §6, schema §11, cli §5.6, §5.7, §5.14).
 const NOW = "2026-11-06T10:00:00Z";
 const DECIDED = "2026-11-06T10:05:00Z";
 const SOURCE = "agent:ultimate-assistant/20261106T100000Z";
@@ -34,7 +34,6 @@ async function run(dir: string, args: string[], input?: unknown) {
 
 const common = (title: string, notion: string) => `title: ${title}\nsummary: ${title}.\nlifecycle: reviewed\nsources: [notion:${notion}]\ncreated: 2026-09-15\nupdated: 2026-09-15\nnotion: ${notion}\n`;
 
-/** The fixture brain, with a second Area, a Domain and the Domains module on (all synthetic). */
 async function setup(context: TestContext): Promise<string> {
   const dir = await fixtureCopy(context);
   await writeFile(join(dir, "areas/personal.md"), `---\nid: ${PERSONAL}\ntype: area\n${common("Personal", PERSONAL_PAGE)}---\n`);
@@ -93,7 +92,6 @@ for (const [index, entry] of cases.entries()) {
     assert.deepEqual(applied.json.data.notion_writes, [{ proposal: id, database, page_id: item.page, property: entry.property, payload: entry.payload, expect: entry.expect, value: entry.value }]);
     assert.equal((await attributes(dir, path)).status, "approved");
 
-    // Alternate the outcome so both settle results are covered across the properties.
     const result = index % 2 === 0 ? "applied" : "stale";
     const settled = await run(dir, ["proposal", "settle"], { settled: [{ proposal: id, result }] });
     assert.equal(settled.code, 0, settled.stdout);
@@ -111,12 +109,10 @@ test("notion_change: a failed write leaves it approved, and the next apply hands
   const { id, path } = created.json.data.created[0];
   const first = await run(dir, ["apply"], approve(id));
   const before = await readFile(join(dir, path), "utf8");
-  // The skill's write failed: no settle. A replay of the recorded decision returns the same write and leaves the file as it is.
   const again = await run(dir, ["apply"], approve(id, { decided_at: "2026-11-06T11:00:00Z" }));
   assert.equal(again.code, 0, again.stdout);
   assert.deepEqual(again.json.data.notion_writes, first.json.data.notion_writes);
   assert.equal(await readFile(join(dir, path), "utf8"), before);
-  // Without --input too: every recorded decision that is not terminal.
   const all = await run(dir, ["apply"]);
   assert.deepEqual(all.json.data.notion_writes, first.json.data.notion_writes);
   assert.deepEqual((await run(dir, ["proposal", "list"], undefined)).json.data.proposals.filter((p: any) => p.id === id).map((p: any) => p.status), ["approved"]);
@@ -177,7 +173,6 @@ test("proposal new refuses a notion_change that doesn't fit; skips NO_CHANGE and
   };
   await refused(taskChange("status", "To Do", "Done", { target: PROJECT }), "INPUT_INVALID", /target/);
   await refused(taskChange("archived", false, true), "INPUT_INVALID", /property/);
-  // A person you set on a task is never changed: the brain proposes no change to a task's owner (0119 §4).
   await refused(taskChange("owner", null, "Maria"), "INPUT_INVALID", /property/);
   await refused(taskChange("status", "To Do", null), "INPUT_INVALID", /value_after/);
   await refused(taskChange("project", [], [PERSONAL_PAGE, CLIENTS_PAGE]), "INPUT_INVALID", /value_after/);
@@ -255,7 +250,6 @@ test("set_field moves a project to another Area; its open tasks follow through n
   assert.deepEqual(applied.json.data.notion_writes, []);
   assert.equal((await attributes(dir, "projects/acme-website/project.md")).area, PERSONAL);
 
-  // The project's open task that names the old Area follows, under the same yes (assistant.md §6.1): no finding, the finding's area.
   const tasks = await run(dir, ["proposal", "new"], { proposals: [taskChange("area", [CLIENTS_PAGE], [PERSONAL_PAGE], { finding: undefined, why: "follows Acme website to Personal" })] });
   const taskId = tasks.json.data.created[0].id;
   const written = await run(dir, ["apply"], approve(taskId));
@@ -282,7 +276,6 @@ test("set_field puts an Area in a Domain; stale, fix and the checks of proposal 
   const noChange = await run(dir, ["proposal", "new"], { proposals: [{ kind: "set_field", target: CLIENTS, field: "domain", after: WORK, why: "x", source: SOURCE }] });
   assert.deepEqual(noChange.json.data.skipped, [{ input_index: 0, reason: "NO_CHANGE" }]);
 
-  // Stale: the target's value moved after the proposal was written.
   const moved = await run(dir, ["proposal", "new"], { proposals: [{ kind: "set_field", target: PROJECT, field: "area", after: PERSONAL, why: "x", source: SOURCE }] });
   const project = join(dir, "projects/acme-website/project.md");
   const document = parseFrontmatter(await readFile(project, "utf8"));
@@ -294,7 +287,6 @@ test("set_field puts an Area in a Domain; stale, fix and the checks of proposal 
   document.attributes.area = CLIENTS;
   await writeFile(project, serializeFrontmatter(document));
 
-  // Fix: another id of the field's type; anything else is INVALID_RESULT.
   const again = await run(dir, ["proposal", "new"], { proposals: [{ kind: "set_field", target: PROJECT, field: "area", after: PERSONAL, why: "x", source: SOURCE, before: CLIENTS }] });
   const fixId = again.json.data.created[0].id;
   const wrong = await run(dir, ["apply"], approve(fixId, { action: "fix", note: "Work", fixes: [{ value: WORK }] }));
@@ -319,7 +311,6 @@ test("a Suggestion row decided before 0.16.0 is read by the transition and appli
   const { id, path } = created.json.data.created[0];
   const ROW = "6c5d4e3f-2a1b-4c0d-9e8f-7a6b5c4d3e2f";
   const NAME = "Suggestion: Acme website: Status → Done";
-  // The row as 0.15.x published it (since 0.16.0 nothing renders one).
   const document = parseFrontmatter(await readFile(join(dir, path), "utf8"));
   Object.assign(document.attributes, { notion: ROW, notion_published: { "Brain ID": id, Name: NAME } });
   await writeFile(join(dir, path), serializeFrontmatter(document));

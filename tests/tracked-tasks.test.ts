@@ -4,10 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
-
-// A tracked question's finished task is asked in the session (0.16.0, decision 0101 §6; cli §5.14.1 to §5.14.3, §5.7; schema §11.2).
-// Synthetic brain (tests/fixtures/brain-acme) and a simulated Notion snapshot of `tasks` rows.
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const EDITED = "2026-12-10T08:00:00Z";
@@ -28,7 +26,6 @@ async function file(dir: string, value: unknown): Promise<string> {
 
 const attributes = async (dir: string, path: string) => parseFrontmatter(await readFile(join(dir, path), "utf8")).attributes;
 
-/** The fixture's open question, tracked by TASK; with `all`, two more tracked questions (one task trashed, one unreadable). */
 async function tracked(dir: string, all = false): Promise<void> {
   const target = join(dir, QUESTION_PATH);
   const document = parseFrontmatter(await readFile(target, "utf8"));
@@ -88,11 +85,9 @@ test("a tracked question whose task is Done, in the trash or unreadable leaves o
     [LOST_QUESTION, 2, "unreadable", "Who signs the contract?: its task is unreadable", "Who signs the contract? can't be read in Notion"],
   ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 
-  // The same snapshot again asks nothing more: each is waiting.
   const again = await plan(dir, [row(TASK, "Done", { status_group: "complete" }), trashed, unreadable()]);
   assert.deepEqual([again.tracked_tasks, again.withdrawn], [[], []]);
 
-  // (a) records the answer; (c) on the trashed task unlinks it; (c) on the unreadable one keeps its link.
   const id = (target: string) => list.find((entry) => entry.target === target)!.id;
   const run = await decide(dir, [
     { proposal: id(QUESTION), action: "fix", note: "a: Carlos keeps it", fixes: [{ answer: "Carlos keeps mobile." }] },
@@ -109,7 +104,6 @@ test("a tracked question whose task is Done, in the trash or unreadable leaves o
   assert.equal((await attributes(dir, "knowledge/questions/who-signs-the-contract.md")).task, LOST, "the unreadable task's link is kept");
   assert.equal(await lintErrors(dir), 0);
 
-  // Next read: the answered and the unlinked questions are no longer tracked; the unreadable one isn't asked again while it stays unreadable.
   const later = await plan(dir, [row(TASK, "Done", { status_group: "complete" }), trashed, unreadable()]);
   assert.deepEqual([later.tracked_tasks, later.withdrawn], [[], []]);
   assert.deepEqual(later.ignored.filter((item: Record<string, unknown>) => item.database === "tasks").map((item: Record<string, unknown>) => [item.page_id, item.reason]), [[TASK, "NOT_TRACKED"], [TRASHED, "NOT_TRACKED"]]);
@@ -129,7 +123,6 @@ test("Won't Do is asked like Done, and (b) drops the question with its task kept
   assert.deepEqual([question.lifecycle, question.dropped, question.task, question.answer], ["archived", "2026-12-10", TASK, undefined]);
   assert.equal(await lintErrors(dir), 0);
 
-  // A brain that names its Won't Do status otherwise is read by its own name.
   const other = await fixtureCopy(context);
   await tracked(other);
   const config = JSON.parse(await readFile(join(other, "brain.json"), "utf8"));
@@ -161,21 +154,18 @@ test("a waiting tracked_task is updated when the task changes, withdrawn when re
   await read(dir, [row(TASK, "Done")]);
   const [first] = await waiting(dir);
 
-  // Changed again in Notion (now Won't Do): the same proposal is updated.
   const changed = await plan(dir, [row(TASK, "Won't Do", { last_edited: "2026-12-10T08:30:00Z" })]);
   assert.deepEqual(changed.tracked_tasks.map((item: Record<string, unknown>) => [item.state, item.proposal]), [["dropped", first!.id]]);
   assert.deepEqual((await syncApply(dir, changed)).tracked_tasks.map((item: Record<string, unknown>) => [item.result, item.proposal]), [["updated", first!.id]]);
   const updated = await waiting(dir);
   assert.deepEqual(updated.map((entry) => [entry.id, entry.task_state, entry.task_status, entry.task_edited]), [[first!.id, "dropped", "Won't Do", "2026-12-10T08:30:00Z"]]);
 
-  // Reopened: withdrawn, closed with no decision.
   const reopened = await plan(dir, [row(TASK, "In progress", { last_edited: "2026-12-10T08:40:00Z" })]);
   assert.deepEqual([reopened.tracked_tasks, reopened.withdrawn], [[], [{ proposal: first!.id, reason: "TASK_REOPENED" }]]);
   await syncApply(dir, reopened);
   const record = await attributes(dir, first!.path as string);
   assert.deepEqual([record.status, record.closed_reason, record.decision], ["closed", "withdrawn", undefined]);
 
-  // Done again, then kept open (c): not asked again while the task stays as it is; asked again once edited.
   await read(dir, [row(TASK, "Done", { last_edited: "2026-12-10T08:50:00Z" })]);
   const [second] = await waiting(dir);
   assert.notEqual(second!.id, first!.id);
@@ -184,7 +174,6 @@ test("a waiting tracked_task is updated when the task changes, withdrawn when re
   assert.deepEqual((await plan(dir, [row(TASK, "Done", { last_edited: "2026-12-10T08:50:00Z" })])).tracked_tasks, []);
   assert.deepEqual((await plan(dir, [row(TASK, "Done", { last_edited: "2026-12-11T08:00:00Z" })])).tracked_tasks.map((item: Record<string, unknown>) => [item.state, item.proposal]), [["done", undefined]]);
 
-  // Pending, then the question is answered another way: withdrawn NOT_TRACKED, and its row is not tracked.
   await read(dir, [row(TASK, "Done", { last_edited: "2026-12-11T08:00:00Z" })]);
   const [third] = await waiting(dir);
   const target = join(dir, QUESTION_PATH);
@@ -204,12 +193,10 @@ test("an unreadable task is asked once, not again while it stays unreadable, and
   assert.equal(first!.task_state, "unreadable");
   assert.deepEqual((await plan(dir, [unreadable(TASK)])).tracked_tasks, [], "waiting: not asked again");
 
-  // Kept open (c): not asked again while the page stays unreadable.
   await decide(dir, [{ proposal: first!.id, action: "reject", note: "c" }]);
   assert.equal((await attributes(dir, QUESTION_PATH)).task, TASK);
   assert.deepEqual((await plan(dir, [unreadable(TASK)])).tracked_tasks, []);
 
-  // Pending again after the page could be read (a new observation), then readable and open: withdrawn. Unreadable again: asked again.
   const fresh = await fixtureCopy(context);
   await tracked(fresh);
   await read(fresh, [unreadable(TASK)]);

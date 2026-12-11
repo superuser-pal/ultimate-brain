@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { buildIndex } from "../src/lib/index-builder.ts";
 import type { Note } from "../src/lib/notes.ts";
+import { excludableDecision } from "./exclusion-fixture.ts";
 import { brain, fixtureCopy, FIXTURE_BRAIN } from "./helpers.ts";
 
 test("brain index rewrites a stale index and is byte-stable on re-run", async (context) => {
@@ -60,12 +61,40 @@ test("brain index --json lists every note and computed backlinks", async () => {
   ]);
   assert.deepEqual(backlinks["con-1s6t8e2b"], [{ type: "related_to", source: "dec-7k2m9q4x" }]);
   assert.deepEqual(backlinks["gol-4p9r2w6t"], [{ type: "goal_of", source: "prj-9x4t1b7e" }]);
-  // The persisted supersession pair is not a computed backlink.
   assert.equal(
     (backlinks["dec-2p9f6h1r"] ?? []).some((link: { type: string }) => link.type.startsWith("supersed")),
     false,
   );
   assert.deepEqual(Object.keys(backlinks), [...Object.keys(backlinks)].sort());
+});
+
+async function sourceFile(dir: string, id: string, fields: string): Promise<void> {
+  await writeFile(join(dir, `sources/notion/2026-12-10-${id}.md`), `---\nid: ${id}\ntype: source\ntitle: Budget sheet\nkind: document\n${fields}captured: 2026-12-10\ncontent_hash: ${"c".repeat(64)}\n---\nBudget: 40k.\n`);
+}
+
+async function sourceFields(dir: string, id: string): Promise<Record<string, unknown>> {
+  const run = await brain(["index", "--brain", dir, "--json"]);
+  assert.equal(run.code, 0, run.stdout);
+  return run.json.data.notes.find((entry: { id: string }) => entry.id === id).fields;
+}
+
+test("a source's fields hold its file_name and attached_to, absent keys omitted (cli §5.8)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const key = `file:sha256:${"d".repeat(64)}`;
+  await sourceFile(dir, "src-4m9q2x7c", `source_key: ${key}\nfile_name: budget.xlsx\nattached_to: src-7w3c9k5m\n`);
+  await sourceFile(dir, "src-6h2k9m4q", `source_key: ${key}\nfile_name: budget.xlsx\n`);
+  assert.deepEqual(await sourceFields(dir, "src-4m9q2x7c"), { source_key: key, file_name: "budget.xlsx", attached_to: "src-7w3c9k5m" });
+  assert.deepEqual(await sourceFields(dir, "src-6h2k9m4q"), { source_key: key, file_name: "budget.xlsx" });
+  assert.deepEqual(Object.keys(await sourceFields(dir, "src-7w3c9k5m")), ["source_key"]);
+});
+
+test("a source the exclusion rule withholds shows no file_name in its fields (cli §5.8, restricted evidence)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { exclude } = await excludableDecision(dir, "mtg-8c4n2p7w", "prj-9x4t1b7e");
+  const key = `file:sha256:${"d".repeat(64)}`;
+  await sourceFile(dir, "src-4m9q2x7c", `source_key: ${key}\nfile_name: pricing-95k.xlsx\nattached_to: src-7w3c9k5m\nreplaces: src-ex1a3b4c\n`);
+  await exclude();
+  assert.deepEqual(await sourceFields(dir, "src-4m9q2x7c"), { source_key: key, attached_to: "src-7w3c9k5m" });
 });
 
 function note(id: string, type: string, attributes: Record<string, unknown>, path = `knowledge/x/${id}.md`): Note {

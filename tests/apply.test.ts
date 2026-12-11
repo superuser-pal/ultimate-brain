@@ -10,7 +10,6 @@ const NOW = "2026-12-10T09:00:00Z";
 const DECIDED = "2026-12-09T08:00:00Z";
 const GOLDEN = join(import.meta.dirname, "fixtures", "apply-golden");
 
-/** Write a proposal file with a fixed id, as `proposal new` would. */
 async function proposal(dir: string, id: string, fields: Record<string, unknown>): Promise<string> {
   const path = `_proposals/2026-12-08-${id}.md`;
   const attributes = { id, type: "proposal", title: `Test ${id}`, created: "2026-12-08", updated: "2026-12-08", why: "w", source: "mtg-8c4n2p7w", status: "pending", ...fields };
@@ -32,7 +31,6 @@ const decide = (id: string, action = "approve", value?: unknown) => ({
   proposal: id, action, ...(value === undefined ? {} : { value }), decided_at: DECIDED, decided_by: "notion",
 });
 
-/** Compare brain files with tests/fixtures/apply-golden/<name>/<path>; UPDATE_GOLDEN=1 rewrites them. */
 async function assertGolden(dir: string, name: string, paths: readonly string[]): Promise<void> {
   for (const path of paths) {
     const actual = await readFile(join(dir, path), "utf8");
@@ -61,7 +59,6 @@ const kinds: Array<{ name: string; fields: Record<string, unknown>; action?: str
     changed: [PROJECT],
   },
   {
-    // The user's own value is a separately attributed correction: the source's value superseded, theirs `user-correction:<id>` (eligibility §9.5, CC-177).
     name: "update_fact-edit",
     fields: { kind: "update_fact", target: "prj-9x4t1b7e", field: "budget", before: "80000 EUR", after: "95000 EUR", from: "2026-12-08" },
     action: "edit", value: "90000 EUR",
@@ -78,14 +75,12 @@ const kinds: Array<{ name: string; fields: Record<string, unknown>; action?: str
     changed: [CARLOS],
   },
   {
-    // A value no claim holds is the user's (schema §11.2, 0076 §1): `user-correction:<proposal id>`.
     name: "contradiction-edit",
     fields: { kind: "contradiction", target: "per-9t2c6m4a", field: "role", before: "Developer", after: "Tech lead", from: "2026-12-08" },
     action: "edit", value: "Lead developer",
     changed: [CARLOS],
   },
   {
-    // The value the proposal's source claims keeps that source: picking a claim is not a correction (CC-160).
     name: "contradiction-edit-to-claim",
     fields: { kind: "contradiction", target: "per-9t2c6m4a", field: "role", before: "Developer", after: "Tech lead", from: "2026-12-08" },
     action: "edit", value: "Tech lead",
@@ -220,12 +215,10 @@ test("record-only stores decisions; apply without input then applies them, later
   assert.equal(recorded.json.data.decisions[0].result, "recorded");
   assert.equal(parseFrontmatter(await readFile(join(dir, "_proposals/2026-12-08-prp-0a1b2c3d.md"), "utf8")).attributes.status, "rejected");
 
-  // You changed your mind in Notion later: approve wins over the recorded reject.
   const later = { ...decide("prp-0a1b2c3d"), decided_at: "2026-12-09T10:00:00Z" };
   const changed = await apply(dir, { decisions: [later] }, "--record-only");
   assert.equal(changed.json.data.decisions[0].action, "approve");
 
-  // An older decision does not override the recorded one.
   const older = await apply(dir, { decisions: [{ ...decide("prp-0a1b2c3d", "reject"), decided_at: "2026-12-01T00:00:00Z" }] }, "--dry-run");
   assert.equal(older.json.data.decisions[0].action, "approve");
   assert.equal(older.json.data.decisions[0].result, "applied");

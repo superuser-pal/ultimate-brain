@@ -1,7 +1,3 @@
-// The sync-pull scenario's rows file (CC-447): the tracked tasks and the Documents' wording, read through the guard
-// as the brain-sync skill reads them, beside the query replies reset.mjs --pull saves. Offline: the reference brain is
-// generated and linked, the query replies come from the seed (link.mjs snapshotFiles), and a fake guard answers the
-// page reads from the seed's rows, in the form Notion's Markdown read gives them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -24,13 +20,11 @@ const { records } = build(A);
 const temp = (name) => { const dir = mkdtempSync(join(tmpdir(), `ub-e2e-pull-${name}-`)); process.on("exit", () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })); return dir; };
 const bare = (id) => id.replace(/-/g, "");
 
-/** A body as Notion's Markdown read gives it back: no blank line between blocks, a toggle's children indented by a tab. */
 const asNotionReads = (text) => text.replace(/<details>\n<summary>(.*?)<\/summary>\n([\s\S]*?)\n<\/details>/g, (_, t, inner) => `<details>\n<summary>${t}</summary>\n${inner.split("\n").map((l) => `\t${l}`).join("\n")}\n</details>`).replace(/\n{2,}/g, "\n");
 
 const STATUS_GROUP = { Someday: "To-do", "To Do": "To-do", "Waiting On": "In progress", Doing: "In progress", Done: "Complete", "Won't Do": "Complete" };
 const TASKS_DB = placeholderPage("database:tasks"), TASKS_SOURCE = placeholderPage("source:tasks");
 
-/** A fake guard over the seed's rows: pages by id, their Markdown, the Tasks database and its Status groups. */
 function fakeGuard({ trashed = new Set(), missing = new Set(), extra = {} } = {}) {
   const byPage = new Map(records.rows.map((r) => [bare(placeholderPage(r.key)), r]));
   const calls = [];
@@ -65,13 +59,11 @@ const expectedBrain = made.status === 0 ? JSON.parse(readFileSync(join(out, "exp
 const brainJson = made.status === 0 ? JSON.parse(readFileSync(join(brain, "brain.json"), "utf8")) : null;
 const cli = (args) => ({ json: brainCli(brain, today, args), stderr: "" });
 const databases = () => ({ ...brainJson.notion.databases, tasks: TASKS_DB });
-// readRows' rows of the Documents: their page, Brain ID and Origin (state.mjs `plain`).
 const rows = records.rows.filter((r) => r.database === "Documents").map((r) => ({ page: bare(placeholderPage(r.key)), key: r.key, database: "Documents", props: { "Brain ID": r.brain_id ?? null, Origin: r.properties.Origin?.value ?? null } }));
 
-/** What reset.mjs --pull saves: the query replies alone. */
 function pulled(dir) {
   mkdirSync(dir, { recursive: true });
-  for (const [name, value] of snapshotFiles({ records, page: placeholderPage, databases: databases(), tracked: [], edited: writtenAt(A) })) if (!name.endsWith("-rows.json")) writeFileSync(join(dir, name), JSON.stringify(value));
+  for (const [name, value] of snapshotFiles({ records, page: placeholderPage, databases: databases(), tracked: [], edited: writtenAt(A) })) if (name !== "rows.json") writeFileSync(join(dir, name), JSON.stringify(value));
   return { dir, snapshot: join(dir, "..", "snapshot") };
 }
 
@@ -84,7 +76,6 @@ test("sync-pull: with the rows file read through the guard, the plan holds exact
   assert.deepEqual(checks.filter((c) => !c.ok), [], JSON.stringify(checks.filter((c) => !c.ok)));
   assert.ok(checks.some((c) => c.name === "plan tracked_tasks" && c.ok));
   assert.ok(checks.some((c) => c.name === "plan wording_held" && c.ok));
-  // Every read went through the guard: the tracked task, the Status groups and each wording page with its Markdown.
   const wording = rows.filter((r) => r.props["Brain ID"] && ["Promoted", "Workflow", "Report"].includes(r.props.Origin)).length;
   assert.equal(guard.calls.filter((c) => c.endsWith("/markdown")).length, wording);
   assert.ok(guard.calls.some((c) => c.startsWith("GET /data_sources/")));

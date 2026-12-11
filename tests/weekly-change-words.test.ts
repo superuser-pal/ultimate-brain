@@ -9,8 +9,6 @@ import { changeText } from "../src/lib/weekly-record.ts";
 import { Workspace } from "../src/lib/workspace.ts";
 import { brain, fixtureCopy, withPassages } from "./helpers.ts";
 
-// CC-373: a notion_change in words on the weekly row and in Show the change (spec/weekly-review.md §3.3 A Notion change in words, §15.5).
-// A related page is named by its note's title, never its id. Every name is invented.
 const NOW = "2026-11-09T08:00:00Z";
 const SOURCE = "agent:brain-weekly-review/20261109T080000Z";
 const PROJECT = "prj-9x4t1b7e";
@@ -50,7 +48,6 @@ test("a notion_change reads in words on the row and in Show the change: a relate
     const proposal = workspace.get(ids[key]!)!;
     return [changeText(proposal.attributes, (id) => workspace.get(id), workspace.notes), ...showTheChange(proposal, workspace)];
   };
-  // main's output: `Set project of Book a dentist appointment to ["2b3c…"]` and `project: [] → ["2b3c…"]`.
   assert.deepEqual(words("project"), ["Set the project of Book a dentist appointment to Acme website", "Project: none → Acme website"]);
   assert.deepEqual(words("unknown"), ["Set the project of Book a dentist appointment to a page not in the brain", "Project: Acme website → a page not in the brain"]);
   assert.deepEqual(words("two_unknown"), ["Set the project of Book a dentist appointment to 2 pages not in the brain", "Project: none → 2 pages not in the brain"]);

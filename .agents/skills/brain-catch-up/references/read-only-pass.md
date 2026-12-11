@@ -17,7 +17,7 @@ Detail for the catch-up's steps 1 and 2. Read only the sections of the steps tha
 
 ## Step 1.2: Pull plan
 
-2. **Pull plan.** Brain-sync "Pull", steps 2–4, with the snapshot and plan in the temporary folder. Read **every** configured database of a module that is on (brain-sync step 2 lists them, Goals, Key Results and Documents included; never Meetings), all pages of each, plus the Inbox rows brain-sync step 2 names. Run `sync plan` once and save `plan.json`. With Tasks on, read the tracked tasks too (brain-sync step 2, `brain sync tracked`), and *(Documents)* the tasks with Document asked ticked when `notion.tasks.properties.document_asked` is mapped, and the tasks with no Area (brain-sync references/formats.md, "Tasks with no Area"; only a catch-up reads these). It holds the imports, your corrections (they only wait), the finished tracked tasks (*Tasks*; they only wait), the conflicts, `document_requests` (*Documents*), `refresh_requests` and `report_fixes` (*Reports*), `task_areas` and `task_areas_unset` (*Tasks*: the Areas step 4.1.2b writes with no question, and the tasks that get none), and the wording arrays `accepted_wording`, `wording_waiting`, `wording_held` and `clear_accepted` (*Documents*, *Reports*: brain-sync "Accepted wording" steps 1 to 3 say which pages to read and how; step 1 selects them from the Documents rows this step already read, when that read is complete, instead of a second query).
+2. **Pull plan.** Brain-sync "Pull", steps 2–4, with the snapshot and plan in the temporary folder. Read **every** configured database of a module that is on (brain-sync step 2 lists them, Goals, Key Results and Documents included; never Meetings), all pages of each, plus the Inbox rows brain-sync step 2 names. Also save, on top of those and never in their place, the two queries of what is Ready, each read to its end, an empty reply too: `meetings.ready.<n>.json` and `inbox.ready.<n>.json` (Brain Status Ready; on Meetings also Reviewed). Run `sync plan` once and save `plan.json`. With Tasks on, read the tracked tasks too (brain-sync step 2, `brain sync tracked`), and *(Documents)* the tasks with Document asked ticked when `notion.tasks.properties.document_asked` is mapped, and the tasks with no Area (brain-sync references/formats.md, "Tasks with no Area"; only a catch-up reads these). It holds the imports, your corrections (they only wait), the finished tracked tasks (*Tasks*; they only wait), the conflicts, `document_requests` (*Documents*), `refresh_requests` and `report_fixes` (*Reports*), `task_areas` and `task_areas_unset` (*Tasks*: the Areas step 4.1.2b writes with no question, and the tasks that get none), and the wording arrays `accepted_wording`, `wording_waiting`, `wording_held` and `clear_accepted` (*Documents*, *Reports*: brain-sync "Accepted wording" steps 1 to 3 say which pages to read and how; step 1 selects them from the Documents rows this step already read, when that read is complete, instead of a second query).
 
 ## Step 1.3: Meetings
 
@@ -25,7 +25,7 @@ Detail for the catch-up's steps 1 and 2. Read only the sections of the steps tha
 
 ## Step 1.3b: Meetings without minutes (0.17.0)
 
-3b. **Meetings without minutes** *(Notion)*. Brain-ingest references/minutes.md §1: the New meetings (never an `Example · ` one, never one the brain already wrote minutes on, by the `minutes-written` log lines), sorted into those with a transcript and no minutes in the format, which the batch offers, and those whose page text may be a transcript, which the batch asks about first. A page with minutes in the format waits for the user's Ready and is not named. In the batch's opening line they read as "2 meetings have a transcript and no minutes". Nothing is written here: the rows of meeting files and the minutes are made in Run step 1c, after the batch.
+3b. **Meetings without minutes** *(Notion)*. Brain-ingest references/minutes.md §1: the New meetings (never an `Example · ` one, never one the brain already wrote minutes on, by `brain log find minutes-written --json`; on `LOG_UNREADABLE` offer no minutes and say why), sorted into those with a transcript and no minutes in the format, which the batch offers, and those whose page text may be a transcript, which the batch asks about first. A page with minutes in the format waits for the user's Ready and is not named. In the batch's opening line they read as "2 meetings have a transcript and no minutes". Nothing is written here: the rows of meeting files and the minutes are made in Run step 1c, after the batch.
 
 ## Step 1.4: Inbox
 
@@ -60,9 +60,24 @@ Detail for the catch-up's steps 1 and 2. Read only the sections of the steps tha
 
 11. **The decisions waiting.** `brain proposal list --waiting`: count `waiting` and `held`. They are asked after the run (step 4.7), not in the batch; name the count in the batch's opening line ("4 decisions wait: I'll ask them at the end").
 
+## Step 1.14: What the user marked elsewhere
+
+14. **Connected Notion databases** (decision 0134), attended or not. For each database of `brain.json` in source mode: `brain switch check database:<name>`, list its marked rows through the Notion MCP with their mapped properties only, and `brain pull plan`, as brain-ingest references/pull.md says. Each planned row is an input: its `body` goes to `note new` as given. Nothing is written back and the mark stays ticked. A database whose switch is off is neither read nor named. A refused rule or an outdated mapping reads nothing and goes under Needs you. Each plan is recorded once in the run, after its last row or at once when it is refused, never in this pass: `brain pull record database:<name>`, then commit the paths it wrote, `brain.json` included (pull.md).
+**Labelled mail** (Gmail), attended only: the same file says how. An unattended run reads no mail and offers no connection.
+
+## Step 1.15: The run's inputs
+
+15. `brain inputs list --snapshot <snapshot.json>`, with `--pull <file>` for each `pull plan` reply of step 1.14 (its `data`, saved) and `--unattended` in an unattended run. When Notion couldn't be read, `--notion-failed login` or `--notion-failed unreachable` in place of the snapshot; when a reply couldn't be saved, so there is no snapshot, neither. Keep `run`: every later `inputs` command takes it.
+- `open` is what this run accounts for, oldest first. An input in it that steps 1.3 to 1.7 didn't find is read now.
+- What `written`, `busy` and `closed` ask of the run is in brain-ingest references/ledger.md, section 1, with the one case of a closed row that is still Ready.
+
 ## The batch's opening line (step 2)
 
-The first line is SKILL.md step 2's: "Since last time: 4 scheduled runs, 6 inputs in, 1 skipped, 3 decisions waiting, 1 failed: Notion login". Say "Backlog growing: run more often or raise the budget" too when `unattended.backlog` is true. When `unattended.weekly` in `brain status` isn't null, add the weekly review's line (brain-weekly-review, "The opening line"): `This week's review is ready: <a> actions and <c> clean-up items to tick, <u> cleaned (<report path>).` when its `report` is this week's (a part at 0 left out), and `Last weekly run failed: <reason>.` or `Last weekly run did not finish (started <D Mon HH:MM>).` when they apply. When `schedule` in `brain status` asks something of the user (a job with a slot not installed on this computer, an entry that doesn't match, or a schedule from before 0.17.0 not recorded), add one line: `Your schedule isn't installed on this computer: say "schedule my brain".` (`isn't in the brain yet` when `schedule.recorded` is false and `settings.schedule` is `on`). Nothing when the schedule is off or installed as recorded. Then ask once, in one message, numbered and grouped by input, each with the answer you will use if the user says "go" (the **default**):
+The first line is SKILL.md step 2's: "Since last time: 4 scheduled runs, 6 inputs in, 1 skipped, 1 input left out, 3 decisions waiting, 1 failed: Notion login". Then, when `unattended.weekly` in `brain status` isn't null, `This week's review is ready: …` (brain-weekly-review, "The opening line").
+
+**Then what needs the user:** `attention.warnings` in `brain status`, and their answers ("I know", "skip it"), as brain-setup references/backup.md, "The brain's warnings", says: at most 3 lines.
+
+Then the batch, as SKILL.md step 2 says.
 
 ## The batch's questions on accepted text and reports (step 2)
 

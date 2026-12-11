@@ -6,9 +6,9 @@ import { test, type TestContext } from "node:test";
 
 import { brain, initCopy } from "./helpers.ts";
 
-// The Ultimate Assistant sub-agent (spec/assistant.md §10): a product-owned file that init and upgrade write and lint checks.
 const NOW = "2026-12-03T10:22:00Z";
 const AGENT = ".claude/agents/ultimate-assistant.md";
+const READER = ".claude/agents/brain-reader.md";
 const REPO = join(import.meta.dirname, "..");
 const TEMPLATE = join(REPO, "templates/brain", AGENT);
 
@@ -58,11 +58,11 @@ test("upgrade creates a missing sub-agent and updates an edited one, and nothing
 
   const dry = await brain(["upgrade", "--brain", target, "--dry-run", "--now", NOW, "--json"], root);
   assert.equal(dry.code, 0, dry.stdout);
-  assert.deepEqual(dry.json.data.files, [{ path: AGENT, action: "created" }]);
+  assert.deepEqual(dry.json.data.files, [{ path: READER, action: "created" }, { path: AGENT, action: "created" }]);
   assert.equal(dry.json.data.lint.errors, 0, "a dry run lints the planned tree");
 
   const created = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
-  assert.deepEqual(created.json.data.files, [{ path: AGENT, action: "created" }]);
+  assert.deepEqual(created.json.data.files, [{ path: READER, action: "created" }, { path: AGENT, action: "created" }]);
   assert.equal(await readFile(join(target, AGENT), "utf8"), shipped);
 
   await writeFile(join(target, AGENT), "old sub-agent\n");

@@ -3,8 +3,6 @@ import { test } from "node:test";
 
 import { comparePrecedence, isNewerThanRange, isOlderThanRange, parseRange, parseVersion, satisfies } from "../src/lib/skills-range.ts";
 
-// spec/skills-delivery.md §1 (precedence) and §2.1 (CLI range), §12.1 test 1.
-
 test("versions parse as SemVer 2.0.0 without build metadata", () => {
   assert.deepEqual(parseVersion("0.9.0-rc.1"), { major: 0, minor: 9, patch: 0, prerelease: ["rc", "1"] });
   for (const bad of ["0.9", "v0.9.0", "01.0.0", "0.9.0+build", "0.9.0-", "0.9.0-01", "0.9.0-a..b"]) assert.equal(parseVersion(bad), undefined, bad);
@@ -46,7 +44,6 @@ test("newer and older than the range follow the failed comparator", () => {
   assert.equal(isOlderThanRange("1.2.2", "=1.2.3"), true);
   assert.equal(isNewerThanRange("2.0.0", "<=1.0.0"), true);
   assert.equal(isOlderThanRange("0.9.0", ">0.9.0"), true);
-  // A range no version satisfies: a version can be both, and callers give the newer message.
   assert.equal(isNewerThanRange("1.5.0", ">=2.0.0 <1.0.0"), true);
   assert.equal(isOlderThanRange("1.5.0", ">=2.0.0 <1.0.0"), true);
 });

@@ -7,11 +7,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { textHash } from "../src/lib/wording.ts";
-import { approveNote, brain, fixtureCopy } from "./helpers.ts";
-
-// CC-402: a date mention has one written form, its plain_text in a block read (cli §5.14.7 "Date mentions"). The skills
-// convert; the CLI reads no page. So the conversion here only checks that the fixture's two replies of one page (invented
-// ids) agree with the contract's table, and the rest pins what the CLI does with the texts the skills send.
+import { approveNote, fixtureCopy } from "./helpers.ts";
+import { brain, emptyReplies, ignoreRuns } from "./pull-fixture.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "date-mentions");
 const fixture = (name: string) => readFile(join(FIXTURE, name), "utf8");
@@ -21,19 +18,16 @@ const LATER = "2026-12-10T11:05:00Z";
 const PAGE = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
 const INPUT_PAGE = "11111111-2222-4333-8444-555555555555";
 
-/** The offset of a zone at a local time: an Etc/GMT name's sign is reversed, UTC is +00:00, a named zone has its own on that day. */
 function offset(zone: string, local: string): string {
   const shown = (at: number) => new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" }).formatToParts(at).find((part) => part.type === "timeZoneName")!.value.slice(3) || "+00:00";
   return shown(Date.parse(`${local}${shown(Date.parse(`${local}Z`))}`));
 }
-/** The contract's table, read from the Markdown read's tag. */
 function written(tag: string): string {
   const { start, startTime, end, endTime, timeZone, ...other } = Object.fromEntries([...tag.matchAll(/([A-Za-z]+)="([^"]*)"/g)].map((match) => [match[1], match[2]])) as Record<string, string>;
   assert.deepEqual(other, {}, `not in the table: ${tag}`);
   const side = (date: string, time: string | undefined) => time === undefined ? date : `${date}T${time}:00.000${offset(timeZone!, `${date}T${time}:00`)}`;
   return end === undefined ? side(start!, startTime) : `${side(start!, startTime)} → ${side(end, endTime)}`;
 }
-/** The Markdown read's blocks (one line each in the fixture), joined by one blank line. */
 const fromMarkdown = (markdown: string, date: (tag: string) => string) => `${markdown.split("\n").map((line) => line.replace(/<mention-date [^>]*\/>/g, date)).join("\n\n")}\n`;
 type Item = { plain_text: string; annotations: { bold: boolean } };
 const fromBlocks = (blocks: Array<Record<string, any>>) => `${blocks.map((block) => (block.type === "heading_2" ? "## " : "")
@@ -41,7 +35,6 @@ const fromBlocks = (blocks: Array<Record<string, any>>) => `${blocks.map((block)
 
 const MARKDOWN_READ = JSON.parse(await fixture("markdown-read.json")).markdown as string;
 const BLOCK_READ = JSON.parse(await fixture("block-read.json")).results as Array<Record<string, any>>;
-/** The same page as a run before 0.18.0 may have recorded it: each date as the tag. */
 const TAGS = fromMarkdown(MARKDOWN_READ, (tag) => tag);
 const DATES = ["2026-11-14", "2026-11-14T10:30:00.000+01:00", "2026-11-14 → 2026-11-16", "2026-11-14T22:00:00.000-05:00 → 2026-11-15T01:15:00.000-05:00", "2026-11-16T09:00:00.000+00:00"];
 
@@ -55,17 +48,15 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
   return brain([...args, ...extra, "--brain", dir, "--now", now, "--json"]);
 }
 
-/** Every file of the brain with its bytes, git's own folder aside. */
 async function tree(dir: string): Promise<Record<string, string>> {
   const files: Record<string, string> = {};
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     const path = join(entry.parentPath, entry.name);
-    if (entry.isFile() && !/^\.git[\\/]/.test(relative(dir, path))) files[relative(dir, path)] = createHash("sha256").update(await readFile(path)).digest("hex");
+    if (entry.isFile() && !/^(\.git|_runs)[\\/]/.test(relative(dir, path))) files[relative(dir, path)] = createHash("sha256").update(await readFile(path)).digest("hex");
   }
   return files;
 }
 
-/** A promoted Document whose body, in Git and at its last read-back, is `text`. */
 async function documentHolding(dir: string, text: string): Promise<string> {
   await approveNote(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
   const created = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Pilot dates", frontmatter: { summary: "The pilot's dates.", origin: "promoted", promoted_from: "dec-7k2m9q4x" }, body: text }] });
@@ -111,6 +102,7 @@ for (const [name, recorded] of [["a block read", EXPECTED], ["the tags, sent in 
   test(`a body recorded from ${name} plans nothing when its page is unchanged, and no file changes`, async (context) => {
     const dir = await fixtureCopy(context);
     const id = await documentHolding(dir, recorded);
+    await ignoreRuns(dir);
     const before = await tree(dir);
     for (const accepted of [false, true]) {
       const planned = await plan(dir, recorded, accepted);
@@ -139,14 +131,13 @@ test("a text property with the mentions normalizes to this form (cli §5.14.10)"
     properties: { Name: { type: "title", title: [{ type: "text", text: { content: "Maria" }, plain_text: "Maria" }] }, Summary: { type: "rich_text", rich_text: rich } } }] };
   const [input, output] = [join(dir, "..", "reply.json"), join(dir, "..", "snapshot.json")];
   await writeFile(input, JSON.stringify(reply));
-  const result = await brain(["sync", "snapshot", "--input", input, "--output", output, "--brain", dir, "--now", NOW, "--json"]);
+  const result = await brain(["sync", "snapshot", "--input", input, "--input", await emptyReplies(dir, join(dir, "..", "replies"), NOW, ["people"]), "--output", output, "--brain", dir, "--now", NOW, "--json"]);
   assert.equal(result.code, 0, result.stdout);
   assert.equal(JSON.parse(await readFile(output, "utf8")).rows[0].properties.Summary, `${DATES.join("; ")}; `);
 });
 
 test("an extract whose transcript is sent in its earlier form keeps its transcript_hash and suppresses nothing", async (context) => {
   const dir = await fixtureCopy(context);
-  // source extract commits what it writes.
   for (const args of [["init", "-q"], ["config", "user.email", "t@example.com"], ["config", "user.name", "T"], ["add", "-A"], ["commit", "-q", "-m", "fixture"]]) execFileSync("git", args, { cwd: dir });
   const [summary, transcript] = [join(dir, "..", "summary.md"), join(dir, "..", "transcript.md")];
   await writeFile(summary, "## [s1] Pilot\nSelection: Use in brain\n- [s1.i1] The offer has a close date “The offer closes on 14 Nov 2026”\n- [s1.i2] A site visit “and nothing else moved”\n");
@@ -168,7 +159,6 @@ test("an extract whose transcript is sent in its earlier form keeps its transcri
   assert.equal(earlier.write_required, false);
   const note = parseFrontmatter(await readFile(join(dir, made.json.data.path), "utf8"));
   assert.equal(earlier.transcript_hash, note.attributes.transcript_hash);
-  // Why the earlier form is tried: the same page in the new form alone would suppress every paragraph of the extract.
   const alone = await again(EXPECTED);
   assert.equal(alone.previous.transcript_changed, true);
   assert.deepEqual(alone.previous.suppressed, earlier.passages.map((passage: { n: number }) => passage.n));

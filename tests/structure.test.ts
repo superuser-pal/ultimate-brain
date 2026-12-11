@@ -10,8 +10,6 @@ import { deriveView } from "../src/lib/views.ts";
 import { brain, initCopy } from "./helpers.ts";
 import { initBrain, productRoot, run, SNAPSHOTS, temp } from "./skills-fixtures.ts";
 
-// The structure block of the brain's AGENTS.md (decision 0089, spec/cli.md §5.8.1). Every name here is synthetic.
-
 const NOW = "2026-12-03T10:22:00Z";
 const RULES_END = "<!-- ultimate-brain:rules:end -->";
 const INTRO = "Written by `brain index` from your Domain, Area and Project notes (active Projects only); edits inside this block are overwritten. Use it to place what you write. It never authorises a new Domain, Area or Project, and it is not a source for an answer.";
@@ -38,8 +36,6 @@ function note(type: string, id: string, attributes: Record<string, unknown>, ext
 
 const DOMAINS_ON = { modules: { domains: true } };
 const DOMAINS_OFF = { modules: { domains: false } };
-
-// --- the block's content (unit) ---
 
 test("the block nests Domains, Areas and active Projects, with No domain and No area last, sorted by title then id", () => {
   const notes = [
@@ -88,7 +84,6 @@ test("archived notes, Projects not Active and every other type are left out; not
     note("goal", "gol-4p9r2w6t", { title: "Grow", area: AREA_CLIENTS }),
     note("reference", "ref-4p9r2w6t", { title: "Spec", area: AREA_CLIENTS }),
   ];
-  // Clients loses its archived Domain; App loses its archived Area.
   assert.equal(structureBlock(notes, DOMAINS_ON), block(["- No domain", `  - Clients — ${AREA_CLIENTS}`, "- No area", `  - App — ${PRJ_APP}`]));
   assert.equal(structureBlock([note("goal", "gol-4p9r2w6t", { title: "Grow" })], DOMAINS_ON), undefined);
   assert.equal(structureBlock([], DOMAINS_ON), undefined);
@@ -107,7 +102,36 @@ test("a note in the awaiting-cleanup form is listed by id only and sorts as an e
   ]));
 });
 
-// --- placement (unit) ---
+test("the databases you keep follow the entries in the registry's order, then Tasks; a block can hold them alone", () => {
+  const entry = (name: string, extra: Record<string, unknown>) => ({ name, title: name.toUpperCase(), app: "notion", id: NOTION(5), area: AREA_CLIENTS, purpose: "What it\n is for", write: "no", state: "known", ...extra });
+  const heading = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add):";
+  const config = {
+    modules: { domains: false, tasks: true },
+    notion: { tasks: { database: NOTION(6) } },
+    databases: [
+      entry("zoo", { state: "source", write: "yes" }),
+      entry("crm", { state: "reference", area: AREA_HEALTH }),
+      entry("books", { app: "sheets", id: "sheet-id", sheet: "Tab 1", area: undefined, project: PRJ_PAUSED }),
+      entry("old", { state: "ignored" }),
+      entry("next", { id: undefined }),
+    ],
+  };
+  const notes = [note("area", AREA_CLIENTS, { title: "Clients" }), note("area", AREA_HEALTH, {}, { titleWithheld: true }), note("project", PRJ_PAUSED, { title: "Paused work", notion_fields: { status: "On Hold" } })];
+  const tasks = `- Tasks — notion ${NOTION(6)} · your tasks (0018) · may write: the tasks an ingest creates (capture-and-review §6)`;
+  assert.equal(structureBlock(notes, config), block([
+    `- (title withheld: awaiting cleanup) — ${AREA_HEALTH}`,
+    `- Clients — ${AREA_CLIENTS}`,
+    "",
+    heading,
+    `- ZOO (zoo) — notion ${NOTION(5)} · under Clients — ${AREA_CLIENTS} · connected: the rows you mark come in · may write · What it is for`,
+    `- CRM (crm) — notion ${NOTION(5)} · under (title withheld: awaiting cleanup) — ${AREA_HEALTH} · connected: read when asked, nothing kept · read-only · What it is for`,
+    `- BOOKS (books) — sheets sheet-id · tab Tab 1 · under Paused work — ${PRJ_PAUSED} · known only, never read · read-only · What it is for`,
+    tasks,
+  ]));
+  assert.equal(structureBlock([], { ...config, databases: [] }), block([heading, tasks]));
+  assert.equal(structureBlock([], { ...config, databases: [], modules: { tasks: false } }), undefined, "Tasks off lists no Tasks database");
+  assert.equal(structureBlock([], { ...config, databases: [], notion: { tasks: { database: "" } } }), undefined);
+});
 
 const RULES = `<!-- ultimate-brain:rules:start v1 -->\nrules\n${RULES_END}\n\n## My rules\n\nmine\n`;
 const STYLE = "<!-- ultimate-brain:style:start -->\n## How to answer me\n\n- short\n<!-- ultimate-brain:style:end -->";
@@ -138,8 +162,6 @@ test("missing, duplicated or out-of-order markers refuse the write", () => {
   assert.equal(withStructureBlock(styled, BLOCK), undefined, "a block before the style block");
 });
 
-// --- brain index, lint, status, upgrade, config (CLI) ---
-
 async function freshBrain(context: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "brain-structure-"));
   context.after(() => rm(root, { recursive: true, force: true }));
@@ -150,7 +172,6 @@ async function freshBrain(context: TestContext) {
   const agents = () => readFile(join(target, "AGENTS.md"), "utf8");
   const write = async (path: string, frontmatter: Record<string, unknown>) => {
     await mkdir(dirname(join(target, path)), { recursive: true });
-    // A notion_fields snapshot is dated (schema §4).
     const dated = frontmatter.notion_fields === undefined ? frontmatter : { ...frontmatter, notion_fields: { ...frontmatter.notion_fields as object, as_of: "2026-12-01T00:00:00Z" } };
     const yaml = Object.entries({ lifecycle: "reviewed", created: "2026-12-01", updated: "2026-12-01", ...dated })
       .map(([key, value]) => `${key}: ${typeof value === "object" ? JSON.stringify(value) : value}`).join("\n");
@@ -200,7 +221,6 @@ test("brain index writes, refreshes and removes the block; --check, lint and sta
   assert.ok(!(await cli("lint")).json.data.issues.some((issue: any) => issue.rule === "index-stale"));
   assert.equal((await cli("status")).json.data.index_stale, false);
 
-  // A rename, a new Area, a Project put on hold and an Area moved out of its Domain each change the block at the next index.
   await write("areas/clients.md", { id: AREA_CLIENTS, type: "area", title: "Customers", summary: "Client work.", domain: DOM_ACME });
   await write("areas/health.md", { id: AREA_HEALTH, type: "area", title: "Health", summary: "Health." });
   await write("projects/website/project.md", { id: PRJ_WEBSITE, type: "project", title: "Website", summary: "The site.", area: AREA_CLIENTS, notion_fields: { status: "On Hold" } });
@@ -208,7 +228,6 @@ test("brain index writes, refreshes and removes the block; --check, lint and sta
   assert.deepEqual(updated.json.data.structure, { path: "AGENTS.md", action: "updated" });
   assert.equal(await agents(), original.replace(RULES_END, `${RULES_END}\n\n${block([`- Acme — ${DOM_ACME}`, `  - Customers — ${AREA_CLIENTS}`, "- No domain", `  - Health — ${AREA_HEALTH}`])}`));
 
-  // Archiving everything removes the block and restores the bytes.
   for (const [path, id, type, title] of [["domains/acme.md", DOM_ACME, "domain", "Acme"], ["areas/clients.md", AREA_CLIENTS, "area", "Customers"], ["areas/health.md", AREA_HEALTH, "area", "Health"]]) {
     await write(path!, { id, type, title, summary: "Gone.", notion_fields: { archived: true } });
   }
@@ -248,7 +267,6 @@ test("the style block and the structure block keep their order whichever is writ
   await seed(write);
   const structure = block([`- Clients — ${AREA_CLIENTS}`, `  - Website — ${PRJ_WEBSITE}`]);
 
-  // Structure first, then a style: the style block goes between the rules block and the structure block.
   assert.equal((await cli("index")).code, 0);
   assert.equal((await cli("config", "set", "settings.style", '{ "length": "short" }')).code, 0);
   const text = await agents();
@@ -256,7 +274,6 @@ test("the style block and the structure block keep their order whichever is writ
   assert.ok(text.includes(structure));
   assert.equal((await cli("index", "--check")).code, 0, "the structure block is still current after the style write");
 
-  // Removing the style leaves the structure block right after the rules block; removing the structure restores the bytes.
   assert.equal((await cli("config", "set", "settings.style", "{}")).code, 0);
   assert.equal(await agents(), original.replace(RULES_END, `${RULES_END}\n\n${structure}`));
 });
@@ -283,7 +300,6 @@ test("upgrade writes the structure block after the rules and style blocks, and i
   assert.equal((await cli("index", "--check")).json.data.structure.action, "unchanged");
   assert.deepEqual((await cli("upgrade")).json.data.files, [], "a second upgrade changes nothing");
 
-  // Bad structure markers: the rules and style blocks are still written, the structure block is left as it is.
   const damaged = `${await agents()}\n${STRUCTURE_END}\n`;
   await writeFile(join(target, "AGENTS.md"), damaged);
   const skipped = await cli("upgrade");
@@ -339,8 +355,6 @@ test("a linked folder shows its own Domain under its Area, never the rest of the
   assert.ok(!(await link()).includes("- Domain:"), "an archived Domain is not shown");
 });
 
-// --- the briefs' Documents section (schema §16.1 item 7, §16.3 item 4) ---
-
 function documentNote(n: number, attributes: Record<string, unknown>): Note {
   const id = `ref-${String(n).padStart(2, "0")}k8m2p4q`.slice(0, 12);
   return { path: `knowledge/documents/doc-${n}.md`, id, type: "reference", attributes: { id, type: "reference", title: `Doc ${n}`, lifecycle: "reviewed", updated: `2026-11-${String(10 + n).padStart(2, "0")}`, ...attributes }, body: "", raw: "" } as Note;
@@ -368,14 +382,12 @@ test("each brief lists its reviewed Documents, last updated first, at most 10 th
   ].join("\n"));
   assert.ok(!brief.includes("Doc 13") && !brief.includes("Doc 14") && !brief.includes("Doc 15"), "archived, draft and other projects' Documents are left out");
 
-  // The area's brief: its own Documents and its projects'; with only a draft, the waiting line.
   const areaBrief = deriveView(area, "area_brief", [area, project, ...documents], { documents: true }).generatedBlock;
   assert.ok(section(areaBrief).startsWith("## Documents\n- [Doc 12](../../knowledge/documents/doc-12.md) — learned"), areaBrief);
   const onlyDraft = deriveView(area, "area_brief", [area, documents[13]!], { documents: true }).generatedBlock;
   assert.equal(section(onlyDraft), "## Documents\n- Nothing reviewed yet: 1 note waiting for your decision");
   assert.equal(section(deriveView(area, "area_brief", [area], { documents: true }).generatedBlock), "## Documents\n- None");
 
-  // Documents off: no section; the decision log never has one.
   assert.ok(!deriveView(project, "brief", [area, project, ...documents], { documents: false }).generatedBlock.includes("## Documents"));
   assert.ok(!deriveView(project, "decision_log", [area, project, ...documents], { documents: true }).generatedBlock.includes("## Documents"));
 });

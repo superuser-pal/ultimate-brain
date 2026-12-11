@@ -1,4 +1,3 @@
-// Black-box tests for `brain workflow` record commands (spec/connected-workflows.md §§2, 3, 5, 6, 7, 9, 10, 12; CC-102 slice 2a).
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -33,7 +32,6 @@ async function git(dir: string, ...args: string[]) {
   return (await exec("git", ["-C", dir, ...args])).stdout.trim();
 }
 
-/** A fixture brain with the Tasks module on, one linked repo, committed as a clean Git repo, plus an empty working folder. */
 async function setup(context: TestContext, options: { modules?: Record<string, boolean>; brainId?: string } = {}): Promise<Env> {
   const dir = await committedFixture(context, { message: "init", branch: "main", edit: (config, copy) => {
     config.modules = { domains: false, knowledge: true, orgs: true, documents: true, reports: true, tasks: true, planning: true, ...options.modules };
@@ -79,7 +77,6 @@ async function wfNew(env: Env, over: Record<string, unknown> = {}, now = NOW): P
   return result.json.data;
 }
 
-/** A workflow without the linked repo (the folder holds only the pointer). */
 const wfPlain = (env: Env, over: Record<string, unknown> = {}) => wfNew(env, { folder: undefined, ...over });
 
 async function show(env: Env, wf: string): Promise<any> {
@@ -94,14 +91,12 @@ async function put(env: Env, wf: string, kind: "item" | "artifact", input: unkno
   return run(env.dir, args, now);
 }
 
-/** Create an item and read it back from `show` (the shape of `item put`'s data is not defined by the spec). */
 async function mkItem(env: Env, wf: string, input: Record<string, unknown> & { title: string }): Promise<any> {
   const result = await put(env, wf, "item", { scope: "Scope text", acceptance: [{ text: "Crit one", met_at: null, evidence: null }], ...input });
   assert.equal(result.code, 0, result.stdout);
   return (await show(env, wf)).items.find((item: any) => item.title === input.title);
 }
 
-/** Patch an item with the revision it currently has. */
 async function patchItem(env: Env, wf: string, id: string, patch: Record<string, unknown>, now = NOW) {
   const current = (await show(env, wf)).items.find((item: any) => item.id === id);
   return put(env, wf, "item", { id, ...patch }, current.rev, now);
@@ -137,7 +132,6 @@ async function opState(env: Env, wf: string, op: string, state: string, extra: s
   return run(env.dir, ["workflow", "op", "state", wf, op, "--state", state, ...extra], now);
 }
 
-/** An approved item with an open create_task operation. */
 async function itemWithOp(env: Env, wf: string, title = "Task one", extra: Record<string, unknown> = {}) {
   const item = await mkItem(env, wf, { title, approve: true, ...extra });
   const result = await reconcile(env, wf);
@@ -146,8 +140,6 @@ async function itemWithOp(env: Env, wf: string, title = "Task one", extra: Recor
   assert.ok(op, "reconcile opened an operation");
   return { item, op };
 }
-
-// ---------------------------------------------------------------- workflow new
 
 test("workflow new writes the record, the pointer and one journaled commit", async (context) => {
   const env = await setup(context);
@@ -281,8 +273,6 @@ test("every workflow command refuses while _journal/ holds an operation", async 
   assert.equal(errorCode(await run(env.dir, ["workflow", "summary", record.id])), "RECOVERY_NEEDED");
 });
 
-// ---------------------------------------------------------------- find and show
-
 test("find matches by repo, folder name and destination, every state, ordered by id", async (context) => {
   const env = await setup(context);
   const first = await wfNew(env);
@@ -344,8 +334,6 @@ test("show of an unknown workflow is WORKFLOW_NOT_FOUND", async (context) => {
   assert.equal(errorCode(result), "WORKFLOW_NOT_FOUND");
   assert.equal(result.code, 4);
 });
-
-// ---------------------------------------------------------------- set
 
 test("set needs --rev, refuses a stale one and writes nothing", async (context) => {
   const env = await setup(context);
@@ -426,8 +414,6 @@ test("set --pointer rewrites a lost pointer without --rev", async (context) => {
   assert.equal((await show(env, record.id)).workflow.rev, 1);
   assert.equal(await head(env), before);
 });
-
-// ---------------------------------------------------------------- item put
 
 test("item put creates an item with the defaults", async (context) => {
   const env = await setup(context);
@@ -575,8 +561,6 @@ test("item put refuses unknown workflows and unknown items", async (context) => 
   assert.ok(["UNKNOWN_ID", "WORKFLOW_NOT_FOUND"].includes(errorCode(unknown)), JSON.stringify(unknown.json));
 });
 
-// ---------------------------------------------------------------- item claim
-
 const LABEL = "claude-code 2026-11-03T14:00Z";
 const claim = (env: Env, wf: string, wi: string, by: string, flags: string[] = [], now = NOW) =>
   run(env.dir, ["workflow", "item", "claim", wf, wi, "--by", by, ...flags], now);
@@ -616,11 +600,9 @@ test("item claim by another label is CLAIMED with the holder, unless stale", asy
   assert.ok(JSON.stringify(refused.json.error).includes(LABEL), "names the holder");
   assert.equal((await show(env, record.id)).items[0].claim.by, LABEL);
 
-  // Fresh progress keeps a claim from being stale: 2 h 40 after the claim but 1 h after the last progress entry.
   assert.equal((await patchItem(env, record.id, item.id, { progress_add: ["Working"] }, "2026-11-03T16:00:00Z")).code, 0);
   assert.equal(errorCode(await claim(env, record.id, item.id, other, [], "2026-11-03T17:00:00Z")), "CLAIMED");
 
-  // More than 2 h after both the claim and the last progress entry.
   const taken = await claim(env, record.id, item.id, other, [], "2026-11-03T18:30:00Z");
   assert.equal(taken.code, 0, taken.stdout);
   assert.deepEqual((await show(env, record.id)).items[0].claim, { by: other, at: "2026-11-03T18:30:00Z" });
@@ -657,8 +639,6 @@ test("a claim is cleared when the item becomes done or dropped", async (context)
   assert.equal(items.find((i: any) => i.id === doneItem.id).claim, null);
   assert.equal(items.find((i: any) => i.id === droppedItem.id).claim, null);
 });
-
-// ---------------------------------------------------------------- artifact put
 
 test("artifact put creates an artifact with the defaults", async (context) => {
   const env = await setup(context);
@@ -815,8 +795,6 @@ test("an override on a decided artifact replaces publish with by: artifact", asy
   assert.deepEqual([again.publish.decision, again.publish.by, again.local_reason, again.publication.state], ["include", "artifact", null, "pending"]);
 });
 
-// ---------------------------------------------------------------- op state
-
 test("op state: the allowed path, with attempts, runs_failed and the item's publication", async (context) => {
   const env = await setup(context);
   const record = await wfPlain(env);
@@ -955,8 +933,6 @@ test("op state dropped on a never-published artifact excludes it 'dropped by use
   assert.ok(data.items.find((i: any) => i.id === item.id).progress.some((p: any) => p.text === "Dropped: publish_artifact"));
 });
 
-// ---------------------------------------------------------------- paused
-
 test("a paused workflow keeps working locally and reconcile opens no operation", async (context) => {
   const env = await setup(context);
   const record = await wfPlain(env);
@@ -970,8 +946,6 @@ test("a paused workflow keeps working locally and reconcile opens no operation",
   assert.deepEqual(data.ops, []);
   assert.equal(data.workflow.state, "paused");
 });
-
-// ---------------------------------------------------------------- summary
 
 test("summary renders the normative markdown for a small case", async (context) => {
   const env = await setup(context);
@@ -1025,7 +999,6 @@ test("summary lists what is not yet in Notion and the complete line", async (con
   assert.ok(lines[2].includes("Open work (waiting for the next run)"), lines[2]);
   assert.equal(lines.some((line: string) => line.startsWith("Work complete")), false, "an open item remains");
 
-  // Only finished work left, one operation still open.
   const env2 = await setup(context);
   const only = await wfPlain(env2);
   await mkItem(env2, only.id, { title: "Finished", status: "done", accepted: { statement: "OK" }, approve: true });
@@ -1080,8 +1053,6 @@ test("summary --written records the hash; changed turns false; a wrong hash is S
   assert.equal((await run(env.dir, ["workflow", "summary", record.id])).json.data.changed, true);
 });
 
-// ---------------------------------------------------------------- render
-
 test("render --item gives the payload and the Work record toggle", async (context) => {
   const env = await setup(context);
   const record = await wfPlain(env);
@@ -1116,7 +1087,6 @@ test("render --item gives the payload and the Work record toggle", async (contex
   assert.ok(flat.includes("Add rate limiting"), flat);
   assert.ok(flat.includes(item.id), "the Brain ID is the item's id");
   assert.ok(flat.includes("Doing"), "status is status_map[in_progress]");
-  // A Project destination sends its Area too (§6.1; capture-and-review.md §6.5).
   assert.deepEqual([payload.properties.Project, payload.properties.Area], [{ type: "relation", value: ["2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e"] }, { type: "relation", value: ["1a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d"] }]);
 });
 
@@ -1131,8 +1101,6 @@ test("render leaves out lines with nothing to show and works for an item with no
   assert.ok(["UNKNOWN_ID", "WORKFLOW_NOT_FOUND"].includes(errorCode(unknown)), JSON.stringify(unknown.json));
   assert.equal(await git(env.dir, "status", "--porcelain"), "", "render writes nothing");
 });
-
-// ---------------------------------------------------------------- publish-history
 
 test("publish-history lists approved artifacts the current level now includes", async (context) => {
   const env = await setup(context);
@@ -1158,8 +1126,6 @@ test("publish-history lists approved artifacts the current level now includes", 
   for (const id of [final.id, temp.id, kept.id, unapproved.id]) assert.equal(ids.includes(id), false, id);
   assert.equal((await show(env, record.id)).artifacts.find((a: any) => a.id === plan.id).publish.level, "tasks_and_finals", "a frozen decision does not change");
 });
-
-// ---------------------------------------------------------------- elsewhere in the CLI (§12, §6.3)
 
 test("id new takes the workflow record prefixes wf, wi, art and op", async (context) => {
   const env = await setup(context);

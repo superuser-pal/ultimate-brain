@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
-import { brain, initCopy } from "./helpers.ts";
+import { brain, brainOnPath, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-03T10:22:00Z";
 const START = /<!-- ultimate-brain:rules:start[^>]*-->/;
@@ -32,7 +33,6 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   const agentsPath = join(target, "AGENTS.md");
   const shipped = await readFile(agentsPath, "utf8");
   const productBlock = shipped.slice(shipped.search(START), shipped.indexOf(END) + END.length);
-  // An old product block, plus the user's own rules below it.
   await writeFile(agentsPath, `${shipped.replace(productBlock, "<!-- ultimate-brain:rules:start v0 -->\nold rules\n<!-- ultimate-brain:rules:end -->")}\nCall Mike "Michael Chen".\n`);
   await writeFile(join(target, ".agents/skills/brain-ingest/SKILL.md"), "old skill\n");
   await writeFile(join(target, ".agents/skills/brain-ingest/references/retired.md"), "no longer shipped\n");
@@ -64,8 +64,6 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   assert.ok(again.json.data.unchanged > 0);
 });
 
-// CC-444: trust rule 2 in the rules block names `brain recall --search` beside `brain query --candidates` before the
-// brain is said to have nothing, and `brain upgrade` writes it into a brain whose block has the rule as before 0.19.0.
 const RULE_2_0_18 = "Search with `brain query --candidates`, then again in other words, before saying the brain has no note on something (it ranks titles, summaries and aliases, so there is no need to open `index.md`).";
 const RULE_2 = "Search with `brain query --candidates` (it ranks titles, summaries and aliases, so there is no need to open `index.md`) and `brain recall --search`, then again in other words, before saying the brain has nothing on something: `brain recall` searches the user's lessons (memories), which `--candidates` doesn't.";
 
@@ -84,8 +82,6 @@ test("rule 2 of the rules block names brain recall --search before claiming abse
   assert.equal(await readFile(agentsPath, "utf8"), shipped);
 });
 
-// CC-448: "Reading notes" in the rules block sends a fact question to the note of the project, person or org it belongs
-// to, as the linked folder's How: paragraph does (cli.md §5.12), and `brain upgrade` writes it over 0.19.0-rc.1's line.
 const FACTS_RC_1 = "- `facts` holds current values; `timeline` holds their history with an `assessment` each.\n";
 const FACTS = "- `facts` holds current values; `timeline` holds their history with an `assessment` each. For a date, budget, owner or other key fact, read the note of the project, person or org it belongs to, whether or not the search returned it: its `facts` and `timeline` say whether the value is current or `contested`.\n";
 
@@ -101,6 +97,28 @@ test("Reading notes sends a fact question to its project, person or org note, an
   assert.equal(run.code, 0, run.stdout);
   assert.deepEqual(run.json.data.files, [{ path: "AGENTS.md", action: "updated" }]);
   assert.equal(await readFile(agentsPath, "utf8"), shipped);
+});
+
+test("a new brain's My rules says what goes there and that a scheduled run follows it, and upgrade leaves an older brain's section byte for byte", async (context) => {
+  const { root, target } = await freshBrain(context);
+  const agentsPath = join(target, "AGENTS.md");
+  const shipped = await readFile(agentsPath, "utf8");
+  const seeded = shipped.slice(shipped.indexOf("\n## My rules\n"));
+  assert.match(seeded, /What goes here: how you want your brain to work, one rule per line/);
+  assert.match(seeded, /Every session in this folder follows these rules, and so does every scheduled run\./);
+  const listed = await brain(["recall", "--list", "--brain", target, "--json"], root);
+  assert.deepEqual(listed.json.data.rules, [], "the section's comment is no rule");
+
+  const mine = "\n## My rules\n\n<!-- Yours. Upgrades never touch anything below this line. -->\n\nDrop folder: ~/Documents/acme-dropbox/\n- Keep minutes under one page.\n\n## Notes to self\n\n  odd   spacing stays\n";
+  const oldBlock = "<!-- ultimate-brain:rules:start v0 -->\nold rules\n<!-- ultimate-brain:rules:end -->";
+  await writeFile(agentsPath, shipped.slice(0, shipped.search(START)) + oldBlock + "\n" + mine);
+  const dry = await brain(["upgrade", "--brain", target, "--dry-run", "--now", NOW, "--json"], root);
+  assert.deepEqual(dry.json.data.files, [{ path: "AGENTS.md", action: "updated" }]);
+  const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(run.code, 0, run.stdout);
+  const upgraded = await readFile(agentsPath, "utf8");
+  assert.ok(!upgraded.includes("old rules"));
+  assert.equal(upgraded.slice(upgraded.indexOf(END) + END.length), `\n${mine}`);
 });
 
 test("upgrade leaves an AGENTS.md without its markers alone and warns", async (context) => {
@@ -128,15 +146,12 @@ test("upgrade refuses symbolic links and wrong file types before writing anythin
     assert.equal(await readFile(join(outside, "precious.md"), "utf8"), "keep me\n", label);
   };
 
-  // A skill folder that is a link out of the brain.
   await rm(join(target, ".agents/skills/brain-query"), { recursive: true });
   await symlink(outside, join(target, ".agents/skills/brain-query"));
   await refuse("skill folder link");
-  // A file where a skill folder should be.
   await rm(join(target, ".agents/skills/brain-query"));
   await writeFile(join(target, ".agents/skills/brain-query"), "not a folder\n");
   await refuse("file instead of folder");
-  // The whole skills folder is a link.
   await rm(join(target, ".agents/skills/brain-query"));
   await rename(join(target, ".agents/skills"), join(root, "skills-copy"));
   await symlink(join(root, "skills-copy"), join(target, ".agents/skills"));
@@ -197,7 +212,6 @@ test("upgrade renames references to documents and writes a modules block with ev
   const { root, target } = await freshBrain(context);
   const configPath = join(target, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
-  // A brain made before 0.6.0: References, no modules block.
   delete config.modules;
   config.notion.databases = { review: "review-id", references: "refs-id", inbox: "inbox-id" };
   await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
@@ -208,7 +222,6 @@ test("upgrade renames references to documents and writes a modules block with ev
   assert.deepEqual(Object.keys(upgraded), ["schema_version", "owner", "budgets", "settings", "modules", "notion"]);
   assert.deepEqual(upgraded.modules, { domains: false, orgs: true, documents: true, reports: true, tasks: true, planning: true }, "no Knowledge module since 0.16.0 (0099)");
 
-  // A present block is the user's: a second upgrade leaves brain.json alone.
   upgraded.modules.reports = false;
   await writeFile(configPath, `${JSON.stringify(upgraded, null, 2)}\n`);
   const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
@@ -258,6 +271,17 @@ test("upgrade keeps its commit when push fails", async (context) => {
   const { root, target } = await freshBrain(context); await gitBrain(target); await git(target, ["remote", "add", "origin", "file:///missing/remote.git"]);
   const branch = (await git(target, ["branch", "--show-current"])).trim(); await git(target, ["config", `branch.${branch}.remote`, "origin"]); await git(target, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]); await git(target, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root); assert.equal(run.code, 0); assert.ok(run.json.data.commit); assert.ok(run.json.warnings.some((warning: { code: string }) => warning.code === "PUSH_FAILED"));
+  const record = JSON.parse(await readFile(join(target, "_runs/push.json"), "utf8"));
+  assert.deepEqual(record, { version: 1, at: NOW, commit: (await git(target, ["rev-parse", "HEAD"])).trim(), reason: "the push failed" });
+  assert.equal((await git(target, ["status", "--porcelain", "--", "_runs"])).trim(), "", "the record is gitignored");
+  assert.equal((await brain(["status", "--brain", target, "--now", NOW, "--json"], root)).json.data.backup.worst, "backup-push-failed");
+
+  const savedPath = process.env.PATH; context.after(() => { process.env.PATH = savedPath; }); process.env.PATH = (await brainOnPath(root)).PATH;
+  const remote = join(root, "remote.git"); await exec("git", ["init", "--bare", remote]); await git(target, ["remote", "set-url", "origin", remote]);
+  await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift again\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift again"]);
+  const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(again.json.data.pushed, true, again.stdout);
+  assert.equal(existsSync(join(target, "_runs/push.json")), false, "a push that works removes the record");
 });
 
 test("upgrade refuses GIT_IDENTITY_MISSING before writing when Git has no identity, and the dry run reports it (0103)", async (context) => {

@@ -1,5 +1,3 @@
-// The reference brain's seed (CC-424, decision 0118 §3 and §5): it fits the schema, it is deterministic, it is
-// large, and every state a view can show has a row.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -79,12 +77,10 @@ test("reference brain: the space is at migration 0032, with a Cancelled project 
   const cancelled = rows("Projects").filter((r) => r.properties.Status?.value === "Cancelled");
   assert.equal(cancelled.length, 1);
   const [p] = cancelled;
-  // Its Countdown is empty though its end date is still ahead, and its tasks are open: the assistant counts it closed.
   assert.ok(p.properties.Dates.value.end > A, "an end date still ahead");
   assert.ok(p.brain_id, "the brain holds it");
   const open = rows("Tasks").filter((r) => r.properties.Project?.value.includes(p.key) && !["Done", "Won't Do"].includes(r.properties.Status?.value));
   assert.ok(open.length >= 2, "its tasks are open");
-  // People names who you wait on, on a Waiting On task only; your own tasks keep it empty.
   const withPeople = rows("Tasks").filter((r) => r.properties.People);
   assert.ok(withPeople.length >= 3);
   for (const r of withPeople) {
@@ -110,12 +106,10 @@ test("reference brain: meetings cover past, today, upcoming and undated in each 
 });
 
 test("reference brain: a row the brain holds has its id, and one it has not taken in has none", () => {
-  // A task created by a meeting's ingest carries that meeting's id (cli.md §5.14.5); every other id is its row's alone.
   const meetingTask = (r) => r.database === "Tasks" && r.brain_id?.startsWith("mtg-");
   const ids = records.rows.filter((r) => !meetingTask(r)).map((r) => r.brain_id).filter(Boolean);
   assert.equal(new Set(ids).size, ids.length);
   for (const r of records.rows.filter(meetingTask)) assert.ok(rows("Meetings").some((m) => m.brain_id === r.brain_id), r.key);
-  // The prefixes of spec/schema.md §1, and a workflow item's wi- (connected-workflows.md §8.4).
   for (const id of records.rows.map((r) => r.brain_id).filter(Boolean)) assert.match(id, /^(org|dom|area|gol|per|prj|fac|mtg|src|vw|que|ref|wi)-[0-9a-hjkmnp-tv-z]{8}$/);
   assert.ok(rows("Documents").filter((r) => r.properties.Origin?.value === "Report").every((r) => r.brain_id.startsWith("vw-")));
   assert.ok(rows("Inbox").filter((r) => ["Ask", "Catch-up"].includes(r.properties.Kind?.value)).every((r) => r.brain_id === null));
@@ -126,7 +120,6 @@ test("reference brain: a row the brain holds has its id, and one it has not take
 test("reference brain: each kind of planted fault has at least three, and names rows that exist", () => {
   const kinds = {};
   for (const f of expected.faults) kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-  // Decision 0118 §3 names eight things to plant; the README says which kind holds each.
   assert.deepEqual(Object.keys(kinds).sort(), ["contradiction", "duplicate", "incomplete", "neglect", "restricted", "stale", "superseded"]);
   for (const [k, n] of Object.entries(kinds)) assert.ok(n >= 3, `${k}: ${n}`);
   assert.equal(new Set(expected.faults.map((f) => f.id)).size, expected.faults.length);
@@ -146,14 +139,12 @@ test("reference brain: the input packs hold rows not taken in yet, and say what 
       assert.equal(r.database, database);
       assert.ok(["Meetings", "Inbox"].includes(database));
       assert.equal(r.brain_id, null, key);
-      // An ingest takes only Ready rows (brain-ingest references/sources.md, "capture"; CC-447).
       assert.equal(r.properties["Brain Status"].value, "Ready", key);
       assert.doesNotMatch(r.body, /A made-up|kept to show this state/, `${key} holds text an agent would take in`);
       assert.ok(!seen.has(key), `${key} is in two packs`);
       seen.add(key);
     }
     for (const c of p.must_cause) {
-      // The closed vocabulary, and every reference it makes.
       assert.deepEqual(Object.keys(c).filter((k) => k !== "kind" && k !== "fault").sort(), [...MUST_CAUSE[c.kind]].sort(), `${p.id}: ${c.kind}`);
       if (c.fault) assert.equal(expected.faults.find((f) => f.id === c.fault).pack, p.id, c.fault);
       if (c.key) assert.ok(p.rows.some((r) => r.key === c.key), c.key);
@@ -161,7 +152,6 @@ test("reference brain: the input packs hold rows not taken in yet, and say what 
       if (c.kind === "notes_created") assert.ok(c.min <= c.max && c.types.length);
     }
   }
-  // Every fault planted in a pack is one that pack must cause something for, and carries one of its rows.
   const inPacks = expected.faults.filter((f) => f.pack);
   assert.deepEqual(inPacks.map((f) => f.id).sort(), ["contradiction-02", "contradiction-04", "contradiction-05", "contradiction-06", "duplicate-04", "duplicate-05", "restricted-03", "superseded-04"]);
   for (const f of inPacks) {
@@ -169,21 +159,17 @@ test("reference brain: the input packs hold rows not taken in yet, and say what 
     assert.ok(f.rows.some((k) => p.rows.some((r) => r.key === k)), f.id);
     assert.ok(p.must_cause.some((c) => c.fault === f.id), f.id);
   }
-  // 0118 §5's example: five meetings, two against a decision, one person spelt twice, one restricted subject.
   const meetings = expected.packs[0];
   assert.equal(meetings.rows.length, 5);
   assert.ok(meetings.rows.every((r) => r.database === "Meetings" && /## In one line/.test(row(r.key).body)));
   assert.equal(meetings.must_cause.filter((c) => c.kind === "question_asked").length, 2);
-  // Helena is named once, as the brain holds her: no second spelling, which would block the unattended ingest (CC-447).
   assert.match(row("mtg:orbit-clinic-walk-through").body, /Attendees: Helena Voss \(/);
   assert.doesNotMatch(row("mtg:orbit-clinic-walk-through").body, /Helena Vos\b/);
   assert.match(row("mtg:kessel-rate-call").body, /\[s2\] Selection: Meeting only/);
   for (const r of records.rows) if (r.key !== "mtg:kessel-rate-call") assert.doesNotMatch(JSON.stringify(r), /870 EUR/, r.key);
-  // The control asks nothing, and no fault is planted in it.
   const clean = expected.packs.at(-1);
   assert.ok(clean.must_cause.some((c) => c.kind === "nothing_asked") && !clean.must_cause.some((c) => c.fault));
   assert.ok(!expected.faults.some((f) => f.rows.some((k) => clean.rows.some((r) => r.key === k))));
-  // The duplicate email has the text of the one the brain took in.
   assert.equal(row("inb:lena-start-february-again").body, "\"My notice period ends in January, so I could start on 1 February.\"\n");
 });
 
@@ -194,11 +180,7 @@ test("reference brain: the restricted subject is marked Meeting only and its fig
 });
 
 test("reference brain: each pack meeting's minutes map onto its transcript with no problem (CC-447)", () => {
-  // The product's own extract-plan, on the transcript above the minutes and the minutes, as the ingest splits a Ready
-  // meeting's page. The first full run found [s1.i4] with no quote (NO_QUOTE_ENTRY) and a transcript in one paragraph,
-  // shared with a Meeting only subject (SELECTION_UNMAPPABLE).
   const dir = mkdtempSync(join(tmpdir(), "ub-refbrain-xp-"));
-  // extract-plan reads no note, but runs on a brain: a fresh one, from the template.
   const fresh = join(dir, "brain");
   cpSync(join(import.meta.dirname, "..", "templates", "brain"), fresh, { recursive: true });
   try {
@@ -214,8 +196,6 @@ test("reference brain: each pack meeting's minutes map onto its transcript with 
       assert.ok(reply.ok, `${key}: ${JSON.stringify(reply.error)}`);
       assert.deepEqual(reply.data.problems, [], key);
     }
-    // A Waiting On capture's transcript is its Transcript toggle (brain-ingest references/selection.md §2 step 1); the
-    // first full run found the spoken lines above the minutes with no toggle, which the ingest reads as no transcript.
     assert.equal(expected.waiting_on.keys.length, 3);
     for (const key of expected.waiting_on.keys) {
       const body = records.rows.find((r) => r.key === key).body;

@@ -14,9 +14,7 @@ async function repo(context: { after(callback: () => unknown): void }): Promise<
 
 const BRAIN = ["--brain", FIXTURE_BRAIN, "--json"];
 const PACKAGE = JSON.parse(await readFile(join(import.meta.dirname, "..", ".agents", "skills", "snapshot.json"), "utf8"));
-/** The package's linked skills (brain-query and, from the 0.9.2 snapshot, the workflow skills; skills-delivery §9.7). */
 const LINKED: Array<{ name: string; files: Array<{ path: string }> }> = PACKAGE.skills.filter((skill: { targets: string[] }) => skill.targets.includes("linked_repo"));
-/** Every file link writes for them in both trees, sorted as link reports them, with `action`. */
 const linkedFiles = (action: string) => [".agents/skills", ".claude/skills"]
   .flatMap((tree) => LINKED.flatMap((skill) => skill.files.map((file) => `${tree}/${skill.name}/${file.path}`)))
   .sort().map((path) => ({ path, action }));
@@ -35,7 +33,6 @@ test("link writes a canonical marker and agent instructions, then is byte-idempo
     written: true,
     value: { repo: "acme-api", project: "prj-9x4t1b7e", area: "area-2m7c4h8n", stacks: ["nextjs", "supabase"] },
   });
-  // An unpinned brain links the package's skills (spec/skills-delivery.md §6.2).
   assert.deepEqual({ name: skills.name, names: skills.names }, { name: PACKAGE.name, names: LINKED.map((skill) => skill.name) });
   assert.deepEqual(Object.keys(first.json.data.marker.value), ["repo", "project", "area", "stacks", "skills"]);
   assert.deepEqual(first.json.warnings.map((warning: { code: string }) => warning.code), ["SKILLS_UNPINNED"]);

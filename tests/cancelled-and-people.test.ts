@@ -4,22 +4,19 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { area, areaPage, areaRow, domain, findings, keys, project, projectPage, projectRow, snapshot, task, taskPage, world, daysAgo } from "./assistant-world.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
-
-// Decision 0119 §3 and §4 (0.19.0, CC-431): a project can be Cancelled (spec/assistant.md §3.1, §3.4), and a Waiting On task names the
-// person you wait on through a People relation (spec/cli.md §5.14.5, spec/schema.md §12). Synthetic brains only.
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
-const MARIA = "per-3h8w2n6c"; // published
+const MARIA = "per-3h8w2n6c";
 const MARIA_PAGE = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
-const CARLOS = "per-9t2c6m4a"; // no page yet
+const CARLOS = "per-9t2c6m4a";
 const MEETING = "mtg-8c4n2p7w";
 const QUESTION = "que-8n3v5x1d";
 
 const CLIENTS = area("area-aaaaaaa1", "Clients", { domain: "dom-aaaaaaa1", notion: areaPage(1) });
 
 test("a Cancelled project is closed: no stalled, no-next-step or done-but-open finding, and a task naming only it has no project", async (context) => {
-  // Two old, idle projects in one Area: Old pitch with an open task, Wrapped with every task done.
   const old = { created: daysAgo(90), updated: daysAgo(90) };
   const root = await world(context, [
     domain("dom-aaaaaaa1", "Work"), CLIENTS,
@@ -35,13 +32,11 @@ test("a Cancelled project is closed: no stalled, no-next-step or done-but-open f
     projects: [
       projectRow(1, "prj-ddddddd1", "Old pitch", { status }),
       projectRow(2, "prj-ddddddd2", "Launch"),
-      // A row that isn't in the brain: Cancelled closes it as Done does.
       projectRow(3, null, "Side thing", { status }),
       projectRow(4, "prj-ddddddd4", "Wrapped", { status }),
     ],
     areas: [areaRow(1, "area-aaaaaaa1", "Clients")],
   }));
-  // The control: Active, the same projects raise their findings and their tasks have a project.
   const active = await at("Active");
   assert.equal(active.code, 0, active.stdout);
   const before = keys(active);
@@ -72,7 +67,6 @@ test("set Status to Cancelled is offered as d only where Projects · Status has 
   assert.deepEqual(await labels({ ...base, project_statuses: ["Planned", "Active", "On Hold", "Done"] }), ["a add a next step", "b set Status to On Hold", "c set Status to Done"]);
   assert.deepEqual(await labels({ ...base, project_statuses: ["Planned", "Active", "On Hold", "Done", " cancelled "] }),
     ["a add a next step", "b set Status to On Hold", "c set Status to Done", "d set Status to Cancelled"]);
-  // Brain only, the snapshot carries no statuses at all.
   const blind = await findings(root, { as_of: base.as_of, notion: "unreachable", repos: [], project_statuses: ["Cancelled"] });
   assert.notEqual(blind.code, 0, blind.stdout);
 });
@@ -117,7 +111,6 @@ test("owner_type relation: a Waiting On task names the person's page; your own t
 
 test("owner_type relation: a Waiting On name that matched no person, or two, sends no owner and warns TASK_OWNER_NOT_SET", async (context) => {
   const dir = await peopleBrain(context, "relation");
-  // The skill gives owner_person only for exactly one match (cli §5.14.5), so none and two reach the CLI alike: without it.
   const run = await tasks(dir, ["--direct"], [
     { title: "Ana sends the quote", status: "waiting_on", owner: "Ana" },
     { title: "Mar sends the logo", status: "waiting_on", owner: "Mar" },

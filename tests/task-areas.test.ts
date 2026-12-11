@@ -1,5 +1,3 @@
-// A task's Area follows its Project, or with no Project its Factory (0.18.0, decisions 0113 §9 and 0114; capture-and-review §6.5; cli §5.7, §5.14.1,
-// §5.14.2, §5.14.5, §5.14.10). Synthetic brain (tests/fixtures/brain-acme) with more areas and projects, and a simulated Notion snapshot.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -8,20 +6,19 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { asIfPlanned, brain, emptyReplies, ignoreRuns } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const EDITED = "2026-12-10T08:00:00Z";
 const page = (n: number) => `e2000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-/** The fixture's area and project; the others are added by setUp. */
 const CLIENTS = "area-2m7c4h8n"; const CLIENTS_PAGE = "1a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d";
 const WEBSITE = "prj-9x4t1b7e"; const WEBSITE_PAGE = "2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e";
 const TRAINING = "area-3n8w5t2c"; const TRAINING_PAGE = page(1);
-/** An area with no Notion page yet. */
 const QUIET = "area-4p9x6v3d";
-const SHOP = "prj-2c5d7f9g"; const SHOP_PAGE = page(2); // Clients
-const COURSE = "prj-3d6f8g1h"; const COURSE_PAGE = page(3); // Training
-const HIDDEN = "prj-4f7g9h2j"; const HIDDEN_PAGE = page(4); // Quiet
+const SHOP = "prj-2c5d7f9g"; const SHOP_PAGE = page(2);
+const COURSE = "prj-3d6f8g1h"; const COURSE_PAGE = page(3);
+const HIDDEN = "prj-4f7g9h2j"; const HIDDEN_PAGE = page(4);
 const TASK = page(10); const TASK_2 = page(11); const TASK_3 = page(12);
 const MEETING = "mtg-8c4n2p7w";
 const QUESTION_PATH = "knowledge/questions/who-owns-the-acme-mobile-app.md";
@@ -73,15 +70,12 @@ const fill = (area: string, areaPage: string, from = "project", id = TASK, prope
 const unset = (reason: string, id = TASK) => ({ page_id: id, title: "Draft the site copy", reason });
 
 async function plan(dir: string, rows: unknown[]) { return (await ok(dir, ["sync", "plan"], { as_of: NOW, rows })).data; }
-/** [task_areas, task_areas_unset] of one plan. */
 async function areas(dir: string, ...rows: unknown[]) { const data = await plan(dir, rows); return [data.task_areas, data.task_areas_unset]; }
 const NOTHING = [[], []];
 
 const relation = (value: string) => ({ type: "relation", value: [value] });
 async function tasks(dir: string, args: string[], items: unknown[]) { const json = await ok(dir, ["sync", "tasks", ...args], { items }); return { areas: json.data.items.map((item: any) => item.properties.Area), warnings: json.warnings, data: json.data }; }
 const NOT_SET = (place: number, title: string) => ({ code: "TASK_AREA_NOT_SET", message: `Item ${place} "${title}": its Projects are in different Areas, so no Area is set (cli §5.14.5)` });
-
-// --- the fill list of a catch-up (cli §5.14.2) ---
 
 test("a task with a Project and no Area gets the Project's Area, if empty; Domains off changes nothing", async (context) => {
   const dir = await setUp(context);
@@ -109,13 +103,11 @@ test("a Project or an Area the brain doesn't know yet sets nothing; one this pla
   assert.deepEqual(await areas(dir, row({ Project: [page(90), WEBSITE_PAGE] })), [[], [unset("NOT_IN_BRAIN")]], "never guessed from the Projects that are known");
   assert.deepEqual(await areas(dir, row({ Project: [HIDDEN_PAGE] })), [[], [unset("NOT_IN_BRAIN")]], "its Area has no page yet");
   assert.deepEqual(await areas(dir, row({ Project: [CLIENTS_PAGE] })), [[], [unset("NOT_IN_BRAIN")]], "the page is not a project's");
-  // Created in Notion since the last run: the project in a known Area, and a project in a new Area.
   const project = (id: string, name: string, area: string) => ({ database: "projects", page_id: id, last_edited: EDITED, properties: { Name: name, Summary: name, "Brain ID": "", Area: [area] } });
   const area = { database: "areas", page_id: page(91), last_edited: EDITED, properties: { Name: "Writing", Summary: "Writing", "Brain ID": "" } };
   const data = await plan(dir, [project(page(90), "Podcast", TRAINING_PAGE), project(page(92), "Book", page(91)), area, row({ Project: [page(90)] }), row({ Project: [page(92)] }, TASK_2)]);
   const writing = data.create.find((item: any) => item.title === "Writing").id;
   assert.deepEqual([data.task_areas, data.task_areas_unset], [[fill(TRAINING, TRAINING_PAGE), fill(writing, page(91), "project", TASK_2)], []]);
-  // A project the plan can't create (no Area) is not in the brain.
   const broken = { ...project(page(93), "No area", TRAINING_PAGE), properties: { Name: "No area", Summary: "No area", "Brain ID": "", Area: [] } };
   assert.deepEqual(await areas(dir, broken, row({ Project: [page(93)] })), [[], [unset("NOT_IN_BRAIN")]]);
 });
@@ -137,13 +129,11 @@ test("a Done or Won't Do task is untouched, also by a mapped status name; an emp
   for (const open of ["To Do", "Doing", "Someday", "Waiting On", null]) assert.deepEqual(await areas(dir, task(open)), [[fill(CLIENTS, CLIENTS_PAGE)], []], String(open));
   assert.deepEqual(await areas(dir, without(task("To Do"), "Status")), NOTHING, "a mapped status that was not read decides nothing");
   assert.deepEqual(await areas(dir, task("To Do", { gone: true })), NOTHING);
-  // A Tasks database the user mapped: its own property names and closed-without-doing status.
   await config(dir, (value) => { value.notion.tasks.wont_do_status = "Dropped"; Object.assign(value.notion.tasks.properties, { title: "Task", status: "State", area: "Part of", project: "For" }); });
   const mapped = (State: string) => ({ database: "tasks", page_id: TASK, last_edited: EDITED, properties: { Task: "Draft the site copy", State, "Part of": [], For: [WEBSITE_PAGE] } });
   assert.deepEqual(await areas(dir, mapped("Dropped")), NOTHING);
   assert.deepEqual(await areas(dir, mapped("Done")), NOTHING);
   assert.deepEqual(await areas(dir, mapped("Won't Do")), [[fill(CLIENTS, CLIENTS_PAGE, "project", TASK, "Part of")], []], "only the mapped name is closed");
-  // With no status mapped, no task is finished.
   await config(dir, (value) => { value.notion.tasks.properties.status = ""; });
   assert.deepEqual(await areas(dir, mapped("Done")), [[fill(CLIENTS, CLIENTS_PAGE, "project", TASK, "Part of")], []]);
 });
@@ -176,6 +166,7 @@ test("a task that is tracked, kept as a document and without an Area is read by 
 test("sync apply echoes both lists and changes nothing of them; a second run changes nothing", async (context) => {
   const dir = await setUp(context);
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
+  await ignoreRuns(dir);
   git("init", "-q"); git("add", "-A"); git("commit", "-qm", "start");
   const rows = [row({ Project: [WEBSITE_PAGE] }, TASK_2), row({ Project: [COURSE_PAGE, WEBSITE_PAGE].sort() }, TASK_3), row({ Project: [COURSE_PAGE] }), row({ Project: [page(90)] }, page(9))];
   const first = await plan(dir, rows);
@@ -184,10 +175,8 @@ test("sync apply echoes both lists and changes nothing of them; a second run cha
   const applied = (await ok(dir, ["sync", "apply"], first)).data;
   assert.deepEqual([applied.task_areas, applied.task_areas_unset], [first.task_areas, first.task_areas_unset]);
   assert.equal(git("status", "--porcelain"), "", "nothing of a task or the fill is stored");
-  // A plan written before 0.18.0 has neither list.
-  const { task_areas: _areas, task_areas_unset: _unset, ...before } = first;
+  const { task_areas: _areas, task_areas_unset: _unset, ...before } = asIfPlanned(first) as typeof first;
   assert.deepEqual((await ok(dir, ["sync", "apply"], before)).data.task_areas, []);
-  // The skill wrote the Areas: the same tasks are read with them, and the plan is empty.
   const second = await plan(dir, [row({ Area: [CLIENTS_PAGE], Project: [WEBSITE_PAGE] }, TASK_2), row({ Area: [TRAINING_PAGE], Project: [COURSE_PAGE] })]);
   assert.deepEqual([second.task_areas, second.task_areas_unset], NOTHING);
   assert.equal((await run(dir, ["sync", "apply"], { ...first, task_areas: {} })).json.error.code, "INPUT_INVALID");
@@ -204,8 +193,6 @@ test("the brain's program opens no connection to Notion", async (context) => {
   assert.equal(data.task_areas.length, 1);
   assert.deepEqual(opened, []);
 });
-
-// --- a Project property or a Factory left out (RELATION_TRUNCATED) and Factories (0114) ---
 
 const FACTORY = page(50); const FACTORY_2 = page(51); const FACTORY_3 = page(52);
 const REPO_ENTRY = { name: "acme-web", path: "~/code/acme-web", area: CLIENTS, patterns: ["docs/**/*.md"], commit: "" };
@@ -263,8 +250,6 @@ test("a relation that was left out decides nothing", async (context) => {
   assert.deepEqual(await areas(dir, row({ Project: [WEBSITE_PAGE] })), [[fill(CLIENTS, CLIENTS_PAGE)], []], "the Factory left out is not needed");
 });
 
-// --- the snapshot (cli §5.14.10) ---
-
 const TASKS_DB = "a1000000-0000-4000-8000-00000000000b";
 const value = { title: (text: string) => ({ type: "title", title: [{ plain_text: text }] }), status: (name: string) => ({ type: "status", status: { name } }), relation: (...ids: string[]) => ({ type: "relation", relation: ids.map((id) => ({ id })), has_more: false }), checkbox: (checked: boolean) => ({ type: "checkbox", checkbox: checked }), part: (id: string) => ({ type: "relation", relation: [{ id }], has_more: true }) };
 const taskPage = (id: string, properties: Properties) => ({ object: "page", id, last_edited_time: EDITED, in_trash: false, archived: false, parent: { database_id: TASKS_DB }, properties: { Name: value.title("Draft the site copy"), Status: value.status("To Do"), "Document asked": value.checkbox(false), Area: value.relation(), Project: value.relation(), Factory: value.relation(), Due: { type: "date", date: null }, ...properties } });
@@ -272,7 +257,7 @@ const taskPage = (id: string, properties: Properties) => ({ object: "page", id, 
 async function snapshot(dir: string, pages: unknown[]) {
   const input = join(dir, "..", `reply-${counter += 1}.json`); const output = join(dir, "..", "snapshot.json");
   await writeFile(input, JSON.stringify({ object: "list", results: pages, has_more: false }));
-  const result = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", input, "--output", output, "--json"]);
+  const result = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", input, "--input", await emptyReplies(dir, join(dir, "..", "replies"), NOW, ["tasks"]), "--output", output, "--json"]);
   assert.equal(result.code, 0, result.stdout);
   return { rows: JSON.parse(await readFile(output, "utf8")).rows as any[], warnings: result.json.warnings };
 }
@@ -312,12 +297,10 @@ test("a tracked task's row joins the query reply of its empty Area", async (cont
   const rows = join(dir, "..", "rows.json"); const reply = join(dir, "..", "tasks.json"); const output = join(dir, "..", "snapshot.json");
   await writeFile(reply, JSON.stringify({ object: "list", results: [taskPage(TASK, { Project: value.relation(WEBSITE_PAGE) })], has_more: false }));
   await writeFile(rows, JSON.stringify({ rows: [{ database: "tasks", page_id: TASK, last_edited: EDITED, properties: { Name: "Draft the site copy", Status: "To Do" }, status_group: "todo" }] }));
-  const joined = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", reply, "--input", rows, "--output", output, "--json"]);
+  const joined = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", reply, "--input", rows, "--input", await emptyReplies(dir, join(dir, "..", "replies"), NOW, ["tasks"]), "--output", output, "--json"]);
   assert.equal(joined.code, 0, joined.stdout);
   assert.deepEqual(JSON.parse(await readFile(output, "utf8")).rows, [row({ Project: [WEBSITE_PAGE] }, TASK, { status_group: "todo" })]);
 });
-
-// --- the Area of a task the brain creates (cli §5.14.5, §5.7) ---
 
 test("sync tasks --meeting: the Projects' shared Area, never the meeting's when there is a Project; with none, the meeting's", async (context) => {
   const dir = await setUp(context);
@@ -327,7 +310,6 @@ test("sync tasks --meeting: the Projects' shared Area, never the meeting's when 
   assert.deepEqual(mixed.areas, [relation(CLIENTS_PAGE), relation(CLIENTS_PAGE), relation(TRAINING_PAGE), undefined, undefined]);
   assert.deepEqual(mixed.warnings, [NOT_SET(4, "Both")]);
   assert.deepEqual(Object.keys(mixed.data), ["items"]);
-  // A meeting of one Area whose projects are in two others: no Area, with the warning (cli §5.14.5).
   await edit(dir, MEETING_PATH, (attributes) => { attributes.area = QUIET; attributes.projects = [WEBSITE, COURSE]; });
   const none = await tasks(dir, ["--meeting", MEETING], [{ title: "From the meeting" }]);
   assert.deepEqual([none.areas, none.warnings], [[undefined], [NOT_SET(1, "From the meeting")]]);

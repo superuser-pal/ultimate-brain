@@ -6,13 +6,12 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { fullText, rangesProblem, splitParts } from "../src/lib/parts.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 
-/** A 12-slide deck as markitdown writes it, with a line before the first slide. */
 export const DECK = `Acme launch deck\n\n${Array.from({ length: 12 }, (_, i) => `<!-- Slide number: ${i + 1} -->\n# Slide ${i + 1}\n\nPoint ${i + 1}.\n\n`).join("")}`;
-/** A 5-section document; the H3 and the fenced heading are not parts. */
 export const DOCUMENT = "Intro line.\n\n## One\nA.\n\n### Detail\nB.\n\n## Two\n```\n## not a heading\n```\n\n## Three\nC.\n\n## Four\nD.\n\n## Five\nE.\n";
 
 export async function run(dir: string, args: string[], input?: unknown) {
@@ -80,7 +79,6 @@ test("note new writes no notion_text and refuses the retired source keys (0049)"
 test("lint: notion-parts above the part count and a note listed by two review_notes", async (context) => {
   const dir = await fixtureCopy(context);
   const deck = await newSource(dir, source("Deck", "document", DECK));
-  // A source from before 0.6.0, whose parts were chosen with source full-text.
   const file = join(dir, deck.path);
   await writeFile(file, (await readFile(file, "utf8")).replace("\ncontent_hash:", "\nnotion_text: full\nnotion_parts: [3-13]\ncontent_hash:"));
   const created = await run(dir, ["proposal", "new"], { proposals: [{ kind: "review_notes", source: "mtg-8c4n2p7w", notes: ["dec-7k2m9q4x"] }] });
@@ -95,7 +93,6 @@ test("lint: notion-parts above the part count and a note listed by two review_no
 
 const INBOX = "a1000000-0000-4000-8000-00000000000c";
 
-/** The fixture with an Inbox database set, so sources render. */
 export async function inboxBrain(context: Parameters<typeof fixtureCopy>[0]): Promise<string> {
   const dir = await fixtureCopy(context);
   const configPath = join(dir, "brain.json");
@@ -105,7 +102,6 @@ export async function inboxBrain(context: Parameters<typeof fixtureCopy>[0]): Pr
   return dir;
 }
 
-/** An Inbox brain with the Documents database too, where reports are published since 0.9.1 (0071). */
 async function reportBrain(context: Parameters<typeof fixtureCopy>[0]): Promise<string> {
   const dir = await inboxBrain(context);
   const configPath = join(dir, "brain.json");
@@ -116,7 +112,6 @@ async function reportBrain(context: Parameters<typeof fixtureCopy>[0]): Promise<
 }
 
 let pages = 0;
-/** Render one note and record what was sent, as the skill does after writing the page. */
 export async function renderAndRecord(dir: string, id: string): Promise<Record<string, any> | undefined> {
   const rendered = await run(dir, ["sync", "render", "--ids", id]);
   assert.equal(rendered.code, 0, rendered.stdout);
@@ -273,7 +268,6 @@ test("a Report row: What to fix becomes a report fix, and a refresh keeps the id
   const first = await plan("Lucía left Acme in June");
   assert.deepEqual(first.refresh_requests, [{ page_id: page, report: id }]);
   assert.deepEqual(first.report_fixes, [{ page_id: page, report: id, text: "Lucía left Acme in June" }]);
-  // A space before migration 0010 still has the Refresh checkbox.
   const legacy = await run(dir, ["sync", "plan"], { as_of: NOW, rows: [{ database: "inbox", page_id: page, last_edited: NOW, properties: { "Brain ID": id, Refresh: true } }] });
   assert.deepEqual(legacy.json.data.refresh_requests, [{ page_id: page, report: id }]);
 
@@ -320,7 +314,6 @@ test("render: an attached source has no Inbox row; its notes go on the parent's 
   const plan = source("Launch plan", "document", DOCUMENT, { attached_to: parent.id });
   delete (plan.frontmatter as Record<string, unknown>).digest;
   const attached = await newSource(dir, plan);
-  // A person the attached file names: published whatever its lifecycle, so the parent's Inbox row waits for its page (People, a Produced relation).
   const made = await run(dir, ["note", "new"], { notes: [{ type: "person", title: "Ana Planner", frontmatter: { summary: "Wrote the launch plan.", sources: [attached.id] }, body: "Wrote the launch plan.\n" }] });
   assert.equal(made.code, 0, made.stdout);
   const person = made.json.data.created[0].id;

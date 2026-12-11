@@ -5,7 +5,6 @@ import { test } from "node:test";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
-// CC-99: the link kit (decision 0066, spec/linked-repos.md) and the connected workflow records (decision 0059, spec/connected-workflows.md).
 const SPEC = join(import.meta.dirname, "..", "spec");
 const KIT_ID = "https://ultimate-brain.dev/schemas/v1/link-kit.schema.json";
 const WORKFLOW_ID = "https://ultimate-brain.dev/schemas/v1/workflow.schema.json";
@@ -18,10 +17,8 @@ const ajv = async () => {
   return instance;
 };
 
-/** The workflow $defs entry a file validates against, from its name's first word (item-planned.json → item). */
 const workflowDef = (file: string) => file.replace(/\.json$/, "").split("-")[0];
 
-/** The ```json blocks of a spec file, in order. */
 const jsonBlocks = async (file: string) =>
   [...(await readFile(join(SPEC, file), "utf8")).matchAll(/```json\n([\s\S]*?)```/g)].map((match) => JSON.parse(match[1]));
 

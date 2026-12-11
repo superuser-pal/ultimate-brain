@@ -1,12 +1,11 @@
-// CC-345: a view never rests on a memory, the derived-content rule holds in a brain with no suppression record, and reflection leaves
-// memories out (spec/eligibility.md §8 rule 1; cli.md §5.13.1 "Views", §5.18, §5.32 "No memories"). Synthetic fixture brain only.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const PROJECT = "prj-9x4t1b7e";
@@ -24,7 +23,6 @@ const read = async (dir: string, id: string) => (await run(dir, ["query", "--rea
 
 const reportBody = (first: string, links: string[]) => `## Where it stands\n\n${first}\n\n## Timeline\n\n${links.map((link) => `- 2026-12-03 · ${link}`).join("\n")}\n\n## Decisions in force\n\n- None\n\n## Open questions and risks\n\n- None\n\n## People involved\n\n- None\n\n## Gaps\n\n- None\n`;
 
-/** A memory under memories/2026/12/, reviewed and scoped to `projects` unless `lifecycle` says otherwise. */
 async function memory(dir: string, id: string, title: string, projects: string[], lifecycle = "reviewed"): Promise<string> {
   const path = `memories/2026/12/2026-12-05-${id}.md`;
   await mkdir(join(dir, "memories/2026/12"), { recursive: true });
@@ -32,7 +30,6 @@ async function memory(dir: string, id: string, title: string, projects: string[]
   return path;
 }
 
-/** A report written straight to reports/, as one written before 0.16.1 could be: `report new` refuses its memory link now. */
 async function handReport(dir: string, id: string, generatedFrom: string[], first: string, links: string[] = []): Promise<void> {
   await mkdir(join(dir, "reports"), { recursive: true });
   await writeFile(join(dir, `reports/2026-12-10-${id}.md`), `---\nid: ${id}\ntype: view\ntitle: Discounts ${id}\nview_kind: report\nquestion: What discounts apply?\ngenerated_from: [${generatedFrom.join(", ")}]\ngenerated_at: 2026-12-10T08:00:00Z\ncreated: 2026-12-10\nupdated: 2026-12-10\n---\n\n${reportBody(first, links)}`);
@@ -88,7 +85,6 @@ test("report new and a refresh refuse a body that links a memory (cli.md §5.18,
 
 test("reflect --candidates and the near-duplicate lint leave memories out, draft and other-project ones included (cli.md §5.32 \"No memories\", CC-345)", async (context) => {
   const dir = await fixtureCopy(context);
-  // Two memories whose names match: once a near_duplicate pair with summaries from the brain root.
   await memory(dir, "mem-cc345b01", "Discount rule for Acme", [PROJECT], "draft");
   await memory(dir, "mem-cc345b02", "Discount rule for ACME", [OTHER_PROJECT]);
   const result = await run(dir, ["reflect", "--candidates", "--limit", "100"]);

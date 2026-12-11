@@ -6,7 +6,6 @@ import { test } from "node:test";
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 
-/** Notion refuses a property description longer than this (CC-276). */
 const LIMIT = 280;
 
 async function markdownFiles(dir: string): Promise<string[]> {
@@ -14,7 +13,6 @@ async function markdownFiles(dir: string): Promise<string[]> {
   return entries.filter((f) => f.endsWith(".md")).map((f) => `${dir}/${f}`);
 }
 
-/** Every property description the build prompts, modules and migrations set: a quoted text starting "Owner: ". */
 function descriptions(text: string): string[] {
   return [...text.matchAll(/["`](Owner: [^"`]*)["`]/g)].map((m) => m[1]);
 }

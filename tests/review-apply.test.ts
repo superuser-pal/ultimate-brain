@@ -7,7 +7,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { decideItem, foldAsBefore, publishReviewRow } from "./review-row-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -19,7 +20,6 @@ const CONCEPT = "con-1s6t8e2b";
 const PAGE = "6a7b0000-0000-4000-8000-0000000000aa";
 
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
-/** A review apply is a journaled, committed operation (§7.11): it needs a Git brain with a clean tree. */
 function settle(dir: string) {
   if (!existsSync(join(dir, ".git"))) { git(dir, "init", "-q"); git(dir, "config", "user.email", "t@example.com"); git(dir, "config", "user.name", "T"); }
   git(dir, "add", "-A");
@@ -48,7 +48,6 @@ async function pathOf(dir: string, id: string): Promise<string> {
 }
 async function errors(dir: string) { return (await run(dir, ["lint"])).json.data.issues.filter((issue: { severity: string }) => issue.severity === "error"); }
 
-/** A Review row of the new layout as 0.15.x published it, read once by the 0.16.0 transition (cli §5.14.8): a fact change, a text addition, a new draft decision and a link. Items: 0 fact, 1 text, 2 note, 3 link. */
 async function published(dir: string) {
   const note = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Launch in March", frontmatter: { summary: "s", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: "Launch moves to March.\n" }] });
   assert.equal(note.code, 0, note.stdout);
@@ -68,7 +67,6 @@ async function published(dir: string) {
 }
 const decide = decideItem;
 const row = (id: string, body: string, extra: Record<string, unknown> = {}) => ({ database: "review", page_id: PAGE, last_edited: AFTER, properties: { "Brain ID": id, State: "Pending" }, review: { decided: true, decided_at: NOW, accept_all: false, page_edited_at: NOW, body_markdown: body, ...extra } });
-/** Plan the submitted page, have the "skill" verify every item, apply, and return both. */
 async function submit(dir: string, id: string, body: string, mutate?: (plan: any) => void) {
   const planned = await run(dir, ["sync", "plan", "--review-transition"], { as_of: AFTER, rows: [row(id, body)] }, AFTER);
   const plan = planned.json.data;
@@ -223,7 +221,6 @@ test("the accepted wording is bound to its hashes: a doctored plan applies nothi
   const nulled = await submit(dir, id, page, (plan) => { plan.review_decisions[0].items[0].verified = null; });
   assert.equal(nulled.applied.json.error.code, "INPUT_INVALID");
   assert.equal((await attributes(dir, "projects/acme-website/project.md")).facts.launch_date, "2027-02", "nothing was written");
-  // Whether the user edited is read from the hashes, not from a flag in the plan.
   const edited = await submit(dir, id, page.replace("2027-03", "2027-09"), (plan) => { delete plan.review_decisions[0].items[0].edited; });
   assert.deepEqual(edited.results.map((r) => r.result), ["applied"]);
   const entries = ((await attributes(dir, "projects/acme-website/project.md")).timeline as Array<Record<string, any>>).filter((e) => e.field === "launch_date");
@@ -281,7 +278,6 @@ test("a Git failure after the files were written rolls the operation back at onc
   const plan = (await run(dir, ["sync", "plan", "--review-transition"], { as_of: AFTER, rows: [row(id, decide(body, ids[2]!, "Accept"))] }, AFTER)).json.data;
   for (const decision of plan.review_decisions) for (const item of decision.items) item.verified = { snapshot_hash: item.snapshot_hash, proposed_hash: item.proposed_hash };
   settle(dir);
-  // Git refuses the commit (a failing hook) after the files were written.
   await writeFile(join(dir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   const failed = await brain(["sync", "apply", "--input", await planFile(dir, plan), "--brain", dir, "--now", AFTER, "--json"]);
   assert.notEqual(failed.code, 0);
@@ -305,7 +301,7 @@ test("an Accept on an item that rests only on excluded evidence closes it stale 
   const created = await run(dir, ["proposal", "new"], { proposals: [{ kind: "review_notes", source: SYNC, notes: [draft.id] }] });
   const id = created.json.data.created[0].id as string;
   const { body, ids: [itemId] } = await publishReviewRow(dir, id, PAGE);
-  await exclude(); // the paragraph the draft rests on leaves the input
+  await exclude();
   const { results } = await submit(dir, id, decide(body, itemId!, "Accept"));
   assert.deepEqual(results.map((entry) => [entry.item_id, entry.result, entry.reason]), [[itemId, "closed", "source_excluded"]]);
   assert.equal((await attributes(dir, draft.path)).lifecycle, "archived", "the draft is not reviewed");
@@ -316,7 +312,7 @@ test("an Accept on an item that rests only on excluded evidence closes it stale 
 
 test("an exclusion made after the row was published is caught by sync apply: an Accept closes a mixed change and a mixed draft whole, and an independent item applies (eligibility §4.2, §9.2)", async (context) => {
   const dir = await fixtureCopy(context);
-  const { note: draft, exclude } = await excludableDecision(dir, SYNC, PROJECT, true); // the draft cites a live and an excluded passage
+  const { note: draft, exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
   const { passageHash } = await import("../src/lib/selection.ts");
   const live = `A kept remark. ^[src-ex1a3b4c#¶1:${passageHash("A live paragraph.")}]`;
   const created = await run(dir, ["proposal", "new"], { proposals: [
@@ -328,10 +324,9 @@ test("an exclusion made after the row was published is caught by sync apply: an 
   const id = created.json.data.created[0].id as string;
   const { body, ids } = await publishReviewRow(dir, id, PAGE);
   assert.ok(body.includes("A mixed remark."), "before the exclusion every item is shown");
-  await exclude(); // made after the page was published and the user read it
+  await exclude();
   const accepted = ids.reduce((text, itemId) => decide(text, itemId, "Accept"), body);
   const { results } = await submit(dir, id, accepted);
-  // Items: the mixed addition, the live addition, the mixed draft.
   const outcome = ids.map((itemId) => { const entry = results.find((result) => result.item_id === itemId); return [entry?.result, entry?.reason ?? null]; });
   assert.deepEqual(outcome, [["closed", "source_excluded"], ["applied", null], ["closed", "source_excluded"]]);
   assert.equal((await attributes(dir, draft.path)).lifecycle, "archived", "the mixed draft is not reviewed");

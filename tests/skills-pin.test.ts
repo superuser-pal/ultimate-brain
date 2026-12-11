@@ -5,7 +5,6 @@ import { test } from "node:test";
 
 import { initBrain, invalidSnapshots, productRoot, run, SNAPSHOTS, temp } from "./skills-fixtures.ts";
 
-// spec/skills-delivery.md §3, §6.1, §6.5 and cli.md §5.28; §12.1 tests 3 and 4.
 const A = join(SNAPSHOTS, "a");
 
 test("init writes both trees and a lock of {format, installed_by, snapshot}", async (context) => {
@@ -23,7 +22,6 @@ test("init writes both trees and a lock of {format, installed_by, snapshot}", as
     assert.deepEqual((await readdir(join(target, tree))).sort(), ["brain-apply", "brain-old", "brain-query"]);
     assert.equal(await readFile(join(target, tree, "brain-query/references/report.md"), "utf8"), await readFile(join(A, "brain-query/references/report.md"), "utf8"));
   }
-  // Neither the manifest nor the snapshot's optional files are copied into the trees.
   await assert.rejects(readFile(join(target, ".agents/skills/snapshot.json")));
   assert.deepEqual(init.json.data.skills, { state: "pinned", name: "ultimate-brain-skills", version: "1.0.0", competing: [] });
   assert.deepEqual(init.json.warnings, []);
@@ -76,7 +74,6 @@ test("each state of §3, and the guard on write and read commands", async (conte
   });
   assert.equal((await guarded(["index"])).code, 0);
 
-  // drift: runs, lint reports it, the guard doesn't compute it.
   await writeFile(join(brain, ".claude/skills/brain-apply/SKILL.md"), "edited\n");
   await writeFile(join(brain, ".agents/skills/brain-query/stray.md"), "stray\n");
   const drift = await status();
@@ -84,7 +81,6 @@ test("each state of §3, and the guard on write and read commands", async (conte
   assert.deepEqual(drift.drift, [".agents/skills/brain-query/stray.md", ".claude/skills/brain-apply/SKILL.md"]);
   assert.equal((await guarded(["query", "--candidates", "x"])).code, 0);
 
-  // missing
   await rm(join(brain, ".claude/skills/brain-apply/SKILL.md"));
   const missing = await guarded(["index"]);
   assert.equal(missing.code, 3);
@@ -95,7 +91,6 @@ test("each state of §3, and the guard on write and read commands", async (conte
   assert.equal((await guarded(["query", "--candidates", "x"])).json.error.code, "SKILLS_SNAPSHOT_MISSING");
   await writeFile(join(brain, ".claude/skills/brain-apply/SKILL.md"), await readFile(join(A, "brain-apply/SKILL.md")));
 
-  // incompatible, both directions
   const newer = await productRoot(context, A, "0.10.0");
   const tooNew = await guarded(["index"], newer);
   assert.equal(tooNew.code, 3);
@@ -107,10 +102,8 @@ test("each state of §3, and the guard on write and read commands", async (conte
   assert.equal(tooOld.json.error.code, "SKILLS_INCOMPATIBLE");
   assert.equal(tooOld.json.error.message, "This brain's skills (ultimate-brain-skills 1.0.0) need ultimate-brain >=0.9.0 <0.10.0; this CLI is 0.8.1. Install the version that pinned them: npm install -g ultimate-brain@0.9.0.");
   assert.equal((await status(older)).state, "incompatible");
-  // --dry-run commands are guarded too.
   assert.equal((await guarded(["index", "--check"], older)).json.error.code, "SKILLS_INCOMPATIBLE");
 
-  // invalid
   await writeFile(join(brain, "skills.lock.json"), "{");
   const invalid = await guarded(["index"]);
   assert.equal(invalid.json.error.code, "SKILLS_PIN_INVALID");
@@ -121,13 +114,11 @@ test("each state of §3, and the guard on write and read commands", async (conte
   assert.equal(invalidStatus.reason, "not JSON");
   assert.equal(invalidStatus.name, null);
   assert.deepEqual(invalidStatus.drift, []);
-  // status, lint, upgrade and recover always run.
   for (const exempt of [["status"], ["lint"], ["upgrade", "--dry-run"], ["recover"]]) {
     const result = await guarded(exempt);
     assert.ok(!String(result.json?.error?.code ?? "").startsWith("SKILLS_"), `${exempt.join(" ")}: ${result.stdout}`);
   }
 
-  // A schema failure names the first error; a bad manifest names its check.
   const lock = JSON.parse(await readFile(join(A, "snapshot.json"), "utf8"));
   await writeFile(join(brain, "skills.lock.json"), JSON.stringify({ format: 1, installed_by: "0.9", snapshot: lock }));
   assert.match((await status()).reason, /^schema: \/installed_by /);
@@ -138,13 +129,11 @@ test("each state of §3, and the guard on write and read commands", async (conte
   assert.equal((await status()).reason, "not a file");
   await rm(join(brain, "skills.lock.json"), { recursive: true });
 
-  // unpinned: runs as before 0.9.0, with no warning; status compares against the package.
   const unpinned = await guarded(["index"]);
   assert.equal(unpinned.code, 0);
   assert.deepEqual(unpinned.json.warnings, []);
   const unpinnedStatus = await status();
   assert.equal(unpinnedStatus.state, "unpinned");
   assert.equal(unpinnedStatus.installed_by, null);
-  // While unpinned, drift is against the package snapshot: the stray file is still there.
   assert.deepEqual(unpinnedStatus.drift, [".agents/skills/brain-query/stray.md"]);
 });

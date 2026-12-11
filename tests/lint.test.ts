@@ -57,7 +57,6 @@ const create = (file: string, content: string): Mutation => async (dir) => {
   await writeFile(join(dir, file), content);
 };
 
-/** One failing case per rule: [rule, severity, file the issue lands in, mutation]. */
 const CASES: Array<[string, "error" | "warning", string, Mutation]> = [
   ["not-a-note", "error", "knowledge/references/plain.md", create("knowledge/references/plain.md", "# no frontmatter\n")],
   ["unparseable", "error", "knowledge/references/bad.md", create("knowledge/references/bad.md", "---\ntitle: [oops\n---\n")],
@@ -77,7 +76,7 @@ const CASES: Array<[string, "error" | "warning", string, Mutation]> = [
   ["unknown-marker", "error", ACME, replace(ACME, "Retail client", "Retail client ^[guess]")],
   ["source-hash", "error", "sources/notion/2026-12-03-acme-sync-notion-minutes.md",
     replace("sources/notion/2026-12-03-acme-sync-notion-minutes.md", "February 2027", "March 2027")],
-  ["view-cited", "error", CARLOS, replace(CARLOS, "sources: [mtg-5r2k8v3a]", "sources: [mtg-5r2k8v3a, vw-5b2n7q9h]")],
+  ["view-cited", "error", CARLOS, replace(CARLOS, "sources: [mtg-5r2k8v3a, mtg-8c4n2p7w]", "sources: [mtg-5r2k8v3a, vw-5b2n7q9h]")],
   ["fact-timeline", "error", CARLOS, replace(CARLOS, "  role: Developer\ntimeline", "  role: Lead\ntimeline")],
   ["supersession-pair", "error", FIREBASE, replace(SUPABASE, "  - type: supersedes\n    target: dec-2p9f6h1r\n", "")],
   ["meeting-backref", "error", "knowledge/questions/who-owns-the-acme-mobile-app.md", replace(SYNC, "questions: [que-8n3v5x1d]\n", "")],
@@ -94,7 +93,7 @@ const CASES: Array<[string, "error" | "warning", string, Mutation]> = [
   ["unknown-key", "warning", CARLOS, replace(CARLOS, "org: org-6d1f9z3k", "org: org-6d1f9z3k\nwhy: not a person field")],
   ["freshness", "warning", ACME, replace(ACME, "Retail client since October 2026.", "Currently the biggest client.")],
   ["summary-length", "warning", ACME, replace(ACME, "summary: Client; mid-size retailer", `summary: ${"x".repeat(220)} Client; mid-size retailer`)],
-  ["no-sources", "warning", CARLOS, replace(CARLOS, "sources: [mtg-5r2k8v3a]\n", "")],
+  ["no-sources", "warning", CARLOS, replace(CARLOS, "sources: [mtg-5r2k8v3a, mtg-8c4n2p7w]\n", "")],
   ["index-stale", "warning", "index.md", replace("index.md", "# Index", "# Index (edited)")],
 ];
 
@@ -148,7 +147,6 @@ test("every spec example passes or fails the JSON Schemas as labelled", async ()
   }
 });
 
-// spec/assistant.md (CC-108): each example is named after the $defs shape it shows (snapshot-…, dismissals-…, dismissInput-…).
 test("every brain.json example passes or fails its JSON Schema as labelled", async () => {
   const schemas = loadSchemas();
   const root = join(import.meta.dirname, "..", "spec", "examples", "brain");
@@ -160,7 +158,6 @@ test("every brain.json example passes or fails its JSON Schema as labelled", asy
   }
 });
 
-// The fixture brain has no skill pin; its `skills-unpinned` info (spec/skills-delivery.md §6.4) is not what these tests check.
 const issuesFor = async (dir: string, extra: string[] = []) =>
   ((await brain(["lint", ...extra, "--brain", dir, "--json"])).json.data.issues as Array<{ rule: string; path: string; line: number }>).filter((issue) => issue.rule !== "skills-unpinned");
 

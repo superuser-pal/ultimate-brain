@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-brain.dev/schemas/v1/agreed.schema.json",
+  "title": "The last agreed state of each reviewed note",
+  "description": "_agreed/state.json (decision 0142 §3.7; spec/cli/lint.md §5.10.1): ids, field names and hashes, never a note's text. Checked by brain lint (agreed-state).",
+  "type": "object",
+  "required": ["version", "notes"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "notes": {
+      "type": "object",
+      "propertyNames": { "$ref": "note.schema.json#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "field": {
+      "description": "A frontmatter key, facts.<key>, body, or other (every key the note's type doesn't declare).",
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_]*|facts\\.[a-z][a-z0-9_]*)$"
+    },
+    "entry": {
+      "description": "agreed is absent on a note set reviewed by nobody's yes that a weekly row has named.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "agreed": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/field" },
+          "additionalProperties": { "$ref": "#/$defs/hash" }
+        },
+        "reported": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/field" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["hash", "week"],
+            "additionalProperties": false,
+            "properties": {
+              "hash": { "anyOf": [{ "$ref": "#/$defs/hash" }, { "type": "null" }] },
+              "week": { "description": "null: the value was uncommitted when the baseline was taken, and no row named it.", "anyOf": [{ "type": "string", "pattern": "^\\d{4}-W\\d{2}$" }, { "type": "null" }] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

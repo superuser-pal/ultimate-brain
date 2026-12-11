@@ -6,10 +6,8 @@ import { test } from "node:test";
 import { buildManifest, serializeManifest } from "../src/lib/skills-snapshot.ts";
 import { FORK_META, initBrain, productRoot, run, SNAPSHOTS, snapshotCopy, temp } from "./skills-fixtures.ts";
 
-// spec/skills-delivery.md §6.2; §12.1 test 7.
 const A = join(SNAPSHOTS, "a");
 
-/** A package whose brain-query differs from A's, so a copy from the package is told apart from a copy from the brain. */
 async function otherPackage(context: Parameters<typeof temp>[0]): Promise<string> {
   const folder = await snapshotCopy(context, "a");
   await writeFile(join(folder, "brain-query/SKILL.md"), "---\nname: brain-query\ndescription: a newer package copy\n---\n# Newer\n");
@@ -58,7 +56,6 @@ test("a drifted file the link copies refuses SKILLS_SNAPSHOT_MISSING before any 
   assert.equal(link.json.error.code, "SKILLS_SNAPSHOT_MISSING");
   assert.equal(link.json.error.message, ".agents/skills/brain-query/references/report.md differs from the pinned skills (ultimate-brain-skills 1.0.0). Run brain upgrade in the brain, then brain link again.");
   assert.deepEqual(await readdir(repo), []);
-  // The .claude/skills copy and unlisted files in the brain are not what link copies; lint covers them.
   await writeFile(join(brain, ".agents/skills/brain-query/references/report.md"), await readFile(join(A, "brain-query/references/report.md")));
   await writeFile(join(brain, ".claude/skills/brain-query/SKILL.md"), "edited\n");
   await writeFile(join(brain, ".agents/skills/brain-query/stray.md"), "stray\n");
@@ -90,7 +87,6 @@ test("an unpinned brain links the package snapshot with SKILLS_UNPINNED, and dup
   assert.equal(refused.json.error.code, "SKILLS_SNAPSHOT_INVALID");
 });
 
-/** A fork snapshot like A whose `linked` skills (brain-workflow and brain-workflow-adopt added as needed) carry `linked_repo` (§9.7). */
 async function workflowSnapshot(context: Parameters<typeof temp>[0], linked: string[]): Promise<string> {
   const folder = await snapshotCopy(context, "a");
   for (const name of ["brain-workflow", "brain-workflow-adopt"]) {

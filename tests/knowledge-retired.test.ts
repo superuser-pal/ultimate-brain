@@ -3,10 +3,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { approveNote, brain, fixtureCopy } from "./helpers.ts";
+import { approveNote, fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
-// Decision 0099 (0.16.0, CC-314): decisions and questions have no Notion database; the questions and risks you follow up are tasks with a Kind
-// (spec/schema.md §4, §12, §16; spec/cli.md §5.5, §5.8, §5.14.2, §5.14.4 to §5.14.6, §5.14.9, §5.15, §5.20, §5.30; capture-and-review §6.4).
 const NOW = "2026-12-12T09:00:00Z";
 const BATCH = join(import.meta.dirname, "..", ".agents", "skills", "brain-ingest", "references", "example-batch.json");
 const MEETING = "mtg-pcpyn31n";
@@ -14,7 +13,7 @@ const DECISION = "dec-axker49q";
 const QUESTION = "que-wtnyy4r6";
 const RISK = "que-zv7ckbtk";
 const QUESTION_PATH = "knowledge/questions/who-writes-the-acme-blog-copy-after-launch.md";
-const FIXTURE_QUESTION = "que-8n3v5x1d"; // published to the Questions database before 0.16.0, with Status Open
+const FIXTURE_QUESTION = "que-8n3v5x1d";
 const FIXTURE_QUESTION_PATH = "knowledge/questions/who-owns-the-acme-mobile-app.md";
 const TASK_PAGE = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
 const MEETING_PAGE = "5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f";
@@ -40,7 +39,6 @@ async function edit(dir: string, path: string, change: (text: string) => string)
   await writeFile(join(dir, path), change(await readFile(join(dir, path), "utf8")));
 }
 
-/** The example ingest batch, its meeting given a Notion page and its decisions and questions approved in the session. */
 async function ingested(context: TestContext, tasksKind = true): Promise<string> {
   const dir = await fixtureCopy(context);
   const notes = JSON.parse(await readFile(BATCH, "utf8"));
@@ -60,7 +58,6 @@ test("0099: an ingest with a decision and a question writes both notes and creat
   const ids = changed.json.data.items.map((item: { id: string }) => item.id);
   for (const id of [DECISION, QUESTION, RISK, FIXTURE_QUESTION]) assert.ok(!ids.includes(id), `${id} is never rendered`);
   assert.ok(changed.json.data.items.every((item: { database: string }) => item.database !== "decisions" && item.database !== "questions"));
-  // No page names one: a meeting's and an Inbox row's Decisions and Questions relations are gone (cli §5.14.4).
   for (const item of changed.json.data.items) for (const name of ["Decisions", "Questions", "From decision", "Decided In", "Raised In"]) assert.equal(item.properties[name], undefined, `${item.id} ${name}`);
   const named = await run(dir, ["sync", "render", "--ids", `${DECISION},${QUESTION}`]);
   assert.equal(named.code, 0, named.stdout);
@@ -121,7 +118,6 @@ test("0099: a risk line with Track: Waiting On — becomes a Waiting On task wit
   assert.deepEqual(task.properties.Owner, { type: "person_name", value: "Carlos Ruiz" });
   assert.deepEqual(task.properties.Due, { type: "date", value: { start: "2027-01-15", end: null } });
   assert.deepEqual(task.properties["Brain ID"], { type: "rich_text", value: RISK });
-  // A Waiting On task may leave the owner out (you asked someone and didn't say whom).
   assert.equal((await run(dir, ["sync", "tasks", "--question", RISK], { items: [{ status: "waiting_on" }] })).code, 0);
 });
 
@@ -154,14 +150,12 @@ test("0099: the Brief lists open questions and risks, the risk labelled and the 
   const areaBrief = await readFile(join(dir, "areas", "briefs", "clients.md"), "utf8");
   assert.match(areaBrief, /## Open questions and risks\n- \[Who writes the Acme blog copy after launch\?\]\([^)]+\) · \[task\]\(https:\/\/www\.notion\.so\/[0-9a-f]{32}\)\n- \[Migrating old blog posts [^\n]+ \(risk\)\n/);
 
-  // In Notion the Brief's question lines are text, and the task link is kept as written (cli §5.14.4 `sections`).
   const project = await run(dir, ["sync", "render", "--ids", "prj-9x4t1b7e"]);
   assert.equal(project.code, 0, project.stdout);
   const notionBrief = project.json.data.items[0].sections["Project brief"] as string;
   assert.match(notionBrief, new RegExp(`## Open questions and risks\\n- Who writes the Acme blog copy after launch\\? · \\[task\\]\\(https://www\\.notion\\.so/${TASK_PAGE.replaceAll("-", "")}\\)\\n- Migrating old blog posts to Contentful could delay the launch \\(risk\\)`));
   assert.doesNotMatch(project.json.data.items[0].sections["Decision log"], /\]\(https:\/\/www\.notion\.so\//, "a decision has no page to link");
 
-  // An answered or dropped question leaves the list.
   await edit(dir, QUESTION_PATH, (text) => text.replace(/^kind: question$/m, "kind: question\nanswer: Maria writes it"));
   await run(dir, ["views"]);
   assert.doesNotMatch(await readFile(join(dir, "projects", "acme-website", "brief.md"), "utf8"), /Who writes the Acme blog copy/);
@@ -186,7 +180,6 @@ test("0099: sync plan ignores Decisions and Questions rows as RETIRED_DATABASE a
 
 test("0099: the read-back records a question set Answered in Notion; one set Dropped is dropped and archived; a second run is ALREADY_CLOSED", async (context) => {
   const dir = await ingested(context);
-  // The fixture's question (draft) and the batch's question, as published before 0.16.0.
   const rows = [
     { database: "questions", page_id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b", last_edited: "2026-12-10T10:00:00Z", properties: { Status: "Answered", "Brain ID": FIXTURE_QUESTION } },
     { database: "questions", page_id: "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e", last_edited: "2026-12-11T16:30:00Z", properties: { Status: "Dropped", "Brain ID": QUESTION } },
@@ -197,7 +190,7 @@ test("0099: the read-back records a question set Answered in Notion; one set Dro
   ];
   const plan = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows });
   assert.equal(plan.code, 0, plan.stdout);
-  assert.deepEqual(Object.keys(plan.json.data).sort(), ["as_of", "conflicts", "ignored", "question_status"]);
+  assert.deepEqual(Object.keys(plan.json.data).sort(), ["as_of", "binding", "conflicts", "ignored", "question_status"]);
   assert.deepEqual(plan.json.data.question_status, [
     { note: FIXTURE_QUESTION, page_id: rows[0]!.page_id, status: "answered", at: "2026-12-10" },
     { note: QUESTION, page_id: rows[1]!.page_id, status: "dropped", at: "2026-12-11" },
@@ -221,7 +214,6 @@ test("0099: the read-back records a question set Answered in Notion; one set Dro
   const lint = await run(dir, ["lint"]);
   assert.equal(lint.json.data.errors, 0, JSON.stringify(lint.json.data.issues));
 
-  // A second run: the plan finds nothing to record, and the old plan applied again is ALREADY_CLOSED.
   const second = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows });
   assert.deepEqual(second.json.data.question_status, []);
   const again = await run(dir, ["sync", "apply"], plan.json.data);
@@ -250,7 +242,6 @@ test("0099: brain upgrade on a 0.15 brain.json with Knowledge on leaves no Knowl
   assert.equal(upgraded.json.data.notion_migrations.knowledge_databases, true);
   const human = await brain(["upgrade", "--dry-run", "--brain", dir, "--now", NOW]);
   assert.match(human.stdout, /Notion: your space still has the Decisions and Questions databases\. Ask your agent to apply the 0\.16\.0 Notion migration \([^)]*notion[\\/]migrations[\\/]0027-one-place-to-decide\.md\): it reads back the Status you set on questions, then archives both databases\./);
-  // A brain with no modules block gets one without Knowledge.
   await editJson(dir, (next) => { delete next.modules; delete next.notion.databases.decisions; delete next.notion.databases.questions; });
   const second = await run(dir, ["upgrade"]);
   assert.equal(second.json.data.notion_migrations.knowledge_databases, false);
@@ -298,7 +289,6 @@ test("0099: an Inbox row takes Project and Area from a decision its source produ
   assert.deepEqual([row.properties.Project.mode, row.properties.Project.value], ["if_empty", ["2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e"]], "the decision's project");
   assert.ok(row.properties.Area.value.length > 0, "and that project's area");
 
-  // A reviewed Document whose body links the fixture decision, which still has a notion id from before 0.16.0.
   await edit(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md", (text) => text.replace(/^lifecycle: draft$/m, "lifecycle: draft\nnotion: 5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a"));
   const doc = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Auth notes", frontmatter: { summary: "s", origin: "learned", sources: [source] }, body: "See [the auth call](../decisions/2026-12-03-use-supabase-for-auth.md).\n" }] });
   assert.equal(doc.code, 0, doc.stdout);
@@ -322,7 +312,6 @@ test("0099: brain config unset removes the two keys for the migration's step 4, 
   assert.equal(Object.hasOwn(parsed.notion.databases, "decisions") || Object.hasOwn(parsed.notion.databases, "questions"), false);
   assert.deepEqual(parsed.notion.databases.projects, before.notion.databases.projects, "nothing else changes");
 
-  // The step run again after a partial failure: success, previous null, the file untouched; a missing parent object too.
   for (const path of ["notion.databases.questions", "notion.nothing_here.questions"]) {
     const again = await run(dir, ["config", "unset", path]);
     assert.equal(again.code, 0, again.stdout);
@@ -334,7 +323,6 @@ test("0099: brain config unset removes the two keys for the migration's step 4, 
   assert.equal((await run(dir, ["config", "unset", "schema_version"])).json.error.code, "INPUT_INVALID");
   assert.equal((await run(dir, ["config", "unset", "notion..databases"])).json.error.code, "USAGE");
   assert.equal((await run(dir, ["config", "unset"])).json.error.code, "USAGE");
-  // A key the schema requires stays: the result is validated before it is written.
   const required = await run(dir, ["config", "unset", "owner"]);
   assert.equal(required.json.error?.code, "INPUT_INVALID", required.stdout);
   assert.equal(await readFile(config, "utf8"), after);

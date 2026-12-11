@@ -12,7 +12,6 @@ import { FORK, forkState, PRODUCT, sha, startMock, TOKEN } from "./fixtures/gith
 import { buildManifest, serializeManifest, type Manifest, type ManifestMeta } from "../src/lib/skills-snapshot.ts";
 import { snapshotCopy, temp } from "./skills-fixtures.ts";
 
-// spec/skills-delivery.md §9.1 to §9.3; §12.5 items 1 to 4. Synthetic snapshots and a mock GitHub API; no network.
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
 const SCRIPT = join(REPO, "scripts", "vendor-skills.mjs");
@@ -23,7 +22,6 @@ const sha256 = (bytes: Buffer | string) => createHash("sha256").update(bytes).di
 
 interface Fork { folder: string; manifest: Manifest; tarball: Buffer }
 
-/** A fork release folder from fixture A or B: LICENSE and NOTICE.md at the top, the manifest a fork build writes (§10.2). */
 async function forkSnapshot(context: TestContext, fixture: "a" | "b", meta: Partial<ManifestMeta> & { version: string }, edit?: (folder: string) => Promise<void>): Promise<Fork> {
   const folder = await snapshotCopy(context, fixture);
   await writeFile(join(folder, "LICENSE"), LICENSE);
@@ -41,14 +39,12 @@ async function forkSnapshot(context: TestContext, fixture: "a" | "b", meta: Part
   return { folder, manifest, tarball: await tarOf(context, folder) };
 }
 
-/** The asset as the fork packs it: `tar -czf <file> -C <folder> <entries>` (§10.2). */
 async function tarOf(context: TestContext, folder: string): Promise<Buffer> {
   const file = join(await temp(context, "tarball-"), "snapshot.tar.gz");
   await exec("tar", ["-czf", file, "-C", folder, ...(await readdir(folder)).sort()]);
   return readFile(file);
 }
 
-/** A hand-built gzip tarball, for members `tar -czf` won't write: a `..` path, a symbolic or hard link (ustar headers). */
 function craftedTarball(members: Array<{ path: string; type: "0" | "1" | "2" | "5"; content?: string; link?: string }>): Buffer {
   const blocks: Buffer[] = [];
   for (const member of members) {
@@ -98,7 +94,6 @@ async function mockOf(context: TestContext, releases: unknown[]) {
   return mock;
 }
 
-/** A product checkout: package.json at `version`, and `.agents/skills` holding `vendored` when given. */
 async function checkout(context: TestContext, version = "0.9.2", vendored?: string): Promise<string> {
   const root = await temp(context, "vendor-product-");
   await writeFile(join(root, "package.json"), `${JSON.stringify({ name: "ultimate-brain", version })}\n`);
@@ -118,7 +113,6 @@ function vendor(args: string[], root: string, api = "http://127.0.0.1:65535", en
   return new Promise((done) => child.on("close", (code) => done({ ...result, code })));
 }
 
-/** Every entry under `<root>/.agents` with its bytes' hash, so "writes nothing" compares whole trees, leftovers included. */
 async function treeOf(folder: string, relative = ""): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   let entries;
@@ -143,10 +137,8 @@ test("vendoring a release writes .agents/skills equal to its entries and reports
   assert.equal(result.stdout, `vendored ultimate-brain-skills 1.1.0 (${next.manifest.integrity}), was ultimate-brain-skills 1.0.0; added: brain-new; changed: brain-apply; retired: brain-old\n`);
   assert.deepEqual(await treeOf(join(root, ".agents", "skills")), await treeOf(next.folder));
   assert.deepEqual((await readdir(join(root, ".agents"))).sort(), ["skills"]);
-  // The signed URL of a redirected asset is fetched without the token.
   assert.ok(mock.requests.some((request: { path: string }) => request.path.startsWith("/signed/")));
 
-  // A phase A folder: its README.md goes with the swap, and the report names the old manifest; no manifest at all is `none`.
   const phaseA = await snapshotCopy(context, "a", (manifest) => {
     manifest.name = "ultimate-brain"; manifest.version = "0.9.1"; manifest.cli = ">=0.9.1 <0.10.0"; manifest.source = { repository: "https://www.npmjs.com/package/ultimate-brain" }; manifest.upstream = null;
   });
@@ -231,7 +223,6 @@ test("a failure while writing leaves the old folder; an interrupted swap is reco
   assert.equal(failed.code, 1);
   assert.deepEqual(await treeOf(join(root, ".agents", "skills")), before);
 
-  // Interrupted after the first rename: no .agents/skills, the old one at .old, a stale .new.
   const interrupted = await checkout(context, "0.9.2");
   await cp(old.folder, join(interrupted, ".agents", "skills.old"), { recursive: true });
   await mkdir(join(interrupted, ".agents", "skills.new", "half"), { recursive: true });
@@ -247,7 +238,6 @@ test("--local vendors the fork checkout's build as 0.0.0-local: --check passes o
   const fork = await temp(context, "vendor-fork-");
   await mkdir(join(fork, "tools"));
   const calls = join(fork, "calls.json");
-  // A stub of the fork's builder (§10.2): it records its arguments and writes the prepared snapshot to --out.
   await writeFile(join(fork, "tools", "build-snapshot.mjs"), [
     'import { cpSync, writeFileSync } from "node:fs";',
     `writeFileSync(${JSON.stringify(calls)}, JSON.stringify({ args: process.argv.slice(2), repository: process.env.GITHUB_REPOSITORY }));`,
@@ -268,7 +258,6 @@ test("--local vendors the fork checkout's build as 0.0.0-local: --check passes o
   const online = await vendor(["--check", "--online"], root, mock.url);
   assert.equal(online.code, 1);
   assert.equal(online.stderr, `${MESSAGE("no release brain-v0.0.0-local")}\n`);
-  // The default ref is HEAD, and a version other than 0.0.0-local is refused.
   await rm(join(root, ".agents"), { recursive: true });
   assert.equal((await vendor(["--local", fork], root, mock.url)).code, 0);
   assert.deepEqual(JSON.parse(await readFile(calls, "utf8")).args.slice(0, 2), ["--commit", "HEAD"]);
@@ -291,7 +280,6 @@ test("--check passes on a vendored release and names the first failing reason; -
     assert.equal(passed.stdout, "");
     assert.equal(passed.stderr, "vendored skills OK: ultimate-brain-skills 1.1.0\n");
   }
-  // Offline: no network, no remote. The API URL points at a closed port, and the check still passes.
   assert.equal((await vendor(["--check"], root, "http://127.0.0.1:65535", { GITHUB_REPOSITORY: "" })).code, 0);
 
   const failing = async (reason: string, change: (folder: string) => Promise<void>, args = ["--check"], version = "0.9.2") => {
@@ -301,7 +289,6 @@ test("--check passes on a vendored release and names the first failing reason; -
     assert.equal(result.code, 1, reason);
     assert.equal(result.stderr, `${MESSAGE(reason)}\n`);
   };
-  // One snapshot reason shows --check reports validateSnapshot's; skills-snapshot.test.ts covers each reason.
   await failing("file-mismatch: brain-apply/SKILL.md", (folder) => writeFile(join(folder, "brain-apply", "SKILL.md"), "edited\n"));
   await failing("name ultimate-brain", async (folder) => {
     const manifest = buildManifest(folder, { name: "ultimate-brain", version: "0.9.1", cli: ">=0.9.1 <0.10.0", source: { repository: "https://www.npmjs.com/package/ultimate-brain" }, upstream: null });
@@ -310,7 +297,6 @@ test("--check passes on a vendored release and names the first failing reason; -
   await failing("no LICENSE", (folder) => rm(join(folder, "LICENSE")));
   await failing("no NOTICE.md", (folder) => rm(join(folder, "NOTICE.md")));
   await failing(`not compatible with 0.9.1 (${RANGE})`, async () => {}, ["--check"], "0.9.1");
-  // Online: an edit that also rewrites the manifest, a release that doesn't exist, an unreachable API.
   const rewritten = async (folder: string) => {
     await writeFile(join(folder, "brain-apply", "SKILL.md"), "edited\n");
     await writeFile(join(folder, "snapshot.json"), serializeManifest(buildManifest(folder, { ...vendored.manifest, targets: (name) => vendored.manifest.skills.find((skill) => skill.name === name)!.targets })));
@@ -325,7 +311,6 @@ test("--check passes on a vendored release and names the first failing reason; -
   assert.match(down.stderr, /\(status unknown \(GitHub unreachable \(ECONNREFUSED\)\)\)/);
 });
 
-/** §9.1: `null`, or the message when Git tracks anything under `skills` at the root of `root`. */
 async function skillsFolderProblem(root: string): Promise<string | null> {
   const { stdout } = await exec("git", ["ls-files", "--", "skills"], { cwd: root });
   return stdout.trim() === "" ? null : "skills are written in the fork ultimate-brain-skills (brain/<name>/), not here: spec/skills-delivery.md §9.1";

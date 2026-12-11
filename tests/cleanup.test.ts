@@ -5,37 +5,34 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import { decisionFingerprint } from "../src/lib/proposals.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { meeting, note, snapshot, world, type NoteSpec } from "./assistant-world.ts";
-import { brain } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { bodies, configure, plan, proposalFiles, readText, runWeek, tree } from "./weekly-world.ts";
 
-// CC-370: `brain cleanup plan | apply | undo | ticks` and the Weekly row's Clean-up (spec/weekly-review.md §15, cli.md §5.38) on a
-// synthetic brain that holds one case of each mechanical kind and the cases that must be left alone. Every name is invented.
-
-const NOW = "2026-11-09T08:00:00Z"; // Monday, 2026-W46
+const NOW = "2026-11-09T08:00:00Z";
 const READ = "2026-11-10T07:30:00Z";
-const NEXT = "2026-11-16T08:00:00Z"; // 2026-W47
-const LATER = "2026-11-23T08:00:00Z"; // 2026-W48
+const NEXT = "2026-11-16T08:00:00Z";
+const LATER = "2026-11-23T08:00:00Z";
 const MEET = "mtg-4k8m2q7t";
-const PAIRED = "dec-2p9f6h1r"; // names the meeting in decided_in; the meeting's decisions lacks it: pair_half
-const LINKER = "dec-6r2w8k4m"; // links a file Git renamed: moved_link
-const LENA = "per-3h8w2n6c"; // repeated alias: repeated_value
-const IVO = "per-8d4f2j6k"; // repeated alias: repeated_value
-const TILER_OLD = "dec-7j3n6r8x"; // the survivor (older)
-const TILER_NEW = "dec-5w9h2k7d"; // its exact duplicate: exact_duplicate
-const PAINT_A = "dec-3d8k2w6p"; // a near duplicate pair: never mechanical
+const PAIRED = "dec-2p9f6h1r";
+const LINKER = "dec-6r2w8k4m";
+const LENA = "per-3h8w2n6c";
+const IVO = "per-8d4f2j6k";
+const TILER_OLD = "dec-7j3n6r8x";
+const TILER_NEW = "dec-5w9h2k7d";
+const PAINT_A = "dec-3d8k2w6p";
 const PAINT_B = "dec-8f4m7q2v";
-const STALE = "dec-9q3t6w2y"; // a draft 61 days old, never reviewed, unlinked: stale_draft
-const YOUNG = "dec-4h7k2m9p"; // a draft 59 days old: left alone
-const LINKED = "dec-2c6v8m3q"; // a draft 69 days old that a note links to: left alone
-const OLD_REVIEWED = "dec-6t3w8k2p"; // reviewed and old: left alone
+const STALE = "dec-9q3t6w2y";
+const YOUNG = "dec-4h7k2m9p";
+const LINKED = "dec-2c6v8m3q";
+const OLD_REVIEWED = "dec-6t3w8k2p";
 const PAGE = "6c5d4e3f-2a1b-4c0d-9e8f-7a6b5c4d3e2f";
 const INBOX = "a1000000-0000-4000-8000-00000000000c";
 const KINDS = ["pair_half", "moved_link", "repeated_value", "repeated_value", "exact_duplicate", "stale_draft"];
 
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
-/** Commit whatever the last step wrote, as the skill does after each write (and a user would after an edit). */
 function settle(dir: string, message = "state") {
   if (!existsSync(join(dir, ".git"))) { git(dir, "init", "-q"); git(dir, "config", "user.email", "t@example.com"); git(dir, "config", "user.name", "T"); git(dir, "config", "commit.gpgsign", "false"); }
   git(dir, "add", "-A");
@@ -56,10 +53,9 @@ const proposal = async (root: string, id: string) => {
 const decision = (id: string, title: string, extra: Record<string, unknown> = {}): NoteSpec => note({ id, type: "decision", title, date: "2026-10-01", ...extra });
 const person = (id: string, title: string, extra: Record<string, unknown> = {}): NoteSpec => note({ id, type: "person", title, ...extra });
 
-/** One case of each mechanical kind (two repeated values), a near duplicate, and three drafts the rule leaves alone; committed, with one rename. */
 async function fixture(context: TestContext, extra: NoteSpec[] = []): Promise<string> {
   const root = await world(context, [
-    meeting(MEET, "Harbor sync", "2026-11-02", { tags: ["harbor", "harbor"] }), // a repeated tag: the meeting's record, never a target
+    meeting(MEET, "Harbor sync", "2026-11-02", { tags: ["harbor", "harbor"] }),
     decision(PAIRED, "Launch in March", { decided_in: MEET }),
     decision(LINKER, "Hire a second tester"),
     person(LENA, "Lena Hart", { path: "knowledge/people/lena-hart.md", aliases: ["Lena", "Lena"] }),
@@ -83,7 +79,6 @@ async function fixture(context: TestContext, extra: NoteSpec[] = []): Promise<st
     [`knowledge/decisions/${PAINT_B}.md`]: "Use the blue paint for the hall.",
   });
   settle(root, "the brain");
-  // The person's file is renamed in Git: the link in LINKER now points to a path that no longer exists.
   git(root, "mv", "knowledge/people/lena-hart.md", `knowledge/people/${LENA}.md`);
   settle(root, "rename");
   return root;
@@ -142,7 +137,6 @@ test("apply: each item in its own commit with its trailers, decided by the clean
   assert.equal(log.match(/ tidy prp-/g)?.length, KINDS.length, log);
   assert.deepEqual((await run(root, ["cleanup", "plan"])).json.data, { items: [], held: 0 }, "nothing left to find");
 
-  // Every undo restores its files from the item's parent, in its own commit.
   for (const item of [...data.applied].reverse()) {
     const undone = await run(root, ["cleanup", "undo", item.proposal]);
     assert.equal(undone.code, 0, undone.stdout);
@@ -202,7 +196,6 @@ test("apply: --max holds the rest for next week; with settings.cleanup.auto off 
   assert.deepEqual(await tree(root), before, "nothing written");
 });
 
-/** A brain publishing its weekly row to the Inbox (Kind Weekly), with the clean-up on or off. */
 async function publishing(context: TestContext, auto: "on" | "off", extra: NoteSpec[] = []): Promise<string> {
   const root = await fixture(context, extra);
   await configure(root, (config) => {
@@ -213,7 +206,6 @@ async function publishing(context: TestContext, auto: "on" | "off", extra: NoteS
   return root;
 }
 
-/** The skill's publish: render the week's row and record its page (cli.md §5.34). */
 async function publish(root: string, id: string, now: string, rowState?: unknown): Promise<any> {
   const args = ["sync", "render", "--ids", id, ...(rowState === undefined ? [] : ["--row-state", await input(root, rowState)])];
   const rendered = (await run(root, args, now)).json.data;
@@ -247,7 +239,6 @@ test("busy week with clean-up (§14): the mechanical items applied alone under A
   assert.deepEqual(Object.keys(row), KINDS.map((_, index) => `U${index + 1}`));
   assert.deepEqual(Object.values(row).map((slot) => slot.proposal), cleaned.map((item: any) => item.proposal));
   assert.match((await readText(root, "log/2026-11.md")), / weekly - "" mode=unattended week=2026-W46 coverage=complete actions=0 doubtful=0 cleaned=6 targets=0 queued=0 /);
-  // Only the clean-up's own commits came before the run's write; no other proposal was applied.
   assert.equal(subjects(root, `${base}..HEAD`).filter((commit) => commit.subject.startsWith("Clean-up: ")).length, KINDS.length);
   for (const name of await proposalFiles(root)) {
     const attributes = await fm(root, `_proposals/${name}`);
@@ -273,7 +264,6 @@ test("settings.cleanup.auto off (§14): nothing applied alone; the mechanical it
   const { item } = await publish(root, week.record!.json.data.id, NOW);
   assert.equal(item.body.match(/<summary>Show the change<\/summary>/g)?.length, KINDS.length);
   assert.equal(item.body.match(/^\tYour note:$/gm)?.length, KINDS.length);
-  // The session leaves them out: they are the row's.
   const waiting = await run(root, ["proposal", "list", "--waiting"]);
   assert.equal(waiting.json.data.counts.in_weekly_row, KINDS.length, waiting.stdout);
 });
@@ -289,7 +279,6 @@ test("a Ready row read by a scheduled catch-up, then by an attended one (§14): 
     throw new Error(`no ${tidy} for ${target}`);
   };
   const [pair, link, lena, ivo, dup, stale] = [await label("pair_half", MEET), await label("moved_link", LINKER), await label("repeated_value", LENA), await label("repeated_value", IVO), await label("exact_duplicate", TILER_NEW), await label("stale_draft", STALE)];
-  // Ivo's note changed after the row was written: its tick is stale.
   await writeFile(join(root, `knowledge/people/${IVO}.md`), (await readText(root, `knowledge/people/${IVO}.md`)).replace("summary: Synthetic.", "summary: Synthetic, edited."));
   settle(root, "an edit");
 
@@ -304,6 +293,10 @@ test("a Ready row read by a scheduled catch-up, then by an attended one (§14): 
   });
   assert.equal(first.json.data.done, false);
   assert.deepEqual([(await proposal(root, row[pair]!.proposal)).decision.decided_by, (await proposal(root, row[pair]!.proposal)).decision.decided_at], ["tick", READ]);
+  for (const name of [pair, ivo]) {
+    const decided = await proposal(root, row[name]!.proposal);
+    assert.equal(decided.decision.proposed_hash, decisionFingerprint(decided), "an applied and a stale tick keep the proposal's fingerprint");
+  }
   assert.deepEqual([(await proposal(root, row[ivo]!.proposal)).status, (await proposal(root, row[ivo]!.proposal)).closed_reason], ["closed", "stale"]);
   assert.equal((await proposal(root, row[link]!.proposal)).status, "pending");
   assert.deepEqual((await fm(root, `knowledge/meetings/${MEET}.md`)).decisions, [PAIRED], "the plain tick is applied");
@@ -313,7 +306,6 @@ test("a Ready row read by a scheduled catch-up, then by an attended one (§14): 
   assert.deepEqual([results(again)[pair], results(again)[ivo]], [["already", null], ["already", null]], "reading the same row twice applies nothing twice");
   settle(root, "read again");
 
-  // The user ticks the duplicate before the attended catch-up; the noted item is asked; the draft stays unticked.
   const attendedInput = { ...scheduled, items: items({ [pair]: true, [lena]: true, [link]: true, [ivo]: true, [dup]: true }, { [link]: "only the first link" }) };
   const attended = await run(root, ["cleanup", "ticks", "--attended", "--input", await input(root, attendedInput)], READ);
   assert.deepEqual([results(attended)[dup], results(attended)[link], results(attended)[stale]], [["applied", null], ["ask", null], ["open", null]]);
@@ -330,7 +322,6 @@ test("a Ready row read by a scheduled catch-up, then by an attended one (§14): 
   settle(root, "done");
   const { item } = await publish(root, week.record!.json.data.id, READ);
   assert.deepEqual(item.properties["Brain Status"], { type: "select", value: "Done" });
-  // Declined: not offered again while its fingerprint is unchanged (§7, §15.2).
   const replanned = (await run(root, ["cleanup", "plan"], NEXT)).json.data;
   assert.equal(replanned.items.some((entry: any) => entry.targets.includes(STALE)), false);
   assert.ok(replanned.held >= 1);
@@ -343,7 +334,6 @@ test("an undo by a tick (§14): U1 ticked restores its files and closes it undon
   const week = await runWeek(root, snapshot({ as_of: NOW }), NOW, { cleaned, mode: "unattended", publish: true });
   assert.equal(week.record!.code, 0, week.record!.stdout);
   await publish(root, week.record!.json.data.id, NOW);
-  // U2 (the moved link) is edited by the user after the clean-up.
   const linker = `knowledge/decisions/${LINKER}.md`;
   await writeFile(join(root, linker), `${await readText(root, linker)}\nA later line.\n`);
   settle(root, "an edit");
@@ -356,6 +346,8 @@ test("an undo by a tick (§14): U1 ticked restores its files and closes it undon
   const meetingPath = `knowledge/meetings/${MEET}.md`;
   assert.equal(git(root, "diff", base, "HEAD", "--", meetingPath).trim(), "", "U1's file is as before the clean-up");
   assert.match(await readText(root, linker), new RegExp(`people/${LENA}\\.md`), "U2 is not undone");
+  const unmatched = (await run(root, ["lint"])).json.data.issues.filter((issue: any) => issue.rule === "unmatched-edit");
+  assert.deepEqual(unmatched.map((issue: any) => [issue.id, issue.message.split(" ")[0]]), [[LINKER, "body"]], "an undo by a tick is agreed, the user's own edit is not");
   const u1 = await proposal(root, cleaned[0].proposal);
   assert.deepEqual([u1.status, u1.closed_reason], ["closed", "undone"]);
   assert.match(await readText(root, "log/2026-11.md"), new RegExp(` tidy-undo ${cleaned[0].proposal} .* restored=1`));
@@ -375,7 +367,6 @@ test("a row never set Ready (§14): its items carry into next week's row first, 
   const week2 = await runWeek(root, snap2, NEXT, { mode: "unattended", publish: true });
   assert.equal(week2.record!.code, 0, week2.record!.stdout);
   assert.deepEqual(week2.plan.json.data.carry.map((entry: any) => entry.label), Object.keys(row1));
-  // First the carried items, in their order; then this week's own (the 59-day draft is 66 days old now).
   const items = week2.select!.json.data.items;
   const carried = Object.values(row1).map((slot) => ["C", "carried", "2026-W46", slot.proposal]);
   assert.deepEqual(items.slice(0, carried.length).map((item: any) => [item.part, item.because, item.carried_from, item.proposal]), carried);
@@ -396,7 +387,6 @@ test("a row never set Ready (§14): its items carry into next week's row first, 
   assert.deepEqual(rendered.items[0]?.properties["Brain Status"], { type: "select", value: "Done" }, "the earlier row is Done");
   settle(root, "week 2");
 
-  // Week 2's row was set Ready: its items wait for the catch-up and are not carried again.
   const snap3 = { ...snapshot({ as_of: LATER }), weekly_rows: [{ page: PAGE, week: "2026-W46", brain_status: "Done" }, { page: "7c5d4e3f-2a1b-4c0d-9e8f-7a6b5c4d3e2f", week: "2026-W47", brain_status: "Ready" }] };
   const week3 = await runWeek(root, snap3, LATER, { mode: "unattended" });
   assert.equal(((week3.plan as { summary?: any }).summary ?? week3.plan.json.data).counts.carry, 0);
@@ -410,7 +400,6 @@ test("a same-week rerun (§14): one row, the ticks and notes kept on their label
   await publish(root, id, NOW);
   const before = await rowOf(root, "2026-W46");
 
-  // New input: one more repeated value.
   const extra = person("per-5j8r3x6m", "Mira Lund", { aliases: ["Mira", "Mira"] });
   const { path, ...attributes } = extra;
   const { stringify } = await import("yaml");
@@ -443,7 +432,6 @@ test("the caps hold: at most 10 doubtful items, the rest queued with the clean-u
   assert.equal(selection.items.filter((item: any) => item.part === "C").length, 10);
   assert.equal(selection.queued.length, KINDS.length + ids.length - 10);
 
-  // Older than 90 days, so its missing Area is no finding (no_area, 0.19.0) and the week stays quiet.
   const quiet = await world(context, [meeting(MEET, "Harbor sync", "2026-08-02", { decisions: [] })]);
   settle(quiet, "a quiet brain");
   const before = await tree(quiet);
@@ -459,7 +447,6 @@ test("sync render keeps a Ready row Ready, needs the row's state to update a 0.1
   const id = week.record!.json.data.id;
   const first = await publish(root, id, NOW);
   assert.deepEqual(first.item.properties["Brain Status"], { type: "select", value: "New" });
-  // The user set Ready; the brain's next publish (a rerun with a new item) must not set it back.
   await writeFile(join(root, `knowledge/people/per-5j8r3x6m.md`), "---\nid: per-5j8r3x6m\ntype: person\ntitle: Mira Lund\nsummary: Synthetic.\nlifecycle: reviewed\naliases: [Mira, Mira]\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n");
   settle(root, "new input");
   const later = "2026-11-09T10:00:00Z";

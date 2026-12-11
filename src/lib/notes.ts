@@ -16,6 +16,11 @@ export const NOTE_FOLDERS = [
   "_proposals",
 ] as const;
 
+export function isNotePath(path: string): boolean {
+  const parts = path.split("/");
+  return path.endsWith(".md") && (NOTE_FOLDERS as readonly string[]).includes(parts[0]!) && parts.length > 1 && parts.every((part) => !part.startsWith("."));
+}
+
 export interface Note {
   path: string;
   id: string;

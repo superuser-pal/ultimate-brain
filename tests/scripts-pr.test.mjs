@@ -1,4 +1,3 @@
-// pr-format.mjs, merge.mjs, merge-ready.mjs and main-guard.mjs: the PR checks.
 import assert from "node:assert/strict";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,7 +78,6 @@ test("PR format rejects a task id another open PR plans under another title, and
   const clash = run("pr-format.mjs", ["7"], { root, env: { PATH: gh(`${base}\n### CC-3 · Planned there · \`in progress\`\n**Release:** 0.4.0\n**Changelog:** There\n`) } });
   assert.equal(clash.status, 1);
   assert.match(clash.stderr, /PR adds task id\(s\) that open PR #8 uses for another task: CC-3\. Take free ids: node scripts\/task\.mjs next-id/);
-  // PR #8 is stacked on this one: it has the same row, already started.
   const stacked = run("pr-format.mjs", ["7"], { root, env: { PATH: gh(`${head.replace("Planned here · \`todo\`", "Planned here · \`in progress\`")}`) } });
   assert.equal(stacked.status, 0, stacked.stderr);
   assert.equal(run("pr-format.mjs", ["7"], { root, env: { PATH: gh(base) } }).status, 0);
@@ -172,7 +170,6 @@ test("PR format reads a HISTORY.md over 1 MB in the contents API's raw form (CC-
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const both = "### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n\n### CC-2 · Two · `done` (#2)\n**Release:** 0.4.0\n**Changelog:** Two\n";
   const one = "### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n";
-  // 1.2 MB of history before the moved row: over the API's 1 MB JSON limit and Node's 1 MB default output buffer.
   const big = join(root, "history.md");
   writeFileSync(big, "# Build history\n\n" + "A done row's text.\n".repeat(64_000) + "\n### CC-2 · Two · `done` (#2)\n**Release:** 0.4.0\n**Changelog:** Two\n");
   const path = fakeCommands(root, {

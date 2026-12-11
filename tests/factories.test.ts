@@ -1,5 +1,3 @@
-// `brain factory`, the Factories module, the rows and the link back (CC-397; spec/cli.md §5.12, §5.14.4, §5.14.6, §5.15, §5.16, §5.20,
-// §5.29, §5.39; spec/linked-repos.md §1.1; spec/connected-workflows.md §9.1; spec/schema.md §12; decision 0113 §1, §4, §6).
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -11,7 +9,8 @@ import { promisify } from "node:util";
 
 import { blockOf, aroundBlock } from "./upgrade-0-12-fixture.ts";
 import { committedFixture, tempRepo } from "./fixture-templates.ts";
-import { brain, testPackageRoot } from "./helpers.ts";
+import { brainOnPath, testPackageRoot } from "./helpers.ts";
+import { brain, ignoreRuns } from "./pull-fixture.ts";
 import { run as product } from "./skills-fixtures.ts";
 
 const exec = promisify(execFile);
@@ -29,7 +28,6 @@ const sha = (text: string) => `sha256:${createHash("sha256").update(text, "utf8"
 type Run = Awaited<ReturnType<typeof brain>>;
 interface Setup { modules?: Record<string, boolean>; repos?: unknown[]; factories?: unknown[]; database?: string; asked?: boolean }
 
-/** A committed brain with Factories on (unless `modules` says otherwise). */
 async function setup(context: TestContext, options: Setup = {}) {
   const dir = await committedFixture(context, { message: "factories", edit: (config) => {
     config.modules = { domains: false, orgs: true, documents: true, reports: true, tasks: true, planning: true, ...(options.asked === false ? {} : { factories: true }), ...options.modules };
@@ -71,7 +69,6 @@ const kitOf = (over: Record<string, unknown> = {}) => ({
   tasks: { mode: "tracked-in-repo", source: { kind: "markdown", path: "TASKS.md", format: "checklist" } }, methodology: { summary: "Small PRs." }, ...over,
 });
 
-/** A repo with its kit committed, linked with `repo add --kit`. */
 async function linkedRepo(context: TestContext, c: Awaited<ReturnType<typeof setup>>, options: { kit?: any; files?: Record<string, string> } = {}) {
   const repo = await tempRepo(context);
   const kit = options.kit ?? kitOf();
@@ -86,13 +83,10 @@ const plain = async (context: TestContext, c: Awaited<ReturnType<typeof setup>>,
   return { path, id: entry.id as string, entry };
 };
 
-/** A workflow on the Factory: its record is what `open` reads, so nothing else is needed. */
 async function connect(c: Awaited<ReturnType<typeof setup>>, id: string, path: string): Promise<string> {
   await c.commitBrain();
   return (await c.ok(["workflow", "new", "--input", await c.file({ folder_path: path, opted_in: { statement: "Connect it" }, destination: { factory: id }, settings: { work_type: "general", logging: "tasks_only", custom: [] }, status_map: STATUS_MAP })])).id;
 }
-
-// ---------------------------------------------------------------- the module (cli §5.20, linked-repos §1.1)
 
 test("modules: factories is off by default; `asked` is false until it is answered; missing names the database and tasks.factory", async (context) => {
   const c = await setup(context, { asked: false, database: "" });
@@ -139,7 +133,6 @@ test("modules on factories gives each repos entry a Factory, in repos order; aga
   const missing = await c.ok(["modules", "on", "factories"]);
   assert.equal(missing.factories.length, 1);
   assert.deepEqual((await c.config()).factories.map((entry: { repo: string }) => entry.repo), ["acme-api", "acme-web"]);
-  // A 0.17.0 entry's `project` is read as a list of one.
   assert.deepEqual((await c.ok(["factory", "list"])).factories.map((entry: any) => [entry.repo, entry.area, entry.projects]), [["acme-api", AREA, [PROJECT]], ["acme-web", AREA, []]]);
 });
 
@@ -163,8 +156,6 @@ test("status reports the factories database only with the module on", async (con
   const { notion } = await c.ok(["status"]);
   assert.equal([...notion.missing, ...notion.configured].includes("factories"), false);
 });
-
-// ---------------------------------------------------------------- the entries (schema §12)
 
 test("brain lint: factory-record names each broken check, and a command that reads the entries refuses with BRAIN_CONFIG_INVALID", async (context) => {
   const base = { id: "fac-7k2m9q4x", name: "Workshop kit", path: "/work/kit", area: AREA, projects: [] };
@@ -204,8 +195,6 @@ test("brain id new doesn't mint a fac id: entries get theirs from the commands",
   const c = await setup(context);
   assert.notEqual((await c.call(["id", "new", "fac"])).code, 0);
 });
-
-// ---------------------------------------------------------------- repo add, refresh, show, unlink (§5.16, §5.29, §5.30)
 
 test("repo add makes the repo's Factory with the module on, and none with it off", async (context) => {
   const c = await setup(context);
@@ -330,8 +319,6 @@ test("repo show names the Factory and its workflow", async (context) => {
   assert.equal((await c.ok(["repo", "show", "acme-api"])).workflow.id, wf);
 });
 
-// ---------------------------------------------------------------- factory add, set, archive, list (§5.39)
-
 test("factory add: the entry, its log line, and every refusal", async (context) => {
   const c = await setup(context);
   await c.addProject(SECOND);
@@ -399,8 +386,6 @@ test("factory archive: USAGE for a linked repo, DESTINATION_TAKEN with an open w
   const other = await c.ok(["factory", "add", "--path", second, "--name", "Other", "--area", AREA]);
   assert.equal((await c.ok(["factory", "archive", other.id])).archived, true);
 });
-
-// ---------------------------------------------------------------- factory read (§5.39)
 
 test("factory read: a plain folder's plan files on disk, CRLF as LF, links out and folders not found, and no other file", async (context) => {
   const c = await setup(context);
@@ -485,8 +470,6 @@ test("factory read: a missing folder is found false with PATH_MISSING; a linked 
   assert.equal((await c.call(["factory", "read", data.factory])).json.error?.code, "REPO_NOT_FOUND");
 });
 
-// ---------------------------------------------------------------- factory overview (§5.39, connected-workflows §9.1)
-
 const overviewOf = async (c: Awaited<ReturnType<typeof setup>>, id: string, input: unknown, now = NOW, extra: string[] = []) => c.ok(["factory", "overview", id, "--input", await c.file(input), ...extra], now);
 
 test("factory overview: the normative text, its hash without the date, and nothing written", async (context) => {
@@ -552,6 +535,7 @@ test("factory overview --written: one commit of brain.json and the log; only the
   const config = await c.config();
   config.factories[0] = { ...config.factories[0], notion: PAGE, last_synced: NOW, published: { Name: "Workshop kit" } };
   await writeFile(join(c.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  await ignoreRuns(c.dir);
   await c.commitBrain();
   const input = { by: "session", plan: "One thing." };
   const first = await overviewOf(c, id, input);
@@ -651,8 +635,6 @@ test("factory read: changed is true when only a taken task's status or title cha
   assert.equal(await changed(), false);
 });
 
-// ---------------------------------------------------------------- the rows (§5.14.4, §5.14.6)
-
 const render = async (c: Awaited<ReturnType<typeof setup>>, args: string[] = ["--changed"]) => c.ok(["sync", "render", ...args]);
 const rows = (data: any) => data.items.filter((item: { type: string }) => item.type === "factory");
 
@@ -737,8 +719,6 @@ test("sync record: another page is NOTION_ID_MISMATCH, another key INVALID_RESUL
   assert.equal((await record({ id: "fac-00000000" })).reason, "UNKNOWN_ID");
 });
 
-// ---------------------------------------------------------------- the link back (§5.12) and brain upgrade (§5.15 step 9)
-
 const PARAGRAPH = (name: string) => `This folder is the Factory **${name}** in Notion. Start a session here with the \`brain-workflow\` skill, which reads this Factory's open tasks (To Do and Doing). With no request from the user, list them and ask which one before you plan anything; with a request, stop only if one of them might be it. Agree how to do a task before you build it. At the end set its status and write the Factory's overview.`;
 const READ_ONLY = " Its overview changes only through `brain factory overview`.";
 const link = async (c: Awaited<ReturnType<typeof setup>>, path: string, extra: string[] = []) => product(["link", path, "--area", AREA, "--brain", c.dir, "--now", NOW, ...extra, "--json"], { product: await testPackageRoot(), home: dirname(c.dir) });
@@ -796,6 +776,9 @@ test("brain link: no paragraph with the module off, for an ended workflow, for a
 
 test("brain upgrade refreshes what link wrote in a plain folder's Factory, after the repos entries, with the module off too and without the paragraph (2026-11-25, answer 1 B)", async (context) => {
   const c = await setup(context);
+  const savedPath = process.env.PATH;
+  context.after(() => { process.env.PATH = savedPath; });
+  process.env.PATH = (await brainOnPath(dirname(c.dir))).PATH;
   const { path, id } = await plain(context, c);
   await connect(c, id, path);
   assert.equal((await link(c, path)).code, 0);

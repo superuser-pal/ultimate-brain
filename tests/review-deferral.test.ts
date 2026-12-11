@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { excludableDecision } from "./exclusion-fixture.ts";
-import { approveNote, brain, fixtureCopy, withoutReviewSections, withPassages } from "./helpers.ts";
+import { approveNote, fixtureCopy, withoutReviewSections, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
@@ -21,7 +22,6 @@ async function run(dir: string, args: string[], input?: unknown) {
   return brain([...args, ...extra, "--brain", dir, "--now", NOW, "--json"]);
 }
 
-/** One Review row with a new decision, a fact change, a text addition and a link, as one ingest writes it. */
 async function ingest(dir: string) {
   const note = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Launch in March", frontmatter: { summary: "The Acme launch moves to March.", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: "Launch moves to March after the sync.\n" }] });
   assert.equal(note.code, 0, note.stdout);
@@ -62,7 +62,6 @@ test("a plan with a malformed review_pending entry is refused", async (context) 
 
 test("sync plan reads a published restricted note in its eligible form: no conflict, no correction", async (context) => {
   const dir = await fixtureCopy(context);
-  // A Document: a decision has no page since 0.16.0 (0099).
   assert.equal((await run(dir, ["config", "set", "notion.databases.documents", JSON.stringify("a1000000-0000-4000-8000-00000000000d")])).code, 0);
   const { note, exclude } = await excludableDecision(dir, SYNC, PROJECT, true, "reference");
   await approveNote(dir, note.path);

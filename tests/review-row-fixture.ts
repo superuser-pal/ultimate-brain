@@ -9,14 +9,8 @@ import { canon, textSha, transitionItems, wordingSha, type Labels } from "../src
 import { PASSAGE_REF } from "../src/lib/selection.ts";
 import { Workspace } from "../src/lib/workspace.ts";
 
-/**
- * A Review row as 0.15.x published it, for the tests of the 0.16.0 transition (cli §5.14.8): since 0.16.0 nothing renders one, so a test
- * writes the page and its `@review` baseline here. The page holds what the transition reads (capture-and-review (v0.15.1) §7.3 for format 1,
- * §7.12.6 for format 2): each item's section, its wording, its Decision line; headings and help text are short stand-ins.
- */
 export interface PublishedRow { body: string; ids: string[]; wording: Map<string, string> }
 
-// Lines of wording that would read as page structure were escaped by a leading backslash (capture-and-review (v0.15.1) §7.3, §7.12.4).
 const STRUCTURAL = /^[\s\\]*(?:## \[|<\/?details|<summary|Decision:|Revision request:)/i;
 const VISIBLE = /^[\s\\]*(?:#|>|\*Why:|ref it-|<span|<\/?details|<summary|<!--|Decision:|Revision request:|Agreed in review:)/i;
 const IN_TOGGLE = /^[\s\\]*(?:<\/?details|<summary)/i;
@@ -42,7 +36,6 @@ export async function publishReviewRow(dir: string, id: string, page: string, fo
     const entry = stored.find((candidate) => candidate.item_id === item.item_id)!;
     const full = item.held ? "" : wordingOf(workspace, proposal.attributes, entry, item.link_values?.map((value) => value.title), format);
     wording.set(item.item_id, full);
-    // Format 2 shows each passage reference by its short label, a literal `[¶` escaped (capture-and-review (v0.15.1) §7.12.4, §9.5).
     const text = format === 1 ? full : shorten(full, item.labels);
     const letter = String.fromCharCode(97 + index);
     const section = format === 1
@@ -60,7 +53,6 @@ export async function publishReviewRow(dir: string, id: string, page: string, fo
   return { body, ids: items.map((item) => item.item_id), wording };
 }
 
-/** The wording an item's page showed: the text Accept applies (a fact's value, a text, a draft's body, a link's names, a cleanup's word). */
 function wordingOf(workspace: Workspace, a: Record<string, unknown>, entry: Record<string, unknown>, linkTitles: string[] | undefined, format: 1 | 2): string {
   if (CLEANUP_KINDS.includes(entry.kind as never)) return canon(cleanupItemView(workspace.get(String(a.id))!, entry, workspace).proposed);
   if (entry.kind === "note") return canon(workspace.get(String(entry.ref))?.body ?? "");
@@ -74,15 +66,10 @@ function wordingOf(workspace: Workspace, a: Record<string, unknown>, entry: Reco
   return canon(String(change.content ?? ""));
 }
 
-/** Set one item's Decision line on a published page. */
 export function decideItem(body: string, itemId: string, token: string): string {
   return body.replace(new RegExp(`((?:## \\[[a-z]+ · ${itemId}\\]|ref ${itemId}</span>)[\\s\\S]*?\\nDecision: )Pending`), `$1${token}`);
 }
 
-/**
- * A fact change with `before` as 0.15.x folded it into the source's review_notes (0045), first among its changes: since 0.16.0 `proposal new`
- * leaves it a proposal of its own (cli §5.6), but a row published before then holds it. The standalone proposal is removed.
- */
 export async function foldAsBefore(dir: string, reviewId: string, factId: string, itemId = "it-0fac7000", extra: Record<string, unknown> = {}): Promise<void> {
   const workspace = await Workspace.open(await openBrain({ brainFlag: dir }));
   const review = workspace.get(reviewId)!; const fact = workspace.get(factId)!;
@@ -90,7 +77,6 @@ export async function foldAsBefore(dir: string, reviewId: string, factId: string
   const path = join(dir, review.path);
   const document = parseFrontmatter(await readFile(path, "utf8"));
   const a = document.attributes;
-  // The fields 0.15.x kept on a folded change (its changeEntry).
   const change = Object.fromEntries(["kind", "target", "why", "field", "before", "after", "from"].filter((key) => f[key] !== undefined).map((key) => [key, f[key]]));
   a.changes = [change, ...list(a.changes)];
   a.items = [{ item_id: itemId, kind: "change", ref: 0, ...(f.passages === undefined ? {} : { passages: f.passages }), ...extra }, ...list(a.items).map((item) => (item.kind === "change" ? { ...item, ref: Number(item.ref) + 1 } : item))];
@@ -98,7 +84,6 @@ export async function foldAsBefore(dir: string, reviewId: string, factId: string
   await rm(join(dir, fact.path));
 }
 
-/** A fact change with `before` as 0.15.x wrote it when nothing else came from its source: a review_notes of that one change (0045). */
 export async function factAsRow(dir: string, factId: string, itemId = "it-0fac7000", extra: Record<string, unknown> = {}): Promise<{ id: string; path: string }> {
   const workspace = await Workspace.open(await openBrain({ brainFlag: dir }));
   const fact = workspace.get(factId)!;

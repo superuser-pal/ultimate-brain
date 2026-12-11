@@ -27,7 +27,6 @@ const hashes = async (dir: string, path: string) => new Map([...(await readFile(
 const ask = async (dir: string, word: string, ...extra: string[]) => brain(["query", "--candidates", word, "--brain", dir, "--json", ...extra]);
 const commit = (dir: string, message: string) => { git(dir, "add", "-A"); git(dir, "commit", "-q", "-m", message); };
 
-/** v1 uses everything; a concept cites the pricing and contract paragraphs. Returns what later steps need. */
 async function seeded(context: TestContext, body: (id: string, h: Map<number, string>) => string, extraFrontmatter = "") {
   const dir = await gitBrain(context);
   const v1 = await extract(dir, "Use in brain");
@@ -77,7 +76,6 @@ test("an unsupported fact on a note that rests on a changed input restricts the 
 test("a citation absent from the note's sources list is still judged claim by claim", async (context) => {
   const { dir, id, h } = await seeded(context, () => "placeholder\n");
   const text = await readFile(join(dir, CONCEPT), "utf8");
-  // sources names only an independent input; the body cites the extract that will be suppressed.
   await writeFile(join(dir, CONCEPT), text.replace(/\nsources:\n  - [^\n]*\n/, "\nsources:\n  - src-2k6m9p3t\n").replace("placeholder", `Pricing gecko. ^[${id}#¶2:${h.get(2)}]`));
   commit(dir, "mixed sources");
   assert.equal((await ask(dir, "gecko")).json.data.candidates.length, 1);
@@ -127,7 +125,6 @@ test("a failed commit rolls back index and worktree to the last commit", async (
 
 test("a timeline entry and the fact it supports resting on an excluded paragraph are neither returned nor rendered", async (context) => {
   const { dir, id, h } = await seeded(context, () => "Body.\n", "");
-  // Add facts and a timeline whose only accepted entry cites the pricing paragraph.
   const text = await readFile(join(dir, CONCEPT), "utf8");
   await writeFile(join(dir, CONCEPT), text.replace(/\n---\n/, `\nfacts:\n  budget: quokka-9000\ntimeline:\n  - field: budget\n    value: quokka-9000\n    from: 2026-12-10\n    learned: 2026-12-10\n    source: ${id}\n    passage: ${id}#¶2:${h.get(2)}\n    assessment: accepted\n---\n`));
   commit(dir, "fact");
@@ -193,7 +190,6 @@ test("a reconciled exclusion does not make the excluded passage, its old source 
 
 test("a Restore is accepted per claim: restoring one note leaves another note on the same passage restricted", async (context) => {
   const { dir, id } = await seeded(context, (src, h) => `Pricing heron. ^[${src}#¶2:${h.get(2)}]\n`);
-  // A second note cites the same paragraph.
   const second = "knowledge/decisions/2026-12-03-use-supabase-for-auth.md";
   const original = await readFile(join(dir, second), "utf8");
   const head = original.split("\n---\n")[0]!.replace(/\nsources:[^\n]*(\n  - [^\n]*)*/, `\nsources: [${id}]`);
@@ -256,7 +252,6 @@ test("a Restore stays valid for a later version that holds the passage, until a 
   record.records.push({ kind: "restore", extract_version: 3, items: [{ note: noteId, n: 2 }], written: NOW });
   await writeFile(path, JSON.stringify(record, null, 2));
   commit(dir, "restore");
-  // A mapping-only version (an item id renamed) leaves paragraphs unchanged.
   await writeFile(join(dir, "..", "s.md"), SUMMARY("Use in brain").replace("[s3.i1]", "[s3.i9]"));
   const v4 = await brain(["source", "extract", "--page", PAGE, "--title", "Launch sync", "--date", "2026-12-10", "--summary", join(dir, "..", "s.md"), "--transcript", join(dir, "..", "t.md"), "--previous", v3.json.data.created[0], "--brain", dir, "--now", NOW, "--json"]);
   assert.equal(v4.code, 0, v4.stdout);

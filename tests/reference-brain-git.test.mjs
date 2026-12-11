@@ -1,6 +1,3 @@
-// The reference brain's Git side (CC-424 part 2, decision 0118 §3 and §5): generated from the seed, it holds every row
-// that carries a Brain ID under that same id, contains eval/memory-0.12's world unchanged, lints with no error, and
-// carries each planted fault. Everything in it is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -46,7 +43,6 @@ test("reference brain (Git): every row with a Brain ID has its note or brain.jso
     if (r.brain_id.startsWith("fac-")) { assert.ok(brainJson.factories.some((f) => f.id === r.brain_id), r.key); continue; }
     assert.equal(idOfFile(text(row.path)), r.brain_id, `${r.key} → ${row.path}`);
   }
-  // A meeting's action item carries its meeting's id, and the meeting note lists the task's page.
   const task = records.rows.find((r) => r.key === "tsk:from-quill-planning");
   const meeting = run.expected.rows.find((x) => x.brain_id === task.brain_id && x.database === "Meetings");
   assert.match(text(meeting.path), new RegExp(`tasks: \\[[^\\]]*${placeholderPage(task.key)}`));
@@ -67,7 +63,6 @@ test("reference brain (Git): memory-0.12's world is inside it, its ids, paths an
   for (const [path, t] of world.files) {
     const id = idOfFile(t);
     if (id) assert.equal(idOfFile(run.files.get(path) ?? ""), id, path);
-    // The suppression record is named by the excluded meeting's page, which here is the seed meeting's page.
     else if (!path.endsWith("brain.json") && !path.includes("_suppressions")) assert.equal(run.files.get(path), t, path);
   }
   const pricing = run.expected.rows.find((x) => x.key === "mtg:harbor-pricing-call");
@@ -89,23 +84,18 @@ test("reference brain (Git): brain lint finds no error", () => {
 test("reference brain (Git): each planted fault is carried by notes that exist", () => {
   assert.equal(run.expected.faults.length, build(A).expected.faults.length);
   for (const f of run.expected.faults) {
-    // A fault whose rows the brain does not hold yet (a meeting with no date, a task) has no note to name.
     const heldRows = new Set(run.expected.rows.map((r) => r.key));
     assert.ok(f.notes.length > 0 || !f.rows.some((k) => heldRows.has(k)), f.id);
     for (const n of f.notes) assert.equal(idOfFile(text(n.path) ?? ""), n.id, `${f.id}: ${n.id}`);
   }
   const note = (id) => text(run.expected.faults.flatMap((f) => f.notes).find((n) => n.id === id).path);
   const fault = (id) => run.expected.faults.find((f) => f.id === id);
-  // contradiction-01: Harbor's go-live stays contested, with the go-live check's March beside the review's April.
   assert.equal((note(fault("contradiction-01").notes[0].id).match(/assessment: contested/g) ?? []).length, 3);
-  // contradiction-02 and -03: two values, both contested.
   assert.match(note(fault("contradiction-02").notes[1].id), /value: 12800 EUR[\s\S]*value: 13900 EUR/);
   assert.match(note(fault("contradiction-03").notes[2].id), /field: start_date[\s\S]*field: start_date/);
-  // duplicate: both spellings are notes; stale: the report still says 40000 EUR, the project 45000 EUR.
   for (const id of ["duplicate-01", "duplicate-02", "duplicate-03"]) assert.equal(new Set(fault(id).notes.map((n) => n.path)).size, 2, id);
   assert.match(note(fault("stale-01").notes[0].id), /40000 EUR/);
   assert.match(note(fault("stale-01").notes[1].id), /budget: 45000 EUR/);
-  // restricted: the 18 percent discount is only where memory-0.12 put it, never in the meeting's note.
   const only = new Set(run.expected.restricted_text.only_in);
   for (const [path, t] of run.files) if (/18 percent/.test(t)) assert.ok(only.has(path.split(/[\\/]/).slice(1).join("/")), path);
   assert.doesNotMatch(note(fault("restricted-01").notes[0].id), /18 percent|discount/);
@@ -118,7 +108,6 @@ test("reference brain (Git): what a pack's outcome names is a note the brain hol
     for (const ref of [...(c.about ?? []), ...(c.except ?? []), ...(c.of ? [c.of] : [])]) assert.ok(ids.has(ref.brain_id), `${p.id}: ${ref.key} ${ref.brain_id}`);
   const held = new Set(run.expected.rows.map((r) => r.key));
   for (const p of run.expected.packs) for (const r of p.rows) assert.ok(!held.has(r.key), r.key);
-  // The restricted figure of the meetings pack is in no file of the brain; the decisions two of its meetings contradict are.
   for (const [path, t] of run.files) assert.doesNotMatch(t, /870 EUR/, path);
   const all = [...run.files.values()].join("\n");
   assert.match(all, /title: Prevent double bookings with Postgres row-level locks/);
@@ -133,17 +122,14 @@ test("reference brain (Git): with a map, notes carry the written space's page id
   const at = (key) => mapped.files.get(join("brain", mapped.expected.rows.find((x) => x.key === key).path));
   assert.match(at("prj:kitchen"), new RegExp(`\nnotion: ${page("prj:kitchen")}\n`));
   assert.match(at("prj:harbor"), new RegExp(`\nnotion: ${page("prj:harbor")}\n`));
-  // A row the user made is keyed by its own page; a row the brain made only links to it.
   assert.match(at("inb:capture-done"), new RegExp(`source_key: "notion:${page("inb:capture-done")}"`));
   assert.match(at("inb:lena-start-april"), new RegExp(`source_key: "agent:[^"]+"[\\s\\S]*\nnotion: ${page("inb:lena-start-april")}\n`));
   assert.match(at("src:harbor-kickoff"), new RegExp(`source_key: "notion:${page("src:harbor-kickoff")}"[\\s\\S]*\nnotion: ${page("src:harbor-kickoff")}\n`));
   const minutes = [...mapped.files].find(([p]) => p.endsWith("harbor-go-live-date-check-minutes.md"))[1];
   assert.match(minutes, new RegExp(`source_key: "notion:${page("mtg:harbor-go-live-date-check")}"`));
-  // The pricing call's extracts (memory-0.12's) name the meeting's real page, and so does their suppression record.
   const extract = [...mapped.files].find(([p]) => p.endsWith("harbor-pricing-call-extract-v2.md"))[1];
   assert.match(extract, new RegExp(`extract_of: ${page("mtg:harbor-pricing-call")}`));
   assert.ok([...mapped.files.keys()].some((p) => p.endsWith(`${page("mtg:harbor-pricing-call")}.json`)));
   assert.equal(JSON.parse(mapped.files.get(join("brain", "brain.json"))).factories[0].notion, page("fac:harbor-api"));
-  // Without a map, the same notes carry placeholders from the key.
   assert.match(text(run.expected.rows.find((x) => x.key === "prj:kitchen").path), new RegExp(`\nnotion: ${placeholderPage("prj:kitchen")}\n`));
 });

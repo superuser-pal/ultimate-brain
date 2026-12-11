@@ -5,7 +5,6 @@ import { test } from "node:test";
 
 import { initBrain, productRoot, run, SNAPSHOTS, temp } from "./skills-fixtures.ts";
 
-// spec/skills-delivery.md §5 and §6.4; §12.1 test 6.
 const A = join(SNAPSHOTS, "a");
 const B = join(SNAPSHOTS, "b");
 type Issue = { severity: string; rule: string; path: string; message: string };
@@ -32,7 +31,6 @@ test("product-file compares the trees against the lock, and a newer compatible p
     ".agents/skills/brain-old/SKILL.md", ".claude/skills/brain-apply/extra", ".claude/skills/brain-query/references/report.md",
   ]);
   assert.equal(product[0].message, "product files differ from ultimate-brain-skills 1.0.0; run brain upgrade, or file a finding");
-  // update-available is for pinned or drift; lint's own state stays "pinned" here since drift is not a guard state.
   assert.ok(drift.json.data.issues.some((issue: Issue) => issue.rule === "skills-update-available"));
 });
 
@@ -88,7 +86,6 @@ test("skill-duplicate and skill-competing, and no global checks without HOME", a
     ["warning", "skill-competing", "~/.claude/skills/brain-query", "~/.claude/skills/brain-query competes with the pinned skill brain-query; remove it"],
     ["warning", "skill-competing", "~/.codex/skills/brain-old", "~/.codex/skills/brain-old competes with the pinned skill brain-old; remove it"],
   ]);
-  // No machine path appears anywhere in the output.
   assert.ok(!lint.stdout.includes(home));
 
   const status = await run(["status", "--brain", brain, "--json"], { product, home });
@@ -120,12 +117,10 @@ test("Claude Code's empty .cc-writes leftover in a skill folder is no product-fi
   const product = await productRoot(context, A, "0.9.0");
   const brain = await initBrain(context, product, home);
   const productFiles = async () => ((await run(["lint", "--brain", brain, "--json"], { product, home })).json.data.issues as Issue[]).filter((issue) => issue.rule === "product-file").map((issue) => issue.path);
-  // Where Claude Code's OS sandbox leaves it: `.claude/.cc-writes` under the folder its shell stood in, or `.cc-writes` itself.
   await mkdir(join(brain, ".claude/skills/brain-query/references/.claude/.cc-writes"), { recursive: true });
   await mkdir(join(brain, ".agents/skills/brain-apply/.claude/.cc-writes"), { recursive: true });
   await mkdir(join(brain, ".claude/skills/brain-apply/.cc-writes"), { recursive: true });
   assert.deepEqual(await productFiles(), []);
-  // A .cc-writes holding a file, a .claude holding something else, and any other empty folder are reported.
   await writeFile(join(brain, ".claude/skills/brain-query/references/.claude/.cc-writes/note.md"), "x\n");
   await mkdir(join(brain, ".agents/skills/brain-apply/.claude/other"));
   await mkdir(join(brain, ".claude/skills/brain-apply/.cc-other"));

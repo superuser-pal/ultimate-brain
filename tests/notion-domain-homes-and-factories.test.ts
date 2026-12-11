@@ -1,5 +1,3 @@
-// CC-399: Domain homes, Factories and Home's card per Domain (decisions 0113, 0114): migration 0031, the prompts, the
-// module file, the views guide and the template's documents describe the same space. Text checks only.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,7 +15,6 @@ function between(text: string, from: string, to: string): string {
   return text.slice(start, end < 0 ? undefined : end);
 }
 
-/** A Markdown table's rows as cells, the header and separator left out. */
 function rows(section: string): string[][] {
   return section.split("\n").filter((l) => l.startsWith("|")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim())).slice(2);
 }
@@ -82,7 +79,6 @@ test("Factories: the prompts and the module file build the same database, relati
 });
 
 test("the views guide's Domain home is the design's, view by view, and Home has one layout with Domains on or off", async () => {
-  // From 0.19.0 the Domain home is the author's layout (decision 0120 §5, §7): an Areas gallery, then one tabs block whose Archive tab holds three views.
   const design = rows(between(await read("docs/notion-space-design.md"), "| Block | Tab | Database | Also filtered by |", "\n\n"));
   const guide = await read("notion/views-guide.md");
   const section = rows(between(guide, "| Block | View name | Database | Layout |", "\n\n"));
@@ -98,8 +94,6 @@ test("the views guide's Domain home is the design's, view by view, and Home has 
   assert.match(archive[2], /^Projects; Goals; Factories \(three linked views in the tab, in this order/);
   assert.deepEqual(section.slice(7).map((r) => r[2]), ["Projects", "Goals", "Factories"], "Archive's three views, in the design's order");
   assert.equal(section[7][0], "Tabs: Archive");
-  // From 0.19.0 Home has one layout (CC-433): the Domains callout is the one part that depends on the module, and the
-  // Domains tab of 0.18.0 is gone; migration 0031 keeps it as history.
   const prompt = await read("notion/prompts/07a-home.md");
   assert.ok(prompt.includes('1. A callout "Domains" holding only the text "Put shortcuts to your Domains or Areas here: type @ and pick the page."'));
   assert.doesNotMatch(prompt, /\[Domains off\]|Tab "Domains"|"Which domain\?"/);

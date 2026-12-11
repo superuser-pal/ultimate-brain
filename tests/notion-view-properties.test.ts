@@ -11,11 +11,6 @@ type PropertyReference = {
   source: string;
 };
 
-/**
- * Properties used to filter, sort, group, or display the linked views and
- * page layouts in design §5, Prompt 6, and Prompt 7a–h. The prompts are the
- * exact build definition where the concise §5 layout table differs.
- */
 const viewPropertyReferences: readonly PropertyReference[] = [
   { database: "Goals", source: "Prompt 6 Areas template", properties: ["Area", "Status", "Name", "Progress", "Countdown"] },
   { database: "Projects", source: "Prompt 6 Areas template", properties: ["Area", "Status", "Name", "Countdown", "Task Progress"] },
@@ -89,7 +84,6 @@ function sectionThreeProperties(design: string): Map<string, Set<string>> {
   for (const database of ["Areas", "Goals", "Projects", "People", "Orgs", "Documents"]) {
     for (const property of common) properties.get(database)?.add(property);
   }
-  // Prompt 7b can filter Key Results through its related Goal's Status.
   properties.get("Key Results")?.add("Status");
   return properties;
 }

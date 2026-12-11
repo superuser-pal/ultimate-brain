@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const PROJECT = "prj-9x4t1b7e";
@@ -38,19 +39,16 @@ async function configure(dir: string, key: string, id: string): Promise<void> {
   assert.equal(set.code, 0, set.stdout);
 }
 
-/** Makes a draft reviewed, as approving it does: only reviewed knowledge gets a Notion page (0071). */
 async function approved(dir: string, path: string): Promise<void> {
   const file = join(dir, path);
   await writeFile(file, (await readFile(file, "utf8")).replace(/^lifecycle: draft$/m, "lifecycle: reviewed"));
 }
 
-/** The fixture's draft decision and learned Document (once a concept), approved: only reviewed knowledge is promoted (0071). */
 async function approveFixtureKnowledge(dir: string): Promise<void> {
   await approved(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
   await approved(dir, "knowledge/references/row-level-security.md");
 }
 
-/** A part Document written before 0.16.0, which stays valid (0098 §4): `note new` no longer writes one, so the file is made by hand. */
 export async function newReference(dir: string, sourceId: string, title = "Acme requirements"): Promise<{ id: string; path: string }> {
   const created = await run(dir, ["note", "new"], { notes: [{ type: "reference", title, frontmatter: { summary: "What Acme requires of the website.", origin: "learned", area: AREA, projects: [PROJECT], sources: [sourceId] }, body: REQUIREMENTS }] });
   assert.equal(created.code, 0, created.stdout);
@@ -234,13 +232,11 @@ test("note new: a promoted Document takes its note's lifecycle, one per note; or
   await approveFixtureKnowledge(dir);
   const promoted = (title: string, from: string) => ({ type: "reference", title, frontmatter: { summary: "A page for the note.", origin: "promoted", promoted_from: from }, body: "## Why\nBecause.\n" });
 
-  // Two in one batch: the second is refused, and nothing is written.
   const sameBatch = await run(dir, ["note", "new"], { notes: [promoted("Supabase one", "dec-7k2m9q4x"), promoted("Supabase two", "dec-7k2m9q4x")] });
   assert.deepEqual(sameBatch.json.error?.details.map((problem: { pointer: string }) => problem.pointer), ["/notes/1/frontmatter/promoted_from"]);
   const fromReviewed = await run(dir, ["note", "new"], { notes: [promoted("Supabase auth (page)", "dec-7k2m9q4x")] });
   assert.equal(fromReviewed.code, 0, fromReviewed.stdout);
   assert.equal(parseFrontmatter(await readFile(join(dir, fromReviewed.json.data.created[0].path), "utf8")).attributes.lifecycle, "reviewed");
-  // Only a reviewed or disputed note is promoted (0071): an archived one's Document would never get a page.
   const fromArchived = await run(dir, ["note", "new"], { notes: [promoted("Firebase auth (page)", "dec-2p9f6h1r")] });
   assert.equal(fromArchived.json.error?.code, "INPUT_INVALID");
   assert.match(fromArchived.stdout, /only a reviewed or disputed note is promoted/);
@@ -249,7 +245,6 @@ test("note new: a promoted Document takes its note's lifecycle, one per note; or
   assert.equal(twice.json.error?.code, "INPUT_INVALID");
   const notADecision = await run(dir, ["note", "new"], { notes: [promoted("A question page", "dec-00000000")] });
   assert.equal(notADecision.json.error?.code, "INPUT_INVALID");
-  // Promote is on decisions only since 0.9.1 (0071): a learned Document, once a concept, is refused.
   const learned = await run(dir, ["note", "new"], { notes: [promoted("RLS page", "con-1s6t8e2b")] });
   assert.deepEqual(learned.json.error?.details.map((problem: { pointer: string }) => problem.pointer), ["/notes/0/frontmatter/promoted_from"]);
 
@@ -278,7 +273,6 @@ test("a promoted Document's body is yours: update_body is refused, and lint repo
   assert.equal(refused.json.error?.code, "INPUT_INVALID");
   assert.match(refused.json.error.message, /promoted Document/);
 
-  // A promoted_from naming a note retyped as a question, and an update_body proposal written by hand.
   const path = join(dir, page.path);
   await writeFile(path, (await readFile(path, "utf8")).replace("promoted_from: dec-7k2m9q4x", "promoted_from: con-1s6t8e2b"));
   const concept = join(dir, "knowledge/references/row-level-security.md");
@@ -361,7 +355,6 @@ test("render: a promoted Document has no relation to its decision, which has no 
   const recorded = await run(dir, ["sync", "record"], { records: [{ id: page.id, notion: "b3000000-0000-4000-8000-000000000001", synced_at: NOW, published: item.published }] });
   assert.equal(recorded.code, 0, recorded.stdout);
 
-  // The page is yours now: a new seed in the file is never sent.
   const path = join(dir, page.path);
   await writeFile(path, (await readFile(path, "utf8")).replace("Because.", "Because, reworded."));
   assert.deepEqual((await run(dir, ["sync", "render", "--ids", page.id])).json.data.items, []);
@@ -375,7 +368,6 @@ test("render: an Inbox row's Kind is File, written if empty; Brain Status is Don
   assert.deepEqual(item.properties.Kind, { type: "select", value: "File", mode: "if_empty" });
   assert.deepEqual(item.properties["Brain Status"], { type: "select", value: "Done" });
 
-  // A row published before 0.6.0 holds Document and Processed in S.
   const published = { ...item.published, Kind: "Document", "Brain Status": "Processed" };
   await run(dir, ["sync", "record"], { records: [{ id: document.id, notion: "b3000000-0000-4000-8000-000000000002", synced_at: NOW, published }] });
   assert.deepEqual((await run(dir, ["sync", "render", "--ids", document.id])).json.data.items, []);
@@ -422,7 +414,6 @@ test("lint: a promoted Document's origin and promoted_from are declared keys, no
   const lint = await run(dir, ["lint"]);
   assert.equal(lint.code, 0, lint.stdout);
   assert.deepEqual(lint.json.data.issues.filter((issue: { rule: string }) => issue.rule === "unknown-key"), []);
-  // Negative control: a stray key on the same reference is an unknown-key warning.
   const file = join(dir, created.json.data.created[0].path);
   await writeFile(file, (await readFile(file, "utf8")).replace("\n---\n", "\nstray_key: x\n---\n"));
   const stray = await run(dir, ["lint"]);

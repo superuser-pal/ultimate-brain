@@ -63,7 +63,7 @@ A "no" records it with `brain modules off factories` (commit it: `modules: facto
 
 **On the yes, in this order.** Commit what each step writes in the brain before the next one (`workflow` commands refuse a dirty tree). A step that fails stops the rest; the next setup finds what exists (the entry in `factory list` by its folder, the row by its Brain ID, the pointer) and does only what is missing.
 1. For a folder that isn't a linked repo: `brain factory add --path <path> --name <name> --area <area id>`, with `--project <id>` and `--plan <file>` for each. `FACTORY_EXISTS` names the Factory that has the folder: go on with that one.
-2. **Its row:** look its Brain ID up in the Factories database (the trash too), then `brain sync render --ids <fac>`, the MCP (with the default template: brain-sync's references/writes.md), `brain sync record`.
+2. **Its row:** look its Brain ID up in the Factories database (the trash too), then publish it behind a current pull (brain-sync references/publishing.md): `brain sync render --ids <fac> --plan <plan.json>`, the MCP (with the default template: brain-sync's references/writes.md), `brain sync record`.
 3. On the row, set `Workflow` = Connected through the MCP, and read it back.
 4. `brain workflow new`, as setup.md section 3 says, with `"destination": { "factory": "<fac id>" }`; for a linked repo also `"folder": { "repo": "<name>" }`.
 5. `brain link <folder> --area <area>` (`--repo-name <name>` for a linked repo; `--project <id>` only when it has exactly one). It writes the link back with the Factory paragraph. Tell the user to commit what it wrote when the folder is a Git repo. Failing alone, it leaves a connected Factory without the paragraph: say so.
@@ -86,4 +86,4 @@ Nothing moves back: a move to a Project or an Area is refused.
 
 - **Work type, level, Log artifacts:** the user says so in a session ("log the plans too"). Show the change, then `workflow set` with `{ "settings": { "logging": "full" } }`. Future work only.
 - **Pause or resume:** the user's, with Workflow on the row.
-- **End** (SKILL.md section 5's steps and yes): the row's `Workflow` is set to Standard. A linked repo's row stays, because its folder is still linked. A plain folder's row is archived by the same command: publish it (`brain sync render --ids <fac>`, MCP, `brain sync record`), and say that its tasks and last overview stay. The folder's paragraph goes with `brain link <folder>` run again, when the user wants it.
+- **End** (SKILL.md section 5's steps and yes): the row's `Workflow` is set to Standard. A linked repo's row stays, because its folder is still linked. A plain folder's row is archived by the same command: publish it behind a current pull, as above (`brain sync render --ids <fac> --plan <plan.json>`, MCP, `brain sync record`), and say that its tasks and last overview stay. The folder's paragraph goes with `brain link <folder>` run again, when the user wants it.

@@ -304,8 +304,12 @@ A skill that gets one of these codes stops the operation and passes the message 
 ## 8. Rollback (CC-100)
 
 **After an upgrade the user wants to undo:**
+
+**Before step 1,** only when `<previous_cli>` is older than 0.20.0 and this computer runs the schedule: `brain schedule remove --here` with the newer CLI, while its skills are still pinned (the command is guarded), since the older one has no `brain run-due` and neither lists nor removes the one entry that calls it (cli.md §5.21.1); after the last step, `brain schedule install` with the older CLI installs its own entries from `settings.schedule`.
+
 1. In the brain: `git revert <upgrade commit>`. This restores the old lock and the old skill files in one commit.
 2. `npm install -g ultimate-brain@<previous_cli>` (the `previous_cli` the upgrade reported; also the old lock's `installed_by` when there was a lock). After a first pin the revert removes the lock, and the brain is `unpinned` again, as before the upgrade. When `previous_cli` is `null` the upgrade can't name the version: reinstall the one you ran before (`npm ls -g ultimate-brain` shows it before you install the new one).
+3. Only when `<previous_cli>` is older than 0.20.0: delete the brain's secret scan hook, `.git/hooks/pre-commit`, which that version can't run and which would stop every commit (cli.md §5.45.3). The next `brain upgrade` to 0.20.0 or later installs it again.
 3. `brain lint` exits 0. Info issues such as `skills-update-available` don't count.
 
 Two consequences follow:
@@ -416,7 +420,7 @@ A product task that changes a skill:
 3. **One review.** The product PR body has a line `Fork: https://github.com/<owner>/ultimate-brain-skills/pull/<n>`. The pr-reviewer reviews both diffs against the task and posts its findings and its verdict on the product PR; the verdict covers both. While the fork PR is open, the product branch may hold a `--local` snapshot of its head (§9.2) to run the product's tests; CI stays red on it until step 5.
 4. **Fork merge and release.** Once the review has no findings left, the user merges the fork PR (a merge commit). After the fork's push CI succeeds on that merge commit, and only on the user's yes, Claude Code pushes an annotated tag `brain-v<version>` on it, with the message `<task id>: <the task's Changelog line>` (CC-105's message is §9.10's). The fork's release workflow publishes it (§10.2). The yes is needed because a released tag can never be moved or deleted.
    - **Version:** of higher precedence than every earlier release (§10.2). By convention: major when a skill is retired or renamed, minor when a skill is added or the range moves, patch otherwise.
-5. **Vendoring.** The product branch runs `node scripts/vendor-skills.mjs <version>` (and §9.4's version change when the range needs it) and commits `.agents/skills/`, with `package.json` and `package-lock.json` when §9.4 changed them, in one commit `<task id>: vendor ultimate-brain-skills <version>`. The reviewer checks that the release's `source.commit` is the fork PR's merge commit and that `--check --online` passes; then come the done commit and the pass, as usual.
+5. **Vendoring.** The product branch runs `node scripts/vendor-skills.mjs <version>` (and §9.4's version change when the range needs it) and commits `.agents/skills/`, with `package.json` and `package-lock.json` when §9.4 changed them, in one commit `<task id>: vendor ultimate-brain-skills <version>`. When the snapshot raises an operation's word count, the branch also runs `node scripts/word-budget.mjs update`, commits `scripts/word-budget-baseline.json`, and the product PR names the reason (0139 §2). The reviewer checks that the release's `source.commit` is the fork PR's merge commit and that `--check --online` passes; then come the done commit and the pass, as usual.
 6. **The integration issue.** The release appears as a change with its PRs' impact and their `Product:` links (§11.2). The session that vendors it classifies it `brain-work`, linked to the product PR, before the product release; it leaves the issue once the product's tested revision includes it.
 
 A product task with no skill change makes no fork PR. A fork change with no product task (an upstream sync, a general skill) follows the fork's rules (§10.4, §10.5) and reaches the product only when a product task vendors a release that includes it.
