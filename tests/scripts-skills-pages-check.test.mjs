@@ -1,5 +1,3 @@
-// skills-pages-check.mjs (CC-392): a Skills database's pages against notion/brain-assistant.md's "Skills". Synthetic
-// pages; the last tests run it as a release does, on pages made from the product's own files.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -145,7 +143,6 @@ test("Write minutes is compared in its own places", () => {
   assert.deepEqual([of(pages, "Write minutes").where, of(pages, "Write minutes").line], ["the body", 3]);
 });
 
-/** The script on a file, as a release runs it. */
 function check(t, content) {
   const folder = mkdtempSync(join(tmpdir(), "ub-skills-pages-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
@@ -154,7 +151,6 @@ function check(t, content) {
   return spawnSync(process.execPath, [SCRIPT, path], { encoding: "utf8" });
 }
 
-/** Pages of the product's own eleven skills, in the template's layout, with the mention as plain_text shows it. */
 function productPages() {
   const read = (file) => readFileSync(join(ROOT, "notion", file), "utf8");
   return parseSkills(read("brain-assistant.md"), read).map(({ name, line, text, inBody: body }) => ({

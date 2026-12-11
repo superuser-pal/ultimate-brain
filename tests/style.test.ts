@@ -10,17 +10,10 @@ import { buildManifest, serializeManifest } from "../src/lib/skills-snapshot.ts"
 import { brain, fixtureCopy, initCopy } from "./helpers.ts";
 import { FORK_META, initBrain, productRoot, run, SNAPSHOTS, snapshotCopy, temp } from "./skills-fixtures.ts";
 
-/**
- * CC-210 (decision 0081 §3–§5): `settings.style` in brain.json (spec/schema.md §12) reaches the agent as the style block in the brain's
- * AGENTS.md and the style paragraph in a linked folder's block (spec/cli.md §5.3, §5.3.1, §5.12, §5.15 steps 1a and 9), and `brain status`
- * reports it (§5.2). Synthetic brains only.
- */
-
 const exec = promisify(execFile);
 const NOW = "2026-12-03T10:22:00Z";
 const RULES_END = "<!-- ultimate-brain:rules:end -->";
 
-/** cli.md §5.3.1's style lines, normative bytes. */
 const LINE = {
   expert: "Don't define terms: the user knows them.",
   plain: "Use plain words and no jargon. When a term is needed, explain it with a short example the first time you use it.",
@@ -41,7 +34,6 @@ function styleParagraph(lines: readonly string[]): string {
     + lines.map((line) => `- ${line}`).join("\n");
 }
 
-/** The brain's AGENTS.md with the style block inserted right after the rules block's end marker (§5.3.1 "Where"). */
 function withBlock(original: string, lines: readonly string[]): string {
   const at = original.indexOf(RULES_END) + RULES_END.length;
   return `${original.slice(0, at)}\n\n${styleBlock(lines)}${original.slice(at)}`;
@@ -51,7 +43,6 @@ function rulesBlock(text: string): string {
   return text.slice(text.search(/<!-- ultimate-brain:rules:start/), text.indexOf(RULES_END) + RULES_END.length);
 }
 
-/** A brain made by `brain init` (no Git) with the CLI under test; `cli` runs a command against it with `--json`. */
 async function freshBrain(context: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "brain-style-"));
   context.after(() => rm(root, { recursive: true, force: true }));
@@ -69,8 +60,6 @@ async function setStyle(cli: (...args: string[]) => ReturnType<typeof brain>, pa
   assert.equal(result.code, 0, result.stdout || result.stderr);
   return result;
 }
-
-// --- brain.json schema (schema §12) ---
 
 test("the schema takes a preset and three dials, each optional, and refuses any other key or level", async (context) => {
   const { cli, config, agents, original } = await freshBrain(context);
@@ -91,8 +80,6 @@ test("the schema takes a preset and three dials, each optional, and refuses any 
   assert.equal(await agents(), original);
 });
 
-// --- brain config set (cli.md §5.3, §5.3.1) ---
-
 test("config set on settings.style writes, replaces and removes the style block, and adding then removing it restores the file's bytes", async (context) => {
   const { cli, agents, original } = await freshBrain(context);
 
@@ -102,18 +89,15 @@ test("config set on settings.style writes, replaces and removes the style block,
   assert.match(await agents(), /<!-- ultimate-brain:rules:end -->\n\n<!-- ultimate-brain:style:start -->\n[\s\S]*<!-- ultimate-brain:style:end -->\n\n## My rules\n/);
   assert.equal(rulesBlock(await agents()), rulesBlock(original), "the rules block is left byte for byte");
 
-  // A single dial overrides Simple; a path under settings.style rewrites the block too.
   const dial = await setStyle(cli, "settings.style.explain", '"expert"');
   assert.deepEqual(dial.json.data.files, [{ path: "AGENTS.md", action: "updated" }]);
   assert.equal(await agents(), withBlock(original, [LINE.expert, LINE.short, LINE.answerFirst]));
   await setStyle(cli, "settings.style.length", '"full"');
   assert.equal(await agents(), withBlock(original, [LINE.expert, LINE.full, LINE.answerFirst]));
 
-  // The same style again changes nothing.
   const same = await setStyle(cli, "settings.style.length", '"full"');
   assert.deepEqual(same.json.data.files, [{ path: "AGENTS.md", action: "unchanged" }]);
 
-  // Standard writes no block and removes the earlier one.
   const standard = await setStyle(cli, "settings.style", '{ "preset": "standard" }');
   assert.deepEqual(standard.json.data.files, [{ path: "AGENTS.md", action: "removed" }]);
   assert.equal(await agents(), original, "adding then removing the block leaves the file's bytes as they were");
@@ -146,7 +130,6 @@ test("config set on settings writes the block; any other path leaves AGENTS.md a
   assert.deepEqual(whole.json.data.files, [{ path: "AGENTS.md", action: "created" }]);
   assert.equal(await agents(), withBlock(original, SIMPLE));
 
-  // The user's edit inside the block is overwritten the next time the block is written; another path never writes it.
   const edited = (await agents()).replace("- Keep answers short", "- Keep answers very short");
   await writeFile(join(target, "AGENTS.md"), edited);
   const push = await setStyle(cli, "settings.push", '"remind"');
@@ -190,11 +173,8 @@ test("a symbolic AGENTS.md is OUTSIDE_ROOT before any write, brain.json included
   const result = await cli("config", "set", "settings.style", '{ "preset": "simple" }');
   assert.equal(result.json.error.code, "OUTSIDE_ROOT", result.stdout);
   assert.deepEqual(await config(), before);
-  // Any other path doesn't read AGENTS.md.
   await setStyle(cli, "settings.push", '"remind"');
 });
-
-// --- brain status (cli.md §5.2) ---
 
 test("status reports the stored preset and each dial's effective value, Standard when absent", async (context) => {
   const { cli } = await freshBrain(context);
@@ -206,8 +186,6 @@ test("status reports the stored preset and each dial's effective value, Standard
   await setStyle(cli, "settings.style", '{ "explain": "expert" }');
   assert.deepEqual((await cli("status")).json.data.settings.style, { preset: "standard", explain: "expert", length: "normal", directness: "context-first" });
 });
-
-// --- brain link (cli.md §5.12) ---
 
 type Context = Parameters<typeof temp>[0];
 const LINK_START = "<!-- ultimate-brain:start -->\n## Ultimate Brain\n\nManaged by `brain link`; edits inside this block are overwritten.\n\nThis repo is linked to the user's second brain.\n\n"
@@ -293,9 +271,6 @@ test("a link after a style change refreshes the folder's block, and Standard rem
   assert.equal(await readFile(join(repo, "CLAUDE.md"), "utf8"), `# Claude notes\n\n${without}`);
 });
 
-// --- brain upgrade (cli.md §5.15 steps 1a and 9) ---
-
-/** Write brain.json's `settings.style` directly, as a brain whose block was never written (or written for another style) has it. */
 async function storeStyle(target: string, style: unknown): Promise<void> {
   const config = JSON.parse(await readFile(join(target, "brain.json"), "utf8"));
   if (style === undefined) delete config.settings.style;
@@ -369,7 +344,6 @@ test("upgrade leaves an AGENTS.md with damaged style markers alone, and reads an
   await cli("upgrade");
   assert.equal(await agents(), original, "a style that isn't an object reads as {}");
 
-  // A brain.json that isn't JSON leaves the style block as it is, while the rules block is still brought up to date.
   await writeFile(join(target, "AGENTS.md"), withBlock(original, [LINE.full]).replace(rulesBlock(original), "<!-- ultimate-brain:rules:start v0 -->\nold rules\n<!-- ultimate-brain:rules:end -->"));
   await writeFile(join(target, "brain.json"), "{ not json\n");
   const unparseable = await cli("upgrade");
@@ -400,7 +374,6 @@ test("upgrade writes the style paragraph in a registered linked project, as brai
   const after = await readFile(join(repo, "AGENTS.md"), "utf8");
   assert.equal(after, before.replace(`\n\n${READ_ONLY}`, `\n\n${styleParagraph(SIMPLE)}\n\n${READ_ONLY}`));
 
-  // What `brain link` writes there now is the same bytes.
   const relink = await brain(["link", repo, "--brain", dir, "--json"], home);
   assert.equal(relink.code, 0, relink.stdout);
   assert.equal(await readFile(join(repo, "AGENTS.md"), "utf8"), after);

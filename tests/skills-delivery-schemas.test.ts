@@ -6,7 +6,6 @@ import { test } from "node:test";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
-// The skills-delivery contract's schemas and examples (spec/skills-delivery.md, decision 0059, CC-98).
 const SPEC = join(import.meta.dirname, "..", "spec");
 const EXAMPLES = join(SPEC, "examples", "skills");
 const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", integration: "skills-integration.schema.json" } as const;
@@ -24,7 +23,6 @@ async function validators() {
   return (kind: string) => ajv.getSchema(ids[kind])!;
 }
 
-/** The integrity of skills-delivery §2.2, recomputed from a manifest's own file hashes. */
 function integrity(skills: Array<{ name: string; files: Array<{ path: string; sha256: string }> }>): string {
   const lines = skills
     .flatMap((skill) => skill.files.map((file) => [`${skill.name}/${file.path}`, `${file.sha256}  ${skill.name}/${file.path}\n`]))

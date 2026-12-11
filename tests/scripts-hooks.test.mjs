@@ -1,4 +1,3 @@
-// The pre-commit hook, and the git environment the scripts' tests run in (CC-230).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

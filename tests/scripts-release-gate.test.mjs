@@ -1,4 +1,3 @@
-// release.mjs's skills-integration gate (CC-106, decision 0059, skills-delivery §9.8) and its reading of CI runs.
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -170,18 +169,14 @@ test("merge-ready's CI problem names each of test and test-windows that has not 
   const { ciJobsProblem } = await import("../scripts/common.mjs");
   const green = "test\tcompleted\tsuccess\ntest-windows\tcompleted\tsuccess\n";
   assert.equal(ciJobsProblem(green, "abcdef0123"), undefined);
-  // CI runs on push and on pull_request, so each job runs twice on a PR's head: both runs must pass.
   assert.equal(ciJobsProblem(`${green}${green}`, "abcdef0123"), undefined);
-  // Other check runs don't count, failed or not: pr-format, compute merge-ready.
   assert.equal(ciJobsProblem(`${green}pr-format\tcompleted\tfailure\ncompute merge-ready\tin_progress\t\n`, "abcdef0123"), undefined);
   assert.equal(ciJobsProblem("", "abcdef0123"), "CI at abcdef0: test has not run, test-windows has not run");
   assert.equal(ciJobsProblem("test\tcompleted\tsuccess\ntest-windows\tqueued\t\n", "abcdef0123"), "CI at abcdef0: test-windows is running");
   assert.equal(ciJobsProblem(`${green}test\tcompleted\tfailure\n`, "abcdef0123"), "CI at abcdef0: test ended failure");
-  // A skipped, neutral or cancelled job is not a pass: neither job has a condition that skips it on a PR.
   for (const conclusion of ["skipped", "neutral", "cancelled", "timed_out"]) {
     assert.equal(ciJobsProblem(`test\tcompleted\tsuccess\ntest-windows\tcompleted\t${conclusion}\n`, "abcdef0123"), `CI at abcdef0: test-windows ended ${conclusion}`);
   }
-  // A running run beside a failed one reads as running: the failure may still be re-run.
   assert.equal(ciJobsProblem("test\tin_progress\t\ntest\tcompleted\tfailure\ntest-windows\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test is running");
 });
 
@@ -196,7 +191,6 @@ test("the release gate reads only the newest push run of the CI workflow on main
   assert.equal(ciWorkflowPassed(""), false);
   const { ciWorkflowState } = await import("../scripts/common.mjs");
   assert.deepEqual(["", "CI\tpush\tmain\tqueued\t\n", "CI\tpush\tmain\tcompleted\tsuccess\n", "CI\tpush\tmain\tcompleted\tcancelled\n"].map(ciWorkflowState), ["missing", "pending", "success", "failure"]);
-  // A newer green run for a tag or another branch must not hide main's failed run (main-guard runs only on main).
   assert.equal(ciWorkflowPassed("CI\tpush\tv0.7.0\tcompleted\tsuccess\nCI\tpush\tmain\tcompleted\tfailure\n"), false);
   assert.equal(ciWorkflowPassed("CI\tpush\tother\tcompleted\tsuccess\n"), false);
 });

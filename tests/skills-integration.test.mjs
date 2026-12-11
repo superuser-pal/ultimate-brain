@@ -8,8 +8,6 @@ import test from "node:test";
 import { declaration, github, parseBlock, runCheck, summary, withBlock } from "../scripts/skills-integration.mjs";
 import { forkState, PRODUCT, prBody, SCHEMA, sha, startMock, TOKEN, writePackage } from "./fixtures/github-mock.mjs";
 
-// The skills-integration check against a mock GitHub API (spec/skills-delivery.md §11, §12.4, CC-106): a compatible change, an
-// incompatible change, an unreleased change and an unavailable source. No test calls the real API.
 const NOW = new Date("2026-11-04T06:00:00Z");
 const ISSUE = `https://github.com/${PRODUCT}/issues`;
 
@@ -25,7 +23,6 @@ async function setup(t, state, { tested } = {}) {
 const integrationIssues = (state, wanted = "open") => state.issues.filter((issue) => issue.labels?.includes("skills-integration") && (issue.state ?? "open") === wanted);
 const blockOf = (issue) => parseBlock(issue.body, issue.number);
 
-/** A closed integration issue whose block assessed `commit` (release `release`), so the check starts from there. */
 function assessedAt(commit, release) {
   const block = {
     format: 1,
@@ -38,7 +35,6 @@ function assessedAt(commit, release) {
   return { number: 1, title: "Skills integration: 0 open change(s)", body: withBlock("Closed.", block), labels: ["skills-integration"], state: "closed", updated: 1 };
 }
 
-/** Edits the one open issue's block as a classifier would (§11.2). */
 function classify(state, edit) {
   const [issue] = integrationIssues(state);
   const block = blockOf(issue);
@@ -88,7 +84,6 @@ test("an incompatible change: a coordinated PR's Product links are recorded and 
     kind: "release", release: "2.0.0", from: sha("m1"), to: sha("m2"), impact: "coordinated", classification: "brain-work",
     links: [`${ISSUE}/7`, `${ISSUE}/99`], error: `dead link ${ISSUE}/99`,
   }]);
-  // Fixing the link clears the error on the next run; the classification stays.
   mock.state.issues.push({ number: 99, title: "Follow-up", state: "open" });
   const again = await check();
   assert.equal(again.block.changes[0].error, undefined);

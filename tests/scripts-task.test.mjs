@@ -1,4 +1,3 @@
-// task.mjs: start, --from, --new, --resume, clean, check, set, and the pre-push hook's task-row check.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -153,7 +152,6 @@ test("task start --new refuses an id an open branch plans, and next-id counts op
   command(root, ["commit", "-q", "-m", "a decision"]);
   command(root, ["push", "-q", "origin", "main"]);
   assert.equal(run("task.mjs", ["next-id"], { root, env: { PATH: path } }).stdout, "CC-2\nU-4\ndecision 0008\n");
-  // A planning branch, CC-2, adds the rows of CC-3 and CC-4, a user task and a decision.
   command(root, ["checkout", "-q", "-b", "claude/CC-2-plan"]);
   writeFileSync(join(root, "build/TASKS.md"), "## 1.2.0\n\n### CC-1 · Old · `todo`\n**Release:** 1.2.0\n\n### CC-2 · Plan · `review`\n**Release:** 1.2.0\n\n### CC-3 · Planned · `todo`\n**Release:** 1.2.0\n\n### CC-4 · Also planned · `todo`\n**Release:** 1.2.0\n\n## Your tasks\n\n| U-3 | Check | `todo` |\n| U-4 | Publish | `todo` |\n");
   writeFileSync(join(root, "decisions/0008-second.md"), "# 0008\n");
@@ -185,7 +183,6 @@ test("task clean removes merged task worktrees and keeps open, fresh and dirty o
   command(root, ["merge", "--no-ff", "-m", "Merge CC-1", "claude/CC-1-merged"]);
   command(root, ["merge", "--no-ff", "-m", "Merge CC-4", "claude/CC-4-dirty"]);
   command(root, ["push", "origin", "main"]);
-  // The user has not pulled: local main lags origin/main, so `git branch -d` would refuse.
   command(root, ["reset", "-q", "--hard", "HEAD~2"]);
   const result = run("task.mjs", ["clean"], { root, env: { PATH: path } });
   assert.equal(result.status, 0, result.stderr);
@@ -200,7 +197,6 @@ test("task clean removes merged task worktrees and keeps open, fresh and dirty o
 test("task start --resume continues an in-progress task whose branch merged, and only that (CC-199)", (t) => {
   const { parent, root, path } = taskRepository("### CC-1 · Half built · `in progress`\n**Release:** 1.2.0\n\n### CC-2 · Fresh · `todo`\n**Release:** 1.2.0\n\n### CC-3 · Waiting · `review`\n**Release:** 1.2.0\n\n### CC-4 · Open · `in progress`\n**Release:** 1.2.0\n");
   t.after(() => rmSync(parent, { recursive: true, force: true }));
-  // CC-1's first branch merged and is still on the remote; CC-4's branch has unmerged work.
   command(root, ["push", "-q", "origin", "main:refs/heads/claude/CC-1-half-built"]);
   command(root, ["checkout", "-q", "-b", "claude/CC-4-open"]);
   writeFileSync(join(root, "open.txt"), "open\n");
@@ -252,7 +248,6 @@ test("task check and the pre-push hook stop a task branch whose rows are wrong (
   const good = commit(`## 1.2.0\n\n${row("CC-1")}${row("CC-2")}${row("CC-3")}`);
   assert.equal(run("task.mjs", ["check"], { root, env }).stdout, "CC-2: task rows are valid\n");
   assert.equal(hook(good).status, 0);
-  // A line between Release and Changelog hides the Changelog line, as on PR #397.
   const moved = commit(`## 1.2.0\n\n${row("CC-1", "**Dropped by 0001.**\n**Changelog:** Text\n")}${row("CC-2")}`);
   const lost = run("task.mjs", ["check"], { root, env });
   assert.equal(lost.status, 1);
@@ -265,12 +260,10 @@ test("task check and the pre-push hook stop a task branch whose rows are wrong (
   assert.match(run("task.mjs", ["check", commit(`## 1.2.0\n\n${row("CC-1")}${row("CC-2", "**Changelog:**\n")}`), "claude/CC-2-two"], { root, env }).stderr, /CC-2 has an empty \*\*Changelog/);
   assert.match(run("task.mjs", ["check", good, "feature/no-id"], { root, env }).stderr, /Branch must match/);
   assert.match(run("task.mjs", ["check", good], { root, env }).stderr, /Usage/);
-  // A row main gained after the branch left it is not lost: the comparison is with the commit the branch left main at.
   command(root, ["checkout", "-q", "main"]);
   commit(`## 1.2.0\n\n${row("CC-1")}${row("CC-2")}${row("CC-9")}`);
   command(root, ["push", "-q", "origin", "main"]);
   assert.equal(run("task.mjs", ["check", good, "claude/CC-2-two"], { root, env }).status, 0);
-  // A deleted branch has no commit to check.
   assert.equal(hook("0000000000000000000000000000000000000000").status, 0);
 });
 

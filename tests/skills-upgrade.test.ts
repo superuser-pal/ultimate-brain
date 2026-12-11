@@ -7,7 +7,6 @@ import { buildManifest, serializeManifest } from "../src/lib/skills-snapshot.ts"
 import { brainOnPath } from "./helpers.ts";
 import { FORK_META, git, initBrain, productRoot, run, SNAPSHOTS, snapshotCopy, temp } from "./skills-fixtures.ts";
 
-// spec/skills-delivery.md §6.3 and §8; §12.1 tests 5 and 8.
 const A = join(SNAPSHOTS, "a");
 const B = join(SNAPSHOTS, "b");
 const NOW = "2026-12-04T09:00:00Z";
@@ -153,7 +152,6 @@ test("a failed upgrade restores every file it replaced or removed, lock included
   const home = await temp(context);
   const brain = await initBrain(context, await productRoot(context, A, "0.9.0"), home);
   const before = await Promise.all([".agents/skills/brain-apply/SKILL.md", ".agents/skills/brain-old/SKILL.md", "skills.lock.json"].map((path) => readFile(join(brain, path), "utf8")));
-  // Writes run in path order: the .agents tree changes first, then a write in this read-only folder fails.
   const locked = join(brain, ".claude/skills/brain-apply");
   const productB = await productRoot(context, B, "0.9.1");
   await chmod(locked, 0o555);
@@ -180,7 +178,6 @@ test("rollback: revert the upgrade commit and run a CLI in A's range: pinned, li
   assert.equal(status.json.data.skills.version, "1.0.0");
   const lint = await run(["lint", "--brain", brain, "--json"], { product: productA, home });
   assert.equal(lint.code, 0, lint.stdout);
-  // A later upgrade with the newer CLI re-applies it.
   const again = await run(["upgrade", "--brain", brain, "--now", NOW, "--json"], { product: await productRoot(context, B, "0.9.1"), home });
   assert.equal(again.code, 0, again.stdout);
   assert.equal((await lockOf(brain)).snapshot.version, "1.1.0");
@@ -209,7 +206,6 @@ test("a brain pinned to a phase A snapshot upgrades to the fork's with the same 
   assert.equal((await lockOf(brain)).snapshot.name, "ultimate-brain-skills");
   assert.equal((await git(brain, ["log", "-1", "--format=%s"])).trim(), "upgrade: ultimate brain 0.9.2, skills ultimate-brain-skills 1.1.0");
 
-  // An unpinned brain (made before 0.9.0) upgrades to it too.
   const unpinned = await initBrain(context, await productRoot(context, bundled, "0.9.1"), home);
   await rm(join(unpinned, "skills.lock.json"));
   await commitAll(unpinned, "unpin");
