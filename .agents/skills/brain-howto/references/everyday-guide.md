@@ -33,6 +33,7 @@ Ready makes an input available for processing. Processing happens when an agent 
 | Run a Notion Brain Assistant skill without Notion credits | Ask for it by name: **“Prep my 3pm,”** **“What's due today?”**, **“Tidy that capture.”** Your agent runs the same skill. |
 | Process captures or dropped files | **“Process my inbox.”** / **“Process my drop folder.”** |
 | Add a file, web page or email | **“Ingest this PDF: <path>”** / **“Ingest this page: <url>”** / **“Ingest this email”**, then paste it. |
+| Bring in mail from Gmail | Once: **“Bring in my emails labelled For the brain.”** Then label a message in Gmail and say **“Pull my tagged mail”** or **“Catch up.”** |
 | Decide what the brain is waiting for | **“What needs my decision?”** Your edits in Notion to the brain's values come first, as one question. |
 | Follow up an open question | **“Track the … question.”** It becomes a task with Kind Question, on the Tasks page. |
 | Bring Notion edits into the brain and publish changes | **“Sync with Notion.”** Your edits to the brain's values are asked before they go in. |
@@ -43,6 +44,8 @@ Ready makes an input available for processing. Processing happens when an agent 
 | Keep a task's page as a document | **“Keep the … task as a document.”** It then asks what to add **From the brain**. |
 | Find overdue or stalled work | **“Review my projects.”** / **“What's stalled in …?”** |
 | Find conflicting or outdated knowledge | **“Tidy the brain.”** |
+| Set a rule for how the brain works | **“From now on, keep minutes under one page.”** It shows the line and saves it after your yes. **“Forget that rule”** removes it. |
+| See what the brain uses about you | **“What do you use about me here?”** |
 | Save a lasting lesson or preference | **“Remember this: …”** Review the proposed memory before saving. |
 | Finish a work session | **“Wrap up.”** Records where work stopped and offers lessons for your approval. |
 | Get help | **“How do I …?”** / **“Why didn't …?”** |
@@ -53,10 +56,11 @@ Ready makes an input available for processing. Processing happens when an agent 
 
 | Button | Where | What happens and what to do next |
 |---|---|---|
-| **Quick capture** | Home | Creates an Inbox capture as **Ready**. Add your content, then say **“Catch up.”** Set it to **New** while preparing it if needed. |
-| **New meeting** | Home | Creates a meeting page. Add the details and use it for notes. |
-| **New project** | Home | Creates a project as **Planned**. Fill in its details, then say **“Sync with Notion”** to bring it into the brain. |
-| **New task** | Home | Creates a task (Kind **Task**, the default status, **To Do**) with no project or due date, and opens it. Give it a project, area or due date if you want; it's yours, like a task added in Tasks. Requires Tasks. |
+| **Quick capture** | Home, an Area's page | Creates an Inbox capture as **Ready**. Add your content, then say **“Catch up.”** Set it to **New** while preparing it if needed. |
+| **New meeting** | Home, an Area's page | Creates a meeting page. Add the details and use it for notes. |
+| **New project** | Home, an Area's page | Creates a project as **Planned**. Fill in its details, then say **“Sync with Notion”** to bring it into the brain. |
+| **New task** | Home, an Area's page | Creates a task (Kind **Task**, the default status, **To Do**) with no project or due date, and opens it. Give it a project, area or due date if you want; it's yours, like a task added in Tasks. Requires Tasks. |
+| **New goal** | An Area's page | Creates a goal as **Active**. Requires Planning. |
 | **Ask the brain** | Home | Creates a report request. Type your question as its name, then say **“Catch up.”** Requires Reports and Documents. |
 | **Tidy capture** | A **New** Inbox capture | Notion AI immediately cleans the wording. Check the result, set **Ready**, then say **“Catch up.”** |
 | **Keep as document** | An Inbox item | Requests a readable Document and sets the item to **Ready**. Fill in **Only keep** for a specific section, then say **“Catch up.”** With Only keep, that section first comes back as a changed version for you to check. |
@@ -64,6 +68,8 @@ Ready makes an input available for processing. Processing happens when an agent 
 | **Write up** | A promoted Document | Notion AI develops the page using linked brain pages. Review and edit it, then click **Accept**. On later runs, copy the wording you want from **Proposed revision** into the document body, delete that toggle, then click **Accept**. |
 | **Refresh report** | A report in Documents | Notion AI adds a proposed refresh in a toggle. Review it, replace the report text if you agree, delete the toggle, then click **Accept**. |
 | **Accept** | A Document or report | Marks the current wording for the next **“Catch up.”** Your click authorises that exact wording; if the page changes afterward, accept the final version again. |
+
+A button on an Area's page also sets that Area. An Area page made before 0.20.0 has these buttons only if you add them.
 
 The Notion AI buttons message Notion Brain Assistant, so each needs your own Notion Brain Assistant selected in its **Send message to** (First things first), and Business (or Enterprise) with Notion credits. Without credits they do nothing: ask your agent instead (**“Tidy that capture,”** **“Write up this document,”** **“Refresh this report”**). Document and report buttons also depend on their modules being enabled. **Only keep** limits the document you preserve; it does not exclude the rest of an input from knowledge processing. Use the selection controls below for exclusions.
 
@@ -113,7 +119,12 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | I want to… | Say to your agent… |
 |---|---|
 | Schedule the brain, on a Mac or on Windows | **“Schedule my brain.”** / **“Run catch-up every morning.”** |
-| Check or stop the schedule | **“What is scheduled?”** / **“Stop the scheduled catch-up.”** / **“Stop the weekly review.”** |
+| Check or stop the schedule | **“What is scheduled?”** / **“What runs on its own?”** / **“Stop the scheduled catch-up.”** / **“Stop the weekly review.”** |
+| Pause the schedule while you're away | **“Pause my schedule until Monday.”** / **“Resume my schedule.”** |
+| Deal with a run that was missed | **“Catch up”** or **“Weekly review”** to run it now, or **“Skip it.”** |
+| See what waits under the prompt | **“Show my brain in the status line.”** / **“Remove it.”** |
+| Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. |
+| Let the brain read a Notion database of yours | **“Connect my Reading list database.”** Then tick **For the brain** on the rows to take in. |
 | Review your week | **“Weekly review.”** / **“Review my week every Monday.”** |
 | Undo something the weekly clean-up did | **“Undo clean-up U1.”** (or tick its line in the row, then set it Ready) |
 | Check optional capabilities | **“Which modules do I have?”** |
@@ -128,17 +139,17 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Check or change the Notion structure | **“Check my Notion space.”** / **“Add a property to Projects …”** The agent follows the product's design process. |
 | Get help updating | **“Help me update Ultimate Brain and upgrade my brain.”** |
 
-A scheduled run needs its computer on and you logged in at that time (a Mac may be asleep; Windows is woken), and the agent you set the brain up with, Claude Code or Codex. A scheduled catch-up applies what you ticked in a Ready weekly row and decides nothing else: it leaves its questions, the items you wrote a note on, and your edits from Notion for your next attended session.
+Your computer runs the schedule while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back. Use Claude Code for the schedule: a scheduled run in Codex isn't ready yet. To keep it signed in for a year, run `claude setup-token` in a terminal of your own, then `brain schedule token set`; never paste the token in a chat. A scheduled run never reads your mail, and can't change your settings, your rules or the schedule. A scheduled catch-up applies what you ticked in a Ready weekly row and decides nothing else: it leaves its questions, the items you wrote a note on, and your edits from Notion for your next attended session.
 
 ## Your folders and your Domains
 
-**Factories.** A Factory is a working folder where agents build: a repo you linked, or a folder you connected. Its page in Notion (Projects → Factories) shows an **Overview** of what is being built and a board of your tasks for it.
+**Factories.** A Factory is a working folder where agents build: a repo you linked, or a folder you connected. Its page in Notion (the **Factories** tab of its Area's page) shows an **Overview** of what is being built and a board of your tasks for it.
 1. **Link it:** say **“Link the repo at ~/code/acme-api”** and answer the one message part by part: link it, show it in Notion, connect its work (**“all”**, **“1”**, **“1, 2”** or **“no”**). For a folder that isn't a repo, say **“Connect this work to Notion”** in a session there.
 2. **Write what you want next:** a Task with that **Factory**. For example, *Speed up login*, Factory *acme-api*. Keep them few: the detailed plan stays in the folder. It shows in Today only with a due date.
 3. **Open a session in the folder.** It lists those tasks and asks which one; if you open with a request, it stops only when one of them might be it. It agrees with you how, then builds. At the close it sets the status, and offers a task for work that had none.
 4. **Read the Overview:** the plan, what is being built, what is next and what was done lately. It is as fresh as the last session or catch-up, and its first line says when. Don't edit it.
 
-**Domains.** With Domains on, Home's **Domains** callout links each Domain's home: its areas, then its projects, goals, tasks, meetings, factories and documents. What needs you stays on Home. For example, a task in the Area *Clients* of your Domain *Studio* is on Studio's home. Today's tasks and meetings stay on Home, every Domain together. A task needs an Area to be on a Domain's home: **“Catch up”** fills an empty one from its Project, or with no Project from its Factory. In a duplicate of the template, put a link to each of your Domains in Home's Domains callout, in place of the Example one; with Domains off, delete the callout.
+**Domains.** With Domains on, each Domain has its own home page: its areas, then its projects, goals, tasks, meetings, factories and documents. What needs you stays on Home. For example, a task in the Area *Clients* of your Domain *Studio* is on Studio's home. Today's tasks and meetings stay on Home, every Domain together. A task needs an Area to be on a Domain's home: **“Catch up”** fills an empty one from its Project, or with no Project from its Factory. Home's **Domains** callout holds your shortcuts, to Domains or to Areas: type @ and pick the page.
 
 ## When something seems stuck
 
@@ -150,6 +161,14 @@ A scheduled run needs its computer on and you logged in at that time (a Mac may 
 | A task isn't on its Domain's home | Say **“Catch up”**; if its Area is still empty, set it. |
 | A folder's session doesn't list your task | Check its **Factory** and that it is **To Do** or **Doing**; check that the Factory's **Workflow** is **Connected**. |
 | A Factory's Overview is old | Say **“Catch up”** on the computer that has the folder. |
+| A scheduled run was missed | It runs within about 15 minutes of when you're back and logged in. Or say **“Catch up,”** **“Weekly review”** or **“Skip it.”** |
+| It says your brain isn't backed up | Say **“Fix my backup.”** |
+| It says notes aren't saved in the brain's history yet | Say **“Save my changes.”** |
+| A warning you already know about | Say **“I know.”** It stays quiet until something changes. A failed backup keeps showing until it is fixed. |
+| A save was stopped: a key or token was found | Take the key out of the file it names, then save again. If it isn't a key, say so. |
+| A save was stopped: the check couldn't run | Fix what the message names. To go on once without the check, say **“Pass this one commit.”** |
+| The weekly review says **Changed without your yes** | If you made the change, say **“That change is mine.”** If not, ask to see it. |
+| Ultimate Brain itself went wrong | Say **“Report this problem.”** You see the report first; it is sent only after your yes. |
 | Something waits for your decision | Say **“What needs my decision?”** |
 | A button request is still waiting | Say **“Catch up”**; check whether its module is enabled. |
 | Tidy capture, Write up or Refresh report does nothing | In the button's settings, select your own Notion Brain Assistant in **Send message to** (First things first), then say **“Check Notion Brain Assistant again.”** |
@@ -157,8 +176,10 @@ A scheduled run needs its computer on and you logged in at that time (a Mac may 
 
 Put your own project notes anywhere on the project's page outside its toggles (in a page from before 0.19.0, in **My notes**). The brain refreshes generated sections such as the **Project brief**, the **Decision log** and a Factory's **Overview**.
 
+Google Drive, Google Sheets, Slack and an extension for Claude Desktop come in 0.21.0.
+
 For more detail, open **How it works** in Notion, read the [full guide](guide.md), or ask **“How do I …?”**
 
 ## Skill names, if you need them
 
-You can use the phrases above without naming a skill. For reference: **brain-catch-up** processes waiting work; **brain-ingest** takes in inputs; **brain-apply** asks what needs your decision and applies your answers; **brain-sync** synchronises with Notion; **brain-query** answers questions, writes reports and handles memory; **ultimate-assistant** reviews work; **brain-reflect** tidies knowledge; **brain-howto** explains the system; **brain-connect-notion** connects Notion and manages modules; **brain-repos** connects repositories; **brain-workflow** tracks work; **brain-workflow-adopt** imports existing plans; **brain-notion-change** checks or changes the Notion structure.
+You can use the phrases above without naming a skill. For reference: **brain-catch-up** processes waiting work; **brain-ingest** takes in inputs; **brain-apply** asks what needs your decision and applies your answers; **brain-sync** synchronises with Notion; **brain-query** answers questions, writes reports, handles memory and your rules, and makes context packs; **ultimate-assistant** reviews work; **brain-reflect** tidies knowledge; **brain-howto** explains the system and reports a problem; **brain-connect-notion** connects Notion and manages modules; **brain-repos** connects repositories; **brain-workflow** tracks work; **brain-workflow-adopt** imports existing plans; **brain-notion-change** checks or changes the Notion structure.

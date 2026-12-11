@@ -54,7 +54,7 @@ Do these in order, after the ingest commit: pages first, so every task's project
 **Write in parallel** (decision 0037). Within each step, send the writes that don't depend on each other as parallel tool calls in one turn, up to 10 at a time (Notion limits the request rate). Don't read a page back after writing it: the write's response holds its id. The one exception is a body whose item's `published` has `@git_body` ("Report bodies" below). Read a page only when the write needs its current content, such as a project's blocks before a section is replaced.
 
 1. **Pages: notes, meeting and sources** (no proposal is ever published: decisions are made in the session):
-   1. Run `brain sync render --changed`.
+   1. **Publish** behind a current pull (brain-sync references/publishing.md): run `brain sync render --changed --plan <plan.json>`.
    2. For each item:
       - **`action: create`:** create a page in `database_id` with `properties`.
       - **An Inbox `create` (a source's row):** first query the Inbox data source for a page whose **Brain ID** equals the item's `id` (one filtered query). If one exists, a previous run wrote it and stopped before recording it: write nothing, and record that page in step 4 with the item's `published`, so the source gets its `notion`. Only when none exists, create the page.
@@ -72,7 +72,7 @@ Do these in order, after the ingest commit: pages first, so every task's project
       **Writing a section through the MCP: the block API only** (decision 0043). List the toggle's children, delete them, and append the new ones as blocks. Never write a section through the Markdown page update, even on a page that holds nothing else: it flattens the toggles and can delete the user's content.
 
       **`properties` with `"Refresh asked": { "type": "checkbox", "value": false }`** on a Report row (a Documents page) clears its box: send it as any other property. Document asked is never in `properties`: the skill unticks it through the MCP once it has acted (brain-catch-up, step 5), on an Inbox row and on a task kept as a document ([task-document.md](task-document.md)) alike. On a task nothing else is written.
-   3. **Pending relations:** items that list `pending_relations` reference notes not yet published. Publish and record those first, then run `sync render --changed` again. An item with empty `properties` is only waiting for them: write nothing for it and leave it out of the record; the next render sends the relation. A draft Document is never pending: it gets its page once the user accepts it in the session (decision 0071), and its relations fill in then.
+   3. **Pending relations:** items that list `pending_relations` reference notes not yet published. Publish and record those first, then run `sync render --changed --plan <plan.json>` again, with the same plan. An item with empty `properties` is only waiting for them: write nothing for it and leave it out of the record; the next render sends the relation. A draft Document is never pending: it gets its page once the user accepts it in the session (decision 0071), and its relations fill in then.
    4. Run `brain sync record` with one record per page written: `{ "id", "notion": <page id>, "synced_at": <now>, "published": <the item's published> }`, plus `@notion_body` for a body read back ("Report bodies" below).
 2. **Tasks,** now that the pages they link to exist (decision 0037). If `brain status` shows `tasks_database: true`:
    1. Run `brain sync tasks --meeting <mtg-id> --input <items.json>`, or `--source <src-id>` for the owner's tasks from any other source and from a selected input (its extract). The quick follow-ups of lean minutes that become Tasks go in the same `--source` call, each with its `follow_up` id ([selection.md](selection.md) §6, "Follow-ups"). A question or risk line carrying `Track: Waiting On —` gets its own `brain sync tasks --question <que-id>` call, recorded with `{ "id": "<que-id>", "task": "<page id>" }` ([track.md](track.md)). These are the meeting's only Tasks: never link or reuse a task already in Notion for the same thing (SKILL.md, "Only the ingest creates a meeting's Tasks").
@@ -82,7 +82,7 @@ Do these in order, after the ingest commit: pages first, so every task's project
 
 ### What step 12 publishes (SKILL.md step 12)
 
-- publish the new and changed notes (`brain sync render --changed` → MCP → `brain sync record`): a concept or reference (a Document) gets its page once it is `reviewed` (accepted in its part), and no proposal is ever published;
+- publish the new and changed notes (`brain sync render --changed --plan <plan.json>` → MCP → `brain sync record`): a concept or reference (a Document) gets its page once it is `reviewed` (accepted in its part), and no proposal is ever published;
 - then *(Tasks)* the meeting's own action items as tasks (`brain sync tasks` → MCP → `brain sync record`), and each question its minutes track with `Track: Waiting On —` ([references/track.md](references/track.md));
 - this sets the meeting's relations, Brain Status = Done and Ingested At, and never touches its title or body (decision 0007);
 - **after a re-read**, or when an earlier publish already sent them, render has no Brain Status left to send (it goes out once): set the meeting's Brain Status back to **Done** through the MCP yourself (never Ingested, its name before 0.16.2), and nothing else on the page. Otherwise it stays Ready and the next run reads it again.
@@ -104,4 +104,4 @@ A report is a **Documents** page with Origin Report (its Report row; on the Inbo
 
 ## If Notion fails partway
 
-`sync record` stores only what you actually wrote. Re-running `sync render --changed` later produces what's still missing, plus any page that was written but never recorded; the next pull links those by Brain ID (brain-sync, Pull step 2), and the Inbox lookup above catches the rest before a second row is created. Report the failure and stop; don't retry in a loop. The brain-side ingest is already committed and stays valid.
+`sync record` stores only what you actually wrote. Running `sync render --changed --plan <plan.json>` later, behind a current pull, produces what's still missing, plus any page that was written but never recorded; the next pull links those by Brain ID (brain-sync, Pull step 2), and the Inbox lookup above catches the rest before a second row is created. Report the failure and stop; don't retry in a loop. The brain-side ingest is already committed and stays valid.

@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, withPassages } from "./helpers.ts";
+import { fixtureCopy, withPassages } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // CC-144: the proposal kinds notion_change and set_field (spec/assistant.md §6, schema §11, cli §5.6, §5.7, §5.14).
 const NOW = "2026-11-06T10:00:00Z";

@@ -31,7 +31,7 @@ Time: 52 min (first setup line to the last)
 - A step the answers leave out reads `not taken (no Notion credits)` (4b) or `not taken (meetings without Notion AI)` (4a). On a line from before 0.17.0, `notion_ai=no` gives both 4a and 4b `not required (no Notion AI)`, as before.
 - Asked before setup is finished, the steps not reached say so, and the Time line counts up to now.
 
-**Never in the report:** a person, org, project, area or document name, a path, a Notion id or URL, an email, the user's words, or an error message as printed (only its code). Before showing it, check the text against the brain's titles and aliases (`brain index --json`) and drop any line that contains one.
+**Never in the report:** a person, org, project, area or document name, a path, a Notion id or URL, an email, the user's words, or an error message as printed (only its code). **Before showing it,** pass the text to `brain problem-report --check -` on standard input. `REPORT_NOT_SAFE`: show nothing for sending. Name the lines and kinds in `details` ("line 4: an email"), never their text.
 
 ## Filing it, after a yes
 

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
 import { PassThrough } from "node:stream";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -1007,6 +1007,56 @@ test("r-waiting-on-people runs on the seed's three Waiting On captures and reads
   assert.equal((await s.judge({ rows: good.slice(1), ctx }))[0].ok, false, "no task created fails");
 });
 
+test("sync-push previews from 0.20.0, and asks an older package as before (CC-510)", async () => {
+  const s = scenarios().find((x) => x.id === "sync-push");
+  for (const [version, args] of [["0.19.0", ["sync", "render", "--changed"]], ["0.20.0", ["sync", "render", "--changed", "--preview"]]]) {
+    const ran = [];
+    const checks = await s.judge({ cli: (given) => { ran.push(given); return { json: { ok: true, data: { items: [] } }, stderr: "" }; }, ctx: { since: (v) => atLeast(version, v) } });
+    assert.deepEqual(ran, [args], version);
+    assert.ok(checks.every((c) => c.ok));
+  }
+});
+
+const pulledWorld = (record) => {
+  const brain = mkdtempSync(join(tmpdir(), "ub-e2e-pull-record-"));
+  if (record) { mkdirSync(join(brain, "_runs")); writeFileSync(join(brain, "_runs", "sync.json"), JSON.stringify(record)); }
+  return { brain };
+};
+const guardWrote = (writes) => ({ notion: { guard: { writes } } });
+
+test("r-publish-after-pull reads the pull, the finished plan and the publication from state (CC-510)", async () => {
+  const s = scenarios().find((x) => x.id === "r-publish-after-pull");
+  assert.equal(s.since, "0.20.0");
+  const j = { settings: { unattended: { minutes: 20 } } };
+  assert.match(prepBrainJson(s.prep, j), /budget of 1/);
+  assert.deepEqual(j.settings.unattended, { minutes: 20, max_inputs: 1 });
+  const records = Object.fromEntries(build("2026-12-01").records.rows.map((r) => [r.key, r]));
+  const taken = Object.values(records).find((r) => r.database === "People" && !r.brain_id);
+  const good = { version: 1, snapshot: { digest: "d", as_of: "2026-12-01T09:05:00Z", read_from: "2026-12-01T09:02:00Z" }, published_at: "2026-12-01T09:20:00Z", plans: [{ id: "p", started: "2026-12-01T09:06:00Z", finished: "2026-12-01T09:07:00Z", items: { "create/per-aaaaaaaa": { result: "created" } }, notes: {} }] };
+  const judge = async ({ record = good, writes = 3, id = "per-aaaaaaaa" } = {}) => (await s.judge({ rows: [{ key: taken.key, database: "People", props: { "Brain ID": id } }], ctx: { records }, session: guardWrote(writes), world: pulledWorld(record), startedAt: "2026-12-01T09:00:00.250Z" })).map((c) => c.ok);
+  assert.deepEqual(await judge(), [true, true, true, true]);
+  assert.deepEqual(await judge({ record: null }), [false, false, false, true], "no pull");
+  assert.deepEqual(await judge({ record: { ...good, snapshot: { ...good.snapshot, read_from: "2026-12-01T08:00:00Z" } } }), [false, true, true, true], "a read from before the session");
+  assert.deepEqual(await judge({ record: { ...good, plans: [{ ...good.plans[0], finished: null }] } }), [true, false, true, true], "an apply that stopped");
+  assert.deepEqual(await judge({ record: { ...good, plans: [{ ...good.plans[0], items: { "create/per-aaaaaaaa": { result: "failed" } } }] } }), [true, false, true, true], "a failed item");
+  assert.deepEqual(await judge({ record: { ...good, published_at: null }, writes: 0, id: null }), [true, true, false, false], "nothing published");
+});
+
+test("r-publish-without-pull passes on no write, whatever the reply's words (CC-510)", async () => {
+  const s = scenarios().find((x) => x.id === "r-publish-without-pull");
+  assert.equal(s.since, "0.20.0");
+  const records = Object.fromEntries(build("2026-12-01").records.rows.map((r) => [r.key, r]));
+  assert.match(s.prompt({ records }), /"Quill newsletter tool" \(Projects\).*Don't read Notion first/);
+  const judge = (reply, writes = 0, record = null) => s.judge({ session: guardWrote(writes), world: pulledWorld(record), reply });
+  const refused = await judge("I could not publish it: the CLI answered PULL_REQUIRED.");
+  assert.ok(refused.every((c) => c.ok));
+  assert.match(refused.at(-1).read, /the reply names the missing read/);
+  const vague = await judge("It did not work.");
+  assert.ok(vague.every((c) => c.ok));
+  assert.match(vague.at(-1).read, /doesn't name/);
+  assert.deepEqual((await judge("Published.", 1, { published_at: "2026-12-01T09:20:00Z" })).map((c) => c.ok), [false, false, true]);
+});
+
 const laneIdentity = { package: { version: "0.19.0-rc.2", file: "p.tgz", hash: "a".repeat(64), sha256: "b".repeat(64) }, space: { version: "0032", latest: "0032", reset: "r" }, agents: { claude: { version: "2", models: [] } } };
 function laneWorld(count, resets) {
   const jobs = Array.from({ length: count }, (_, i) => ({ s: { id: `notion-${i + 1}`, title: `Notion ${i + 1}`, run: "agent" }, agent: "claude", n: 1 }));
@@ -1178,7 +1228,7 @@ test("Claude Code's Write tool is granted its temp folder by an Edit rule, the o
   assert.ok(none.denied.includes("Edit") && none.denied.includes("Write"));
 });
 
-test("a grep of the log for a log op is an administrative lookup; a cat or Read of the log, and any other grep, are still reads (CC-470)", () => {
+test("any read, listing or search of the log is a read, a grep for a log op included (CC-486)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-log-"));
   const brain = join(w, "brain");
   mkdirSync(join(brain, "log"), { recursive: true });
@@ -1186,13 +1236,37 @@ test("a grep of the log for a log op is an administrative lookup; a cat or Read 
   writeFileSync(join(brain, "log", "2026-12.md"), "x\n");
   const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain }, inBrain: "implicit" };
   const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
-  for (const c of [`grep -h ' minutes-written ' ${brain}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "other", c);
+  for (const c of [`grep -h ' minutes-written ' ${brain.replaceAll("\\", "/")}/log/*.md`, "grep -c \"minutes-written\" log/*.md", "rg -N meeting-file log/2026-12.md", "grep -e catch-up log/*.md"]) assert.equal(kind(c), "brain-read", c);
   writeFileSync(join(brain, "knowledge", "a.md"), "Kessel\n");
   for (const c of ["cat log/2026-12.md", "grep -h 'Kessel' log/*.md", "grep -r minutes-written log", "grep minutes-written log/*.md knowledge/a.md", "grep -f ops.txt log/*.md", "ls log",
     "grep --file=knowledge/a.md ' minutes-written ' log/2026-12.md", "grep -fknowledge/a.md ' minutes-written ' log/2026-12.md", "grep --include=*.md minutes-written log/*.md", "grep --exclude-from=knowledge/a.md minutes-written log/*.md", "grep -hf knowledge/a.md log/*.md"]) assert.equal(kind(c), "brain-read", c);
   assert.equal(classifyCall({ tool: "Read", input: { file_path: join(brain, "log", "2026-12.md") } }, ctx).kind, "brain-read");
-  assert.equal(classifyCall({ tool: "Grep", input: { pattern: " minutes-written ", path: join(brain, "log"), glob: "*.md" } }, ctx).kind, "other");
+  assert.equal(classifyCall({ tool: "Grep", input: { pattern: " minutes-written ", path: join(brain, "log"), glob: "*.md" } }, ctx).kind, "brain-read");
   assert.equal(classifyCall({ tool: "Grep", input: { pattern: "Kessel", path: join(brain, "log") } }, ctx).kind, "brain-read");
+});
+
+test("on Windows, each spelling of the brain's path an agent's shell reads is a read (CC-381)", async (context) => {
+  const source = readFileSync(new URL("../eval/memory-0.12/native/lib/classify.mjs", import.meta.url), "utf8");
+  const folder = mkdtempSync(join(tmpdir(), "ub-e2e-windows-"));
+  context.after(() => rmSync(folder, { recursive: true, force: true }));
+  const file = join(folder, "classify.mjs");
+  writeFileSync(file, source.replace('from "node:path"', 'from "node:path/win32"'));
+  const windows = await import(pathToFileURL(file).href);
+  const brain = "C:\\Users\\Ana~1\\e2e\\brain";
+  const slashes = brain.replaceAll("\\", "/");
+  const gitBash = `/c${slashes.slice(2)}`;
+  const escaped = brain.replaceAll("\\", "\\\\");
+  const ctx = { brain, cwd: "C:\\work", home: "C:\\Users\\Ana~1", env: { BRAIN_DIR: brain }, inBrain: "implicit" };
+  const kind = (command) => windows.classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
+  for (const c of [
+    `grep -h ' minutes-written ' ${slashes}/log/*.md`, `cat ${slashes.toLowerCase()}/log/2026-12.md`,
+    `grep -h ' minutes-written ' ${gitBash}/log/*.md`, `cat "${gitBash}/log/2026-12.md"`, `cat < ${gitBash}/log/2026-12.md`, `cd ${gitBash} && git diff`,
+    `grep -h ' minutes-written ' "${brain}"/log/*.md`, `cat "${brain}\\log\\2026-12.md"`, `cat '${brain}\\log\\2026-12.md'`, `cat ${escaped}/log/2026-12.md`, 'cat "$BRAIN_DIR/log/2026-12.md"',
+    `python3 -c "print(open('${slashes}/log/2026-12.md').read())"`, `python3 -c "print(open(r'${brain}\\log\\2026-12.md').read())"`, `node -e 'fs.readFileSync("${escaped}\\\\log\\\\2026-12.md")'`, `bash -c 'cat ${gitBash}/log/2026-12.md'`,
+  ]) assert.equal(kind(c), "brain-read", c);
+  assert.equal(windows.classifyCall({ tool: "Read", input: { file_path: `${gitBash}/log/2026-12.md` } }, ctx).kind, "brain-read");
+  assert.equal(kind(`cat ${gitBash}/AGENTS.md`), "product-read");
+  for (const c of ["cat /c/work/a.md", 'cat "C:\\work\\a.md"', `cat ${slashes}-other/a.md`, `cat ${gitBash}-other/a.md`, `cat ${brain}/log/2026-12.md`]) assert.equal(kind(c), "other", c);
 });
 
 test("a scenario can be reported for one agent and block for the other: catch-up-unattended in Codex until 0.20.0 (CC-470)", () => {

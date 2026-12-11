@@ -199,6 +199,10 @@ function dropFolderOf(rules: readonly string[], root: string, home?: string): st
   return path === "" ? null : resolve(root, expandPath(path, home));
 }
 
+export async function dropFolder(root: string, home?: string): Promise<string | null> {
+  return dropFolderOf(await myRules(root), root, home);
+}
+
 async function dropFolderExists(rules: readonly string[], root: string, home?: string): Promise<boolean> {
   const path = dropFolderOf(rules, root, home);
   return path !== null && await isDirectory(path);

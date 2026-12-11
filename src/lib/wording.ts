@@ -20,14 +20,13 @@ export interface Wording {
 export interface AcceptedWording {
   page_id: string; kind: "document" | "report"; note: string; accepted_at: string; page_edited_at: string;
   fingerprint: string; markdown: string; base: string; unattended_ok: boolean; diff: { added: number; removed: number };
-  verified?: { fingerprint: string; page_edited_at: string };
 }
 export type HeldReason = "UNACCEPTED_DRAFT" | "UNCONVERTIBLE_BLOCK" | "NO_BASELINE";
 export type WaitingReason = "EMPTY_BODY" | "REVISION_PENDING" | "REFRESH_PENDING" | "EDITED_AFTER_ACCEPTANCE" | "GIT_CHANGED" | "UNCONVERTIBLE_BLOCK" | "INVALID_REPORT_SHAPE" | "ACCEPTANCE_UNDATED" | "NO_BASELINE";
 
 export interface WordingPlan {
   accepted_wording: AcceptedWording[];
-  wording_waiting: Array<{ page_id: string; note: string; reason: WaitingReason; accepted?: boolean }>;
+  wording_waiting: Array<{ page_id: string; note: string; reason: WaitingReason; accepted?: boolean; adopt?: AcceptedWording }>;
   wording_held: Array<{ page_id: string; note: string; reason: HeldReason; accepted?: boolean }>;
   clear_accepted: Array<{ page_id: string; note: string; accepted_at: string; page_edited_at: string; fingerprint: string }>;
   updates: Array<Record<string, unknown>>;
@@ -80,10 +79,13 @@ export function planWording(workspace: Workspace, asOf: string, pageId: string, 
     if (w.accepted) out.clear_accepted.push({ ...ref, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n });
     return;
   }
-  if (sn === undefined || sg === undefined) { if (w.accepted) waiting("NO_BASELINE"); else held("NO_BASELINE"); return; }
+  const toImport = (base: string, unattendedOk: boolean): AcceptedWording => {
+    const lines = lineDiff(git, markdown);
+    return { ...ref, kind, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n, markdown, base, unattended_ok: unattendedOk, diff: { added: lines.filter((line) => line.startsWith("+ ")).length, removed: lines.filter((line) => line.startsWith("- ")).length } };
+  };
+  if (sn === undefined || sg === undefined) { if (w.accepted) out.wording_waiting.push({ ...ref, reason: "NO_BASELINE", accepted: true, adopt: toImport(g, false) }); else held("NO_BASELINE"); return; }
   if (!w.accepted) { if (n !== sn) held("UNACCEPTED_DRAFT"); return; }
   if (n === sn) { out.clear_accepted.push({ ...ref, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n }); return; }
   if (g !== sg) { waiting("GIT_CHANGED"); return; }
-  const added = lineDiff(git, markdown);
-  out.accepted_wording.push({ ...ref, kind, accepted_at: w.accepted_at!, page_edited_at: w.page_edited_at, fingerprint: n, markdown, base: sg, unattended_ok: Date.parse(asOf) - Date.parse(w.accepted_at!) >= UNATTENDED_AGE_MS, diff: { added: added.filter((line) => line.startsWith("+ ")).length, removed: added.filter((line) => line.startsWith("- ")).length } });
+  out.accepted_wording.push(toImport(sg, Date.parse(asOf) - Date.parse(w.accepted_at!) >= UNATTENDED_AGE_MS));
 }

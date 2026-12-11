@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { asIfPlanned, brain, emptyReplies, ignoreRuns } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const EDITED = "2026-12-10T08:00:00Z";
@@ -176,6 +177,7 @@ test("a task that is tracked, kept as a document and without an Area is read by 
 test("sync apply echoes both lists and changes nothing of them; a second run changes nothing", async (context) => {
   const dir = await setUp(context);
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8" });
+  await ignoreRuns(dir);
   git("init", "-q"); git("add", "-A"); git("commit", "-qm", "start");
   const rows = [row({ Project: [WEBSITE_PAGE] }, TASK_2), row({ Project: [COURSE_PAGE, WEBSITE_PAGE].sort() }, TASK_3), row({ Project: [COURSE_PAGE] }), row({ Project: [page(90)] }, page(9))];
   const first = await plan(dir, rows);
@@ -185,7 +187,7 @@ test("sync apply echoes both lists and changes nothing of them; a second run cha
   assert.deepEqual([applied.task_areas, applied.task_areas_unset], [first.task_areas, first.task_areas_unset]);
   assert.equal(git("status", "--porcelain"), "", "nothing of a task or the fill is stored");
   // A plan written before 0.18.0 has neither list.
-  const { task_areas: _areas, task_areas_unset: _unset, ...before } = first;
+  const { task_areas: _areas, task_areas_unset: _unset, ...before } = asIfPlanned(first) as typeof first;
   assert.deepEqual((await ok(dir, ["sync", "apply"], before)).data.task_areas, []);
   // The skill wrote the Areas: the same tasks are read with them, and the plan is empty.
   const second = await plan(dir, [row({ Area: [CLIENTS_PAGE], Project: [WEBSITE_PAGE] }, TASK_2), row({ Area: [TRAINING_PAGE], Project: [COURSE_PAGE] })]);
@@ -272,7 +274,7 @@ const taskPage = (id: string, properties: Properties) => ({ object: "page", id, 
 async function snapshot(dir: string, pages: unknown[]) {
   const input = join(dir, "..", `reply-${counter += 1}.json`); const output = join(dir, "..", "snapshot.json");
   await writeFile(input, JSON.stringify({ object: "list", results: pages, has_more: false }));
-  const result = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", input, "--output", output, "--json"]);
+  const result = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", input, "--input", await emptyReplies(dir, join(dir, "..", "replies"), NOW, ["tasks"]), "--output", output, "--json"]);
   assert.equal(result.code, 0, result.stdout);
   return { rows: JSON.parse(await readFile(output, "utf8")).rows as any[], warnings: result.json.warnings };
 }
@@ -312,7 +314,7 @@ test("a tracked task's row joins the query reply of its empty Area", async (cont
   const rows = join(dir, "..", "rows.json"); const reply = join(dir, "..", "tasks.json"); const output = join(dir, "..", "snapshot.json");
   await writeFile(reply, JSON.stringify({ object: "list", results: [taskPage(TASK, { Project: value.relation(WEBSITE_PAGE) })], has_more: false }));
   await writeFile(rows, JSON.stringify({ rows: [{ database: "tasks", page_id: TASK, last_edited: EDITED, properties: { Name: "Draft the site copy", Status: "To Do" }, status_group: "todo" }] }));
-  const joined = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", reply, "--input", rows, "--output", output, "--json"]);
+  const joined = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", reply, "--input", rows, "--input", await emptyReplies(dir, join(dir, "..", "replies"), NOW, ["tasks"]), "--output", output, "--json"]);
   assert.equal(joined.code, 0, joined.stdout);
   assert.deepEqual(JSON.parse(await readFile(output, "utf8")).rows, [row({ Project: [WEBSITE_PAGE] }, TASK, { status_group: "todo" })]);
 });

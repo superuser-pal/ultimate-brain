@@ -32,6 +32,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "database add", "database connect", "database known", "database ignore",
   "pull rule", "pull record",
   "pack",
+  "inputs list", "inputs close", "inputs finish",
 ];
 
 export const READING_COMMANDS: readonly string[] = [

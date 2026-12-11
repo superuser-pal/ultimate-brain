@@ -5,7 +5,8 @@ import { test } from "node:test";
 
 import { parseFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
 import { bodyHash } from "../src/lib/proposals.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // Concepts become learned Documents (decision 0071, spec/schema.md §4, spec/cli.md §5.15 step 5a).
 const NOW = "2026-12-10T09:00:00Z";

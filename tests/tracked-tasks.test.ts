@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 // A tracked question's finished task is asked in the session (0.16.0, decision 0101 §6; cli §5.14.1 to §5.14.3, §5.7; schema §11.2).
 // Synthetic brain (tests/fixtures/brain-acme) and a simulated Notion snapshot of `tasks` rows.

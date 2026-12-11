@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
@@ -85,11 +86,25 @@ function store(value: string | null = null): SecureStore {
   };
 }
 
-function fakeAgent(answer: Partial<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> = {}, effect?: (spawn: AgentSpawn) => Promise<void>) {
+const NO_INPUTS: Ledger["inputs"] = {};
+const LISTED: Ledger["places"] = { notion: { state: "listed" } };
+
+async function keepLedger(brain: string, slot: string, inputs = NO_INPUTS, places = LISTED, attempt?: string): Promise<void> {
+  const started = attempt ?? JSON.parse(await readFile(join(brain, "_runs", "catch-up.json"), "utf8")).runs.at(-1).started;
+  const ledger: Ledger = { id: "led-7k2m9q4x", mode: "unattended", only: null, slot, attempts: [started], touched: started, snapshot: null, places, inputs, steps_failed: [], finished: null, logged: false, counts: null };
+  await writeLedgers(brain, await readLedgers(brain), [ledger]);
+}
+
+const listsItsInputs = async ({ cwd, env }: AgentSpawn): Promise<void> => {
+  if (env.UB_RUN_JOB === "catch-up") await keepLedger(cwd, env.UB_RUN_SLOT!);
+};
+
+function fakeAgent(answer: Partial<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> = {}, effect?: (spawn: AgentSpawn) => Promise<void>, ledger: ((spawn: AgentSpawn) => Promise<void>) | undefined = listsItsInputs) {
   const calls: AgentSpawn[] = [];
   const process: AgentProcess = {
     async run(spawn) {
       calls.push(spawn);
+      if (ledger !== undefined) await ledger(spawn);
       if (effect !== undefined) await effect(spawn);
       return { code: answer.code ?? 0, stdout: answer.stdout ?? "", stderr: answer.stderr ?? "", timedOut: answer.timedOut ?? false };
     },
@@ -453,6 +468,47 @@ test("the write list: a repository with no commit yet is read, and a folder that
   assert.equal(await outsideWriteList(dir, list, { ...baseline!, head: "1".repeat(40) }), null, "a baseline commit Git can't find");
 });
 
+test("the run ledger: a catch-up that says complete is failed when it left an input out, couldn't list a place, or listed nothing", async (context) => {
+  const open: Ledger["inputs"] = { "inp-3f9a1c7e5b20": { key: "notion:c5000000-0000-4000-8000-000000000001", kind: "row", place: "notion", at: SLOT_21, before: null, outcome: null } };
+  const unreachable: Ledger["places"] = { notion: { state: "failed", reason: "unreachable" } };
+  const none = async () => undefined;
+  const cases: Array<[string, (spawn: AgentSpawn) => Promise<void>, Record<string, unknown>, string]> = [
+    ["complete", ({ cwd }) => keepLedger(cwd, SLOT_21, open), { open: 1, places: [] }, "didn't account for everything: 1 input left out."],
+    ["nothing", ({ cwd }) => keepLedger(cwd, SLOT_21, NO_INPUTS, unreachable), { open: 0, places: ["notion:unreachable"] }, "didn't account for everything: Notion unreachable."],
+    ["complete", none, { open: 0, places: ["all"] }, "didn't list its inputs."],
+    ["complete", ({ cwd }) => keepLedger(cwd, iso(2026, 11, 20, 7, 30)), { open: 0, places: ["all"] }, "didn't list its inputs."],
+    ["complete", ({ cwd }) => keepLedger(cwd, SLOT_21, NO_INPUTS, LISTED, iso(2026, 11, 21, 7, 45)), { open: 0, places: ["all"] }, "didn't list its inputs."],
+  ];
+  for (const [word, ledger, left, words] of cases) {
+    const w = await world(context);
+    const ran = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ stdout: `Run outcome: ${word}. All done.` }, undefined, ledger).process })).json.data.run;
+    assert.deepEqual([ran.outcome, ran.reason, ran.open, ran.places], ["failed", "incomplete", left.open, left.places], words);
+    const { warnings } = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data.attention;
+    const problems = warnings.filter((warning: any) => warning.key === "run-problem:catch-up");
+    assert.equal(problems.length, 1);
+    assert.ok(problems[0].message.endsWith(words), problems[0].message);
+    await runDue(w, iso(2026, 11, 22, 8, 0), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }).process });
+    const after = (await cli(w, ["status"], { now: iso(2026, 11, 22, 8, 5) })).json.data.attention.warnings;
+    assert.equal(after.some((warning: any) => warning.key === "run-problem:catch-up"), false, "withdrawn by the next good run");
+  }
+});
+
+test("the run ledger: another failure keeps its reason, and a waiting run its question", async (context) => {
+  const none = async () => undefined;
+  for (const [answer, expected] of [
+    [{ code: null, timedOut: true }, ["failed", "timeout"]],
+    [{ code: 2, stdout: "broke" }, ["failed", "exit"]],
+    [{ stdout: "Run outcome: waiting. Which project?" }, ["waiting", undefined]],
+  ] as const) {
+    const w = await world(context);
+    const ran = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent(answer, undefined, none).process })).json.data.run;
+    assert.deepEqual([ran.outcome, ran.reason], expected);
+  }
+  const outside = await world(context);
+  const wrote = (await runDue(outside, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, ({ cwd }) => writeFile(join(cwd, "plan.txt"), "x"), none).process })).json.data.run;
+  assert.equal(wrote.reason, "wrote-outside");
+});
+
 test("codex gets every variable of the run's environment, and the weekly review's Claude Code budget comes from settings.weekly.max_usd", async (context) => {
   const codex = await world(context, { agent: "codex" });
   const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
@@ -473,14 +529,14 @@ test("a real agent process reads UB_RUN_SLOT back from its environment, under ea
     const bin = join(w.home, "real-bin");
     await mkdir(bin);
     if (windows) {
-      await writeFile(join(bin, `${agentName}.cmd`), "@echo off\r\necho Run outcome: complete. slot %UB_RUN_SLOT% job %UB_RUN_JOB%\r\n");
+      await writeFile(join(bin, `${agentName}.cmd`), "@echo off\r\necho Run outcome: waiting. slot %UB_RUN_SLOT% job %UB_RUN_JOB%\r\n");
     } else {
-      await writeFile(join(bin, agentName), "#!/bin/sh\necho \"Run outcome: complete. slot $UB_RUN_SLOT job $UB_RUN_JOB\"\n");
+      await writeFile(join(bin, agentName), "#!/bin/sh\necho \"Run outcome: waiting. slot $UB_RUN_SLOT job $UB_RUN_JOB\"\n");
       await chmod(join(bin, agentName), 0o755);
     }
     const env: NodeJS.ProcessEnv = { ...process.env, PATH: bin, UB_SCHEDULE_PLATFORM: windows ? "win32" : "darwin" };
     const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { env });
-    assert.equal(ran.json.data.run.outcome, "complete", `${agentName}: ${JSON.stringify(ran.json)}`);
+    assert.equal(ran.json.data.run.outcome, "waiting", `${agentName}: ${JSON.stringify(ran.json)}`);
     assert.equal(ran.json.data.run.says, `slot ${SLOT_21} job catch-up`, agentName);
   }
 });

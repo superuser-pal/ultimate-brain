@@ -54,9 +54,9 @@ function select(notes: readonly Note[], owner: string | null, carried: CarriedTe
   const described = (note: Note, belongs: (candidate: Note) => boolean): KeyArea => ({
     ...keyNote(note),
     summary: carriedScalar(note.attributes.summary, note) ?? "",
-    decisions: currentDecisions(notes, belongs).filter(reviewed).slice(0, RECENT_DECISIONS)
+    decisions: currentDecisions(notes, belongs).filter(yoursAndReviewed).slice(0, RECENT_DECISIONS)
       .map((decision) => ({ ...keyNote(decision), date: carriedScalar(decision.attributes.date, decision) ?? "", assessment: carriedScalar(decision.attributes.assessment, decision) ?? "" })),
-    questions: unansweredQuestions(notes, belongs).filter(reviewed).map((question) => ({ ...keyNote(question), risk: question.attributes.kind === "risk" })),
+    questions: unansweredQuestions(notes, belongs).filter(yoursAndReviewed).map((question) => ({ ...keyNote(question), risk: question.attributes.kind === "risk" })),
   });
 
   return {
@@ -96,6 +96,8 @@ function factsOf(project: Note, byId: ReadonlyMap<string, Note>): Array<{ key: s
 }
 
 const reviewed = (note: Note): boolean => note.attributes.lifecycle === "reviewed";
+const SOMEONE_ELSES = new Map([["decision", ["fact", "conclusion"]], ["question", ["recommendation"]]]);
+const yoursAndReviewed = (note: Note): boolean => reviewed(note) && !(SOMEONE_ELSES.get(note.type) ?? []).includes(String(note.attributes.stance));
 const title = (note: Note): string => String(note.attributes.title ?? "");
 const byTitle = (left: Note, right: Note): number => compareCodePoints(title(left), title(right)) || compareCodePoints(left.id, right.id);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);

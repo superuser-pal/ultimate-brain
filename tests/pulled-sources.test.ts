@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy, type CliRun } from "./helpers.ts";
+import { brain as cli, fixtureCopy, type CliRun } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 import { FAKE } from "./secret-fixtures.ts";
 
 const NOW = "2026-12-07T09:20:00Z";
@@ -213,4 +214,23 @@ test("at most 3 tasks come from a pulled source, those it has counted, unless yo
   assert.equal((await w.ok(tasks(5, "--source", pasted))).items.length, 5);
   refused(await tasks(1, "--source", pasted, "--asked"), "USAGE");
   refused(await tasks(1, "--direct", "--asked"), "USAGE");
+});
+
+test("a connected database's plan and record and tasks you asked for are no pull of the space: a render still needs its plan", async (context) => {
+  const w = await world(context);
+  const plain = (...args: string[]) => cli([...args, "--brain", w.dir, "--now", NOW, "--json"]);
+  const plan = await w.ok(w.given({ items: [{ id: ROW_KEY.slice("notion:".length), tags: ["checked"], values: { title: "Acme" } }] }, "pull", "plan", "database:clients"));
+  const planFile = join(w.dir, "..", "database-plan.json");
+  await writeFile(planFile, JSON.stringify(plan));
+  await w.ok(w.given({ plan }, "pull", "record", "database:clients"));
+  const id = (await w.ok(w.source(mail("a1")))).created[0].id;
+  await w.ok(w.given({ items: Array.from({ length: 4 }, (_, index) => ({ title: `Task ${index}` })) }, "sync", "tasks", "--source", id, "--asked"));
+
+  await assert.rejects(readFile(join(w.dir, "_runs", "sync.json")));
+  for (const chosen of [["--changed"], ["--ids", id]]) {
+    const unplanned = await plain("sync", "render", ...chosen);
+    assert.deepEqual([unplanned.json.error?.code, unplanned.json.error?.details?.reason], ["PULL_REQUIRED", "NO_PLAN"]);
+    assert.equal((await plain("sync", "render", ...chosen, "--plan", planFile)).json.ok, false);
+  }
+  assert.equal((await plain("sync", "apply", "--input", planFile)).json.ok, false);
 });

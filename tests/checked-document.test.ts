@@ -8,7 +8,8 @@ import { test } from "node:test";
 
 import { lineageOf, type SourceInfo } from "../src/lib/eligibility.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { brain, fixtureCopy } from "./helpers.ts";
+import { fixtureCopy } from "./helpers.ts";
+import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const PROJECT = "prj-9x4t1b7e";

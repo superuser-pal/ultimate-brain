@@ -32,6 +32,6 @@ brain-workflow's references/factory.md, "Connect a folder", from "It needs": thi
 
 Whenever a link, a change or an unlink moves what the row shows (Name, Area, Projects, Archived):
 1. For a Factory with no page yet, look its `fac-` id up in the Factories database's Brain ID, the trash too. A hit is the page: record it, never a second one.
-2. `brain sync render --ids <fac id>`, the MCP (a `create` from the default template: brain-sync's references/writes.md), `brain sync record`, and commit (`publish: factory <name>`).
+2. Publish behind a current pull (brain-sync references/publishing.md): `brain sync render --ids <fac id> --plan <plan.json>`, the MCP (a `create` from the default template: brain-sync's references/writes.md), `brain sync record`, and commit (`publish: factory <name>`).
 
 Never write its Workflow, Domain or Tasks, and never take a row made by hand in. With Factories off, publish nothing.

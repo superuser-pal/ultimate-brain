@@ -116,6 +116,13 @@ Things the CLI checks that are easy to get wrong:
 - **A decision needs `sources`.** `decided_in` / `raised_in` must agree with the meeting's `decisions` / `questions` lists. Both sides must be in this batch, since the meeting is new.
 - **Every `facts` key needs an accepted `timeline` entry with the same value.**
 - **Every reference must exist** in the brain or in the batch, and every relative link must resolve. Get the paths from a `--dry-run` first (SKILL.md step 7).
+- **`stance`** only on what comes from a document the user didn't write (extraction.md, "Whose claim it is"): on a `timeline` entry `fact`, `conclusion` or `recommendation`; on a decision `fact` or `conclusion`; on a question `recommendation`. Only an entry with `stance: fact` also sets its `facts` key:
+  ```json
+  { "type": "question", "title": "Move the launch to April?",
+    "frontmatter": { "summary": "The Q3 review recommends moving the launch to April.", "kind": "question",
+                     "stance": "recommendation", "projects": ["prj-9x4t1b7e"], "sources": ["src-5t8n2v6q"] },
+    "body": "The Q3 review recommends moving the launch to April.\n" }
+  ```
 - **The meeting body uses relative links**, e.g. `../people/…`, `../decisions/…`, `../../projects/<slug>/project.md`.
 - **Sources (`sources`) of knowledge notes are the meeting id.** The meeting itself cites the source snapshot.
 - **A person or org may come back in `skipped` as `WITHHELD_MATCH`** (`{ "input_index": 2, "reason": "WITHHELD_MATCH", "existing": "per-3k8m2q7x", "cite": "person per-3k8m2q7x, title withheld: awaiting cleanup" }`, `cite` only when the title is withheld): its name matches a note the brain withholds. Use `existing` in its place (SKILL.md step 7.2). `distinct_from` (a list of ids, on a person or org item, next to `type` and not inside `frontmatter`) writes it anyway, and only when the user said it is someone else. An item that still references the skipped item's id is `INPUT_INVALID`.
@@ -176,7 +183,7 @@ An `area` the user set (on the row, or already in the note) stays, whatever its 
 
   A passage that is no longer live gets the item skipped as `SOURCE_EXCLUDED` (SKILL.md step 8). Never pad the list to look supported, and never leave out a passage the change draws from to get past the check: a change that restates an excluded paragraph is not written at all.
 
-- **Don't send `before`;** the CLI fills it from the current fact. **`from`** (only `update_fact` and `contradiction` have one): leave it out for a meeting (the CLI uses the meeting's date). For any other source, send it: the date the text gives for the change ("approved on 5 December 2026" → `2026-12-05`), else the source's `file_date`; otherwise the CLI would use today.
+- **Don't send `before`;** the CLI fills it from the current fact, or with the list of `contested` entries when the field is held only as those. **`from`** (only `update_fact` and `contradiction` have one): leave it out for a meeting (the CLI uses the meeting's date). For any other source, send it: the date the text gives for the change ("approved on 5 December 2026" → `2026-12-05`), else the source's `file_date`; otherwise the CLI would use today.
 - **`add_link`** (decision 0028) adds one value to a list of an existing note. Send one item per link, each with its own `title` and `why`: inside a part, the CLI folds it into the part's `review_notes`, where the links of one `target` and `field` are one item, decided whole ("People on Acme website: + Lucía, + Tomás"); outside one, it groups the items with the same `target` and `source` into one proposal (decision 0037) and writes the group's title itself:
   ```json
   { "kind": "add_link", "title": "Acme website: add Lucía Fernández to People", "target": "prj-9x4t1b7e", "field": "people",
@@ -199,7 +206,7 @@ An `area` the user set (on the row, or already in the note) stays, whatever its 
   - `supersede`: `target` = the new note, `supersedes` = the old one.
   - `merge`: `target` = the duplicate, `merge_into` = the survivor.
   - `new_item`: `note`, a `note new` item without `id`, for a decision or question of a meeting that already existed.
-- **`review_notes`** (decisions 0041, 0096, 0098): one per part, with the part's `subject` (a note id, or a plain name of at most 80 characters), in the same batch as the part's `add_link` and `add_to_note` items and its `update_fact` items for a fact the note doesn't have yet, each carrying the same `source` and `subject`; the CLI folds them into it as lettered items (changes first, then notes, then links). An `update_fact` for a fact the note already holds, and an `update_body`, are never folded: each is its own proposal, asked in its part. An item that could fold but whose `subject` has no `review_notes` in the batch, while its `source` has one, is refused (`INPUT_INVALID`):
+- **`review_notes`** (decisions 0041, 0096, 0098): one per part, with the part's `subject` (a note id, or a plain name of at most 80 characters), in the same batch as the part's `add_link` and `add_to_note` items and its `update_fact` items for a fact the note doesn't have yet, each carrying the same `source` and `subject`; the CLI folds them into it as lettered items (changes first, then notes, then links). An `update_fact` for a fact the note already holds (as a current value or only as `contested` entries), and an `update_body`, are never folded: each is its own proposal, asked in its part. An item that could fold but whose `subject` has no `review_notes` in the batch, while its `source` has one, is refused (`INPUT_INVALID`):
   ```json
   { "kind": "review_notes", "source": "mtg-pcpyn31n", "subject": "prj-9x4t1b7e",
     "notes": ["mtg-pcpyn31n", "per-zzvs98vn", "dec-axker49q", "dec-xe9x6apm", "que-wtnyy4r6", "que-zv7ckbtk"],

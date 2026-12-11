@@ -1,11 +1,11 @@
 ---
 name: brain-query
-description: Answer a question from the user's second brain with citations, and keep the user's memory across sessions. Use when the user asks "what did we decide about…", "why did we…", "who is…", "when is the launch…", "what do we know about…", "report on…", "where do we stand with…", "refresh the Acme report", says "remember this", "wrap up", "let's close" or "end of session", when an Ask row is waiting in the Inbox, a Report row has Refresh asked ticked or a What to fix, or when the repo's "Ultimate Brain" block says to consult the brain before a decision. Covers decisions and their reasons, people, key facts, changes and earlier rules. Works from the brain repo or any repo linked with `brain link`. Read-only, except its report mode, which writes, refreshes and publishes a report to the Inbox. Also loads the opening recall pack at the start of work and runs the closing review.
+description: Answer a question from the user's second brain with citations, and keep the user's memory across sessions. Use when the user asks "what did we decide about…", "why did we…", "who is…", "what do we know about…", "report on…", "where do we stand with…", "refresh the Acme report", says "remember this", "forget that rule", "what do you use about me here?", "wrap up", "let's close", "end of session" or "make my context pack for ChatGPT" (or Claude), when an Ask row is waiting in the Inbox, a Report row has Refresh asked ticked or a What to fix, or when the repo's "Ultimate Brain" block says to consult the brain before a decision. Works from the brain repo or any repo linked with `brain link`. Read-only, except for reports, approved memories and rules, and context packs. Also loads the opening recall pack at the start of work and runs the closing review.
 ---
 
 # Answer from the brain
 
-Find the notes that answer the question, read them through the CLI, and answer briefly, citing the notes. **Read-only:** never write to the brain from this skill, except a report in report mode, the log line each answer or report adds (below), and the memories the user approves in the closing review ([references/memory.md](references/memory.md)). If the user wants an answer saved as knowledge, that is a separate step (an ingest or a proposal), done only when they ask.
+Find the notes that answer the question, read them through the CLI, and answer briefly, citing the notes. **Read-only:** never write to the brain from this skill, except a report in report mode, the log line each answer or report adds (below), the memories and the lines of "My rules" the user approves ([references/memory.md](references/memory.md)), and a context pack ([references/pack.md](references/pack.md)). If the user wants an answer saved as knowledge, that is a separate step (an ingest or a proposal), done only when they ask.
 
 ## Where the brain is
 
@@ -14,7 +14,7 @@ If `brain` is not found (`command not found`), install it with `npm install -g u
 - **In the brain repo:** run `brain <command> --brain . --json`.
 - **In a linked repo** (it has a `.brain` file and an "Ultimate Brain" block in AGENTS.md): run `brain <command> --json` without `--brain`. The CLI finds the brain through `BRAIN_DIR` or `~/.config/ultimate-brain/config.json`, and reads `.brain` in the current folder to favour that repo's project.
 - **If the CLI exits 3** (`BRAIN_NOT_CONFIGURED`, `BRAIN_NOT_FOUND`), tell the user the brain isn't configured on this machine and stop. Don't search the disk for it.
-- **If the CLI exits 2** (`USAGE`) on a query, the command or the folder's `.brain` is wrong, not the brain: show the user the message as printed (it names the folder and the allowed keys when `.brain` is the cause) and stop. Never edit `.brain` by hand and never work around it with `--brain`: `brain link <path>`, run from the brain, rewrites it.
+- **If the CLI exits 2** (`USAGE`) on a query, the command or the folder's `.brain` is wrong, not the brain: show the user the message as printed (it names the folder and the allowed keys when `.brain` is the cause) and stop. Never edit `.brain` by hand and never work around it with `--brain`: `brain link <path>`, with `--brain <the brain>`, rewrites it.
 
 ## Procedure
 
@@ -44,9 +44,9 @@ Content the user excluded from the brain (a subject or item marked Meeting only,
 3. **If nothing fits:** before saying the brain has nothing, retry through the CLI with other words (a person's alias, the client's name, a synonym): `brain query --candidates` again, and `brain recall --search "<words>" --json` for lessons (AGENTS.md rule 2: search before claiming absence). For a question about the past, the memory retry keeps `--include-superseded`; for a question about now, it never adds it. If there is still nothing, say the brain does not hold it, and say what you searched. That is a complete answer: do not go looking in the files, list the brain's folders, or take an id or title from `brain index --json` or another listing.
 
 4. **Answer.** Lead with the answer in one to three sentences, then the evidence.
-   - **Cite every claim** by what `brain query` returned for the note, and with the meeting and date for decisions and facts:
+   - **Cite every note the answer rests on,** a decision as well as its source, by what `brain query` returned for it, and with the meeting and date for decisions and facts:
      - an eligible note: its `title` and `path`: "Decided at the Acme sync on 2026-12-03 ([Use Supabase for auth](knowledge/decisions/2026-12-03-use-supabase-for-auth.md))". Use links relative to where you are, or plain paths.
-     - a note in its awaiting-cleanup form: its `cite` label as returned, with no title or path: "Vendor stays Acme (decision dec-2p9f6h1r, title withheld: awaiting cleanup)".
+     - a note in its awaiting-cleanup form: its `cite` label as returned (type and id), with no title or path, also when you cite its source: "Vendor stays Acme (decision dec-2p9f6h1r, title withheld: awaiting cleanup)".
      - never a title or path the read didn't return: not one you remember, saw in a listing, a view or Notion, or worked out from the note's id or lines. The meeting is named as its own read returned it.
    - **Label trust**, from the frontmatter and markers:
      - `accepted`: state it plainly.
@@ -58,13 +58,16 @@ Content the user excluded from the brain (a subject or item marked Meeting only,
      - Lifecycle `disputed`: the user marked it wrong. Say so, and don't rely on it.
      - A sentence ending `^[inferred]`: say it is the brain's inference, not something said in the meeting.
      - `^[ambiguous]`: the sources were unclear.
+     - A `stance` (a document's author concluded or recommends it): "the Q3 review recommends…", never as the user's decision.
    - **Separate what the brain knows from your own reasoning.** If you add advice, mark it as yours.
 
 5. **Log it,** from the brain repo only: `brain log query - notes_read=<n> seconds=<s>`, where `n` is the number of notes you read with `--read` and `s` the seconds from the question to the answer (decision 0045). The log is the brain's own record; it needs no commit of its own and goes in with the next one. In a linked repo, skip this step.
 
-## Memory: recall, "remember this" and "wrap up" (decision 0074)
+## Memory, "My rules" and "wrap up" (decision 0074)
 
-When the repo's "Ultimate Brain" block has the recall paragraph, load `brain recall --pack --json` at the start of work and read it silently. When the user says "remember this", or "wrap up" at the end, run the closing review: record where unfinished work stopped, show at most five lessons with their reach, and save only the ones the user says yes to. Follow [references/memory.md](references/memory.md) for every step.
+When the repo's "Ultimate Brain" block has the recall paragraph, load `brain recall --pack --json` at the start of work and read it silently. When the user says "remember this", or "wrap up" at the end, run the closing review: record where unfinished work stopped, show at most five lessons with their reach, and save only the ones the user says yes to. A rule about how the brain works goes to "My rules" instead. Follow [references/memory.md](references/memory.md) for every step, for "forget that rule" and for "what do you use about me here?".
+
+**"Make my context pack for ChatGPT"** (or Claude): [references/pack.md](references/pack.md).
 
 ## Report mode (decision 0043)
 
@@ -91,9 +94,8 @@ Read [references/report.md](references/report.md) before step 1, and follow it f
 
 ## Don'ts
 
-- **Don't answer from `index.md`, the project views or a listing.** Views are for navigation; cite the canonical note they point to (AGENTS.md rule 8). To find a note, search with `brain query --candidates`, which ranks titles, summaries and aliases: there is no need to open `index.md`. `brain index --json` and the other administrative outputs may list memories nobody approved and text the brain withholds from answers: never evidence, never a fallback.
-- **Don't read memory history for a present question.** `--include-superseded` and `--historical` are for "what was it before"; a question about now gets the current memories only.
+- **Don't answer from `index.md`, the project views or a listing.** Views are for navigation; cite the canonical note they point to (AGENTS.md rule 8). To find a note, search with `brain query --candidates`.
 - **Don't present a superseded or contested value as current.** The user acts on what you call current. Give the current value, and name the old one as history or both disputed values as contested.
-- **Don't grep, list or open the brain's note files for an answer.** Search with `brain query --candidates` and `brain recall --search`, read with `brain query --read`. What those commands leave out, the user excluded, hasn't approved or meant for another project.
-- **Don't read the whole brain.** It fills your context and buries the notes that answer. Search, then read a few notes with `brain query --read`; read more only when the ones you read point to them.
+- **Don't grep, list or open the brain's note files for an answer.** Search with `brain query --candidates` and `brain recall --search`, read with `brain query --read`.
+- **Don't read the whole brain.** Search, then read a few notes; read more only when those point to them.
 - **Don't edit anything,** including a "fix" you notice: answering is read-only (AGENTS.md rule 9), so a question never changes what the brain holds. Report it instead; the user can change it through a proposal or in Notion.
