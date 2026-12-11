@@ -12,6 +12,7 @@ import { configGetCommand, configSetCommand, configUnsetCommand } from "./comman
 import { idNewCommand } from "./commands/id.ts";
 import { lintCommand } from "./commands/lint.ts";
 import { logCommand, logFindCommand } from "./commands/log.ts";
+import { mineCommand } from "./commands/mine.ts";
 import { modulesListCommand, modulesOffCommand, modulesOnCommand } from "./commands/modules.ts";
 import { noteNewCommand } from "./commands/note.ts";
 import { linkCommand } from "./commands/link.ts";
@@ -53,7 +54,7 @@ export type { CliIo, OutputWriter } from "./lib/command.ts";
 export type CommandHandler = (args: readonly string[], io: CliIo) => number | Promise<number>;
 
 export const COMMANDS: readonly Command[] = [
-  initCommand, statusCommand, configGetCommand, configSetCommand, configUnsetCommand, idNewCommand, indexCommand, lintCommand, logCommand, logFindCommand, noteNewCommand, proposalNewCommand, proposalListCommand, proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, sourceFullTextCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceCheckCommand, sourceExtractCommand, minutesCheckCommand, minutesRowCommand, recoverCommand, reportNewCommand, reportFixCommand, repoAddCommand, repoChangesCommand, repoRecordCommand, repoKitCheckCommand, repoKitWriteCommand, repoRefreshCommand, repoShowCommand, repoHealthCommand, repoTasksCommand, repoUnlinkCommand, repoNewCommand, questionDropCommand, applyCommand,
+  initCommand, statusCommand, configGetCommand, configSetCommand, configUnsetCommand, idNewCommand, indexCommand, lintCommand, logCommand, logFindCommand, noteNewCommand, proposalNewCommand, proposalListCommand, proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, sourceFullTextCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceCheckCommand, sourceExtractCommand, minutesCheckCommand, minutesRowCommand, recoverCommand, reportNewCommand, reportFixCommand, repoAddCommand, repoChangesCommand, repoRecordCommand, repoKitCheckCommand, repoKitWriteCommand, repoRefreshCommand, repoShowCommand, repoHealthCommand, repoTasksCommand, repoUnlinkCommand, repoNewCommand, questionDropCommand, applyCommand, mineCommand,
   assistantFindingsCommand, assistantDismissCommand,
   syncTrackedCommand, syncWordingCommand, syncSnapshotCommand, syncPlanCommand, syncApplyCommand, syncRenderCommand, syncTasksCommand, syncRecordCommand, viewsCommand, linkCommand, queryCommand, reflectCommand, recallCommand, upgradeCommand, modulesListCommand, modulesOnCommand, modulesOffCommand,
   ...SCHEDULE_COMMANDS, runDueCommand, ackCommand, ...STATUS_LINE_COMMANDS, problemReportCommand, packCommand, ...WEEKLY_COMMANDS, ...CLEANUP_COMMANDS, ...WORKFLOW_COMMANDS, ...FACTORY_COMMANDS, ...AREA_COMMANDS, ...SWITCH_COMMANDS, ...SECRETS_COMMANDS, ...DATABASE_COMMANDS, ...PULL_COMMANDS,

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { rmdir, unlink } from "node:fs/promises";
 import { join, posix } from "node:path";
 
+import { AGREED_PATH, agreedUnreadable, entryAfterUndo, entryAfterWrite, isKnowledge, readAgreed, serializeAgreed, serializeEntry, type AgreedEntry, type AgreedFile, type AgreedNotes } from "./agreed.ts";
 import type { Brain } from "./brain.ts";
 import { BrainError } from "./errors.ts";
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterDocument } from "./frontmatter.ts";
@@ -18,6 +19,7 @@ interface Staged {
 export interface Checkpoint {
   staged: Map<string, Staged>;
   notes: Map<string, Note>;
+  agreed: Map<string, AgreedEntry | undefined>;
 }
 
 export interface CommitResult {
@@ -32,6 +34,8 @@ export class Workspace {
   private notesByPath: Map<string, Note>;
   private staged = new Map<string, Staged>();
   private baseline: Set<string> | undefined;
+  private agreedFile: AgreedFile | undefined;
+  private agreedChanges = new Map<string, AgreedEntry | undefined>();
 
   private constructor(brain: Brain, notes: readonly Note[], problems: readonly ScanProblem[]) {
     this.root = brain.root;
@@ -67,18 +71,57 @@ export class Workspace {
     return parseFrontmatter(note.raw);
   }
 
-  save(path: string, document: FrontmatterDocument): void {
-    this.write(path, serializeFrontmatter(document));
+  save(path: string, document: FrontmatterDocument, decided: readonly string[] = []): void {
+    this.write(path, serializeFrontmatter(document), decided);
   }
 
-  write(path: string, content: string): void {
+  write(path: string, content: string, decided: readonly string[] = []): void {
     const parsed = parseNote(path, content);
     if ("code" in parsed) throw new Error(`Refusing to stage ${path}: ${parsed.message}`);
     const previous = this.staged.get(path);
     const original = previous !== undefined ? previous.original : this.notesByPath.get(path)?.raw ?? null;
     if (original === content) this.staged.delete(path);
     else this.staged.set(path, { content, original });
+    const before = this.notesByPath.get(path);
+    if ((isKnowledge(before) || isKnowledge(parsed)) && this.tracksAgreed()) {
+      this.setAgreed(parsed.id, entryAfterWrite(this.agreedEntry(parsed.id), before, parsed, decided));
+    }
     this.notesByPath.set(path, parsed);
+  }
+
+  tracksAgreed(): boolean {
+    this.agreedFile ??= readAgreed(this.root);
+    return this.agreedFile.kind === "ready";
+  }
+
+  refuseUnreadableAgreed(): void {
+    if (this.agreedFile?.kind === "unreadable") throw agreedUnreadable(this.agreedFile.reason);
+  }
+
+  agreedEntry(id: string): AgreedEntry | undefined {
+    return this.agreedChanges.has(id) ? this.agreedChanges.get(id) : this.storedAgreed()[id];
+  }
+
+  setAgreed(id: string, entry: AgreedEntry | undefined): void {
+    if (serializeEntry(entry) === serializeEntry(this.storedAgreed()[id])) this.agreedChanges.delete(id);
+    else this.agreedChanges.set(id, entry);
+  }
+
+  undoAgreed(before: Note, after: Note, earlier: AgreedNotes | null): void {
+    if (!isKnowledge(after) || !this.tracksAgreed()) return;
+    const entry = this.agreedEntry(after.id);
+    this.setAgreed(after.id, earlier === null ? entryAfterWrite(entry, before, after) : entryAfterUndo(entry, earlier[after.id], before, after));
+  }
+
+  private storedAgreed(): AgreedNotes {
+    return this.agreedFile?.kind === "ready" ? this.agreedFile.notes : {};
+  }
+
+  private agreedWrite(): Array<[string, Staged]> {
+    if (this.agreedFile?.kind !== "ready" || this.agreedChanges.size === 0) return [];
+    const notes = { ...this.agreedFile.notes };
+    for (const [id, entry] of this.agreedChanges) if (entry === undefined) delete notes[id]; else notes[id] = entry;
+    return [[AGREED_PATH, { content: serializeAgreed(notes), original: this.agreedFile.text }]];
   }
 
   writeText(path: string, content: string): void {
@@ -90,27 +133,31 @@ export class Workspace {
   }
 
   checkpoint(): Checkpoint {
-    return { staged: new Map(this.staged), notes: new Map(this.notesByPath) };
+    return { staged: new Map(this.staged), notes: new Map(this.notesByPath), agreed: new Map(this.agreedChanges) };
   }
 
   restore(checkpoint: Checkpoint): void {
     this.staged = new Map(checkpoint.staged);
     this.notesByPath = new Map(checkpoint.notes);
+    this.agreedChanges = new Map(checkpoint.agreed);
   }
 
   changedSince(checkpoint: Checkpoint): string[] {
-    return [...this.notesByPath.entries()]
+    const paths = [...this.notesByPath.entries()]
       .filter(([path, note]) => checkpoint.notes.get(path)?.raw !== note.raw)
-      .map(([path]) => path)
-      .sort(compareCodePoints);
+      .map(([path]) => path);
+    const agreedMoved = [...new Set([...this.agreedChanges.keys(), ...checkpoint.agreed.keys()])]
+      .some((id) => serializeEntry(this.agreedChanges.get(id)) !== serializeEntry(checkpoint.agreed.get(id)) || this.agreedChanges.has(id) !== checkpoint.agreed.has(id));
+    return (agreedMoved ? [...paths, AGREED_PATH] : paths).sort(compareCodePoints);
   }
 
   stagedContent(path: string): string | undefined {
-    return this.staged.get(path)?.content;
+    return path === AGREED_PATH ? this.agreedWrite()[0]?.[1].content : this.staged.get(path)?.content;
   }
 
   get changedPaths(): string[] {
-    return [...this.staged.keys()].sort(compareCodePoints);
+    this.refuseUnreadableAgreed();
+    return [...this.staged.keys(), ...(this.agreedChanges.size === 0 ? [] : [AGREED_PATH])].sort(compareCodePoints);
   }
 
   isNew(path: string): boolean {
@@ -132,11 +179,12 @@ export class Workspace {
   }
 
   async commit(log: readonly LogEntry[] = [], now: Date = new Date()): Promise<CommitResult> {
+    this.refuseUnreadableAgreed();
+    const notesThenAgreed = [...[...this.staged].sort(([a], [b]) => compareCodePoints(a, b)), ...this.agreedWrite()];
     const done: Array<[string, Staged]> = [];
     const folders: string[] = [];
     try {
-      for (const path of this.changedPaths) {
-        const staged = this.staged.get(path)!;
+      for (const [path, staged] of notesThenAgreed) {
         folders.push(...missingFolders(this.root, posix.dirname(path)));
         await ensureDirectory(this.root, posix.dirname(path));
         if (staged.original === null) await atomicCreateFile(this.root, path, staged.content);
@@ -156,6 +204,8 @@ export class Workspace {
     const created = done.filter(([, staged]) => staged.original === null).map(([path]) => path);
     const changed = done.filter(([, staged]) => staged.original !== null).map(([path]) => path);
     this.staged.clear();
+    this.agreedChanges.clear();
+    this.agreedFile = undefined;
     return { created, changed };
   }
 

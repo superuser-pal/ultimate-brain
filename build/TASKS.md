@@ -217,7 +217,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 | CC-512 | The run ledger and its counts: the contract | `spec/cli/`, `spec/capture-and-review.md` | after CC-509 | `done` (#615) |
 | CC-513 | The run ledger and its counts: the CLI and its scenarios | `src/`, `tests/`, `eval/e2e/` | after CC-512 and CC-510 | `todo` |
 | CC-514 | An edit nobody agreed, a record of each decision: the contract | `spec/cli/`, `spec/schema.md`, `spec/weekly-review.md` | wave 1 | `done` (#600) |
-| CC-515 | An edit nobody agreed, a record of each decision: the CLI | `src/`, `tests/` | after CC-514 | `todo` |
+| CC-515 | An edit nobody agreed, a record of each decision: the CLI | `src/`, `tests/` | after CC-514 | `done` (#621) |
 | CC-516 | Backup signals in `brain status`: contract and CLI | `spec/cli/`, `src/`, `tests/` | wave 1 | `done` (#612) |
 | CC-517 | A quote, a number and a date checked against the passage | `spec/cli/`, `spec/schema.md`, `src/`, `tests/` | wave 1 | `done` (#638) |
 | CC-518 | The secret scan stops a commit when it can't run | `spec/setup.md`, `spec/cli/`, `src/`, `templates/brain/`, `tests/` | wave 1 | `done` (#613) |
@@ -630,7 +630,7 @@ A feature release, by explicit roadmap change after the cutoff ([0112](../decisi
 **Output:** spec only, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.7 and §3.8. **The edit nobody agreed:** what `brain lint` compares (a note with `lifecycle: reviewed` against its last agreed state), what counts as agreed (an applied proposal, a command of the program, a change you marked as yours), how an uncommitted edit, a commit that mixes agreed and other changes, and a renamed note are read; the finding names the note and the field and never the text; it is reported once, in lint and in the next weekly row; the mark for "this change is mine" and who may set it (never an unattended run, CC-511); the state on the day of the upgrade is the baseline. **The record of a decision:** kept with the proposal when it is applied or declined: the proposal's fingerprint, the decision, the time and the caller's `decided_by`; the form for decisions made before 0.20.0; the contract says it records what the caller said and is no proof that a person answered.
 **Acceptance:** each rule of §3.7 and §3.8 is in exactly one contract place (a table in the PR); the reviewer walks six cases: a hand edit to a reviewed decision's reason; the same edit left uncommitted; a commit holding an applied proposal and one other change; a reviewed note renamed; a brain upgraded with old hand edits (no finding); a proposal applied by an unattended run under 0003's rules; no finding or record holds a note's text; `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-515 · An edit to a reviewed note that no proposal made, and a record of each decision: the CLI (0142 §3.7, §3.8) · `todo`
+### CC-515 · An edit to a reviewed note that no proposal made, and a record of each decision: the CLI (0142 §3.7, §3.8) · `done` (#621)
 **Release:** 0.20.0
 **Changelog:** `brain lint` and your weekly row name, once, a reviewed note that changed without your yes, and each proposal keeps a record of how it was decided.
 **Output:** the code and tests for CC-514's contract, nothing it doesn't define; the weekly row's line through `weekly plan` and `record`, within the row's word cap.

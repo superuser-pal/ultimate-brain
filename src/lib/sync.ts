@@ -681,7 +681,7 @@ export function applyPlan(workspace: Workspace, input: SyncPlan, now: Date, reco
   for (const update of plan.updates) {
     const checkpoint = workspace.checkpoint(); const id = String(update.id); const note = workspace.get(id);
     if (note === undefined) { updates.push({ id, result: "failed", reason: "UNKNOWN_ID", changed: [] }); continue; }
-    try { const doc = workspace.edit(note); for (const key of ["notion", "lifecycle", "notion_fields"]) if (Object.hasOwn(update, key)) doc.attributes[key] = update[key]; if (isRecord(update.published)) doc.attributes.notion_published = { ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...update.published }; workspace.save(note.path, doc); const errors = workspace.newErrors(); if (errors.length > 0) throw new Error("INVALID_RESULT"); updates.push({ id, result: "applied", changed: workspace.changedSince(checkpoint) }); } catch { workspace.restore(checkpoint); updates.push({ id, result: "failed", reason: "INVALID_RESULT", changed: [] }); }
+    try { const doc = workspace.edit(note); for (const key of ["notion", "lifecycle", "notion_fields"]) if (Object.hasOwn(update, key)) doc.attributes[key] = update[key]; if (isRecord(update.published)) doc.attributes.notion_published = { ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...update.published }; workspace.save(note.path, doc, Object.hasOwn(update, "lifecycle") ? ["lifecycle"] : []); const errors = workspace.newErrors(); if (errors.length > 0) throw new Error("INVALID_RESULT"); updates.push({ id, result: "applied", changed: workspace.changedSince(checkpoint) }); } catch { workspace.restore(checkpoint); updates.push({ id, result: "failed", reason: "INVALID_RESULT", changed: [] }); }
   }
   const waiting = writeCorrections(workspace, plan.corrections, plan.withdrawn, now);
   const trackedTasks = writeTrackedTasks(workspace, plan.tracked_tasks, now, waiting.log);
@@ -737,7 +737,7 @@ function applyWording(workspace: Workspace, items: readonly AcceptedWording[], n
       if (item.kind === "document" && !sources.includes(source)) a.sources = [...sources, source];
       if (item.kind === "report") a.generated_from = reportLinks(workspace, item.markdown, true).linked.sort(compareCodePoints);
       a.updated = formatDate(now);
-      workspace.save(note.path, doc);
+      workspace.save(note.path, doc, ["body"]);
       const edited = workspace.get(note.id)!;
       a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), "@notion_body": item.fingerprint, "@git_body": item.fingerprint, "@content": renderedContent(edited, workspace).hash ?? item.fingerprint };
       workspace.save(note.path, doc);

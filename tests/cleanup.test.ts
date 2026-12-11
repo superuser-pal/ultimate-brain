@@ -5,6 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
+import { decisionFingerprint } from "../src/lib/proposals.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { meeting, note, snapshot, world, type NoteSpec } from "./assistant-world.ts";
 import { brain } from "./helpers.ts";
@@ -304,6 +305,10 @@ test("a Ready row read by a scheduled catch-up, then by an attended one (§14): 
   });
   assert.equal(first.json.data.done, false);
   assert.deepEqual([(await proposal(root, row[pair]!.proposal)).decision.decided_by, (await proposal(root, row[pair]!.proposal)).decision.decided_at], ["tick", READ]);
+  for (const name of [pair, ivo]) {
+    const decided = await proposal(root, row[name]!.proposal);
+    assert.equal(decided.decision.proposed_hash, decisionFingerprint(decided), "an applied and a stale tick keep the proposal's fingerprint");
+  }
   assert.deepEqual([(await proposal(root, row[ivo]!.proposal)).status, (await proposal(root, row[ivo]!.proposal)).closed_reason], ["closed", "stale"]);
   assert.equal((await proposal(root, row[link]!.proposal)).status, "pending");
   assert.deepEqual((await fm(root, `knowledge/meetings/${MEET}.md`)).decisions, [PAIRED], "the plain tick is applied");
@@ -356,6 +361,8 @@ test("an undo by a tick (§14): U1 ticked restores its files and closes it undon
   const meetingPath = `knowledge/meetings/${MEET}.md`;
   assert.equal(git(root, "diff", base, "HEAD", "--", meetingPath).trim(), "", "U1's file is as before the clean-up");
   assert.match(await readText(root, linker), new RegExp(`people/${LENA}\\.md`), "U2 is not undone");
+  const unmatched = (await run(root, ["lint"])).json.data.issues.filter((issue: any) => issue.rule === "unmatched-edit");
+  assert.deepEqual(unmatched.map((issue: any) => [issue.id, issue.message.split(" ")[0]]), [[LINKER, "body"]], "an undo by a tick is agreed, the user's own edit is not");
   const u1 = await proposal(root, cleaned[0].proposal);
   assert.deepEqual([u1.status, u1.closed_reason], ["closed", "undone"]);
   assert.match(await readText(root, "log/2026-11.md"), new RegExp(` tidy-undo ${cleaned[0].proposal} .* restored=1`));

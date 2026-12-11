@@ -27,7 +27,7 @@ export const lintCommand: Command = {
     }
 
     const agentsMarkdown = await readAgentsMarkdown(root);
-    const all = lintBrain({ root, notes, problems, brainConfig: brain!.config, indexMarkdown, agentsMarkdown, home: homeOf(environment.env) });
+    const all = lintBrain({ root, notes, problems, brainConfig: brain!.config, indexMarkdown, agentsMarkdown, home: homeOf(environment.env), checkAgreed: true });
     const known = new Set([...notes.map((note) => note.path), ...problems.map((problem) => problem.path), "brain.json", "index.md", "AGENTS.md"]);
     const filters = args.positionals.map((path) => posix.normalize(path).replace(/^\.\//, "").replace(/\/$/, ""));
     for (const filter of filters) {
