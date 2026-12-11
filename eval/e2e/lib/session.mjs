@@ -11,6 +11,7 @@ import { claudeCommand, codexCommand, codexRollout, runSession, sessionEnv } fro
 import { brainCommandsOf } from "../../memory-0.12/native/lib/answer.mjs";
 import { classifyCall, cwdAfter } from "../../memory-0.12/native/lib/classify.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
+import { connectorCallsOf, connectorServers } from "./connectors.mjs";
 
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
@@ -24,7 +25,7 @@ export function mcpServer({ root, tokenFile, callsFile }) {
  * session's folder, no web, no sub-agents, permission mode dontAsk), its empty MCP config replaced by the one server,
  * its tools widened by the Notion tools and, for a session that writes its inputs, Edit and Write under that folder.
  */
-export function claudeMcpCommand({ bin, sessionRoot, server, write = true, tmp = null }) {
+export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader = false, write = true, tmp = null }) {
   const base = claudeCommand({ bin, sessionRoot });
   const args = [...base.args];
   if (tmp) {
@@ -33,12 +34,12 @@ export function claudeMcpCommand({ bin, sessionRoot, server, write = true, tmp =
     settings.sandbox.filesystem.allowWrite = [...settings.sandbox.filesystem.allowWrite, tmp];
     args[at] = JSON.stringify(settings);
   }
-  args[args.indexOf("--mcp-config") + 1] = JSON.stringify({ mcpServers: server ? { notion: server } : {} });
+  args[args.indexOf("--mcp-config") + 1] = JSON.stringify({ mcpServers: { ...(server ? { notion: server } : {}), ...others } });
   const allowed = args.indexOf("--allowedTools");
-  const extra = [...(server ? ["mcp__notion"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`] : []), ...(tmp ? [`Edit(/${tmp}/**)`] : [])];
+  const extra = [...(server ? ["mcp__notion"] : []), ...Object.keys(others).map((name) => `mcp__${name}`), ...(reader ? ["Agent(brain-reader)"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`] : []), ...(tmp ? [`Edit(/${tmp}/**)`] : [])];
   args.splice(allowed + 1, 0, ...extra);
   const disallowed = args.indexOf("--disallowedTools");
-  const drop = write || tmp ? new Set(["Edit", "Write"]) : new Set();
+  const drop = new Set([...(write || tmp ? ["Edit", "Write"] : []), ...(reader ? ["Agent", "Task"] : [])]);
   const rest = [];
   let i = disallowed + 1;
   for (; i < args.length && !args[i].startsWith("--"); i++) if (!drop.has(args[i])) rest.push(args[i]);
@@ -52,7 +53,7 @@ export function claudeMcpCommand({ bin, sessionRoot, server, write = true, tmp =
  * (every Notion scenario's skill does) gets the brain's `.git` as a writable root of its own; it is inside the session's
  * folder, so nothing outside it becomes writable.
  */
-export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, brain }) {
+export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, others = {}, brain }) {
   const base = codexCommand({ bin, sessionRoot, cwd, replyFile });
   const args = [...base.args];
   const toml = (v) => JSON.stringify(v);
@@ -60,11 +61,11 @@ export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, brai
     const at = args.findIndex((a) => a.startsWith("sandbox_workspace_write.writable_roots="));
     args[at] = `sandbox_workspace_write.writable_roots=${toml([sessionRoot, join(brain, ".git")])}`;
   }
-  if (server) {
-    const env = `{${Object.entries(server.env).map(([k, v]) => `${k}=${toml(v)}`).join(",")}}`;
+  for (const [name, one] of Object.entries({ ...(server ? { notion: server } : {}), ...others })) {
+    const env = `{${Object.entries(one.env).map(([k, v]) => `${k}=${toml(v)}`).join(",")}}`;
     const at = args.indexOf("-o");
-    args.splice(at, 0, "-c", `mcp_servers.notion.command=${toml(server.command)}`, "-c", `mcp_servers.notion.args=${toml(server.args)}`,
-      "-c", `mcp_servers.notion.env=${env}`, "-c", 'mcp_servers.notion.default_tools_approval_mode="approve"');
+    args.splice(at, 0, "-c", `mcp_servers.${name}.command=${toml(one.command)}`, "-c", `mcp_servers.${name}.args=${toml(one.args)}`,
+      "-c", `mcp_servers.${name}.env=${env}`, "-c", `mcp_servers.${name}.default_tools_approval_mode="approve"`);
   }
   return { bin, args };
 }
@@ -99,20 +100,27 @@ export function dropSandboxLeftovers(root) {
 export const claudeTmp = (base = process.platform === "win32" ? tmpdir() : "/tmp") => mkdtempSync(join(realpathSync(base), "ube2e-"));
 
 /** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
-export function notionCallsOf(parsed) {
+export function notionCallsOf(parsed, connectors = []) {
   const calls = [];
   const others = [];
   for (const c of parsed.calls) {
     if (c.tool?.startsWith("mcp__")) {
       const [, server, tool] = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(c.tool) ?? [];
       if (server === "notion") calls.push({ tool, args: c.input, error: c.error });
-      else others.push(`${c.tool}`);
+      else if (!connectors.includes(server)) others.push(`${c.tool}`);
     } else if (c.tool === "mcp_tool_call") {
       if (c.input?.server === "notion") calls.push({ tool: c.input.tool, args: c.input.arguments, error: c.error });
-      else others.push(`${c.input?.server}/${c.input?.tool}`);
+      else if (!connectors.includes(c.input?.server)) others.push(`${c.input?.server}/${c.input?.tool}`);
     } else if ((c.tool === "Bash" || c.tool === "shell") && /api\.notion\.com|notion-mcp-server/.test(JSON.stringify(c.input))) others.push(`shell: ${String(c.input.command).slice(0, 120)}`);
   }
   return { calls, others };
+}
+
+export function helpersOf(parsed) {
+  return parsed.calls.filter((c) => c.tool === "Agent" || c.tool === "Task").map((c) => ({
+    type: c.input?.subagent_type ?? "general-purpose", prompt: String(c.input?.prompt ?? ""), error: c.error,
+    calls: parsed.calls.filter((x) => x.parent === c.id).map((x) => ({ tool: x.tool, input: x.input, output: x.output })),
+  }));
 }
 
 /** The guard's log for one session: every call it sent (each proven inside the space) and every call it refused. */
@@ -148,13 +156,16 @@ export function agentUnavailable({ reply = "", error = "", stderr = "" } = {}) {
  * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
  * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
  */
-export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true }) {
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
-  const server = notion ? mcpServer({ ...notion, callsFile }) : null;
+  const guarded = notion ? mcpServer({ ...notion, callsFile }) : null;
+  const connectorCalls = join(dir, "connector-calls.jsonl");
+  const { notion: synthetic, ...others } = connected ? connectorServers({ fixture: connected, callsFile: connectorCalls, brain: world.brain, notion: guarded.env }) : { notion: null };
+  const server = synthetic ?? guarded;
   const replyFile = join(dir, "reply.codex.md");
   const tmp = agent === "claude" ? claudeTmp() : null;
-  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, write, tmp }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, brain: world.brain });
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, write, tmp }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}) };
@@ -179,12 +190,12 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const problems = [];
   for (const c of parsed.calls) for (const out of brainCommandsOf(c).outputs) if (out.brain && !aliases.includes(out.brain)) problems.push(`a brain command ran on another brain (${out.brain})`);
   if (parsed.init) {
-    const want = notion ? ["notion"] : [];
-    if (JSON.stringify(parsed.init.mcp_servers) !== JSON.stringify(want)) problems.push(`MCP servers loaded: ${parsed.init.mcp_servers.join(", ") || "none"}, expected ${want.join(", ") || "none"}`);
+    const want = [...(notion ? ["notion"] : []), ...Object.keys(others)].sort();
+    if (JSON.stringify([...parsed.init.mcp_servers].sort()) !== JSON.stringify(want)) problems.push(`MCP servers loaded: ${parsed.init.mcp_servers.join(", ") || "none"}, expected ${want.join(", ") || "none"}`);
     const foreign = parsed.init.plugins.filter((p) => !String(p).endsWith("@builtin"));
     if (foreign.length) problems.push(`plugins loaded: ${foreign.join(", ")}`);
   }
-  const route = notionCallsOf(parsed);
+  const route = notionCallsOf(parsed, Object.keys(others));
   for (const o of route.others) problems.push(`Notion reached another way: ${o}`);
   const guard = guardLogOf(callsFile);
   // An account's usage limit is the agent unavailable, not the product failing a check (finding of 0.19.0-rc.1's run).
@@ -194,6 +205,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
     agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
+    ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed) } : {}),
     violations, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };

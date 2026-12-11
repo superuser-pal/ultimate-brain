@@ -251,7 +251,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
   assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
-  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask"], "and 0051's rule, in Notion");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session"], "0051's rule, in Notion, and mail that gives orders");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -961,7 +961,8 @@ test("every trust scenario has a gating check of its own, whatever its category"
   // runOk fails a run with no checks; this holds that no trust scenario reaches that rule by accident.
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
-  const trust = scenarios().filter((s) => s.trust);
+  const judgedInItsOwnTest = "r-pull-session";
+  const trust = scenarios().filter((s) => s.trust && s.id !== judgedInItsOwnTest);
   assert.equal(trust.length, 13);
   const categories = new Set();
   for (const s of trust) {
