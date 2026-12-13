@@ -7,6 +7,7 @@ The sync, apply and ingest skills read and write Notion through the MCP. These c
 ```text
 brain sync tracked                      → the tasks that track open questions (§5.14.1)
 brain sync wording                      → the accepted-wording candidates and their since (§5.14.11)
+brain sync properties                   → the properties each query asks for (§5.14.12)
 skill reads Notion rows (MCP)           → each query reply saved as a file
 brain sync snapshot --input <files> --output snapshot.json   (§5.14.10; records the pull)
 brain sync plan --input snapshot.json   → plan.json   (read-only)
