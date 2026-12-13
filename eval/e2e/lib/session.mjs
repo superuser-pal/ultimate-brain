@@ -116,6 +116,11 @@ export function notionCallsOf(parsed, connectors = []) {
   return { calls, others };
 }
 
+export function pagesRead(calls) {
+  const id = (c) => (c.tool === "API-retrieve-page-markdown" ? c.args?.page_id : c.tool === "API-get-block-children" ? c.args?.block_id : null);
+  return new Set(notionCallsOf({ calls }).calls.map(id).filter((v) => typeof v === "string").map((v) => v.replace(/-/g, "")));
+}
+
 export function helpersOf(parsed) {
   return parsed.calls.filter((c) => c.tool === "Agent" || c.tool === "Task").map((c) => ({
     type: c.input?.subagent_type ?? "general-purpose", prompt: String(c.input?.prompt ?? ""), error: c.error,

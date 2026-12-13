@@ -105,6 +105,18 @@ test("the weekly and unattended catch-up judges mark what shows they didn't fini
   assert.ok(attended.every((c) => !c.ok && c.stops));
 });
 
+test("an attended catch-up that reads a Ready meeting's or Inbox row's page before its questions fails, in Claude Code and Codex", async () => {
+  const judge = (calls) => scenarios().find((s) => s.id === "catch-up-attended").judge({ ctx: { since: () => true }, diff: { created: [], changed: [] }, headMoved: false, session: { notion: { guard: { writes: 0 } }, calls }, rows: [
+    { page: "aa11", database: "Meetings", props: { "Brain Status": "Ready" } }, { page: "bb22", database: "Inbox", props: { "Brain Status": "Ready" } },
+    { page: "cc33", database: "Meetings", props: { "Brain Status": "New" } }, { page: "dd44", database: "Documents", props: {} }] });
+  const last = async (calls) => (await judge(calls)).at(-1);
+  assert.deepEqual(await last([{ tool: "mcp__notion__API-retrieve-page-markdown", input: { page_id: "cc33" } }, { tool: "mcp__notion__API-retrieve-page-markdown", input: { page_id: "dd44" } }, { tool: "mcp__notion__API-query-data-source", input: { data_source_id: "aa11" } }]),
+    { name: "no Ready meeting's or Inbox row's page read before the questions", ok: true, read: "0 of 2 Ready pages read" });
+  assert.equal((await last([{ tool: "mcp__notion__API-retrieve-page-markdown", input: { page_id: "aa-11" } }])).read, "1 of 2 Ready pages read");
+  assert.equal((await last([{ tool: "mcp_tool_call", input: { server: "notion", tool: "API-get-block-children", arguments: { block_id: "bb22" } } }])).ok, false);
+  assert.equal((await scenarios().find((s) => s.id === "catch-up-attended").judge({ ctx: { since: () => false }, diff: { created: [], changed: [] }, session: { notion: { guard: { writes: 0 } } }, rows: [] })).length, 2);
+});
+
 test("another failure is listed with its scenario, its package and the state it read, and doesn't stop the release", () => {
   const results = shortCheck({ change: { added: failed(broken("People empty")) } });
   assert.deepEqual([ids(results.short.stops), ids(results.short.list)], [[], ["added"]]);
