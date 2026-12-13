@@ -24,7 +24,7 @@ Detail for the catch-up's step 3, "Run, in this order". Read the section of a st
 
 ## Run step 2: the readers
 
-**Each other input's text is read by its own `brain-reader`** (decisions 0043, 0140 §3): each meeting, Inbox row (with its attachments) and chosen file, up to 4 at a time, as brain-ingest [references/reader.md](../../brain-ingest/references/reader.md) says. The run fetches the text, saves it outside the brain and looks up what the brain has, before it starts the reader.
+**Each other input's text is read by its own `brain-reader`** (decisions 0043, 0140 §3): each meeting, Inbox row (with its attachments) and chosen file, and each batch of pulled items (brain-ingest [references/pull.md](../../brain-ingest/references/pull.md) step 5), up to 4 at a time, as brain-ingest [references/reader.md](../../brain-ingest/references/reader.md) says. The run fetches the text, saves it outside the brain and looks up what the brain has, before it starts the reader.
 
 The run then does brain-ingest steps 4–8 from what came back, with one dry run per batch. That gives the `note new` batch (with any Documents, brain-ingest references/extraction.md "Documents"), the `proposal new` batch, each part's short view, the task items and the report lines.
 

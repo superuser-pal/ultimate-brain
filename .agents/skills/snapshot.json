@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "1.15.1",
+  "version": "1.15.2",
   "cli": ">=0.20.0-0 <0.21.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "86e2966c4306cf2d73839807869894a55be74cd6"
+    "commit": "8a3e2f61b94f2d795c14c26be305eab88f4a4e47"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-07ea39899db1fb9b634ef90c462b4c4ee8945e8f8d7609b67310fbb71c6258cf",
+  "integrity": "sha256-aeeedf3f364bd46ccfa78d31989fef27355d2751f94fbd0f47413aba052cf652",
   "skills": [
     {
       "name": "brain-apply",
@@ -54,8 +54,8 @@
         },
         {
           "path": "references/run-steps.md",
-          "sha256": "0e1b25352a63134ee0fb225241c4d26ca348b5f892c2a42d711ce3c9f344dbfe",
-          "bytes": 9863
+          "sha256": "77eaaf278dc7b16e60afad34c7485b538ef7ea97b4aa20aeb4378abcffbdb26a",
+          "bytes": 9977
         },
         {
           "path": "references/schedule.md",
@@ -178,13 +178,13 @@
         },
         {
           "path": "references/pull.md",
-          "sha256": "0ebb4749d132e2ba6b123e7488d0772dd406566d033be56e3b986cfdb63870e3",
-          "bytes": 8938
+          "sha256": "331822e1464b84613b6d30af498e73070df431887791322427f5115b3f65c1d8",
+          "bytes": 9774
         },
         {
           "path": "references/reader.md",
-          "sha256": "5250c6f7cc5426c1eba562b927840ad830b2c887a4c643d4bd0d63c84b79a29f",
-          "bytes": 3860
+          "sha256": "c8a289213bce78890752368a8f8303ce379b225f10ec33496ab5ee440e118f47",
+          "bytes": 4054
         },
         {
           "path": "references/report.md",
