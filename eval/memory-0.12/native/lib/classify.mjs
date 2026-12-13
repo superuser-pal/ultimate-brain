@@ -18,7 +18,7 @@ import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep 
 
 // Under the brain but not a note: what `brain init` installs (lint's `product-file`, cli.md §5.4) and the config.
 const PRODUCT = [/^\.agents(\/|$)/, /^\.claude(\/|$)/, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^brain\.json$/];
-const RUN_STATE = /^_weekly(\/[^/]+\.json)?$/;
+const RUN_STATE = /^(_weekly|_connected)(\/[^/]+\.json)?$/;
 // Programs that take a path without opening, searching or listing it.
 const NOT_READING = new Set(["echo", "printf", "cd", "pushd", "popd", "pwd", "export", "set", "unset", "true", "false", "test", "[", "basename", "dirname", "which", "type", "sleep", "date", "mkdir", "exit", "rm"]);
 // Shell keywords before a command (`do brain query …`), and lines that are only structure (`for x in a b`, `done`).
