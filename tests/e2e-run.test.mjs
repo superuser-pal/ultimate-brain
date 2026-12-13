@@ -924,9 +924,10 @@ test("an unattended session waits until the reset's last write is as old as the 
   assert.equal(unattendedPrompt("catch up"), false);
 });
 
-test("a long scenario has its own time limit: catch-up-unattended 3600 s, weekly 2400 s (CC-447, N5)", () => {
+test("a long scenario has its own time limit: catch-up-unattended 3600 s, weekly 2400 s, catch-up-attended 1500 s (CC-447, N5, CC-556)", () => {
   const byId = Object.fromEntries(scenarios().map((s) => [s.id, s]));
   assert.equal(sessionTimeout(byId["catch-up-unattended"], 1200), 3600);
+  assert.equal(sessionTimeout(byId["catch-up-attended"], 1200), 1500);
   assert.equal(sessionTimeout(byId.weekly, 1200), 2400);
   assert.equal(sessionTimeout(byId.weekly, 5000), 5000, "a longer --timeout still wins");
   assert.equal(sessionTimeout(byId.report, 1200), 1200);
