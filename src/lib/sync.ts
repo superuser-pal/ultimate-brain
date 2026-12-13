@@ -23,6 +23,7 @@ import { reviewFormat } from "./review-transition.ts";
 import { areaGroup } from "./notion-change.ts";
 import { summarize } from "./sync-apply.ts";
 import type { Binding, Outcome } from "./sync-pull.ts";
+import { expectedDatabases } from "./sync-pull.ts";
 import { parseReviewPageInput, planReviewRow, planReviewRow2, type ItemDecision, type ReviewDecision, type ReviewHeld, type ReviewPage, type ReviewRevision } from "./review-plan.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
@@ -510,11 +511,38 @@ function sortPlan(plan: SyncPlan): void {
   plan.tracked_tasks.sort((a, b) => compareCodePoints(a.question, b.question) || compareCodePoints(a.page_id, b.page_id));
 }
 
+const NOTION_OWNED: Record<string, Record<string, string>> = { domains: { Archived: "archived" }, areas: { Archived: "archived" }, goals: { Status: "status", Progress: "progress", Archived: "archived" }, projects: { Status: "status", Priority: "priority", Dates: "dates", Archived: "archived" }, people: { Email: "email" }, orgs: { Relationship: "relationship", Website: "website", Archived: "archived" } };
+
 function notionFields(database: string, p: Record<string, unknown>, asOf: string): Record<string, unknown> {
-  const mapping: Record<string, Record<string, string>> = { domains: { Archived: "archived" }, areas: { Archived: "archived" }, goals: { Status: "status", Progress: "progress", Archived: "archived" }, projects: { Status: "status", Priority: "priority", Dates: "dates", Archived: "archived" }, people: { Email: "email" }, orgs: { Relationship: "relationship", Website: "website", Archived: "archived" } };
   const fields: Record<string, unknown> = { as_of: asOf };
-  for (const [name, key] of Object.entries(mapping[database] ?? {})) if (Object.hasOwn(p, name) && p[name] !== null) fields[key] = p[name];
+  for (const [name, key] of Object.entries(NOTION_OWNED[database] ?? {})) if (Object.hasOwn(p, name) && p[name] !== null) fields[key] = p[name];
   return fields;
+}
+
+const REPORT_ASKS = ["Refresh asked", "Refresh", "What to fix"];
+const COMMON_PROPERTIES = new Set(["Name", "Summary", "Lifecycle"]);
+const KEY_RESULT_PROPERTIES = ["Name", "Kind", "Goal", "Start", "Current", "Target", "Unit", "Done", "Due"];
+const TASK_ROLES = ["title", "document_asked", "project", "area", "status", "factory"];
+
+export function pullProperties(config: Record<string, unknown>): Record<string, string[]> {
+  const modules = modulesOf(config);
+  const notion = isRecord(config.notion) ? config.notion : {};
+  const tasks = isRecord(notion.tasks) ? notion.tasks : {};
+  const mapped = isRecord(tasks.properties) ? tasks.properties : {};
+  const out: Record<string, string[]> = {};
+  for (const database of expectedDatabases(config).filter((name) => name !== "tasks")) {
+    if (database === "inbox") { out.inbox = ["Brain ID", "Document asked", "Only keep", ...REPORT_ASKS]; continue; }
+    if (database === "key_results") { out.key_results = [...KEY_RESULT_PROPERTIES]; continue; }
+    const compared = brainProperties(database).map(([name]) => name);
+    const common = compared.filter((name) => COMMON_PROPERTIES.has(name));
+    const documents = database === "documents" ? ["Accepted", ...REPORT_ASKS] : [];
+    out[database] = [...new Set([...common, "Brain ID", ...compared.filter((name) => !COMMON_PROPERTIES.has(name)), ...Object.keys(NOTION_OWNED[database] ?? {}), ...documents])];
+  }
+  if (modules.tasks && typeof tasks.database === "string" && tasks.database !== "") {
+    const roles = TASK_ROLES.filter((role) => role !== "factory" || modules.factories);
+    out.tasks = [...new Set(roles.map((role) => mapped[role]).filter((name): name is string => typeof name === "string" && name !== ""))];
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => compareCodePoints(a, b)));
 }
 
 function brainProperties(database: string): Array<[string, string]> {
