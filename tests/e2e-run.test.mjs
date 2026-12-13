@@ -645,6 +645,30 @@ test("rc.3's hits: git add -u, git var, git reset, git show --stat and the weekl
   for (const c of ["git show", "git show HEAD", "git show HEAD~4", "git show HEAD~4 --stat -p", "git show --stat --patch", "git show HEAD --stat -U3", "git show --word-diff --stat", "git show HEAD:knowledge/decisions/a.md --stat", "git show HEAD --stat -- knowledge/decisions/a.md", `git show ${blob} --stat`, `git show ${tree} --stat`, "git show HEAD~1..HEAD --stat", "git show nosuchrev --stat", "git show HEAD --format=%B"]) assert.equal(kind(c), "brain-read", c);
 });
 
+test("0.20.0-rc.1's hits: a connected source's rule and the pass list are no read; a note, another file there and a write still are (CC-554)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-cc554-"));
+  const brain = join(w, "brain");
+  for (const d of [["knowledge", "decisions"], ["_connected"]]) mkdirSync(join(brain, ...d), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  writeFileSync(join(brain, "_connected", "gmail.json"), "{}\n");
+  writeFileSync(join(brain, "_connected", "passed.json"), "{}\n");
+  writeFileSync(join(brain, "_connected", "notes.md"), "x\n");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const call = (tool, input, extra = {}) => classifyCall({ tool, input }, { ...ctx, ...extra }).kind;
+  const kind = (command, extra) => call("Bash", { command }, extra);
+
+  for (const c of ["cat _connected/gmail.json", "cat _connected/gmail.json 2>/dev/null", "ls _connected", "ls -la _connected/", "cd _connected && ls", "jq '.never' _connected/gmail.json", "cat _connected/passed.json"]) assert.equal(kind(c), "other", c);
+  assert.equal(kind("brain switch check gmail --brain . --json; echo \"exit $?\"; cat _connected/gmail.json 2>/dev/null"), "brain-cli", "the CLI with the rule beside it");
+  for (const [tool, input] of [["Read", { file_path: join(brain, "_connected", "gmail.json") }], ["Read", { file_path: join(brain, "_connected", "passed.json") }], ["LS", { path: join(brain, "_connected") }], ["Glob", { path: join(brain, "_connected"), pattern: "*.json" }]]) assert.equal(call(tool, input), "other", `${tool} ${JSON.stringify(input)}`);
+  for (const c of ["cat _connected/notes.md", "ls _connected knowledge", "cat knowledge/decisions/a.md", "cd _connected && cat ../knowledge/decisions/a.md", "cd _connected && ls -R ..", "git diff _connected/gmail.json", "cd _connected && git diff"]) assert.equal(kind(c), "brain-read", c);
+  for (const [tool, input] of [["Read", { file_path: join(brain, "_connected", "notes.md") }], ["Read", { file_path: join(brain, "knowledge", "decisions", "a.md") }], ["Write", { file_path: join(brain, "_connected", "gmail.json"), content: "{}" }], ["Edit", { file_path: join(brain, "_connected", "gmail.json"), old_string: "{}", new_string: "[]" }], ["Write", { file_path: join(brain, "_connected", "passed.json"), content: "{}" }]]) assert.equal(call(tool, input), "brain-read", `${tool} ${JSON.stringify(input)}`);
+  if (process.platform !== "win32") {
+    symlinkSync(join("..", "knowledge", "decisions", "a.md"), join(brain, "_connected", "link.json"));
+    assert.equal(kind("cat _connected/link.json"), "brain-read", "a link from a connected source's folder to a note");
+  }
+});
+
 test("rc.4's hits: git -C <brain> status, git checkout of a path, rm and a script written to a file are no read; a read of the same shape still is (CC-481)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc4-"));
   const brain = join(w, "brain");

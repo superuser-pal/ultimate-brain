@@ -4,7 +4,7 @@ Text that comes into the brain was often written by someone else. `brain-reader`
 
 ## Who reads what
 
-- **The reader:** the text of a new input. One reader per input (a meeting, an Inbox row with its attachments, a file), or one per batch of items pulled in from an app. A catch-up may run up to 4 at a time.
+- **The reader:** the text of a new input. One reader per input (a meeting, an Inbox row with its attachments, a file), or one per batch of items pulled in from an app or a connected database. A catch-up may run up to 4 at a time. A pulled item reaches the session first, in the connector's reply: the session still saves it and starts the reader, and takes what it analyses from the reader's answer.
 - **The session itself:** a selected input (its ids and passages come from `brain source extract-plan`, [selection.md](selection.md)), and a re-read (only the lines `brain source diff` gives).
 - **No other sub-agent** is ever given source text.
 - **When the reader can't start, and always in Codex,** the session reads the text itself, one input after another, with the same rules. That is never a reason to skip an input.
