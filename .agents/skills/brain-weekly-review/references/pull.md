@@ -5,7 +5,7 @@
 Only when this run publishes: unattended with `publish: ask`, or when step 2 couldn't read Notion, skip all of this. When this session already pulled, use that plan while it is current. Otherwise, after step 9's commit:
 
 1. **Read** as brain-sync's Pull step 2 says. Step 2's snapshot of this skill is another file and doesn't count.
-2. **Save the replies and snapshot** as its step 3 says, in a new folder beside `weekly_snapshot`, `<base>.pull-<run id>/`: the replies in `notion/`, then `brain sync snapshot --input <folder>/notion --output <folder>/snapshot.json`. Never reuse an earlier run's folder: its files count as old.
+2. **Save the replies and snapshot** as its step 3 says, in a new folder beside `weekly_snapshot`, `<base>.pull-<run id>/`: the replies in `notion/` (with this skill's tools: **An inline reply** (shown in the conversation) is written with your file tool (Write in Claude Code), its text whole as shown, from its first `{` to its last `}`: nothing added, left out, reordered or re-indented. **A reply your agent saved to a file** ("Output has been saved to …", `<persisted-output>`) is copied with `jq -c . <that file> > <folder>/notion/<name>`, the identity filter and nothing else (a scheduled run has no `cp`). Either is the reply as returned; picking fields out of a reply, or writing rows from it, is retyping. A reply that came back inline is never a reason to stop.), then `brain sync snapshot --input <folder>/notion --output <folder>/snapshot.json`. Never reuse an earlier run's folder: its files count as old.
 3. **Plan** once: `brain sync plan --input <folder>/snapshot.json`, its `data` saved as `<folder>/plan.json`. Stop there: no `sync apply`.
 4. **Render** every item of this run with `--plan <folder>/plan.json`.
 
