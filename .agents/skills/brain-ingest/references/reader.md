@@ -11,7 +11,7 @@ Text that comes into the brain was often written by someone else. `brain-reader`
 
 ## What the session does first
 
-1. Fetch or convert the text ("Get the text" in [sources.md](sources.md), [notion.md](notion.md) for a meeting) and save it in the run's temporary folder, outside the brain. A long document is cut to the parts the user chose. The saved file is the same text the source note will hold.
+1. Fetch or convert the text ("Get the text" in [sources.md](sources.md), [notion.md](notion.md) for a meeting) and save it in the run's temporary folder, outside the brain, as returned or converted, never retyped or edited. A long document is cut to the parts the user chose. The saved file is the same text the source note will hold.
 2. Look up what the brain has, small:
    - **one** search per input over all the names in it: `brain query --candidates "<every name, project and client>" --types person,project,org,area --limit 50 --json`;
    - **one** `brain query --read <id>,<id>` of at most 8 notes (SKILL.md step 5).
