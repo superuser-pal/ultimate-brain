@@ -31,7 +31,7 @@ export const TOOLS = {
   "API-retrieve-a-database": { method: "GET", path: (a) => `/databases/${a.database_id}`, params: ["database_id"], props: id("database_id", "database"), description: "Retrieve a database (its data_sources hold the id to query)" },
   "API-retrieve-a-data-source": { method: "GET", path: (a) => `/data_sources/${a.data_source_id}`, params: ["data_source_id"], props: id("data_source_id", "data source"), description: "Retrieve a data source" },
   "API-update-a-data-source": { method: "PATCH", path: (a) => `/data_sources/${a.data_source_id}`, params: ["data_source_id"], props: id("data_source_id", "data source"), description: "Update a data source" },
-  "API-query-data-source": { method: "POST", path: (a) => `/data_sources/${a.data_source_id}/query`, params: ["data_source_id"], props: { ...id("data_source_id", "data source"), filter: OBJECT, sorts: { type: "array" }, start_cursor: { type: "string" }, page_size: { type: "integer" } }, description: "Query a data source" },
+  "API-query-data-source": { method: "POST", path: (a) => `/data_sources/${a.data_source_id}/query${listQuery("filter_properties", a.filter_properties)}`, params: ["data_source_id", "filter_properties"], props: { ...id("data_source_id", "data source"), filter: OBJECT, sorts: { type: "array" }, filter_properties: { type: "array", items: { type: "string" }, description: "the ids of the properties to return" }, start_cursor: { type: "string" }, page_size: { type: "integer" } }, description: "Query a data source" },
   "API-list-data-source-templates": { method: "GET", path: (a) => `/data_sources/${a.data_source_id}/templates${query(a, ["page_size", "start_cursor"])}`, params: ["data_source_id", "page_size", "start_cursor"], props: id("data_source_id", "data source"), description: "List a data source's templates" },
   "API-retrieve-a-block": { method: "GET", path: (a) => `/blocks/${a.block_id}`, params: ["block_id"], props: id("block_id", "block"), description: "Retrieve a block" },
   "API-update-a-block": { method: "PATCH", path: (a) => `/blocks/${a.block_id}`, params: ["block_id"], props: id("block_id", "block"), description: "Update a block" },
@@ -40,6 +40,11 @@ export const TOOLS = {
   "API-patch-block-children": { method: "PATCH", path: (a) => `/blocks/${a.block_id}/children`, params: ["block_id"], props: { ...id("block_id", "block or page"), children: { type: "array" } }, description: "Append children to a block" },
   "API-post-search": { search: true, props: { query: { type: "string" }, filter: OBJECT }, description: "Search by title, inside the test space only (pages and databases found from its root)" },
 };
+
+function listQuery(name, values) {
+  const list = Array.isArray(values) ? values : typeof values === "string" && values !== "" ? [values] : [];
+  return list.length ? `?${list.map((v) => `${name}=${encodeURIComponent(String(v))}`).join("&")}` : "";
+}
 
 function query(args, names) {
   const q = names.filter((n) => args[n] !== undefined && !["page_id", "block_id", "data_source_id", "property_id"].includes(n)).map((n) => `${n}=${encodeURIComponent(args[n])}`);

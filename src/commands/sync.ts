@@ -1,5 +1,5 @@
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "../lib/input.ts";
-import { applyTransition, buildPlan, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
+import { applyTransition, buildPlan, pullProperties, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
 import type { RenderItem, RowStates, SyncPlan } from "../lib/sync.ts";
 import { applyBoundPlan, checkWordingArguments, parseVerified } from "../lib/sync-apply.ts";
 import { baselineOf, bindPlan, bindTransition, expectedDatabases, isTransition, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
@@ -40,6 +40,14 @@ export const syncWordingCommand: Command = {
     const data = wordingCandidates((await Workspace.open(brain!)).notes, modules.reports);
     const head = data.since !== null ? `since ${data.since}\n` : data.candidates.length === 0 ? "no candidates\n" : `no since: ${data.no_since.length} candidates without a baseline\n`;
     return { data, human: head + data.candidates.map((item) => `${item.id} ${item.kind} ${item.page_id ?? "-"}\n`).join("") };
+  },
+};
+
+export const syncPropertiesCommand: Command = {
+  name: "sync properties", usage: "brain sync properties [--json]", summary: "List the properties each Notion query of a pull asks for.", options: {}, maxPositionals: 0, needsBrain: true,
+  async run({ brain }) {
+    const databases = pullProperties(brain!.config as Record<string, unknown>);
+    return { data: { databases }, human: Object.entries(databases).map(([key, names]) => `${key}: ${names.join(", ")}\n`).join("") };
   },
 };
 

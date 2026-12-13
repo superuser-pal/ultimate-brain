@@ -46,7 +46,7 @@ export const READING_COMMANDS: readonly string[] = [
   "minutes check", "minutes row",
   "repo changes", "repo kit check", "repo show", "repo health", "repo tasks",
   "assistant findings",
-  "sync tracked", "sync wording", "sync plan", "sync render", "sync tasks",
+  "sync tracked", "sync wording", "sync properties", "sync plan", "sync render", "sync tasks",
   "query",
   "reflect",
   "recall",

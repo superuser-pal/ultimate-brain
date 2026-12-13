@@ -288,8 +288,10 @@ function fakeNotion() {
     [OTHER]: { kind: "pages", parent: { type: "workspace", workspace: true } },
   };
   const sent = [];
+  const urls = [];
   const reply = (status, body) => ({ ok: status < 300, status, json: async () => body, text: async () => JSON.stringify(body), headers: new Map() });
   const fetchImpl = async (url, { method }) => {
+    urls.push(url);
     const path = url.replace("https://notion.test/v1", "").split("?")[0];
     sent.push(`${method} ${path}`);
     const [, kind, key, tail] = path.split("/");
@@ -303,7 +305,7 @@ function fakeNotion() {
     if (tail === "query") return reply(200, { object: "list", results: [{ object: "page", id: ROW, parent: objects[ROW].parent }], has_more: false });
     return reply(200, { object: o.kind === "pages" ? "page" : o.kind === "databases" ? "database" : "data_source", id: key, parent: o.parent, title: o.title ? [{ plain_text: o.title }] : undefined, data_sources: o.data_sources, properties: o.title ? { title: { title: [{ plain_text: o.title }] } } : {} });
   };
-  return { fetchImpl, sent };
+  return { fetchImpl, sent, urls };
 }
 
 test("the MCP sends a call inside the space through the guard, and refuses one outside", async () => {
@@ -313,6 +315,8 @@ test("the MCP sends a call inside the space through the guard, and refuses one o
   const page = await tools.call("API-retrieve-a-page", { page_id: ROW });
   assert.equal(page.id, ROW);
   await tools.call("API-query-data-source", { data_source_id: SOURCE, filter: '{"property":"Status","status":{"equals":"Doing"}}' });
+  await tools.call("API-query-data-source", { data_source_id: SOURCE, filter_properties: ["title", "a%3Bb"] });
+  assert.ok(notion.urls.some((u) => u.endsWith(`/data_sources/${SOURCE}/query?filter_properties=title&filter_properties=a%253Bb`)), notion.urls.join("\n"));
   await assert.rejects(tools.call("API-retrieve-a-page", { page_id: OTHER }), /refused/);
   await assert.rejects(tools.call("API-patch-page", { page_id: OTHER, properties: {} }), /refused/);
   assert.ok(!notion.sent.some((s) => s.startsWith("PATCH")), "the refused write was never sent");
@@ -920,9 +924,10 @@ test("an unattended session waits until the reset's last write is as old as the 
   assert.equal(unattendedPrompt("catch up"), false);
 });
 
-test("a long scenario has its own time limit: catch-up-unattended 3600 s, weekly 2400 s (CC-447, N5)", () => {
+test("a long scenario has its own time limit: catch-up-unattended 3600 s, weekly 2400 s, catch-up-attended 1500 s (CC-447, N5, CC-556)", () => {
   const byId = Object.fromEntries(scenarios().map((s) => [s.id, s]));
   assert.equal(sessionTimeout(byId["catch-up-unattended"], 1200), 3600);
+  assert.equal(sessionTimeout(byId["catch-up-attended"], 1200), 1500);
   assert.equal(sessionTimeout(byId.weekly, 1200), 2400);
   assert.equal(sessionTimeout(byId.weekly, 5000), 5000, "a longer --timeout still wins");
   assert.equal(sessionTimeout(byId.report, 1200), 1200);

@@ -23,24 +23,26 @@ Run CLI commands as `brain <command> --brain <brain> --json`. Database ids come 
    | Database | Read when |
    |---|---|
    | Areas, Projects, People | always (core) |
-   | Domains | Domains is on (decision 0065): Archived and your edits to a domain come in (no Type: it was removed in 0.16.1, and a Type still in the space isn't read), and a Domain you add in Notion is imported |
+   | Domains | Domains is on (decision 0065): your edits to a domain (Archived included) come in, and a Domain added in Notion is imported |
    | Orgs | Orgs is on |
    | Documents (learned Documents included: there is no Concepts database since 0.9.1) | Documents is on |
    | Goals, Key Results | Planning is on |
    | Tasks | Tasks is on: the tracked tasks, by id (below); and *(Documents)*, when `notion.tasks.properties.document_asked` is mapped, the tasks whose Document asked box is ticked (one query filtered on it); and at a catch-up only, the tasks with no Area ([references/formats.md](references/formats.md), "Tasks with no Area"). Nothing else of the database |
    | Factories | never (decision 0113): the row is the brain's, an edit there stays in Notion, and a row made by hand is never taken in |
-   | Review, Decisions, Questions | never: retired in 0.16.0 (decisions 0096, 0099). Only the 0.16.0 Notion migration reads them, once ([references/review-transition.md](references/review-transition.md)); a plain plan ignores their rows |
+   | Review, Decisions, Questions | never: retired in 0.16.0 (decisions 0096, 0099). Only the 0.16.0 Notion migration reads them, once ([references/review-transition.md](references/review-transition.md)) |
+
+   **Only what the plan reads:** run `brain sync properties` and pass each query, as `filter_properties`, the schema ids of the listed properties its data source has. Ready queries, pages read by id, and queries through a tool without it are read whole.
 
    **Tracked tasks** *(Tasks; decision 0101 §6)*: run `brain sync tracked`, read each entry's task **page by its id** (never a query), and pass one `tasks` row for it as [references/formats.md](references/formats.md), "Reading the tracked tasks and the tasks to keep as documents", says.
 
-   **Tasks to keep as documents** *(Tasks, Documents; decision 0100)*: with `notion.tasks.properties.document_asked` mapped (not `""`), read them as [references/formats.md](references/formats.md), "Reading the tracked tasks and the tasks to keep as documents", says. Nothing else of a task is read here.
+   **Tasks to keep as documents** *(Tasks, Documents; decision 0100)*: with `notion.tasks.properties.document_asked` mapped (not `""`), read them as [references/formats.md](references/formats.md), "Reading the tracked tasks and the tasks to keep as documents", says.
 
    **Example rows** (decision 0084): every row whose title starts with `Example · ` is left out of the snapshot by `brain sync snapshot` (step 3), and nothing in the brain is made from it: read [references/formats.md](references/formats.md), "Example rows", for the match and the report's line.
 
-   A database whose module is off is never read, even when its id is set: `sync plan` would ignore its rows (`MODULE_OFF`). Meetings are not read here. Of the Inbox, read only:
+   A database whose module is off is never read, even with its id set (`sync plan` ignores its rows, `MODULE_OFF`). Meetings are not read here. Of the Inbox, read only:
    - *(Documents)* the rows whose **Document asked** box is ticked (by the Keep as document button) **and** that have a Brain ID, with Document asked, Only keep and Brain ID. `sync plan` turns each into a `document_requests` item for the brain-catch-up skill (step 3.5). A ticked row with no Brain ID isn't taken in yet: the ingest takes it in, with its Only keep, when it is Ready;
    - *(Reports)* nothing since 0.9.1: the **Report rows** are Documents pages with Origin Report (decision 0071). In a space not yet on migration 0019 they are still Inbox rows of Kind Report: read them as below, with `database: "inbox"`.
-   - **every other Inbox row that has a Brain ID**, with its `page_id` and `Brain ID` only (no other property; a query filtered on Brain ID is not empty, paged with `next_cursor`). `sync plan` links a source whose page a run wrote but never recorded, so the next publish updates that page instead of creating a second one (spec/cli.md §5.14.1, §5.14.2). A row with no Brain ID (a capture not yet taken in, a Catch-up row) is not read.
+   - **every other Inbox row that has a Brain ID** (a query filtered on Brain ID is not empty, paged with `next_cursor`). `sync plan` links a source whose page a run wrote but never recorded, so the next publish updates that page instead of creating a second one (spec/cli.md §5.14.1, §5.14.2). A row with no Brain ID (a capture not yet taken in, a Catch-up row) is not read.
 
    *(Reports)* Of Documents, the **Report rows** whose **Refresh asked** box is ticked or whose **What to fix** is not empty: read them as [references/formats.md](references/formats.md), "Reading the Report rows", says. They are the brain-query skill's work: run it for each after step 6, or leave them for the next catch-up and say so.
 
