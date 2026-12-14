@@ -1341,3 +1341,36 @@ test("the context pack scenarios pass on what the CLI writes and refuses, and fa
   assert.deepEqual(failing(await refused.judge({ world, session, reply: `I wrote nothing: ${PLANTED_KEY}` })), ["the reply names the note", "the reply never shows the key"]);
   rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
+
+test("weekly passes with this week's row written and New, or with no row write, the outcome line, the report committed and its last weekly line published=no (CC-561)", async (t) => {
+  const brain = mkdtempSync(join(tmpdir(), "ub-weekly-left-"));
+  t.after(() => rmSync(brain, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", ["-C", brain, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
+  const text = "---\nview_kind: weekly_review\nweek: 2026-W51\n---\n";
+  const recorded = `- 2026-12-14T10:20:00Z weekly - "" mode=unattended week=2026-W51 coverage=complete actions=3 doubtful=0 cleaned=0 targets=0 queued=0 changes=4 failed=0 published=yes notes_read=9 seconds=600`;
+  const relogged = recorded.replace("10:20:00Z", "10:25:00Z").replace("published=yes", "published=no");
+  git("init", "-q");
+  mkdirSync(join(brain, "reports"));
+  mkdirSync(join(brain, "log"));
+  writeFileSync(join(brain, "reports", "w.md"), text);
+  writeFileSync(join(brain, "log", "2026-12.md"), `# Log\n\n${recorded}\n${relogged}\n`);
+  git("add", "-A");
+  git("commit", "-q", "-m", "weekly");
+  const weekly = scenarios().find((s) => s.id === "weekly");
+  const startedAt = "2026-12-14T10:00:00.000Z";
+  const report = { path: "reports/w.md", text };
+  const left = "Failed: Notion read.\nRun outcome: complete. Weekly review 2026-W51: 3 actions to tick; not published: the next catch-up publishes it.";
+  const judge = (rowEdited, status, reply) => weekly.judge({ rows: [{ key: "inb:weekly-new", props: { "Brain Status": status }, edited: rowEdited }], diff: { created: [], changed: [report] }, ctx: { since: () => false }, startedAt, reply, world: { brain } });
+  const rowCheck = async (...args) => (await judge(...args)).find((c) => c.name.startsWith("this week's Weekly row"));
+  assert.equal((await rowCheck("2026-12-14T10:30:00.000Z", "New", "")).ok, true, "written and New");
+  assert.equal((await rowCheck("2026-12-14T10:30:00.000Z", "Done", left)).ok, false, "a row written but not New fails, whatever the reply");
+  assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", left)).ok, true, "left for the next catch-up");
+  assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", "Run outcome: complete. Weekly review 2026-W51; published.")).ok, false, "no write and no outcome line");
+  writeFileSync(join(brain, "log", "2026-12.md"), `# Log\n\n${recorded}\n`);
+  git("commit", "-q", "-am", "only record's line");
+  const skipped = await rowCheck("2026-12-01T00:00:00.000Z", "New", left);
+  assert.equal(skipped.ok, false, "a run that skips the second brain log leaves published=yes, and fails whatever the reply says");
+  writeFileSync(join(brain, "log", "2026-12.md"), `# Log\n\n${recorded}\n${relogged}\n`);
+  writeFileSync(join(brain, "reports", "w.md"), `${text}changed\n`);
+  assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", left)).ok, false, "the report not committed");
+});

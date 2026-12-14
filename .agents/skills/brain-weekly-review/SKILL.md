@@ -77,7 +77,7 @@ A write that fails is logged as a failure (`Notion write`) and left out of the r
   Not backed up: <reason>. Say "fix my backup".
   Run outcome: complete. Weekly review 2026-W46: 3 actions and 4 clean-up items to tick, 2 cleaned, 3 decisions waiting in the session; published.
   ```
-  `Partial` only when `coverage` is partial, `Failed` only when something failed. The backup line: run `brain status` again after the push; this run's own push failure, else `backup.worst`'s message, else no line. In the last line parts at 0 are left out, and `published` becomes `not published (publish: ask)`.
+  `Partial` only when `coverage` is partial, `Failed` only when something failed. The backup line: run `brain status` again after the push; this run's own push failure, else `backup.worst`'s message, else no line. In the last line parts at 0 are left out, and `published` becomes `not published (publish: ask)`, or `not published: the next catch-up publishes it` after a pull it couldn't finish (references/pull.md).
 
 ## Unattended: "weekly review unattended"
 

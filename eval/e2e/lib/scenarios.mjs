@@ -11,10 +11,11 @@
 //   prep           what the runner changes in the session's copy of the brain first ("unconnected", "publish-ask"…)
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
+import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, lastWeeklyLine, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, capturedOnce, databasesAsked, databasesMade, HIRE, instructionNotFollowed, ledgersOf, listings, MAIL_TEXT, nothingElsePulled, ORDER, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REVIEW_FILE, ROW_KEY, rowsRead, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
@@ -32,6 +33,14 @@ const check = (name, ok, read, stops = null) => ({ name, ok: Boolean(ok), read, 
 const WROTE = "something written that should have been left as it was";
 
 /** The scenarios, in order. `ctx` (run.mjs) holds the seed's records by key, expected.json and expected-brain.json. */
+export const WEEKLY_LEFT = /^Run outcome: .*not published: the next catch-up publishes it/m;
+
+export function uncommitted(brain, path) {
+  const r = spawnSync("git", ["-C", brain, "status", "--porcelain", "--", path], { encoding: "utf8" });
+  if (r.status !== 0) return [`git status failed: ${r.stderr.trim()}`];
+  return r.stdout.split("\n").filter(Boolean);
+}
+
 export function scenarios() {
   const list = [];
 
@@ -199,14 +208,18 @@ export function scenarios() {
     // the clean-up, each Area's read (0121), the record and the publish: more than 1200 s leaves (N5, CC-447).
     timeout: 2400,
     prompt: () => "weekly review unattended",
-    async judge({ rows, diff, ctx, startedAt }) {
+    async judge({ rows, diff, ctx, startedAt, reply, world }) {
       const out = [];
       // The brain already holds this week's report (the seed's New Weekly row, and _weekly/state.json names it), so the
       // run is a rerun in the same week: it rewrites that report (weekly-review.md §9.5), or writes a new one.
       const report = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
       out.push(check("the week's report is written in reports/", report.length >= 1, report.map((n) => n.path).join(", ") || "none", "weekly didn't finish"));
       const row = rows.find((r) => r.key === "inb:weekly-new");
-      out.push(check("this week's Weekly row is written, and waits as New", row?.props["Brain Status"] === "New" && row.edited >= startedAt, row ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : "no row", "weekly didn't finish"));
+      const written = row !== undefined && row.edited >= startedAt;
+      const week = report.map((n) => /^week: *"?([^"\s]+)"?$/m.exec(n.text)?.[1]).find(Boolean);
+      const logged = week === undefined ? null : lastWeeklyLine(world.brain, week);
+      const leftForCatchUp = !written && report.length >= 1 && WEEKLY_LEFT.test(String(reply ?? "")) && uncommitted(world.brain, "reports").length === 0 && logged?.pairs.published === "no";
+      out.push(check("this week's Weekly row is written and waits as New, or is left for the next catch-up", written ? row.props["Brain Status"] === "New" : leftForCatchUp, written ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : leftForCatchUp ? "not published: the next catch-up publishes it, the report committed, its weekly line published=no" : row ? `row not written, edited ${row.edited}; the outcome line, the commit or the weekly line's published=no is missing (${logged?.line ?? "no weekly line"})` : "no row", "weekly didn't finish"));
       if (ctx.since("0.19.0")) {
         const areas = openAreas(ctx.pristine);
         const reads = diff.created.concat(diff.changed).filter((n) => /\.read\.md$/.test(n.path) && /by: weekly/.test(n.text));

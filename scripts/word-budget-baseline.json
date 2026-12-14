@@ -1,5 +1,5 @@
 {
-  "block": 2487,
+  "block": 2510,
   "operations": [
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
@@ -69,7 +69,7 @@
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
       "skill": "brain-weekly-review",
-      "words": 3784
+      "words": 3799
     },
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",
