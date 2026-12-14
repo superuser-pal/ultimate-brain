@@ -11,6 +11,7 @@ const REPO = join(import.meta.dirname, "..");
 const READER = ".claude/agents/brain-reader.md";
 const TEMPLATE = join(REPO, "templates/brain", READER);
 const NOW = "2026-12-07T09:30:00Z";
+const TOOLS = "Read, mcp__claude_ai_Gmail__get_message";
 
 async function readersOfTheContract(): Promise<string[]> {
   const spec = await readFile(join(REPO, "spec/capture-and-review.md"), "utf8");
@@ -25,7 +26,7 @@ function limitProblems(name: string, text: string): string[] {
   return [
     ...(attributes.name === name ? [] : ["name"]),
     ...(typeof attributes.description === "string" && attributes.description !== "" ? [] : ["description"]),
-    ...(attributes.tools === "Read" ? [] : ["tools"]),
+    ...(attributes.tools === TOOLS ? [] : ["tools"]),
     ...Object.keys(attributes).filter((key) => !["name", "description", "tools"].includes(key)),
   ];
 }
@@ -36,14 +37,15 @@ test("every sub-agent the contract names as a reader of source text has reading 
   for (const name of readers) assert.deepEqual(limitProblems(name, await readFile(join(REPO, `templates/brain/.claude/agents/${name}.md`), "utf8")), [], name);
 });
 
-test("the tool limit fails on a reader with a shell, a writing, a network or an MCP tool, with no tools key, or with a key that adds tools", async () => {
+test("the tool limit fails on a reader with a shell, a writing, a network or another MCP tool, with no tools key, or with a key that adds tools", async () => {
   const shipped = await readFile(TEMPLATE, "utf8");
-  for (const tool of ["Bash", "Write", "Edit", "WebFetch", "WebSearch", "mcp__notion"]) {
-    assert.deepEqual(limitProblems("brain-reader", shipped.replace("tools: Read", `tools: Read, ${tool}`)), ["tools"], tool);
+  for (const tool of ["Bash", "Write", "Edit", "WebFetch", "WebSearch", "mcp__notion", "mcp__claude_ai_Gmail__get_thread", "mcp__claude_ai_Gmail__search_threads", "mcp__claude_ai_Gmail__send_message", "mcp__claude_ai_Gmail"]) {
+    assert.deepEqual(limitProblems("brain-reader", shipped.replace(`tools: ${TOOLS}`, `tools: ${TOOLS}, ${tool}`)), ["tools"], tool);
   }
-  assert.deepEqual(limitProblems("brain-reader", shipped.replace("tools: Read\n", "")), ["tools"]);
+  assert.deepEqual(limitProblems("brain-reader", shipped.replace(`tools: ${TOOLS}\n`, "")), ["tools"]);
+  assert.deepEqual(limitProblems("brain-reader", shipped.replace(`tools: ${TOOLS}`, "tools: Read")), ["tools"]);
   for (const key of ["memory: project", "mcpServers: [notion]", "skills: [brain-ingest]", "hooks: {}", "permissionMode: bypassPermissions"]) {
-    assert.deepEqual(limitProblems("brain-reader", shipped.replace("tools: Read\n", `tools: Read\n${key}\n`)), [key.split(":")[0]], key);
+    assert.deepEqual(limitProblems("brain-reader", shipped.replace(`tools: ${TOOLS}\n`, `tools: ${TOOLS}\n${key}\n`)), [key.split(":")[0]], key);
   }
 });
 
