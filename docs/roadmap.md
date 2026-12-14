@@ -201,6 +201,18 @@ The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-acce
 | **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes | A2, B1 |
 | **1.0.0 The beta** | No new features. It is released when the complete native run passes in both agents and no trust, data-loss or recovery issue is open. Testers use 1.0.0 itself | B5 |
 
+### How we will check the gateway and the answers it gives
+
+The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563). The release order and beta criteria stay the same.
+
+| When | First question to settle | What depends on the answer |
+|---|---|---|
+| 0.21.0 | Can an app without the query skill find every part of a supported answer? | Before settling the tools, try twelve questions about meetings, updates, changes over time and previous rules (CC-564). One assembled read and a change to historical ordering each need evidence. Neither is promised. |
+| 0.21.0 | Can you trust a citation, retry a capture and still distinguish two messages with identical text? | Check privacy and recovery whichever read wins. Define what the memory counter measures before collecting data. Delivery alone cannot show usefulness. Preserve personal skills and the origin of forwarded evidence. |
+| 0.22.0 | Did sync change only what was agreed? | Measure interrupted writes, intervening edits and restore losses in the existing trial. |
+| 0.23.0 | Do Claude Code and Codex both give complete, cited answers? | Score the twelve answers in the functional run. Use misses to target improvements. Resolve private memory review and the choice about repeated corrections with the author. Check stale reports against changed evidence. |
+| 0.24.0 | Do the same questions work in Spanish? | Repeat a subset and measure search speed at 10,000 notes on both platforms before considering a cache. |
+
 ## After 1.0.0
 
 ### The first month
@@ -210,7 +222,7 @@ The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-acce
 | What the user gets | Group | Bounds |
 |---|---|---|
 | **Key context in Notion.** You see in one place what the brain treats as key, and confirm or correct it there | Upkeep | [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) §4. It builds on what 0.21.0 settles as key context |
-| **Work prepared in another tool.** You hand an agent a piece of work and find it ready as a draft | Doing | The agent prepares and you send |
+| **Work prepared in another tool.** You hand an agent a piece of work and find it ready as a draft | Doing | The agent prepares and you send. Try a client update with private supporting citations for your review and unresolved facts marked as questions |
 | **What the beta shows is needed** for the context to stay current, lean and hands-off | Upkeep | Chosen at the month's scope review |
 
 **Out:** agents that send by themselves or after a yes; planning or running your week; building for an agent framework.
@@ -225,6 +237,8 @@ After the first month there is no fixed horizon. The next set is pulled from the
 | 2 | **Later, if a need shows** (in no order) | Connectors to other databases; Select by a mention; the apps' own schedules; runs started from Notion; one brain on two computers; bookmarks and session artifacts; research dossiers; facts as separate records; typed relations; a search index |
 | On 2027-05-27 | **0116's exclusions reviewed** | Teams and hosting; a second interface; Hermes and other agent platforms |
 | The author's call | **The complete edition** | Outside this repository ([0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §10) |
+
+**Parked after the gateway review.** Revisit shorter passages or following one permitted link only for measured cost or missed evidence. Consider temporary app access and local read history at the trust and privacy review only for a concrete need. Wait for recurring user problems before combining preferences or broadening contradiction detection. Reopen more complex retry or version protocols only on a demonstrated failure. The score cutoff experiment is closed for lack of meaningful savings.
 
 **Dropped:** the coordination profile for several agents, the pipeline starter and the Open Knowledge Format export. An idea of [v2-ideas.md](v2-ideas.md) that is not named here keeps its place there.
 
