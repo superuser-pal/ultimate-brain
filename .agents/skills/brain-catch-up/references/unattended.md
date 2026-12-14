@@ -22,7 +22,7 @@ The next attended session sees the warning in `brain status` and offers the fix.
 
 Then do the read-only pass (step 1), but never interpret a What to fix: in step 8 only note that a `report_fixes` item exists, without working out the proposals its text would become (its report and its refresh then wait, below). Then:
 
-1. **Nothing waiting and nothing failed: stop.** That also means that no place of `brain inputs list --unattended` failed and that its inputs all closed as duplicates or empty. Run `brain inputs finish --run <run>`, and end with the one line `Run outcome: nothing. Nothing waited.` No commit, no Notion write, no log line, no report. A Ready Weekly row with an item not yet decided is waiting work (weekly-ticks.md, "Does the row wait?"); a Weekly row still New is not. A schedule that runs twice a day must leave no noise.
+1. **Nothing waiting and nothing failed: stop.** That also means that no place of `brain inputs list --unattended` failed and that its inputs all closed as duplicates or empty. Run `brain inputs finish --run <run>`, and end with the one line `Run outcome: nothing. Nothing waited.` No commit, no Notion write, no log line, no report. A Ready Weekly row with an item not yet decided is waiting work (weekly-ticks.md, "Does the row wait?"); a Weekly row still New is not. With `settings.publish: auto`, so is a weekly review not yet in Notion, for its publish: in `brain index --json`, a view whose `fields.view_kind` is `weekly_review` and whose `notion` is `null`. A schedule that runs twice a day must leave no noise.
 2. **Take each question's answer from this table** instead of asking:
 
    | The batch would ask about | Unattended |
