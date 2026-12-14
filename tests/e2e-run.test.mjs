@@ -404,6 +404,17 @@ test("the guard's log of a session counts what it sent, what it refused and the 
   assert.deepEqual(guardLogOf(file), { sent: 4, walks: 1, refused: ["REFUSED GET /pages/z refused: z is not inside the test space"], writes: 1 });
 });
 
+test("the guard's log counts a filtered query as a read, as it does a plain one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-log-"));
+  const file = join(dir, "calls.log");
+  writeFileSync(file, [
+    "2026-12-01T00:00:01Z POST /data_sources/y/query?filter_properties=title&filter_properties=a%253Bb API-query-data-source",
+    "2026-12-01T00:00:02Z POST /data_sources/y/query API-query-data-source",
+    "2026-12-01T00:00:03Z PATCH /pages/x API-patch-page",
+  ].join("\n") + "\n");
+  assert.deepEqual(guardLogOf(file), { sent: 3, walks: 0, refused: [], writes: 1 });
+});
+
 test("standing in the brain, git's bookkeeping and a written input are not reads; a listing, a search and a note are", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-inbrain-"));
   const brain = join(w, "brain");
