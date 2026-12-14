@@ -811,7 +811,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 
 ### CC-564 · Twelve questions for the gateway · `todo`
 **Release:** 0.21.0
-**Changelog:** Development only — twelve questions check whether an app without the query skill can find complete, cited evidence.
+**Changelog:** development only: twelve questions check whether an app without the query skill can find complete, cited evidence.
 **Output:** First priority from CC-563. Reuse the reference brain and scoring conventions (0118, 0144). Keep this supplement separate from CC-206's 80 cases. Use three synthetic variants of each question.
 - Meeting preparation. Find the decision, open question and commitment across notes without mixing projects.
 - Client update. Separate shareable progress and risks from internal evidence.
@@ -911,7 +911,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 
 ### CC-563 · Plan the gateway evaluation and the checks through beta · `done` (#681)
 **Release:** 0.21.0
-**Changelog:** Development only — the plan measures whether an app can find complete, cited answers before the gateway tools are settled.
+**Changelog:** development only: the plan measures whether an app can find complete, cited answers before the gateway tools are settled.
 **Output:** Planning only, agreed 2026-12-14 under 0061, 0104, 0140, 0142, 0144 and 0145. Fold the five repository studies and their independent review into the existing release tasks and roadmap. Reuse the reference brain, answer module, capture review, weekly row and run ledger. Preserve the same capabilities on macOS and Windows. No new database, user tool, product contract or release gate.
 **Acceptance:**
 - One evaluation task precedes CC-453. Both a new read and a change to history ordering depend on evidence.
