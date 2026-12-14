@@ -129,7 +129,7 @@ export function guardLogOf(file) {
   const refused = lines.filter((l) => / REFUSED /.test(l));
   const walks = lines.filter((l) => /\(the guard walks up from /.test(l));
   const sent = lines.filter((l) => !/ (REFUSED|RETRY|FAILED|RECOVERED) /.test(l) && !/\(the guard walks up from /.test(l));
-  const writes = sent.filter((l) => / (POST|PATCH|DELETE) /.test(l) && !/\/query /.test(l) && !/search, inside the space|read state/.test(l));
+  const writes = sent.filter((l) => / (POST|PATCH|DELETE) /.test(l) && !/\/query[ ?]/.test(l) && !/search, inside the space|read state/.test(l));
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
 }
 
