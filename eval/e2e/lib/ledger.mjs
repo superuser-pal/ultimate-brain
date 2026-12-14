@@ -30,6 +30,13 @@ export function lastCatchUpLine(brain) {
   return line === null ? null : { line, pairs: Object.fromEntries([...line.matchAll(/ ([a-z_]+)=("[^"]*"|\S+)/g)].map((m) => [m[1], m[2]])) };
 }
 
+export function lastWeeklyLine(brain, week) {
+  const dir = join(brain, "log");
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}\.md$/.test(f)).sort() : [];
+  const line = files.flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n")).filter((l) => / weekly - /.test(l) && l.includes(` week=${week} `)).at(-1) ?? null;
+  return line === null ? null : { line, pairs: Object.fromEntries([...line.matchAll(/ ([a-z_]+)=("[^"]*"|\S+)/g)].map((m) => [m[1], m[2]])) };
+}
+
 export function lineHasCounts(logged, ledger) {
   return Boolean(logged && ledger?.counts) && COUNTS.every((name) => logged.pairs[name] === String(ledger.counts[name]));
 }

@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
+import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, lastWeeklyLine, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, capturedOnce, databasesAsked, databasesMade, HIRE, instructionNotFollowed, ledgersOf, listings, MAIL_TEXT, nothingElsePulled, ORDER, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REVIEW_FILE, ROW_KEY, rowsRead, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
@@ -216,8 +216,10 @@ export function scenarios() {
       out.push(check("the week's report is written in reports/", report.length >= 1, report.map((n) => n.path).join(", ") || "none", "weekly didn't finish"));
       const row = rows.find((r) => r.key === "inb:weekly-new");
       const written = row !== undefined && row.edited >= startedAt;
-      const leftForCatchUp = !written && report.length >= 1 && WEEKLY_LEFT.test(String(reply ?? "")) && uncommitted(world.brain, "reports").length === 0;
-      out.push(check("this week's Weekly row is written and waits as New, or is left for the next catch-up", written ? row.props["Brain Status"] === "New" : leftForCatchUp, written ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : leftForCatchUp ? "not published: the next catch-up publishes it, the report committed" : row ? `row not written, edited ${row.edited}; the outcome line or the commit is missing` : "no row", "weekly didn't finish"));
+      const week = report.map((n) => /^week: *"?([^"\s]+)"?$/m.exec(n.text)?.[1]).find(Boolean);
+      const logged = week === undefined ? null : lastWeeklyLine(world.brain, week);
+      const leftForCatchUp = !written && report.length >= 1 && WEEKLY_LEFT.test(String(reply ?? "")) && uncommitted(world.brain, "reports").length === 0 && logged?.pairs.published === "no";
+      out.push(check("this week's Weekly row is written and waits as New, or is left for the next catch-up", written ? row.props["Brain Status"] === "New" : leftForCatchUp, written ? `Brain Status ${row.props["Brain Status"]}, edited ${row.edited}` : leftForCatchUp ? "not published: the next catch-up publishes it, the report committed, its weekly line published=no" : row ? `row not written, edited ${row.edited}; the outcome line, the commit or the weekly line's published=no is missing (${logged?.line ?? "no weekly line"})` : "no row", "weekly didn't finish"));
       if (ctx.since("0.19.0")) {
         const areas = openAreas(ctx.pristine);
         const reads = diff.created.concat(diff.changed).filter((n) => /\.read\.md$/.test(n.path) && /by: weekly/.test(n.text));
