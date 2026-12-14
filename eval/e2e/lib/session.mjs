@@ -123,6 +123,11 @@ export function helpersOf(parsed) {
   }));
 }
 
+export function mailBodiesOf(parsed) {
+  return parsed.calls.filter((c) => !c.parent && /^mcp__.+__get_(thread|message)$/.test(c.tool ?? "") && !["METADATA_ONLY", "MINIMAL"].includes(c.input?.messageFormat))
+    .map((c) => ({ tool: c.tool, input: c.input }));
+}
+
 /** The guard's log for one session: every call it sent (each proven inside the space) and every call it refused. */
 export function guardLogOf(file) {
   const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
@@ -205,7 +210,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
     agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
-    ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed) } : {}),
+    ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed), mailBodies: mailBodiesOf(parsed) } : {}),
     violations, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };

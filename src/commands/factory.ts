@@ -228,7 +228,8 @@ export const factoryOverviewCommand: Command = {
     const written = args.options.written as string | undefined;
     if (written === undefined) return { data: { heading: "Overview", markdown, sha256, as_of: asOf, folder: read.folder, tasks: read.tasks, unchanged }, warnings, human: markdown };
 
-    if (written !== sha256) throw new BrainError("STALE_RECORD", `The folder or the tasks of ${entry.name} changed since this overview was built: build it and write it again`);
+    const hexOf = (hash: string) => hash.replace(/^sha256:/, "");
+    if (hexOf(written) !== hexOf(sha256)) throw new BrainError("STALE_RECORD", `--written ${written} isn't this overview's hash (${sha256}): build it and write it again`);
     const overview: OverviewRecord = unchanged ? { ...entry.overview!, folder: read.folder!, tasks: read.tasks } : { as_of: asOf, by: input.by, sha256, folder: read.folder!, tasks: read.tasks };
     const next = orderedFactory({ ...entry, overview, ...(!unchanged && entry.published !== undefined ? { published: { ...entry.published, "Overview as of": { start: asOf, end: null } } } : {}) });
     if (!isDeepStrictEqual(next, orderedFactory(entry))) {

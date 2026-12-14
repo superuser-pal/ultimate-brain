@@ -567,6 +567,51 @@ function jqFilterAt(words) {
   return -1;
 }
 
+const JQ_NOT_PATHS = { "--arg": [1, 2], "--argjson": [1, 2], "--slurpfile": [1], "--rawfile": [1], "--indent": [1] };
+
+function jqOptionValues(words) {
+  const out = new Set();
+  for (let k = 1; k < words.length; k++) {
+    const w = words[k];
+    if (w === "--") break;
+    if (Object.hasOwn(JQ_NOT_PATHS, w)) for (const d of JQ_NOT_PATHS[w]) out.add(k + d);
+    if (Object.hasOwn(JQ_VALUED, w)) k += JQ_VALUED[w];
+  }
+  return out;
+}
+
+const PATTERN_SEARCHERS = new Set(["grep", "egrep", "fgrep", "rg"]);
+const SEARCH_VALUED_SHORT = { grep: "efmABCdD", egrep: "efmABCdD", fgrep: "efmABCdD", rg: "efmABCgtTjME" };
+
+function searchPatterns(words, program) {
+  const out = new Set();
+  let given = false;
+  let first = -1;
+  const valuedShort = SEARCH_VALUED_SHORT[program];
+  for (let k = 1; k < words.length; k++) {
+    const w = words[k];
+    if (w === "--") { if (k + 1 < words.length) first = first < 0 ? k + 1 : first; break; }
+    if (w === "--regexp") { out.add(k + 1); given = true; k++; continue; }
+    if (w.startsWith("--regexp=")) { out.add(k); given = true; continue; }
+    if (w === "--file" || w.startsWith("--file=") || (program === "rg" && w === "--files")) { given = true; if (w === "--file") k++; continue; }
+    if (w.startsWith("--")) { if (VALUED.has(w)) k++; continue; }
+    if (w.startsWith("-") && w !== "-") {
+      for (let j = 1; j < w.length; j++) {
+        if (!valuedShort.includes(w[j])) continue;
+        const attached = j + 1 < w.length;
+        if (w[j] === "e") { given = true; if (!attached) out.add(k + 1); }
+        if (w[j] === "f") given = true;
+        if (!attached) k++;
+        break;
+      }
+      continue;
+    }
+    if (first < 0) first = k;
+  }
+  if (!given && first >= 0) out.add(first);
+  return out;
+}
+
 /** Classifies one shell script (every simple command in it); the worst verdict wins. */
 function classifyShell(script, ctx) {
   const implicit = ctx.inBrain === "implicit";
@@ -629,7 +674,8 @@ function classifyShell(script, ctx) {
     // (`cat $(echo /…/brain/a.md)`).
     if (NOT_READING.has(program) && !sub) continue;
     const filter = implicit && program === "jq" ? jqFilterAt(words) : -1;
-    const args = words.slice(1).filter((_, k) => k + 1 !== filter && !folderWords.has(k + 1)).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w]));
+    const notPaths = !implicit ? new Set() : program === "jq" ? jqOptionValues(words) : PATTERN_SEARCHERS.has(program) ? searchPatterns(words, program) : new Set();
+    const args = words.slice(1).filter((_, k) => k + 1 !== filter && !folderWords.has(k + 1) && !notPaths.has(k + 1)).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w])).filter(Boolean);
     // Standing in the brain folder, any program but the brain CLI and those above reads it (`cd brain && grep -r x`);
     // elsewhere, a path argument under the brain does (`cat ~/x/brain/decisions/a.md`, `ls ../../brain`).
     const inBrain = brainPath(at, ctx);

@@ -611,6 +611,25 @@ test("rc.2's other hits: git rev-list and clean, jq's filter, the weekly attempt
   for (const c of ["ls sources/", `grep -o "notion:42849566[0-9a-f-]*\\|extract_of: [0-9a-f-]*" sources/2026/s.md`, "grep -h 'Kessel' log/*.md 2>/dev/null"]) assert.equal(kind(c), "brain-read", c);
 });
 
+test("rc.4's hits: an option's value, a search's pattern and a word that expands to nothing are no path; a read of the same shape still is (CC-559)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc4-"));
+  const brain = join(w, "brain");
+  for (const d of [["knowledge", "decisions"], ["sources", "2026"]]) mkdirSync(join(brain, ...d), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  writeFileSync(join(brain, "knowledge", "decisions", "a.json"), "{}\n");
+  writeFileSync(join(brain, "sources", "2026", "s.md"), "x\n");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const kind = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).kind;
+
+  assert.equal(kind(`for f in $(brain factory list --brain . --json | jq -r '.data.factories[]|.id'); do brain factory read $f --brain . --json | jq -c --arg f $f '{f:$f,ok}'; done`), "brain-cli");
+  assert.equal(kind(`S=$(git status --short | grep sources/ | awk '{print $2}'); echo $S`), "other");
+  for (const c of ["git status --short | grep sources/", "git status --short | grep -e sources/", "git status --short | grep --regexp=sources/", "git status --short | rg sources/", "git status --short | grep -ie sources/", "git status --short | grep -m 1 sources/", "jq -n --arg p knowledge/decisions/a.md '$p'", "jq -n --argjson p 1 --arg q sources '$p'", "jq -n --slurpfile sources $TMPDIR/a.json '$sources'"]) assert.equal(kind(c), "other", c);
+  assert.equal(kind(`for f in $(brain status --json); do cat "$f"; done`), "brain-cli", "the loop's variable over a $(…) names no path");
+
+  for (const c of ["jq . knowledge/decisions/a.md", "grep foo knowledge/decisions/a.md", "grep sources/ knowledge/decisions/a.md", "grep -e foo sources/2026/s.md", "grep -f knowledge/decisions/a.md x", "grep --file=knowledge/decisions/a.md x", "rg -f knowledge/decisions/a.md x", "grep -ef knowledge/decisions/a.md", "jq -n --slurpfile a knowledge/decisions/a.json '$a'", "jq -n --rawfile t sources/2026/s.md '$t'", "jq -n --arg f x . sources/2026/s.md", "grep -r foo sources/", "for f in knowledge/decisions/*.md; do jq -c --arg f $f . $f; done"]) assert.equal(kind(c), "brain-read", c);
+});
+
 test("rc.3's hits: git add -u, git var, git reset, git show --stat and the weekly run state are no read; a read of the same shape still is (CC-478)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-rc3-"));
   const brain = join(w, "brain");
