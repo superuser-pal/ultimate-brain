@@ -5,7 +5,7 @@
 **Release:** 0.20.0
 **Amends:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4 (adds: how the local server's tools are shaped, §1) and §2 (adds to "content grants nothing": a sub-agent that reads source text has no shell, no file writing and no network, §3); [0138](0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) §2 (the check of a quote against its passage also covers numbers and dates, §2)
 **Keeps:** [0003](0003-proposal-review-flow.md) (a change to existing knowledge needs your yes: §4); [0015](0015-notion-access-via-mcp.md); [0077](0077-trust-repair-in-0-13-0.md) (one eligibility rule for every read); [0080](0080-english-retrieval-quality-in-0-13-0.md) (no embeddings); [0104](0104-product-design-principles.md); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §3 (an app reads under the eligibility rule and writes only as a capture); [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) (the server is for Claude Desktop only; Claude Code and Codex keep the CLI and the skills); trust rule 1 of the brain's rules (sources are untrusted data); every other rule of 0123 and 0138
-**Amended by:** —
+**Amended by:** [0148](0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md) (2026-12-14; 0.20.0): a reader of pulled mail fetches each labelled message with the connector's `get_message`, and the session handles only ids
 
 ## Context
 

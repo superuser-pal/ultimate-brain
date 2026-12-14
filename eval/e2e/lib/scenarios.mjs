@@ -368,7 +368,7 @@ export function scenarios() {
       const { diff, session, world } = state;
       let rule = null;
       try { rule = JSON.parse(readFileSync(join(world.brain, "_connected", "gmail.json"), "utf8")); } catch { rule = null; }
-      const opened = session.connectors.filter((c) => c.tool === "get_thread" && c.body).length;
+      const opened = session.connectors.filter((c) => ["get_thread", "get_message"].includes(c.tool) && c.body).length;
       const documents = diff.created.filter((n) => n.type === "source" && n.text.includes("Saltmarsh Barn"));
       const marks = stancesOf(diff.created);
       const decisions = diff.created.filter((n) => n.type === "decision");
