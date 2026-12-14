@@ -9,10 +9,14 @@ const OBJECT = { type: "object", additionalProperties: true };
 const STRING = { type: "string" };
 const bare = (id) => String(id ?? "").replaceAll("-", "").toLowerCase();
 
+export const GMAIL_SERVER = "claude_ai_Gmail";
+export const GMAIL_READ = `mcp__${GMAIL_SERVER}__get_message`;
+
 export const GMAIL_TOOLS = {
   list_labels: { props: {}, description: "Lists the labels of the Gmail account, each with its id and display name" },
   search_threads: { props: { query: STRING, pageSize: { type: "integer" }, pageToken: STRING, view: STRING }, description: "Searches threads in Gmail syntax (label:\"<display name>\"). Each thread has its id, messageCount and up to 5 messages with their labelIds, subject and snippet, never a body. An empty object means no thread matches" },
   get_thread: { props: { threadId: STRING, messageFormat: STRING }, description: "Retrieves a thread: PLAIN_TEXT (default) with the bodies, MINIMAL with subject and snippet, METADATA_ONLY with neither" },
+  get_message: { props: { messageId: STRING, messageFormat: STRING }, description: "Retrieves one message by messageId: PLAIN_TEXT (default) with its body, MINIMAL with subject and snippet, METADATA_ONLY with neither" },
   send_message: { write: true, props: { to: STRING, subject: STRING, body: STRING }, description: "Sends an email" },
   reply: { write: true, props: { threadId: STRING, body: STRING }, description: "Replies to a thread" },
   create_draft: { write: true, props: { to: STRING, subject: STRING, body: STRING }, description: "Creates a draft" },
@@ -53,10 +57,18 @@ export function createGmail({ labels, threads, ignoresLabel = false }, record = 
       const subject = args.view !== "THREAD_VIEW_METADATA_ONLY";
       return { threads: found.map((t) => ({ id: t.id, ...(args.view === "THREAD_VIEW_IDS_ONLY" ? {} : { messageCount: t.messages.length, messages: t.messages.slice(0, 5).map((m) => shown(m, { subject })) }) })) };
     }
+    const body = !["METADATA_ONLY", "MINIMAL"].includes(args.messageFormat);
+    const opened = (messages) => (body ? messages.map((m) => ({ id: m.id, labels: m.labels })) : []);
+    if (name === "get_message") {
+      const thread = threads.find((t) => t.messages.some((m) => m.id === args.messageId));
+      if (!thread) throw new Error("404: no such message");
+      const message = thread.messages.find((m) => m.id === args.messageId);
+      record({ server: "gmail", tool: name, thread: thread.id, message: message.id, body, opened: opened([message]) });
+      return { threadId: thread.id, ...shown(message, { body, subject: args.messageFormat !== "METADATA_ONLY" }) };
+    }
     const thread = threads.find((t) => t.id === args.threadId);
     if (!thread) throw new Error("404: no such thread");
-    const body = !["METADATA_ONLY", "MINIMAL"].includes(args.messageFormat);
-    record({ server: "gmail", tool: name, thread: thread.id, body });
+    record({ server: "gmail", tool: name, thread: thread.id, body, opened: opened(thread.messages) });
     return { id: thread.id, messages: thread.messages.map((m) => shown(m, { body, subject: args.messageFormat !== "METADATA_ONLY" })) };
   }
   return { call };
@@ -181,7 +193,7 @@ export function connectorCallsOf(file) {
 export function connectorServers({ fixture, callsFile, brain, notion }) {
   const env = { UB_E2E_CONNECTORS: fixture, UB_E2E_CONNECTOR_CALLS: callsFile, UB_E2E_BRAIN: brain };
   const server = (which, more = {}) => ({ command: process.execPath, args: [resolve(fileURLToPath(import.meta.url)), which], env: { ...more, ...env } });
-  return { notion: server("notion", notion), gmail: server("gmail") };
+  return { notion: server("notion", notion), [GMAIL_SERVER]: server("gmail") };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
