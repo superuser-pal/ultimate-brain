@@ -580,7 +580,10 @@ test("factory overview --written refuses a brain with uncommitted changes (DIRTY
   const input = { by: "catch-up", plan: "One thing." };
   const { sha256 } = await overviewOf(c, id, input);
   const written = async (hash: string) => c.call(["factory", "overview", id, "--input", await c.file(input), "--written", hash]);
-  assert.equal((await written(sha("other"))).json.error?.code, "STALE_RECORD");
+  const stale = await written(sha("other"));
+  assert.equal(stale.json.error?.code, "STALE_RECORD");
+  assert.equal(stale.json.error?.message, `--written ${sha("other")} isn't this overview's hash (${sha256}): build it and write it again`);
+  assert.equal((await written(sha("other").slice("sha256:".length))).json.error?.code, "STALE_RECORD");
   await writeFile(join(c.dir, "index.md"), "changed by hand\n");
   const dirty = await written(sha256);
   assert.deepEqual([dirty.code, dirty.json.error?.code], [5, "DIRTY_TREE"]);
@@ -606,6 +609,20 @@ test("factory overview: taken tasks come first, their state changes the hash, an
   assert.ok(after.markdown.includes("Done lately: Speed up login (10 Dec)\n"), after.markdown);
   assert.ok((await overviewOf(c, id, { by: "session", plan: "Login." }, "2026-12-24T09:00:00Z")).markdown.includes("Done lately"));
   assert.equal((await overviewOf(c, id, { by: "session", plan: "Login." }, "2026-12-25T09:00:00Z")).markdown.includes("Done lately"), false);
+});
+
+test("factory overview --written takes the hash with or without its sha256: prefix", async (context) => {
+  const c = await setup(context);
+  const { path, id } = await plain(context, c, ["--plan", "PLAN.md"]);
+  await writeFile(join(path, "PLAN.md"), "- [ ] One\n");
+  await c.commitBrain();
+  const input = { by: "catch-up", plan: "One thing." };
+  const { sha256 } = await overviewOf(c, id, input);
+  assert.ok(sha256.startsWith("sha256:"));
+  const bare = await overviewOf(c, id, input, NOW, ["--written", sha256.slice("sha256:".length)]);
+  assert.equal(bare.entry.overview.sha256, sha256);
+  const prefixed = await overviewOf(c, id, input, NOW, ["--written", sha256]);
+  assert.equal(prefixed.entry.overview.sha256, sha256);
 });
 
 test("factory read: changed is true when only a taken task's status or title changed, and false again once the overview is written", async (context) => {
