@@ -39,6 +39,14 @@ export function checkPreparedEdit(cliAt) {
       cli("sync", "snapshot", "--input", file("inbox.receipts.1.json", { object: "list", results: rows, has_more: false, next_cursor: null }), "--output", snapshot);
       return cli("sync", "plan", "--input", snapshot);
     };
+    const projectPath = join(root, "projects/acme-website/project.md");
+    const proposalPath = join(root, proposal.path);
+    for (const [path, from, to, reason] of [[projectPath, "budget: 80000 EUR", "budget: 82000 EUR", "BASELINE_CHANGED"], [proposalPath, "81000 EUR", "83000 EUR", "BINDING_CHANGED"]]) {
+      const original = readFileSync(path, "utf8");
+      writeFileSync(path, original.replace(from, to));
+      assert.equal(plan(pages).conflicts[0].code, reason);
+      writeFileSync(path, original);
+    }
     const prepared = plan(pages);
     assert.equal(prepared.receipts.length, 1);
     assert.equal(prepared.receipts[0].pages.length, 2);
@@ -46,6 +54,7 @@ export function checkPreparedEdit(cliAt) {
     git("commit", "-qm", "Prepare correction");
     const applied = cli("sync", "apply", "--input", file("apply.json", prepared));
     assert.equal(applied.summary.applied, 1);
+    assert.match(git("log", "-1", "--format=%B"), /^Op: op-/m);
     assert.match(readFileSync(join(root, "projects/acme-website/project.md"), "utf8"), /budget: 81000 EUR/);
     const head = git("rev-parse", "HEAD");
     const replay = plan(pages);

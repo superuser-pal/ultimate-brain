@@ -1,3 +1,4 @@
+import { BrainError } from "./errors.ts";
 import { applyAll } from "./apply.ts";
 import { receiptProblem } from "./prepared-edit.ts";
 import { commitJournaled } from "./journal.ts";
@@ -133,11 +134,22 @@ export async function applyBoundPlan(workspace: Workspace, request: ApplyRequest
       results[step.list].set(step.key, { ...step.head, ...run.items[step.key], changed: [], ...(earlier.has(step.key) ? { earlier: true } : {}) });
       continue;
     }
+    const before = step.list === "receipts" && !dryRun ? workspace.checkpoint() : undefined;
     const { log = [], ...ran } = execute(workspace, step, request.resumed !== undefined, run.notes);
-    const written = ran.changed.length > 0 ? workspace.changedPaths : [];
+    let written = ran.changed.length > 0 ? workspace.changedPaths : [];
     if (!dryRun && written.length > 0) {
-      if (step.list === "receipts") await commitJournaled(workspace.root, workspace, log, now, "sync: apply prepared fact correction");
-      else await workspace.commit(log, now);
+      if (before) {
+        try {
+          await commitJournaled(workspace.root, workspace, log, now, "sync: apply prepared fact correction");
+        } catch (error) {
+          if (!(error instanceof BrainError) || error.code !== "DIRTY_TREE") throw error;
+          workspace.restore(before);
+          ran.result = "failed";
+          ran.reason = error.code;
+          ran.changed = [];
+          written = [];
+        }
+      } else await workspace.commit(log, now);
     }
     for (const path of written) changedPaths.add(path);
     if (!dryRun) recordHashes(workspace, run, written, ran.result === "already" ? ran.written_note : undefined);

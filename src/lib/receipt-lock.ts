@@ -14,7 +14,7 @@ export async function withReceiptLock<T>(root: string, work: () => Promise<T>): 
     for await (const line of lines) {
       if (line === "prepare: ok") return await work();
     }
-    throw new BrainError("PLAN_STALE", "Could not lock this Git brain for receipt processing. Retry after the other writer finishes.");
+    throw new BrainError("PLAN_STALE", "Could not lock the Git ref refs/ultimate-brain/receipt-lock. Check that the brain is a Git repository and whether another Git writer is active or left a lock.");
   } finally {
     child.stdin.end("abort\n");
     lines.close();

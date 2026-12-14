@@ -23,7 +23,7 @@ The properties a pull asks Notion for, per database, so that each query reply ho
 | every one but `inbox`, `key_results` and `tasks` | `Name`, `Summary`, `Lifecycle` (not on Domains, Areas, Goals, Projects and Orgs, which have none, `note-new`), `Brain ID`, then the properties `sync plan` compares for its type (§5.14.1: Areas `Domain`; Domains `Org`; Goals `Why`, `Deadline`, `Area`; Projects `Key Facts`, `Area`, `Goal`, `Client`, `People`; People `Role`, `Org`; Documents `Project`, `Area`), then its Notion-owned fields (Domains and Areas `Archived`; Goals `Status`, `Progress`, `Archived`; Projects `Status`, `Priority`, `Dates`, `Archived`; People `Email`; Orgs `Relationship`, `Website`, `Archived`) |
 | `documents`, also | `Accepted` (§5.14.7 selects its rows from this read), `Refresh asked`, `Refresh`, `What to fix` (the Report rows, §5.14.10) |
 | `key_results` | `Name`, `Kind`, `Goal`, `Start`, `Current`, `Target`, `Unit`, `Done`, `Due` |
-| `inbox` | `Brain ID`, `Document asked`, `Only keep`, `Refresh asked`, `Refresh`, `What to fix` |
+| `inbox` | `Brain ID`, `Document asked`, `Only keep`, `Submission ID`, `Refresh asked`, `Refresh`, `What to fix` |
 | `tasks` | the mapped `title`, `document_asked`, `project`, `area`, `status` and, with Factories on, `factory` of `notion.tasks.properties`, each that isn't `""` |
 
 That is every property `sync snapshot` keeps of a reply (§5.14.10) and `sync plan` reads. A property of another kind (a rollup, a formula, a relation the plan doesn't compare) is never asked for. The two `ready` queries of a catch-up (`meetings.ready`, `inbox.ready`) and the pages read by id are not covered: they are read as before.
