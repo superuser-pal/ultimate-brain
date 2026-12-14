@@ -773,6 +773,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-461 | Connected sources pulled on a schedule: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `todo` |
 | CC-462 | Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `spec/schema.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `todo` |
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, the fork | after 0.20.0 is released, with CC-499's numbers and the author's answer first | `todo` |
+| CC-563 | Plan the gateway evaluation and the checks through beta | this plan, docs/roadmap.md | before the gateway evaluation | `in progress` |
 | CC-453 | The MCP server, the registry and the key layer: the contract, less the packs | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md`, `spec/retrieval.md`, `docs/notion-space-design.md` | after the scope review | `todo` |
 | CC-454 | The MCP server and the key layer: the CLI and the desktop extension | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-453 | `todo` |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `todo` |
@@ -889,6 +890,14 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** from #553, the kind of fault CC-506 fixes in the scheduler. Each of the eight sites the issue lists catches only the expected case (Git's exit 1 for an unset key or no match, a missing path, a repository with no commit yet) and reports any other failure with a keyed error. The contract names a code where one is new. No other behaviour changes.
 **Acceptance:** for each site, one test of the expected case, unchanged, and one of a real failure, reported; the PR lists the sites, with any other found on the way; #553 is closed by the merge; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
+### CC-563 · Plan the gateway evaluation and the checks through beta · `in progress`
+**Release:** 0.21.0
+**Changelog:** Development only — the plan measures whether an app can find complete, cited answers before the gateway tools are settled.
+**Output:** Planning only, agreed 2026-12-14 under 0061, 0104, 0140, 0142, 0144 and 0145. Fold the five repository studies and their independent review into the existing release tasks and roadmap. Reuse the reference brain, answer module, capture review, weekly row and run ledger. Preserve the same capabilities on macOS and Windows. No new database, user tool, product contract or release gate.
+**Acceptance:**
+- One evaluation task precedes CC-453. Both a new read and a change to history ordering depend on evidence.
+- The existing tasks carry the privacy, recovery, delivery, sync, learning, language and beta checks. Leave open product choices with the author.
+- The roadmap keeps the release sequence, beta criteria and first-month scope. Record the draft example and what stays parked.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
