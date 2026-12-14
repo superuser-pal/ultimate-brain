@@ -273,6 +273,8 @@ There is no Questions database from 0.16.0 (§3.8, [0099](../decisions/0099-noti
 There is no Review database from 0.16.0 ([0096](../decisions/0096-one-place-to-decide.md)): proposals are decided in the agent session ([spec/capture-and-review.md](../spec/capture-and-review.md) §7). The 0.16.0 migration ([0027](../notion/migrations/0027-one-place-to-decide.md)) first applies the decisions you already made on its rows, then archives the database and its page, removes Home's "What's waiting for you?" view and the Review relations on Areas and Meetings, and removes `review` from `brain.json`'s `notion.databases`; nothing is deleted (§7.9 there). Its design up to 0.15.x is in Git history (`git show v0.15.1:docs/notion-space-design.md`).
 
 ### 3.11 Inbox
+
+Optional Save to brain receipts use a text property named **Submission ID**. The button copies the prepared page ID here. The local proposal supplies the target and approved value. Configure the button only in a user-controlled Inbox. Ordinary captures remain free form. See [the receipt contract](../spec/cli.md#prepared-project-fact-receipts-0240-cc-565).
 Everything that came into the brain except meetings, which have their own database (0037). Your quick captures land here as **Ready**; every document, email, chat or note the brain ingests gets a row, created as **Done**, so **History** shows what came in and what the brain learned from it.
 
 | Property | Type | Owner |

@@ -1,3 +1,7 @@
+import { withReceiptLock } from "../lib/receipt-lock.ts";
+import { isDeepStrictEqual } from "node:util";
+import { preparedFingerprint, receiptProblem, submissionKey } from "../lib/prepared-edit.ts";
+import { databaseId } from "../lib/modules.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { assertNoProblems, isRecord, readJsonInput, unknownKeys } from "../lib/input.ts";
@@ -123,5 +127,33 @@ export const proposalSettleCommand: Command = {
     if (!dryRun) await workspace.commit(log, now);
     const human = settled.map((item) => `${item.result} ${item.proposal}${item.reason === undefined ? "" : ` (${item.reason})`}\n`).join("");
     return { data: { settled, dry_run: dryRun }, exitCode: settled.some((item) => item.result === "failed") ? 1 : 0, human: human || "Nothing to settle.\n" };
+  },
+};
+
+export const proposalBindReceiptCommand: Command = {
+  name: "proposal bind-receipt", usage: "brain proposal bind-receipt <proposal> <prepared-page-uuid> [--json]",
+  summary: "Bind one prepared project fact change to its Inbox submission.", options: {}, maxPositionals: 2, needsBrain: true,
+  async run({ args, brain, now }) {
+    const [id, page] = args.positionals;
+    const submission = submissionKey(page);
+    return withReceiptLock(brain!.root, async () => {
+      const workspace = await Workspace.open(brain!);
+      const inbox = databaseId(workspace.config, "inbox");
+      if (!id || !submission || !inbox) throw new BrainError("USAGE", "A proposal, prepared page UUID and configured Inbox are required");
+      const note = workspace.get(id);
+      if (!note || note.type !== "proposal" || note.attributes.kind !== "update_fact") throw new BrainError("INPUT_INVALID", "Expected an update_fact proposal");
+      const binding = { submission, inbox, fingerprint: preparedFingerprint(note) };
+      const owners = workspace.notes.filter((n) => isRecord(n.attributes.receipt_binding) && n.attributes.receipt_binding.submission === submission);
+      if (owners.some((owner) => owner.id !== id) || (note.attributes.receipt_binding !== undefined && !isDeepStrictEqual(note.attributes.receipt_binding, binding))) throw new BrainError("INPUT_INVALID", "This proposal or submission already has a different binding");
+      if (!owners.length) {
+        const document = workspace.edit(note);
+        document.attributes.receipt_binding = binding;
+        workspace.save(note.path, document);
+        const problem = receiptProblem(workspace, workspace.get(id)!, submission);
+        if (problem) throw new BrainError("INPUT_INVALID", problem);
+        await workspace.commit([], now);
+      }
+      return { data: { proposal: id, submission }, human: `Prepared ${id}\n` };
+    });
   },
 };

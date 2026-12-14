@@ -1,3 +1,4 @@
+import { withReceiptLock } from "../lib/receipt-lock.ts";
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "../lib/input.ts";
 import { applyTransition, buildPlan, pullProperties, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
 import type { RenderItem, RowStates, SyncPlan } from "../lib/sync.ts";
@@ -111,7 +112,7 @@ export const syncPlanCommand: Command = {
 async function planOfPull(workspace: Workspace, raw: unknown): Promise<SyncPlan & { binding: Binding }> {
   const { digest, snapshot, pull, bound, matched } = await requireCurrentSnapshot(workspace, raw);
   const plan = buildPlan(workspace, snapshot);
-  const compared = [...new Set([...matched.map((note) => note.id), ...plan.updates.map((item) => String(item.id))])].sort(compareCodePoints);
+  const compared = [...new Set([...matched.map((note) => note.id), ...plan.updates.map((item) => String(item.id)), ...(plan.receipts ?? []).flatMap((item) => [item.target, item.proposal])])].sort(compareCodePoints);
   return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: { review_transition: false, questions_transition: false } });
 }
 
@@ -139,27 +140,30 @@ export const syncApplyCommand: Command = {
     if (input === undefined) throw new BrainError("USAGE", "sync apply needs --input");
     const verifiedPath = args.options.verified as string | undefined;
     const recordOnly = args.options["record-only"] === true; const skipConflicted = args.options["skip-conflicted"] === true; const dryRun = args.options["dry-run"] === true;
-    const workspace = await Workspace.open(brain!);
     const { plan, binding, questionStatus } = await readPlan(input, "sync apply", brain!.root);
     const verified = verifiedPath === undefined ? [] : parseVerified(await readJsonInput(verifiedPath, "sync apply"));
     const hold = [...new Set((args.options.hold as string[] | undefined) ?? [])];
-    if (isTransition(binding)) {
-      assertNoProblems(transitionProblems(plan));
-      checkWordingArguments(plan, verified, hold, {});
-      const data = applyTransition(workspace, plan, now, recordOnly, skipConflicted);
-      if (questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, questionStatus, now));
-      workspace.refuseUnreadableAgreed();
-      const warnings = lintWarnings(workspace.warnings());
-      const { log, ...output } = data;
-      let op: string | undefined;
-      if (!dryRun && writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, log as [], now, "sync apply: review decisions");
-      else if (!dryRun) await workspace.commit(log as [], now);
-      return applied({ dry_run: dryRun, plan: binding.id, ...(op === undefined ? {} : { op }), ...output }, warnings);
-    }
-    if (questionStatus !== undefined) assertNoProblems([{ pointer: "/question_status", message: "is made by a questions-transition plan only" }]);
-    const resumed = requireApplicable(binding, await readPull(brain!.root), { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
-    const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!) });
-    return applied({ dry_run: dryRun, ...data }, lintWarnings(workspace.warnings(changed)));
+    const apply = async () => {
+      const workspace = await Workspace.open(brain!);
+      if (isTransition(binding)) {
+        assertNoProblems(transitionProblems(plan));
+        checkWordingArguments(plan, verified, hold, {});
+        const data = applyTransition(workspace, plan, now, recordOnly, skipConflicted);
+        if (questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, questionStatus, now));
+        workspace.refuseUnreadableAgreed();
+        const warnings = lintWarnings(workspace.warnings());
+        const { log, ...output } = data;
+        let op: string | undefined;
+        if (!dryRun && writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, log as [], now, "sync apply: review decisions");
+        else if (!dryRun) await workspace.commit(log as [], now);
+        return applied({ dry_run: dryRun, plan: binding.id, ...(op === undefined ? {} : { op }), ...output }, warnings);
+      }
+      if (questionStatus !== undefined) assertNoProblems([{ pointer: "/question_status", message: "is made by a questions-transition plan only" }]);
+      const resumed = requireApplicable(binding, await readPull(brain!.root), { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
+      const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!) });
+      return applied({ dry_run: dryRun, ...data }, lintWarnings(workspace.warnings(changed)));
+    };
+    return plan.receipts?.length && !dryRun ? withReceiptLock(brain!.root, apply) : apply();
   },
 };
 

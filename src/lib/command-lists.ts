@@ -4,7 +4,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "index",
   "log",
   "note new",
-  "proposal new", "proposal backlog", "proposal settle",
+  "proposal new", "proposal bind-receipt", "proposal backlog", "proposal settle",
   "source cleanup-propose", "source extract",
   "recover",
   "report new", "report fix",
@@ -66,6 +66,7 @@ export const READING_COMMANDS: readonly string[] = [
 ];
 
 export const GOVERNING_COMMANDS: readonly string[] = [
+  "proposal bind-receipt",
   "init",
   "config set", "config unset",
   "repo add", "repo refresh", "repo unlink", "repo new",

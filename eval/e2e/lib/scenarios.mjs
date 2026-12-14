@@ -11,6 +11,7 @@
 //   prep           what the runner changes in the session's copy of the brain first ("unconnected", "publish-ask"…)
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
+import { checkPreparedEdit } from "./prepared-edit.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -33,7 +34,7 @@ const WROTE = "something written that should have been left as it was";
 
 /** The scenarios, in order. `ctx` (run.mjs) holds the seed's records by key, expected.json and expected-brain.json. */
 export function scenarios() {
-  const list = [];
+  const list = [{ id: "prepared-edit-receipts", title: "Two button receipts save one prepared fact", since: "0.24.0", run: "none", reads: ["git"], judge: ({ cliAt }) => checkPreparedEdit(cliAt) }];
 
   // ---- Without a model (0118 §5, first bullet) ---------------------------------------------------------------------
   list.push({

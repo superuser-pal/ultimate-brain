@@ -1,3 +1,6 @@
+import { applyAll } from "./apply.ts";
+import { receiptProblem } from "./prepared-edit.ts";
+import { commitJournaled } from "./journal.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -18,7 +21,7 @@ import { gitBodyOf, textHash, type AcceptedWording } from "./wording.ts";
 import type { Workspace } from "./workspace.ts";
 
 type Item = Record<string, unknown>;
-type ExecutedList = "create" | "updates" | "corrections" | "withdrawn" | "tracked_tasks" | "accepted_wording";
+type ExecutedList = "receipts" | "create" | "updates" | "corrections" | "withdrawn" | "tracked_tasks" | "accepted_wording";
 interface Ran extends Outcome { changed: string[]; log?: LogEntry[]; [extra: string]: unknown }
 
 interface Step {
@@ -97,7 +100,7 @@ function bytesOnDisk(workspace: Workspace, note: Note): string | undefined {
 
 function namedNotes(plan: SyncPlan): string[] {
   const ids = [
-    ...plan.create.map((item) => item.id), ...plan.updates.map((item) => item.id),
+    ...(plan.receipts ?? []).flatMap((item) => [item.proposal, item.target]), ...plan.create.map((item) => item.id), ...plan.updates.map((item) => item.id),
     ...plan.corrections.flatMap((item) => [item.target, item.proposal]), ...plan.withdrawn.map((item) => item.proposal),
     ...plan.tracked_tasks.flatMap((item) => [item.question, item.proposal]),
     ...plan.accepted_wording.map((item) => item.note), ...adoptable(plan).map((item) => item.note),
@@ -123,7 +126,7 @@ export async function applyBoundPlan(workspace: Workspace, request: ApplyRequest
   const save = async () => { if (!dryRun) await request.save(run); };
   await save();
 
-  const results: Record<ExecutedList, Map<string, Item>> = { create: new Map(), updates: new Map(), corrections: new Map(), withdrawn: new Map(), tracked_tasks: new Map(), accepted_wording: new Map() };
+  const results: Record<ExecutedList, Map<string, Item>> = { receipts: new Map(), create: new Map(), updates: new Map(), corrections: new Map(), withdrawn: new Map(), tracked_tasks: new Map(), accepted_wording: new Map() };
   const changedPaths = new Set<string>();
   for (const step of stepsOf(workspace, request, run, conflicts)) {
     if (settled.has(step.key)) {
@@ -132,7 +135,10 @@ export async function applyBoundPlan(workspace: Workspace, request: ApplyRequest
     }
     const { log = [], ...ran } = execute(workspace, step, request.resumed !== undefined, run.notes);
     const written = ran.changed.length > 0 ? workspace.changedPaths : [];
-    if (!dryRun && written.length > 0) await workspace.commit(log, now);
+    if (!dryRun && written.length > 0) {
+      if (step.list === "receipts") await commitJournaled(workspace.root, workspace, log, now, "sync: apply prepared fact correction");
+      else await workspace.commit(log, now);
+    }
     for (const path of written) changedPaths.add(path);
     if (!dryRun) recordHashes(workspace, run, written, ran.result === "already" ? ran.written_note : undefined);
     const { written_note: _note, ...shown } = ran;
@@ -199,6 +205,18 @@ function stepsOf(workspace: Workspace, request: ApplyRequest, run: PlanRun, conf
     };
   };
   return [
+    ...(plan.receipts ?? []).map((item): Step => ({
+      key: `receipts/${item.submission}`, list: "receipts", head: { ...item }, guards: item.target,
+      ...(request.recordOnly ? { skip: "RECORD_ONLY" } : row(conflicts.ids.has(item.target) || item.pages.some((page) => conflicts.pages.has(page)))),
+      already: () => workspace.get(item.proposal)?.attributes.status === "applied" ? { note: item.target } : undefined,
+      run: () => {
+        const note = workspace.get(item.proposal);
+        const reason = note && note.attributes.target === item.target ? receiptProblem(workspace, note, item.submission) : "BINDING_CHANGED";
+        if (reason) return { result: "skipped", reason, changed: [] };
+        const applied = applyAll(workspace, { decisions: [{ proposal: item.proposal, action: "approve", decided_at: plan.as_of, decided_by: "notion" }] }, { now: request.now, recordOnly: false });
+        return { ...applied.decisions[0]!, log: applied.log };
+      },
+    })),
     ...createSteps(workspace, request, conflicts),
     ...plan.updates.map((item): Step => ({
       key: `updates/${String(item.id)}`, list: "updates", head: { id: item.id }, guards: String(item.id), ...row(conflicts.ids.has(String(item.id))),
@@ -368,10 +386,11 @@ function reply(workspace: Workspace, request: ApplyRequest, results: Record<Exec
   const create = plan.create.map((item) => results.create.get(`create/${item.id}`)!);
   const [updates, corrections, withdrawn, trackedTasks, wording] = (["updates", "corrections", "withdrawn", "tracked_tasks", "accepted_wording"] as const).map((list) => [...results[list].values()]) as [Item[], Item[], Item[], Item[], Item[]];
   const unsettled = new Set(updates.filter((item) => item.result === "failed" || item.reason === "BASELINE_CHANGED").map((item) => item.id));
-  const summary = summarize([...create, ...updates, ...corrections, ...withdrawn, ...trackedTasks, ...wording]);
+  const receipts = [...results.receipts.values()];
+  const summary = summarize([...receipts, ...create, ...updates, ...corrections, ...withdrawn, ...trackedTasks, ...wording]);
   const onConflict = (item: { page_id: string }): boolean => conflicts.pages.has(item.page_id);
   const data = {
-    plan: request.id,
+    plan: request.id, ...(receipts.length ? { receipts } : {}),
     create, updates, corrections, withdrawn, tracked_tasks: trackedTasks,
     decisions: [], notion_writes: [], review_results: [], revision_results: [], review_clear: [],
     document_requests: plan.document_requests.filter((item) => !onConflict(item)),

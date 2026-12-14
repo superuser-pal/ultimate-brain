@@ -1239,6 +1239,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
+| CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec and replay scenario | priority in 0.24.0 | `in progress` |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged | `todo` |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged | author's task |
 | CC-411 | The release-management and language discussion (0116 §8) | this plan, a decision if it changes 0106 §5 or how releases are cut | when the author opens it, before CC-354 | `todo` |
@@ -1265,6 +1266,12 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Moved:** from 0.22.0 to 0.24.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10): 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the moved features, and Español follows them; this row's rules are unchanged. Where the row says 0.22.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0.
 **Output:** planning only, from a session the author opens. Raised by the author on 2026-11-27 and kept for its own discussion: how pre-release versions come out (release candidates, previews, the beta's channel and what testers install) and how English and Spanish are managed while both exist (one package with the language setting, 0116 §10's "ideally the same"; the texts of releases before 0.22.0; the Spanish template's upkeep). Read 0106 §1, §5 to §7, 0110 §11, 0116 §8 and §10, and `docs/releasing.md` first, and put the questions to the author with options and a recommendation. The outcome is recorded in this plan, and in a decision if it changes 0106 §5, 0116 §8 or how releases are cut. Until then 0106 §5's rules stand.
 **Acceptance:** each answer is recorded with the author's words; any change to 0106 §5 or to how releases are cut is in a decision with "Amended by" lines; CC-354's row says what it inherits; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-565 · Save a prepared context edit once from its Inbox receipts · `in progress`
+**Release:** 0.24.0
+**Changelog:** Save a prepared project fact correction once when its Inbox receipt arrives.
+**Output:** A locally bound proposal, receipt intake through sync, and replay checks under decision 0148.
+**Acceptance:** Two receipts of one edit apply one proposal. A later pull and restart preserve its terminal state. Unknown receipts and changed facts cannot overwrite knowledge.
 
 ## 1.0.0 — Productisation, translation, funnel, the beta and launch (decisions 0061, 0144)
 

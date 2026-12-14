@@ -41,7 +41,8 @@ export function sandboxEnv(runDir, home, extra = {}) {
 
 /** The brain CLI of the run, on a given HOME; every call names the brain. */
 export function brainCli(runDir, home, args, opts = {}) {
-  const r = spawnSync(join(runDir, "bin", "brain"), [...args, "--brain", worldAt(home).brain, "--json"], { encoding: "utf8", env: sandboxEnv(runDir, home), maxBuffer: 1 << 26, ...opts });
+  const { brain = worldAt(home).brain, ...options } = opts;
+  const r = spawnSync(join(runDir, "bin", "brain"), [...args, "--brain", brain, "--json"], { encoding: "utf8", env: sandboxEnv(runDir, home), maxBuffer: 1 << 26, ...options });
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { /* not JSON */ }
   return { status: r.status, json, stdout: r.stdout, stderr: r.stderr };
