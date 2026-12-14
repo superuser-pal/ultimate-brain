@@ -43,3 +43,4 @@ Codex has no reader (capture-and-review.md §16.4). Its session calls `get_messa
 ## Evidence
 - The author's call of 2026-12-14: the reader fetches each mail itself with the connector's read tool, and the main session handles only message ids. §3's choice was made by the builder of CC-562 when no answer came, and is named in its PR.
 - [Claude Code sub-agents](https://code.claude.com/docs/en/sub-agents): `tools` is an allow list, and an MCP tool is named in it by its full name.
+- claude.ai's Gmail connector in Claude Code names its read of one message `mcp__claude_ai_Gmail__get_message`: `messageId` is required, and `messageFormat` defaults to plain text, which returns the message's `plaintextBody` (its tool schema, read in a Claude Code session on 2026-12-14).
