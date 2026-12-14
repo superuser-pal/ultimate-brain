@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "1.15.6",
+  "version": "1.15.7",
   "cli": ">=0.20.0-0 <0.21.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
-    "commit": "5e11db6a860d4d9065a0ae8000e3bb1bb4da56b3"
+    "commit": "4f544e88561368da293222269a6b61a2760f8ede"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-365ae238358a21a8a20fb02356d1f639ac5d3979f6b34560d09ac9b96178fa46",
+  "integrity": "sha256-d9ae498ed6470a56419aebc3d25e4eac7eb3c72079311fd0a32b4e374e171f43",
   "skills": [
     {
       "name": "brain-apply",
@@ -54,8 +54,8 @@
         },
         {
           "path": "references/run-steps.md",
-          "sha256": "ae30d47e78aa4fb754886f6543eb408eee939587fcc06bea022e3e6fd6b8ba16",
-          "bytes": 10092
+          "sha256": "c4aca1958eee4da18a03fe82f781c79205da0001d3e3c89afd4c2652a274283f",
+          "bytes": 10279
         },
         {
           "path": "references/schedule.md",
@@ -64,8 +64,8 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "166b1d1916dce2f2870d749847ac6905622b55ac9879054aebe2c2e91efdafc3",
-          "bytes": 23872
+          "sha256": "f552e1b722051a9fbe387c29deea6da0dfc234e32a752a4b99cc5e0edaaf061c",
+          "bytes": 24067
         },
         {
           "path": "references/weekly-ticks.md",
@@ -405,8 +405,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "68e1167c6c5d1d1b5648eb0d59c39431ad4bd9138606113eafbdc7b1eed48626",
-          "bytes": 23403
+          "sha256": "2da1590b9680ecc429eb47ab48b884bc8ceb89c8c780adaae287e34a80ff55c8",
+          "bytes": 23508
         },
         {
           "path": "references/area-read.md",
@@ -430,8 +430,8 @@
         },
         {
           "path": "references/pull.md",
-          "sha256": "dbdcd73248cbf992b88bb2a9e940791904950e4cc4f4b39149bb07c318e01cbf",
-          "bytes": 2566
+          "sha256": "bc7777b36dbeadf162b4910661861aa8566be68e90247811896a2b51e8be14e7",
+          "bytes": 3358
         },
         {
           "path": "references/row.md",
