@@ -423,6 +423,6 @@ test("upgrade refuses GIT_UNREADABLE when HEAD's branch is damaged or its commit
     await writeFile(branch, damaged);
     const refused = await run(home, target);
     assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
-    assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+    assert.ok(!existsSync(join(target, SKILL)));
   }
 });
