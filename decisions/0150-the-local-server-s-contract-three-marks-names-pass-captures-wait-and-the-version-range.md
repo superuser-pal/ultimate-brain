@@ -38,7 +38,17 @@ The author answered the four on 2026-12-10. 0142 §5.1 carried the second one fo
 
 ### 5. What 0140 §1 left to settle
 
-> **OPEN: the author's answers** to the tool list and names, the word limit of a read, the near notes a capture names, the error codes, and how a desktop retry is recognised. The contract holds the recommended default of each.
+**Not yet the author's answers.** The questions were put on 2026-12-15 and nobody has answered them. The worker who wrote the contract chose each default below, so the contract is whole; the author confirms or changes them before this decision is accepted.
+
+| What | Chosen default |
+|---|---|
+| The tools | `search_brain`, `read_note`, `list_current_work`, `get_current_state`, `capture`. "My rules", superseded memories and views are not offered |
+| The limit of one read | 1,500 words |
+| The near notes a capture names | at most 3, never a memory or a withheld note |
+| The error codes | the CLI's own, and seven new ones where it has none (cli.md §3.5) |
+| A capture sent twice | the app makes up a key and repeats it on a retry; the same words alone never prove a retry |
+| A scan hit in a search or a list | that result is left out and named; a read is refused whole |
+| The key layer's checks | the five of cli.md §5.53.2, with their days |
 
 ### 6. The single bounded read
 
