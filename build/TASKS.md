@@ -280,7 +280,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 - CC-567, CC-568 and CC-569 each have a table line and a row in 0.21.0 with the evidence, the output and an acceptance that a test can show.
 - No other task's row changes.
 
-### CC-567 · The end-to-end run stops before it starts when an agent can't answer · `todo`
+### CC-567 · The end-to-end run stops before it starts when an agent can't answer · `in progress`
 **Release:** 0.21.0
 **Changelog:** development only: the end-to-end run checks that each agent's login answers before it starts, and never passes a session that gave no answer.
 **Output:** 0.20.0-rc.1's second run started with an expired Claude Code login. Every Notion scenario ended in about a second. `catch-up-attended` and `r-publish-without-pull` still read `pass`, since their checks look for writes that were not made. `checkLoginDir` tests only that the folder exists, and `agentUnavailable` knows an account's limit but no failed login. Contract first, in eval/e2e/README.md's "Before it starts":
