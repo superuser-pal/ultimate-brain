@@ -141,7 +141,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
-| CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `in progress` |
+| CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -323,7 +323,7 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-571 · The scheduled run's write check sees a moved file (#603) · `in progress`
+### CC-571 · The scheduled run's write check sees a moved file (#603) · `done` (#699)
 **Release:** 0.21.0
 **Changelog:** The check of what a scheduled run wrote now sees a file the run moved from a place its job may not write, and, in a brain with no commit before the run, every commit the run made.
 **Output:** from #603, found by the review of #598 (CC-506). `changedSince` in `src/lib/write-list.ts` reads the run's commits with `git diff --name-only`, and with Git's rename detection a file moved from outside the job's write list to inside it shows only its new path, so the check passes (0142 §3.1: a check that can't see never passes). Contract first, in spec/cli/schedule.md §5.21.5: a moved file is two changed paths, the old and the new, and both reads of changed paths turn rename detection off. Every other read of changed paths in that file is tried for the same hole, and only what a test shows is wrong is fixed:
