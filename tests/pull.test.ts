@@ -475,6 +475,89 @@ test("an item that failed goes after all the others, and its entry goes once it 
   assert.equal((await w.json("_connected/passed.json")).skipped.length, 1);
 });
 
+test("two pulled messages with one text are two sources, also when only a key taken out told them apart, and an edit follows its own", async (context) => {
+  const w = await world(context);
+  await w.connected("gmail");
+  await w.connected("slack");
+  const write = async (key: string, body: string, replaces?: string) => w.ok(w.source({ source_key: key, kind: key.startsWith("app:slack/") ? "chat" : "email", pulled_by: key.startsWith("app:slack/") ? "slack" : "gmail", ...(replaces === undefined ? {} : { replaces }) }, body));
+  const token = FAKE["github-token"]!;
+  const other = `${token.slice(0, -4)}Zz99`;
+  const header = (from: string) => `From: ${from}@example.com\nDate: 2026-12-06 09:00\n\nApproved, go ahead.\n`;
+  const pairs: Array<[string, string, string]> = [["thread001", "thread002", "Approved, go ahead.\n"], ["thread003", "thread004", header("dana")]];
+  for (const [first, second, body] of pairs) for (const id of [first, second]) assert.equal((await write(`app:gmail/${id}`, body)).created.length, 1, id);
+  const redacted = [await write("app:gmail/thread005", `The token is ${token}\n`), await write("app:gmail/thread006", `The token is ${other}\n`)];
+  const bodies = await Promise.all(redacted.map(async (result) => (await readFile(join(w.dir, result.created[0].path), "utf8")).split("---\n").at(-1)));
+  assert.equal(bodies[0], "The token is [key removed: github-token]\n");
+  assert.equal(bodies[1], bodies[0]);
+  const slack = await w.ok(w.given({ notes: ["1733500000.000100", "1733500100.000200"].map((ts) => ({ type: "source", title: "ok", frontmatter: { source_key: `app:slack/C0123ABCD/${ts}`, kind: "chat", pulled_by: "slack" }, body: "ok\n" })) }, "note", "new"));
+  assert.deepEqual([slack.created.length, slack.skipped], [2, []]);
+
+  const again = await write("app:gmail/thread002", "Approved, go ahead.\n");
+  assert.deepEqual([again.created, again.skipped[0].reason], [[], "DUPLICATE_SOURCE"]);
+  const edited = planned(await w.ok(w.plan("gmail", { items: [mail(1), mail(2, { changed: "2026-12-08T10:00:00Z" })] })));
+  assert.deepEqual(edited.map((item: any) => [item.key, item.replaces]), [["app:gmail/thread002", again.skipped[0].existing]]);
+  const changed = (await write("app:gmail/thread002", "Approved until March.\n", edited[0].replaces)).created[0].id;
+  assert.equal((await write("app:gmail/thread002", "Approved until March.\n", changed)).skipped[0].existing, changed, "a version with the text it replaces adds nothing");
+  assert.equal((await write("app:gmail/thread002", "Approved, go ahead.\n", changed)).created.length, 1, "a text that goes back is a version");
+});
+
+test("a marked row that goes back to an earlier value is a version, and two rows with one text are two sources", async (context) => {
+  const w = await world(context);
+  await w.database("clients", "notion");
+  const ids = ["5e6f7081-92a3-4b4c-8d5e-6f708192a3b4", "5e6f7081-92a3-4b4c-8d5e-6f708192a3b5"];
+  const take = async (id: string, status: string) => {
+    const [item] = planned(await w.ok(w.plan("database:clients", { items: [{ id, tags: ["checked"], values: { title: "Acme", status } }] })));
+    if (item === undefined) return undefined;
+    const result = await w.ok(w.source({ source_key: item.key, kind: "row", pulled_by: "database:clients", ...(item.replaces === null ? {} : { replaces: item.replaces }) }, item.body, "Acme"));
+    return [item.replaces, result.created[0]?.id];
+  };
+  const first = (await take(ids[0]!, "Proposal"))!;
+  assert.equal(first[0], null);
+  const second = (await take(ids[1]!, "Proposal"))!;
+  assert.deepEqual([second[0], typeof second[1]], [null, "string"]);
+  const won = (await take(ids[0]!, "Won"))!;
+  assert.equal(won[0], first[1]);
+  const back = (await take(ids[0]!, "Proposal"))!;
+  assert.deepEqual([back[0], typeof back[1]], [won[1], "string"]);
+  assert.equal(await take(ids[0]!, "Proposal"), undefined);
+});
+
+test("Drive: a copy of a file still adds nothing", async (context) => {
+  const w = await world(context);
+  await w.connected("drive");
+  const drive = (id: string) => w.ok(w.source({ source_key: `app:drive/${id}`, kind: "document", pulled_by: "drive", file_name: `${id}.pdf`, converter: "markitdown@0.1.3" }, "Price list\n"));
+  const first = (await drive("file001")).created[0].id;
+  assert.deepEqual((await drive("file002")).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+});
+
+test("a pull stopped halfway with one unreadable item: each item is accounted for once, and none waits behind the bad one", async (context) => {
+  const w = await world(context);
+  await w.connected("gmail");
+  await w.edit((config) => { config.budgets = { ...config.budgets, pull_max_items: 3 }; });
+  const items = range(1, 5).map((n) => mail(n));
+  const list = async () => w.ok(w.plan("gmail", { items }));
+  const take = async (key: string) => assert.equal((await w.ok(w.source({ source_key: key, kind: "email", pulled_by: "gmail" }, "ok\n"))).created.length, 1, key);
+  const key = (n: number) => `app:gmail/thread00${n}`;
+  const bad = key(1);
+  assert.deepEqual(keys(await list()), [key(1), key(2), key(3)]);
+  await take(key(2));
+
+  const second = await list();
+  assert.deepEqual([second.duplicate, keys(second)], [1, [bad, key(3), key(4)]]);
+  await take(key(3));
+  await take(key(4));
+  await w.ok(w.record("gmail", { plan: second, taken: [key(3), key(4)], failed: [bad] }));
+
+  const third = await list();
+  assert.deepEqual([third.duplicate, keys(third), third.left], [3, [key(5), bad], 0]);
+  await take(key(5));
+  await take(bad);
+  await w.ok(w.record("gmail", { plan: third, taken: [key(5), bad] }));
+  const last = await list();
+  assert.deepEqual([last.duplicate, last.taken], [5, 0]);
+  assert.deepEqual((await w.json("_connected/passed.json")).skipped, []);
+});
+
 test("an id listed twice is one item, with the later change", async (context) => {
   const w = await world(context);
   await w.connected("gmail");

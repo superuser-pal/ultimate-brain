@@ -1,18 +1,15 @@
-# 0150 — Teams and Google Calendar are pulled from a place you name; Outlook and Excel move; a message is known by its own key
+# 0151 — Teams and Google Calendar are pulled from a place you name; Outlook and Excel move again
 
 **Status:** Accepted
 **Date:** 2026-12-15
 **Release:** 0.21.0
-**Amends:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §2 and §3 (of the apps moved to 0.21.0, Teams and Google Calendar come in, the others move again); [0141](0141-the-tag-is-checked-on-every-pull.md) (what the check reads when the tag is a place); [0032](0032-sources-beyond-meetings.md) and [0045](0045-review-in-one-row-fix-before-ingest.md) (two different messages with the same text are two sources)
-**Keeps:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, every rule; 0125 §1 (an app is pulled in a session only, until CC-461's checks pass); 0141's check on every pull; [0015](0015-notion-access-via-mcp.md); [0104](0104-product-design-principles.md); [0148](0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md)
+**Amends:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §2 and §3 (of the apps moved to 0.21.0, Teams and Google Calendar come in, the others move again); [0141](0141-the-tag-is-checked-on-every-pull.md) (what the check reads when the tag is a place); [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §2 (a version replaces only a source of its own key)
+**Keeps:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, every rule; 0125 §1 and 0150 §1 (an app is pulled in a session only); 0141's check on every pull; [0015](0015-notion-access-via-mcp.md); [0104](0104-product-design-principles.md); [0148](0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md)
 **Amended by:** —
 
 ## Context
 
-0125 §3 moved Outlook, Teams, Excel and the calendars to 0.21.0, each after its checks. CC-462 read the vendors' pages on 2026-12-15 (Evidence). Two findings need a decision before any contract:
-
-- **No tag, but a place.** Teams has no mark its connectors filter by. In a calendar, a word in the title is not safe either: the text filter also matches the description, the place and the guests. What both can be asked for is one channel, one chat or one calendar.
-- **Identical messages.** `note new` drops a source whose text the brain already has. That is right for a file sent twice. For messages it loses one: two people who each write "Approved" are two facts, and dropping the second loses who said it and when. It also takes away the second one's later versions.
+0125 §3 moved Outlook, Teams, Excel and the calendars to 0.21.0, each after its checks. CC-462 read the vendors' pages on 2026-12-15 (Evidence). One finding needs a decision before any contract: **there is no tag, but there is a place.** Teams has no mark its connectors filter by. In a calendar, a word in the title is not safe either: the text filter also matches the description, the place and the guests. What both can be asked for is one channel, one chat or one calendar.
 
 The question of which apps to build was asked and had no answer when the build started, so the building session took the option it had recommended. The author may veto it in the PR.
 
@@ -39,19 +36,17 @@ The question of which apps to build was asked and had no answer when the build s
 - **Never from a search.** A search runs across places, so it proves none. Only a tool that reads one named place lists items for a pull.
 - **The limit, said plainly.** Neither vendor publishes the arguments or the reply of its Teams tool. If a Teams reply doesn't name its channel, the check rests on the tool having read the one asked for.
 
-### 3. A message is known by its own key
+### 3. A pulled item keeps its own history
 
-- **Two different messages are two sources, even with the same text.** This covers Gmail, Slack, Teams and calendar events. It holds too when taking a key out (0123 §3) is what made the texts equal.
-- **The same message is still taken once,** by its key.
-- **A new version is compared with the one it replaces,** and with no other source. It may replace only a source of the same key.
-- **Everything else stays as it was:** the same file twice is one source, whatever its name or folder; a message whose text you already pasted is not taken again; a database row's rule doesn't change.
-- **A chat message is never a version.** An edited Teams message adds nothing, as for Slack. A calendar event and a Gmail thread have versions.
+Both apps follow 0150 §2: an item is known by its key, so two people who each write "Approved" are two sources.
+- **An event has versions.** A changed one replaces its own earlier version. An answer to the invitation is no change of its text.
+- **A chat message is never a version.** An edited Teams message adds nothing, as for Slack.
+- **A version replaces only a source of its own key,** a Drive file excepted. 0150 compares texts by what `replaces` names, so a wrong one would hide a change or join two people's histories. `note new` refuses it.
 
 ## Consequences
 
 - The contract is `spec/capture-and-review.md` §14, `spec/cli/pull.md` and `spec/cli/note-new.md`; CC-462 builds and tests it. Both apps have a switch, off until you switch it on.
-- A message that 0.20.0 left out because another had the same text stays out until it changes: the pass list holds only its digest.
-- "Amended by 0150" lines in 0032, 0045, 0125 and 0141; the roadmap and `docs/v2-ideas.md` name the three that moved.
+- "Amended by 0151" lines in 0125, 0141 and 0150; the roadmap and `docs/v2-ideas.md` name the three that moved.
 - Slack's tag is not settled here: its saved filter is documented now, but its results don't show the mark. That is CC-523's and the author's.
 
 ## Evidence
@@ -63,4 +58,3 @@ All pages read 2026-12-15. No page names a difference between macOS and Windows 
 - **Teams:** Claude lists a channel's messages, and lists chats and reads one ([help page](https://support.claude.com/en/articles/12684923), [tools of the local variant](https://claude.com/docs/third-party/claude-desktop/connectors-m365-local-permissions)); Codex retrieves messages from chats and channels ([help page](https://help.openai.com/en/articles/12552368)). Each page names the administrator's approval.
 - **Outlook mail and calendar:** "sender/date filters" for Claude (same help page); sender, subject and dates for mail, and a target calendar, for Codex ([help page](https://help.openai.com/en/articles/12512241)).
 - **Excel and OneDrive:** Claude finds folders by name ([connector](https://claude.com/docs/connectors/microsoft/365)); Codex reads a work or school OneDrive through SharePoint ([help page](https://help.openai.com/en/articles/12143177)).
-- **The duplicate rule:** `src/lib/note-new.ts` compared `content_hash` with every source; CC-563's check for CC-462 asked for this case.

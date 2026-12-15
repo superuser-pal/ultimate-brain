@@ -161,7 +161,7 @@ const TWINS = [
   [{ source_key: "app:calendar/e1", kind: "note", pulled_by: "calendar" }, { source_key: "app:calendar/e2", kind: "note", pulled_by: "calendar" }],
 ] as const;
 
-test("two messages with the same text are two sources, in one batch or two, and each comes in once (0150 §3)", async (context) => {
+test("two messages with the same text are two sources, in one batch or two, and each comes in once (0150 §2)", async (context) => {
   for (const pair of TWINS) for (const together of [true, false]) {
     const w = await world(context);
     const items = pair.map((frontmatter) => ({ type: "source", title: "Re: Quote", frontmatter, body: APPROVED }));
@@ -192,15 +192,13 @@ test("two mails made equal by the keys taken out stay two, and an edited one rep
   assert.deepEqual(await w.sourceErrors(), []);
 });
 
-test("a file's copy and a message whose text you pasted are still one source", async (context) => {
+test("a file's copy is still one source, pulled or dropped", async (context) => {
   const w = await world(context);
   const drive = (id: string) => ({ source_key: `app:drive/${id}`, kind: "document", pulled_by: "drive", file_name: "quote.md", converter: "verbatim" });
   const original = (await w.ok(w.source(drive("f1"), "The quote\n"))).created[0].id;
   for (const copy of [drive("f2"), { source_key: `file:sha256:${"a".repeat(64)}`, kind: "document", file_name: "copy.md", converter: "verbatim" }]) {
     assert.deepEqual((await w.ok(w.source(copy, "The quote\n"))).skipped.map((entry: any) => entry.existing), [original]);
   }
-  const pasted = (await w.ok(w.source({ source_key: "agent:test/a", kind: "email" }, APPROVED))).created[0].id;
-  assert.deepEqual((await w.ok(w.source(mail("t1"), APPROVED))).skipped.map((entry: any) => entry.existing), [pasted]);
 });
 
 test("the log line of a pulled source has no title; a pasted one keeps its own", async (context) => {
