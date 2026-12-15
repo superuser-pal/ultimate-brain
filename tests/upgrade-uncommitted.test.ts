@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { setUpgradeHooksForTests } from "../src/commands/upgrade.ts";
+import { gitContext, ignoredPaths } from "../src/lib/upgrade-git.ts";
 import { brain, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-03T10:22:00Z";
@@ -364,4 +365,64 @@ test("upgrade: a concept it moves and a note feeding the rebuilt index.md confli
   assert.deepEqual(result.json.error.details.unrelated, ["knowledge/references/staged.md"]);
   assert.deepEqual(await gitState(target), before);
   assert.ok(existsSync(join(target, "knowledge/concepts/flywheel.md")));
+});
+
+async function emptyRepo(context: TestContext): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "brain-unborn-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await git(root, ["init", "-q", "-b", "main"]);
+  return root;
+}
+
+test("gitContext: no core.ignorecase is case-sensitive, no commit yet is no HEAD, and a folder with no .git is no repository", async (context) => {
+  const root = await emptyRepo(context);
+  await git(root, ["config", "core.ignorecase", "true"]);
+  assert.deepEqual(await gitContext(root), { prefix: "", ignoreCase: true, head: null });
+  await git(root, ["config", "--unset", "core.ignorecase"]);
+  assert.deepEqual(await gitContext(root), { prefix: "", ignoreCase: false, head: null });
+  await rm(join(root, ".git"), { recursive: true, force: true });
+  assert.equal(await gitContext(root), null);
+});
+
+test("ignoredPaths: no match is none ignored, a match is returned as it is named, and a check Git can't do is GIT_UNREADABLE", async (context) => {
+  const root = await emptyRepo(context);
+  await writeFile(join(root, ".gitignore"), "*.tmp\n");
+  assert.deepEqual(await ignoredPaths(root, ["kept.md"]), new Set());
+  assert.deepEqual(await ignoredPaths(root, ["kept.md", " led by a space.tmp"]), new Set([" led by a space.tmp"]));
+  await assert.rejects(ignoredPaths(root, ["../outside.tmp"]), { code: "GIT_UNREADABLE" });
+});
+
+test("upgrade refuses GIT_UNREADABLE when Git can't read its settings, and writes nothing", async (context) => {
+  const { home, target } = await gitBrain(context);
+  const before = await bytes(target, [SKILL, LOG]);
+  await git(target, ["config", "core.ignorecase", "neither"]);
+  for (const extra of [[], ["--dry-run"]]) {
+    const refused = await run(home, target, ...extra);
+    assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
+    assert.match(refused.json.error.details.reason, /core\.ignorecase/);
+  }
+  assert.deepEqual(await bytes(target, [SKILL, LOG]), before);
+});
+
+test("upgrade refuses GIT_UNREADABLE when Git is missing and the brain is a repository", async (context) => {
+  const { home, target } = await gitBrain(context);
+  const before = await bytes(target, [SKILL, LOG]);
+  const path = process.env.PATH;
+  context.after(() => { process.env.PATH = path; });
+  process.env.PATH = join(home, "no-programs-here");
+  const refused = await run(home, target);
+  process.env.PATH = path;
+  assert.equal(refused.json.error.code, "GIT_UNREADABLE", refused.stdout);
+  assert.deepEqual(await bytes(target, [SKILL, LOG]), before);
+});
+
+test("upgrade refuses GIT_UNREADABLE when HEAD's branch is damaged or its commit is gone, and never takes it for no commit yet", async (context) => {
+  const { home, target } = await gitBrain(context);
+  const branch = join(target, ".git", (await git(target, ["symbolic-ref", "HEAD"])).trim());
+  for (const damaged of ["not a commit\n", `${"1".repeat(40)}\n`]) {
+    await writeFile(branch, damaged);
+    const refused = await run(home, target);
+    assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
+    assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+  }
 });

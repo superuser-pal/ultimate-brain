@@ -294,6 +294,8 @@ The machine's `path` and the ingest state in `commit` stay in `brain.json` only;
 | Code | Severity | When |
 |---|---|---|
 | `PATH_MISSING` | error | `path` doesn't exist or isn't the top of a Git working tree: when the repo moved, `repo refresh --path` records where |
+| `GIT_UNREADABLE` | error | the folder has a `.git` and Git can't read the repo or its `HEAD`; the message gives Git's reason (0.21.0) |
+| `PATH_UNREADABLE` | error | the folder or `brain-kit.json` is there and can't be read (0.21.0) |
 | `KIT_MISSING` | error | the entry has `kit`, and the file is gone |
 | `KIT_INVALID` | error | the kit fails its schema or a §2.2 check (with the pointer) |
 | `KIT_CHANGED` | warning | the kit's hash differs from `kit.sha256`: run `repo refresh` |
@@ -314,12 +316,12 @@ The machine's `path` and the ingest state in `commit` stay in `brain.json` only;
 | `ROLLUP_STALE` | warning | tracked-in-repo, with `--rollup-as-of <timestamp>` (the toggle's "As of", which the skill reads from Notion): for a markdown source, the committer time of the newest commit touching the source file is after that time; for issues, the time is more than 24 hours before `--now`. Without the option, and with Factories on (there is no toggle, §4), the check is skipped |
 
 **Which checks run.**
-- **The path.** `PATH_MISSING` stops the repo's checks: only it is reported.
+- **The path.** `PATH_MISSING` stops the repo's checks: only it is reported. So do `GIT_UNREADABLE`, and `PATH_UNREADABLE` for the folder. The other repos are still checked. `PATH_UNREADABLE` for the kit skips what `KIT_MISSING` skips. A repo with no commit yet is none of these: its checks run.
 - **Legacy entries** (no `kit`) get `NO_KIT`. The checks that need a kit are skipped: `KIT_*`, `PLACEMENT_ARCHIVED`, `METHODOLOGY_FILE_MISSING`, `PLAN_FILE_MISSING`, `TASK_SOURCE_MISSING`, `STATUS_UNMAPPED`, `CONNECTED_WITHOUT_WORKFLOW`, `WORKFLOW_WITHOUT_CONNECTED` and `BRAIN_LINK_STALE`. The Git checks use the entry's own `patterns` and `never_read`.
 - **`KIT_MISSING` or `KIT_INVALID`** skips the checks that read the kit's content: `KIT_CHANGED`, `KIT_UNCOMMITTED`, `PLACEMENT_ARCHIVED`, `METHODOLOGY_FILE_MISSING`, `PLAN_FILE_MISSING`, `TASK_SOURCE_MISSING`, `STATUS_UNMAPPED`, `CONNECTED_WITHOUT_WORKFLOW`, `WORKFLOW_WITHOUT_CONNECTED` and `BRAIN_LINK_STALE`. The Git checks still run on the `brain.json` copies.
 - **`STATUS_UNMAPPED`** runs only for a markdown source, or with `--input` issue data.
 - **The three cases CC-102 tests:** the repo moved or missing is `PATH_MISSING`; the kit out of date is `KIT_CHANGED`; a stale rollup is `ROLLUP_STALE`.
-- **The workflow checks** count workflows in state `connected` or `paused` whose `folder.repo` is the repo's name. `ended` workflows don't count.
+- **The workflow checks** count workflows in state `connected` or `paused` whose `folder.repo` is the repo's name. `ended` workflows don't count. A workflow record that can't be read is one check `WORKFLOW_UNREADABLE` (error, 0.21.0) in place of both.
 
 The exit code is 1 when any check is an error, as for `lint`.
 

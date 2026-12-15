@@ -26,7 +26,7 @@ import { deriveView, generatedBlockRange, type ViewKind } from "./views.ts";
 import { factoryProblems, orphanWorkflows } from "./factories.ts";
 import { connectedProblems } from "./connected.ts";
 import { databaseProblems, strayDatabaseSwitches } from "./databases.ts";
-import { listWorkflows, workflowRecordProblems } from "./workflow-store.ts";
+import { listReadableWorkflows, workflowRecordProblems } from "./workflow-store.ts";
 import { decodePath, linkTargets } from "./lint-links.ts";
 import { citedTextFindings, citedTextMessage, QUOTE_RULE } from "./quote-check.ts";
 import { fingerprintProblem, heldFingerprints, holdsWholeText, mergeFingerprint, nearDuplicatePairs, reflectedNotes } from "./reflect.ts";
@@ -118,7 +118,7 @@ export function lintBrain(input: LintInput): Issue[] {
   if (!schemas.brain(input.brainConfig)) {
     add("error", "brain-config", "brain.json", 1, null, describeErrors(schemas.brain.errors).join("; "));
   } else {
-    for (const message of [...factoryProblems(input.brainConfig as Record<string, unknown>, input.notes), ...orphanWorkflows(input.brainConfig as Record<string, unknown>, listWorkflows(input.root))]) add("error", "factory-record", "brain.json", 1, null, message);
+    for (const message of [...factoryProblems(input.brainConfig as Record<string, unknown>, input.notes), ...orphanWorkflows(input.brainConfig as Record<string, unknown>, listReadableWorkflows(input.root))]) add("error", "factory-record", "brain.json", 1, null, message);
     for (const message of databaseProblems(input.brainConfig as Record<string, unknown>, input.notes)) add("error", "database-registry", "brain.json", 1, null, message);
     for (const message of strayDatabaseSwitches(input.brainConfig as Record<string, unknown>)) add("warning", "database-registry", "brain.json", 1, null, message);
   }
