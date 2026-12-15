@@ -159,7 +159,7 @@ The 80 cases join CC-186's final acceptance: **one complete native run in Claude
 
 ## 10. The registry of searchable kinds (0.21.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4)
 
-**One list says what can be searched.** Each kind of note has one entry, which names the check that applies before a word of it is searched. `brain query` and the local server (cli.md §5.52) read the same list, and everything searched together is ranked one way (cli.md §5.13). A kind with no entry is never searched, so a new one is left out until someone decides its check.
+**One list says what can be searched.** Each kind of note has one entry, which names the check that applies before a word of it is searched. `brain query` and the local server (cli.md §5.54) read the same list, and everything searched together is ranked one way (cli.md §5.13). A kind with no entry is never searched, so a new one is left out until someone decides its check.
 
 | Kind | Its check (eligibility.md) | `query` searches it | The server offers it |
 |---|---|---|---|

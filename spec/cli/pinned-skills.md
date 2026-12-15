@@ -7,7 +7,7 @@ Every brain pins the operational skills it uses in `skills.lock.json` at its roo
 **Pin guard.** Every command except `init` resolves a brain (§4). After resolution and the `RECOVERY_NEEDED` check, and before reading input or writing anything, each such command determines the brain's state (skills-delivery §3, rows 1 to 4 only).
 - **Exempt:** `status`, `lint`, `upgrade` and `recover` always run, so the user can see and repair the pin.
 - **Guarded:** every other command, including `config`, read-only commands (`query`, `log`, `proposal list`, `repo changes`, `index --check`) and every `--dry-run`. An incompatible pin means the skill calling them may expect another contract.
-- **The Claude Desktop extension** (0.21.0) is guarded on every call, with its own version as the running one and its own two messages (§5.52.7).
+- **The Claude Desktop extension** (0.21.0) is guarded on every call, with its own version as the running one and its own two messages (§5.54.7).
 - **Not affected:** `--help`, `--version`, usage errors and `RETIRED` come before resolution. `brain link` guards the resolved brain, not the linked repo.
 
 | State | Guarded command |

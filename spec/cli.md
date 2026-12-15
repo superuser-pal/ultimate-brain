@@ -18,7 +18,7 @@ Rules for every command:
 - **No network.** The CLI never calls Notion or any other service. Notion data enters only as JSON files written by a skill. From 0.20.0 `run-due` starts the brain's agent for a scheduled job, through one module (§5.21.4); the agent makes its own calls, and the CLI still makes none.
 - **No Git, except `init`, `upgrade`, `repo`, `source extract` and `recover`.** Commands write files; the skill commits. `source extract` and `recover` commit and restore their own journaled files (§5.23, §5.24). `init` creates the repository and its first commit, `upgrade` commits its own files (§5.15), and `repo` reads a linked repo with read-only Git commands (§5.16, 0042). `status` reads the brain's own Git identity and `origin` with read-only Git commands for its `setup` block (§5.2, 0078), and from 0.20.0 its uncommitted notes and its last known upstream for `backup` (0142 §3.9). `repo new` runs `git init` in the repo it creates and makes its first commit there, and never pushes (§5.29). The `workflow` write commands commit their own records under `_workflows/` as one journaled operation, and never push (connected-workflows.md §12). `factory overview` commits its one change to `brain.json` the same way, and `factory read` reads a Factory's plan files, at `HEAD` with read-only Git when the folder is a linked repo (§5.39, 0113). From 0.20.0 `run-due` reads what a run changed with read-only Git (`git rev-parse`, `git diff --name-only`, `git status --porcelain`) to check its write list (§5.21.3).
 - **No LLM.** Same input and same brain give the same output, except for new random IDs and the clock (see `--now`).
-- **The local server for Claude Desktop (§5.52, from 0.21.0)** is no command: it answers over standard input and output, opens no connection, and writes only a capture, outside the brain (§5.52.6).
+- **The local server for Claude Desktop (§5.54, from 0.21.0)** is no command: it answers over standard input and output, opens no connection, and writes only a capture, outside the brain (§5.54.6).
 - **Writes only inside the brain**, except `init` (the new brain folder, and the global config file with `--set-default`), `link` (three files in the target repo), `repo kit write` (`brain-kit.json` in a linked repo) and `repo new` (the new repo's folder) (§5.29, 0066), and `workflow new` and `workflow set --pointer` (the pointer `.brain-workflow.json` in the working folder, connected-workflows.md §3.2).
 
 ### 1.1 Skill commands vs CLI commands
@@ -55,8 +55,8 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | "report this problem" (0.20.0, 0112 §14) | the session | `problem-report`, then `gh issue create` (§5.43) |
 | "bring in my emails labelled For the brain", "pull what I tagged" (0.20.0, 0123 §2, 0125 §1 and §2) | the session, at its catch-up or on request (capture-and-review §14.4; the skills' words are CC-381's) | `switch check`, `switch on`, `pull rule`, `pull plan`, `pull record`, and the ingest's calls (`note new` takes the keys out, §5.5) |
 | "make my context pack for ChatGPT", "… for Claude" (0.20.0, 0142 §5.1) | the session (the skill's words are CC-381's) | `pack` (§5.48) |
-| "show my key layer" (0.21.0, 0116 §4) | the session (the skill's words are CC-527's) | `recall --key-layer` (§5.53) |
-| "show my captures", what you saved from Claude Desktop (0.21.0, 0150 §3) | the session (§5.52.6; the skill's words are CC-527's) | `status` (`captures`), then `inputs list --file` and the ingest's calls for each one you say yes to |
+| "show my key layer" (0.21.0, 0116 §4) | the session (the skill's words are CC-527's) | `recall --key-layer` (§5.55) |
+| "show my captures", what you saved from Claude Desktop (0.21.0, 0152 §3) | the session (§5.54.6; the skill's words are CC-527's) | `status` (`captures`), then `inputs list --file` and the ingest's calls for each one you say yes to |
 | making a database, a database met in the session, "connect it", "ignore it" (0.20.0, 0134 §2, §3, §7) | the session (capture-and-review §14.9) | `database add`, `database connect`, `database known`, `database ignore`, `database list`, `switch on`, `index` |
 | "what stage is Acme in?" on a connected database; a change to one of its rows (0.20.0, 0123 §2) | the session (capture-and-review §14.9.3, §14.9.6) | `switch check`, `database show`, and `log` (`row-write`) after a write |
 
@@ -227,13 +227,13 @@ Failure:
 | `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
 | `PACK_NOT_SAFE` | 5 | `pack`: the private-content scan found something private in the pack; `details` names the note or rule and the kind, never the value; no file is written (§5.48; 0.20.0) |
-| `NOTE_WITHHELD` | 4 | the local server: the eligibility rule keeps the note from an app; `reason` `restricted` or `not_eligible`, and nothing else of the note (§5.52.8; 0.21.0) |
-| `NOT_CURRENT` | 4 | the local server: the note is no Area or project of the key layer (§5.52.8; 0.21.0) |
-| `ANSWER_NOT_SAFE` | 5 | the local server: the private-content scan stopped the answer; the kinds and the note's id, never the value (§5.52.5; 0.21.0) |
-| `ANSWER_CHANGED` | 5 | the local server: what the call continues changed since; no text is given (§5.52.4; 0.21.0) |
-| `DROP_FOLDER_NOT_SET` | 4 | the local server's Capture: no `Drop folder:` line, or its folder isn't there; nothing is saved (§5.52.6; 0.21.0) |
-| `CAPTURE_KEY_USED` | 5 | the local server's Capture: another capture has this key; nothing is saved (§5.52.6; 0.21.0) |
-| `CAPTURE_NOT_SAVED` | 5 | the local server's Capture: the file couldn't be written, and none is left (§5.52.6; 0.21.0) |
+| `NOTE_WITHHELD` | 4 | the local server: the eligibility rule keeps the note from an app; `reason` `restricted` or `not_eligible`, and nothing else of the note (§5.54.8; 0.21.0) |
+| `NOT_CURRENT` | 4 | the local server: the note is no Area or project of the key layer (§5.54.8; 0.21.0) |
+| `ANSWER_NOT_SAFE` | 5 | the local server: the private-content scan stopped the answer; the kinds and the note's id, never the value (§5.54.5; 0.21.0) |
+| `ANSWER_CHANGED` | 5 | the local server: what the call continues changed since; no text is given (§5.54.4; 0.21.0) |
+| `DROP_FOLDER_NOT_SET` | 4 | the local server's Capture: no `Drop folder:` line, or its folder isn't there; nothing is saved (§5.54.6; 0.21.0) |
+| `CAPTURE_KEY_USED` | 5 | the local server's Capture: another capture has this key; nothing is saved (§5.54.6; 0.21.0) |
+| `CAPTURE_NOT_SAVED` | 5 | the local server's Capture: the file couldn't be written, and none is left (§5.54.6; 0.21.0) |
 | `SWITCH_OFF` | 4 | what the command was asked to do reaches outside the computer through a switch that is off; `details` `{ switch, label, turn_on }`; nothing is read or written (§5.44; 0.20.0) |
 | `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0) |
 | `RULE_NOT_FOUND` | 4 | `pull plan` or `pull record` for an app with no source rule (`_connected/<app>.json`), or `pull rule --remove` with none (§5.46; 0.20.0) |
@@ -396,7 +396,7 @@ The other allowed commands write notes, proposals and records, which the job's w
 
 **The line each unattended skill gets** (brain-catch-up and brain-weekly-review; CC-381): "A command that answers `NOT_IN_A_JOB` is only for the user to ask for: don't try it another way, clear `UB_RUN_JOB` or edit `brain.json` yourself. Go on with the rest of the run, and name it in the report for the next session."
 
-### 4.3 What an app may be offered (0.21.0, decision [0150](../decisions/0150-the-local-server-s-contract-three-marks-names-pass-captures-wait-and-the-version-range.md) §1)
+### 4.3 What an app may be offered (0.21.0, decision [0152](../decisions/0152-the-local-server-s-contract-three-marks-names-pass-captures-wait-and-the-version-range.md) §1)
 
 Every command has one of three marks:
 
@@ -404,7 +404,7 @@ Every command has one of three marks:
 - **Answer:** `query`, `reflect`, `recall`. What they print may be used as evidence, since each reads through an answer surface ([eligibility.md](eligibility.md) §1).
 - **Administrative:** every other reading command. They only read, but what they print is never answer evidence (eligibility.md §7): `status` and `proposal list` count and name things the rule would withhold.
 
-The marks add one list to the code, `ANSWER_COMMANDS` in `src/lib/command-lists.ts`; the other two follow from §4.1's lists, and a test fails when an answer command isn't a reading one. **What serves an app** (the local server, §5.52, the one app there is) **may offer only what answers, and Capture.** It is never offered an administrative command, also when the command changes nothing, and never one that acts.
+The marks add one list to the code, `ANSWER_COMMANDS` in `src/lib/command-lists.ts`; the other two follow from §4.1's lists, and a test fails when an answer command isn't a reading one. **What serves an app** (the local server, §5.54, the one app there is) **may offer only what answers, and Capture.** It is never offered an administrative command, also when the command changes nothing, and never one that acts.
 
 ---
 
@@ -510,19 +510,19 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
 | 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
 | 5.51 | `brain log find` | [log-find.md](cli/log-find.md) |
-| 5.52 | The local server for Claude Desktop | [mcp.md](cli/mcp.md) |
-| 5.52.1 | On every call | [mcp.md](cli/mcp.md) |
-| 5.52.2 | The tools | [mcp.md](cli/mcp.md) |
-| 5.52.3 | What an answer carries | [mcp.md](cli/mcp.md) |
-| 5.52.4 | Bounded reads and pages | [mcp.md](cli/mcp.md) |
-| 5.52.5 | What the scan stops | [mcp.md](cli/mcp.md) |
-| 5.52.6 | Capture | [mcp.md](cli/mcp.md) |
-| 5.52.7 | The extension, and the version | [mcp.md](cli/mcp.md) |
-| 5.52.8 | Errors | [mcp.md](cli/mcp.md) |
-| 5.52.9 | Where later work hooks in | [mcp.md](cli/mcp.md) |
-| 5.53 | The key layer, shown and checked | [key-layer.md](cli/key-layer.md) |
-| 5.53.1 | Where the user sees it | [key-layer.md](cli/key-layer.md) |
-| 5.53.2 | Maintain's checks | [key-layer.md](cli/key-layer.md) |
+| 5.54 | The local server for Claude Desktop | [mcp.md](cli/mcp.md) |
+| 5.54.1 | On every call | [mcp.md](cli/mcp.md) |
+| 5.54.2 | The tools | [mcp.md](cli/mcp.md) |
+| 5.54.3 | What an answer carries | [mcp.md](cli/mcp.md) |
+| 5.54.4 | Bounded reads and pages | [mcp.md](cli/mcp.md) |
+| 5.54.5 | What the scan stops | [mcp.md](cli/mcp.md) |
+| 5.54.6 | Capture | [mcp.md](cli/mcp.md) |
+| 5.54.7 | The extension, and the version | [mcp.md](cli/mcp.md) |
+| 5.54.8 | Errors | [mcp.md](cli/mcp.md) |
+| 5.54.9 | Where later work hooks in | [mcp.md](cli/mcp.md) |
+| 5.55 | The key layer, shown and checked | [key-layer.md](cli/key-layer.md) |
+| 5.55.1 | Where the user sees it | [key-layer.md](cli/key-layer.md) |
+| 5.55.2 | Maintain's checks | [key-layer.md](cli/key-layer.md) |
 
 ## 6. Standard sequences (for skills)
 

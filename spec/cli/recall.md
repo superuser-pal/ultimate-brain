@@ -9,7 +9,7 @@ brain recall --list [--repo <path>]
 brain recall --key-layer
 ```
 
-**`--key-layer`** (0.21.0) is [key-layer.md](key-layer.md)'s (§5.53).
+**`--key-layer`** (0.21.0) is [key-layer.md](key-layer.md)'s (§5.55).
 
 **`--list`** (0.20.0, decision [0112](../../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §2; [memory.md](../memory.md) §3.5) answers "what do you use about me here?" for the caller, so the skill never rebuilds reach itself. `data` = `{ "caller", "style", "rules_block", "rules", "rules_apply_here", "memories", "track" }`:
 - `caller`: as `--pack`'s, plus `brain`: `true` when the caller is the brain itself (`--repo` naming the brain, or the brain's own folder).

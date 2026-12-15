@@ -1,14 +1,14 @@
 Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4, §6) and the index of every section (§5).
 
-### 5.53 The key layer, shown and checked (0.21.0, decision [0116](../../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §4; [0125](../../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §7)
+### 5.55 The key layer, shown and checked (0.21.0, decision [0116](../../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §4; [0125](../../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §7)
 
 ```text
 brain recall --key-layer
 ```
 
-What is in the key layer, and what marks an item in or out, is §5.48.1's table, with no second definition: a pack, the local server (§5.52) and the three places below read the same selection, `keyLayer`, `listReach` and `openingPack` of the answer module. New material lands underneath and rises only by the user's agreement; nothing on this page moves an item in or out.
+What is in the key layer, and what marks an item in or out, is §5.48.1's table, with no second definition: a pack, the local server (§5.54) and the three places below read the same selection, `keyLayer`, `listReach` and `openingPack` of the answer module. New material lands underneath and rises only by the user's agreement; nothing on this page moves an item in or out.
 
-#### 5.53.1 Where the user sees it
+#### 5.55.1 Where the user sees it
 
 | Where | What |
 |---|---|
@@ -22,7 +22,7 @@ No Notion change: no card, property, view or database (0125 §7).
 
 **`status.key_layer`** = `{ "areas": 6, "projects": 11, "people": 9, "rules": 4, "memories": 18, "withheld": 1, "checks": [ { "check": "project-ended", "id": "prj-9x4t1b7e" } ] }`. Counts and ids, no title. It is `null` when the answer module refuses to read, which has its own warning. A check is no warning of `attention`: it waits for the week's review or for the user to ask.
 
-#### 5.53.2 Maintain's checks
+#### 5.55.2 Maintain's checks
 
 They keep the layer compact. Each is computed from the brain's files alone, on an item that is in the layer. `today` is the local date.
 

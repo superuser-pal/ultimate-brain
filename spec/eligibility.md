@@ -13,7 +13,7 @@ How this file fits: it holds the one rule and where it applies. Command behaviou
 - **Caller:** the folder a command runs for (memory.md §2.1): `--repo <path>`, else the current directory, with the project, area and stacks of its `.brain`.
 - **Passage:** the finest unit of provenance a claim can name (capture-and-review §5.1): a passage reference `src-…#¶n:<hash>` of an extract; for an input with no paragraph identities (a URL, a file, a whole capture), the source itself (`src-…`, `mtg-…`, or a source key); a checked row's source (`checked_from`, 0.16.0, 0098) is a passage of its original's input, whose lineage capture-and-review §5.1 follows through `checked_from`; an entry that names no input (a note or memory id, an `agent:<agent>/<session>` key, `notion-edit`, `user-correction:<prp id>`) is live under CC-174's rule. A passage is **live** by capture-and-review §5.1's algorithm.
 - **Item:** one indivisible change, or one report (0077 §1). See §4.
-- **Answer surface:** what an agent may answer, summarise, cite or propose from: `brain query --candidates`, `brain query --read`, `brain recall --pack`, `brain recall --search`, `brain recall --list` (CC-502), `brain reflect --candidates`; from 0.21.0 `brain recall --key-layer` (cli.md §5.53) and every tool of the local server (§17). `brain pack` reads as one, with the brain itself as the caller; the file it writes is a copy, never evidence (cli.md §5.48). **Published surface:** what a person reads as knowledge outside the agent: `index.md`, the derived views and Notion pages (Review pages too, until the Review database was retired in 0.16.0, decision 0096). **Administrative surface:** everything else the CLI prints (§7).
+- **Answer surface:** what an agent may answer, summarise, cite or propose from: `brain query --candidates`, `brain query --read`, `brain recall --pack`, `brain recall --search`, `brain recall --list` (CC-502), `brain reflect --candidates`; from 0.21.0 `brain recall --key-layer` (cli.md §5.55) and every tool of the local server (§17). `brain pack` reads as one, with the brain itself as the caller; the file it writes is a copy, never evidence (cli.md §5.48). **Published surface:** what a person reads as knowledge outside the agent: `index.md`, the derived views and Notion pages (Review pages too, until the Review database was retired in 0.16.0, decision 0096). **Administrative surface:** everything else the CLI prints (§7).
 - **Withheld:** left out whole, with a reason, until rebuilt or re-proposed from eligible evidence. A withheld item is never deleted (§4.4).
 
 ## 2. The rule (normative; 0077 Decision, §1 to §3)
@@ -270,14 +270,14 @@ Text on `main` that already agrees: memory.md §2 (one rule for `recall` and `qu
 - **A withheld note stays withheld.** A reference read never brings back what the brain withholds: if the database holds a name or a passage a suppression covers, the agent says the brain holds a restricted claim on it (§6) and doesn't repeat the database's value as the brain's.
 - **Administrative.** `brain database list` and `show`, `pull plan` and `pull record` are administrative access (§7): ids, names, mappings, keys, digests, counts and codes, never an item's content.
 
-## 17. An app that reads through the local server (0.21.0, decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4, [0150](../decisions/0150-the-local-server-s-contract-three-marks-names-pass-captures-wait-and-the-version-range.md))
+## 17. An app that reads through the local server (0.21.0, decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4, [0152](../decisions/0152-the-local-server-s-contract-three-marks-names-pass-captures-wait-and-the-version-range.md))
 
-The server for Claude Desktop (cli.md §5.52) is one more reader under §2, with nothing looser. What this file adds for it:
+The server for Claude Desktop (cli.md §5.54) is one more reader under §2, with nothing looser. What this file adds for it:
 
 - **Every tool's read is an answer surface** and goes through the one module of §3, on every call. The server applies no rule of its own in its place, and none before it.
 - **The caller is the brain itself:** only `general` memories reach it, and the app can't name another caller.
-- **The past stays in the session.** The historical read (§5) is not offered, so a superseded memory is withheld.
+- **The past is read only when asked for by id.** `read_note` with `historical` is §5's historical full read, for a question about the past: the app takes the id from the current memory's `supersedes`. The historical search is not offered, so no search returns a replaced memory, and without `historical` one is withheld.
 - **Derived text is not offered.** A view (§8) and a proposal (§2) are withheld: the app reads the notes they rest on.
 - **A withheld note is an error,** with the id the app gave and the reason, and nothing else (§6 rule 1). In a list it is not there and not counted. A note in the awaiting-cleanup form is shown by its `cite` (§6 rule 3), and never named as near a capture.
-- **The private-content scan comes after this rule** (cli.md §5.52.5). It can only take away: an answer it lets pass is one this rule already allowed.
+- **The private-content scan comes after this rule** (cli.md §5.54.5). It can only take away: an answer it lets pass is one this rule already allowed.
 - **What an app returns is not evidence.** A capture is a file outside the brain until the user takes it in; then it is a source like any other (§10).

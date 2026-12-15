@@ -1,4 +1,4 @@
-# 0150 — The local server's contract: three marks, names pass the scan, a capture waits for you, and the version range
+# 0152 — The local server's contract: three marks, names pass the scan, a capture waits for you, and the version range
 
 **Status:** Proposed (accepted when its PR merges)
 **Date:** 2026-12-15
@@ -38,21 +38,35 @@ The author answered the four on 2026-12-10. 0142 §5.1 carried the second one fo
 
 ### 5. What 0140 §1 left to settle
 
-**Not yet the author's answers.** The questions were put on 2026-12-15 and nobody has answered them. The worker who wrote the contract chose each default below, so the contract is whole; the author confirms or changes them before this decision is accepted.
+Put to the author on 2026-12-15. The third column says whose answer each line is. Those still open hold the worker's default, and this decision isn't accepted before the author has answered them.
 
-| What | Chosen default |
-|---|---|
-| The tools | `search_brain`, `read_note`, `list_current_work`, `get_current_state`, `capture`. "My rules", superseded memories and views are not offered |
-| The limit of one read | 1,500 words |
-| The near notes a capture names | at most 3, never a memory or a withheld note |
-| The error codes | the CLI's own, and seven new ones where it has none (cli.md §3.5) |
-| A capture sent twice | the app makes up a key and repeats it on a retry; the same words alone never prove a retry |
-| A scan hit in a search or a list | that result is left out and named; a read is refused whole |
-| The key layer's checks | the five of cli.md §5.53.2, with their days |
+| What | In the contract | Whose |
+|---|---|---|
+| The tools | `search_brain`, `read_note`, `list_current_work`, `get_current_state`, `capture`. "My rules" and views are not offered | the author's |
+| A scan hit in a search or a list | only that result is left out, and the reply says so; reading that part of the note is refused, so its other lines wait for a brain session | the author's |
+| The near notes a capture names | at most 3 titles, never a memory or a withheld note | the coordinator's default |
+| The error codes | the CLI's own, and seven new ones where it has none (cli.md §3.5) | the coordinator's default |
+| The limit of one read | 1,500 words | **open** |
+| A capture sent twice | the app makes up a key and repeats it on a retry; the same words alone never prove a retry | **open** |
+| The key layer's checks | the five of cli.md §5.55.2, with their days | **open** |
 
-### 6. The single bounded read
+### 6. Ordinary reads, and what CC-564's comparison adds
 
-> **OPEN: the author's choice** on CC-564's comparison.
+> **OPEN: the author's choice** on the single bounded read. The contract is written without it, as the coordinator recommends.
+
+CC-564 asked twelve questions of the reference brain in two ways, with the same callers, parts and budget ([#700](https://github.com/superuser-pal/ultimate-brain/pull/700)). At 4,000 tokens:
+
+| Way of reading | Complete | Leaks | Calls, mean | Tokens, mean |
+|---|---|---|---|---|
+| ordinary search and reads | 10 of 12 | 0 | 5 | 2,552 |
+| one bounded read, simulated | 9 of 12 | 0 | 1 | 2,150 |
+
+CC-563 asks for a gain of at least two cases with none lost. The bounded read gains none and loses one, where it returned another project's follow-up. It saves calls, and at 2,000 tokens it is ahead by one case. Twelve cases on one small brain don't prove one design better, so the simpler one stays.
+
+What the comparison adds to the reads, as the coordinator's default:
+- **A read shows the id of what the note replaced,** and `read_note` takes that id with `historical`, an explicit read of the past. The order of the historical search doesn't change. The author's yes to the tools was given before this argument existed.
+- **A withheld predecessor is an error,** never an empty result: its id is shown and reading it says it is withheld. A file that can't be read is counted in the answer for the same reason.
+- **Search has no date filter,** and the server's instructions say so. "What changed since" rests on the dates of the notes found, and an answer says that finding nothing newer proves nothing.
 
 ### 7. The key layer is shown and checked from the brain's files
 - It is shown in `brain status`, in the session and in one line of the weekly header, with no Notion change (0125 §7).
@@ -69,11 +83,11 @@ The author answered the four on 2026-12-10. 0142 §5.1 carried the second one fo
 
 ## Consequences
 
-- The contract: `spec/cli/mcp.md` (cli.md §5.52), `spec/cli/key-layer.md` (§5.53), cli.md §3.5 and §4.3, eligibility.md §17, retrieval.md §10, memory.md §2.1, weekly-review.md §3.1.
-- CC-454 builds it. CC-524 (`reach`) and CC-537 (how often a memory is used) find their places in cli.md §5.52.9. CC-527 writes the skills' words and the guides.
-- "Amended by 0150" lines in 0123, 0125 and 0140.
+- The contract: `spec/cli/mcp.md` (cli.md §5.54), `spec/cli/key-layer.md` (§5.55), cli.md §3.5 and §4.3, eligibility.md §17, retrieval.md §10, memory.md §2.1, weekly-review.md §3.1.
+- CC-454 builds it. CC-524 (`reach`) and CC-537 (how often a memory is used) find their places in cli.md §5.54.9. CC-527 writes the skills' words and the guides.
+- "Amended by 0152" lines in 0123, 0125 and 0140.
 
 ## Evidence
 
 - The author's answers of 2026-12-10 to the architecture read, as 0142 (Evidence) records it.
-- The vendor pages, with the date read, beside each claim in cli.md §5.52.
+- The vendor pages, with the date read, beside each claim in cli.md §5.54.
