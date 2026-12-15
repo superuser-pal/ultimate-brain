@@ -87,8 +87,8 @@ function select(notes: readonly Note[], owner: string | null, carried: CarriedTe
   };
 }
 
-function factsOf(project: Note, byId: ReadonlyMap<string, Note>): Array<{ key: string; value: string | Note }> {
-  return Object.entries(record(project.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right)).flatMap(([key, value]): Array<{ key: string; value: string | Note }> => {
+export function factsOf(note: Note, byId: ReadonlyMap<string, Note>): Array<{ key: string; value: string | Note }> {
+  return Object.entries(record(note.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right)).flatMap(([key, value]): Array<{ key: string; value: string | Note }> => {
     if (typeof value !== "string" || !NOTE_ID.test(value)) return [{ key, value: String(value) }];
     const person = byId.get(value);
     return person?.type === "person" ? [{ key, value: person }] : [];
