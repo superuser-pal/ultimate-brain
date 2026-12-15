@@ -204,7 +204,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 
 ### CC-456 · Your own skills and upgrades: the CLI and the brain's hook (0123 §6) · `in progress`
 **Release:** 0.21.0
-**Changelog:** Your own version of a skill survives upgrades and shows what changed upstream, an upgrade warns before it breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
+**Changelog:** Your own version of a skill survives upgrades and shows what changed upstream, an upgrade stops before it overwrites an edit of yours or breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §8 (2026-12-10): your own skills ship in 0.21.0, the gateway; this row's rules are unchanged. Where the row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read its new release.
 **Output:** the code and tests for CC-455's contract, nothing it doesn't define; the hook in `templates/brain/`, reaching an existing brain through `brain upgrade` without touching the user's own lines; the surface list's test.
 **CC-563 · Upgrade check with CC-455.** Exercise a personal skill with a name collision. Preserve the user's version and verify recovery on both platforms.
