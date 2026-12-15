@@ -2,6 +2,85 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.20.0 — 2026-12-15
+
+- CC-376 (#550): development only: the checks that open 0.20.0 and the answers of its scope review.
+- CC-377 (#582): development only: the contracts for a stated rule kept in "My rules", the list of what the brain uses about you, missed scheduled runs, a quieter status, the scheduled jobs in plain words, the status line and the problem report.
+- CC-379 (#585): The brain tells you when a scheduled run didn't happen, `brain status` stays quiet about what you turned off or acknowledged, the scheduled jobs are described in plain words, an optional status line names what waits, and "report this problem" builds a report with names, paths and ids removed.
+- CC-381 (#645): A rule you state once is kept in "My rules" and followed, "what do you use about me here?" lists it, a missed scheduled run is named, "report this problem" writes a report that is safe to send, mail you label in Gmail is pulled in a session, and an ingested document's facts are kept apart from its author's conclusions and recommendations.
+- CC-382 (#648): The guides explain the features of 0.20.0: your rules, what the brain uses about you, missed runs, the status line, the problem report, mail pulled from Gmail, context packs for Claude and ChatGPT, and what a scheduled run checks and reports.
+- CC-449 (#645): When an answer rests on a decision whose title the brain withholds, it cites that decision by its type and id, in Codex as in Claude Code.
+- CC-420 (#644): A scheduled catch-up counts skipped inputs the same way every run, so the summary that opens your next session doesn't change from one run to the next.
+- CC-421 (#645): A scheduled catch-up publishes to Notion in a separate helper session every time, as its skill says.
+- CC-422 (#628): Your agent can check your Skills pages against the product's text from the installed package, with no copy of the product's repository.
+- CC-460 (#549): development only: `merge-ready` stays red until CI's `test` and `test-windows` jobs have passed on the PR's head commit.
+- CC-465 (#559): development only: code carries no comments; a ratchet check holds each file to its remaining count, and src/ is cleared.
+- CC-466 (#666): development only: tests/ carries no comments.
+- CC-469 (#560): development only: each planned release must lower the comment baseline, and no release may raise a file's count.
+- CC-476 (#566): development only: a pull request stacked on another opens as a draft, so it can't be merged into its base branch by mistake.
+- CC-409 (#511): development only: decision 0116 sets the product's direction, makes 0.20.0 the access layer and moves Español to 0.21.0.
+- CC-450 (#545): development only: decision 0123 adds the access layer, led by connected sources, and the patterns from the Agentic Ops study to 0.20.0, and moves Español to 0.21.0.
+- CC-451 (#584): development only: the contract for connected sources: what you tag in your apps is pulled by your agent, by a rule per app, and lands as a capture you agree to.
+- CC-452 (#607): The databases and sheets you keep can be registered with `brain database`: each has its Area or Project, what it is for and whether the brain may write to it, and is listed in "Your structure"; in Claude Code, the sub-agent that reads your sources has a reading tool only.
+- CC-549 (#618): `brain pull` checks and records what your agent brings in from an app: each item you tagged comes in once, as a capture, a key or token inside it is taken out before it is saved, and a file passed over stays out until it changes.
+- CC-548 (#652): development only: the end-to-end scenarios for mail you label in Gmail, the databases you keep and the sub-agent that reads your sources.
+- CC-457 (#583): Nothing that reaches outside your computer runs until you switch it on, and a key pasted into an email or a message is stopped before it reaches your brain's history.
+- CC-495 (#589): development only: the product repo's leak check also refuses a key or token, by the rules of the brain's secret scan.
+- CC-472 (#565): development only: decision 0133 adds where things go in Notion and tasks for the brain to 0.20.0.
+- CC-482 (#576): development only: decision 0134 says how the brain knows, places and reads the databases you keep, in 0.20.0.
+- CC-443 (#581): The published Notion template is rebuilt from the author's 0.19.0 layout, with 0.20.0's changes and no example rows.
+- CC-484 (#578): development only: the 0.19.0 section moves to the build history, decision 0135 makes a new candidate rerun only what its fixes touch and what failed, and eight follow-ups of 0.19.0 get rows in 0.20.0.
+- CC-486 (#619): Your agent finds what the brain logged, such as when setup's steps ran, through the brain's own command, never by searching its log files.
+- CC-487 (#667): A catch-up or an ingest, in Codex as in Claude Code, ends only when the brain's program says its inputs are finished, never with work left open.
+- CC-488 (#645): A scheduled weekly review or catch-up checks what it wrote through the brain's commands and never opens a note's file.
+- CC-489 (#623): When a changed document contradicts a value the brain holds as contested, your agent asks you about it on its own, and it finds the document's earlier version by its exact file name.
+- CC-490 (#590): A task with no project is offered a project only when its title names one, and is never offered Won't Do just for having none.
+- CC-491 (#631): development only: the end-to-end run's reset also returns each Area's and Project's page body to the seed, so a section a run published there doesn't stay for the next run.
+- CC-492 (#632): An empty Inbox row can never become a source in your brain, even when a skill takes it in by mistake.
+- CC-493 (#580): Notion gets a Sort page for the open rows with no Area, Home moves onto the top page, each Area page gets five buttons that file what they make under it, and the published template carries no Example rows; migration 0033 brings an existing space along.
+- CC-494 (#645): The skills describe Sort, Home on the top page and the Areas buttons, and read the Template version line inside the top page's columns.
+- CC-496 (#586): development only: decision 0138 says the agent offers the smallest structure first when you ask for a database, a space or a workflow, and that `brain lint` checks a quote against the passage it cites, in 0.20.0.
+- CC-497 (#587): development only: decision 0139 says the agent offers once to wrap up when a session gave something worth keeping, records a word budget per operation, and holds a split of the rules block behind a scenario.
+- CC-499 (#622): development only: a test records how many words each operation loads, the rules block and its skill's main file, and fails when one grows without its reason.
+- CC-501 (#588): development only: decision 0140 shapes the local server's tools, widens the quote check to numbers and dates, and gives sub-agents that read source text reading tools only.
+- CC-503 (#592): development only: decision 0142 re-cuts 0.20.0 as trusted runs with an access slice and sets the releases to 1.0.0.
+- CC-505 (#596): development only: the CLI's contract is one file per command, so two tasks can change two commands without a conflict.
+- CC-506 (#598): A scheduled run that fails is never recorded as finished because of what it printed, and the check of what a run wrote fails when it can't see.
+- CC-507 (#599): A command that writes stops when you run it inside one brain and it would change another, and names both.
+- CC-508 (#633): The security and privacy pages describe the brain as it works today: what is kept in your system's secure store, and what is published to Notion.
+- CC-509 (#601): development only: the contract for publishing only after the run's own pull, and for a sync plan that is applied once and resumes when it stopped halfway.
+- CC-510 (#637): A sync publishes only after it has read Notion in the same run, and a plan that was applied can't be applied twice; one that stopped halfway continues where it stopped.
+- CC-511 (#604): A scheduled run can't turn a source on, allow a secret or change the schedule or a setting: those commands refuse while a job runs.
+- CC-512 (#615): development only: the contract for a run's list of inputs, made by the program from what was read, and for counts computed from it.
+- CC-513 (#644): A catch-up accounts for every input it read: each is taken in, set aside with a reason or named as left, and the counts in its summary are computed, the same on every run.
+- CC-514 (#600): development only: the contract for naming a change to a reviewed note that went through no proposal, and for the record kept when a proposal is decided.
+- CC-515 (#621): `brain lint` and your weekly row name, once, a reviewed note that changed without your yes, and each proposal keeps a record of how it was decided.
+- CC-516 (#612): `brain status` says when notes are not committed, when commits have not reached your backup, and when a push was seen to fail.
+- CC-517 (#638): `brain lint` reports a quote, a number or a date in a note that is not in the passage the note cites.
+- CC-518 (#613): When the check for keys and tokens can't run, the commit stops and says how to fix it, instead of going through with a warning.
+- CC-520 (#656): development only: a design for how a scheduled run publishes so that a timeout or a crash never leaves a duplicate page or a half-finished write.
+- CC-521 (#597): development only: the contract for a context pack per destination, made from the key layer and checked before it leaves.
+- CC-522 (#616): You can make a context pack of what matters now for a Claude or ChatGPT project, and nothing private leaves without the scan.
+- CC-502 (#591): A search or a recall no longer quotes a note it couldn't read: it says how many files it left out, and `brain lint` shows which and why; `brain query` no longer searches proposals, and "what do you use about me here?" no longer names an Area whose title is withheld.
+- CC-535 (#595): development only: the releases to 0.22.0 get a short check, 0.23.0 gets the one functional test, the beta opens with 1.0.0's first candidate, and the plan gives a row to what 0142 left without one.
+- CC-536 (#609): development only: 0.20.0, 0.21.0, 0.22.0 and 0.24.0 are released after a short check, and each release's result is kept in the repository so two releases can be compared.
+- CC-504 (#593): development only: a PR's push is tested once, its task is `done` before the review, and only serious findings block the pass.
+- CC-547 (#602): development only: the pillars, what the product does today and the roadmap are in one document, 1.0.0 is the beta, and what follows it has an order.
+- CC-551 (#658): a meeting or capture taken in by a run that didn't publish, such as a scheduled catch-up under `settings.publish: ask`, now gets its tasks from the run that publishes it, so your to-dos aren't lost.
+- CC-550 (#654): A context pack no longer shows a decision or a recommendation taken from someone else's document as one you took.
+- CC-554 (#672): In Claude Code, mail you label for the brain is now read by the reader that can't act, as every other input is.
+- CC-553 (#670): A scheduled weekly review or catch-up saves Notion's replies whether they come back in the conversation or in a file, so it publishes instead of stopping.
+- CC-555 (#675): Mail you label for the brain reaches the reader and your brain exactly as Gmail returned it, never retyped or trimmed by the session.
+- CC-556 (#676): A catch-up asks Notion only for the properties a pull compares, so it saves smaller replies and reaches its questions sooner.
+- CC-557 (#678): The end-to-end run counts a Notion query that asks for some properties only as a read, not as a write to Notion.
+- CC-558 (#679): The weekly run's pull saves each Notion reply before its next query, asking only for the properties the plan reads, and a run without you never makes a new domain, area, goal, project or org but names it for you.
+- CC-559 (#683): The end-to-end run's read check no longer takes a jq option's value, a grep or rg pattern, or a word that expands to nothing for a read of the brain.
+- CC-560 (#682): `brain factory overview --written` takes the hash with or without its `sha256:` prefix, and a refusal names both hashes instead of saying the folder or the tasks changed.
+- CC-561 (#686): An agent reads the brain's log only through `brain log find`, and a weekly run that can't finish its pull before publishing keeps the review in Git and leaves it for the next catch-up to publish.
+- CC-562 (#684): A Gmail pull in Claude Code hands each labelled message's id to `brain-reader`, which fetches the mail itself with the connector's `get_message`, so the session never holds a mail it could retype, and the source keeps what the reader found.
+
+Skills: ultimate-brain-skills 1.15.7 (sha256-d9ae498ed6470a56419aebc3d25e4eac7eb3c72079311fd0a32b4e374e171f43)
+
 ## 0.20.0-rc.5 — 2026-12-14
 
 
