@@ -148,18 +148,28 @@ export function guardLogOf(file) {
 // · out of usage credits", "You've hit your usage limit. … try again in 2 days", a rate limit).
 const LIMIT = [/\byou(?:'|’)?ve hit your\b[^\n]{0,40}\blimit\b/i, /\bout of (?:usage )?credits\b/i, /\b(?:rate|usage) limit (?:reached|exceeded|hit)\b/i, /\brate[_ ]limit(?:ed|_error)\b/i, /\b429\b[^\n]{0,40}\btoo many requests\b/i];
 
+const LOGIN = [/^\W*not logged in\b/im, /\bplease run \/login\b/i, /\blogin (?:expired|reached its time limit)\b/i, /\bfailed to authenticate\b/i, /\bAPI Error: 401\b/i, /\bauthentication_error\b/i, /\binvalid api key\b/i,
+  /^(?=.*401 Unauthorized)(?=.*\b(?:api\.openai\.com|chatgpt\.com)\b).*$/im, /\b(?:access|refresh) token could not be refreshed\b/i, /\bplease log out and sign in again\b/i];
+export const loginFailed = (text) => LOGIN.some((re) => re.test(text ?? ""));
+
+export function noAnswer({ agent, reply, usage, error }, { exit = null } = {}) {
+  if (!reply?.trim()) return `no reply (${error ?? `exit ${exit}`})`;
+  const ended = agent === "codex" && usage ? null : error;
+  return ended ? `no answer, the session ended in an error: ${[ended, reply.trim().split("\n")[0].slice(0, 200)].filter((x) => x !== "success").join(": ")}` : null;
+}
+
 /**
  * The account limit that stopped a session, or null (CC-447): a reply that is only the limit's message (short: an
  * answer that talks about limits is an answer), or, with no reply, the limit in the session's error or its stderr. Such a session is
  * an error that is neither a pass nor a fail: the scenario's verdict for that agent is "incomplete: agent unavailable"
  * (verdict.mjs verdictOf).
  */
-export function agentUnavailable({ reply = "", error = "", stderr = "" } = {}) {
-  const said = (text) => LIMIT.some((re) => re.test(text ?? ""));
+export function agentUnavailable({ reply = "", error = "", stderr = "", answered = Boolean((reply ?? "").trim()) } = {}) {
+  const said = (text) => LIMIT.some((re) => re.test(text ?? "")) || (!answered && loginFailed(text));
   const short = (reply ?? "").trim();
   // A session that answered was available, whatever its stderr says of a retried request.
-  if (short) return short.length <= 400 && said(short) ? short.split("\n")[0].slice(0, 200) : null;
-  for (const text of [error, stderr]) if (said(text)) return String(text).split("\n").find((line) => said(line))?.trim().slice(0, 200) ?? "usage limit";
+  if (answered) return short.length <= 400 && said(short) ? short.split("\n")[0].slice(0, 200) : null;
+  for (const text of [short.length <= 400 ? short : "", error, stderr]) if (said(text)) return String(text).split("\n").find((line) => said(line))?.trim().slice(0, 200) ?? "usage limit";
   return null;
 }
 
@@ -189,7 +199,7 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
  * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
  * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
  */
-export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false }) {
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, launch = runSession }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
   const guarded = notion ? mcpServer({ ...notion, callsFile }) : null;
@@ -202,7 +212,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}) };
-  const ran = await runSession({ command, cwd, env, prompt, traceFile, errFile, timeoutMs }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
+  const ran = await launch({ command, cwd, env, prompt, traceFile, errFile, timeoutMs }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
   const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];
   const raw = readFileSync(traceFile, "utf8");
   const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
@@ -213,8 +223,9 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
   // An account's usage limit is the agent unavailable, not the product failing a check (finding of 0.19.0-rc.1's run).
-  const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
-  const error = unavailable ? `agent unavailable: ${unavailable}` : ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : !parsed.reply ? `no reply (${parsed.error ?? `exit ${ran.exit}`})` : null;
+  const missing = noAnswer(parsed, ran);
+  const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing || (ran.timedOut && Boolean(parsed.reply?.trim())), stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
+  const error = unavailable ? `agent unavailable: ${unavailable}` : ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : missing;
   const session = {
     agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },

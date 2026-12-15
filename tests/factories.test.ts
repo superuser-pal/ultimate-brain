@@ -466,8 +466,22 @@ test("factory read: a missing folder is found false with PATH_MISSING; a linked 
   const { repo, data } = await linkedRepo(context, c);
   await rm(join(repo.root, "brain-kit.json"));
   assert.equal((await c.call(["factory", "read", data.factory])).json.error?.code, "KIT_MISSING");
+  await writeFile(join(repo.root, ".git/config"), "[[[\n");
+  assert.equal((await c.call(["factory", "read", data.factory])).json.error?.code, "GIT_UNREADABLE");
   await rm(join(repo.root, ".git"), { recursive: true });
   assert.equal((await c.call(["factory", "read", data.factory])).json.error?.code, "REPO_NOT_FOUND");
+});
+
+test("factory read: a folder that is there and can't be read is PATH_UNREADABLE, never a missing one", async (context) => {
+  const c = await setup(context);
+  const { path, id } = await plain(context, c);
+  await rm(path, { recursive: true });
+  const other = `${path}-loop`;
+  context.after(() => rm(other, { force: true }));
+  await symlink(other, path, "junction");
+  await symlink(path, other, "junction");
+  const refused = await c.call(["factory", "read", id]);
+  assert.deepEqual([refused.code, refused.json.error?.code, refused.json.error?.details.path], [5, "PATH_UNREADABLE", path], refused.stdout);
 });
 
 const overviewOf = async (c: Awaited<ReturnType<typeof setup>>, id: string, input: unknown, now = NOW, extra: string[] = []) => c.ok(["factory", "overview", id, "--input", await c.file(input), ...extra], now);

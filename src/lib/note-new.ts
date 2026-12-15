@@ -206,9 +206,12 @@ export function stageNotes(
       const sourceKey = attributes.source_key;
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
-      const duplicate = workspace.notes.find((note) =>
-        attributes.extract !== true && note.type === "source" && (note.attributes.content_hash === hash || (duplicateByKey && note.attributes.source_key === sourceKey)),
-      );
+      const knownByKey = attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/");
+      const duplicate = workspace.notes.find((note) => {
+        if (attributes.extract === true || note.type !== "source") return false;
+        const sameText = note.attributes.content_hash === hash && (!knownByKey || note.id === attributes.replaces);
+        return sameText || (duplicateByKey && note.attributes.source_key === sourceKey);
+      });
       if (duplicate !== undefined) {
         result.skipped.push({ input_index: index, reason: "DUPLICATE_SOURCE", existing: duplicate.id });
         return;
