@@ -137,6 +137,10 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `todo` |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
+| CC-566 | Plan the three check fixes from the 0.20.0 build's retro | this plan | after 0.20.0 is released | `done` (#690) |
+| CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
+| CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
+| CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -267,6 +271,44 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 - One evaluation task precedes CC-453. Both a new read and a change to history ordering depend on evidence.
 - The existing tasks carry the privacy, recovery, delivery, sync, learning, language and beta checks. Leave open product choices with the author.
 - The roadmap keeps the release sequence, beta criteria and first-month scope. Record the draft example and what stays parked.
+
+### CC-566 · Plan the three check fixes from the 0.20.0 build's retro · `done` (#690)
+**Release:** 0.21.0
+**Changelog:** development only: the plan holds three fixes to the release check and the review from the 0.20.0 build.
+**Output:** Planning only, from the author's yes of 2026-12-15 to the retro of the 0.20.0 build. The plan gets CC-567, CC-568 and CC-569: small scripts for faults that came back during the candidates. All three come before 0.21.0's first candidate, whose short check uses them. No new release gate and no change to what stops a release (0144 §3).
+**Acceptance:**
+- CC-567, CC-568 and CC-569 each have a table line and a row in 0.21.0 with the evidence, the output and an acceptance that a test can show.
+- No other task's row changes.
+
+### CC-567 · The end-to-end run stops before it starts when an agent can't answer · `todo`
+**Release:** 0.21.0
+**Changelog:** development only: the end-to-end run checks that each agent's login answers before it starts, and never passes a session that gave no answer.
+**Output:** 0.20.0-rc.1's second run started with an expired Claude Code login. Every Notion scenario ended in about a second. `catch-up-attended` and `r-publish-without-pull` still read `pass`, since their checks look for writes that were not made. `checkLoginDir` tests only that the folder exists, and `agentUnavailable` knows an account's limit but no failed login. Contract first, in eval/e2e/README.md's "Before it starts":
+1. **One short model call per agent**, with the run's own login folder and session environment, after the arguments are read and before the first call to Notion. It runs only when a chosen scenario needs an agent. When no answer comes back, the run refuses (exit 3) and names the agent, the reason and the login command of docs/releasing.md.
+2. **A login that fails during the run** is the agent unavailable, as a usage limit is (CC-447): neither a pass nor a fail, and the agent's later sessions are skipped.
+3. **A session that gave no answer never passes**, whatever its scenario's checks read.
+
+The same for Codex, and on macOS and Windows.
+**Acceptance:** tests with a stand-in agent show: a failed login refuses before any Notion call, with exit 3 and the login command; a login that answers lets the run start; a run of scenarios without a model makes no model call; a login that fails at the second session makes that session and the later ones unavailable; `catch-up-attended` and `r-publish-without-pull` don't pass on an empty or failed session, and still pass on a real one that wrote nothing. The earlier tests of `tests/e2e-run.test.mjs` pass. `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-568 · Judge a saved end-to-end run again without running it · `todo`
+**Release:** 0.21.0
+**Changelog:** development only: a saved end-to-end run can be judged again after a fix to its checks, with no model session and no call to Notion.
+**Output:** Three times in 0.20.0's candidates a check misread what the agent did: filtered queries counted as writes (CC-557), an option's value and a search pattern taken for a path (CC-559), and the false positives of #673. Each fix was tried by hand on the saved files. Contract first, in eval/e2e/README.md: one command reads a run's folder and judges each saved session again with the current code, from its `trace.jsonl`, `notion-calls.log` and `session.json`.
+- **Judged again:** the no-file-read check, the isolation check and the count of Notion writes, with the scenario checks that read only these.
+- **Kept as recorded, and marked so:** a check that read the rows in Notion or the brain's notes, since a run doesn't save that state.
+- **Printed:** each verdict that changes, with the old and new reading and the call behind it. The saved run is never changed; the new results go in their own file, which names the saved run, its package and the commit that judged it.
+
+The session's copy of the brain is deleted after the run, so the contract says where the classifier gets the paths it needs, and a session it can't judge is reported as not judged. A new reading is evidence for the reader of step 4; whether it can stand in for a rerun on a candidate is a question for the author, since docs/releasing.md says a failure is never released on a reading.
+
+The fixture for each false positive is synthetic, reduced from the call that caused it. First cases: #673's shapes that are still open, and a `brain` command inside `<( … )`, reported on 0.20.0-rc.5's `r-publish-after-pull`: confirm it in that run's trace before fixing it.
+**Acceptance:** tests on a synthetic saved run show: the same code gives the same verdicts; a fixed check changes only the verdicts that rested on it; a check on Notion or brain state is marked as recorded; a missing or damaged trace is reported as not judged, never as a pass; the saved files are unchanged byte for byte; no network call and no agent is started. Each false positive has a test that it is no read, beside one where the same shape does read a note and is still caught. The earlier tests of `tests/e2e-run.test.mjs` and `tests/native-run.test.mjs` pass. `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-569 · Tick one acceptance box without touching the rest of a PR's description · `todo`
+**Release:** 0.21.0
+**Changelog:** development only: the reviewer ticks acceptance boxes with a script that can't blank or rewrite the rest of a PR's description.
+**Output:** A reviewer blanked the description of #672 and of #676 while ticking its boxes, then rebuilt it. `.claude/agents/pr-reviewer.md` already gives the safe steps by hand, so the fix is a script. It takes the PR number, the text that names one box and the evidence, reads the description from GitHub, changes that one line from `- [ ]` to `- [x]` with the evidence after it, writes it, and reads it back. It works from any folder. It refuses, and writes nothing, when the read fails or is empty, when no open box or more than one matches, or when the evidence is empty or holds a line break. Just before the write it reads again, and stops if the description changed. The reviewer's instructions name the script in place of the steps by hand, and AGENTS.md's line on ticking follows if it needs to.
+**Acceptance:** tests with a stand-in `gh` show: one box ticked and every other byte the same, CRLF line ends included; each refusal above, with no write sent; a description changed between the two reads is not overwritten; a write that reads back differently is reported as a failure; the same result from a folder that is not a Git repository. `pr-reviewer.md` names the script and no longer gives the steps by hand. `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ### CC-570 · Close 0.20.0: move it to HISTORY and keep the record of its runs · `done` (#692)
 **Release:** 0.21.0
