@@ -142,7 +142,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `todo` |
-| CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
+| CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `done` (#693) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -253,7 +253,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Recommendation for the author.** Count delivery once per memory per call, including an opening pack that supplies the content. Exclude withheld items and ids alone. Call the count and last date deliveries, never proof of reliance. Compare repeated automatic loads with a deliberate read. Distinguish missing history from zero in CC-544. Settle linked-repo calls before collection.
 **Acceptance:** the author's answers are in the PR; tests: a memory that was returned is counted once per call, one withheld or out of reach is not; the file holds ids, counts and dates only; a file that is missing, broken or can't be written leaves the answer unchanged; the file is ignored by Git in a new brain and after `brain upgrade`; no network call; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-538 · One release table in place of AGENTS.md's chain of amendments · `in progress`
+### CC-538 · One release table in place of AGENTS.md's chain of amendments · `done` (#693)
 **Release:** 0.21.0
 **Changelog:** development only: AGENTS.md says the releases to 1.0.0 in one table, and the history of how they moved stays in the decisions.
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. The paragraph of `AGENTS.md` that opens "From 0.9.0 onward" names every roadmap decision since 0061 in one chain, about a third of the file, and every session reads it. It becomes the standing rule (a scope review opens each session; a new feature needs an explicit roadmap change) and one table: release, what it holds in one line, the decision that governs it, its check. No rule changes, and the decisions keep their history. A later roadmap decision edits the table's line and adds nothing to a chain. The release table at the top of this plan is cut the same way for the releases not yet out.
