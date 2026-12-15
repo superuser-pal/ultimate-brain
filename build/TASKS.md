@@ -140,7 +140,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
-### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `todo`
+### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `in progress`
 **Release:** 0.21.0
 **Changelog:** A scheduled catch-up can pull what you tag in your apps, once both agents are shown to reach the apps' connectors unattended on macOS and Windows.
 **Output:** **Checks first**, by agents, each with its vendor page and the date read: whether the connectors a pull uses load in `claude -p` under the sign-in a scheduled job keeps (a claude.ai sign-in, `claude setup-token`), and whether `--bare` has become `-p`'s default; whether Codex's apps or plugins, or a generic MCP server, work in `codex exec`; whether a launchd job and a Task Scheduler job read the agent's stored sign-in. If every check passes for both agents on both systems: the contract in `spec/capture-and-review.md` and `spec/cli.md` §6.1 (the pull at catch-up's slot, 0123 §2's default; the catch-up job's write list gains the pull; a keyed run problem "connector not available" when the run's start shows the connector missing; the sign-in rule of CC-377), then the code, tests and end-to-end scenarios (`since: "0.21.0"`) through synthetic connector replies. If a check fails, the part moves again with its evidence, by an amendment.
