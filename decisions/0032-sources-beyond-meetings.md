@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-14
+**Amended by:** [0150](0150-teams-and-google-calendar-by-a-place-you-name-and-a-message-known-by-its-own-key.md) (2026-12-15; 0.21.0): two different messages of a connected app with the same text are two sources; files and everything else keep the content-hash rule
 
 ## Context
 v1 ingests one kind of input: meeting minutes. The user also has documents (PDF, Word, PowerPoint, Excel), email and chat threads they can paste, notes of their own, and rows typed into the Notion Capture Inbox, which nothing processed. The 0.2.0 plan (build/TASKS.md, agreed 2026-10-14) adds one ingest path for all of them. Research on converters (2026-10-14): MarkItDown covers Office and HTML with no models and an MIT licence; Claude Code's Read tool already reads PDFs and images, scans included; Codex has no native PDF reading; Docling and Marker are stronger on complex PDFs but heavy, and Marker's model weights carry a revenue-limited licence.

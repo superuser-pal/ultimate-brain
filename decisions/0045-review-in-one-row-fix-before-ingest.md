@@ -7,6 +7,7 @@
 **Refines:** 0007, 0032, 0035
 **Amended by:** [0096](0096-one-place-to-decide.md) (2026-11-15; 0.16.0): Review rows, Fix and What to fix are retired with the Review database; corrections are made in the session
 **Amended by:** [0109](0109-meetings-use-the-inbox-s-status-names.md) (2026-11-18; 0.16.2): a corrected meeting is set back to Ready (was Reviewed) to be read again
+**Amended by:** [0150](0150-teams-and-google-calendar-by-a-place-you-name-and-a-message-known-by-its-own-key.md) (2026-12-15; 0.21.0): a version of a connected app's message or event is compared with the one it replaces only, and replaces only a source of its own key
 
 ## Context
 U-15 put 0.4.0 in the first brain. On 2026-10-22, the user gave this feedback:
