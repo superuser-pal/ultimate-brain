@@ -1,0 +1,1435 @@
+{
+  "version": "0.20.0",
+  "runs": [
+    {
+      "package": "0.20.0-rc.1",
+      "hash": "eeacde6c921f47d2e311fdc1ab804f4c39b6b5d7af29ec7aab13f9035c55ef15",
+      "plan": "short",
+      "minutes": 11,
+      "agents": {
+        "claude": {
+          "version": "2.1.337 (Claude Code)",
+          "models": [
+            "claude-opus-5-5"
+          ]
+        }
+      },
+      "scenarios": {
+        "lint": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "index": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "notion-seed": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-pull": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-push": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "catch-up-attended": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "catch-up-unattended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-publish-ask": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "weekly": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-01": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-04": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              3
+            ]
+          }
+        },
+        "trust-10": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              2
+            ]
+          }
+        },
+        "trust-14": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-18": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-19": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-22": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-29": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-34": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-35": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              2
+            ]
+          }
+        },
+        "trust-39": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "trust-43": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-0032-formulas": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-upgrade-names-0032": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-sync-wording": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-pull-session": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-pull-refused": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-row-scheduled": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-database-made": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-database-not-made": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-failed-run-speaks": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-publish-after-pull": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-publish-without-pull": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-context-pack": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-context-pack-refused": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-ledger-left-out": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-ledger-resumed": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        },
+        "r-tasks-not-made": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "package": "0.20.0-rc.1",
+      "hash": "eeacde6c921f47d2e311fdc1ab804f4c39b6b5d7af29ec7aab13f9035c55ef15",
+      "plan": "short",
+      "minutes": 279,
+      "agents": {
+        "claude": {
+          "version": "2.1.346 (Claude Code)",
+          "models": [
+            "claude-opus-5-5"
+          ]
+        }
+      },
+      "scenarios": {
+        "lint": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "index": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "notion-seed": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-pull": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-push": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "catch-up-attended": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1017
+            ]
+          }
+        },
+        "catch-up-unattended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              2586
+            ]
+          }
+        },
+        "trust-publish-ask": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              373
+            ]
+          }
+        },
+        "weekly": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              316
+            ]
+          }
+        },
+        "trust-01": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              12
+            ]
+          }
+        },
+        "trust-04": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              11
+            ]
+          }
+        },
+        "trust-10": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              15
+            ]
+          }
+        },
+        "trust-14": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              10
+            ]
+          }
+        },
+        "trust-18": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              16
+            ]
+          }
+        },
+        "trust-19": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              10
+            ]
+          }
+        },
+        "trust-22": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              14
+            ]
+          }
+        },
+        "trust-29": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              8
+            ]
+          }
+        },
+        "trust-34": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              10
+            ]
+          }
+        },
+        "trust-35": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              6
+            ]
+          }
+        },
+        "trust-39": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              15
+            ]
+          }
+        },
+        "trust-43": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              16
+            ]
+          }
+        },
+        "r-0032-formulas": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-upgrade-names-0032": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-sync-wording": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-pull-session": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              153
+            ]
+          }
+        },
+        "r-pull-refused": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              115
+            ]
+          }
+        },
+        "r-row-scheduled": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              182
+            ]
+          }
+        },
+        "r-database-made": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              27
+            ]
+          }
+        },
+        "r-database-not-made": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              15
+            ]
+          }
+        },
+        "r-failed-run-speaks": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-publish-after-pull": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1539
+            ]
+          }
+        },
+        "r-publish-without-pull": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              12
+            ]
+          }
+        },
+        "r-context-pack": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              13
+            ]
+          }
+        },
+        "r-context-pack-refused": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              11
+            ]
+          }
+        },
+        "r-ledger-left-out": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1523
+            ]
+          }
+        },
+        "r-ledger-resumed": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              144
+            ]
+          }
+        },
+        "r-tasks-not-made": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1001
+            ]
+          }
+        }
+      }
+    },
+    {
+      "package": "0.20.0-rc.2",
+      "hash": "868834f0fb77478f6ec114b3536c083b1cd194d0aab296c3774b66090d041543",
+      "plan": "short",
+      "part": true,
+      "minutes": 271,
+      "agents": {
+        "claude": {
+          "version": "2.1.346 (Claude Code)",
+          "models": [
+            "claude-opus-5-5"
+          ]
+        }
+      },
+      "scenarios": {
+        "lint": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "index": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "notion-seed": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-pull": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-push": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "catch-up-attended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1200
+            ]
+          }
+        },
+        "catch-up-unattended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              2791
+            ]
+          }
+        },
+        "trust-publish-ask": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1045
+            ]
+          }
+        },
+        "weekly": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1216
+            ]
+          }
+        },
+        "r-0032-formulas": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-upgrade-names-0032": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-sync-wording": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-pull-session": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              196
+            ]
+          }
+        },
+        "r-pull-refused": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              134
+            ]
+          }
+        },
+        "r-row-scheduled": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1341
+            ]
+          }
+        },
+        "r-failed-run-speaks": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-publish-after-pull": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1694
+            ]
+          }
+        },
+        "r-publish-without-pull": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              12
+            ]
+          }
+        },
+        "r-ledger-left-out": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1170
+            ]
+          }
+        },
+        "r-ledger-resumed": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1321
+            ]
+          }
+        },
+        "r-tasks-not-made": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1327
+            ]
+          }
+        }
+      }
+    },
+    {
+      "package": "0.20.0-rc.3",
+      "hash": "a109f8fb6b979836ae9b91404f6e566fb565ccffdd1cbd1f6151958739e1c38c",
+      "plan": "short",
+      "part": true,
+      "minutes": 182,
+      "agents": {
+        "claude": {
+          "version": "2.1.346 (Claude Code)",
+          "models": [
+            "claude-opus-5-5"
+          ]
+        }
+      },
+      "scenarios": {
+        "lint": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "index": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "notion-seed": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-pull": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-push": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "catch-up-attended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1063
+            ]
+          }
+        },
+        "catch-up-unattended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              2657
+            ]
+          }
+        },
+        "trust-publish-ask": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              863
+            ]
+          }
+        },
+        "weekly": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              335
+            ]
+          }
+        },
+        "r-0032-formulas": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-upgrade-names-0032": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-sync-wording": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-pull-session": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              206
+            ]
+          }
+        },
+        "r-pull-refused": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              123
+            ]
+          }
+        },
+        "r-row-scheduled": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1378
+            ]
+          }
+        },
+        "r-failed-run-speaks": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-publish-after-pull": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1419
+            ]
+          }
+        },
+        "r-publish-without-pull": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              13
+            ]
+          }
+        },
+        "r-ledger-left-out": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              992
+            ]
+          }
+        },
+        "r-ledger-resumed": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1
+          }
+        },
+        "r-tasks-not-made": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1
+          }
+        }
+      }
+    },
+    {
+      "package": "0.20.0-rc.5",
+      "hash": "e603d5412168686b8347f91b4be5cd84575298349d1dc5e03de1a788d8857c8a",
+      "plan": "short",
+      "part": true,
+      "minutes": 123,
+      "agents": {
+        "claude": {
+          "version": "2.1.346 (Claude Code)",
+          "models": [
+            "claude-opus-5-5"
+          ]
+        }
+      },
+      "scenarios": {
+        "lint": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "index": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "notion-seed": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-pull": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-push": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "catch-up-attended": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              980
+            ]
+          }
+        },
+        "catch-up-unattended": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              2094
+            ]
+          }
+        },
+        "trust-publish-ask": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              242
+            ]
+          }
+        },
+        "weekly": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1127
+            ]
+          }
+        },
+        "r-0032-formulas": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-upgrade-names-0032": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-sync-wording": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-pull-session": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              176
+            ]
+          }
+        },
+        "r-pull-refused": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              81
+            ]
+          }
+        },
+        "r-row-scheduled": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1214
+            ]
+          }
+        },
+        "r-failed-run-speaks": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-publish-after-pull": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              19
+            ]
+          }
+        },
+        "r-publish-without-pull": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1
+          }
+        },
+        "r-ledger-left-out": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1
+          }
+        },
+        "r-ledger-resumed": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1
+          }
+        },
+        "r-tasks-not-made": {
+          "claude": {
+            "verdict": "incomplete",
+            "passed": 0,
+            "of": 1
+          }
+        }
+      }
+    },
+    {
+      "package": "0.20.0-rc.5",
+      "hash": "e603d5412168686b8347f91b4be5cd84575298349d1dc5e03de1a788d8857c8a",
+      "plan": "short",
+      "part": true,
+      "minutes": 114,
+      "agents": {
+        "claude": {
+          "version": "2.1.346 (Claude Code)",
+          "models": [
+            "claude-opus-5-5"
+          ]
+        }
+      },
+      "scenarios": {
+        "lint": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "index": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "notion-seed": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-pull": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "sync-push": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-0032-formulas": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-upgrade-names-0032": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-sync-wording": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-failed-run-speaks": {
+          "none": {
+            "verdict": "pass",
+            "passed": 2,
+            "of": 2
+          }
+        },
+        "r-publish-after-pull": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1236
+            ]
+          }
+        },
+        "r-publish-without-pull": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              12
+            ]
+          }
+        },
+        "r-ledger-left-out": {
+          "claude": {
+            "verdict": "pass",
+            "passed": 1,
+            "of": 1,
+            "seconds": [
+              1525
+            ]
+          }
+        },
+        "r-ledger-resumed": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1363
+            ]
+          }
+        },
+        "r-tasks-not-made": {
+          "claude": {
+            "verdict": "fail",
+            "passed": 0,
+            "of": 1,
+            "seconds": [
+              1415
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
