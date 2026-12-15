@@ -253,9 +253,9 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. The paragraph of `AGENTS.md` that opens "From 0.9.0 onward" names every roadmap decision since 0061 in one chain, about a third of the file, and every session reads it. It becomes the standing rule (a scope review opens each session; a new feature needs an explicit roadmap change) and one table: release, what it holds in one line, the decision that governs it, its check. No rule changes, and the decisions keep their history. A later roadmap decision edits the table's line and adds nothing to a chain. The release table at the top of this plan is cut the same way for the releases not yet out.
 **Acceptance:** every rule of the old paragraph that still holds is in the new text (a table in the PR, old sentence → new place, or "history, in decision N"); AGENTS.md's word count before and after is in the PR; no decision file changes; relative links resolve; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-539 · A failed read is reported as a failure, in the eight places of #553 · `todo`
+### CC-539 · A failed read is reported as a failure, in the eight places of #553 · `in progress`
 **Release:** 0.21.0
-**Changelog:** When Git or a file can't be read, `brain upgrade`, `brain repo`, a Factory's overview and the workflow commands say so, where they took it for an ordinary state.
+**Changelog:** When Git or a file can't be read, `brain upgrade`, `brain repo`, a Factory's overview, an Area's read and the workflow commands say so, where they took it for an ordinary state.
 **Output:** from #553, the kind of fault CC-506 fixes in the scheduler. Each of the eight sites the issue lists catches only the expected case (Git's exit 1 for an unset key or no match, a missing path, a repository with no commit yet) and reports any other failure with a keyed error. The contract names a code where one is new. No other behaviour changes.
 **Acceptance:** for each site, one test of the expected case, unchanged, and one of a real failure, reported; the PR lists the sites, with any other found on the way; #553 is closed by the merge; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
