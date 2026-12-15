@@ -141,7 +141,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
-| CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `in progress` |
+| CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `done` (#706) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -323,7 +323,7 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-573 · The views say whose decision it is when a document's author took it (#655) · `in progress`
+### CC-573 · The views say whose decision it is when a document's author took it (#655) · `done` (#706)
 **Release:** 0.21.0
 **Changelog:** A decision or recommendation taken from a document somebody else wrote now says which document it came from in the Project brief, the Area brain brief and the Decision log, where a decision read as accepted by you.
 **Output:** the author's answer on #655 (2026-12-15, option A: "Use Stripe (from the vendor report)"), from [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10 and `spec/capture-and-review.md` §15.3 (later answers keep the mark, never "you decided…"). Contract first: `spec/schema.md` §16.1 to §16.3 give the words, in place of the assessment, for a reviewed decision with a `stance`, and the same for a question with `stance` `recommendation`; they say where the words come from, what a line shows when the source has no clear title, and how the line stays short. A source has no author field, so the words are its title. Then `src/lib/views.ts`, with the test of whose a note is kept in one place and used by `src/lib/key-layer.ts`, and the tests. A pack keeps leaving these notes out (#649, CC-550). No Notion property, skill or decision changes.
