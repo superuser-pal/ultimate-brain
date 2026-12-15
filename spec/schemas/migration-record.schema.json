@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-brain.dev/schemas/v1/migration-record.schema.json",
+  "title": "The record of a Notion migration",
+  "description": "_migrations/<NNNN>.json (decision 0123 §6; spec/cli/migration.md §5.53): each write in Notion, what was there before and how to undo it. Written only by brain migration record.",
+  "type": "object",
+  "required": [
+    "format",
+    "migration",
+    "file",
+    "from",
+    "started",
+    "ended",
+    "outcome",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": 1
+    },
+    "migration": {
+      "$ref": "#/$defs/number"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^\\d{4}-.+\\.md$"
+    },
+    "from": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "started": {
+      "$ref": "#/$defs/time"
+    },
+    "ended": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "applied",
+        "undone",
+        null
+      ]
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "number": {
+      "type": "string",
+      "pattern": "^\\d{4}$"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "who": {
+      "enum": [
+        "agent",
+        "notion-ai",
+        "you"
+      ]
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "before": {
+      "description": "The value the undo needs; null when nothing was there. The CLI refuses one over 2,000 characters.",
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2000
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "undo": {
+      "description": "null only when the step can't be undone.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "by",
+            "how"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/who"
+            },
+            "how": {
+              "$ref": "#/$defs/line"
+            }
+          }
+        }
+      ]
+    },
+    "state": {
+      "enum": [
+        "planned",
+        "done",
+        "failed",
+        "undone"
+      ]
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "n",
+        "what",
+        "who",
+        "target",
+        "before",
+        "undo",
+        "state",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "what": {
+          "$ref": "#/$defs/line"
+        },
+        "who": {
+          "$ref": "#/$defs/who"
+        },
+        "target": {
+          "$ref": "#/$defs/line"
+        },
+        "before": {
+          "$ref": "#/$defs/before"
+        },
+        "undo": {
+          "$ref": "#/$defs/undo"
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "at": {
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "newStep": {
+      "type": "object",
+      "required": [
+        "what",
+        "who",
+        "target",
+        "before",
+        "undo"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "$ref": "#/$defs/line"
+        },
+        "who": {
+          "$ref": "#/$defs/who"
+        },
+        "target": {
+          "$ref": "#/$defs/line"
+        },
+        "before": {
+          "$ref": "#/$defs/before"
+        },
+        "undo": {
+          "$ref": "#/$defs/undo"
+        },
+        "state": {
+          "const": "planned"
+        }
+      }
+    },
+    "stepUpdate": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "minProperties": 2,
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "before": {
+          "$ref": "#/$defs/before"
+        },
+        "undo": {
+          "$ref": "#/$defs/undo"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "type": "object",
+          "if": {
+            "required": [
+              "n"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/stepUpdate"
+          },
+          "else": {
+            "$ref": "#/$defs/newStep"
+          }
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "undone"
+          ]
+        }
+      }
+    }
+  }
+}

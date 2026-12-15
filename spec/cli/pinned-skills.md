@@ -5,7 +5,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 Every brain pins the operational skills it uses in `skills.lock.json` at its root (skills-delivery §3). CC-100 builds this section. The formats, the command changes to `init`, `link`, `upgrade` and `lint`, rollback and the transition are in skills-delivery.md. CC-100 rewrites §3.5, §5.1, §5.2, §5.10, §5.12 and §5.15 to match, in the same PR as the code.
 
 **Pin guard.** Every command except `init` resolves a brain (§4). After resolution and the `RECOVERY_NEEDED` check, and before reading input or writing anything, each such command determines the brain's state (skills-delivery §3, rows 1 to 4 only).
-- **Exempt:** `status`, `lint`, `upgrade` and `recover` always run, so the user can see and repair the pin.
+- **Exempt:** `status`, `lint`, `upgrade` and `recover` always run, so the user can see and repair the pin; so do the `skills` commands (0.21.0, §5.52), which answer an upgrade that stopped.
 - **Guarded:** every other command, including `config`, read-only commands (`query`, `log`, `proposal list`, `repo changes`, `index --check`) and every `--dry-run`. An incompatible pin means the skill calling them may expect another contract.
 - **Not affected:** `--help`, `--version`, usage errors and `RETIRED` come before resolution. `brain link` guards the resolved brain, not the linked repo.
 
@@ -64,6 +64,7 @@ Every brain pins the operational skills it uses in `skills.lock.json` at its roo
   "reason": null,
   "package": { "name": "ultimate-brain-skills", "version": "1.3.0", "compatible": true, "reason": null },
   "drift": [],
+  "yours": [ { "name": "brain-catch-up", "baseline": "1.1.0", "behind": true, "unattended": false } ],
   "competing": [ { "kind": "global", "name": "brain-query", "path": "~/.claude/skills/brain-query" } ]
 }
 ```
@@ -76,6 +77,8 @@ Every brain pins the operational skills it uses in `skills.lock.json` at its roo
   - It is computed against the lock for `pinned`, `drift`, `missing` and `incompatible`, and against the package snapshot for `unpinned`. It is empty when that package snapshot is invalid: lint's single broken-install error is reported by lint and by `package.reason`, never listed here.
   - An unlisted folder is one entry; its contents are not listed.
   - It is `[]` for `invalid`.
+  - A skill your own version stands in for isn't compared (0.21.0).
+- **`yours`** (0.21.0) lists your versions of product skills, as skills-delivery §13.3 defines it; `[]` when there are none.
 - **`competing`** is as skills-delivery §5.3 defines it.
 - **The schema reason** `schema: <first schema error>` gives that error as `<JSON Pointer> <message>` (`/` for the whole file), the shape `INPUT_INVALID` details use (§3.5).
 - **`HOME`** for the global checks is the command's environment variable; tests set it to a temporary folder (skills-delivery §5.2).
