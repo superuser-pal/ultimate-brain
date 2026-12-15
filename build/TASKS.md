@@ -291,7 +291,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 The same for Codex, and on macOS and Windows.
 **Acceptance:** tests with a stand-in agent show: a failed login refuses before any Notion call, with exit 3 and the login command; a login that answers lets the run start; a run of scenarios without a model makes no model call; a login that fails at the second session makes that session and the later ones unavailable; `catch-up-attended` and `r-publish-without-pull` don't pass on an empty or failed session, and still pass on a real one that wrote nothing. The earlier tests of `tests/e2e-run.test.mjs` pass. `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-568 · Judge a saved end-to-end run again without running it · `todo`
+### CC-568 · Judge a saved end-to-end run again without running it · `in progress`
 **Release:** 0.21.0
 **Changelog:** development only: a saved end-to-end run can be judged again after a fix to its checks, with no model session and no call to Notion.
 **Output:** Three times in 0.20.0's candidates a check misread what the agent did: filtered queries counted as writes (CC-557), an option's value and a search pattern taken for a path (CC-559), and the false positives of #673. Each fix was tried by hand on the saved files. Contract first, in eval/e2e/README.md: one command reads a run's folder and judges each saved session again with the current code, from its `trace.jsonl`, `notion-calls.log` and `session.json`.

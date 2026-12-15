@@ -198,6 +198,8 @@ On Windows, the same options with the paths and the token of step 3's command. I
 
 *After the whole run.* Each failure is a task in the same release, named by its scenario and the state it read. Once it is merged, cut the next candidate (`0.19.0-rc.2`) and do step 3 again on it (part *a* only for a migration step the fix changed). A failure is never released on a reading, and running the same package again doesn't count: it has the same hash and the same results.
 
+*When the failure is a check's misreading.* Fix the check in its task, then read the saved run again with it: `node eval/e2e/rejudge.mjs <the run's folder>`, with no session and no call to Notion ([what it judges and what it keeps as recorded](../eval/e2e/README.md#judge-a-saved-run-again)). The new reading is evidence that the fix does what it should. It clears nothing: the scenario still runs on the next candidate.
+
 <a id="step-5"></a>
 
 **5. Release** the version from the candidate that passed:
