@@ -132,7 +132,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `todo` |
 | CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
 | CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `todo` |
-| CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `todo` |
+| CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `done` (#694) |
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `todo` |
@@ -228,7 +228,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** no code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. Checks by agents, each with its vendor page and the date read: which permission and sandbox settings Claude Code and Codex read from a project's files, on macOS and Windows, attended and unattended; what the template ships today; which of 0142 §3's rules a setting could back up (no shell for a reader of source text, no write outside the brain in a scheduled run). Then a proposal to the author: what to ship in `templates/brain/`, or nothing.
 **Acceptance:** each check has its answer with its vendor page and the date read, per agent and system; the proposal names what a setting can't do; the author's answer is recorded; a change to the template is its own row.
 
-### CC-526 · The tests run on macOS in CI · `in progress`
+### CC-526 · The tests run on macOS in CI · `done` (#694)
 **Release:** 0.21.0
 **Changelog:** development only: CI runs the test suite on macOS beside Ubuntu and Windows.
 **Output:** a `test-macos` job in the CI workflow, running what `test` runs; `merge-ready` waits for it as it waits for `test` and `test-windows` (decision 0124); the scheduler's launchd tests run there for real where they are skipped elsewhere. The PR names the cost in minutes per push and, if the author asks, runs the job on `main` and on a label instead of on every push.
