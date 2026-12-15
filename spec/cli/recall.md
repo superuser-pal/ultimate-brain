@@ -6,7 +6,10 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain recall --pack [--repo <path>] [--task "<text>"] [--budget <n>]
 brain recall --search "<query>" [--repo <path>] [--limit <n>] [--include-superseded]
 brain recall --list [--repo <path>]
+brain recall --key-layer
 ```
+
+**`--key-layer`** (0.21.0) is [key-layer.md](key-layer.md)'s (§5.53).
 
 **`--list`** (0.20.0, decision [0112](../../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §2; [memory.md](../memory.md) §3.5) answers "what do you use about me here?" for the caller, so the skill never rebuilds reach itself. `data` = `{ "caller", "style", "rules_block", "rules", "rules_apply_here", "memories", "track" }`:
 - `caller`: as `--pack`'s, plus `brain`: `true` when the caller is the brain itself (`--repo` naming the brain, or the brain's own folder).
@@ -21,4 +24,4 @@ Read-only. `--pack` builds the opening context for the caller (memory.md §5): t
 
 The `.brain` is read by the one reader every command shares (§5.13 step 4, CC-152): one that is not valid JSON, or has a key §5.12 doesn't list, is `USAGE` naming the folder.
 
-Errors: `USAGE` (not exactly one of `--pack`, `--search` and `--list`, an extra argument, a value out of range, a flag the mode doesn't take, a `--repo` that isn't a folder, an invalid `.brain`), `SUPPRESSIONS_UNREADABLE`. No new error or warning code.
+Errors: `USAGE` (not exactly one of `--pack`, `--search`, `--list` and, from 0.21.0, `--key-layer`, an extra argument, a value out of range, a flag the mode doesn't take, a `--repo` that isn't a folder, an invalid `.brain`), `SUPPRESSIONS_UNREADABLE`. No new error or warning code.
