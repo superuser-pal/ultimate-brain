@@ -450,3 +450,11 @@ test("the server's code reaches a note only through the answer module, and start
     assert.doesNotMatch(text, /\bfetch\(|import\(/, name);
   }
 });
+
+test("a link to a note that is withheld, or that can't be read, says a note and not its words (#630)", async (context) => {
+  const { dir } = await desktopWorld(context);
+  await writeFile(join(dir, "knowledge/decisions/broken.md"), "---\nid: dec-brkn0001\ntitle: Zebra: from May\n---\nZebra.\n");
+  await decision(dir, "dec-link0002", "Walrus links", `## Decision\nSee [the zebra salary](broken.md) and [the draft rule](../../memories/2026/12/2026-12-01-${MEMORY.draft}.md).\n`);
+  const { text } = await ask(dir, "read_note", { note_id: "dec-link0002" });
+  assert.equal(text.trimEnd(), "## Decision\nSee a note and a note.");
+});

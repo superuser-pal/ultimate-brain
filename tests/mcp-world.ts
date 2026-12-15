@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { TestContext } from "node:test";
@@ -52,7 +53,7 @@ export interface Client {
 export function startServer(context: TestContext, brainFolder: string, home: string, options: { entry?: string; env?: NodeJS.ProcessEnv } = {}): Client {
   const entry = options.entry ?? SERVER;
   const env = { ...process.env, HOME: home, USERPROFILE: home, ...options.env };
-  const child = spawn(process.execPath, [...(entry.endsWith(".ts") ? ["--experimental-strip-types", "--no-warnings"] : []), entry, brainFolder], { cwd: home, env, stdio: "pipe" });
+  const child = spawn(process.execPath, [...(entry.endsWith(".ts") ? ["--experimental-strip-types", "--no-warnings"] : []), entry, brainFolder], { cwd: tmpdir(), env, stdio: "pipe" });
   const closed = new Promise<number | null>((resolve) => child.on("close", resolve));
   context.after(async () => { child.kill(); await closed; });
   const seen: string[] = [];
