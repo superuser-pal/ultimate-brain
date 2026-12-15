@@ -120,6 +120,7 @@ test("the fingerprint holds the host only for a computer's warning, and attentio
     suppressionProblems: 0,
     skills: { state: "pinned", drift: [], competing: [] },
     skillsMessage: null,
+    version: { check: { state: "ok", running: "0.21.0", recorded: "0.21.0", template: null, newest_migration: null, open_migration: null, fix: null }, message: null },
     schedule: {
       block: {
         agent: "claude", entry: { installed: false, matches: null, old: [] }, token: null, paused: null,

@@ -49,7 +49,7 @@ test("the tool limit fails on a reader with a shell, a writing, a network or ano
   }
 });
 
-test("init gives a brain the reader; lint flags it edited or missing; upgrade writes it back and nothing else", async (context) => {
+test("init gives a brain the reader; lint flags it edited or missing; upgrade asks about the edit, and writes back a missing one and nothing else", async (context) => {
   const root = await mkdtemp(join(tmpdir(), "brain-reader-"));
   context.after(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const dir = join(root, "brain");
@@ -63,8 +63,7 @@ test("init gives a brain the reader; lint flags it edited or missing; upgrade wr
 
   await writeFile(path, shipped.replace("tools: Read", "tools: Read, Bash"));
   assert.deepEqual(await issues(), [["error", "product-file"]]);
-  assert.deepEqual((await upgrade()).data.files, [{ path: READER, action: "updated" }]);
-  assert.equal(await readFile(path, "utf8"), shipped);
+  assert.deepEqual((await upgrade()).error.details.items.map((item: any) => [item.kind, item.paths]), [["sub_agent_edited", [READER]]]);
 
   await rm(path);
   assert.deepEqual(await issues(), [["error", "product-file"]]);
