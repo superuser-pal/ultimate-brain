@@ -307,6 +307,9 @@ test("no kit, a connected or GitHub kit gives no work; an invalid kit or an unre
   await kit(repo, patternTasks, { knowledge: { patterns: ["docs/**"], never_read: ["TASKS.md"] } });
   const neverRead = await recall(dir, "--pack", "--repo", repo);
   assert.deepEqual({ work: neverRead.work, work_unread: neverRead.work_unread }, { work: [], work_unread: "brain-kit.json" });
+  await rm(join(repo, "brain-kit.json"));
+  await mkdir(join(repo, "brain-kit.json"));
+  assert.equal((await recall(dir, "--pack", "--repo", repo)).work_unread, "brain-kit.json");
 });
 
 test("with no eligible memory and no active work the pack is empty (memory.md §5.3)", async (context) => {
