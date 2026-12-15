@@ -285,7 +285,8 @@ The program counts, on this computer, how often it delivered each memory, so tha
 | `brain query --read`: the memories returned `ok` | a **search**: the agent asked for that memory |
 
 - **Once per memory per call**, however often the call names it. A search and then a read of the same memory are two calls.
-- **Only what was delivered.** Not counted: a memory that is withheld, out of the caller's reach, left out for the budget or the limit, or returned as an id with no content (an awaiting-cleanup form with no text, summary or snippet). A replaced memory that a historical read returned is counted, since it was delivered.
+- **A search's results are counted as returned.** In a linked repo the context boost (§6.1) puts that project's and Area's memories among the results even when no word of the search matches them, so their number of searches also says how often that repo searched.
+- **Only what was delivered.** Not counted: a memory that is withheld, out of the caller's reach, left out for the budget or the limit, or returned as an id with no content (an awaiting-cleanup form with no title, text, summary or snippet). A replaced memory that a historical read returned is counted, since it was delivered.
 - **The caller makes no difference:** the brain's own folder, a linked repo, a Factory, any other folder and a scheduled run count alike, and nothing says which it was.
 - **Not counted:** `brain recall --list` (you are looking at what the brain holds), `brain reflect`, `brain pack` and `brain status` (neither delivers a memory to a session), and "My rules", which every session in the brain reads whole.
 
