@@ -303,7 +303,7 @@ test("Slack: a message already in is never a version, edited or not", async (con
   assert.deepEqual([plan.duplicate, plan.taken], [1, 0]);
 });
 
-for (const app of ["slack", "teams", "calendar"]) {
+for (const app of ["drive", "slack", "teams", "calendar"]) {
   test(`${app}: an item of another place than the one named refuses the rule on a first and on a later pull, and nothing is kept`, async (context) => {
     for (const first of [true, false]) {
       const w = await world(context);
