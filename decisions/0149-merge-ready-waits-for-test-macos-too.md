@@ -7,7 +7,7 @@
 **Keeps:** 0124 otherwise (every run of a required job on the head ends `success`; a skipped one is no pass); [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) §1 (one CI run per push to a PR); [0073](0073-main-requires-merge-ready.md)'s ruleset, which requires only `merge-ready`
 
 ## Context
-CI ran the suite on Ubuntu and Windows, and on macOS only on the author's own computer. The product runs on macOS and Windows alike ([0104](0104-product-design-principles.md) §7), and no automated test called the real launchd. [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 put the tests on macOS in CI in 0.21.0, as CC-526, whose accepted row makes `merge-ready` wait for them.
+CI ran the suite on Ubuntu and Windows, and on macOS only on the author's own computer. The product runs on macOS and Windows alike ([0104](0104-product-design-principles.md) §7), and no automated test called the real launchd. [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8 put the tests on macOS in CI in 0.21.0, as CC-526, whose accepted row makes `merge-ready` wait for them.
 
 ## Decision
 - **CI has a `test-macos` job on `macos-latest`.** It runs what `test` runs, on each push to a PR and on each push to `main`, and has no condition that skips it.
