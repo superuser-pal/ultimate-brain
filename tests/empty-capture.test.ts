@@ -106,6 +106,48 @@ test("a capture with only a file is taken in: the file's source in its batch, or
   refusedAsEmpty(await noteNew(dir, capture(3, "Untitled\n", { file_name: " ​" })), [0]);
 });
 
+test("unnamed captures with a file are compared by their row, in one batch or several, whatever the default name and its spaces", async (context) => {
+  const dir = await fixtureCopy(context);
+  const batch = await ok(noteNew(dir,
+    capture(1, "Untitled capture\n", {}, "src-4c8n2k7q"), attachment("src-4c8n2k7q", "scan.pdf"),
+    capture(2, "Untitled capture\n", {}, "src-5d9p3m8r"), { ...attachment("src-5d9p3m8r", "invoice.pdf"), body: "The invoice.\n" },
+    capture(1, "Untitled capture\n", { file_name: "scan.pdf" })));
+  assert.equal(batch.created.length, 4);
+  assert.deepEqual(batch.skipped, [{ input_index: 4, reason: "DUPLICATE_SOURCE", existing: "src-4c8n2k7q" }]);
+  for (const [index, body] of ["", "\n", "New page\n", "Untitled\n", "UNTITLED \n", "Untitled\n\n<empty-block/>\n"].entries()) {
+    for (const n of [10 + 2 * index, 11 + 2 * index]) assert.equal((await ok(noteNew(dir, capture(n, body, { file_name: "a.pdf" })))).created.length, 1, JSON.stringify(body));
+  }
+});
+
+test("an unnamed capture read again is a version only when its text changed from the one it replaces", async (context) => {
+  const dir = await fixtureCopy(context);
+  const read = async (n: number, body: string, replaces?: string) => ok(noteNew(dir, capture(n, body, { file_name: "scan.pdf", ...(replaces === undefined ? {} : { replaces }) })));
+  await read(1, "Untitled\n");
+  const first = (await read(2, "Untitled\n")).created[0].id;
+  assert.deepEqual((await read(2, "Untitled\n", first)).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+  const named = (await read(2, "The shed invoice\n", first)).created[0].id;
+  assert.equal((await read(2, "Untitled\n", named)).created.length, 1, "a name taken off again is a version");
+});
+
+test("two captures with one text of their own are still one source, and so is one file on two unnamed rows", async (context) => {
+  const dir = await fixtureCopy(context);
+  const first = (await ok(noteNew(dir, capture(1, "Call Rosa\n")))).created[0].id;
+  assert.deepEqual((await ok(noteNew(dir, capture(2, "Call Rosa\n")))).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+  const both = await ok(noteNew(dir, capture(3, "Untitled\n", {}, "src-4c8n2k7q"), attachment("src-4c8n2k7q"), capture(4, "Untitled\n", {}, "src-5d9p3m8r"), attachment("src-5d9p3m8r")));
+  assert.equal(both.created.length, 3);
+  assert.deepEqual(both.skipped, [{ input_index: 3, reason: "DUPLICATE_SOURCE", existing: both.created[1].id }]);
+});
+
+test("Notion's empty block is no text, and any other mark is", async (context) => {
+  const dir = await fixtureCopy(context);
+  const blank = ["<empty-block/>\n", "Untitled\n\n<empty-block/>\n", "New page\n<empty-block />\n  <empty-block/>\n"];
+  refusedAsEmpty(await noteNew(dir, ...blank.map((body, index) => capture(index, body))), [0, 1, 2]);
+  const text = ["#\n", "-\n", "***\n", "<br>\n", "&nbsp;\n", "Write <empty-block/> in the guide\n"];
+  const { created } = await ok(noteNew(dir, ...text.map((body, index) => capture(index + 10, body))));
+  assert.equal(created.length, text.length);
+  assert.ok((await readFile(join(dir, created[5].path), "utf8")).endsWith(`\n${text[5]}`));
+});
+
 test("a capture that names its file is never taken for that file", async (context) => {
   const dir = await fixtureCopy(context);
   const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
