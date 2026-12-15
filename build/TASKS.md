@@ -124,7 +124,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, the fork | after 0.20.0 is released, with CC-499's numbers and the author's answer first | `todo` |
 | CC-563 | Plan the gateway evaluation and the checks through beta | this plan, docs/roadmap.md | before the gateway evaluation | `done` (#681) |
 | CC-570 | Close 0.20.0: its section to HISTORY.md, U-44 and U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.20.0 is released | `done` (#692) |
-| CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `todo` |
+| CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `done` (#700) |
 | CC-453 | The MCP server, the registry and the key layer: the contract, less the packs | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md`, `spec/retrieval.md`, `docs/notion-space-design.md` | after CC-564 | `todo` |
 | CC-454 | The MCP server and the key layer: the CLI and the desktop extension | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-453 | `todo` |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `todo` |
@@ -164,7 +164,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** first the author's answer on CC-499's numbers: whether the split is worth making. Then, per [0139](../decisions/0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3: one product file holding Write path and Product files and findings, loaded by the skills that write, written by `brain upgrade` (`spec/cli.md` §5.15), with one line in the block pointing to it; during the trial the block keeps both sections as well. A scenario per agent, `since` 0.21.0: a write asked for with no skill loaded ends with `brain index`, `brain views`, `brain lint` and a commit on the working branch. The sections leave the block only in a later commit of this task, after the scenario passes on a candidate in Claude Code and in Codex and the author says so; otherwise the block stays whole and this row closes with its evidence.
 **Acceptance:** the author's answer is in the PR; no commit removes text from the block before the scenario's pass on a candidate and the author's yes are linked in the PR; the product block stays within 2,500 words throughout (0133 §8); CC-499's baseline moves with the change, down or not at all; a brain upgraded during the trial reads the same rules as before; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
-### CC-564 · Twelve questions for the gateway · `todo`
+### CC-564 · Twelve questions for the gateway · `done` (#700)
 **Release:** 0.21.0
 **Changelog:** development only: twelve questions check whether an app without the query skill can find complete, cited evidence.
 **Output:** First priority from CC-563. Reuse the reference brain and scoring conventions (0118, 0144). Keep this supplement separate from CC-206's 80 cases. Use three synthetic variants of each question.
