@@ -18,10 +18,11 @@ const FOLDER = "1FoLdErIdAbCdEfGhIjKlMnOpQrSt";
 const ROOT = "1RoOtFoLdErIdAbCdEfGhIjKlMn";
 const SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 const CHANNEL = "19:a1b2c3d4@thread.tacv2";
+const SLACK = "C0123ABCD";
 const RULES: Record<string, Record<string, unknown>> = {
   gmail: { take: "Client emails about our projects", tag: "For the brain", tag_name: "For the brain", area: AREA, never: ["anything from my bank"], when: "catch-up" },
   drive: { take: "Project files", tag: ROOT, tag_name: "For the brain", area: AREA, when: "catch-up" },
-  slack: { take: "Messages I save", tag: "saved", tag_name: "saved items", area: AREA, when: "asked" },
+  slack: { take: "Messages I forward", tag: SLACK, tag_name: "for-the-brain", area: AREA, when: "asked" },
   teams: { take: "What the channel agrees", tag: CHANNEL, tag_name: "Acme / Delivery", area: AREA, when: "catch-up" },
   calendar: { take: "Client meetings", tag: "brain@group.calendar.example", tag_name: "For the brain", area: AREA, when: "catch-up" },
 };
@@ -122,7 +123,7 @@ test("pull rule refuses a rule that doesn't fit, an unknown Area and an unknown 
   refused(await w.rule("gmail", { check: { state: "passed", at: NOW } }), "INPUT_INVALID", ["/check"]);
   refused(await w.rule("gmail", { when: undefined }), "INPUT_INVALID", ["/when"]);
   refused(await w.rule("gmail", { areas: [{ folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas"]);
-  refused(await w.rule("slack", { tag: "label" }), "INPUT_INVALID", ["/tag"]);
+  for (const tag of ["for-the-brain", "#for-the-brain", "saved"]) refused(await w.rule("slack", { tag }), "INPUT_INVALID", ["/tag"]);
   refused(await w.rule("teams", { tag: "Acme / Delivery" }), "INPUT_INVALID", ["/tag"]);
   refused(await w.rule("calendar", { areas: [{ folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas"]);
   refused(await w.rule("drive", { areas: [{ folder: FOLDER, area: AREA }, { folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas/1/folder"]);
@@ -188,7 +189,7 @@ test("pull plan names each wrong field of an item by its pointer and quotes none
     ["gmail", mail(1, { mime: "text/plain", path: "a", row: 2, values: {} }), ["/items/0/row", "/items/0/mime", "/items/0/path", "/items/0/values"]],
     ["drive", file(1, { mime: undefined, path: "../x" }), ["/items/0/mime", "/items/0/path"]],
     ["drive", file(1, { mime: "application/vnd.google-apps.folder" }), ["/items/0/mime"]],
-    ["slack", { id: "C1", tags: ["saved"], changed: NOW }, ["/items/0/id"]],
+    ["slack", { id: "C1", tags: [SLACK], changed: NOW }, ["/items/0/id"]],
     ["database:clients", { ...row, changed: NOW }, ["/items/0/changed"]],
     ["database:clients", { ...row, tags: ["yes"] }, ["/items/0/tags"]],
     ["database:clients", { ...row, values: undefined }, ["/items/0/values"]],
@@ -302,7 +303,7 @@ test("Slack: a message already in is never a version, edited or not", async (con
   assert.deepEqual([plan.duplicate, plan.taken], [1, 0]);
 });
 
-for (const app of ["teams", "calendar"]) {
+for (const app of ["slack", "teams", "calendar"]) {
   test(`${app}: an item of another place than the one named refuses the rule on a first and on a later pull, and nothing is kept`, async (context) => {
     for (const first of [true, false]) {
       const w = await world(context);
@@ -330,6 +331,41 @@ test("Teams: a message whose id names another channel is refused whatever its ta
   const { items: [inside, outside] } = await fixture("teams-untagged");
   const claimed = await w.ok(w.plan("teams", { items: [inside, { ...outside, tags: [CHANNEL] }] }));
   assert.deepEqual([claimed.refused, claimed.untagged], [true, 1]);
+});
+
+test("Slack: a message whose id names another channel is refused whatever its tags say", async (context) => {
+  const w = await world(context);
+  await w.connected("slack");
+  const { items: [inside, outside] } = await fixture("slack-untagged");
+  const claimed = await w.ok(w.plan("slack", { items: [inside, { ...outside, tags: [SLACK] }] }));
+  assert.deepEqual([claimed.refused, claimed.untagged], [true, 1]);
+});
+
+test("a Slack rule written before 0.21.0 takes nothing, hides no other app, and a channel replaces it", async (context) => {
+  const w = await world(context);
+  await w.connected("slack");
+  await w.connected("gmail");
+  const path = join(w.dir, "_connected/slack.json");
+  const old = { ...await w.json("_connected/slack.json"), tag: "saved", tag_name: "saved items", check: { state: "passed", at: NOW } };
+  await writeFile(path, JSON.stringify(old));
+  assert.equal((await w.run("lint")).json.data.issues.filter((issue: any) => issue.rule === "connected-record").length, 0);
+  assert.equal((await w.ok(w.plan("gmail", await fixture("gmail")))).taken, 2);
+  for (const tags of [["saved"], [SLACK]]) {
+    const plan = await w.ok(w.plan("slack", { items: [{ id: `${SLACK}/1733500000.000100`, tags, changed: NOW }] }));
+    assert.deepEqual([plan.refused, plan.taken], [true, 0]);
+  }
+  assert.deepEqual((await w.ok(w.rule("slack"))).check, { state: "new" });
+  assert.equal((await w.ok(w.plan("slack", await fixture("slack")))).taken, 1);
+});
+
+test("a forwarded copy recorded as same writes no source and is not planned again", async (context) => {
+  const w = await world(context);
+  await w.connected("slack");
+  const listing = await fixture("slack");
+  const plan = await w.ok(w.plan("slack", listing));
+  await w.ok(w.record("slack", { plan, same: keys(plan) }));
+  const again = await w.ok(w.plan("slack", listing));
+  assert.deepEqual([again.duplicate, again.taken], [1, 0]);
 });
 
 test("Google Calendar: an event comes in once, a changed one as a version, and one only answered adds nothing", async (context) => {
