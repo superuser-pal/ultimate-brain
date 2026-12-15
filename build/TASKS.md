@@ -810,7 +810,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `todo` |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
-| CC-566 | Plan the three check fixes from the 0.20.0 build's retro | this plan | after 0.20.0 is released | `in progress` |
+| CC-566 | Plan the three check fixes from the 0.20.0 build's retro | this plan | after 0.20.0 is released | `done` (#690) |
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
@@ -945,7 +945,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 - The existing tasks carry the privacy, recovery, delivery, sync, learning, language and beta checks. Leave open product choices with the author.
 - The roadmap keeps the release sequence, beta criteria and first-month scope. Record the draft example and what stays parked.
 
-### CC-566 · Plan the three check fixes from the 0.20.0 build's retro · `in progress`
+### CC-566 · Plan the three check fixes from the 0.20.0 build's retro · `done` (#690)
 **Release:** 0.21.0
 **Changelog:** development only: the plan holds three fixes to the release check and the review from the 0.20.0 build.
 **Output:** Planning only, from the author's yes of 2026-12-15 to the retro of the 0.20.0 build. The plan gets CC-567, CC-568 and CC-569: small scripts for faults that came back during the candidates. All three come before 0.21.0's first candidate, whose short check uses them. No new release gate and no change to what stops a release (0144 §3).
