@@ -17,7 +17,7 @@ brain switch check <name>
 | `drive` | Google Drive | the pull of a tagged Drive folder, the sheets in it included | the same |
 | `slack` | Slack | the pull of your saved Slack items | the same |
 | `database:<name>` | the connected database `<name>` | reading a connected database, in source or reference mode; `<name>` is its mapping's name (CC-451), lowercase letters, digits and `-` | the same, before each read |
-| `claude-desktop` | Claude Desktop | the local MCP server's answers: Claude Desktop sends what it reads to its model (0123 §4) | the server, on each tool call: while off, every tool answers with the refusal's message and reads nothing (CC-453, CC-454) |
+| `claude-desktop` | Claude Desktop | the local MCP server's answers: Claude Desktop sends what it reads to its model (0123 §4) | the server, on each tool call: while off, every tool, Capture included, answers `SWITCH_OFF` and reads nothing (§5.52.1) |
 
 The list is closed: a new app's switch comes with the release that brings the app (Outlook, Teams, Excel and the calendars with 0.21.0, CC-462). What else reaches outside already starts off under its own setting, and gets no second switch: Notion is connected in setup's step 3 and publishes as `settings.publish` says; the backup needs the `origin` setup creates and pushes as `settings.push` says; a scheduled job is `off` until `brain schedule install` binds it, and `pause` holds them all (§5.21.7); a problem report is sent only after a yes each time (§5.43); a context pack is a file the user uploads by hand (0015).
 

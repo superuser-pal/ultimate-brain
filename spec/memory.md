@@ -40,7 +40,7 @@ Reach follows 0009, default deny:
 | `area` | the caller's `area` is in `areas`, or the caller's project's `area` is |
 | `stack` | the caller's `stacks` and the memory's `stacks` share one |
 
-A caller never widens the reach the writer declared. The brain itself, run with `--repo` naming the brain or with no `.brain`, is a caller with no project, area or stacks: only `general` memories reach it.
+A caller never widens the reach the writer declared. The brain itself, run with `--repo` naming the brain or with no `.brain`, is a caller with no project, area or stacks: only `general` memories reach it. So is Claude Desktop, through the local server (0.21.0, cli.md §5.52.1): it starts in no folder of yours, and no tool lets it name one.
 
 ### 2.2 Labels
 
