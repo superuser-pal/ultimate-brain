@@ -38,7 +38,7 @@ Each tool has one job. None takes an argument that chooses between jobs, and wha
 
 **No tool assembles cited passages for a question in one call** (0152 §6, the author's choice on CC-564's comparison): the app searches, then reads the notes it uses.
 
-**The arguments' bounds:** `question` is 1 to 1,000 characters, `note_id` has the form of a note id (schema §3), `continue_from` is at most 4,000 characters, and §5.54.6 gives Capture's. `search_brain` takes one of `question` and `continue_from`, never both: the second holds the question it continues.
+**The arguments' bounds:** `question` is 1 to 1,000 characters, `note_id` has the form of a note id (schema §3), `continue_from` is at most 8,000 characters, and §5.54.6 gives Capture's. `search_brain` takes one of `question` and `continue_from`, never both: the second holds the question it continues.
 
 **`historical` is the explicit read of the past** (eligibility.md §5), `false` unless the app gives it. It is the same job on the same id: with it, `read_note` also returns a memory that was replaced, under that section's conditions, labelled. It changes nothing for any other id, and a search never takes it.
 
@@ -156,7 +156,7 @@ Acme agreed to move the launch to 14 January, if legal signs by the 8th.
 
 A key counts as used when its file is in `claude-desktop/`, or in the drop folder's `processed/` or `skipped/`, where the session moves it.
 
-**The reply:** `{ "saved": true, "already_saved": false, "waits_for": "your next session in the brain", "near": [ { "note_id", "title" } ] }`.
+**The reply:** `{ "saved": true, "already_saved": false, "waits_for": "your next session in the brain", "near": [ { "note_id", "title" } ] }`. `waits_for` is left out when the session already moved it, to `processed/` or `skipped/`.
 - **`near`** is at most **3** existing notes, the first that `search_brain` would give for the title and the first 100 words of the text, so a likely duplicate is seen at once. A note the rule withholds is not there, and neither is one in the awaiting-cleanup form, one the scan stops, or a memory. The instruction to the app is that they are close, not that they are the same.
 - **A capture that was saved is never reported as an error.** When `near` can't be worked out, it is left out and `near_error` holds the code.
 
