@@ -553,3 +553,38 @@ test("no file of src/ but the agent-start module builds an agent's command line"
   }
   assert.deepEqual(offenders, []);
 });
+
+async function pinned(context: TestContext): Promise<World> {
+  const w = await world(context);
+  for (const [key, value] of [["user.name", "Test"], ["user.email", "test@example.invalid"], ["commit.gpgsign", "false"]]) await git(w.dir, "config", key!, value!);
+  const upgrade = await cli(w, ["upgrade"]);
+  assert.ok(upgrade.json.data?.commit, JSON.stringify(upgrade.json));
+  return w;
+}
+
+test("a job that uses your version of a skill starts only after your yes, and one with two definitions doesn't start (skills-delivery.md §13.11.7)", async (context) => {
+  const w = await pinned(context);
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done.\n" });
+  const own = async (...args: string[]) => { const made = await cli(w, ["skills", "own", "brain-ingest", ...args]); assert.equal(made.code, 0, JSON.stringify(made.json)); };
+  const problem = async (now: string) => (await cli(w, ["status"], { now })).json.data.attention.warnings.find((warning: { key: string }) => warning.key === "run-problem:catch-up")?.message;
+  await own();
+  const blocked = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([blocked.outcome, blocked.reason, blocked.skill, agent.calls.length], ["not-run", "skill-not-allowed", "brain-ingest", 0]);
+  assert.match(await problem(iso(2026, 11, 21, 9, 0)), /didn't run: your version of brain-ingest isn't allowed in scheduled runs yet; say "let my brain-ingest run on schedule"\.$/);
+  await own("--unattended", "yes");
+  assert.equal((await runDue(w, iso(2026, 11, 22, 8, 0), { agent: agent.process })).json.data.run.outcome, "complete");
+  assert.equal(agent.calls.length, 1);
+
+  await mkdir(join(w.dir, ".claude", "skills", "my-sync"));
+  await writeFile(join(w.dir, ".claude", "skills", "my-sync", "SKILL.md"), "---\nname: brain-sync\ndescription: Mine.\n---\n");
+  const twice = (await runDue(w, iso(2026, 11, 23, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([twice.outcome, twice.reason, twice.skill, agent.calls.length], ["not-run", "skill-duplicate", "brain-sync", 1]);
+  assert.match(await problem(iso(2026, 11, 23, 9, 0)), /didn't run: two skills are named brain-sync; say "check my skills"\.$/);
+});
+
+test("your version of a skill the job doesn't use stops nothing", async (context) => {
+  const w = await pinned(context);
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done.\n" });
+  assert.equal((await cli(w, ["skills", "own", "brain-weekly-review"])).code, 0);
+  assert.equal((await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run.outcome, "complete");
+});
