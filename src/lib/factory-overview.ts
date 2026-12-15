@@ -11,6 +11,7 @@ import { matchesAny, readKitFile, validKit, type Kit, type Meaning, type TaskSou
 import { scanNotes } from "./notes.ts";
 import { blameAtHead, expandPath, fileAtHead, fileDirty, linkedRepos, modeAtHead, openRepo, type LinkedRepo } from "./repos.ts";
 import { checkIssueInput, checklistMap, countItems, countsLine, dedupe, formatAsOf, formatDay, parseIssues, parseMarkdownLines, percentOf, sourceLabel, statusMap, type Counts, type IssueInput, type MarkdownSource, type TaskItem } from "./repo-tasks.ts";
+import { isMissing, pathUnreadable } from "./unreadable.ts";
 import { compare, Records, type Json } from "./workflow-store.ts";
 
 const TEXT_LIMIT = 20_000;
@@ -84,7 +85,11 @@ async function openFolder(brain: Brain, entry: Factory, home?: string): Promise<
   if (stored === undefined) return null;
   const path = expandPath(stored, home);
   let directory = false;
-  try { directory = (await stat(path)).isDirectory(); } catch {}
+  try {
+    directory = (await stat(path)).isDirectory();
+  } catch (error) {
+    if (!isMissing(error)) throw pathUnreadable(stored, error);
+  }
   const repo: LinkedRepo | undefined = entry.repo === undefined ? undefined : linkedRepos(brain.config).find((candidate) => candidate.name === entry.repo);
   if (repo === undefined) {
     if (!directory) return null;

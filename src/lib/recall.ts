@@ -167,7 +167,12 @@ export function memoryLine(memory: PackMemory): string {
 }
 
 export async function readWork(root: string, notes: readonly Note[], config: Record<string, unknown>): Promise<{ work: WorkItem[]; unread: string | null }> {
-  const bytes = await kitBytesIfAny(root);
+  let bytes: Buffer | null;
+  try {
+    bytes = await kitBytesIfAny(root);
+  } catch {
+    return { work: [], unread: KIT_FILE };
+  }
   if (bytes === null) return { work: [], unread: null };
   const read = parseKitBytes(bytes);
   const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, { notes, config, repos: [] }))];

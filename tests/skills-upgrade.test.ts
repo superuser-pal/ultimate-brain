@@ -111,6 +111,21 @@ test("the first pin names the CLI of the brain's last upgrade commit as previous
   assert.equal(pin.json.data.skills.previous_cli, "0.8.1");
 });
 
+test("a history Git can't read is GIT_UNREADABLE, never no previous CLI, and the lock isn't written", async (context) => {
+  const home = await temp(context);
+  const product = await productRoot(context, A, "0.9.0");
+  const brain = await initBrain(context, product, home);
+  await rm(join(brain, "skills.lock.json"));
+  await commitAll(brain, "upgrade: ultimate brain 0.8.1");
+  const lost = String(await git(brain, ["rev-parse", "HEAD"])).trim();
+  await writeFile(join(brain, "user.md"), "y\n");
+  await commitAll(brain, "the user's own commit");
+  await rm(join(brain, ".git/objects", lost.slice(0, 2), lost.slice(2)), { force: true });
+  const refused = await run(["upgrade", "--brain", brain, "--now", NOW, "--json"], { product, home });
+  assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
+  await assert.rejects(readFile(join(brain, "skills.lock.json")), { code: "ENOENT" });
+});
+
 test("an unpinned brain gets pinned, and an invalid lock is replaced with SKILLS_LOCK_REPLACED", async (context) => {
   const home = await temp(context);
   await useBrainOnPath(context, home);
