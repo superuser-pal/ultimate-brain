@@ -6,6 +6,7 @@ import { isAbsolute, join } from "node:path";
 
 import { AGREED_PATH } from "./agreed.ts";
 import { NOTE_FOLDERS } from "./notes.ts";
+import { gitUnreadable, insideRepository } from "./unreadable.ts";
 
 export type UncommittedState = "staged" | "unstaged" | "partly_staged" | "untracked";
 export interface Uncommitted { path: string; state: UncommittedState }
@@ -27,7 +28,7 @@ export function git(cwd: string, args: readonly string[], options: { input?: Buf
     child.on("close", (code) => {
       const stderr = Buffer.concat(err).toString("utf8");
       if (code === 0) resolve({ stdout: Buffer.concat(out), stderr });
-      else reject(new GitFailure(args[0] ?? "git", stderr, Buffer.concat(out).toString("utf8")));
+      else reject(new GitFailure(args[0] ?? "git", stderr, Buffer.concat(out).toString("utf8"), code));
     });
     child.stdin.on("error", () => undefined);
     child.stdin.end(options.input ?? "");
@@ -36,11 +37,13 @@ export function git(cwd: string, args: readonly string[], options: { input?: Buf
 
 export class GitFailure extends Error {
   readonly stderr: string;
-  constructor(command: string, stderr: string, stdout: string) {
+  readonly exitCode: number | null;
+  constructor(command: string, stderr: string, stdout: string, exitCode: number | null) {
     const reason = firstLine(stderr) ?? firstLine(stdout) ?? `git ${command} failed`;
     super(reason);
     this.name = "GitFailure";
     this.stderr = stderr;
+    this.exitCode = exitCode;
   }
 }
 
@@ -57,17 +60,38 @@ export interface GitContext {
 export async function gitContext(root: string): Promise<GitContext | null> {
   try {
     if ((await git(root, ["rev-parse", "--is-inside-work-tree"])).stdout.toString("utf8").trim() !== "true") return null;
-  } catch {
+  } catch (error) {
+    if (insideRepository(root)) throw gitUnreadable(root, error);
     return null;
   }
   const prefix = (await git(root, ["rev-parse", "--show-prefix"])).stdout.toString("utf8").trim();
-  let ignoreCase = false;
-  try { ignoreCase = (await git(root, ["config", "--bool", "core.ignorecase"])).stdout.toString("utf8").trim() === "true"; } catch {}
+  const ignoreCase = (await answerOrNone(root, ["config", "--bool", "core.ignorecase"]))?.trim() === "true";
   return { prefix, ignoreCase, head: await headCommit(root) };
 }
 
+async function answerOrNone(root: string, args: readonly string[], input?: string): Promise<string | null> {
+  try {
+    return (await git(root, args, { input })).stdout.toString("utf8");
+  } catch (error) {
+    if (error instanceof GitFailure && error.exitCode === 1) return null;
+    throw gitUnreadable(root, error);
+  }
+}
+
 export async function headCommit(root: string): Promise<string | null> {
-  try { return (await git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])).stdout.toString("utf8").trim() || null; } catch { return null; }
+  const commit = await answerOrNone(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
+  if (commit !== null) return commit.trim();
+  const branch = await answerOrNone(root, ["symbolic-ref", "--quiet", "HEAD"]);
+  if (branch === null || (await answerOrNone(root, ["for-each-ref", "--format=%(objectname)", branch.trim()])) !== "") throw gitUnreadable(root, new Error("HEAD names a commit that isn't there"));
+  return null;
+}
+
+export async function commitSubjects(root: string): Promise<string[]> {
+  try {
+    return (await git(root, ["log", "--format=%s"])).stdout.toString("utf8").split("\n");
+  } catch (error) {
+    throw gitUnreadable(root, error);
+  }
 }
 
 export interface StatusRead { entries: Uncommitted[]; unmerged: boolean; raw: Map<string, string> }
@@ -144,12 +168,8 @@ export async function headBytes(root: string, context: GitContext, path: string)
 
 export async function ignoredPaths(root: string, paths: readonly string[]): Promise<Set<string>> {
   if (paths.length === 0) return new Set();
-  try {
-    const { stdout } = await git(root, ["check-ignore", "-z", "--stdin"], { input: paths.map((path) => `${path}\0`).join("") });
-    return new Set(stdout.toString("utf8").split("\0").filter((path) => path !== ""));
-  } catch {
-    return new Set();
-  }
+  const ignored = await answerOrNone(root, ["check-ignore", "-z", "--stdin"], nul(paths));
+  return new Set((ignored ?? "").split("\0").filter((path) => path !== ""));
 }
 
 export async function indexEntries(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
