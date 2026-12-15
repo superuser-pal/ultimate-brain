@@ -77,7 +77,7 @@
   "eval/setup-skill-0.14/harness/notion-search.cjs": 1,
   "eval/setup-skill-0.14/harness/notion-state.cjs": 3,
   "scripts/blind-brain.mjs": 4,
-  "scripts/common.mjs": 19,
+  "scripts/common.mjs": 18,
   "scripts/merge-ready.mjs": 1,
   "scripts/merge.mjs": 1,
   "scripts/pr-format.mjs": 3,
