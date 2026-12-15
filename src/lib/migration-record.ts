@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { BrainError } from "./errors.ts";
 import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
+import { isRecord } from "./input.ts";
 import { describeErrors, loadSchemas } from "./schemas.ts";
 import { assertPlainPath } from "./skills.ts";
 import { formatTimestamp } from "./time.ts";
@@ -59,12 +60,13 @@ export async function packageMigrations(productRoot: string): Promise<Map<string
 }
 
 export async function recordMigration(root: string, migration: string, input: unknown, options: { now: Date; productRoot: string; from: string | null }): Promise<MigrationRecord> {
+  const before = isRecord(input) && isRecord(input.step) ? input.step.before : undefined;
+  if (before !== undefined && (typeof before === "string" ? before : JSON.stringify(before)).length > BEFORE_CHARS) {
+    throw refuse(`before is longer than ${BEFORE_CHARS} characters: leave it null, and say in undo where Notion keeps it.`);
+  }
   const validate = loadSchemas().migrationInput;
   if (!validate(input)) throw refuse(`The input isn't a step or an outcome: ${describeErrors(validate.errors).join("; ").replaceAll("frontmatter: ", "")}.`);
   const { step, outcome } = input as { step?: StepInput; outcome?: "applied" | "undone" };
-  if (step?.before !== undefined && (typeof step.before === "string" ? step.before : JSON.stringify(step.before)).length > BEFORE_CHARS) {
-    throw refuse(`before is longer than ${BEFORE_CHARS} characters: leave it null, and say in undo where Notion keeps it.`);
-  }
   const at = formatTimestamp(options.now);
   const current = readMigration(root, migration);
   const next = step === undefined ? ended(current, migration, outcome!, at) : stepped(current ?? await started(root, migration, step, at, options), step, at);
