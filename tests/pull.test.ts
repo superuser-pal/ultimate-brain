@@ -388,15 +388,16 @@ test("Google Calendar: an event comes in once, a changed one as a version, and o
   assert.equal((await w.ok(event({ replaces: first }, "Delivery review\n27 January 2027\n"))).created.length, 1, "its new text is the other event's, and it is still its own version");
 });
 
-for (const app of ["gmail", "teams", "calendar"]) {
+for (const app of ["gmail", "drive", "slack", "teams", "calendar"]) {
   test(`${app}: a batch stopped halfway with one bad item is replayed with every item accounted for, none twice and none held back`, async (context) => {
     const w = await world(context);
     await w.connected(app);
     await w.edit((config) => { config.budgets = { ...config.budgets, pull_max_items: 3 }; });
-    const kind = { gmail: "email", teams: "chat", calendar: "note" }[app]!;
-    const id = (n: number) => (app === "teams" ? `${CHANNEL}/${n}` : `item${n}`);
-    const items = range(1, 6).map((n) => ({ id: id(n), tags: [RULES[app]!.tag], changed: `2026-11-01T00:0${n}:00Z` }));
-    const take = (key: string, body = `Text of ${key}\n`) => w.source({ source_key: key, kind, pulled_by: app }, body);
+    const kind = { gmail: "email", drive: "document", slack: "chat", teams: "chat", calendar: "note" }[app]!;
+    const id = (n: number) => ({ teams: `${CHANNEL}/${n}`, slack: `${SLACK}/${n}.000100` })[app] ?? `item${n}`;
+    const given = app === "drive" ? { file_name: "quote.md", converter: "verbatim" } : {};
+    const items = range(1, 6).map((n) => ({ id: id(n), tags: [RULES[app]!.tag], changed: `2026-11-01T00:0${n}:00Z`, ...(app === "drive" ? { mime: "text/plain", path: `f${n}.txt` } : {}) }));
+    const take = (key: string, body = `Text of ${key}\n`) => w.source({ source_key: key, kind, pulled_by: app, ...given }, body);
     const key = (n: number) => `app:${app}/${id(n)}`;
 
     const first = await w.ok(w.plan(app, { items }));
