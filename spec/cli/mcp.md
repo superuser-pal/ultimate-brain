@@ -36,7 +36,7 @@ Each tool has one job. None takes an argument that chooses between jobs, and wha
 | `get_current_state` | give one such Area's or project's state | `note_id` | `keyLayer` |
 | `capture` | save something for the user to look at later | `title`, `text`, `capture_key` | (§5.54.6) |
 
-> **OPEN PLACE (the author's choice):** whether a sixth tool, one bounded read that returns cited passages for a question, joins this list. This contract is written without it, on CC-564's comparison (0152 §6). Nothing else in this section depends on it.
+**No tool assembles cited passages for a question in one call** (0152 §6, the author's choice on CC-564's comparison): the app searches, then reads the notes it uses.
 
 **`historical` is the explicit read of the past** (eligibility.md §5), `false` unless the app gives it. It is the same job on the same id: with it, `read_note` also returns a memory that was replaced, under that section's conditions, labelled. It changes nothing for any other id, and a search never takes it.
 

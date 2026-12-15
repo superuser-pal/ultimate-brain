@@ -38,7 +38,7 @@ The author answered the four on 2026-12-10. 0142 §5.1 carried the second one fo
 
 ### 5. What 0140 §1 left to settle
 
-Put to the author on 2026-12-15. The third column says whose answer each line is. Those still open hold the worker's default, and this decision isn't accepted before the author has answered them.
+Put to the author and answered on 2026-12-15. The third column says whose answer each line is.
 
 | What | In the contract | Whose |
 |---|---|---|
@@ -46,13 +46,13 @@ Put to the author on 2026-12-15. The third column says whose answer each line is
 | A scan hit in a search or a list | only that result is left out, and the reply says so; reading that part of the note is refused, so its other lines wait for a brain session | the author's |
 | The near notes a capture names | at most 3 titles, never a memory or a withheld note | the coordinator's default |
 | The error codes | the CLI's own, and seven new ones where it has none (cli.md §3.5) | the coordinator's default |
-| The limit of one read | 1,500 words | **open** |
-| A capture sent twice | the app makes up a key and repeats it on a retry; the same words alone never prove a retry | **open** |
-| The key layer's checks | the five of cli.md §5.55.2, with their days | **open** |
+| The limit of one read | 1,500 words, with the list of sections | the author's |
+| A capture sent twice | the app makes up a key and repeats it on a retry; the same words alone never prove a retry. Same key and words: one save. Same key, other words: an error. Another key: two captures, shown together when their words are the same | the author's |
+| The key layer's checks | the five of cli.md §5.55.2, with their days; "a rule never applied" is dropped (§7) | the author's |
 
 ### 6. Ordinary reads, and what CC-564's comparison adds
 
-> **OPEN: the author's choice** on the single bounded read. The contract is written without it, as the coordinator recommends.
+**The author's choice (2026-12-15): ordinary reads only.** No single bounded read, and no sixth tool.
 
 CC-564 asked twelve questions of the reference brain in two ways, with the same callers, parts and budget ([#700](https://github.com/superuser-pal/ultimate-brain/pull/700)). At 4,000 tokens:
 
