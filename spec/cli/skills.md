@@ -36,7 +36,7 @@ Your own version of a product skill: what it is, its `metadata`, the record of i
 
 **`product`** takes the product's version: it writes the package snapshot's files of the skill in both trees, removes every other file there, and removes the record. For a name a new release takes, your folders with that name go too, whatever their own name. A skill the package no longer ships loses its folders. Your version must be in Git first: an uncommitted file in either folder, or a brain that isn't a Git repository, is `SKILL_NOT_COMMITTED`, and nothing is written. Its message gives both ways on, since the commit hook refuses a commit of an edited product skill: `Your <name> isn't all in Git yet (<first file>), and this would lose it. To keep it in Git first: brain skills own <name>, commit, then run this again. To drop it instead: git restore --staged --worktree <folders>, and delete the files you added.` `data` = `{ "skill", "version", "yours_in": "<short commit>", "back": "git checkout <commit> -- <the folders that held yours>", "files": […] }`, and the human output gives `back` as the way to your version.
 
-Human output of each is its data in a line or two. Errors: `USAGE`, `INPUT_INVALID`, `SKILL_NOT_FOUND` (4), `SKILL_TREES_DIFFER` (4), `SKILL_VERSION_MOVED` (4), `SKILL_NOT_COMMITTED` (5), `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_INVALID`, `OUTSIDE_ROOT`.
+Human output of each is its data in a line or two. Errors: `USAGE`, `INPUT_INVALID`, `SKILL_NOT_FOUND` (4), `SKILL_TREES_DIFFER` (4), `SKILL_VERSION_MOVED` (4), `SKILL_NOT_COMMITTED` (5), `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_INVALID`, `GIT_UNREADABLE`, `OUTSIDE_ROOT`.
 
 #### 5.52.1 What the agent does with them
 
