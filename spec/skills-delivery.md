@@ -920,7 +920,7 @@ A rule lives in one place: the sections above, and the files named here. CC-456 
 | cli.md §3.5 | the codes `UPGRADE_NEEDS_YOU`, `SKILL_NOT_FOUND`, `SKILL_TREES_DIFFER`, `SKILL_NOT_COMMITTED`, `SKILL_VERSION_MOVED`, `SKILL_EDITED`, `MIGRATION_RECORD_INVALID` |
 | cli.md §4.1, §4.2 and `src/lib/command-lists.ts` | writing: `skills own`, `skills looked`, `skills product`, `skills check`, `migration record`; reading: `skills changes`, `migration show`. Refused while a job runs: `skills own`, `skills looked`, `skills product`, `migration record`. Allowed: `skills check`, which the commit hook of a job's own commit runs |
 | cli.md §5.21.1, §5.21.3 | the two reasons of §13.5 |
-| `src/lib/carried-text.ts` and every list of the brain's own folders | `_skills/` and `_migrations/`: in no pack, problem report or answer |
+| schema.md §2's tree, with `src/lib/carried-text.ts` and every list of the brain's own folders | `_skills/<name>.json` (§13.2) and `_migrations/<NNNN>.json` (cli.md §5.53), both committed: in no pack, problem report or answer. A test holds the tree to the list, so both change together |
 | `spec/schemas/` | the schemas of `_skills/<name>.json` (§13.2) and `_migrations/<NNNN>.json` (cli.md §5.53), with examples |
 | cli.md §5.45.3 | the hook's second check (cli.md §5.52.2), and the SHA-256 of 0.20.0's hook among the earlier versions |
 | `templates/brain/AGENTS.md`, "Product files and findings" | "Never edit them" gains the way to your own version: `brain skills own <name>` |
