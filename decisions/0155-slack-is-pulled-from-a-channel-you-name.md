@@ -19,6 +19,7 @@ A channel you forward messages into also brings copies: a message, or someone's 
 - You name one Slack channel, for example a private one called `for-the-brain`, and forward messages into it. Everything in it is tagged by being there. The brain pulls only from that channel.
 - **Each item's channel is checked on every pull, by the check 0151 §2 built for Teams:** the channel the reply gives for the message or, when it gives none, the one the tool was asked to read. The item's key holds the same channel, and the CLI refuses the rule when the two differ.
 - **Never from a search.** Only the tools that read one channel, and one thread in it, list items.
+- **The limit, said plainly.** The agent writes both the tag and the key, so the CLI catches a message whose two channels differ, and one listed with another channel. Slack doesn't publish its tools' reply: if it doesn't name the channel, both come from the channel asked for, and the check rests on the tool having read that one.
 - A Slack rule written before 0.21.0 with the tag `saved` can still be read, and a pull under it takes nothing. The agent asks you for a channel.
 
 ### 2. A forwarded copy or summary is not a second source

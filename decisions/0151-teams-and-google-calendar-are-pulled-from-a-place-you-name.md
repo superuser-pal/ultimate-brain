@@ -34,7 +34,7 @@ The question of which apps to build was asked and had no answer when the build s
   - **Google Calendar:** the calendar the reply names. A reply naming another calendar refuses the rule.
   - **Teams:** the channel or chat the reply gives for the message. When it gives none, the one the tool was asked to read. The item's key holds the same place, and the CLI refuses the rule when the two differ.
 - **Never from a search.** A search runs across places, so it proves none. Only a tool that reads one named place lists items for a pull.
-- **The limit, said plainly.** Neither vendor publishes the arguments or the reply of its Teams tool. If a Teams reply doesn't name its channel, the check rests on the tool having read the one asked for.
+- **The limit, said plainly.** Neither vendor publishes the arguments or the reply of its Teams tool. If a Teams reply doesn't name its channel, the check rests on the tool having read the one asked for. For Google Calendar the check rests on the tag the agent writes from the reply: an event's key is `app:calendar/<event id>`, which holds no calendar, so the CLI has nothing to compare the tag with.
 
 ### 3. A pulled item keeps its own history
 
