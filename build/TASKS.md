@@ -141,6 +141,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
+| CC-572 | Two unnamed Inbox rows with files keep both files (#635, #636 point 2) | `spec/cli/note-new.md`, `spec/capture-and-review.md`, `src/lib/note-new.ts`, `tests/` | after CC-461 | `in progress` |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -322,6 +323,20 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - Relative links resolve from TASKS.md and HISTORY.md.
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
+
+### CC-572 · Two unnamed Inbox rows with files keep both files (#635, #636 point 2) · `in progress`
+**Release:** 0.21.0
+**Changelog:** Two Inbox rows you leave unnamed, each with its own file, are both taken in with their files; before, the second row and its file could be skipped as a repeat of the first.
+**Found by:** #632's review (#635, #636). Confirmed on a synthetic brain, 2026-12-15: of two rows named "Untitled", one with `scan.pdf` and one with `invoice.pdf`, the second is skipped as `DUPLICATE_SOURCE`, closes as a duplicate of the first, the run says it is complete, and neither the row's key nor its file is in the brain. Written in one batch with its file, the second row stops the whole batch instead. A page body that is only an empty block (`<empty-block/>`) counts as text, so an empty row with one is taken in.
+**Output:** contract first. (1) Decision [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md), which extends 0150 §2's rule to a capture with no text of its own: it is compared by its row's key, and a version of it only with the source it replaces. (2) `spec/cli/note-new.md` and `spec/capture-and-review.md`: that rule, and what counts as no text: Notion's `<empty-block/>` alone on its line is blank, any other mark is text. (3) `src/lib/note-new.ts` on 0150's condition, with no second mechanism. The skills need no change. Point 1 of #636 was already fixed in #632.
+**Acceptance:**
+- The contract commit comes before the code.
+- Two unnamed rows with one file each, on the whole path: both captures are written, each file's `attached_to` is its own row's source, both rows close as taken, and both are rendered to their own pages.
+- The same holds in one batch, for every default name and for a blank text.
+- A row that comes in twice is taken once; read again with `replaces`, the same text adds nothing and a changed one is a version.
+- Two captures with the same text of their own are still one source, and one file on two rows is still one file.
+- A capture whose text is only `<empty-block/>`, with or without a default name, and no file is refused as `EMPTY_CAPTURE`; `#`, `-`, `***`, `<br>` and `&nbsp;` are text.
+- `tests/empty-capture.test.ts`, `tests/inputs.test.ts`, `tests/pull.test.ts` and `tests/note.test.ts`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
