@@ -12,6 +12,7 @@ import { brainCommandsOf } from "../../memory-0.12/native/lib/answer.mjs";
 import { classifyCall, cwdAfter } from "../../memory-0.12/native/lib/classify.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
 import { connectorCallsOf, connectorServers } from "./connectors.mjs";
+import { scheduledCommand, scheduledResult } from "./scheduled.mjs";
 
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
@@ -97,6 +98,8 @@ export function dropSandboxLeftovers(root) {
   return removed;
 }
 
+const SCHEDULED_EXTRA_MS = 6 * 60_000;
+
 export const claudeTmp = (base = process.platform === "win32" ? tmpdir() : "/tmp") => mkdtempSync(join(realpathSync(base), "ube2e-"));
 
 /** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
@@ -171,7 +174,7 @@ export function agentUnavailable({ reply = "", error = "", stderr = "", answered
  * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
  * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
  */
-export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, launch = runSession }) {
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, launch = runSession }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
   const guarded = notion ? mcpServer({ ...notion, callsFile }) : null;
@@ -184,7 +187,8 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}) };
-  const ran = await launch({ command, cwd, env, prompt, traceFile, errFile, timeoutMs }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
+  const started = scheduled ? { ...scheduledCommand({ dir, runDir, claude: bins.claude, server, brain: world.brain, env, traceFile, timeoutMs }), timeoutMs: timeoutMs + SCHEDULED_EXTRA_MS } : { command, env, traceFile, timeoutMs };
+  const ran = await launch({ cwd, prompt, errFile, ...started }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
   const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];
   const raw = readFileSync(traceFile, "utf8");
   const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
@@ -222,6 +226,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
     ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed), mailBodies: mailBodiesOf(parsed) } : {}),
+    ...(scheduled ? { scheduled: scheduledResult(dir) } : {}),
     violations, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };

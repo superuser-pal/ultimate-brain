@@ -28,6 +28,8 @@ export const PLANS = {
   },
 };
 
+export const agentsFor = (scenario, agents) => agents.filter((agent) => !scenario.agents || scenario.agents.includes(agent));
+
 export function inPlan(scenario, plan, version, named = null) {
   const { takes } = PLANS[plan];
   if (!named) return takes ? takes(scenario, version) : true;

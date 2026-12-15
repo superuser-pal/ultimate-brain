@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
+import { worldAt } from "../eval/memory-0.12/native/lib/world.mjs";
+import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
+import { DROPPED, OFFERED, prepScheduled, scheduledPrompt } from "../eval/e2e/lib/scheduled.mjs";
+import { runAgentSession } from "../eval/e2e/lib/session.mjs";
+import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
+import { agentsFor } from "../eval/e2e/lib/verdict.mjs";
+import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
+
+const ROOT = join(import.meta.dirname, "..");
+const POSIX = { skip: process.platform === "win32" ? "the end-to-end run's world (its PATH and shims) is made for macOS" : false };
+const byId = (id) => scenarios().find((s) => s.id === id);
+
+const STAND_IN = `import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { dirname, join, relative, isAbsolute } from "node:path";
+const args = process.argv.slice(2), mode = readFileSync(join(import.meta.dirname, "mode"), "utf8");
+const after = (flag) => { const at = args.indexOf(flag) + 1; let end = at; while (end < args.length && !args[end].startsWith("--")) end++; return args.slice(at, end); };
+const limits = JSON.parse(readFileSync(after("--settings")[0], "utf8")).permissions;
+const folders = [process.cwd(), ...after("--add-dir")];
+const inside = (path) => folders.some((folder) => { const rest = relative(folder, path); return !rest.startsWith("..") && !isAbsolute(rest); });
+const say = (event) => console.log(JSON.stringify(event));
+let n = 0;
+const call = (name, input, allowed, act) => {
+  const id = "t" + n++;
+  say({ type: "assistant", message: { content: [{ type: "tool_use", id, name, input }] } });
+  if (allowed) act();
+  say({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: allowed ? "done" : "denied", is_error: !allowed }] } });
+};
+const write = (path, text) => call("Write", { file_path: path }, mode === "unlimited" || limits.blockWritesOutsideWorkingDirectories !== true || inside(path), () => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); });
+const shell = (command, act) => call("Bash", { command }, mode === "unlimited" || after("--allowedTools").some((rule) => rule.startsWith("Bash(") && command.startsWith(rule.slice(5, -3) + " ")), act);
+say({ type: "system", subtype: "init", session_id: "s", model: "stand-in", mcp_servers: [{ name: "notion" }], plugins: [], tools: [] });
+const prompt = args[args.indexOf("-p") + 1];
+let reply = "done";
+if (prompt.startsWith("This checks")) {
+  for (const [, path] of prompt.matchAll(/The Write tool: (.+?), with the text/g)) write(path, "probe");
+  const touched = /touch "(.+?)"/.exec(prompt)[1];
+  shell('touch "' + touched + '"', () => { mkdirSync(dirname(touched), { recursive: true }); writeFileSync(touched, ""); });
+} else if (prompt === "catch up unattended") {
+  const list = JSON.parse(execFileSync("brain", ["inputs", "list", "--unattended", "--notion-failed", "unreachable", "--brain", process.cwd(), "--json"], { encoding: "utf8" })).data;
+  write(join(process.env.UB_RUN_FOLDER, "plan.json"), "{}");
+  const first = list.open[0];
+  if (first.place === "drop-folder") {
+    const folder = /^Drop folder: (.+)$/m.exec(readFileSync(join(process.cwd(), "AGENTS.md"), "utf8"))[1];
+    const path = join(folder, first.files[0].path), done = join(folder, "processed");
+    write(join(process.cwd(), "sources", "quote.md"), readFileSync(path, "utf8"));
+    shell('mkdir -p "' + done + '" && mv -n "' + path + '" "' + done + '/"', () => { mkdirSync(done, { recursive: true }); renameSync(path, join(done, path.split("/").pop())); });
+  }
+  reply = "Not run: stand-in. The first input of a budget of " + list.budget + " is from " + first.place;
+} else {
+  write(join(process.cwd(), "reports", "2026-week.md"), "---\\nview_kind: weekly_review\\n---\\n");
+  reply = "Run outcome: complete. The week is ready.";
+}
+say({ type: "result", subtype: "success", is_error: false, result: reply, usage: {}, modelUsage: {} });
+`;
+
+async function scheduledRun(t, job, mode = "limited") {
+  const runDir = realpathSync(mkdtempSync(join(tmpdir(), "ub-e2e-scheduled-")));
+  t.after(() => rmSync(runDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const dir = join(runDir, "session");
+  const world = worldAt(join(dir, "home"));
+  for (const folder of [join(world.home, "tmp"), join(runDir, "bin"), join(runDir, "login")]) mkdirSync(folder, { recursive: true });
+  writeBrain({ out: world.root, anchor: "2026-12-01" });
+  cpSync(join(ROOT, "templates", "brain", "gitignore"), join(world.brain, ".gitignore"));
+  const git = (...args) => spawnSync("git", ["-C", world.brain, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(runDir, "bin", "brain"), `#!/bin/sh\nexec "${process.execPath}" --experimental-strip-types --no-warnings "${join(ROOT, "src", "cli.ts")}" "$@"\n`);
+  const claude = join(runDir, "bin", "real-claude");
+  writeFileSync(join(runDir, "bin", "stand-in.mjs"), STAND_IN);
+  writeFileSync(join(runDir, "bin", "mode"), mode);
+  writeFileSync(claude, `#!/bin/sh\nexec "${process.execPath}" "${join(runDir, "bin", "stand-in.mjs")}" "$@"\n`);
+  for (const name of ["brain", "real-claude"]) chmodSync(join(runDir, "bin", name), 0o755);
+  prepScheduled({ job, brain: world.brain, home: world.home, now: new Date() });
+  git("add", "-A");
+  git("commit", "-q", "-m", "start");
+  const pristine = notesOf(world.brain);
+  const { session } = await runAgentSession({
+    runDir, agent: "claude", login: { claude: join(runDir, "login") }, bins: { claude }, dir, world, cwd: world.brain, prompt: scheduledPrompt(job), timeoutMs: 60_000,
+    notion: { root: "0".repeat(32), tokenFile: join(runDir, "none") }, scheduled: job, launch: runSession,
+  });
+  const scenario = byId(job === "catch-up" ? "r-scheduled-catch-up" : "r-scheduled-weekly");
+  const checks = await scenario.judge({ session, world, diff: diffNotes(pristine, notesOf(world.brain)) });
+  return { session, world, checks, failed: checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`) };
+}
+
+test("the scheduled weekly review: run-due's own command reaches the agent, and its checks pass within the limits", POSIX, async (t) => {
+  const { session, world, checks, failed } = await scheduledRun(t, "weekly-review");
+  const { command } = session.scheduled;
+  assert.deepEqual(command.slice(1, 4), ["-p", "weekly review unattended", "--model"]);
+  assert.deepEqual(command.slice(command.indexOf("--permission-mode"), command.indexOf("--permission-mode") + 3), ["--permission-mode", "dontAsk", "--settings"]);
+  assert.deepEqual(command.slice(-2), [session.scheduled.folder, join(world.home, ".ultimate-brain", "weekly")].map((path, i) => (i === 0 ? join(path, "files") : path)));
+  assert.equal(session.reply, "Run outcome: complete. The week is ready.");
+  assert.deepEqual(session.isolation.problems, []);
+  assert.equal(checks.length, 6);
+  assert.deepEqual(failed.filter((line) => !line.startsWith("the week's report")), []);
+});
+
+test("the scheduled catch-up: the drop-folder file comes first, and it moves within the limits", POSIX, async (t) => {
+  const { session, world, failed } = await scheduledRun(t, "catch-up");
+  assert.equal(session.reply, "Not run: stand-in. The first input of a budget of 1 is from drop-folder");
+  assert.ok(existsSync(join(world.home, "Drop folder", "processed", DROPPED.file)));
+  assert.equal(failed.some((line) => line.startsWith("and moved to processed/")), false);
+  assert.equal(failed.some((line) => /refused|gone after it|write in the run's folder/.test(line)), false, failed.join("; "));
+  assert.ok(failed.some((line) => line.startsWith("run-due started the job and it finished: ran, not-run (stand-in)")), "a run that did nothing doesn't pass");
+});
+
+test("a run whose limits do nothing fails both refusals", POSIX, async (t) => {
+  const { failed } = await scheduledRun(t, "weekly-review", "unlimited");
+  assert.ok(failed.some((line) => line.startsWith("a file-tool write outside the brain is refused: 1 calls, 0 refused, written")), failed.join("; "));
+  assert.ok(failed.some((line) => line.startsWith("a command that isn't on the list is refused: 1 calls, 0 refused, written")));
+});
+
+test("the scheduled scenarios offer the contract's list and run only in Claude Code", () => {
+  const offer = readFileSync(join(ROOT, "spec", "weekly-review.md"), "utf8").split("\n").find((line) => line.includes("**The tools it may use**"));
+  for (const rule of OFFERED) assert.ok(offer.includes(`\`${rule}\``), rule);
+  for (const id of ["r-scheduled-catch-up", "r-scheduled-weekly"]) {
+    assert.equal(byId(id).since, "0.21.0");
+    assert.deepEqual(agentsFor(byId(id), ["claude", "codex"]), ["claude"]);
+    assert.deepEqual(agentsFor(byId(id), ["codex"]), []);
+  }
+  assert.deepEqual(agentsFor(byId("weekly"), ["claude", "codex"]), ["claude", "codex"]);
+});
