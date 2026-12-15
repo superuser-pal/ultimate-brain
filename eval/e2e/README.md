@@ -173,10 +173,10 @@ A verdict comes from these together, by the rules of [Repeats and the budget](#r
 **Where the classifier gets the paths it needs.** It asks which paths exist, what a folder holds, where a link leads and whether a revision is a commit. A session's copy of the brain is deleted after the run, so it is answered from:
 
 1. the session's own copy, when the run kept it (`--keep-world`); otherwise the brain every session started as, in the run's `world/home`, its paths read as the session's own;
-2. the paths the session's recorded reads name, which existed after the session;
+2. for a call that was recorded as a read, the paths that read names, which existed after the session;
 3. for a revision the saved brain doesn't hold (the session's own commits): `HEAD` and its ancestors are commits, so is a hash the trace's output shows at the start of a line or after `commit` or `[<branch>`, and so is any revision of a call that was recorded as no read. Otherwise it isn't one, and `git show` of it stays a read.
 
-A question or trust session's files are scrubbed ([the native harness](../memory-0.12/native/README.md#what-a-session-leaves)), so `<run>` and the other marks are read back as paths first. **Known limits:** a check made stricter doesn't find a relative path to a note that only the session made and that no recorded read names, or a path through a link the session made.
+The MCP servers a session should have had are the ones its own run gave it, read from its `session.json`. A question or trust session's files are scrubbed ([the native harness](../memory-0.12/native/README.md#what-a-session-leaves)), so `<run>` and the other marks are read back as paths first. **Known limits:** a check made stricter doesn't find a relative path to a note that only the session made and that no recorded read names, or a path through a link the session made.
 
 **Not judged.** A session is reported as not judged, with the reason, and its scenario's verdict is `not judged`, never a pass, when: its trace or `session.json` is missing or damaged (a line that isn't JSON, other than the last one of a session that timed out; a recorded call or the closing usage that the trace lacks); its `notion-calls.log` is missing or shorter than what the session recorded; the run's saved brain is missing; or the results don't list it. A run without a results file is refused.
 
