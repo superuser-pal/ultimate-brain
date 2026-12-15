@@ -32,7 +32,7 @@ async function world(context: TestContext) {
     assert.equal(result.json.ok, true, result.stdout);
     return result.json.data;
   };
-  for (const name of ["gmail", "drive", "slack", "database:clients", "database:sheet"]) await ok(run("switch", "on", name));
+  for (const name of ["gmail", "drive", "slack", "teams", "calendar", "database:clients", "database:sheet"]) await ok(run("switch", "on", name));
   const place = ["--title", "Clients", "--area", AREA, "--purpose", "Our clients", "--write", "no"];
   await ok(run("database", "add", "clients", "--app", "notion", "--id", "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3", ...place));
   await ok(given({ map: { title: { name: "Name", id: "title" }, tag: { name: "For the brain", id: "t" } } }, "database", "connect", "clients", "--mode", "source"));
@@ -41,6 +41,7 @@ async function world(context: TestContext) {
   const notes = (...items: unknown[]) => given({ notes: items }, "note", "new");
   return {
     dir, run, given, ok, notes,
+    sourceErrors: async () => (await run("lint")).json.data.issues.filter((issue: { severity: string; path?: string }) => issue.severity === "error" && issue.path?.startsWith("sources/apps/")),
     source: (frontmatter: Record<string, unknown>, body = "Hello\n", title = "An item") => notes({ type: "source", title, frontmatter, body }),
     read: async (path: string) => {
       const text = await readFile(join(dir, path), "utf8");
@@ -67,6 +68,9 @@ test("note new refuses a pulled item whose key, pulled_by and kind don't fit", a
     [{ source_key: "app:sheets/x/0123456789abcdef", kind: "row", pulled_by: "drive" }, ["pulled_by"]],
     [{ ...mail("a1"), keys_removed: 1 }, ["keys_removed"]],
     [{ source_key: "app:slack/C1/1.2", kind: "chat", pulled_by: "slack", replaces: "src-aaaa0001" }, ["replaces"]],
+    [{ source_key: "app:teams/19:a1@thread.tacv2/12", kind: "chat", pulled_by: "teams", replaces: "src-aaaa0001" }, ["replaces"]],
+    [{ source_key: "app:teams/19:a1@thread.tacv2/12", kind: "chat", pulled_by: "slack" }, ["pulled_by"]],
+    [{ source_key: "app:calendar/e1", kind: "note", pulled_by: "gmail" }, ["pulled_by"]],
     [{ ...row, source_key: "agent:test/a" }, ["source_key"]],
     [{ source_key: ROW_KEY, kind: "row" }, ["pulled_by"]],
     [{ ...row, pulled_by: "database:sheet" }, ["pulled_by"]],
@@ -147,6 +151,56 @@ test("a pulled item comes in once by its key, and as a version with replaces", a
     const version = await w.ok(w.source({ ...frontmatter, replaces: id }, `Changed ${frontmatter.source_key}\n`));
     assert.equal((await w.read(version.created[0].path)).attributes.replaces, id);
   }
+});
+
+const APPROVED = "From: Sam Reyes <sam@acme.example>\nDate: Mon, 14 Dec 2026 09:30:00 +0100\nSubject: Re: Quote\n\nApproved.\n";
+const TWINS = [
+  [{ source_key: "app:gmail/t1", kind: "email", pulled_by: "gmail" }, { source_key: "app:gmail/t2", kind: "email", pulled_by: "gmail" }],
+  [{ source_key: "app:slack/C1/1.1", kind: "chat", pulled_by: "slack" }, { source_key: "app:slack/C1/1.2", kind: "chat", pulled_by: "slack" }],
+  [{ source_key: "app:teams/19:a1@thread.tacv2/11", kind: "chat", pulled_by: "teams" }, { source_key: "app:teams/19:a1@thread.tacv2/12", kind: "chat", pulled_by: "teams" }],
+  [{ source_key: "app:calendar/e1", kind: "note", pulled_by: "calendar" }, { source_key: "app:calendar/e2", kind: "note", pulled_by: "calendar" }],
+] as const;
+
+test("two messages with the same text are two sources, in one batch or two, and each comes in once (0150 §3)", async (context) => {
+  for (const pair of TWINS) for (const together of [true, false]) {
+    const w = await world(context);
+    const items = pair.map((frontmatter) => ({ type: "source", title: "Re: Quote", frontmatter, body: APPROVED }));
+    const runs = together ? [await w.ok(w.notes(...items))] : [await w.ok(w.notes(items[0])), await w.ok(w.notes(items[1]))];
+    const created = runs.flatMap((run) => run.created);
+    const notes = await Promise.all(created.map((note: { path: string }) => w.read(note.path)));
+    assert.deepEqual(notes.map((note) => note.attributes.source_key), pair.map((frontmatter) => frontmatter.source_key));
+    assert.equal(notes[0]!.attributes.content_hash, notes[1]!.attributes.content_hash);
+    assert.deepEqual((await w.ok(w.notes(...items))).skipped.map((entry: any) => [entry.reason, entry.existing]), created.map((note: any) => ["DUPLICATE_SOURCE", note.id]));
+    assert.deepEqual(await w.sourceErrors(), []);
+  }
+});
+
+test("two mails made equal by the keys taken out stay two, and an edited one replaces its own, even with the other's text", async (context) => {
+  const w = await world(context);
+  const github = FAKE["github-token"]!;
+  const other = `${github.slice(0, -4)}${github.slice(-4).split("").reverse().join("")}`;
+  const [first, second] = [(await w.ok(w.source(mail("t1"), `${APPROVED}Key: ${github}\n`))).created[0], (await w.ok(w.source(mail("t2"), `${APPROVED}Key: ${other}\n`))).created[0]];
+  const hash = async (note: { path: string }) => (await w.read(note.path)).attributes.content_hash;
+  assert.equal(await hash(first), await hash(second));
+  refused(await w.source({ ...mail("t2"), replaces: first.id }, "Changed\n"), "INPUT_INVALID", ["replaces"]);
+  const edited = (await w.ok(w.source({ ...mail("t2"), replaces: second.id }, `${APPROVED}Until Friday only.\n`))).created[0];
+  assert.equal((await w.read(edited.path)).attributes.replaces, second.id);
+  const back = (await w.ok(w.source({ ...mail("t2"), replaces: edited.id }, `${APPROVED}Key: ${other}\n`))).created[0];
+  assert.equal(await hash(back), await hash(first), "the text it had before is a change from its last version");
+  const unchanged = await w.ok(w.source({ ...mail("t2"), replaces: back.id }, `${APPROVED}Key: ${other}\n`));
+  assert.deepEqual(unchanged.skipped.map((entry: any) => entry.existing), [back.id]);
+  assert.deepEqual(await w.sourceErrors(), []);
+});
+
+test("a file's copy and a message whose text you pasted are still one source", async (context) => {
+  const w = await world(context);
+  const drive = (id: string) => ({ source_key: `app:drive/${id}`, kind: "document", pulled_by: "drive", file_name: "quote.md", converter: "verbatim" });
+  const original = (await w.ok(w.source(drive("f1"), "The quote\n"))).created[0].id;
+  for (const copy of [drive("f2"), { source_key: `file:sha256:${"a".repeat(64)}`, kind: "document", file_name: "copy.md", converter: "verbatim" }]) {
+    assert.deepEqual((await w.ok(w.source(copy, "The quote\n"))).skipped.map((entry: any) => entry.existing), [original]);
+  }
+  const pasted = (await w.ok(w.source({ source_key: "agent:test/a", kind: "email" }, APPROVED))).created[0].id;
+  assert.deepEqual((await w.ok(w.source(mail("t1"), APPROVED))).skipped.map((entry: any) => entry.existing), [pasted]);
 });
 
 test("the log line of a pulled source has no title; a pasted one keeps its own", async (context) => {
