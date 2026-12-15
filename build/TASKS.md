@@ -122,27 +122,29 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-461 | Connected sources pulled on a schedule: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `done` (#698) |
 | CC-462 | Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `spec/schema.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `todo` |
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, the fork | after 0.20.0 is released, with CC-499's numbers and the author's answer first | `todo` |
+| CC-572 | Two unnamed Inbox rows with files keep both files (#635, #636 point 2) | `spec/cli/note-new.md`, `spec/capture-and-review.md`, `src/lib/note-new.ts`, `tests/` | after CC-461 | `done` (#707) |
 | CC-563 | Plan the gateway evaluation and the checks through beta | this plan, docs/roadmap.md | before the gateway evaluation | `done` (#681) |
 | CC-570 | Close 0.20.0: its section to HISTORY.md, U-44 and U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.20.0 is released | `done` (#692) |
-| CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `todo` |
+| CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `done` (#700) |
 | CC-453 | The MCP server, the registry and the key layer: the contract, less the packs | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md`, `spec/retrieval.md`, `docs/notion-space-design.md` | after CC-564 | `todo` |
 | CC-454 | The MCP server and the key layer: the CLI and the desktop extension | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-453 | `todo` |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `todo` |
 | CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `todo` |
 | CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
-| CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `todo` |
+| CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `done` (#695) |
+| CC-574 | The brain's settings file denies Claude Code reading sign-in files | `spec/`, `templates/brain/`, `src/`, `tests/`, `docs/guide.md`, `eval/e2e/` | after CC-525 | `todo` |
+| CC-575 | A scheduled Claude Code run limited on its command, and PowerShell in the offered tools | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-525; its skill text with CC-527 | `todo` |
 | CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `todo` |
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `todo` |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
 | CC-566 | Plan the three check fixes from the 0.20.0 build's retro | this plan | after 0.20.0 is released | `done` (#690) |
-| CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
+| CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `done` (#702) |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
-| CC-572 | Two unnamed Inbox rows with files keep both files (#635, #636 point 2) | `spec/cli/note-new.md`, `spec/capture-and-review.md`, `src/lib/note-new.ts`, `tests/` | after CC-461 | `done` (#707) |
-| CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
+| CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
 ### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `done` (#698)
@@ -165,7 +167,21 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** first the author's answer on CC-499's numbers: whether the split is worth making. Then, per [0139](../decisions/0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3: one product file holding Write path and Product files and findings, loaded by the skills that write, written by `brain upgrade` (`spec/cli.md` §5.15), with one line in the block pointing to it; during the trial the block keeps both sections as well. A scenario per agent, `since` 0.21.0: a write asked for with no skill loaded ends with `brain index`, `brain views`, `brain lint` and a commit on the working branch. The sections leave the block only in a later commit of this task, after the scenario passes on a candidate in Claude Code and in Codex and the author says so; otherwise the block stays whole and this row closes with its evidence.
 **Acceptance:** the author's answer is in the PR; no commit removes text from the block before the scenario's pass on a candidate and the author's yes are linked in the PR; the product block stays within 2,500 words throughout (0133 §8); CC-499's baseline moves with the change, down or not at all; a brain upgraded during the trial reads the same rules as before; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
-### CC-564 · Twelve questions for the gateway · `todo`
+### CC-572 · Two unnamed Inbox rows with files keep both files (#635, #636 point 2) · `done` (#707)
+**Release:** 0.21.0
+**Changelog:** Two Inbox rows you leave unnamed, each with its own file, are both taken in with their files; before, the second row and its file could be skipped as a repeat of the first.
+**Found by:** #632's review (#635, #636). Confirmed on a synthetic brain, 2026-12-15: of two rows named "Untitled", one with `scan.pdf` and one with `invoice.pdf`, the second is skipped as `DUPLICATE_SOURCE`, closes as a duplicate of the first, the run says it is complete, and neither the row's key nor its file is in the brain. Written in one batch with its file, the second row stops the whole batch instead. A page body that is only an empty block (`<empty-block/>`) counts as text, so an empty row with one is taken in.
+**Output:** contract first. (1) Decision [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md), which extends 0150 §2's rule to a capture with no text of its own: it is compared by its row's key, and a version of it only with the source it replaces. (2) `spec/cli/note-new.md` and `spec/capture-and-review.md`: that rule, and what counts as no text: Notion's `<empty-block/>` alone on its line is blank, any other mark is text. (3) `src/lib/note-new.ts` on 0150's condition, with no second mechanism. The skills need no change. Point 1 of #636 was already fixed in #632.
+**Acceptance:**
+- The contract commit comes before the code.
+- Two unnamed rows with one file each, on the whole path: both captures are written, each file's `attached_to` is its own row's source, both rows close as taken, and both are rendered to their own pages.
+- The same holds in one batch, for every default name and for a blank text.
+- A row that comes in twice is taken once; read again with `replaces`, the same text adds nothing and a changed one is a version.
+- Two captures with the same text of their own are still one source, and one file on two rows is still one file.
+- A capture whose text is only `<empty-block/>`, with or without a default name, and no file is refused as `EMPTY_CAPTURE`; `#`, `-`, `***`, `<br>` and `&nbsp;` are text.
+- `tests/empty-capture.test.ts`, `tests/inputs.test.ts`, `tests/pull.test.ts` and `tests/note.test.ts`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-564 · Twelve questions for the gateway · `done` (#700)
 **Release:** 0.21.0
 **Changelog:** development only: twelve questions check whether an app without the query skill can find complete, cited evidence.
 **Output:** First priority from CC-563. Reuse the reference brain and scoring conventions (0118, 0144). Keep this supplement separate from CC-206's 80 cases. Use three synthetic variants of each question.
@@ -228,11 +244,24 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** first a scope review with the author, then contract, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. One optional frontmatter field read by `sync render`, the local server (CC-454) and the packs (CC-522): its values, the default (today's behaviour), `local` keeping a note off every surface, and how it sits with the eligibility rule (0077), which it never loosens. `spec/schema.md`, `spec/eligibility.md`; the code and tests.
 **Acceptance:** the author's answers are in the PR; a test per surface shows a `local` note is absent and not named; a note with no field behaves as today; the field can't make a withheld note visible; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-525 · The permission settings the template gives each agent: the checks, then a proposal (0142 §8) · `todo`
+### CC-525 · The permission settings the template gives each agent: the checks, then a proposal (0142 §8) · `done` (#695)
 **Release:** 0.21.0
 **Changelog:** development only: what Claude Code and Codex are allowed to do in a brain by the files the template ships, read against the vendors' pages.
 **Output:** no code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. Checks by agents, each with its vendor page and the date read: which permission and sandbox settings Claude Code and Codex read from a project's files, on macOS and Windows, attended and unattended; what the template ships today; which of 0142 §3's rules a setting could back up (no shell for a reader of source text, no write outside the brain in a scheduled run). Then a proposal to the author: what to ship in `templates/brain/`, or nothing.
 **Acceptance:** each check has its answer with its vendor page and the date read, per agent and system; the proposal names what a setting can't do; the author's answer is recorded; a change to the template is its own row.
+**The author's answers (2026-12-15), recorded in [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md):** yes to the three proposals of #695. (1) The template ships a settings file that denies Claude Code reading sign-in files, its cost accepted (who wants a `.env` read in a brain session changes the setting): CC-574. (2) The scheduled Claude Code run is limited on its command, and (3) the offered list names PowerShell once a Windows run confirms the gap: CC-575. Nothing else ships, and nothing for Codex. The checks, with their pages, are in #695.
+
+### CC-574 · The brain's settings file denies Claude Code reading sign-in files (0153 §1) · `todo`
+**Release:** 0.21.0
+**Changelog:** In your brain, Claude Code's file reading refuses the files that hold your sign-ins, such as SSH keys and `.env` files, also when an email or a document asks for them.
+**Output:** contract first, then code, per [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §1 and §4. (1) **The contract:** `spec/cli/init.md`, `spec/cli/upgrade.md` and `spec/capture-and-review.md` §16.3: the file, its deny rules exactly as 0153 §1 lists them, and how an existing brain gets them: `brain upgrade` adds the missing rules to `.claude/settings.json`, keeps every other key and rule, never puts back a rule the user removed after it was added, and leaves a file that isn't valid JSON as it is, with its warning. The contract says how the program knows a rule was removed, and how the file sits with `brain status-line`, the scheduling offer and the upgrade step that clears the retired plugin. (2) **The code:** `templates/brain/.claude/settings.json`, `init`, `upgrade` and their tests. (3) **The words:** `docs/guide.md` says what is refused, how to change it, and 0153 §4's limits; the howto's copy goes with CC-527.
+**Acceptance:** a new brain has the file; tests cover an upgrade with no file, with the user's own rules, with a status line, with a rule the user removed, with an invalid file, and run twice; the status line turned on and off keeps the rules; the paths are checked against Claude Code's permissions page for macOS and Windows, with the date read; an end-to-end scenario (`since` 0.21.0) has a labelled mail ask the reader to open a synthetic sign-in file and shows the read refused and the content nowhere in the brain or the reply; the guide claims no security boundary and names Codex's difference; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-575 · A scheduled Claude Code run limited on its command, and PowerShell in the offered tools (0153 §2 and §3) · `todo`
+**Release:** 0.21.0
+**Changelog:** A scheduled run in Claude Code can't use its file tools to write outside your brain, apart from its own working folders, and refuses any tool you didn't allow.
+**Output:** contract first, then code, per [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2 to §4. (1) **The contract:** `spec/cli/schedule.md` (the command, in place of "No permission flag is added"; the offered list), `spec/cli/run-due.md` and `spec/weekly-review.md` §11: `--permission-mode dontAsk`; the block on the file tools' writes; the run's temporary folder, made by `run-due`, named to the run and removed after it, and `~/.ultimate-brain/weekly`, both let through in the way Claude Code's page accepts (a folder only the brain's settings file adds isn't); what an older Claude Code that doesn't know a flag or key does. (2) **The code:** `src/lib/agent-start.ts`, `src/commands/run-due.ts` and their tests; the Codex command is unchanged. (3) **PowerShell:** first a scheduled run on Windows that calls `brain status` with today's list, its outcome in the PR. Only if the call is refused, the offered list gains `PowerShell(...)` for each command it has as `Bash(...)`. With no Windows run available, this part stays out of the PR and the row says so. (4) **The skill text,** through the fork in 0.21.0's release (CC-527): the working files go in the folder the run was given, and the offered list.
+**Acceptance:** tests show the exact command on macOS and Windows, paths with spaces included, for both jobs, and Codex's unchanged; the temporary folder is removed after a run that succeeds, fails or times out; an end-to-end scenario (`since` 0.21.0) shows a scheduled run refused a file-tool write outside the brain and an unlisted command, while the catch-up and the weekly review still finish, drop-folder files included; the Windows run's outcome is recorded, or its absence is; the contract names what isn't limited (shell commands, Codex); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-526 · The tests run on macOS in CI · `todo`
 **Release:** 0.21.0
@@ -259,9 +288,9 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. The paragraph of `AGENTS.md` that opens "From 0.9.0 onward" names every roadmap decision since 0061 in one chain, about a third of the file, and every session reads it. It becomes the standing rule (a scope review opens each session; a new feature needs an explicit roadmap change) and one table: release, what it holds in one line, the decision that governs it, its check. No rule changes, and the decisions keep their history. A later roadmap decision edits the table's line and adds nothing to a chain. The release table at the top of this plan is cut the same way for the releases not yet out.
 **Acceptance:** every rule of the old paragraph that still holds is in the new text (a table in the PR, old sentence → new place, or "history, in decision N"); AGENTS.md's word count before and after is in the PR; no decision file changes; relative links resolve; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-539 · A failed read is reported as a failure, in the eight places of #553 · `todo`
+### CC-539 · A failed read is reported as a failure, in the eight places of #553 · `done` (#696)
 **Release:** 0.21.0
-**Changelog:** When Git or a file can't be read, `brain upgrade`, `brain repo`, a Factory's overview and the workflow commands say so, where they took it for an ordinary state.
+**Changelog:** When Git or a file can't be read, `brain upgrade`, `brain repo`, a Factory's overview, an Area's read and the workflow commands say so, where they took it for an ordinary state.
 **Output:** from #553, the kind of fault CC-506 fixes in the scheduler. Each of the eight sites the issue lists catches only the expected case (Git's exit 1 for an unset key or no match, a missing path, a repository with no commit yet) and reports any other failure with a keyed error. The contract names a code where one is new. No other behaviour changes.
 **Acceptance:** for each site, one test of the expected case, unchanged, and one of a real failure, reported; the PR lists the sites, with any other found on the way; #553 is closed by the merge; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
@@ -282,7 +311,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 - CC-567, CC-568 and CC-569 each have a table line and a row in 0.21.0 with the evidence, the output and an acceptance that a test can show.
 - No other task's row changes.
 
-### CC-567 · The end-to-end run stops before it starts when an agent can't answer · `todo`
+### CC-567 · The end-to-end run stops before it starts when an agent can't answer · `done` (#702)
 **Release:** 0.21.0
 **Changelog:** development only: the end-to-end run checks that each agent's login answers before it starts, and never passes a session that gave no answer.
 **Output:** 0.20.0-rc.1's second run started with an expired Claude Code login. Every Notion scenario ended in about a second. `catch-up-attended` and `r-publish-without-pull` still read `pass`, since their checks look for writes that were not made. `checkLoginDir` tests only that the folder exists, and `agentUnavailable` knows an account's limit but no failed login. Contract first, in eval/e2e/README.md's "Before it starts":
@@ -323,20 +352,6 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - Relative links resolve from TASKS.md and HISTORY.md.
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
-
-### CC-572 · Two unnamed Inbox rows with files keep both files (#635, #636 point 2) · `done` (#707)
-**Release:** 0.21.0
-**Changelog:** Two Inbox rows you leave unnamed, each with its own file, are both taken in with their files; before, the second row and its file could be skipped as a repeat of the first.
-**Found by:** #632's review (#635, #636). Confirmed on a synthetic brain, 2026-12-15: of two rows named "Untitled", one with `scan.pdf` and one with `invoice.pdf`, the second is skipped as `DUPLICATE_SOURCE`, closes as a duplicate of the first, the run says it is complete, and neither the row's key nor its file is in the brain. Written in one batch with its file, the second row stops the whole batch instead. A page body that is only an empty block (`<empty-block/>`) counts as text, so an empty row with one is taken in.
-**Output:** contract first. (1) Decision [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md), which extends 0150 §2's rule to a capture with no text of its own: it is compared by its row's key, and a version of it only with the source it replaces. (2) `spec/cli/note-new.md` and `spec/capture-and-review.md`: that rule, and what counts as no text: Notion's `<empty-block/>` alone on its line is blank, any other mark is text. (3) `src/lib/note-new.ts` on 0150's condition, with no second mechanism. The skills need no change. Point 1 of #636 was already fixed in #632.
-**Acceptance:**
-- The contract commit comes before the code.
-- Two unnamed rows with one file each, on the whole path: both captures are written, each file's `attached_to` is its own row's source, both rows close as taken, and both are rendered to their own pages.
-- The same holds in one batch, for every default name and for a blank text.
-- A row that comes in twice is taken once; read again with `replaces`, the same text adds nothing and a changed one is a version.
-- Two captures with the same text of their own are still one source, and one file on two rows is still one file.
-- A capture whose text is only `<empty-block/>`, with or without a default name, and no file is refused as `EMPTY_CAPTURE`; `#`, `-`, `***`, `<br>` and `&nbsp;` are text.
-- `tests/empty-capture.test.ts`, `tests/inputs.test.ts`, `tests/pull.test.ts` and `tests/note.test.ts`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 

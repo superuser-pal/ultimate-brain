@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 import { formatTimestamp } from "./time.ts";
+import { gitUnreadable, insideRepository, isMissing, pathUnreadable } from "./unreadable.ts";
 
 const exec = promisify(execFile);
 
@@ -49,10 +50,13 @@ async function gitBytes(path: string, args: string[]): Promise<Buffer> {
   return stdout;
 }
 
+async function readWorkTreeTop(path: string): Promise<string> {
+  return realpath((await git(path, ["rev-parse", "--show-toplevel"])).trim());
+}
+
 export async function workTreeTop(path: string): Promise<string | null> {
   try {
-    const top = (await git(path, ["rev-parse", "--show-toplevel"])).trim();
-    return await realpath(top);
+    return await readWorkTreeTop(path);
   } catch {
     return null;
   }
@@ -67,10 +71,20 @@ export function folderKey(path: string, home?: string): string {
 
 export async function openRepo(repo: LinkedRepo, home?: string): Promise<string> {
   const path = expandPath(repo.path, home);
-  const top = await workTreeTop(path);
-  let real: string | null = null;
-  try { real = await realpath(path); } catch {}
-  if (top === null || real !== top) throw new BrainError("REPO_NOT_FOUND", `${repo.path} is not the top of a Git working tree`);
+  const notFound = new BrainError("REPO_NOT_FOUND", `${repo.path} is not the top of a Git working tree`);
+  let real: string;
+  try {
+    real = await realpath(path);
+  } catch (error) {
+    throw isMissing(error) ? notFound : pathUnreadable(repo.path, error);
+  }
+  let top: string;
+  try {
+    top = await readWorkTreeTop(path);
+  } catch (error) {
+    throw insideRepository(real) ? gitUnreadable(repo.path, error) : notFound;
+  }
+  if (real !== top) throw notFound;
   return top;
 }
 

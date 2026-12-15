@@ -8,6 +8,7 @@ import { modulesOf } from "./modules.ts";
 import type { Note } from "./notes.ts";
 import { expandPath, projectsOf, type LinkedRepo } from "./repos.ts";
 import { loadSchemas } from "./schemas.ts";
+import { isMissing, pathUnreadable } from "./unreadable.ts";
 
 export const KIT_FILE = "brain-kit.json";
 
@@ -142,7 +143,8 @@ export async function readKitFile(repoRoot: string): Promise<KitRead> {
 export async function kitBytesIfAny(repoRoot: string): Promise<Buffer | null> {
   try {
     return await readFile(join(repoRoot, KIT_FILE));
-  } catch {
+  } catch (error) {
+    if (!isMissing(error)) throw pathUnreadable(KIT_FILE, error);
     return null;
   }
 }

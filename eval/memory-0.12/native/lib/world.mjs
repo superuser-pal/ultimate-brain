@@ -135,11 +135,14 @@ export function copyWorld(runDir, sessionDir, { keychain = false } = {}) {
   rmSync(home, { recursive: true, force: true });
   cpSync(join(runDir, "world", "home"), home, { recursive: true, verbatimSymlinks: true });
   mkdirSync(join(home, "tmp"), { recursive: true });
-  if (keychain && process.platform === "darwin") {
-    mkdirSync(join(home, "Library"), { recursive: true });
-    symlinkSync(join(homedir(), "Library", "Keychains"), join(home, "Library", "Keychains"));
-  }
+  if (keychain) linkKeychain(home);
   return worldAt(home);
+}
+
+export function linkKeychain(home) {
+  if (process.platform !== "darwin") return;
+  mkdirSync(join(home, "Library"), { recursive: true });
+  symlinkSync(join(homedir(), "Library", "Keychains"), join(home, "Library", "Keychains"));
 }
 
 /** Every note's id and path in a brain (harness-side; the session never sees this): { ids, pathToId, idToPath }. */

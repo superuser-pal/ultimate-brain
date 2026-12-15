@@ -50,7 +50,7 @@ It exits 0 even with problems: this is the command the skill uses to show them. 
 - Logs `repo-refresh - "<name>"` when it writes, with `sha=<first 12 hex>` when the entry has a kit after the write, and `path=<path>` when the path changed.
 
 **`repo show <name>`** writes nothing. `data` = `{ entry, kit, kit_sha256, kit_status: current|changed|missing|invalid|none, workflow, factory }`.
-- `kit` is `null` unless the status is `current` or `changed`. `kit_sha256` is the hash of the file's bytes, `null` for `missing` (the file or the repo's path is gone) and `none`.
+- `kit` is `null` unless the status is `current` or `changed`. `kit_sha256` is the hash of the file's bytes, `null` for `missing` (the file or the repo's path is gone, or the path isn't a repo's top) and `none`. From 0.21.0 a repo or a kit that is there and can't be read is `GIT_UNREADABLE` or `PATH_UNREADABLE`, and a workflow record that can't be read is `WORKFLOW_UNREADABLE`: never `missing`, never `workflow: null`.
 - `workflow` is `{ id, state }` of the workflow in state `connected` or `paused` whose `folder.repo` is this name, or, from 0.18.0, whose destination is the repo's Factory, or `null` (connected-workflows.md §3.1 allows at most one).
 - `factory` (0.18.0) is the repo's `factories` entry (schema §12), or `null` when it has none; given with the module off too, since the record stays.
 
