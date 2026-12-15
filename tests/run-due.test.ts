@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
@@ -37,7 +37,7 @@ async function git(dir: string, ...args: string[]) {
 
 async function world(context: TestContext, options: { agent?: "claude" | "codex"; job?: "catch-up" | "weekly-review"; extra?: string[] } = {}): Promise<World> {
   const dir = await realpath(await fixtureCopy(context));
-  const home = await realpath(await mkdtemp(join(tmpdir(), "run-due-home-")));
+  const home = await realpath(await mkdtemp(join(tmpdir(), "run due home-")));
   context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const bin = join(home, "bin");
   await mkdir(bin);
@@ -125,7 +125,7 @@ test("run-due starts the due job through the agent-start module, with the slot i
   assert.deepEqual([data.run.outcome, data.run.nothing, data.run.says], ["complete", false, "Three notes and a report to read."]);
   assert.equal(agent.calls.length, 1);
   const spawn = agent.calls[0]!;
-  assert.deepEqual(spawn.command, [join(w.bin, "claude"), "-p", "catch up unattended", "--model", CLAUDE_MODEL]);
+  assert.deepEqual(spawn.command, [join(w.bin, "claude"), "-p", "catch up unattended", "--model", CLAUDE_MODEL, ...limitsOf(w, data.run.id)]);
   assert.equal(spawn.cwd, w.dir);
   assert.deepEqual([spawn.env.UB_RUN_JOB, spawn.env.UB_RUN_SLOT, spawn.env.UB_RUN_ID], ["catch-up", SLOT_21, data.run.id]);
   assert.match(data.run.id, /^run-[0-9a-z]{8}$/);
@@ -141,6 +141,133 @@ test("run-due starts the due job through the agent-start module, with the slot i
   const again = await runDue(w, iso(2026, 11, 21, 7, 55), { agent: agent.process });
   assert.equal(again.json.data.done, "nothing-due");
   assert.equal(agent.calls.length, 1);
+});
+
+const TEMP = await realpath(tmpdir());
+const runFolderOf = (runId: string) => join(TEMP, `ultimate-brain-${runId}`);
+const weeklyOf = (w: World) => join(w.home, ".ultimate-brain", "weekly");
+const limitsOf = (w: World, runId: string) => ["--permission-mode", "dontAsk", "--settings", join(runFolderOf(runId), "limits.json"), "--add-dir", join(runFolderOf(runId), "files"), weeklyOf(w)];
+const there = (path: string) => access(path).then(() => true, () => false);
+
+async function fileToolRule({ command, cwd }: AgentSpawn): Promise<(path: string) => boolean> {
+  const settings = JSON.parse(await readFile(command[command.indexOf("--settings") + 1]!, "utf8"));
+  const folders = [cwd, ...command.slice(command.indexOf("--add-dir") + 1)];
+  for (const folder of folders) assert.ok((await stat(folder)).isDirectory(), "Claude Code takes only a folder that exists");
+  const within = (folder: string, path: string) => { const rest = relative(folder, path); return rest !== "" && !rest.startsWith("..") && !isAbsolute(rest); };
+  return (path) => settings.permissions.blockWritesOutsideWorkingDirectories !== true || folders.some((folder) => within(folder, resolve(cwd, path)));
+}
+
+test("each file a scheduled job writes with its file tools is let through, and one outside is not (0153 §2)", async (context) => {
+  for (const [job, now] of [["catch-up", iso(2026, 11, 21, 7, 40)], ["weekly-review", iso(2026, 11, 23, 8, 10)]] as const) {
+    const w = await world(context, { job });
+    let seen = false;
+    const agent = fakeAgent({ stdout: "Run outcome: complete. Done." }, async (spawn) => {
+      seen = true;
+      const writes = await fileToolRule(spawn);
+      const status = (await cli(w, ["status"], { env: { ...w.env, UB_RUN_FOLDER: spawn.env.UB_RUN_FOLDER! } })).json.data;
+      assert.equal(status.run_folder, spawn.env.UB_RUN_FOLDER);
+      const judged = (name: string) => status.weekly_snapshot.replace(/\.json$/, `.${name}.json`);
+      const own = job === "catch-up"
+        ? ["notion-tasks.json", "snapshot.json", "plan.json", "ticks.json", join("texts", "contract.md")].map((name) => join(status.run_folder, name))
+        : [status.weekly_snapshot, ...["judged", "proposal", "record", "row"].map(judged), "_weekly/attempt.json"];
+      const listed = JOB_TABLE[job].writeList;
+      for (const path of [...own, ...listed.files, ...listed.folders.map((folder) => join(folder, "new.md"))]) assert.ok(writes(path), `${job} writes ${path}`);
+      const run = dirname(status.run_folder);
+      for (const path of [join(w.home, "Documents", "plan.md"), join(w.home, ".ultimate-brain", "other", "x.json"), join(run, "limits.json"), join(TEMP, "elsewhere.json"), join(w.dir, "..", "a-repo", "README.md")]) {
+        assert.equal(writes(path), false, `${job} may not write ${path}`);
+      }
+      await writeFile(join(status.run_folder, "plan.json"), "{}");
+    });
+    const ran = await runDue(w, now, { agent: agent.process });
+    assert.deepEqual([seen, ran.json.data.run.outcome], [true, "complete"], JSON.stringify(ran.json.data.run));
+  }
+});
+
+test("the list offered allows the catch-up's drop-folder move and no unlisted command (0153 §2)", async () => {
+  const contract = await readFile(join(process.cwd(), "spec", "weekly-review.md"), "utf8");
+  const offer = contract.split("\n").find((line) => line.includes("**The tools it may use**"))!;
+  const prefixes = [...offer.matchAll(/`Bash\(([^`]+):\*\)`/g)].map((match) => match[1]!);
+  const allowed = (command: string) => command.split(" && ").every((part) => prefixes.some((prefix) => part === prefix || part.startsWith(`${prefix} `)));
+  assert.ok(allowed('mkdir -p "/Users/jo doe/Drop/processed" && mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"'));
+  for (const command of ["brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
+  for (const command of ["curl https://example.invalid", "mv plan.pdf elsewhere/", "mktemp -d", "rm -r notes"]) assert.equal(allowed(command), false, command);
+});
+
+test("the run's folder is there for the run and gone after it, however it ends and with either agent (0153 §2)", async (context) => {
+  for (const agentName of ["claude", "codex"] as const) {
+    const w = await world(context, { agent: agentName });
+    const ends: Array<[string, Parameters<typeof fakeAgent>[0], ((spawn: AgentSpawn) => Promise<void>) | undefined, string | undefined]> = [
+      ["it succeeds", { stdout: "Run outcome: complete. Done." }, undefined, undefined],
+      ["it fails", { code: 1 }, undefined, "exit"],
+      ["it runs out of time", { code: null, timedOut: true }, undefined, "timeout"],
+      ["it can't start", {}, async () => { throw new Error("spawn ENOENT"); }, "agent-not-found"],
+    ];
+    let day = 21;
+    for (const [when, answer, effect, reason] of ends) {
+      let folder = "";
+      const agent = fakeAgent(answer, async (spawn) => {
+        folder = spawn.env.UB_RUN_FOLDER!;
+        await writeFile(join(folder, "notion.json"), "{}");
+        if (process.platform !== "win32") assert.equal((await stat(dirname(folder))).mode & 0o777, 0o700, "this user's only");
+        await effect?.(spawn);
+      });
+      const run = (await runDue(w, iso(2026, 11, day++, 7, 40), { agent: agent.process })).json.data.run;
+      assert.equal(run.reason, reason, `${agentName}: ${when}`);
+      assert.equal(folder, join(runFolderOf(run.id), "files"));
+      assert.equal(await there(runFolderOf(run.id)), false, `${agentName}: gone when ${when}`);
+    }
+  }
+});
+
+test("a run that died leaves no folder behind: the next one removes it (0153 §2)", async (context) => {
+  const w = await world(context);
+  const died = "run-d1ed0000";
+  context.after(() => rm(runFolderOf(died), { recursive: true, force: true }));
+  await mkdir(join(runFolderOf(died), "files"), { recursive: true });
+  const log = await runLogOf(w);
+  const started = iso(2026, 11, 21, 7, 35);
+  await writeFile(join(w.dir, "_runs", "catch-up.json"), JSON.stringify({ ...log, runs: [{ id: died, slot: SLOT_21, started, ended: null, outcome: "running" }] }));
+  await writeFile(join(w.dir, "_runs", "lock"), JSON.stringify({ job: "catch-up", slot: SLOT_21, pid: 1, host: HOST, started }));
+  await runDue(w, iso(2026, 11, 21, 12, 0), { agent: fakeAgent().process });
+  assert.equal((await runLogOf(w)).runs[0].reason, "died");
+  assert.equal(await there(runFolderOf(died)), false);
+});
+
+test("a run whose folders can't be made doesn't start and says so (0153 §2)", async (context) => {
+  const w = await world(context);
+  await mkdir(join(w.home, ".ultimate-brain"));
+  await writeFile(weeklyOf(w), "a file where the folder goes");
+  const agent = fakeAgent();
+  const run = (await runDue(w, iso(2026, 11, 21, 7, 40), { agent: agent.process })).json.data.run;
+  assert.deepEqual([run.outcome, run.reason, agent.calls.length], ["failed", "run-folder", 0]);
+  assert.equal(await there(runFolderOf(run.id)), false);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 7, 45) })).json.data;
+  assert.equal(status.run_folder, null, "outside a scheduled run there is none");
+  assert.match(status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up").message, /couldn't make its working folder on this computer\.$/);
+});
+
+test("a real process in a folder with spaces gets the limits whole, and its folder is removed (0153 §2)", async (context) => {
+  const w = await world(context);
+  const windows = process.platform === "win32";
+  const bin = join(w.home, "program files");
+  await mkdir(bin);
+  const standIn = join(bin, "stand-in.mjs");
+  await writeFile(standIn, `import { readFileSync, writeFileSync } from "node:fs";
+const args = process.argv.slice(2);
+writeFileSync(process.env.UB_RUN_FOLDER + "/working.json", "{}");
+writeFileSync(process.env.SEEN, JSON.stringify({ args, limits: JSON.parse(readFileSync(args[args.indexOf("--settings") + 1], "utf8")) }));
+console.log("Not run: stand-in. Nothing was done.");
+`);
+  await writeFile(join(bin, windows ? "claude.cmd" : "claude"), windows ? `@"${process.execPath}" "%~dp0stand-in.mjs" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${standIn}" "$@"\n`);
+  if (!windows) await chmod(join(bin, "claude"), 0o755);
+  const seen = join(w.home, "seen.json");
+  const env = { ...process.env, ...w.env, PATH: bin, SEEN: seen, UB_SCHEDULE_PLATFORM: process.platform };
+  const run = (await runDue(w, iso(2026, 11, 21, 7, 40), { env })).json.data.run;
+  assert.deepEqual([run.outcome, run.reason], ["not-run", "stand-in"]);
+  const got = JSON.parse(await readFile(seen, "utf8"));
+  assert.deepEqual(got.args, ["-p", "catch up unattended", "--model", CLAUDE_MODEL, ...limitsOf(w, run.id)]);
+  assert.deepEqual(got.limits, { permissions: { blockWritesOutsideWorkingDirectories: true } });
+  assert.equal(await there(runFolderOf(run.id)), false);
 });
 
 test("run-due prints one line and exits 0 for each way it stops", async (context) => {
@@ -519,7 +646,7 @@ test("codex gets every variable of the run's environment, and the weekly review'
   const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
   const ran = await runDue(weekly, iso(2026, 11, 23, 8, 10), { agent: monday.process });
   assert.equal(ran.json.data.job, "weekly-review");
-  assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", "weekly review unattended", "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5"]);
+  assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", "weekly review unattended", "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5", ...limitsOf(weekly, ran.json.data.run.id)]);
 });
 
 test("a real agent process reads UB_RUN_SLOT back from its environment, under each agent", async (context) => {

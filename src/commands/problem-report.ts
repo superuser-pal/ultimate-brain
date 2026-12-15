@@ -55,7 +55,7 @@ const TEMPLATE_WORDS = [
   "first value", "passed on attempt", "unresolved after", "attempts", "not run", "skip", "Tasks off", "not offered", "first value unresolved", "not taken",
   "no Notion credits", "meetings without Notion AI", "weekly review", "Notion AI", "Custom Agents", "markitdown", "gh", "orgs", "documents", "reports", "tasks",
   "planning", "domains", "factories", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
-  "Nov", "Dec", "darwin", "win32", "linux", "value", "sign-in", "secret-store", "agent-not-found", "skill-missing", "timeout", "exit", "no-outcome", "died",
+  "Nov", "Dec", "darwin", "win32", "linux", "value", "sign-in", "secret-store", "agent-not-found", "skill-missing", "run-folder", "timeout", "exit", "no-outcome", "died",
   "wrote-outside", "git-unreadable", "incomplete", "recovery-needed", "off-working-branch",
 ];
 
