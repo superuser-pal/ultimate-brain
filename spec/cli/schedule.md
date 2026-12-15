@@ -61,7 +61,7 @@ The defaults are what setup and the skills offer (setup.md §7 item 12), and wha
 | Job | Write | By | Passes because |
 |---|---|---|---|
 | `catch-up` | its working files | Write, Edit | they are in `<files>` |
-| `catch-up` | a drop-folder file moved to `processed/` | the shell: `mkdir -p`, `mv -n` | shell commands aren't limited by folder, only by the tools the user allowed |
+| `catch-up` | a drop-folder file moved to `processed/` | the shell: `mkdir -p`, `mv -n` | shell commands aren't limited by folder, only by the tools the user allowed (the offered list has both, weekly-review.md §11) |
 | `weekly-review` | the snapshot and the skill's input files, `~/.ultimate-brain/weekly/<folder>-<hash>.*` | Write, Edit | they are in `<weekly>` |
 | `weekly-review` | the plan and the selection, in the same folder | the `brain` command | shell, as above |
 | both | Notion rows; `git push` | the Notion tools; the shell | not file tools |
