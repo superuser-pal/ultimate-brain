@@ -38,6 +38,8 @@ Each tool has one job. None takes an argument that chooses between jobs, and wha
 
 **No tool assembles cited passages for a question in one call** (0152 §6, the author's choice on CC-564's comparison): the app searches, then reads the notes it uses.
 
+**The arguments' bounds:** `question` is 1 to 1,000 characters, `note_id` has the form of a note id (schema §3), `continue_from` is at most 4,000 characters, and §5.54.6 gives Capture's. `search_brain` takes one of `question` and `continue_from`, never both: the second holds the question it continues.
+
 **`historical` is the explicit read of the past** (eligibility.md §5), `false` unless the app gives it. It is the same job on the same id: with it, `read_note` also returns a memory that was replaced, under that section's conditions, labelled. It changes nothing for any other id, and a search never takes it.
 
 **The descriptions** (normative; what the app reads to choose a tool):
@@ -140,7 +142,8 @@ Acme agreed to move the launch to 14 January, if legal signs by the 8th.
 ```
 
 - `title` is 1 to 200 characters, on one line. `text` is 1 to 50,000 characters. `capture_key` is 8 to 64 characters of `A`–`Z`, `a`–`z`, `0`–`9` and `-`.
-- **The name** is `capture-<the first 16 hex digits of the SHA-256 of capture_key>.md`. The file is written to a hidden temporary file beside it, then put in place in one step that fails if the name exists. A stopped write leaves no file under that name.
+- **The name** is `capture-<the first 16 hex digits of the SHA-256 of capture_key>.md`. The file is written whole to a hidden temporary file beside it, then given its name by a **hard link** (`link`), which fails when the name exists; the temporary file is then removed. A plain rename isn't used: it replaces an existing file on macOS and on Windows. On a file system with no hard links (some cloud and USB drives), a hidden claim file is first made with an **exclusive create**, so one writer at a time has the name; it looks that the name is free and then renames. Either way a stopped write leaves no file under that name, and what a stopped write left hidden is removed by the next capture of the same key.
+- **A drop folder inside the brain** is refused as `DROP_FOLDER_NOT_SET`: the server writes nothing in the brain.
 
 **One capture, also when the answer was lost.** The key says which capture it is, so a retry after a reconnect or a restart is recognised. The words alone never are: two captures with the same words are two captures.
 
@@ -162,7 +165,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 - **No:** the file is moved to `skipped/`. Nothing enters the brain.
 - **Later:** it stays and is shown again.
 
-**No scheduled run takes one in, moves one or asks about one:** a run lists the drop folder's top level and `meetings/`, never this subfolder (§5.50.2, §6.1). It lands underneath and rises into the key layer only as any other source does (0116 §4).
+**No scheduled run takes one in, moves one or asks about one:** a run's inputs are the files at the drop folder's top level, and it reads transcripts from `meetings/` (§6.1). Every other subfolder, this one included, is never an input (§5.50.2). It lands underneath and rises into the key layer only as any other source does (0116 §4).
 
 #### 5.54.7 The extension, and the version
 
@@ -184,7 +187,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.8 Errors
 
-**A refusal is an error, never an empty result** (0140 §1). It is a tool result with `isError: true`, so the model reads it, and its content is `{ "code", "message", "try" }`: one sentence saying why, and one saying what to try instead. Only a tool that doesn't exist or a malformed message is a protocol error, as the protocol says.
+**A refusal is an error, never an empty result** (0140 §1). It is a tool result with `isError: true`, so the model reads it, and its content is `{ "code", "message", "try" }`: one sentence saying why, and one saying what to try instead. `NOTE_WITHHELD` also carries its `reason`, and `ANSWER_NOT_SAFE` the `kinds` and, for one note, its `note_id`. Only a tool that doesn't exist or a malformed message is a protocol error, as the protocol says.
 
 | Code | When | `try` |
 |---|---|---|
@@ -195,11 +198,11 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 | `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING` | §5.54.7 | the message's fix |
 | `SUPPRESSIONS_UNREADABLE` | what is excluded can't be read, so nothing is answered | `Open a brain session and run brain lint.` |
 | `UNKNOWN_ID` | no note that can be read has this id; with files that couldn't be read, the message says that it may be one of them, and how many | `search_brain` |
-| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app; `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
+| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app, or it is of a kind the registry doesn't offer the server ([retrieval.md](../retrieval.md) §10); `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
 | `NOT_CURRENT` | `get_current_state` for a note that isn't an Area or project of the key layer | `read_note` with the same id |
 | `ANSWER_NOT_SAFE` | the scan stopped the answer (§5.54.5) | another part of the note, or a brain session |
 | `ANSWER_CHANGED` | what the call continues changed (§5.54.4) | the same call without `continue_from` |
-| `DROP_FOLDER_NOT_SET` | Capture: no `Drop folder:` line, or its folder isn't there | `Say "set my drop folder" in a brain session. Nothing was saved.` |
+| `DROP_FOLDER_NOT_SET` | Capture: no `Drop folder:` line, its folder isn't there, or it is inside the brain | `Say "set my drop folder" in a brain session. Nothing was saved.` |
 | `CAPTURE_KEY_USED` | Capture: §5.54.6 | a new `capture_key`. Nothing was saved |
 | `CAPTURE_NOT_SAVED` | Capture: the file couldn't be written | the same call again, with the same key |
 | `INTERNAL` | anything else, with a fixed message | ask again, then "report this problem" in a brain session |
