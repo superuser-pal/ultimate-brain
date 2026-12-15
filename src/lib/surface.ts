@@ -12,6 +12,7 @@ import { expandPath, linkedRepos } from "./repos.ts";
 import { comparePrecedence, parseVersion } from "./skills-range.ts";
 import { byteOrder, sha256, TREES, type Manifest } from "./skills-snapshot.ts";
 import { folderNames, isNoise, listFiles, readFileIfRegular, unixLines } from "./tree-files.ts";
+import { insideRepository } from "./unreadable.ts";
 
 const exec = promisify(execFile);
 
@@ -173,10 +174,11 @@ async function jsonIn(path: string): Promise<{ value: unknown } | null | "unread
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
 
-async function filesOf(folder: string): Promise<string[]> {
+async function filesOf(folder: string): Promise<string[] | null> {
   try {
     return (await exec("git", ["ls-files", "-z"], { cwd: folder, maxBuffer: 256 * 1024 * 1024 })).stdout.split("\0").filter(Boolean);
   } catch {
+    if (insideRepository(folder)) return null;
     const trees = await Promise.all(TREES.map(async (tree) => (await listFiles(join(folder, tree))).map((path) => `${tree}/${path}`)));
     return ["AGENTS.md", "CLAUDE.md", "TASKS.md", ...trees.flat()];
   }
@@ -201,7 +203,9 @@ export async function checkSurface(input: { root: string; config: Record<string,
     const marker = await jsonIn(join(folder, ".brain"));
     const skills = marker !== null && marker !== "unreadable" && isRecord(marker.value) && isRecord(marker.value.skills) ? strings(marker.value.skills.names) : [];
     const linked = skills.flatMap((name) => TREES.map((tree) => `${tree}/${name}/`));
-    const paths = (await filesOf(folder)).filter((path) => !isNoise(path) && !matchesAny(neverRead, path) && !linked.some((prefix) => path.startsWith(prefix)));
+    const listed = await filesOf(folder);
+    if (listed === null) { notChecked.push(factory.name); continue; }
+    const paths = listed.filter((path) => !isNoise(path) && !matchesAny(neverRead, path) && !linked.some((prefix) => path.startsWith(prefix)));
     finds.push(...await read({ root: folder, where: factory.name, owner: "factory", paths, text: withoutBlock }, lines));
   }
   return { finds, notChecked: notChecked.sort(byteOrder) };

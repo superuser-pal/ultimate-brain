@@ -57,7 +57,7 @@ export async function upgradeNeeds(input: NeedsInput): Promise<Needs> {
     owners.set(item, owner);
   }
   items.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || byteOrder(a.skill ?? a.where ?? "", b.skill ?? b.where ?? "") || byteOrder(a.paths[0]!, b.paths[0]!));
-  return { items, owners, warnings: notChecked.map((name) => ({ code: "SURFACE_NOT_CHECKED", message: `${name} isn't at its folder on this computer, so it wasn't checked for the names this release changed.` })) };
+  return { items, owners, warnings: notChecked.map((name) => ({ code: "SURFACE_NOT_CHECKED", message: `${name} isn't at its folder on this computer, or can't be read there, so it wasn't checked for the names this release changed.` })) };
 }
 
 const ownOrProduct = (name: string): string[] => [`brain skills own ${name}`, `brain skills product ${name}`];

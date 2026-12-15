@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
@@ -438,6 +438,18 @@ test("with no valid lock the newest one in Git's history stands in, and with non
   await ok(w, ["skills", "own", "brain-apply"]);
   await w.commit();
   await upgrades(w);
+
+  const damaged = await world(context);
+  await damaged.both("brain-apply/SKILL.md", await edited(damaged));
+  await rm(join(damaged.brain, "skills.lock.json"));
+  await damaged.commit();
+  const first = (await git(damaged.brain, ["rev-list", "--max-parents=0", "HEAD"])).trim();
+  const object = join(damaged.brain, ".git", "objects", first.slice(0, 2), first.slice(2));
+  await chmod(object, 0o644);
+  await rm(object);
+  const before = await damaged.state();
+  assert.equal((await damaged.cli(["upgrade"])).json.error?.code, "GIT_UNREADABLE", "a history that can't be read isn't one without a lock");
+  assert.deepEqual(await damaged.state(), before);
 
   const never = await world(context);
   await rm(join(never.brain, ".git"), { recursive: true });

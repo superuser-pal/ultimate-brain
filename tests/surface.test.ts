@@ -281,7 +281,7 @@ test("a removed name your skill or your Factory uses stops the upgrade with noth
   const anyway = await call(["upgrade", "--anyway"]);
   assert.ok(anyway.json.data.commit, anyway.stdout);
   assert.equal(anyway.json.data.needs_you.length, 4);
-  assert.deepEqual(anyway.json.warnings.filter((warning: any) => warning.code === "SURFACE_NOT_CHECKED").map((warning: any) => warning.message), ["Elsewhere isn't at its folder on this computer, so it wasn't checked for the names this release changed."]);
+  assert.deepEqual(anyway.json.warnings.filter((warning: any) => warning.code === "SURFACE_NOT_CHECKED").map((warning: any) => warning.message), ["Elsewhere isn't at its folder on this computer, or can't be read there, so it wasn't checked for the names this release changed."]);
   const again = await call(["upgrade"]);
   assert.deepEqual([again.json.ok, again.json.data.needs_you], [true, []], "the recorded version moved, so the lines are behind it");
 });
@@ -304,6 +304,13 @@ test("changing the name answers it, and a Factory that isn't here stops nothing 
   assert.deepEqual((await upgrade()).json.error.details.items.map((item: any) => item.path), ["AGENTS.md"], "without Git, only the files §3 names");
   await writeFile(join(factory, "AGENTS.md"), "Run brain new thing.\n");
   assert.ok((await upgrade()).json.data.commit);
+
+  const broken = await initBrain(context, a, home);
+  await writeFile(join(factory, ".git"), "gitdir: nowhere\n");
+  await writeFile(join(broken, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  await git(broken, ["commit", "-qam", "mine"]);
+  const unread = await run(["upgrade", "--brain", broken, "--now", NOW, "--json"], { product: b, home });
+  assert.ok(unread.json.warnings.some((warning: any) => warning.code === "SURFACE_NOT_CHECKED"), "a Factory whose files Git can't list is named, never read as having none");
 
   const away = await initBrain(context, a, home);
   await rename(factory, `${factory}-moved`);

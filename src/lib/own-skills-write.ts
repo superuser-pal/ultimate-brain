@@ -11,6 +11,7 @@ import { LOCK, parseLock, readLock, snapshotInvalid, type Lock } from "./skills-
 import { assertPlainPath, type InstalledProduct } from "./skills.ts";
 import { byteOrder, packageProblem, packageSnapshot, sha256, TREES, type PackageSnapshot, type SnapshotSkill } from "./skills-snapshot.ts";
 import { isNoise, listFiles, pruneEmpty, readOptionalBuffer, unixLines, writeChanges, type Change } from "./tree-files.ts";
+import { gitUnreadable } from "./unreadable.ts";
 import { git, gitContext, type GitContext } from "./upgrade-git.ts";
 
 export type Tree = (typeof TREES)[number];
@@ -20,13 +21,16 @@ interface FileAction { path: string; action: Change["action"] }
 export async function comparableLock(root: string): Promise<Lock | null> {
   const read = readLock(root);
   if (read.kind === "valid") return read.lock;
-  let commits: string[];
-  try { commits = (await git(root, ["log", "--format=%H", "--", LOCK])).stdout.toString("utf8").split("\n").filter(Boolean); } catch { return null; }
-  for (const commit of commits) {
-    try {
+  const context = await gitContext(root);
+  if (context === null || context.head === null) return null;
+  try {
+    const commits = (await git(root, ["log", "--format=%H", "--diff-filter=AM", "--", LOCK])).stdout.toString("utf8").split("\n").filter(Boolean);
+    for (const commit of commits) {
       const past = parseLock((await git(root, ["cat-file", "blob", `${commit}:./${LOCK}`])).stdout.toString("utf8"));
       if (past.kind === "valid") return past.lock;
-    } catch { continue; }
+    }
+  } catch (error) {
+    throw gitUnreadable(root, error);
   }
   return null;
 }
