@@ -200,7 +200,7 @@ Your own skills, and what makes a folder your version of a product skill, are [s
 
 **Sub-agent files** have no hash in the lock. The package carries the SHA-256 of every released version of each of the two, as the secret scan's hook does for its own (§5.45.3); a file with one of those, or the new one's, is the product's and is replaced. A test fails when a release would ship a version whose hash isn't in the list.
 
-`details` is `{ "items": [ { "kind", "skill", "paths": [ … ], "answers": [ "brain skills own brain-catch-up", … ] } ] }`, in the table's order and then by `skill` (`null` for a sub-agent's file); `paths` sorted; a `surface` item has `skill` `null`, its find's fields (surface.md §3) and the Factories that weren't checked in `not_checked`. Human output:
+`details` is `{ "items": [ { "kind", "skill", "paths": [ … ], "answers": [ "brain skills own brain-catch-up", … ] } ] }`, in the table's order and then by `skill` (`null` for a sub-agent's file); `paths` sorted; a `surface` item has `skill` `null`, its find's fields (surface.md §3, its `kind` as `name_kind`) and the Factories that weren't checked in `not_checked`. Human output:
 
 ```text
 Upgrade stopped before writing anything: 2 things need your answer.

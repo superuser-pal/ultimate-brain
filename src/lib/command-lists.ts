@@ -33,6 +33,8 @@ export const WRITING_COMMANDS: readonly string[] = [
   "pull rule", "pull record",
   "pack",
   "inputs list", "inputs close", "inputs finish",
+  "skills own", "skills looked", "skills product", "skills check",
+  "migration record",
 ];
 
 export const READING_COMMANDS: readonly string[] = [
@@ -63,6 +65,8 @@ export const READING_COMMANDS: readonly string[] = [
   "secrets scan",
   "database list", "database show",
   "pull plan",
+  "skills changes",
+  "migration show",
 ];
 
 export const GOVERNING_COMMANDS: readonly string[] = [
@@ -82,4 +86,6 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "database add", "database connect", "database known", "database ignore",
   "pull rule",
   "pack",
+  "skills own", "skills looked", "skills product",
+  "migration record",
 ];

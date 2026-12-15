@@ -5,6 +5,7 @@ import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { reflectCandidates, reflectionNotes } from "./reflect.ts";
+import type { SkillRefusal } from "./skill-refusals.ts";
 import type { Loaded } from "./suppressions.ts";
 import { formatTimestamp } from "./time.ts";
 import { computeClaims, type Claim, type Cursor, type TitleChange } from "./weekly-corrections.ts";
@@ -49,6 +50,7 @@ export interface PlanData {
   budget: { minutes: number; max_judged: number };
   input_hash: string;
   quiet: boolean;
+  skill_refusals?: SkillRefusal[];
 }
 
 export interface UnmatchedNote { note: string; fields: Array<{ field: string; hash: string | null; week: string | null }> }

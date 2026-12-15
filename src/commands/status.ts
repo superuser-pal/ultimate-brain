@@ -109,6 +109,7 @@ export const statusCommand: Command = {
       suppressions,
       last_log: lastLog,
       skills,
+      version_check: input.version.check,
       product: { path: installedProduct().root },
       weekly_snapshot: weeklySnapshotPath(brain!.root, environment.homeDirectory ?? homedir()),
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
