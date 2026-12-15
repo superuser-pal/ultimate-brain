@@ -9,7 +9,7 @@
 
 ## Context
 
-0125 §2 made your saved items Slack's tag. Slack's MCP server doesn't show, in what it returns, whether you saved a message. So the tag check of 0141 could never pass. 0151 left the question to the author.
+0125 §2 made your saved items Slack's tag. No page of Slack's says that its MCP server returns whether you saved a message. So the tag check of 0141 has nothing to read. 0151 left the question to the author.
 
 A channel you forward messages into also brings copies: a message, or someone's summary, of something the brain already has or that you excluded from it.
 
@@ -29,7 +29,7 @@ This applies to every pulled item, whatever the app.
 - **What the sender adds in their own words** is new. A correction is a proposal for your review, as any change.
 
 ## Not taken
-- **Saved items.** Slack's search may filter by them, but no reply carries the mark, so nothing could be checked.
+- **Saved items.** No page shows a reply that carries the mark, so nothing could be checked.
 - **A field that links a copy to its origin.** Citing the origin gives the same result with the lineage rules the brain has.
 
 ## Consequences
