@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -11,14 +11,17 @@ import Ajv2020 from "ajv/dist/2020.js";
 import { createGuard } from "../eval/guard/guard.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
 import { makeBrain, writeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
 import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
+import { parseClaude, parseCodex } from "../eval/memory-0.12/native/lib/trace.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
-import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
+import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
+import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
+import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
 
 test("a space one migration behind is refused, naming both versions", () => {
   const r = migrationCheck("0031", "0032");
@@ -1170,6 +1173,207 @@ test("after an agent's usage limit its sessions are skipped until the reset time
     assert.equal(verdictOf({ run: "agent" }, runs[id].claude).verdict, "incomplete", id);
     assert.equal(runs[id].claude[0].skipped, true);
     assert.equal(rerunsAfter({ run: "agent" }, "once-rerun", runs[id].claude), 0);
+  }
+});
+
+const ANSWERS = {
+  claude: {
+    signedOut: [{ type: "system", subtype: "init", mcp_servers: [], plugins: [] }, { type: "result", subtype: "success", is_error: true, result: "Not logged in · Please run /login" }],
+    expired: [{ type: "result", subtype: "success", is_error: true, result: 'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}' }],
+    overloaded: [{ type: "result", subtype: "success", is_error: true, result: "API Error: 529 Overloaded" }],
+    empty: [{ type: "result", subtype: "success", is_error: false, result: "" }],
+    answer: [{ type: "system", subtype: "init", mcp_servers: ["notion"], plugins: [] }, { type: "result", subtype: "success", is_error: false, result: "ready", usage: { input_tokens: 3, output_tokens: 1 } }],
+  },
+  codex: {
+    signedOut: [{ type: "thread.started", thread_id: "t" }, { type: "turn.failed", error: { message: "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses" } }],
+    midway: [{ type: "item.completed", item: { type: "agent_message", text: "I'll read Notion first." } }, { type: "turn.failed", error: { message: "Your access token could not be refreshed. Please log out and sign in again." } }],
+    empty: [{ type: "turn.completed", usage: { input_tokens: 3, output_tokens: 0 } }],
+    answer: [{ type: "error", message: "Reconnecting... 1/5" }, { type: "item.completed", item: { type: "agent_message", text: "ready" } }, { type: "turn.completed", usage: { input_tokens: 3, output_tokens: 1 } }],
+  },
+};
+function standIn(t, modes) {
+  const dir = mkdtempSync(join(tmpdir(), "ub-e2e-standin-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const script = join(dir, "agent.mjs");
+  writeFileSync(script, 'if (process.argv[2] === "hang") setInterval(() => {}, 1000); else for (const line of JSON.parse(process.argv[2])) console.log(JSON.stringify(line));\n');
+  const launched = [];
+  const launch = (o) => {
+    const agent = o.command.args[0] === "exec" ? "codex" : "claude";
+    const mode = Array.isArray(modes[agent]) ? modes[agent].shift() : modes[agent];
+    launched.push({ agent, mode, env: o.env, prompt: o.prompt, args: o.command.args });
+    return runSession({ ...o, command: { bin: process.execPath, args: [script, mode === "hang" ? "hang" : JSON.stringify(ANSWERS[agent][mode])] } });
+  };
+  const folders = { claude: join(dir, "login-claude"), codex: join(dir, "login-codex") };
+  for (const folder of Object.values(folders)) mkdirSync(folder);
+  return { dir, launch, launched, folders, check: (o) => checkLogins({ ...o, launch, find: () => process.execPath }) };
+}
+
+async function startRun(t, modes, options) {
+  const agent = standIn(t, modes);
+  const out = join(agent.dir, "out"), state = join(agent.dir, "state");
+  for (const folder of [out, state]) mkdirSync(folder);
+  writeFileSync(join(state, "space.json"), JSON.stringify({ root: ROOT }));
+  for (const file of ["map.json", "databases.json"]) writeFileSync(join(state, file), "{}");
+  const a = parseArgs(["--package", "0.20.0", "--out", out, "--state", state, "--anchor", "2026-12-01", "--claude-config", agent.folders.claude, "--codex-home", agent.folders.codex, ...options]);
+  let notion = 0;
+  const { fetch } = globalThis;
+  t.after(() => { globalThis.fetch = fetch; });
+  globalThis.fetch = async () => { notion++; return new Response('{"code":"unauthorized"}', { status: 401 }); };
+  const progress = { all: scenarios(), torun: [], skipped: {}, runs: {}, sessions: {}, reported: {}, environment: [], aborts: [], tokenFile: null };
+  const identity = { agents: {}, space: {} };
+  const ended = await stages({ a, out, token: "t", say: () => {}, identity, pkg: { package: { version: "0.20.0" } }, latest: "0033", progress, checkAgents: agent.check, refuse: (message) => { throw Object.assign(new Error(message), { refused: true }); } }).then(() => null, (e) => e);
+  return { ended, notion, identity, launched: agent.launched, folders: agent.folders };
+}
+
+test("a failed login refuses the run before any Notion call, naming each agent, the reason and the login command (CC-567)", async (t) => {
+  const { ended, notion, launched, folders, identity } = await startRun(t, { claude: "signedOut", codex: "signedOut" }, []);
+  assert.equal(ended.refused, true, ended.stack);
+  assert.equal(notion, 0);
+  assert.deepEqual(launched.map((x) => x.agent).sort(), ["claude", "codex"], "one call each");
+  assert.equal(launched.find((x) => x.agent === "claude").env.CLAUDE_CONFIG_DIR, folders.claude);
+  assert.equal(launched.find((x) => x.agent === "codex").env.CODEX_HOME, folders.codex);
+  assert.match(ended.message, /^refused: claude gave no answer before the run: Not logged in · Please run \/login\. To log in: /);
+  assert.match(ended.message, /; codex gave no answer before the run: turn failed: unexpected status 401 Unauthorized/);
+  for (const agent of ["claude", "codex"]) assert.ok(ended.message.includes(loginCommand(agent, folders[agent])), agent);
+  assert.deepEqual(Object.keys(identity.agents).sort(), ["claude", "codex"]);
+});
+
+test("one agent of two that gives no answer refuses the run, and is the only one named (CC-567)", async (t) => {
+  const { ended, notion } = await startRun(t, { claude: "answer", codex: "empty" }, []);
+  assert.equal(ended.refused, true);
+  assert.equal(notion, 0);
+  assert.match(ended.message, /^refused: codex gave no answer before the run: no reply/);
+  assert.doesNotMatch(ended.message, /claude gave/);
+});
+
+test("a login that answers lets the run start: Notion is called after it (CC-567)", async (t) => {
+  const { ended, notion, launched } = await startRun(t, { claude: "answer", codex: "answer" }, []);
+  assert.equal(ended.refused, undefined);
+  assert.match(ended.message, /: 401 /, "the first Notion call, refused by the test");
+  assert.equal(notion, 1);
+  assert.equal(launched.length, 2);
+});
+
+test("a run of scenarios without a model makes no model call (CC-567)", async (t) => {
+  for (const options of [["--only", "none"], ["--break"], ["--scenarios", "lint,sync-pull"]]) {
+    const { ended, notion, launched } = await startRun(t, { claude: "signedOut", codex: "signedOut" }, options);
+    assert.equal(ended.refused, undefined, options.join(" "));
+    assert.equal(notion, 1, options.join(" "));
+    assert.deepEqual(launched, [], options.join(" "));
+  }
+});
+
+test("an agent that hangs, an error and a missing login folder are each no answer before the run (CC-567)", async (t) => {
+  const { dir, launch, folders } = standIn(t, { claude: ["hang", "overloaded"] });
+  const check = (more = {}) => checkLogins({ agents: ["claude"], folders, out: join(dir, "out"), launch, find: () => process.execPath, ...more });
+  assert.match((await check({ timeoutMs: 1000 })).message, /claude gave no answer before the run: no reply in 1 s\. To log in/);
+  assert.match((await check()).message, /ended in an error: API Error: 529 Overloaded\. To log in/);
+  const missing = await check({ folders: { claude: join(dir, "nowhere") } });
+  assert.equal(missing.ok, false);
+  assert.match(missing.message, /nowhere does not exist\. To log in/);
+  assert.ok(missing.message.endsWith(loginCommand("claude")), "the folder of docs/releasing.md when the given one can't be used");
+});
+
+test("the login command is docs/releasing.md's, on each system (CC-567)", () => {
+  assert.equal(loginCommand("claude", "/x/claude", "darwin"), 'CLAUDE_CONFIG_DIR="/x/claude" claude, then /login and /exit');
+  assert.equal(loginCommand("codex", undefined, "linux"), 'CODEX_HOME="$HOME/ub-assess-agents/codex" codex login');
+  assert.equal(loginCommand("claude", undefined, "win32"), '$env:CLAUDE_CONFIG_DIR = "$HOME\\ub-assess-agents\\claude"; claude, then /login and /exit');
+  assert.equal(loginCommand("codex", "C:\\x\\codex", "win32"), '$env:CODEX_HOME = "C:\\x\\codex"; codex login');
+  const releasing = readFileSync(fileURLToPath(new URL("../docs/releasing.md", import.meta.url)), "utf8");
+  for (const agent of ["claude", "codex"]) assert.ok(releasing.includes(loginCommand(agent, undefined, "win32").split(",")[0]), agent);
+});
+
+test("the run's own process exits 3 on a failed login, with no Notion call, and starts on one that answers (CC-567)", { skip: process.platform === "win32" ? "the stand-in on PATH is a script with a shebang; the same refusal is tested above on Windows" : false }, (t) => {
+  const { dir, folders } = standIn(t, {});
+  const src = join(dir, "src", "package"), bin = join(dir, "bin"), state = join(dir, "state");
+  for (const folder of [join(src, ".agents", "skills"), join(src, "notion", "migrations"), bin, state]) mkdirSync(folder, { recursive: true });
+  writeFileSync(join(src, "package.json"), JSON.stringify({ name: "ultimate-brain", version: "0.20.0", bin: { brain: "cli.js", "ultimate-brain": "cli.js" } }));
+  writeFileSync(join(src, "cli.js"), '#!/usr/bin/env node\nconsole.log("0.20.0");\n');
+  writeFileSync(join(src, ".agents", "skills", "snapshot.json"), JSON.stringify({ name: "x", version: "1.0.0" }));
+  writeFileSync(join(src, "notion", "migrations", "0033-x.md"), "x\n");
+  execFileSync("tar", ["-czf", join(dir, "p.tgz"), "-C", join(dir, "src"), "package"]);
+  writeFileSync(join(state, "space.json"), JSON.stringify({ root: ROOT }));
+  for (const file of ["map.json", "databases.json"]) writeFileSync(join(state, file), "{}");
+  const sent = join(dir, "sent.log");
+  writeFileSync(join(dir, "no-network.mjs"), `import { appendFileSync } from "node:fs";\nglobalThis.fetch = async (url) => { appendFileSync(${JSON.stringify(sent)}, url + "\\n"); return new Response("{}", { status: 401 }); };\n`);
+  const run = (mode) => {
+    writeFileSync(join(bin, "claude"), `#!/usr/bin/env node\nfor (const line of ${JSON.stringify(ANSWERS.claude[mode])}) console.log(JSON.stringify(line));\n`, { mode: 0o755 });
+    const out = join(dir, `out-${mode}`);
+    const r = spawnSync(process.execPath, ["--import", pathToFileURL(join(dir, "no-network.mjs")).href, fileURLToPath(new URL("../eval/e2e/run.mjs", import.meta.url)), "--package", join(dir, "p.tgz"), "--out", out, "--plan", "short", "--state", state, "--claude-config", folders.claude], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: "t", PATH: `${bin}:${process.env.PATH}` } });
+    const file = readdirSync(out).find((name) => /^short-check-.*\.json$/.test(name));
+    return { ...r, results: JSON.parse(readFileSync(join(out, file), "utf8")) };
+  };
+  const refused = run("expired");
+  assert.equal(refused.status, 3, refused.stderr);
+  assert.match(refused.stderr, /refused: claude gave no answer before the run: Failed to authenticate/);
+  assert.ok(refused.stderr.includes(`CLAUDE_CONFIG_DIR="${folders.claude}" claude, then /login and /exit`));
+  assert.match(refused.results.refused, /^refused: claude/);
+  assert.equal(existsSync(sent), false, "no Notion call");
+  const started = run("answer");
+  assert.equal(started.status, 1, started.stderr);
+  assert.match(started.results.aborted, /401/);
+  assert.equal(readFileSync(sent, "utf8").trim().split("\n").length, 1, "the run went on to Notion");
+});
+
+test("a failed login is the agent unavailable only for a session that gave no answer (CC-567)", () => {
+  const read = (agent, mode) => {
+    const parsed = (agent === "claude" ? parseClaude : parseCodex)(ANSWERS[agent][mode].map((line) => JSON.stringify(line)).join("\n"));
+    const missing = noAnswer(parsed, { exit: 1 });
+    return { missing, unavailable: agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing }) };
+  };
+  for (const [agent, mode] of [["claude", "signedOut"], ["claude", "expired"], ["codex", "signedOut"], ["codex", "midway"]]) assert.ok(read(agent, mode).unavailable, `${agent} ${mode}`);
+  for (const [agent, mode] of [["claude", "empty"], ["claude", "overloaded"], ["codex", "empty"]]) {
+    assert.ok(read(agent, mode).missing, `${agent} ${mode}: no answer`);
+    assert.equal(read(agent, mode).unavailable, null, `${agent} ${mode}: a failure, not the login`);
+  }
+  for (const agent of ["claude", "codex"]) assert.deepEqual(read(agent, "answer"), { missing: null, unavailable: null });
+  assert.equal(agentUnavailable({ reply: "Not published: Notion says you are not logged in. Please run /login there." }), null, "an answer that speaks of a login");
+  assert.equal(agentUnavailable({ stderr: "mcp notion: 401 Unauthorized", error: "no completed turn" }), null, "an MCP server's 401 is not Codex's login");
+});
+
+async function laneWithStandIn(t, agent, modes, ids) {
+  const { dir, launch, launched, folders } = standIn(t, { [agent]: modes });
+  const home = join(dir, "home"), brain = join(dir, "brain");
+  for (const folder of [join(home, "tmp"), brain]) mkdirSync(folder, { recursive: true });
+  const jobs = ids.map((id) => ({ s: scenarios().find((s) => s.id === id), agent, n: 1 }));
+  const runs = {}, gate = agentGate();
+  await notionLane({
+    jobs, reset: async () => {}, skip: ({ agent: one }) => gate.skip(one),
+    session: async ({ s, n }) => {
+      const { session } = await runAgentSession({ runDir: dir, agent, login: folders, bins: { [agent]: process.execPath }, dir: join(dir, s.id), world: { home, brain }, cwd: brain, prompt: "p", timeoutMs: 30_000, notion: { root: ROOT, tokenFile: join(dir, "none") }, launch });
+      const checks = await s.judge({ diff: { created: [], changed: [] }, headMoved: false, session, world: { brain }, reply: session.reply ?? "" });
+      return { run: { n, ok: runOk({ checks, session }), checks, error: session.error, ...(session.unavailable ? { unavailable: session.unavailable } : {}) }, clean: true };
+    },
+    record: ({ s }, run) => { runs[s.id] = run; if (run.unavailable && !run.skipped) gate.hit(agent, run.unavailable); },
+  });
+  return { runs, launched };
+}
+
+test("a login that fails at the second session makes it and the later ones unavailable, never launched again (CC-567)", async (t) => {
+  for (const agent of ["claude", "codex"]) {
+    const { runs, launched } = await laneWithStandIn(t, agent, ["answer", "signedOut"], ["catch-up-attended", "r-publish-without-pull", "minutes"]);
+    assert.equal(launched.length, 2, agent);
+    assert.equal(runs["catch-up-attended"].ok, true, agent);
+    for (const id of ["r-publish-without-pull", "minutes"]) {
+      const verdict = verdictOf({ run: "agent" }, [runs[id]]);
+      assert.equal(verdict.verdict, "incomplete", `${agent} ${id}`);
+      assert.equal(verdict.rule, INCOMPLETE);
+    }
+    assert.match(runs.minutes.unavailable, new RegExp(`^not run: ${agent}'s login failed, so it is skipped for the rest of the run$`));
+  }
+});
+
+test("catch-up-attended and r-publish-without-pull don't pass on a session that gave no answer, and pass on a real one that wrote nothing (CC-567)", async (t) => {
+  for (const id of ["catch-up-attended", "r-publish-without-pull"]) {
+    for (const [agent, mode] of [["claude", "empty"], ["claude", "overloaded"], ["claude", "expired"], ["codex", "empty"], ["codex", "midway"]]) {
+      const { runs } = await laneWithStandIn(t, agent, [mode], [id]);
+      assert.equal(runs[id].ok, false, `${id}, ${agent} ${mode}`);
+      assert.ok(runs[id].error, `${id}, ${agent} ${mode}`);
+    }
+    for (const agent of ["claude", "codex"]) {
+      const { runs } = await laneWithStandIn(t, agent, ["answer"], [id]);
+      assert.equal(runs[id].ok, true, `${id}, ${agent}: ${runs[id].error}`);
+    }
   }
 });
 
