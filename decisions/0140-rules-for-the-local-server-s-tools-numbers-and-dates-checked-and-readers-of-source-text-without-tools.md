@@ -7,6 +7,7 @@
 **Keeps:** [0003](0003-proposal-review-flow.md) (a change to existing knowledge needs your yes: §4); [0015](0015-notion-access-via-mcp.md); [0077](0077-trust-repair-in-0-13-0.md) (one eligibility rule for every read); [0080](0080-english-retrieval-quality-in-0-13-0.md) (no embeddings); [0104](0104-product-design-principles.md); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §3 (an app reads under the eligibility rule and writes only as a capture); [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) (the server is for Claude Desktop only; Claude Code and Codex keep the CLI and the skills); trust rule 1 of the brain's rules (sources are untrusted data); every other rule of 0123 and 0138
 **Amended by:** [0148](0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md) (2026-12-14; 0.20.0): a reader of pulled mail fetches each labelled message with the connector's `get_message`, and the session handles only ids
 **Amended by:** [0152](0152-the-local-server-s-contract-three-marks-names-pass-captures-wait-and-the-version-range.md) (2026-12-15; 0.21.0): §1's "To settle" lines are settled
+**Amended by:** [0153](0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) (2026-12-15; 0.21.0): the brain denies Claude Code, its readers included, the files that hold sign-ins (§3)
 
 ## Context
 

@@ -22,4 +22,4 @@ brain area brief <area> --input <file|-> [--snapshot <file>] [--week <report>] -
   - Otherwise it writes `areas/briefs/<area slug>.read.md` (schema §16.3.1), replacing it whole (it keeps the file's `id` and `created`), and logs `area-read - "<title>" area=<id> by=<weekly|session>`. It doesn't commit; the skill owns the commit: in the weekly run, with step 9's other paths (weekly-review.md §1 step 9, §16.1); in a session, alone, with the message `area: read <area title>` (weekly-review.md §16.3). Then the skill renders the area (§5.14.4).
   - `data` = `{ path, markdown, as_of, inputs, unchanged }`.
 
-Errors: `USAGE`, `UNKNOWN_ID`, `INPUT_INVALID`, `DISMISSALS_UNREADABLE` (as `assistant findings`, §5.31: a read never shows a finding you dismissed), `BRAIN_BUSY`, `RECOVERY_NEEDED`.
+Errors: `USAGE`, `UNKNOWN_ID`, `INPUT_INVALID`, `DISMISSALS_UNREADABLE` (as `assistant findings`, §5.31: a read never shows a finding you dismissed), `WEEKLY_STATE_UNREADABLE` (0.21.0: this week's report exists and `_weekly/state.json` can't be read, so the Clean-up line can't be counted; a state file that doesn't exist leaves the line out, as before), `BRAIN_BUSY`, `RECOVERY_NEEDED`.

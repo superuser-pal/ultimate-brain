@@ -357,7 +357,11 @@ export const repoShowCommand: Command = {
     let status: "current" | "changed" | "missing" | "invalid" | "none" = "none";
     if (repo.kit !== undefined) {
       let bytes: Buffer | null = null;
-      try { bytes = await kitBytesIfAny(await openRepo(repo, environment.homeDirectory)); } catch {}
+      try {
+        bytes = await kitBytesIfAny(await openRepo(repo, environment.homeDirectory));
+      } catch (error) {
+        if (!(error instanceof BrainError) || error.code !== "REPO_NOT_FOUND") throw error;
+      }
       if (bytes === null) status = "missing";
       else {
         const read = parseKitBytes(bytes);
