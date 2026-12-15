@@ -243,12 +243,7 @@ const ITEM = /^- \[[ xX]\] ([UC])(\d+) · /;
 
 function cleanupLine(workspace: Workspace, report: Note | null, targetBelongs: (id: unknown) => boolean): string | null {
   if (report === null) return null;
-  let row: Record<string, { proposal: string }> = {};
-  try {
-    const state = readState(workspace.root);
-    row = state?.weeks[text(report.attributes.week)]?.row ?? {};
-  } catch {
-  }
+  const row: Record<string, { proposal: string }> = readState(workspace.root)?.weeks[text(report.attributes.week)]?.row ?? {};
   const lines = report.body.split("\n");
   const start = lines.findIndex((line) => line.trimEnd() === "## Clean-up");
   let cleaned = 0;

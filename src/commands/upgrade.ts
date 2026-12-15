@@ -26,7 +26,7 @@ import { comparePrecedence } from "../lib/skills-range.ts";
 import { packageProblem, packageSnapshot, serializeManifest, TREES, type Manifest } from "../lib/skills-snapshot.ts";
 import { planProjects, projectsHuman, projectWarnings, nextLines, skillsDiffer, writeProjects } from "../lib/upgrade-projects.ts";
 import {
-  commitOnly, compare, compareUncommitted, conflictLines, fingerprint, firstChange, gitContext, gitOperation, gitOperationMessage, GitFailure,
+  commitOnly, commitSubjects, compare, compareUncommitted, conflictLines, fingerprint, firstChange, gitContext, gitOperation, gitOperationMessage, GitFailure,
   hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, leftAsTheyWere, readStatus, restoreIndex, type Footprint, type GitContext, type StatusRead,
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
@@ -273,7 +273,7 @@ export const upgradeCommand: Command = {
         lock = { format: 1, installed_by: write ? product.version : old!.installed_by, snapshot: manifest };
         if (write) {
           changes.push({ path: LOCK, action: previous.kind === "absent" ? "created" : "updated", content: serializeLock(product.version, manifest) });
-          previousCli = old !== undefined ? old.installed_by : await lastUpgradeCli(root, product.version);
+          previousCli = old !== undefined ? old.installed_by : await lastUpgradeCli(root, context, product.version);
         } else unchanged += 1;
       }
     }
@@ -630,13 +630,11 @@ function renameKey(values: Record<string, unknown>, old: string, key: string): R
   return next;
 }
 
-async function lastUpgradeCli(root: string, running: string): Promise<string | null> {
-  try {
-    const { stdout } = await exec("git", ["log", "--format=%s"], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
-    for (const subject of stdout.split("\n")) {
-      const match = /^upgrade: ultimate brain (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:, skills .*)?$/.exec(subject);
-      if (match !== null && match[1] !== running) return match[1];
-    }
-  } catch {}
+async function lastUpgradeCli(root: string, context: GitContext | null, running: string): Promise<string | null> {
+  if (context === null || context.head === null) return null;
+  for (const subject of await commitSubjects(root)) {
+    const match = /^upgrade: ultimate brain (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:, skills .*)?$/.exec(subject);
+    if (match !== null && match[1] !== running) return match[1]!;
+  }
   return null;
 }

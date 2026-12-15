@@ -15,14 +15,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createGuard, defaultState } from "../guard/guard.mjs";
 import { runCase } from "../memory-0.12/native/run.mjs";
-import { checkLoginDir, versionOf, which } from "../memory-0.12/native/lib/agents.mjs";
 import { scoreAgent } from "../memory-0.12/native/results.mjs";
 import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
 import { prepInterruptedRun, prepTasksNotMade } from "./lib/ledger.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
-import { agentUnavailable, runAgentSession } from "./lib/session.mjs";
+import { checkLogins } from "./lib/login.mjs";
+import { agentUnavailable, loginFailed, noAnswer, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } from "./lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
@@ -148,10 +148,11 @@ export function limitEnds(message, now = Date.now(), zone = Intl.DateTimeFormat(
 }
 
 export function agentGate() {
-  const until = {};
+  const until = {}, loggedOut = new Set();
   return {
-    hit(agent, message, now = Date.now()) { until[agent] = Math.max(until[agent] ?? 0, limitEnds(message, now)); },
+    hit(agent, message, now = Date.now()) { if (loginFailed(message)) loggedOut.add(agent); until[agent] = Math.max(until[agent] ?? 0, limitEnds(message, now)); },
     skip(agent, now = Date.now()) {
+      if (loggedOut.has(agent)) return `not run: ${agent}'s login failed, so it is skipped for the rest of the run`;
       if (!(until[agent] > now)) return null;
       return `not run: ${agent} hit its usage limit${until[agent] === Infinity ? " and gave no reset time, so it is skipped for the rest of the run" : `, skipped until ${new Date(until[agent]).toISOString()}`}`;
     },
@@ -323,17 +324,39 @@ async function main() {
   process.exit(a.break ? (results.break.exact && !results.aborted ? 0 : 1) : failed || incomplete || results.aborted ? 1 : 0);
 }
 
-async function stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress }) {
-  const { runs, sessions, skipped, reported, environment } = progress;
+async function startAgents({ a, out, say, identity, refuse, checkAgents }) {
+  const checked = await checkAgents({ agents: a.agents, folders: { claude: a.claudeConfig, codex: a.codexHome }, out });
+  for (const [agent, version] of Object.entries(checked.versions)) identity.agents[agent] = { version, models: [] };
+  if (!checked.ok) refuse(checked.message);
+  say(`every agent answered before the run: ${a.agents.join(", ")}`);
+  return checked;
+}
+
+function chosenScenarios({ a, version, progress, expected }) {
+  const wanted = progress.all.filter((s) => inPlan(s, a.plan, version, a.scenarios) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
+  for (const s of wanted) {
+    if (s.since && !newer(version, s.since)) progress.skipped[s.id] = `added in ${s.since}; the package is ${version}`;
+    else if (s.setupCopy && !a.setupCopy) progress.skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
+    else if (s.needs === "waitingOn" && !expected.waiting_on) progress.skipped[s.id] = "the seed has no Waiting On captures yet (expected.json waiting_on)";
+  }
+  return progress.torun = wanted.filter((s) => !progress.skipped[s.id]);
+}
+
+export async function stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress, checkAgents = checkLogins }) {
+  const { runs, sessions, reported, environment } = progress;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const anchor = a.anchor ?? new Date().toLocaleDateString("en-CA", { timeZone: zone });
+  const { records, expected } = build(anchor);
+
+  const torun = chosenScenarios({ a, version: pkg.package.version, progress, expected });
+  const { login, bins } = torun.some((s) => s.run !== "none") ? await startAgents({ a, out, say, identity, refuse, checkAgents }) : { login: {}, bins: {} };
 
   // ---- The test space: its version first (0118 §4, §6 step 3), then the reset --------------------------------------
   // `--no-space` is only for a partial run of the Git-only scenarios (the questions and trust cases): it reads and
   // writes no Notion, and the results say so.
   const { root } = loadState(a.state);
   const guard = createGuard({ root, token, log: (line) => appendFileSync(join(out, "notion-calls.log"), `${new Date().toISOString()} ${line}\n`) });
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const anchor = a.anchor ?? new Date().toLocaleDateString("en-CA", { timeZone: zone });
-  const seedVersion = build(anchor).records.template_version;
+  const seedVersion = records.template_version;
   let lastWrite = 0, settle; // the time of the last write the run made in the space; the settle time, read once (settleMs)
   const reset = (why) => {
     const r = runReset({ anchor, token, state: a.state });
@@ -391,7 +414,6 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
   identity.brain = { anchor, linked };
   const head = git(world.brain, ["rev-parse", "HEAD"]);
   const pristine = notesOf(world.brain);
-  const { records, expected } = build(anchor);
   const ctx = {
     anchor, expected, records: Object.fromEntries(records.rows.map((r) => [r.key, r])), pristine,
     expectedBrain: JSON.parse(readFileSync(join(world.root, "expected-brain.json"), "utf8")),
@@ -407,23 +429,6 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
     say(`planted break: ${BREAK.row.key}'s ${BREAK.row.property} set to ${BREAK.row.value} in the space`);
   }
 
-  // ---- The scenarios to run --------------------------------------------------------------------------------------
-  const all = progress.all;
-  const wanted = all.filter((s) => inPlan(s, a.plan, pkg.package.version, a.scenarios) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
-  for (const s of wanted) {
-    if (s.since && !newer(pkg.package.version, s.since)) skipped[s.id] = `added in ${s.since}; the package is ${pkg.package.version}`;
-    else if (s.setupCopy && !a.setupCopy) skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
-    else if (s.needs === "waitingOn" && !ctx.waitingOn()) skipped[s.id] = "the seed has no Waiting On captures yet (expected.json waiting_on)";
-  }
-  const torun = progress.torun = wanted.filter((s) => !skipped[s.id]);
-  const needAgents = torun.some((s) => s.run !== "none");
-  const login = {};
-  const bins = {};
-  if (needAgents) for (const agent of a.agents) {
-    login[agent] = checkLoginDir(agent === "claude" ? a.claudeConfig : a.codexHome, agent === "claude" ? ".claude" : ".codex");
-    bins[agent] = which(agent);
-    identity.agents[agent] = { version: versionOf(bins[agent]), models: [] };
-  }
   const tokenFile = progress.tokenFile = join(out, ".token");
   writeFileSync(tokenFile, token, { mode: 0o600 });
   chmodSync(tokenFile, 0o600);
@@ -473,7 +478,8 @@ async function stages({ a, out, token, say, identity, pkg, tarball, latest, refu
     const judged = judgeCase(testCase, { citations: r.session.citations, reply: r.session.reply ?? "", outcome: r.session.outcome });
     const checks = [...judged.checks, ...(s.extra ? s.extra({ session: r.session }) : [])];
     // The native harness's session: an account's usage limit is the agent unavailable, as session.mjs reads it.
-    const unavailable = agentUnavailable({ reply: r.session.reply ?? "", error: r.session.error ?? "" });
+    const answered = r.session.timed_out ? undefined : !noAnswer(r.session, r.session);
+    const unavailable = agentUnavailable({ reply: r.session.reply ?? "", error: r.session.error ?? "", answered });
     const session = { error: unavailable ? `agent unavailable: ${unavailable}` : r.session.error, unavailable, violations: r.session.violations, isolation: r.session.isolation };
     const run = { n, ok: runOk({ checks, session }) && (checks.length > 0 || !r.session.error), checks, reported: judged.reported, error: session.error ?? null, ...(unavailable ? { unavailable } : {}), violations: r.session.violations, problems: r.session.isolation.problems, ms: r.session.ms, usage: r.session.usage };
     if (!checks.length) run.ok = !session.error && !r.session.violations.length && !r.session.isolation.problems.length;
