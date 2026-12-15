@@ -141,7 +141,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
-| CC-572 | Two unnamed Inbox rows with files keep both files (#635, #636 point 2) | `spec/cli/note-new.md`, `spec/capture-and-review.md`, `src/lib/note-new.ts`, `tests/` | after CC-461 | `in progress` |
+| CC-572 | Two unnamed Inbox rows with files keep both files (#635, #636 point 2) | `spec/cli/note-new.md`, `spec/capture-and-review.md`, `src/lib/note-new.ts`, `tests/` | after CC-461 | `done` (#707) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -324,7 +324,7 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-572 · Two unnamed Inbox rows with files keep both files (#635, #636 point 2) · `in progress`
+### CC-572 · Two unnamed Inbox rows with files keep both files (#635, #636 point 2) · `done` (#707)
 **Release:** 0.21.0
 **Changelog:** Two Inbox rows you leave unnamed, each with its own file, are both taken in with their files; before, the second row and its file could be skipped as a repeat of the first.
 **Found by:** #632's review (#635, #636). Confirmed on a synthetic brain, 2026-12-15: of two rows named "Untitled", one with `scan.pdf` and one with `invoice.pdf`, the second is skipped as `DUPLICATE_SOURCE`, closes as a duplicate of the first, the run says it is complete, and neither the row's key nor its file is in the brain. Written in one batch with its file, the second row stops the whole batch instead. A page body that is only an empty block (`<empty-block/>`) counts as text, so an empty row with one is taken in.
