@@ -8,10 +8,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
+import { checkUpgradeGit } from "./package-upgrade-git.mjs";
+
 const run = promisify(execFile);
 // On Windows npm and npx are .cmd files, which start only through a shell (decision 0097 §4). No argument here holds a space or a quote.
 const exec = (command, args, options = {}) => run(command, args, process.platform === "win32" ? { ...options, shell: true } : options);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const published = process.argv[2];
+if (process.argv.length > 3 || (published !== undefined && !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(published))) {
+  process.stderr.write("usage: node scripts/test-package.mjs [published version, such as 0.21.0-rc.1]\n");
+  process.exit(2);
+}
 const temp = await mkdtemp(join(tmpdir(), "ultimate-brain-package-"));
 let tarball;
 
@@ -32,11 +39,13 @@ async function checkSkillsPages(productPath) {
 }
 
 try {
-  // Pack as a clean checkout does: no dist/ until prepack builds it (npm checks bin paths before that).
-  await rm(join(root, "dist"), { recursive: true, force: true });
-  const dryRun = await exec("npm", ["pack", "--dry-run"], { cwd: root, env: { ...process.env, npm_config_loglevel: "warn" } });
-  assert.doesNotMatch(`${dryRun.stdout}\n${dryRun.stderr}`, /No bin file found|invalid and removed/);
-  const { stdout } = await exec("npm", ["pack", "--json"], { cwd: root });
+  if (published === undefined) {
+    // Pack as a clean checkout does: no dist/ until prepack builds it (npm checks bin paths before that).
+    await rm(join(root, "dist"), { recursive: true, force: true });
+    const dryRun = await exec("npm", ["pack", "--dry-run"], { cwd: root, env: { ...process.env, npm_config_loglevel: "warn" } });
+    assert.doesNotMatch(`${dryRun.stdout}\n${dryRun.stderr}`, /No bin file found|invalid and removed/);
+  }
+  const { stdout } = await exec("npm", ["pack", "--json", ...(published === undefined ? [] : [`ultimate-brain@${published}`])], { cwd: root });
   const [packed] = JSON.parse(stdout);
   tarball = join(root, packed.filename);
   // The Notion build files ship (CC-154): the checklist, every build prompt, module step and migration, and the space design.
@@ -134,7 +143,9 @@ try {
   const started = await exec("npx", ["--no-install", "ultimate-brain", "repo", "new", "--brain", "brain", "--path", join(temp, "starter"), "--starter", "generic", "--input", "kit.json", "--confirm", confirm, "--json"], { cwd: temp, env });
   assert.deepEqual(JSON.parse(started.stdout).data.files, [".gitignore", "AGENTS.md", "CLAUDE.md", "README.md", "TASKS.md", "brain-kit.json", "decisions/_template.md", "docs/README.md"]);
   assert.equal(await readFile(join(temp, "starter", "brain-kit.json"), "utf8"), written);
+  for (const line of await checkUpgradeGit(installed, join(temp, "upgrade-git"))) process.stdout.write(`${line}\n`);
   process.stdout.write("Packed CLI initializes, pins, lints and upgrades a brain successfully.\n");
+  process.stdout.write(`Checked ${published === undefined ? "this checkout's" : "the published"} ultimate-brain@${packedVersion} on ${process.platform} (${packed.integrity}).\n`);
 } finally {
   if (tarball !== undefined) await rm(tarball, { force: true });
   await rm(temp, { recursive: true, force: true });
