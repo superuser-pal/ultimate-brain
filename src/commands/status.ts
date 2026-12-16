@@ -115,6 +115,7 @@ export const statusCommand: Command = {
       version_check: input.version.check,
       product: { path: installedProduct().root },
       weekly_snapshot: weeklySnapshotPath(brain!.root, environment.homeDirectory ?? homedir()),
+      run_folder: (environment.env ?? process.env).UB_RUN_FOLDER || null,
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
       branch,
       packs: input.packs,

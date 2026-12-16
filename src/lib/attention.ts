@@ -67,6 +67,7 @@ const PROBLEM_WORDS: Record<string, string> = {
   died: "was stopped before it finished",
   "git-unreadable": "couldn't be checked for what it changed, because Git couldn't be read; check the brain in a session",
   "skill-missing": "didn't find its skill: say \"upgrade my brain\"",
+  "run-folder": "couldn't make its working folders on this computer, or ~/.ultimate-brain/weekly holds a .claude folder",
   "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
   "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
 };

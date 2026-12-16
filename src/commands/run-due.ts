@@ -1,6 +1,6 @@
-import { access } from "node:fs/promises";
-import { hostname } from "node:os";
-import { join } from "node:path";
+import { access, mkdir } from "node:fs/promises";
+import { homedir, hostname } from "node:os";
+import { dirname, join } from "node:path";
 
 import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } from "../lib/agent-start.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
@@ -10,6 +10,7 @@ import { interruptedWrite } from "../lib/journal.ts";
 import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
+import { makeRunFolder, removeRunFolder, type RunFolder } from "../lib/run-folder.ts";
 import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
@@ -17,7 +18,7 @@ import { gitSlotLines, pausesOf } from "../lib/schedule-status.ts";
 import { systemStore, tokenItem } from "../lib/secure-store.ts";
 import { LOOKBACK_DAYS, dueSlots, latestSlotTime, pauseNow, slotStamp, type Pause } from "../lib/slots.ts";
 import { formatTimestamp } from "../lib/time.ts";
-import { weeklySettings } from "../lib/weekly-state.ts";
+import { weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
 import { takeBaseline, outsideWriteList } from "../lib/write-list.ts";
 import { which } from "./schedule.ts";
 
@@ -91,6 +92,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     const lock = await readLock(root);
     if (lock === null ? await unreadableLockIsHeld(root, now) : lockIsLive(lock, now, host)) return none("locked");
     if (lock !== null) {
+      for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
       await updateRunLog(root, lock.job, (log) => ({
         ...log,
         runs: log.runs.map((run) => (run.slot === lock.slot && run.outcome === "running" ? { ...run, ended: formatTimestamp(now), outcome: "failed", reason: "died" } : run)),
@@ -177,17 +179,42 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
     if (token === null || token === "") return { outcome: "failed", reason: "secret-store" };
   }
   const budget = job === "weekly-review" && setting.agent === "claude" ? weeklySettings(context.brain!.config).max_usd : undefined;
-  const command = agentCommand({ agent: setting.agent, executable, model: setting.model, prompt: JOBS[job].prompt, ...(budget === undefined ? {} : { budget }) });
+  const weekly = dirname(weeklySnapshotPath(root, context.environment.homeDirectory ?? homedir()));
+  const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
+  if (folder === null) return { outcome: "failed", reason: "run-folder" };
+  const command = agentCommand({
+    agent: setting.agent, executable, model: setting.model, prompt: JOBS[job].prompt, ...(budget === undefined ? {} : { budget }),
+    limits: folder.limits, folders: [folder.files, weekly],
+  });
   try {
     const running = startAgent({
-      agent: setting.agent, command, root, job, slot, runId, token, env, output: process.stderr,
+      agent: setting.agent, command, root, job, slot, runId, folder: folder.files, token, env, output: process.stderr,
       ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
     });
     token = null;
     return readOutcome(await running);
   } catch {
     return { outcome: "failed", reason: "agent-not-found" };
+  } finally {
+    await removeFolder(runId);
   }
+}
+
+async function runFolder(runId: string, weekly: string | null): Promise<RunFolder | null> {
+  try {
+    if (weekly !== null) {
+      await mkdir(weekly, { recursive: true });
+      if (await exists(join(weekly, ".claude"))) return null;
+    }
+    return await makeRunFolder(runId);
+  } catch {
+    return null;
+  }
+}
+
+async function removeFolder(runId: string): Promise<void> {
+  const left = await removeRunFolder(runId);
+  if (left !== null) process.stderr.write(`The run's folder couldn't be removed: ${left}\n`);
 }
 
 async function recordPaused(root: string, bound: readonly Bound[], pause: Pause, now: Date): Promise<void> {
