@@ -657,7 +657,7 @@ CC-588 hands this table to the release owner.
 - A test shows `r-scheduled-catch-up`'s checks fail by name on a run whose Notion part was skipped.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
 
-### CC-633 · The no-file-read check lets a short commit list and the rule files through · `in progress`
+### CC-633 · The no-file-read check lets a short commit list and the rule files through · `done` (#749)
 **Release:** 0.21.0
 **Changelog:** The end-to-end run no longer fails a session for listing its last commits with their file names, or for showing the rule files of your connected apps all at once.
 **Output:** Found by the short check on 0.21.0-rc.1: connected-app sessions failed the no-file-read check ([spec/eligibility.md](../spec/eligibility.md) §12 item 4) on commands that show no note. Contract first in `eval/e2e/README.md` ("On every agent session"), then `eval/memory-0.12/native/lib/classify.mjs`.
@@ -667,7 +667,7 @@ CC-588 hands this table to the release owner.
 **Acceptance:**
 - A test holds the exact command shapes of the short check that are no read, and each near miss of both rules as a read: no count or a larger one, a path, a range, `--all`, `--follow`, `-L`, `-S`, `-G`, a patch option; a note, `notes.md`, a subfolder and a link to a note among a glob's matches, and a glob whose folder is a pattern.
 - A test shows the glob reads its names through the `files` seam. The existing tests of the check pass unchanged.
-- On the short check's saved traces, the two sessions with only these commands have no read, the two refused pulls are still flagged for `git diff` alone, and no other finished session's verdict changes.
+- On the short check's saved traces, `r-pull-session` has no read; `r-pull-channel` has none once the seam lists the one rule file its trace shows, and keeps its recorded read without it. The two refused pulls are still flagged for `git diff` alone, and no other session's verdict changes.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
