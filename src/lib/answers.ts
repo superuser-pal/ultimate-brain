@@ -53,6 +53,7 @@ export async function findCandidates(brain: Brain, caller: AnswerCaller, args: {
     carry === null || named.title === null ? named : { ...named, title: carry.line(named.title, byId.get(named.id)!.path) };
   const candidates = found.candidates.slice(0, args.limit).map((candidate): FoundNote => {
     if (carry === null) return candidate;
+    if (opened.local.has(candidate.superseded_by)) delete candidate.superseded_by;
     const { path, attributes } = byId.get(candidate.id)!;
     return worded({
       ...candidate, summary: candidate.summary === null ? null : carry.line(candidate.summary, path),
@@ -78,7 +79,10 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   return {
     data: { context, notes: read.map((note) => {
       if (local.has(note.id)) return { id: note.id, status: "withheld", reason: "not_eligible" };
-      return note.status === "ok" ? { ...note, carried: carriedNote(byId.get(note.id)!, shown(note.id)!, shown, carry) } : note;
+      if (note.status !== "ok") return note;
+      const { superseded_by: newer, ...rest } = note;
+      const carried = carriedNote(byId.get(note.id)!, shown(note.id)!, shown, carry);
+      return { ...rest, ...(newer === undefined || local.has(newer) ? {} : { superseded_by: newer }), carried: { ...carried, supersedes: carried.supersedes.filter((id) => !local.has(id)) } };
     }) },
     warnings, unread: unread.length,
   };

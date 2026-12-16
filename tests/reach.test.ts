@@ -5,10 +5,11 @@ import { test, type TestContext } from "node:test";
 
 import { openBrain } from "../src/lib/brain.ts";
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
+import { passageHash } from "../src/lib/selection.ts";
 import { buildPlan, parseSnapshot, render } from "../src/lib/sync.ts";
 import { Workspace } from "../src/lib/workspace.ts";
 import { areaPage, areaRow, daysAgo, area, meeting, note, project, projectPage, projectRow, snapshot, task, world } from "./assistant-world.ts";
-import { AREA, PROJECT, put } from "./answers-world.ts";
+import { AREA, INPUT, PROJECT, put } from "./answers-world.ts";
 import { agreeAllNotes, brain as cli, withPassages } from "./helpers.ts";
 import { ask, desktopWorld, refused } from "./mcp-world.ts";
 import { plan, runWeek } from "./weekly-world.ts";
@@ -112,6 +113,77 @@ test("a direct read is refused explicitly, with no title or cause, past reads in
     assert.doesNotMatch(JSON.stringify(reply), /narwhal|reach|local/i);
   }
   assert.deepEqual((await readdir(dir, { recursive: true })).sort(), before);
+});
+
+const WAYS = [
+  PRICE, `_${PRICE}_`, `"${PRICE.toUpperCase()}".`, "text:narwhal", PAGE(1), PAGE(1).replaceAll("-", ""),
+  "`../decisions/narwhal-price.md`", "<a href=\"../decisions/narwhal-price.md\">it</a>", "<a href='../decisions/narwhal-price.md#why'>it</a>", "<a href=../decisions/narwhal-price.md>it</a>",
+  "../decisions/narwhal-price", "./../decisions/narwhal-price.md:12", "narwhal-price.md", "(Narwhal-Price.md).", "see:narwhal-price.md", "old/narwhal-price.md",
+  "../decisions/narwhal%2Dprice.md", "..%2Fdecisions%2Fnarwhal-price.md", "..\\decisions\\narwhal-price.md", "C:\\brain\\knowledge\\decisions\\narwhal-price.md", "/home/someone/brain/knowledge/decisions/narwhal-price.md",
+  "file:///brain/knowledge/decisions/narwhal-price.md", "https://git.example.com/brain/blob/trunk/knowledge/decisions/narwhal-price.md", "[it](https://git.example.com/narwhal-price.md)", `[it](https://example.com/${PRICE})`,
+  "knowledge/decisions/narwhal-price.md", "narwhal-side/project.md", "projects/narwhal-side", "../../projects/narwhal-side/brief.md", "`../../projects/narwhal-side/files/plan.pdf`",
+  "narwhal plans (old).md", "../decisions/narwhal%20plans%20(old).md", `[${PRICE}](open-plan.md)`, "![narwhal-price.md](../decisions/open-plan.md)",
+];
+
+test("an id, a path or a file name typed in any text field of a shared note becomes \"a note\", in Notion and in the tools (§18.6)", async (context) => {
+  const { dir } = await kept(context);
+  await edit(dir, PRICE_PATH, (a) => { a.notion = PAGE(1); });
+  await put(dir, "knowledge/decisions/narwhal plans (old).md", { id: "dec-cccc0008", type: "decision", title: "Narwhal plans", summary: "Old.", lifecycle: "reviewed", assessment: "accepted", date: "2026-12-04", ...dates, reach: "local" }, "Old.\n");
+  for (const way of WAYS) {
+    await edit(dir, "knowledge/references/launch-notes.md", (a) => { a.title = `Launch ${way}`; a.summary = `Start ${way} end`; }, () => `Plain ${way} words\n\n\`\`\`\ncode ${way}\n\`\`\`\n\nLast line.\n`);
+    const [item] = await payloads(dir, LAUNCH);
+    silent([item!.properties, item!.body], `Notion: ${way}`);
+    assert.match(item!.body!, /Plain .*a note.* words/s, way);
+    assert.match(item!.body!, /Last line\./);
+    const reply = await ask(dir, "read_note", { note_id: LAUNCH });
+    silent(reply, `read_note: ${way}`);
+    assert.match(reply.text, /Last line\./);
+    silent(await ask(dir, "search_brain", { question: "launch start plain words" }), `search_brain: ${way}`);
+  }
+});
+
+test("a file name a shared note has too, and ordinary words, stay as they are; the folder decides", async (context) => {
+  const { dir } = await kept(context);
+  await put(dir, "knowledge/decisions/lantern.md", { id: "dec-cccc0009", type: "decision", title: "Lantern", summary: "x", lifecycle: "reviewed", assessment: "accepted", date: "2026-12-04", ...dates, reach: "local" }, "x\n");
+  await put(dir, "knowledge/questions/lantern.md", { id: "que-dddd0009", type: "question", title: "Lantern?", summary: "x", lifecycle: "reviewed", kind: "question", ...dates }, "x\n");
+  const body = "A lantern and/or narwhals; project.md; lantern.md; ../questions/lantern.md; [the plan](../decisions/open-plan.md)";
+  await edit(dir, "knowledge/references/launch-notes.md", () => {}, () => `${body}; ../decisions/lantern.md\n`);
+  const [item] = await payloads(dir, LAUNCH);
+  assert.ok(item!.body!.includes("A lantern and/or narwhals; project.md; lantern.md; ../questions/lantern.md; "), item!.body!);
+  assert.match(item!.body!, /; a note\s*$/);
+});
+
+test("a passage mark is taken out once its source is local", async (context) => {
+  const { dir } = await kept(context);
+  const live = "The vendor stays Acme.";
+  await edit(dir, OPEN_PATH, (a) => { a.lineage_cleared = [INPUT]; }, () => `${live} ^[src-ex2a3b4c#¶1:${passageHash(live)}] Then rest.\n`);
+  const text = async () => (await ask(dir, "read_note", { note_id: OPEN })).text.trimEnd();
+  assert.equal(await text(), `${live} ^[src-ex2a3b4c#¶1:${passageHash(live)}] Then rest.`);
+  await mark(dir, "sources/notion/2026-12-01-vendor-extract-v2.md");
+  assert.match(await text(), /^The vendor stays Acme\. +Then rest\.$/);
+});
+
+test("no reply gives a local note's id as replaced or replacing, and an old note isn't shown as current", async (context) => {
+  const { dir } = await kept(context);
+  await edit(dir, OPEN_PATH, (a) => { a.relations = [{ type: "supersedes", target: PRICE }, { type: "supersedes", target: "dec-2p9f6h1r" }]; });
+  assert.deepEqual((await ask(dir, "read_note", { note_id: OPEN })).supersedes, ["dec-2p9f6h1r"]);
+  await edit(dir, OPEN_PATH, (a) => { a.relations = [{ type: "superseded_by", target: PRICE }]; a.assessment = "superseded"; a.lifecycle = "archived"; a.valid_until = "2026-12-05"; });
+  for (const reply of [await ask(dir, "read_note", { note_id: OPEN }), await ask(dir, "search_brain", { question: "open plan" })]) silent(reply, "superseded_by");
+  const old = await ask(dir, "read_note", { note_id: OPEN });
+  assert.deepEqual([old.superseded_by, old.supersedes, old.lifecycle, old.assessment], [undefined, undefined, "archived", "superseded"]);
+});
+
+test("a second file with a local note's id, and a local note with a broken schema, are kept in too", async (context) => {
+  const { dir } = await kept(context);
+  await put(dir, "knowledge/decisions/second-narwhal.md", { id: PRICE, type: "decision", title: "Second narwhal", summary: "Narwhal again.", lifecycle: "reviewed", assessment: "accepted", date: "2026-12-04", ...dates }, "Narwhal again.\n");
+  await put(dir, "knowledge/decisions/broken-narwhal.md", { id: "dec-cccc0010", type: "decision", title: "Broken narwhal", lifecycle: "nonsense", date: 7, projects: "none", notion: PAGE(10), reach: "local" }, "Broken narwhal.\n");
+  await edit(dir, "knowledge/references/launch-notes.md", () => {}, () => "See `../decisions/second-narwhal.md`, [this](../decisions/broken-narwhal.md) and dec-cccc0010.\n");
+  for (const question of ["narwhal again", "broken narwhal", "launch notes"]) silent(await ask(dir, "search_brain", { question }), question);
+  silent(await ask(dir, "read_note", { note_id: LAUNCH }), "the note that names them");
+  for (const id of [PRICE, "dec-cccc0010"]) assert.match(JSON.stringify(await refused(dir, "read_note", { note_id: id })), /NOTE_WITHHELD/);
+  silent((await changed(dir)).items, "the render");
+  await ok(dir, ["pack", "chatgpt"]);
+  for (const name of await readdir(join(dir, "packs"))) silent(await read(dir, join("packs", name)), name);
 });
 
 test("a mark added between two calls holds on the next one", async (context) => {
