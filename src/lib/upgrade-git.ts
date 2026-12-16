@@ -59,14 +59,23 @@ export interface GitContext {
 
 export async function gitContext(root: string): Promise<GitContext | null> {
   try {
-    if ((await git(root, ["rev-parse", "--is-inside-work-tree"])).stdout.toString("utf8").trim() !== "true") return null;
+    const inside = (await git(root, ["rev-parse", "--is-inside-work-tree"])).stdout.toString("utf8").trim();
+    if (inside !== "true") throw new Error("Git says it isn't in a work tree, as when core.bare is true");
   } catch (error) {
     if (insideRepository(root)) throw gitUnreadable(root, error);
     return null;
   }
-  const prefix = (await git(root, ["rev-parse", "--show-prefix"])).stdout.toString("utf8").trim();
+  const prefix = (await gitAnswer(root, ["rev-parse", "--show-prefix"])).toString("utf8").trim();
   const ignoreCase = (await answerOrNone(root, ["config", "--bool", "core.ignorecase"]))?.trim() === "true";
   return { prefix, ignoreCase, head: await headCommit(root) };
+}
+
+async function gitAnswer(root: string, args: readonly string[], options: { literal?: boolean } = {}): Promise<Buffer> {
+  try {
+    return (await git(root, args, options)).stdout;
+  } catch (error) {
+    throw gitUnreadable(root, error);
+  }
 }
 
 async function answerOrNone(root: string, args: readonly string[], input?: string): Promise<string | null> {
@@ -87,17 +96,13 @@ export async function headCommit(root: string): Promise<string | null> {
 }
 
 export async function commitSubjects(root: string): Promise<string[]> {
-  try {
-    return (await git(root, ["log", "--format=%s"])).stdout.toString("utf8").split("\n");
-  } catch (error) {
-    throw gitUnreadable(root, error);
-  }
+  return (await gitAnswer(root, ["log", "--format=%s"])).toString("utf8").split("\n");
 }
 
 export interface StatusRead { entries: Uncommitted[]; unmerged: boolean; raw: Map<string, string> }
 
 export async function readStatus(root: string, context: GitContext): Promise<StatusRead> {
-  const { stdout } = await git(root, ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames", "--", "."]);
+  const stdout = await gitAnswer(root, ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames", "--", "."]);
   const fields = stdout.toString("utf8").split("\0");
   const entries: Uncommitted[] = [];
   const raw = new Map<string, string>();
@@ -157,13 +162,20 @@ export function gitOperationMessage(operation: string): string {
 }
 
 async function gitPath(root: string, name: string): Promise<string> {
-  const path = (await git(root, ["rev-parse", "--git-path", name])).stdout.toString("utf8").trim();
+  const path = (await gitAnswer(root, ["rev-parse", "--git-path", name])).toString("utf8").trim();
   return isAbsolute(path) ? path : join(root, path);
 }
 
 export async function headBytes(root: string, context: GitContext, path: string): Promise<Buffer | null> {
   if (context.head === null) return null;
-  try { return (await git(root, ["cat-file", "blob", `${context.head}:${context.prefix}${path}`])).stdout; } catch { return null; }
+  const full = `${context.prefix}${path}`;
+  try {
+    return (await git(root, ["cat-file", "blob", `${context.head}:${full}`])).stdout;
+  } catch (error) {
+    const listed = (await gitAnswer(root, ["ls-tree", "-z", "--full-tree", context.head, "--", full], { literal: true })).toString("utf8");
+    if (/^\d+ blob /.test(listed)) throw gitUnreadable(root, error);
+    return null;
+  }
 }
 
 export async function ignoredPaths(root: string, paths: readonly string[]): Promise<Set<string>> {
@@ -175,7 +187,7 @@ export async function ignoredPaths(root: string, paths: readonly string[]): Prom
 export async function indexEntries(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
   const entries = new Map<string, string>();
   if (paths.length === 0) return entries;
-  const { stdout } = await git(root, ["ls-files", "-s", "-z", "--full-name", "--", ...paths], { literal: true });
+  const stdout = await gitAnswer(root, ["ls-files", "-s", "-z", "--full-name", "--", ...paths], { literal: true });
   for (const line of stdout.toString("utf8").split("\0")) {
     if (line === "") continue;
     const tab = line.indexOf("\t");
