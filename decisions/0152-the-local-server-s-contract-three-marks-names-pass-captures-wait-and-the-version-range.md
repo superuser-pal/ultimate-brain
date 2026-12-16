@@ -1,6 +1,6 @@
 # 0152 — The local server's contract: three marks, names pass the scan, a capture waits for you, and the version range
 
-**Status:** Proposed (accepted when its PR merges)
+**Status:** Accepted
 **Date:** 2026-12-15
 **Release:** 0.21.0
 **Amends:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4 (three marks on commands in place of two, §1; names pass the scan in the server's answers, §2); [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §7 (the desktop extension refuses a version outside a range, not any difference, §4)

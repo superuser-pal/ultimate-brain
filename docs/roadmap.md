@@ -226,7 +226,7 @@ On 2026-12-16 the author agreed a release for each of the review's twenty findin
 | 0.24.0 | Spanish field names and default titles work like the English ones. Approving a prepared change in Notion ships only if the product can prove you approved it. Otherwise it moves beyond the beta and you approve in the session | AR-04, AR-05, AR-10 | CC-354, CC-598 |
 | 1.0.0 | The evidence for all twenty is reviewed, deferrals included | All | CC-186 |
 
-The recovery fixes (AR-12, AR-13, AR-14) are placed in 0.21.0. Their timing against the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1 is flagged for the release owner.
+The recovery fixes (AR-12, AR-13, AR-14) ship in 0.21.0, not as a patch of 0.20.0: the author settled it in [0158](../decisions/0158-recovery-undoes-only-what-it-can-prove.md), as a one-time exception to the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1.
 
 ## After 1.0.0
 
