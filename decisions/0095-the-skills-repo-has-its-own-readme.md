@@ -5,6 +5,7 @@
 **Release:** 1.0.0
 **Amends:** [0078](0078-onboarding-and-early-access-in-0-14-0.md) §6 (the skills repo README keeps upstream's text and gains one block)
 **Keeps:** everything else about the fork: upstream's skills, their folders and their history stay unchanged, `brain/` is the one place operational skills are written, and upstream changes arrive through upstream-sync PRs (spec/skills-delivery.md §10).
+**Amended by:** [0164](0164-the-product-is-called-sentina-from-0-25-0.md) (2026-12-16; 0.25.0): §1 and §3: the README names Sentina, and the repository's own name is settled in U-59
 
 ## Context
 
