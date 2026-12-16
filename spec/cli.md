@@ -144,7 +144,7 @@ Failure:
 | `BRAIN_NOT_FOUND` | 3 | resolved path missing, or has no `brain.json` |
 | `WRONG_BRAIN` | 5 | a writing command run inside a brain other than the one §4 resolved, which neither `--brain` nor `BRAIN_DIR` chose; `details` `{ brain, inside }`, both absolute; nothing is written (§4.1; 0.20.0) |
 | `NOT_IN_A_JOB` | 5 | a governing command, or an `inputs move` that follows your answer (§5.50.8), run while a scheduled job runs; `details` `{ command, job }`; nothing is changed (§4.2; 0.20.0) |
-| `GIT_IDENTITY_MISSING` | 3 | `init`, and `upgrade` when it has something to commit: Git has no name or email to commit with; nothing is written (§5.1; 0.15.2; §5.15, 0103) |
+| `GIT_IDENTITY_MISSING` | 3 | `init`, and `upgrade` and (0.21.0, §5.48.4) `pack` when they have something to commit: Git has no name or email to commit with; nothing is written (§5.1; 0.15.2; §5.15, 0103) |
 | `BRAIN_IS_PRODUCT_REPO` | 3 | the resolved path itself contains `spec/cli.md` and `src/cli.ts` |
 | `BRAIN_CONFIG_INVALID` | 3 | the global config, or `brain.json` where a command needs it (§4), fails its schema |
 | `SCHEMA_VERSION_UNSUPPORTED` | 3 | `brain.json` `schema_version` ≠ 1 |
@@ -154,14 +154,14 @@ Failure:
 | `UNKNOWN_ID` | 4 | an input refers to an ID that does not exist |
 | `ID_IN_USE` | 4 | an input supplies an ID that already exists |
 | `BEFORE_MISMATCH` | 4 | `proposal new` got a `before` that differs from the note's current value |
-| `GIT_UNREADABLE` | 5 | `upgrade`, and a `repo` or `factory` command on a linked repo: Git is there and a read of it fails, such as a damaged repository, a folder Git doesn't trust, or Git itself missing where the folder has a `.git` (for `upgrade`, also a `.git` there and Git answering that the folder isn't in a work tree); `details` `{ path, reason }`, `reason` the first line of Git's error. Never read as no Git, no commit yet, nothing ignored or a missing folder; nothing is written (§5.15, §5.29; 0.21.0) |
-| `PATH_UNREADABLE` | 5 | a linked repo's or a Factory's folder, or a linked repo's `brain-kit.json`, exists and can't be read (no permission, an I/O error); `details` `{ path, reason }`. Never read as missing (§5.29, §5.39; 0.21.0). Also a journaled write (§5.24) whose month's log is there and can't be read: the journal needs it, so nothing is written. A write without a journal finds it out after its files, puts them back and answers `INTERNAL` (§5.24.1) |
+| `GIT_UNREADABLE` | 5 | `upgrade`, `pack` (§5.48.4), and a `repo` or `factory` command on a linked repo: Git is there and a read of it fails, such as a damaged repository, a folder Git doesn't trust, or Git itself missing where the folder has a `.git` (for `upgrade` and `pack`, also a `.git` there and Git answering that the folder isn't in a work tree); `details` `{ path, reason }`, `reason` the first line of Git's error. Never read as no Git, no commit yet, nothing ignored or a missing folder; nothing is written (§5.15, §5.29; 0.21.0) |
+| `PATH_UNREADABLE` | 5 | a file of a context pack (§5.48.4), a linked repo's or a Factory's folder, or a linked repo's `brain-kit.json`, exists and can't be read (no permission, an I/O error); `details` `{ path, reason }`. Never read as missing (§5.29, §5.39; 0.21.0). Also a journaled write (§5.24) whose month's log is there and can't be read: the journal needs it, so nothing is written. A write without a journal finds it out after its files, puts them back and answers `INTERNAL` (§5.24.1) |
 | `TARGET_NOT_EMPTY` | 5 | `init` target is non-empty and `--force` not given |
 | `ALREADY_A_BRAIN` | 5 | `init` target already has `brain.json` |
 | `OUTSIDE_ROOT` | 5 | a write would land outside its allowed root |
-| `BRAIN_DIRTY` | 5 | `upgrade`: uncommitted work conflicts with what the upgrade would write; `details` lists every conflicting path, why and how to resolve it, and the unrelated paths it would leave alone (§5.15, 0103; before 0.16.1, any uncommitted change, 0038) |
-| `GIT_OPERATION_IN_PROGRESS` | 5 | `upgrade`: Git is in the middle of a merge, cherry-pick, revert, rebase or bisect, or has unresolved conflicts; nothing is written (§5.15, 0103) |
-| `BRAIN_CHANGED` | 5 | `upgrade`: a file it planned from, or Git's `HEAD` or uncommitted work, changed between planning and the first write; nothing is written, run it again (§5.15, 0103) |
+| `BRAIN_DIRTY` | 5 | `upgrade`: uncommitted work conflicts with what the upgrade would write; `details` lists every conflicting path, why and how to resolve it, and the unrelated paths it would leave alone (§5.15, 0103; before 0.16.1, any uncommitted change, 0038). `pack`: `.gitignore` ignores a file of the pack (§5.48.4; 0.21.0) |
+| `GIT_OPERATION_IN_PROGRESS` | 5 | `upgrade`, and `pack` (§5.48.4; 0.21.0): Git is in the middle of a merge, cherry-pick, revert, rebase or bisect, or has unresolved conflicts; nothing is written (§5.15, 0103) |
+| `BRAIN_CHANGED` | 5 | `upgrade`: a file it planned from, or Git's `HEAD` or uncommitted work, changed between planning and the first write; nothing is written, run it again (§5.15, 0103). `pack`: a file of the pack changed after the scan, so nothing was committed (§5.48.4; 0.21.0) |
 | `UPGRADE_NOT_COMMITTED` | 5 | `upgrade`: Git refused the upgrade's commit (a hook, or `HEAD` moved); its files are back as they were, and the index too unless the message names what is still staged (§5.15, 0103) |
 | `REPO_NOT_FOUND` | 4 | a `repo` command's repo isn't in `brain.json`, or its `path` isn't a Git working tree (0042) |
 | `REPO_IS_BRAIN` | 4 | `repo add` was given the brain itself (0042) |
@@ -201,7 +201,7 @@ Failure:
 | `PULL_REQUIRED` | 5 | `sync render` for a publication without the run's pull behind it (§5.14.4; 0.20.0) |
 | `LEDGER_NOT_OPEN` | 5 | `inputs close`, `inputs finish`: the run has no ledger that can be read, or the run's log line closed it; `inputs list` gives one (§5.50; 0.20.0) |
 | `INPUT_NOT_SETTLED` | 4 | `inputs close`: the program doesn't see the outcome given, such as a source that isn't there or a budget that isn't spent; `details` `{ id, missing }`; the input stays open (§5.50.4; 0.20.0). `inputs move`: the brain hasn't taken the file in; the file stays where it is (§5.50.8; 0.21.0) |
-| `WRITE_CONFLICT` | 5 | a file appeared at a path the command was creating, after it read the brain (another writer). Nothing is kept (§3.6); re-run the command |
+| `WRITE_CONFLICT` | 5 | a file appeared at a path the command was creating, after it read the brain (another writer), or a file that `pack` or `link` was replacing changed since it was read (0.21.0). Nothing is kept (§3.6); re-run the command |
 | `AGENT_NOT_FOUND` | 3 | `schedule install` found no executable of the brain's agent (`claude`, or `codex` from 0.17.0) on `PATH` to schedule (0051, 0110 §9, §5.21); it replaces `CLAUDE_NOT_FOUND`, with the same exit code |
 | `BRAIN_NOT_GIT` | 3 | `schedule install` with agent `codex` in a brain folder that is not a Git working tree: `codex exec` refuses to run there (§5.21; 0.17.0); from 0.20.0 `secrets scan` there, which has no commit to check (§5.45) |
 | `SCHEDULE_NOT_SET` | 4 | `schedule install` with no job while `settings.schedule` isn't an object: there is no schedule in the brain to install (§5.21; 0.17.0) |
@@ -230,6 +230,8 @@ Failure:
 | `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or whose store didn't save or confirm the token (§5.21.8), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
 | `PACK_NOT_SAFE` | 5 | `pack`: the private-content scan found something private in the pack; `details` names the note or rule and the kind, never the value; no file is written (§5.48; 0.20.0) |
+| `PACK_EDITED` | 5 | `pack`: a file it would replace holds an edit, or a text it has no record of writing; `details` `{ replace, files: [{ path, reason, saved }] }`; nothing is written until `--replace <sha256>` gives the user's yes (§5.48.4; 0.21.0) |
+| `PACK_NOT_COMMITTED` | 5 | `pack`: Git refused the pack's commit, or the commit it made wasn't the scanned files alone and was undone; the earlier files are back; `details` `{ reason, undone, staging_restored }` (§5.48.4; 0.21.0) |
 | `NOTE_WITHHELD` | 4 | the local server: the eligibility rule keeps the note from an app; `reason` `restricted` or `not_eligible`, and nothing else of the note (§5.54.8; 0.21.0) |
 | `NOT_CURRENT` | 4 | the local server: the note is no Area or project of the key layer (§5.54.8; 0.21.0) |
 | `ANSWER_NOT_SAFE` | 5 | the local server: the private-content scan stopped the answer; the kinds and the note's id, never the value (§5.54.5; 0.21.0) |
@@ -514,6 +516,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.48.1 | The key layer, as a pack reads it | [pack.md](cli/pack.md) |
 | 5.48.2 | The text | [pack.md](cli/pack.md) |
 | 5.48.3 | The destinations | [pack.md](cli/pack.md) |
+| 5.48.4 | Replacing, saving and backing up a pack | [pack.md](cli/pack.md) |
 | 5.49 | `brain mine` | [mine.md](cli/mine.md) |
 | 5.50 | `brain inputs`: the run ledger | [inputs.md](cli/inputs.md) |
 | 5.50.1 | The ledger file | [inputs.md](cli/inputs.md) |

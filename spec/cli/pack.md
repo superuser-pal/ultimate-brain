@@ -3,18 +3,19 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 ### 5.48 `brain pack` (0.20.0, decisions [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §5.1, [0123](../../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4, [0116](../../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §4)
 
 ```text
-brain pack <claude|chatgpt>
+brain pack <claude|chatgpt> [--replace <sha256>]
 ```
 
-Writes a **context pack**: what matters to the user now, as one Markdown file that the user uploads by hand to a project in that app and, for ChatGPT, a short form to paste. The brain sends nothing (0015). A pack is not `recall --pack`, the agent's opening context, which keeps its own budget ([memory.md](../memory.md) §5.2).
+Writes a **context pack**: what matters to the user now, as one Markdown file that the user uploads by hand to a project in that app and, for ChatGPT, a short form to paste. The brain sends nothing to the app (0015). A pack is not `recall --pack`, the agent's opening context, which keeps its own budget ([memory.md](../memory.md) §5.2).
 
 In order, the command:
 1. reads the key layer (§5.48.1) through the answer module ([eligibility.md](../eligibility.md) §3), with the brain itself as the caller: the rules from `listReach`, the memories from `openingPack`, and the rest from one new function there, `keyLayer(brain, caller)`, which returns the Areas, projects and people that are in, the decisions, questions and goal each one shows, and the `withheld` count, all under the eligibility rule. The command reads no note around that module;
 2. builds each form's text (§5.48.2) within the destination's limits (§5.48.3);
 3. runs the private-content scan on each text (§5.43.1). A hit in any of them refuses the whole pack with `PACK_NOT_SAFE`: no file is written, and an earlier pack stays as it was;
-4. writes the destination's files, all or none, replacing the earlier ones. A failed write says whether the earlier pack is back (§5.24.1).
+4. replaces the destination's files, all or none, unless one holds an edit of yours that you haven't answered for (§5.48.4). A failed write says whether the earlier pack is back (§5.24.1);
+5. commits those files and nothing else, with the text the scan passed, and backs the brain up as `settings.push` says (0.21.0, §5.48.4).
 
-It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <destination>`) and pushes per `settings.push`. No scheduled job makes a pack: the command is refused while one runs (`NOT_IN_A_JOB`, §4.2).
+It logs nothing. No scheduled job makes a pack: the command is refused while one runs (`NOT_IN_A_JOB`, §4.2).
 
 ```json
 { "data": {
@@ -25,17 +26,20 @@ It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <de
       { "form": "short", "path": "packs/chatgpt-short.md", "size": 1462, "limit": 1500, "unit": "characters" }
     ],
     "left_out": [ { "form": "short", "item": "person", "id": "per-9t2c6m4a", "title": "Carlos Ruiz" } ],
-    "withheld": 1
+    "withheld": 1,
+    "commit": "3f2a91c",
+    "backup": { "state": "done", "reason": null }
 } }
 ```
 
 - `left_out`: every item that didn't fit a form, in the pack's order. `item` is `rule`, `memory`, `area`, `project` or `person`. An Area, a project or a person has its `id` and `title`; a memory its `id` only; a rule only `rule`, its number as in `details` below. A rule's or a memory's text is never printed, since the scan reads only what goes in the pack. Human output lists the same.
 - `withheld`: how many Area, project, person, decision and question notes §5.48.1 would take in and the eligibility rule keeps out. A count only: no id, title or path, in either output. Memories are not counted, as `recall` doesn't count them. A decision or question out for its `stance` is not counted either: the table keeps it out, as it does a draft, and `withheld` tells the user how much the eligibility rule hid, not what the pack leaves out by design.
-- With nothing in the key layer, `files` is `[]`, nothing is written and the human output says `Nothing to put in a pack yet.`
+- `commit` and `backup` (0.21.0): §5.48.4. Making the pack and backing it up are two facts, and the output says both.
+- With nothing in the key layer, `files` is `[]`, `commit` and `backup` are `null`, nothing is written and the human output says `Nothing to put in a pack yet.`
 
 `PACK_NOT_SAFE` has `details` = `[ { "kind", "item", "id", "path" } ]`, one per kind (§5.43.1) and note: the note whose text the line shows, with `item` as above, or `decision`, `question` or `goal`. For a rule it is `{ "kind", "item": "rule", "rule": <n> }`, its place from 1 among the lines `recall --list` gives. Never the value, the line or a title, which may hold the value. The way through is to correct the note (a proposal) or the rule, then make the pack again.
 
-Errors: `USAGE` (no destination, or one not in §5.48.3), `PACK_NOT_SAFE`, `SUPPRESSIONS_UNREADABLE`, `RECOVERY_NEEDED`, and the pin's errors (§5.28). macOS and Windows: no difference. Claude Code and Codex: no difference.
+Errors: `USAGE` (no destination, or one not in §5.48.3), `PACK_NOT_SAFE`, `SUPPRESSIONS_UNREADABLE`, `RECOVERY_NEEDED`, the pin's errors (§5.28), and from 0.21.0 `PACK_EDITED`, `PACK_NOT_COMMITTED`, `BRAIN_CHANGED`, `WRITE_CONFLICT`, `OUTSIDE_ROOT`, `PATH_UNREADABLE`, `GIT_UNREADABLE`, `BRAIN_BUSY`, `GIT_OPERATION_IN_PROGRESS`, `BRAIN_DIRTY` and `GIT_IDENTITY_MISSING` (§5.48.4). macOS and Windows: no difference. Claude Code and Codex: no difference.
 
 #### 5.48.1 The key layer, as a pack reads it
 
@@ -162,3 +166,58 @@ Tokens are memory.md §5.2's estimate, over the whole file. Characters are UTF-1
 - **ChatGPT, the file:** Markdown is listed, and a text file is at most 2 million tokens ([uploading files](https://help.openai.com/en/articles/8555545-uploading-files-and-audio-to-chatgpt)); a project holds 5 files on Free, 25 on Go and Plus, 40 on the other plans ([projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt)), and a pack is one. The smallest window listed is 27K tokens, GPT Instant on Free ([pricing](https://chatgpt.com/pricing)); a pack takes less than half of it.
 - **ChatGPT, the short form:** custom instructions hold 1,500 characters on Free and Go, and 5,000 on the other plans ([custom instructions](https://help.openai.com/en/articles/8096356-chatgpt-custom-instructions)). The short form fits every plan.
 - **A newer pack doesn't replace the file in ChatGPT:** for a file of the same name the app offers "Upload anyway" or "Skip" (the projects page), so the user deletes the old one first.
+
+#### 5.48.4 Replacing, saving and backing up a pack (0.21.0)
+
+**The command owns the pack's commit.** A commit holds exactly the destination's files, with the text the scan of step 3 passed, whatever else is in `packs/` or staged. Until 0.21.0 the skill committed the whole folder. The footprint, the commit on named paths and the staging area put back are `upgrade`'s own (§5.15, "Uncommitted work", items 1 and 7 to 9).
+
+**Before the first write,** in this order. Each refusal writes nothing:
+
+| What | Answer |
+|---|---|
+| A file of the pack that is a symbolic link or a folder, or a `packs` that isn't a folder | `OUTSIDE_ROOT` |
+| A file of the pack that is there and can't be read | `PATH_UNREADABLE`: never read as missing, nor as unedited |
+| Git is there and can't be read | `GIT_UNREADABLE` |
+| Git's index stays locked for 10 seconds | `BRAIN_BUSY` |
+| A merge, rebase or other Git operation in progress, or unresolved conflicts | `GIT_OPERATION_IN_PROGRESS` |
+| `.gitignore` ignores a file of the pack that Git doesn't track | `BRAIN_DIRTY`, with the conflict of `reason` `ignored` |
+| No Git name or email, when there is something to write | `GIT_IDENTITY_MISSING` |
+| A file that holds an edit (below), with no answer for it | `PACK_EDITED` |
+
+A detached `HEAD` and a branch with no commit yet are not refused, as for `upgrade`: the commit goes on that `HEAD`. **A brain outside Git** gets its files and no commit.
+
+**What counts as an edit.** The commit of a pack records what the command wrote, one line per file: `Pack-file: packs/claude.md sha256=<the hash of its text>`. Nothing else keeps a record of a pack: no file, and nothing in the text you upload. For each file, the command reads the version in the folder and, when something else is staged for it, the staged one. A version is the command's own when either holds, line endings aside:
+- it is what the newest `Pack-file` line for that path in `HEAD`'s history records; or
+- it is the text the command would write now in anything but the date, so replacing it loses nothing.
+
+Any other version is an edit, committed or not: `edited` when a line for that path exists, `no-record` when none does and the command can't tell whose text it is. `no-record` is a pack made before 0.21.0 whose content has moved on since, a brain outside Git, or a file of yours under that name. An older pack set back by hand is `edited` too. A file that isn't there has nothing to lose.
+
+**The answer.** `PACK_EDITED` (exit 5) has `details` `{ "replace": "<sha256>", "files": [ { "path": "packs/claude.md", "reason": "edited", "saved": false } ] }`, one entry per file with an edit. `saved` says whether the last commit holds that version, so that Git keeps it after a replacement. No text of the file is printed. The user's yes is `--replace <sha256>`, given that hash: it names exactly the versions the question was about. A file edited again since has another hash, so it is asked about again. With nothing edited the option changes nothing. A no needs no command: the pack stays as it is. What the user wants in every pack belongs in a note or in "My rules"; a copy under another name in `packs/` is never touched.
+
+**Scanned, written and committed are one text.**
+1. Each file is read again right before it is replaced: one that changed since the check is `WRITE_CONFLICT`, as one that appeared is, and stays as it is.
+2. Right before the commit, each file must hold the scanned text, and `HEAD` must be the commit the command started from.
+3. The commit is `pack: <destination>`, on the pack's paths alone. Git's hooks run on it, the secret scan (§5.45) included. The hook's second check (§5.52.2) sees the pack's files alone, so a skill you edited and staged doesn't stop a pack.
+4. The commit is read back before anything is pushed. It must change no other path and hold the scanned text, and so must the folder. A hook that rewrote a file or added one is found here: the commit is undone, only if `HEAD` is still that commit, and never pushed.
+
+A file that changed is never committed as it is. The command stops, and the next run builds and scans again. After a stop the staging area is put back by the rule of `upgrade`'s item 9: an entry is set back only when it is the one this command staged, then it is read again. §5.24.1 says what became of the files: all back, the error is the cause's own (`WRITE_CONFLICT`, `BRAIN_CHANGED`, or `PACK_NOT_COMMITTED` with Git's reason); a file that someone else changed stays as they left it, and the answer is `RECOVERY_NEEDED` with the journal.
+
+`PACK_NOT_COMMITTED` (exit 5) has `details` `{ "reason", "undone", "staging_restored" }`. `undone` is `true` when a commit was made and taken back, `false` when one stands that couldn't be taken back (the message names it and says it wasn't pushed), `"unknown"` when Git's history can't be read after the attempt, so whether one was made isn't known and the message says so, and `null` when none was made. `staging_restored` is `false` when an entry isn't as it was, or the staging area can't be read. The message names each path, as `still-staged` (the pack's version, with the command that takes it out) or `staged` (someone else's, which is left).
+
+**A commit that was made stands,** also when Git reported a failure: `HEAD` is this command's commit on the `HEAD` it started from. It is read back as any other (step 4), and the pack is made.
+
+A command killed between the write and the commit leaves the new files uncommitted. The next run takes them for its own while the brain holds the same, and otherwise asks.
+
+**When nothing changed:** files that already hold the text, with nothing of them left to commit, are neither written nor committed again (`commit` is `null`).
+
+**The backup is a second fact.** `commit` is the short hash of the commit, `null` outside Git or when there was nothing new to commit. `backup` is `{ "state", "reason" }`, or `null` outside Git and with no pack:
+
+| `state` | When |
+|---|---|
+| `done` | `settings.push` is `auto` and the push worked |
+| `remind` | `settings.push` is `remind`: the command never pushes |
+| `failed` | not backed up. `reason` is setup.md §15.1's words: the push failed, the brain is off its working branch (no push is tried), or there is no backup to push to |
+
+A failed backup leaves the pack made and committed, with exit code 0. A push that failed is recorded for `brain status`, and one that works ends that record, as for `upgrade` (§5.15 step 8). With `auto` the push is made even when nothing changed, so that making the pack again also tries its backup again.
+
+**Other readers.** The local server (§5.54) makes, reads and serves no pack: `packs/` holds no note, so no tool of it returns one, and it starts no Git. `brain status` compares the files as before (§5.2).

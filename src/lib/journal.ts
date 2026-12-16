@@ -296,15 +296,16 @@ async function stands(root: string, op: string, what: string, error: unknown): P
   return own.action === "committed";
 }
 
-export interface FileWrite { path: string; content: string; isNew: boolean }
-export interface WriteOptions { log?: readonly LogEntry[]; now?: Date; remove?: readonly string[]; journaled?: boolean }
+export interface FileWrite { path: string; content: string; isNew: boolean; planned?: Buffer }
+export interface WriteOptions { log?: readonly LogEntry[]; now?: Date; remove?: readonly string[]; journaled?: boolean; commit?: () => Promise<void> }
 
-export async function writeAllOrNone(root: string, files: readonly FileWrite[], { log = [], now = new Date(), remove = [], journaled = false }: WriteOptions = {}): Promise<void> {
+export async function writeAllOrNone(root: string, files: readonly FileWrite[], { log = [], now = new Date(), remove = [], journaled = false, commit }: WriteOptions = {}): Promise<void> {
   const written: Written = { kept: [], folders: [] };
   try {
-    await writeChanges(root, files.map(({ path, content, isNew }) => ({ path, action: isNew ? "created" : "updated", content })), written);
+    await writeChanges(root, files.map(({ isNew, ...file }) => ({ ...file, action: isNew ? "created" : "updated" })), written);
     await writeChanges(root, remove.map((path) => ({ path, action: "removed" })), written);
     if (log.length > 0) await writeLog(root, now, log, written);
+    await commit?.();
   } catch (error) {
     throw journaled ? error : await failedWrite(root, "The write", error, written, now);
   }

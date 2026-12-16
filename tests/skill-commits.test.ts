@@ -128,6 +128,25 @@ test("an edit, an added file, a deletion and a sub-agent's edit are each refused
   assert.deepEqual(passes.json.data, { refused: [] });
 });
 
+test("a skill you edited and staged doesn't stop a pack's commit, which holds the pack alone (cli.md §5.48.4)", async (context) => {
+  const w = await world(context);
+  const env = await commandOnPath(context, w.product);
+  await mkdir(join(w.root, "areas"), { recursive: true });
+  await writeFile(join(w.root, "areas/clients.md"), await readFile(join(REPO, "tests/fixtures/brain-acme/areas/clients.md"), "utf8"));
+  assert.equal((await commit(w.root, env)).code, 0);
+  await w.edit();
+  await git(w.root, ["add", "--all"]);
+  const saved = process.env.PATH;
+  context.after(() => { process.env.PATH = saved; });
+  process.env.PATH = env.PATH;
+  const pack = await w.cli(["pack", "claude"]);
+  process.env.PATH = saved;
+  assert.equal(pack.code, 0, pack.stdout);
+  assert.equal((await git(w.root, ["show", "--format=", "--name-only", "HEAD"])).trim(), "packs/claude.md");
+  assert.equal((await git(w.root, ["diff", "--cached", "--name-only"])).trim(), `.agents/skills/${SKILL}`);
+  assert.notEqual((await commit(w.root, env)).code, 0, "the edit itself is still refused");
+});
+
 test("the upgrade's own commit and its revert pass, and so does a brain with no valid lock (§13.11.8)", async (context) => {
   const w = await world(context);
   const env = await commandOnPath(context, w.next);

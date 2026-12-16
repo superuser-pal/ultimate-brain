@@ -30,7 +30,7 @@ import { packageProblem, packageSnapshot, serializeManifest, TREES, type Manifes
 import { planProjects, projectsHuman, projectWarnings, nextLines, skillsDiffer, writeProjects } from "../lib/upgrade-projects.ts";
 import {
   commitOnly, commitSubjects, compare, compareUncommitted, conflictLines, fingerprint, firstChange, gitContext, gitOperation, gitOperationMessage, GitFailure,
-  hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, isCommitOn, leftAsTheyWere, readStatus, restoreIndex, stageOnly, type Footprint, type GitContext, type StatusRead,
+  hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, isCommitOn, leftAsTheyWere, readStatus, restoreIndex, stageOnly, unstageCommand, type Footprint, type GitContext, type StatusRead,
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
 import { listFiles, pruneEmpty, readOptionalBuffer, writeChanges, type Change } from "../lib/tree-files.ts";
@@ -501,8 +501,7 @@ async function notCommitted({ root, now, undo, reason, git, noHead }: Refused): 
   const files = await putBack(root, undo);
   if (files.outcome === "restored" && git.outcome === "restored") return new BrainError("UPGRADE_NOT_COMMITTED", `${refused}. Nothing of the upgrade was kept, and your own changes are untouched. Fix the cause, then run brain upgrade again.`);
   const error = new BrainError("UPGRADE_NOT_COMMITTED", refused);
-  const staged = git.paths.filter((entry) => entry.reason === "still-staged").map(({ path }) => `"${path}"`).join(" ");
-  const unstage = staged === "" ? "" : `Run \`git ${noHead ? "rm --cached" : "restore --staged"} -- ${staged}\` in the brain's folder`;
+  const unstage = unstageCommand(git.paths, noHead);
   if (files.outcome === "restored") {
     const state = git.outcome === "unknown" ? "what Git holds isn't known" : "what Git has staged isn't";
     return new BrainError("UPGRADE_NOT_COMMITTED", `${refused}. Every file is back as it was, but ${state}. ${namedPaths(git.paths)}. ${unstage === "" ? "Look at `git status`" : unstage}, fix the cause, then run brain upgrade again.`, { outcome: git.outcome, paths: git.paths, cause: causeOf(error) });

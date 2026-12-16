@@ -8,7 +8,7 @@ import { removeFile, sha, type Kept, type Written } from "./restoration.ts";
 import { isMissing } from "./unreadable.ts";
 
 export type Action = "created" | "updated" | "removed" | "skipped";
-export interface Change { path: string; action: Action; content?: string | Buffer; planned?: string }
+export interface Change { path: string; action: Action; content?: string | Buffer; planned?: string | Buffer }
 
 const NOISE = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
@@ -40,12 +40,15 @@ export async function writeChanges(root: string, changes: readonly Change[], { k
       continue;
     }
     const before = await bytesIfAny(join(root, path));
-    if (planned !== undefined && before?.toString("utf8") !== planned) throw new BrainError("WRITE_CONFLICT", `${path} changed after this run read it`);
+    if (planned !== undefined && !holds(before, planned)) throw new BrainError("WRITE_CONFLICT", `${path} changed after this run read it`);
     if (hash === null) await removeFile(root, path);
     else await atomicWriteFile(root, path, content!);
     kept.push({ path, hash, before });
   }
 }
+
+const holds = (bytes: Buffer | null, planned: string | Buffer): boolean =>
+  bytes !== null && (typeof planned === "string" ? bytes.toString("utf8") === planned : bytes.equals(planned));
 
 async function mergeOtherCase(root: string, created: Kept, kept: Kept[]): Promise<void> {
   const removed = kept.find((entry) => entry.hash === null && entry.path !== created.path && entry.path.toLowerCase() === created.path.toLowerCase());

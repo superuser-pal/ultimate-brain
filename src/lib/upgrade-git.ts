@@ -156,10 +156,10 @@ export async function gitOperation(root: string, unmerged: boolean): Promise<str
   return unmerged ? "conflicts" : null;
 }
 
-export function gitOperationMessage(operation: string): string {
+export function gitOperationMessage(operation: string, command = "brain upgrade"): string {
   return operation === "conflicts"
-    ? "Git has unresolved conflicts. Finish it or abort it, then run brain upgrade again."
-    : `Git is in the middle of a ${operation}. Finish it or abort it, then run brain upgrade again.`;
+    ? `Git has unresolved conflicts. Finish it or abort it, then run ${command} again.`
+    : `Git is in the middle of a ${operation}. Finish it or abort it, then run ${command} again.`;
 }
 
 async function gitPath(root: string, name: string): Promise<string> {
@@ -214,6 +214,11 @@ export async function restoreIndex(root: string, context: GitContext, paths: rea
   return paths.filter((path) => after.get(path) !== before.get(path)).map((path) => ({ path, reason: after.get(path) === ours.get(path) ? "still-staged" : "staged" }));
 }
 
+export function unstageCommand(left: ReadonlyArray<{ path: string; reason: string }>, noHead: boolean): string {
+  const paths = left.filter(({ reason }) => reason === "still-staged").map(({ path }) => `"${path}"`).join(" ");
+  return paths === "" ? "" : `Run \`git ${noHead ? "rm --cached" : "restore --staged"} -- ${paths}\` in the brain's folder`;
+}
+
 export async function stageOnly(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
   await git(root, ["add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
   return indexEntries(root, context, paths);
@@ -221,7 +226,7 @@ export async function stageOnly(root: string, context: GitContext, paths: readon
 
 export async function isCommitOn(root: string, parent: string | null, subject: string): Promise<boolean> {
   if ((await headCommit(root)) === parent) return false;
-  return (await git(root, ["log", "-1", "--format=%P%n%s"])).stdout.toString("utf8").trimEnd() === `${parent ?? ""}\n${subject}`;
+  return (await git(root, ["log", "-1", "--no-show-signature", "--format=%P%n%s"])).stdout.toString("utf8").trimEnd() === `${parent ?? ""}\n${subject}`;
 }
 
 export async function commitOnly(root: string, paths: readonly string[], message: string): Promise<void> {

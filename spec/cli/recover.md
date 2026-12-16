@@ -56,7 +56,7 @@ For a path of `kept`, the check is: it holds its earlier text (nothing to do); i
 | `committed-since` | was committed, or taken out of Git, since the write began |
 | `no-proof` | is in an older journal that doesn't say what the write left, and differs from the last commit |
 | `not-undone` | is still the write's own after a restore that failed |
-| `still-staged` | is back, and the failed upgrade's version of it is still in the staging area (§5.15, Uncommitted work item 9; never from `recover`) |
+| `still-staged` | is back, and the version of the failed `upgrade` or `pack` is still in the staging area (§5.15, Uncommitted work item 9; §5.48.4; never from `recover`) |
 | `unreadable` | couldn't be read |
 
 The message names the paths and the two ways on, and never quotes a file. For `not-restored`: put each named file back as the last commit has it (after copying out what is worth keeping) and run `brain recover` again, or delete the journal to leave every file as it is now. For a journal of earlier text the first way is to remove the file, after copying out what is worth keeping, and run `brain recover` again: the earlier text is in the journal, not in the last commit. For `unknown`: make it readable and run it again.

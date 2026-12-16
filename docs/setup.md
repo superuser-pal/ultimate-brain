@@ -403,9 +403,11 @@ The brain changes a row of yours only if you allowed it for that database, and t
 
 ### A context pack for ChatGPT or Claude
 
-A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing.
+A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing to the app.
 
-Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder.
+Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder. Your agent saves the pack's files with it, and nothing else you keep in `packs/`. They are backed up as your backup setting says.
+
+If you changed a pack by hand, your agent asks before it replaces it. To have something in every pack, put it in a note or in your rules.
 
 - **ChatGPT:** in your ChatGPT project, delete the old `chatgpt.md` first, since a new file doesn't replace it. Add `packs/chatgpt.md` to the project's files. Then copy the text of `packs/chatgpt-short.md`, a short form of at most 1,500 characters, into ChatGPT's custom instructions.
 - **Claude:** in your claude.ai project, remove the old `claude.md` or `claude.txt`, then add `packs/claude.md` to its files. If Claude refuses the file, upload a copy named `claude.txt`.
