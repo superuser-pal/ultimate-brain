@@ -500,7 +500,7 @@ From 0.21.0, in a session started in your brain, Claude Code's file reading refu
 - **How to change it:** to let Claude Code read a `.env` in your brain, take the line `"Read(//**/.env)"` out of that list, or ask Claude Code to do it. `brain upgrade` never puts back a line you removed.
 - **What it doesn't stop:** this is a backstop, not a wall. A script, or a search through a whole folder, can still read one of these files without naming it. Files with other names, such as `.env.local`, and sessions you start in another folder aren't covered.
 - **In Codex:** nothing is refused. Codex doesn't read this file, and your brain gives it no such limit.
-- **If you turned on Claude Code's sandbox:** its commands can't read `~/.ssh`, `~/.aws` and the other named files either, so a `git push` over SSH or an `npm` command that needs your sign-in can fail inside it.
+- **If you turned on Claude Code's sandbox:** its commands can't read `~/.ssh`, `~/.aws` and the other named files either, so a `git push` over SSH or an `npm` command that needs your sign-in can fail inside it. They can't write your brain's `.claude/skills/` folder, so run `brain upgrade` and `brain skills own` in your own terminal.
 
 ### A save that was stopped
 
