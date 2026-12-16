@@ -559,7 +559,7 @@ CC-588 hands this table to the release owner.
 - At the release handoff the owner confirms each item is applied and its diagram matches, or reports it as outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-602 · A Drive file set back to an earlier text is a new version · `in progress`
+### CC-602 · A Drive file set back to an earlier text is a new version · `done` (#731)
 **Release:** 0.21.0
 **Changelog:** A Google Drive file set back to an earlier text now comes in as a new version, so your brain no longer keeps the value in between as the latest.
 **Output:** Found by CC-587: a file pulled at EUR 45, then at EUR 60, then set back to EUR 45 kept EUR 60 as its newest version. [0161](../decisions/0161-a-changed-drive-file-is-compared-with-the-version-it-replaces.md) amends [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §2: a pulled Drive file that replaces an earlier version is compared only with that version, and its first pull still with every source. The contract, one condition in `src/lib/note-new.ts`, and CC-587's Drive case on the new behaviour.
