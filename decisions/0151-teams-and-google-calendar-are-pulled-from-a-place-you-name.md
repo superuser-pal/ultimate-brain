@@ -5,7 +5,7 @@
 **Release:** 0.21.0
 **Amends:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §2 and §3 (of the apps moved to 0.21.0, Teams and Google Calendar come in, the others move again); [0141](0141-the-tag-is-checked-on-every-pull.md) (what the check reads when the tag is a place); [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §2 (a version replaces only a source of its own key)
 **Keeps:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, every rule; 0125 §1 and 0150 §1 (an app is pulled in a session only); 0141's check on every pull; [0015](0015-notion-access-via-mcp.md); [0104](0104-product-design-principles.md); [0148](0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md)
-**Amended by:** —
+**Amended by:** [0155](0155-slack-is-pulled-from-a-channel-you-name.md) (2026-12-15; 0.21.0): §2's place rule covers Slack, whose tag is a channel you name
 
 ## Context
 
@@ -34,7 +34,7 @@ The question of which apps to build was asked and had no answer when the build s
   - **Google Calendar:** the calendar the reply names. A reply naming another calendar refuses the rule.
   - **Teams:** the channel or chat the reply gives for the message. When it gives none, the one the tool was asked to read. The item's key holds the same place, and the CLI refuses the rule when the two differ.
 - **Never from a search.** A search runs across places, so it proves none. Only a tool that reads one named place lists items for a pull.
-- **The limit, said plainly.** Neither vendor publishes the arguments or the reply of its Teams tool. If a Teams reply doesn't name its channel, the check rests on the tool having read the one asked for.
+- **The limit, said plainly.** Neither vendor publishes the arguments or the reply of its Teams tool. If a Teams reply doesn't name its channel, the check rests on the tool having read the one asked for. For Google Calendar the check rests on the tag the agent writes from the reply: an event's key is `app:calendar/<event id>`, which holds no calendar, so the CLI has nothing to compare the tag with.
 
 ### 3. A pulled item keeps its own history
 

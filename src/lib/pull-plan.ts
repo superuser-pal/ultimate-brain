@@ -87,13 +87,17 @@ function isRow(rule: PullRule): rule is Extract<PullRule, { entry: DatabaseEntry
   return "entry" in rule;
 }
 
+function isChat(rule: PullRule): boolean {
+  return rule.kind === "slack" || rule.kind === "teams";
+}
+
 function tagOf(rule: PullRule): string {
   return isRow(rule) ? "checked" : rule.rule.tag;
 }
 
 function carriesTag(rule: PullRule, item: ListedItem): boolean {
   const tag = tagOf(rule);
-  return item.tags.includes(tag) && (rule.kind !== "teams" || item.id!.startsWith(`${tag}/`));
+  return item.tags.includes(tag) && (!isChat(rule) || item.id!.startsWith(`${tag}/`));
 }
 
 function neverLines(rule: PullRule): string[] {
@@ -211,7 +215,7 @@ function newestSource(notes: readonly Note[], key: string): Note | undefined {
 }
 
 function alreadyIn(rule: PullRule, item: JudgedItem, source: Note): boolean {
-  if (rule.kind === "slack" || rule.kind === "teams") return true;
+  if (isChat(rule)) return true;
   if (isRow(rule)) return source.attributes.content_hash === item.contentHash;
   return time(item.planned.changed!) <= time(String(source.attributes.captured));
 }
