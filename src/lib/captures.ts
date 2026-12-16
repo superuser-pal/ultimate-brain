@@ -28,8 +28,14 @@ const sameWords = (left: Omit<Capture, "key">, right: Omit<Capture, "key">): boo
 export async function saveCapture(root: string, capture: Capture, now: Date, home?: string, files: FileSystem = { link, rename }): Promise<SavedCapture> {
   const folder = await captureRoot(root, home);
   const name = nameFor(capture.key);
-  const earlier = await savedBefore(folder, name, capture);
-  if (earlier !== null) return earlier;
+  try {
+    return await savedBefore(folder, name, capture) ?? await savedNow(folder, name, capture, now, files);
+  } finally {
+    await removeLeftovers(join(folder, CAPTURES_FOLDER), name);
+  }
+}
+
+async function savedNow(folder: string, name: string, capture: Capture, now: Date, files: FileSystem): Promise<SavedCapture> {
   try {
     await ensureDirectory(folder, CAPTURES_FOLDER);
     const same = await wordsWaiting(join(folder, CAPTURES_FOLDER), name, capture);
@@ -39,8 +45,6 @@ export async function saveCapture(root: string, capture: Capture, now: Date, hom
     const landed = await savedBefore(folder, name, capture);
     if (landed !== null) return landed;
     throw new BrainError("CAPTURE_NOT_SAVED", `The capture couldn't be written (${codeOf(error) || "unexpected error"})`);
-  } finally {
-    await removeLeftovers(join(folder, CAPTURES_FOLDER), name);
   }
 }
 

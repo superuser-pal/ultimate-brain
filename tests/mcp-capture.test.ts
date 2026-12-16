@@ -65,6 +65,15 @@ test("a write stopped halfway leaves no file under the name, and the next call o
   assert.deepEqual(await waiting(world), [name]);
 });
 
+test("a server stopped between saving and clearing leaves a hidden file, which the same call again removes though the capture is already saved", async (context) => {
+  const world = await desktopWorld(context);
+  await ask(world.dir, "capture", THOUGHT);
+  const [name] = await waiting(world);
+  await writeFile(join(world.drop, "claude-desktop", `.${name}.99.abc.tmp`), "left behind");
+  assert.equal((await ask(world.dir, "capture", THOUGHT)).already_saved, true);
+  assert.deepEqual(await waiting(world), [name]);
+});
+
 test("two calls of one key at once leave one capture, and both say it is saved", async (context) => {
   const world = await desktopWorld(context);
   const clients = [startServer(context, world.dir, world.home), startServer(context, world.dir, world.home)];
