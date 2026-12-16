@@ -335,8 +335,8 @@ JSON files of the brain, committed, never notes (cli.md §3.7) and never publish
 |---|---|---|
 | `app` | ✔ | `gmail`, `drive`, `slack`, `teams` or `calendar`, the file's name |
 | `take` | ✔ | what to take, in your words, 1 to 300 characters |
-| `tag` | ✔ | what the connector filters on: the Gmail label's display name; the Drive folder's id; `saved` for Slack; the Teams channel's or chat's id; the calendar's id |
-| `tag_name` | ✔ | the tag as you see it: the label's, folder's, channel's, chat's or calendar's name, `saved items` |
+| `tag` | ✔ | what the connector filters on: the Gmail label's display name; the Drive folder's id; the Slack channel's id (0.21.0, [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md); `saved` before); the Teams channel's or chat's id; the calendar's id |
+| `tag_name` | ✔ | the tag as you see it: the label's, folder's, channel's, chat's or calendar's name |
 | `area` | ✔ | the default Area (`area-` id, which must exist) |
 | `areas` | — | `drive` only: `[ { "folder": "<subfolder id>", "area": "area-…" } ]`, an Area per subfolder, each folder once; a file takes the Area of its nearest listed folder, else `area` |
 | `never` | — | what never to take, in your words: up to 20 lines of 1 to 200 characters; absent means none |

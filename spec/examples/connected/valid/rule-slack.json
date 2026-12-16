@@ -1,0 +1,10 @@
+{
+  "app": "slack",
+  "take": "Messages I forward about clients",
+  "tag": "C0123ABCD",
+  "tag_name": "for-the-brain",
+  "area": "area-2m7c4h8n",
+  "when": "catch-up",
+  "check": { "state": "new" },
+  "updated": "2026-12-15T09:10:00Z"
+}
