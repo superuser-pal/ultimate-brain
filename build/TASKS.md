@@ -258,7 +258,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** a `test-macos` job in the CI workflow, running what `test` runs; `merge-ready` waits for it as it waits for `test` and `test-windows` (decision 0124); the scheduler's launchd tests run there for real where they are skipped elsewhere. The PR names the cost in minutes per push and, if the author asks, runs the job on `main` and on a label instead of on every push.
 **Acceptance:** the job passes on the PR's head; a test known to differ on macOS is named or fixed; `merge-ready` reads the three jobs; `docs/releasing.md` and AGENTS.md's line on CI say so; the leak and PR format checks pass.
 
-### CC-527 · The skills and the guides for 0.21.0, through the fork · `todo`
+### CC-527 · The skills and the guides for 0.21.0, through the fork · `in progress`
 **Release:** 0.21.0
 **Changelog:** Claude Desktop reads your brain through its extension, your own version of a skill survives an upgrade, and the guides explain both.
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8: one fork release with the skill texts CC-381 left for 0.21.0 (the server's and the packs' instructions, a capture from Claude Desktop shown at the next session and taken in only on a yes, the refusal's words and the upgrade's comparison for your own skills) and those of CC-461, CC-462, CC-500, CC-523 and CC-524, vendored as one snapshot whose CLI range names 0.21.0; then the guides: installing the desktop extension, your own skills through an upgrade, the `reach` field, and U-55's second part.
