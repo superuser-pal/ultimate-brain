@@ -986,7 +986,7 @@ The generated block contains these sections in this order; a section with no ite
 - **Section 4:** in place of `accepted`: `- 2026-12-05 — [Use Stripe](<path>) (from Vendor report)`. `provisional` and `contested` follow it, since they say something the document doesn't: `(from Vendor report, contested)`.
 - **Section 5:** in the question's label: `(from Vendor report)`, and on a risk `(risk, from Vendor report)`.
 - **`<document>`** is the `title` of the source it was taken from: the note's `sources` of kind `document`. A source has no author field, so no author is named. The title is on one line, as plain text with its brackets escaped; one over 50 characters is cut at the last word that fits, with `…`.
-- **With no clear title** it is `someone else's document`: when no source of the note is a `document`, when its document sources have different titles (two versions with one title are one document), or when the exclusion rule leaves the source or its title out.
+- **With no clear title** it is `someone else's document`: when no source of the note is a `document`, when its document sources have different titles (two versions with one title are one document), when the exclusion rule leaves the source or its title out, or when a published view would name a source that stays on your computer (`reach`, §16).
 - The source is not linked. When its title is shown, its id is in `generated_from`, so the view is withheld if you exclude that source later (cli.md §5.13.1).
 
 6. `## Recent meetings` — meetings whose `projects` contains the project; sorted by `date` descending, then id; at most 5: `- <date> — [<title>](<path>)`.

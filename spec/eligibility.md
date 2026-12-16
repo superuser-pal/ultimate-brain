@@ -284,7 +284,7 @@ The server for Claude Desktop (cli.md §5.54) is one more reader under §2, with
 
 ## 18. A note that stays on your computer (`reach: local`, 0.21.0, decision [0157](../decisions/0157-one-field-keeps-a-note-on-your-computer.md))
 
-`reach: local` (schema §3.1) keeps a note off every surface that leaves the computer: Notion, the local server (§17) and the context packs. The agent in a brain session reads it as before: `query`, `recall`, `reflect`, `status`, `index.md` and the proposals don't change, and neither does a linked repository's session on this computer.
+`reach: local` (schema §3.1) keeps a note off every surface that leaves the computer: Notion, the local server (§17) and the context packs. The agent in a brain session reads it as before: `query`, `recall`, `reflect`, `status`, `index.md` and the proposals don't change, and neither does a linked repository's session on this computer. What only this computer keeps or moves doesn't change either: the count of memories delivered (memory.md §9) and `inputs move` (cli.md §5.50.8).
 
 **18.1 It only removes.** §2 decides first, over every note of the brain, the local ones included. Then each surface below drops what is local from what §2 left. So the field never makes a withheld note visible, and a local source still counts in the lineage of what rests on it.
 

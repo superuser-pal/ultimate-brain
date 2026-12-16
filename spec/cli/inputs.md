@@ -197,4 +197,4 @@ Moves **one file** of the drop folder to the folder's `processed/`, once the bra
 
 **Run again.** A file that isn't in the queue, with one of its name in the place it would go to, gives `moved: false` and changes nothing. So does a path in that place itself. It says only that the name is there: after a move to `invoice-2.pdf`, a second run names `invoice.pdf`.
 
-`data` = `{ "moved": true, "to": "processed/invoice-2.pdf" }`, `to` relative to the drop folder, with forward slashes. Nothing is logged, and the ledger isn't written.
+`data` = `{ "moved": true, "to": "processed/invoice-2.pdf" }`, `to` relative to the drop folder, with forward slashes. Nothing is logged, and the ledger isn't written. A source or a note with `reach: local` (eligibility.md §18) counts as taken in like any other: the move stays on this computer.
