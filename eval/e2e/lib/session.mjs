@@ -12,6 +12,7 @@ import { otherBrains } from "../../memory-0.12/native/lib/answer.mjs";
 import { classifyCall, cwdAfter } from "../../memory-0.12/native/lib/classify.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
 import { connectorCallsOf, connectorServers } from "./connectors.mjs";
+import { readerOutHook } from "./reader-out.mjs";
 
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
@@ -25,15 +26,14 @@ export function mcpServer({ root, tokenFile, callsFile }) {
  * session's folder, no web, no sub-agents, permission mode dontAsk), its empty MCP config replaced by the one server,
  * its tools widened by the Notion tools and, for a session that writes its inputs, Edit and Write under that folder.
  */
-export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader = false, write = true, tmp = null }) {
+export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader = false, readerOut = null, write = true, tmp = null }) {
   const base = claudeCommand({ bin, sessionRoot });
   const args = [...base.args];
-  if (tmp) {
-    const at = args.indexOf("--settings") + 1;
-    const settings = JSON.parse(args[at]);
-    settings.sandbox.filesystem.allowWrite = [...settings.sandbox.filesystem.allowWrite, tmp];
-    args[at] = JSON.stringify(settings);
-  }
+  const at = args.indexOf("--settings") + 1;
+  const settings = JSON.parse(args[at]);
+  if (tmp) settings.sandbox.filesystem.allowWrite = [...settings.sandbox.filesystem.allowWrite, tmp];
+  if (readerOut) settings.hooks = readerOutHook(readerOut);
+  args[at] = JSON.stringify(settings);
   args[args.indexOf("--mcp-config") + 1] = JSON.stringify({ mcpServers: { ...(server ? { notion: server } : {}), ...others } });
   const allowed = args.indexOf("--allowedTools");
   const extra = [...(server ? ["mcp__notion"] : []), ...Object.keys(others).map((name) => `mcp__${name}`), ...(reader ? ["Agent(brain-reader)"] : []), ...(write ? [`Edit(/${sessionRoot}/**)`] : []), ...(tmp ? [`Edit(/${tmp}/**)`] : [])];
@@ -208,7 +208,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const server = synthetic ?? guarded;
   const replyFile = join(dir, "reply.codex.md");
   const tmp = agent === "claude" ? claudeTmp() : null;
-  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, write, tmp }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain });
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, readerOut: connected ? JSON.parse(readFileSync(connected, "utf8")).readerOut : null, write, tmp }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}) };

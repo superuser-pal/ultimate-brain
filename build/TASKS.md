@@ -157,7 +157,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `todo` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
-| CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `todo` |
+| CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
 | CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
@@ -497,7 +497,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - Reminder mode never pushes. A failed backup is reported as such beside a pack that was made.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `todo`
+### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `done` (#726)
 **Release:** 0.21.0
 **Changelog:** In Claude Code, a labelled email whose protected reader can't start is left for your next session and named, and the rest of your mail still comes in.
 **Output:** [0148](../decisions/0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md) §1 keeps mail bodies out of a Claude Code session, while the reader's skill text tells the session to read the text itself when the reader can't start. A technical failure must never widen access. Contract first in `spec/capture-and-review.md` §16, with no change to 0148.
@@ -506,10 +506,12 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - **Both** check each message against the currently eligible labelled ids before opening it.
 
 The rule for other inputs read without a reader is unchanged. The skill text goes in CC-527's fork release.
+**On the candidate (0118 §2):** the live run is on 0.21.0's candidate, once CC-527 has vendored the skill text, and 0.21.0 isn't released while one of these fails: in Claude Code `--scenarios r-pull-reader-out,r-pull-label-removed,r-pull-retry`, and once in Codex `--agents codex --plan once --scenarios r-pull-label-removed,r-pull-retry`, since Codex has no reader. The short check runs Claude Code only, so the Codex run is a command of its own.
+
 **Acceptance:**
 - Scenarios (`since` 0.21.0) on the synthetic Gmail cover a reader that can't start, a label removed between listing and reading, a partial success and the retry.
-- They run in Claude Code and once in Codex for this task. 0144 §3's short check is otherwise unchanged.
-- In Claude Code no session call returns a message body. In both agents every opened id was eligible when it was opened.
+- Each scenario's judge is tested both ways in `tests/e2e-connected.test.mjs`: it passes a good session and fails each bad one. 0144 §3's short check is otherwise unchanged.
+- The judge fails a session that returns a message body in Claude Code, and a session that opens an id that wasn't eligible in either agent: "r-pull-reader-out passes when the mail waits…", "r-pull-label-removed passes in both agents…" and "r-pull-retry starts after a pull…".
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
