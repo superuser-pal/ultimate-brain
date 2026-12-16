@@ -431,6 +431,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.14.11 | `brain sync wording` | [sync-wording.md](cli/sync-wording.md) |
 | 5.14.12 | `brain sync properties` | [sync-properties.md](cli/sync-properties.md) |
 | 5.15 | `brain upgrade` | [upgrade.md](cli/upgrade.md) |
+| 5.15.1 | What needs your answer first | [upgrade.md](cli/upgrade.md) |
 | 5.16 | `brain repo` | [repo.md](cli/repo.md) |
 | 5.17 | `brain source full-text` | [source-full-text.md](cli/source-full-text.md) |
 | 5.18 | `brain report new` and `brain report fix` | [report.md](cli/report.md) |
@@ -493,6 +494,10 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
 | 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
 | 5.51 | `brain log find` | [log-find.md](cli/log-find.md) |
+| 5.52 | `brain skills` | [skills.md](cli/skills.md) |
+| 5.52.1 | What the agent does with them | [skills.md](cli/skills.md) |
+| 5.52.2 | `skills check`: the commit hook's second check | [skills.md](cli/skills.md) |
+| 5.53 | `brain migration`: the record of a Notion migration | [migration.md](cli/migration.md) |
 
 ## 6. Standard sequences (for skills)
 
