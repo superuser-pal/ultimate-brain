@@ -529,7 +529,7 @@ The how-to skill's copy of any changed guide line goes with CC-527.
 - Existing or new tests show a current and an older template version read correctly, a Gmail pull refused with the switch off, and a query logged in the home brain and not from a linked repository.
 - Relative links resolve. The leak and PR format checks pass.
 
-### CC-587 · Each connector has a test that only it could fail (AR-18) · `todo`
+### CC-587 · Each connector has a test that only it could fail (AR-18) · `in progress`
 **Release:** 0.21.0
 **Changelog:** development only: every app the brain can pull from has tests for its own edge cases beside the rules all of them share.
 **Output:** Reuse the fixtures and fake connectors of the end-to-end run. Open with a table of supported combinations by connector, agent and execution mode, where an unverified one such as Slack in Codex is named as unverified. Then fill the gaps in two sets.
