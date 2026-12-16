@@ -10,6 +10,7 @@
 **Amended by:** [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (2026-12-16; 0.23.0): §8: CC-500, the rules block split, leaves 0.21.0 for 0.23.0
 **Amended by:** [0165](0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md) (2026-12-16; 0.23.0): §10: what a finished task taught you, offered at catch-up, joins 0.23.0
 **Amended by:** [0166](0166-save-this-chat-a-short-handoff-you-approve-once.md) (2026-12-16; 0.23.0): §10: "Save this chat" joins 0.23.0
+**Amended by:** [0167](0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16; 0.22.0): §9: 0.22.0 also repairs the databases you keep and tests a large Notion space, and the manifest holds views and page sections
 
 ## Context
 
