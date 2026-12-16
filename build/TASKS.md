@@ -159,7 +159,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `todo` |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
-| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `todo` |
+| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -529,7 +529,7 @@ The how-to skill's copy of any changed guide line goes with CC-527.
 - Existing or new tests show a current and an older template version read correctly, a Gmail pull refused with the switch off, and a query logged in the home brain and not from a linked repository.
 - Relative links resolve. The leak and PR format checks pass.
 
-### CC-587 · Each connector has a test that only it could fail (AR-18) · `in progress`
+### CC-587 · Each connector has a test that only it could fail (AR-18) · `done` (#729)
 **Release:** 0.21.0
 **Changelog:** development only: every app the brain can pull from has tests for its own edge cases beside the rules all of them share.
 **Output:** Reuse the fixtures and fake connectors of the end-to-end run. Open with a table of supported combinations by connector, agent and execution mode, where an unverified one such as Slack in Codex is named as unverified. Then fill the gaps in two sets.
