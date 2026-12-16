@@ -537,7 +537,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
     let session, checks, lost = [];
     try {
-      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null }));
+      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills) }));
       sessions[agent]++;
       for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
       const rows = (await readRows(guard, ctx.state)).rows;

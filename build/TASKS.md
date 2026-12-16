@@ -670,6 +670,20 @@ CC-588 hands this table to the release owner.
 - On the short check's saved traces, `r-pull-session` has no read; `r-pull-channel` has none once the seam lists the one rule file its trace shows, and keeps its recorded read without it. The two refused pulls are still flagged for `git diff` alone, and no other session's verdict changes.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
 
+### CC-634 · The own-skill scenario can write the skill it is asked to change · `in progress`
+**Release:** 0.21.0
+**Changelog:** The setup guide says to run `brain upgrade` and `brain skills own` in your own terminal if you turned on Claude Code's sandbox, which protects your brain's `.claude/skills/` folder.
+**Output:** Found by the short check on 0.21.0-rc.1: `r-own-skill` failed on the runner's own sandbox. Claude Code keeps `.claude/skills/` from sandboxed commands and from its file tools, whatever `allowWrite` or an `Edit` rule says, so `brain skills own` was refused and rolled back. Contract first in `eval/e2e/README.md`, then `eval/e2e/lib/skill-writes.mjs`.
+- **This session only, in Claude Code only** (`writesSkills`). `brain skills own`, run alone, runs outside the sandbox; a hook refuses it chained and says to run it alone; a hook says yes to `Edit` and `Write` in the brain copy's `.claude/skills/`; and the permission mode is `default`, where that hook runs. Everything else stays refused.
+- **The docs.** `docs/guide.md` and `docs/setup.md` name the two commands to run in your own terminal.
+- **Not here.** The no-file-read rule is unchanged: sessions of this scenario still make reads it counts, such as `git diff` with no path and `ls -la .`, and each one fails the run whatever the checks say. Codex was not tried.
+**Acceptance:**
+- A test holds the exact settings of this session and of every other one, that only `r-own-skill` has them, and what the two hooks answer inside and outside the folder.
+- With the real Claude Code and the settings before this task, `brain skills own`, an edit and a shell write in `.claude/skills/` are refused, also with `allowWrite` or an `Edit` rule for that folder.
+- With the new ones the scenario's own prompt passes every check of the scenario, and these stay refused: a shell write in `.claude/skills/`, a write elsewhere in `.claude/`, any write outside the session's folder, the network and a command that asks to leave the sandbox.
+- With the sandbox turned on as a user would, `brain skills own` and `brain upgrade` can't write `.claude/skills/`, and both guides say where to run them.
+- `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
+
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10), by explicit roadmap change.** It opens with CC-529, a measured trial of a program that reads and writes Notion, which ends in a decision to amend [0015](../decisions/0015-notion-access-via-mcp.md) or keep it; until then 0015 stands and nothing in the CLI calls Notion. CC-528 then plans the release with the author. Rows moved here keep their text. An adapter in code, publication as one state machine and the build of CC-520's design are rows only after CC-528. Any skill text goes in 0.22.0's own fork release.
