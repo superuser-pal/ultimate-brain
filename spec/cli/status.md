@@ -139,6 +139,29 @@ A key is **withdrawn** when its condition no longer holds: the next good run of 
 
 **How a session uses it.** The next attended session (any skill that opens with `status`) says each `attention.warnings` message in one line, run problems and missed runs first, **at most 3 lines** (#550 default 3), then `<k> more: say "show my brain's warnings".` It never repeats an acknowledged one or an off-by-choice one. Human output (without `--json`) prints the same lines after the setup line. This replaces the schedule line above, whose three cases are `schedule-not-installed:<job>`, `schedule-mismatch` and `schedule-not-recorded`.
 
+**Do the installed version, the brain and the Notion space match? (0.21.0, decision [0123](../../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §6; #550 contract default 30).** `version_check` (always present) compares three versions, offline, and names **the one thing** that fixes a mismatch. CC-455's contract, built by CC-456.
+
+```json
+"version_check": { "state": "brain_older", "running": "0.22.0", "recorded": "0.21.0", "template": "0033", "newest_migration": "0034", "open_migration": null, "fix": "brain upgrade" }
+```
+
+`running` is the installed version, `recorded` the brain's (§5.15.1, "The recorded version"; `null` without a valid lock), `template` `notion.template_version`, `newest_migration` the highest number in the package's `notion/migrations/`, `open_migration` the number of a record in `_migrations/` with no outcome (§5.53). `state` is the first that applies:
+
+| `state` | When | `fix` | Message |
+|---|---|---|---|
+| `cli_older` | `running` is lower than `recorded` | `npm install -g ultimate-brain@<recorded>` | `This brain was last upgraded by <recorded>, and the installed version is <running>: run <fix>.` |
+| `brain_older` | `running` is higher than `recorded`, or there is no lock | `brain upgrade` | `The installed version is <running>, and this brain was last upgraded by <recorded>: run brain upgrade.` (`and this brain was never upgraded by it` with no lock) |
+| `migration_open` | `open_migration` is set | `say "continue Notion migration <NNNN>"` | `Notion migration <NNNN> stopped halfway: say "continue Notion migration <NNNN>", or "undo" it.` |
+| `space_newer` | `template` is higher than `newest_migration` | with an `applied` record of that migration: `say "undo Notion migration <NNNN>"`; else `npm install -g ultimate-brain@latest` | `Your Notion space has migration <template>, and this version knows them up to <newest_migration>: <fix>.` |
+| `space_older` | `template` is lower than `newest_migration` | `say "apply the Notion migrations"` | `Your Notion space is <n> migrations behind: say "apply the Notion migrations".` (`1 migration`) |
+| `ok` | none of these | `null` | — |
+
+- A `template` that is absent is unknown: the last two space states are skipped, never guessed. So is a package folder that can't be read. A record in `_migrations/` that can't be read counts as open.
+- With the program run from a source checkout, which can't upgrade a brain (`UNRELEASED_BUILD`), the first two rows are skipped.
+- The order is the order to fix them in: the program first, then the brain, then Notion. After a fix, the next `status` names what is left.
+- **In `attention.warnings`,** two keys: `migration-open` for `migration_open`, **never** acknowledgeable (a half-changed space); and `version-mismatch` for the other four, acknowledgeable, with `state`, `running`, `recorded`, `template` and `newest_migration` as its facts. `version-mismatch` is left out while `skills-invalid` stands, whose message already names the fix.
+- The version is **compared, not installed:** `status` changes nothing, and the agent runs a fix only on your yes.
+
 `product.path` (always present) is the absolute, symlink-resolved folder of the installed `ultimate-brain` package that is running: the folder holding its `package.json`, or the product repo's root when the CLI runs from source. The Notion build files ship under it, so a skill or a message names them as `<product.path>/<file>`: `notion/CHECKLIST.md`, `notion/prompts/`, `notion/modules/`, `notion/migrations/`, the other `notion/*.md` guides, and `docs/notion-space-design.md`. So does the offline check of a Skills database's pages against those files, `scripts/skills-pages-check.mjs`, the only script that ships (CC-422): `node "<product.path>/scripts/skills-pages-check.mjs" <pages.json>`.
 
 **Setup (0078, [setup.md](../setup.md) §5).** `setup` (always present) is computed offline: no network call, Git read only through `git config` and `git remote get-url origin` in the brain folder (`branch`, below, reads Git through its own commands).

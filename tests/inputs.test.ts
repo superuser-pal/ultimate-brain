@@ -649,6 +649,35 @@ test("an empty capture or a wrong quote that note new refuses leaves its input o
   assert.deepEqual([ended.complete, ended.counts.open, ended.open.some((input: Json) => input.written !== undefined)], [false, 2, false]);
 });
 
+test("two unnamed rows with one file each: both files are kept under their own row, and a second read adds nothing", async (context) => {
+  const world = await newWorld(context);
+  const rows = [inboxRow(row(1), { name: "Untitled", files: 1 }), inboxRow(row(2), { name: "Untitled", files: 1 })];
+  const listed = await list(world, at("06:30"), rows);
+  const capture = (page: string, file: string) => ({ type: "source", title: "Untitled", file_date: DAY, frontmatter: { source_key: keyOf(page), kind: "capture", file_name: file }, body: "Untitled\n" });
+  const taken: string[] = [];
+  for (const [page, file] of [[row(1), "scan.pdf"], [row(2), "invoice.pdf"]] as const) {
+    assert.deepEqual((await ok(world, ["note", "new", "--dry-run"], at("06:31"), { notes: [capture(page, file)] })).skipped, [], file);
+    const parent = (await ok(world, ["note", "new"], at("06:31"), { notes: [capture(page, file)] })).created[0].id;
+    const attached = await ok(world, ["note", "new"], at("06:31"), { notes: [{ type: "source", title: file, file_date: DAY, frontmatter: { source_key: `file:sha256:${sha(file)}`, kind: "document", file_name: file, converter: "markitdown 0.1.8", attached_to: parent }, body: `The text of ${file}.\n` }] });
+    assert.equal(attached.created.length, 1, file);
+    await close(world, listed.run, idOf(page), at("06:32"), "--taken", "--no-notes");
+    taken.push(parent);
+  }
+  const { notes } = await ok(world, ["index"], at("06:32"));
+  for (const [index, file] of ["scan.pdf", "invoice.pdf"].entries()) {
+    assert.deepEqual(notes.filter((note: Json) => note.fields?.file_name === file && note.fields.attached_to !== undefined).map((note: Json) => note.fields.attached_to), [taken[index]], file);
+  }
+  const { items } = await ok(world, ["sync", "render", "--preview", "--ids", taken.join(",")], at("06:32"));
+  assert.deepEqual(items.map((item: Json) => [item.page_id, item.action]).sort(), [[row(1), "update"], [row(2), "update"]]);
+  const ended = await finish(world, listed.run, at("06:33"));
+  assert.deepEqual([ended.complete, ended.counts.inputs, ended.counts.open], [true, 2, 0]);
+
+  for (const [index, page] of [row(1), row(2)].entries()) {
+    const again = await ok(world, ["note", "new"], at("06:34"), { notes: [capture(page, "other.pdf")] });
+    assert.deepEqual([again.created, again.skipped], [[], [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: taken[index] }]]);
+  }
+});
+
 test("the Notion database a scheduled run reads is expected, with a plan or not", async (context) => {
   const world = await newWorld(context);
   const entry = { name: "deals", app: "notion", state: "source" };

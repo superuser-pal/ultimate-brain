@@ -64,6 +64,8 @@ const IDS: Readonly<Record<PullRule["kind"], RegExp | null>> = {
   gmail: /^[0-9A-Za-z_-]+$/,
   drive: /^[0-9A-Za-z_-]+$/,
   slack: /^[0-9A-Z]+\/[0-9]+\.[0-9]+$/,
+  teams: /^[0-9A-Za-z:._@=-]+\/[0-9]+$/,
+  calendar: /^[0-9A-Za-z_-]+$/,
   notion: /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/,
   sheets: null,
 };
@@ -85,8 +87,17 @@ function isRow(rule: PullRule): rule is Extract<PullRule, { entry: DatabaseEntry
   return "entry" in rule;
 }
 
+function isChat(rule: PullRule): boolean {
+  return rule.kind === "slack" || rule.kind === "teams";
+}
+
 function tagOf(rule: PullRule): string {
   return isRow(rule) ? "checked" : rule.rule.tag;
+}
+
+function carriesTag(rule: PullRule, item: ListedItem): boolean {
+  const tag = tagOf(rule);
+  return item.tags.includes(tag) && (!isChat(rule) || item.id!.startsWith(`${tag}/`));
 }
 
 function neverLines(rule: PullRule): string[] {
@@ -204,7 +215,7 @@ function newestSource(notes: readonly Note[], key: string): Note | undefined {
 }
 
 function alreadyIn(rule: PullRule, item: JudgedItem, source: Note): boolean {
-  if (rule.kind === "slack") return true;
+  if (isChat(rule)) return true;
   if (isRow(rule)) return source.attributes.content_hash === item.contentHash;
   return time(item.planned.changed!) <= time(String(source.attributes.captured));
 }
@@ -257,8 +268,7 @@ function withinBudget(groups: readonly Group[], budget: number): PullPlan["batch
 export function planPull(rule: PullRule, items: readonly ListedItem[], notes: readonly Note[], passList: PassList, budget: number): PullPlan {
   const once = oncePerItem(rule, items);
   const plan: PullPlan = { rule: rule.name, refused: false, untagged: 0, listed: once.length, left_out: 0, duplicate: 0, passed: 0, repeated: [], unread: {}, stale: [], batches: [], taken: 0, left: 0 };
-  const tag = tagOf(rule);
-  const untagged = new Set(items.filter((item) => !item.tags.includes(tag)).map((item) => item.row ?? keyOf(rule, item)));
+  const untagged = new Set(items.filter((item) => !carriesTag(rule, item)).map((item) => item.row ?? keyOf(rule, item)));
   if (untagged.size > 0) return { ...plan, refused: true, untagged: untagged.size };
 
   const judged = once.map((item) => judge(rule, item));

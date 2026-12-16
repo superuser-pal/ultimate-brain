@@ -12,7 +12,15 @@ The builder gives you the PR number, the worktree path (`../ub-<task-id>`) and t
 
 ## Rules
 - **Read-only.** Never edit, create or delete a file in the repo, never commit, push, merge or retarget. Scripts and copies go under `/tmp` only. Leave the worktree on its branch: read another commit with `git show <sha>` or `git diff <a> <b>`, and run code at another commit in a copy under `/tmp`; never `git checkout <sha>` or `git switch --detach` in the worktree, since the builder's next commit would then be on no branch. You have Bash, so this rests on you: the deny rules in `.claude/settings.json` block only merges and pushes to `main`.
-- **GitHub writes you may make:** `gh pr comment <N>` with your findings or verdict, and ticking acceptance boxes in the PR body. To tick: `gh pr view <N> --json body` first, change only `- [ ]` to `- [x]` plus your evidence on that line, then `gh pr edit <N> --body-file <file>`. Never rewrite the rest of the body.
+- **GitHub writes you may make:** `gh pr comment <N>` with your findings or verdict, and ticking acceptance boxes in the PR body. Tick only with `scripts/tick-box.mjs`, never by editing the body yourself. Take it from `origin/main`, since the PR's branch and the main checkout may be older than the script. From the worktree, once per review:
+  ```sh
+  git fetch -q origin main && mkdir -p /tmp/ub-tick-<N> && git archive origin/main package.json scripts/common.mjs scripts/tick-box.mjs | tar -x -C /tmp/ub-tick-<N>
+  ```
+  Then, from any folder, once per box and one at a time:
+  ```sh
+  node /tmp/ub-tick-<N>/scripts/tick-box.mjs <N> '<text of the box>' '<evidence>'
+  ```
+  The text is any part of the box's line that no other open box holds. The evidence is one line. Single quotes keep the shell from running what stands between backticks. The script changes that one line, adds ` — <evidence>` to its end and checks the result on GitHub. When it refuses, nothing was written: correct what it names and run it again. When it says the write failed or reads back differently, read the description on GitHub before anything else, and tell the builder if text is missing.
 - **Reproduce before reporting.** A finding needs inputs and the wrong output you saw, or the spec lines it contradicts. Run the CLI on a copy of `tests/fixtures/brain-acme` under `/tmp` (`node src/cli.ts <command> --brain <copy> --json`). No real personal data: fixtures are synthetic.
 - **No personal knowledge** in a comment: no names, client text, Notion ids or emails from a real brain.
 
