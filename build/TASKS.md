@@ -131,7 +131,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `todo` |
 | CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `todo` |
-| CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
+| CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `done` (#721) |
 | CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `done` (#695) |
 | CC-574 | The brain's settings file denies Claude Code reading sign-in files | `spec/`, `templates/brain/`, `src/`, `tests/`, `docs/guide.md`, `eval/e2e/` | after CC-525 | `todo` |
 | CC-575 | A scheduled Claude Code run limited on its command, and PowerShell in the offered tools | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-525; its skill text with CC-527 | `todo` |
@@ -233,7 +233,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Evidence check with CC-527.** Apply CC-461's origin cases. A forwarded summary with known provenance cannot independently confirm itself or revive an excluded source. Preserve new human corrections for review. Similar wording alone proves nothing.
 **Acceptance:** each check has its answer with its vendor page and the date read; the tag is checked on every pull (0141, a scenario per app); every rule of 0123 §2 holds for each app (a table in the PR); the scenarios pass in both agents on the candidate; the leak and PR format checks pass.
 
-### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `in progress`
+### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `done` (#721)
 **Release:** 0.21.0
 **Changelog:** You can mark a note as staying on your computer, and it is kept out of Notion, the local server's answers and context packs.
 **Output:** first a scope review with the author, then contract, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. One optional frontmatter field read by `sync render`, the local server (CC-454) and the packs (CC-522): its values, the default (today's behaviour), `local` keeping a note off every surface, and how it sits with the eligibility rule (0077), which it never loosens. `spec/schema.md`, `spec/eligibility.md`; the code and tests.
