@@ -559,6 +559,12 @@ CC-588 hands this table to the release owner.
 - At the release handoff the owner confirms each item is applied and its diagram matches, or reports it as outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
+### CC-603 · brain upgrade and brain link check that a failed write was put back (#733) · `in progress`
+**Release:** 0.21.0
+**Changelog:**
+**Output:**
+**Acceptance:**
+
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10), by explicit roadmap change.** It opens with CC-529, a measured trial of a program that reads and writes Notion, which ends in a decision to amend [0015](../decisions/0015-notion-access-via-mcp.md) or keep it; until then 0015 stands and nothing in the CLI calls Notion. CC-528 then plans the release with the author. Rows moved here keep their text. An adapter in code, publication as one state machine and the build of CC-520's design are rows only after CC-528. Any skill text goes in 0.22.0's own fork release.
