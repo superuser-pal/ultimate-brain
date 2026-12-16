@@ -209,6 +209,33 @@ test("sync tasks: a waiting_on item carries the Waiting On status and the other 
   assert.equal(plain.json.data.items[0].properties.Owner, undefined, "without the token the owner-only rule holds");
 });
 
+test("sync tasks --meeting holds the Meeting relation until the meeting has its page, then sends it (#657, cli §5.14.5)", async (context) => {
+  for (const key of ["meeting", "meeting_url"] as const) {
+    const dir = await fixtureCopy(context);
+    const configPath = join(dir, "brain.json");
+    const config = JSON.parse(await readFile(configPath, "utf8"));
+    Object.assign(config.notion.tasks.properties, { meeting: "", meeting_url: "", [key]: "Meeting" });
+    await writeFile(configPath, JSON.stringify(config, null, 2));
+    const meeting = "mtg-2a3b4c5d";
+    const created = await brain(["note", "new", "--brain", dir, "--now", NOW, "--input", await input(dir, "unpublished.json", { notes: [{ type: "meeting", id: meeting, title: "Unpublished call", frontmatter: { summary: "A call.", date: "2026-12-09", attendees: [], source: "src-2k6m9p3t", sources: ["src-2k6m9p3t"] }, body: "## Action items\n- Send the plan\n" }] }), "--json"]);
+    assert.equal(created.code, 0, created.stdout);
+    const render = async () => {
+      const run = await brain(["sync", "tasks", "--brain", dir, "--meeting", meeting, "--input", await input(dir, "m.json", { items: [{ title: "Send the plan" }] }), "--json"]);
+      assert.equal(run.code, 0, run.stdout);
+      return run.json.data.items[0];
+    };
+    const held = await render();
+    assert.deepEqual(held.pending_relations, [{ property: "Meeting", ids: [meeting] }], key);
+    assert.equal("Meeting" in held.properties, false, key);
+
+    const path = join(dir, created.json.data.created[0].path);
+    await writeFile(path, (await readFile(path, "utf8")).replace("type: meeting\n", "type: meeting\nnotion: 33333333-2222-4333-8444-555555555555\n"));
+    const linked = await render();
+    assert.deepEqual(linked.pending_relations, [], key);
+    assert.deepEqual(linked.properties.Meeting, key === "meeting" ? { type: "relation", value: ["33333333-2222-4333-8444-555555555555"] } : { type: "url", value: "https://www.notion.so/33333333222243338444555555555555" }, key);
+  }
+});
+
 test("sync tasks treats an absent source mapping as unmapped", async (context) => {
   const dir = await fixtureCopy(context);
   const configPath = join(dir, "brain.json");

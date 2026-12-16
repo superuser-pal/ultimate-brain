@@ -12,6 +12,7 @@ import type { ScheduleFacts } from "./schedule-status.ts";
 import type { ChangedHook } from "./secret-scan.ts";
 import type { StatusSkills } from "./skills-pin.ts";
 import { dayMonth, whenOf } from "./slots.ts";
+import type { VersionResult } from "./version-check.ts";
 
 export interface AttentionWarning {
   key: string;
@@ -35,6 +36,7 @@ export interface AttentionInput {
   suppressionProblems: number;
   skills: Pick<StatusSkills, "state" | "drift" | "competing">;
   skillsMessage: string | null;
+  version: VersionResult;
   schedule: ScheduleFacts;
   weeklyUnfinished: { week: string; started: string; mode: string } | null;
   backlog: boolean;
@@ -42,6 +44,7 @@ export interface AttentionInput {
   repos: ReadonlyArray<{ name: string; path: string; found: boolean }>;
   tasksStatusNote: string | null;
   packs: readonly PackStatus[];
+  captures: readonly string[] | null;
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
 }
@@ -51,7 +54,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
   "weekly-review": { name: "weekly review", say: "weekly review" },
 };
 
-const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|run-problem:.*|run-missed:.*)$/;
+const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*)$/;
 const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*)$/;
 const FACTS_ONLY = /^backup-ahead$/;
 
@@ -64,6 +67,7 @@ const PROBLEM_WORDS: Record<string, string> = {
   died: "was stopped before it finished",
   "git-unreadable": "couldn't be checked for what it changed, because Git couldn't be read; check the brain in a session",
   "skill-missing": "didn't find its skill: say \"upgrade my brain\"",
+  "run-folder": "couldn't make its working folders on this computer, or ~/.ultimate-brain/weekly holds a .claude folder",
   "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
   "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
 };
@@ -84,6 +88,8 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     if (reason === "wrote-outside") words = `changed files it may not: ${(last.paths ?? []).join(", ")}; check them in a session`;
     if (reason === "incomplete") words = leftOutWords(last.open ?? 0, last.places ?? ["all"]);
     if (reason === "agent-not-found") words = `didn't find ${agent}: say "schedule my brain"`;
+    if (reason === "skill-not-allowed") words = `didn't run: your version of ${last.skill ?? "its skill"} isn't allowed in scheduled runs yet; say "let my ${last.skill ?? "skill"} run on schedule"`;
+    if (reason === "skill-duplicate") words = `didn't run: two skills are named ${last.skill ?? "alike"}; say "check my skills"`;
     if (words === undefined) words = last.outcome === "not-run" ? "didn't run" : "stopped with an error";
     return { words, when: last.slot };
   }
@@ -155,11 +161,18 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (block.entry.old.length > 0) add("schedule-old-entries", 'Your schedule still uses its old entries on this computer: say "schedule my brain" to update them.', [...block.entry.old]);
   if (input.changedHook !== null) add("secret-scan-hook", `The brain's secret scan hook was changed in this clone, so brain upgrade leaves it as it is: ${input.changedHook.path}.`, [input.changedHook.digest]);
   for (const repo of input.repos) if (!repo.found) add(`repo-not-found:${repo.name}`, `The linked repo ${repo.name} isn't at its path on this computer.`, [repo.path]);
+  const { check, message: mismatch } = input.version;
+  if (check.state === "migration_open") add("migration-open", mismatch!, [check.open_migration!]);
+  else if (mismatch !== null && !["invalid", "incompatible", "missing"].includes(input.skills.state)) {
+    add("version-mismatch", mismatch, [check.state, check.running, check.recorded ?? "", check.template ?? "", check.newest_migration ?? ""]);
+  }
   if (input.skills.state === "drift") add("skills-drift", `${input.skills.drift.length} skill file${input.skills.drift.length === 1 ? " differs" : "s differ"} from the pinned snapshot: run brain upgrade to restore ${input.skills.drift.length === 1 ? "it" : "them"}.`, [...input.skills.drift]);
   if (input.skills.competing.length > 0) add("skills-competing", `${input.skills.competing.length} competing skill copies; see data.skills.competing and remove them.`, [String(input.skills.competing.length)]);
   if (input.backlog) add("backlog", "Backlog growing: run more often or raise the budget.");
   if (input.tasksStatusNote !== null) add("tasks-status", input.tasksStatusNote);
   for (const pack of input.packs) if (pack.old === true) add(`pack-old:${pack.destination}`, packOldMessage(pack), [pack.destination, pack.made ?? ""]);
+  const waiting = input.captures?.length ?? 0;
+  if (waiting > 0) add("captures-waiting", `${waiting} capture${waiting === 1 ? "" : "s"} from Claude Desktop ${waiting === 1 ? "waits" : "wait"} for you: say "show my captures".`, [...input.captures!]);
   return out;
 }
 

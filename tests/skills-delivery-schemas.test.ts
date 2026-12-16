@@ -8,7 +8,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 
 const SPEC = join(import.meta.dirname, "..", "spec");
 const EXAMPLES = join(SPEC, "examples", "skills");
-const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", integration: "skills-integration.schema.json" } as const;
+const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", integration: "skills-integration.schema.json", baseline: "skill-baseline.schema.json", migration: "migration-record.schema.json" } as const;
 
 const readJson = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 
@@ -33,7 +33,7 @@ function integrity(skills: Array<{ name: string; files: Array<{ path: string; sh
 
 const kindOf = (file: string) => {
   const kind = file.split("-")[0].replace(/\.json$/, "");
-  assert.ok(kind in SCHEMAS, `${file}: name must start with snapshot-, lock- or integration-`);
+  assert.ok(kind in SCHEMAS, `${file}: name must start with one of ${Object.keys(SCHEMAS).join(", ")}`);
   return kind;
 };
 
@@ -62,7 +62,7 @@ test("every schema has at least one valid and one invalid example", async () => 
 test("valid snapshot and lock examples carry the integrity §2.2 computes, with sorted unique names and paths", async () => {
   for (const file of (await readdir(join(EXAMPLES, "valid"))).sort()) {
     const kind = kindOf(file);
-    if (kind === "integration") continue;
+    if (kind !== "lock" && kind !== "snapshot") continue;
     const value = await readJson(join(EXAMPLES, "valid", file));
     const snapshot = kind === "lock" ? value.snapshot : value;
     assert.equal(snapshot.integrity, integrity(snapshot.skills), file);

@@ -1331,3 +1331,55 @@ test("globMatch agrees with git ls-files -- ':(glob)<pattern>' on a fixture tree
     assert.deepEqual(files.filter((file) => globMatch(pattern, file)).sort(), expected, pattern);
   }
 });
+
+const breakGit = (link: Linked) => writeFile(join(link.repo.root, ".git/config"), "[[[\n");
+
+test("repo show: a repo or kit that is gone is missing; one that can't be read is GIT_UNREADABLE or PATH_UNREADABLE", async (context) => {
+  const link = await linked(context);
+  const kit = join(link.repo.root, "brain-kit.json");
+  const show = () => run(link.dir, ["repo", "show", link.name]);
+  await rm(kit);
+  assert.equal((await show()).json.data.kit_status, "missing");
+  await mkdir(kit);
+  const folder = await show();
+  assert.deepEqual([folder.code, folder.json.error?.code], [5, "PATH_UNREADABLE"], folder.stdout);
+  await breakGit(link);
+  const git = await show();
+  assert.deepEqual([git.code, git.json.error?.code], [5, "GIT_UNREADABLE"], git.stdout);
+  await rm(link.repo.root, { recursive: true, force: true });
+  assert.equal((await show()).json.data.kit_status, "missing");
+});
+
+test("repo health: a repo Git can't read is one GIT_UNREADABLE error, and a kit that can't be read is PATH_UNREADABLE", async (context) => {
+  const link = await linked(context);
+  const branch = join(link.repo.root, ".git", (await exec("git", ["-C", link.repo.root, "symbolic-ref", "HEAD"])).stdout.trim());
+  const commit = await readFile(branch, "utf8");
+  await writeFile(branch, "not a commit\n");
+  const head = await healthOf(link);
+  assert.deepEqual([head.code, codes(head.checks), head.checks[0]?.severity], [1, ["GIT_UNREADABLE"], "error"]);
+  await writeFile(branch, commit);
+  await rm(join(link.repo.root, "brain-kit.json"));
+  await mkdir(join(link.repo.root, "brain-kit.json"));
+  const kit = codes((await healthOf(link)).checks);
+  assert.ok(kit.includes("PATH_UNREADABLE") && !kit.includes("KIT_MISSING"), kit.join());
+  await breakGit(link);
+  assert.deepEqual(codes((await healthOf(link)).checks), ["GIT_UNREADABLE"]);
+});
+
+test("repo health: a repo with no commit yet is checked, and isn't GIT_UNREADABLE", async (context) => {
+  const link = await linked(context);
+  await exec("git", ["-C", link.repo.root, "symbolic-ref", "HEAD", "refs/heads/not-yet"]);
+  const found = codes((await healthOf(link)).checks);
+  assert.ok(!found.includes("GIT_UNREADABLE") && found.includes("KIT_UNCOMMITTED"), found.join());
+});
+
+test("repo show and health: a workflow record that can't be read is WORKFLOW_UNREADABLE, never no workflow", async (context) => {
+  const link = await linked(context);
+  const record = join(link.dir, "_workflows/wf-aaaaaaa1");
+  await mkdir(record, { recursive: true });
+  assert.equal((await run(link.dir, ["repo", "show", link.name])).json.data.workflow, null, "a folder with no record holds no workflow");
+  await writeFile(join(record, "workflow.json"), "<<<<<<< HEAD\n");
+  assert.equal((await run(link.dir, ["repo", "show", link.name])).json.error?.code, "WORKFLOW_UNREADABLE");
+  const health = await healthOf(link);
+  assert.deepEqual([health.code, health.checks.filter((check) => check.severity === "error").map((check) => check.code)], [1, ["WORKFLOW_UNREADABLE"]]);
+});

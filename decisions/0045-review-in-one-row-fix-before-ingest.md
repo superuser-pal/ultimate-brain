@@ -7,6 +7,7 @@
 **Refines:** 0007, 0032, 0035
 **Amended by:** [0096](0096-one-place-to-decide.md) (2026-11-15; 0.16.0): Review rows, Fix and What to fix are retired with the Review database; corrections are made in the session
 **Amended by:** [0109](0109-meetings-use-the-inbox-s-status-names.md) (2026-11-18; 0.16.2): a corrected meeting is set back to Ready (was Reviewed) to be read again
+**Amended by:** [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) (2026-12-15; 0.21.0): a version of a pulled message or row is compared only with the source it replaces; [0154](0154-an-unnamed-capture-is-known-by-its-row.md) (2026-12-15; 0.21.0): so is one of a capture with no text of its own
 
 ## Context
 U-15 put 0.4.0 in the first brain. On 2026-10-22, the user gave this feedback:

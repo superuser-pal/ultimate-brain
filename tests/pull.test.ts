@@ -17,10 +17,14 @@ const PROJECT = "prj-9x4t1b7e";
 const FOLDER = "1FoLdErIdAbCdEfGhIjKlMnOpQrSt";
 const ROOT = "1RoOtFoLdErIdAbCdEfGhIjKlMn";
 const SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+const CHANNEL = "19:a1b2c3d4@thread.tacv2";
+const SLACK = "C0123ABCD";
 const RULES: Record<string, Record<string, unknown>> = {
   gmail: { take: "Client emails about our projects", tag: "For the brain", tag_name: "For the brain", area: AREA, never: ["anything from my bank"], when: "catch-up" },
   drive: { take: "Project files", tag: ROOT, tag_name: "For the brain", area: AREA, when: "catch-up" },
-  slack: { take: "Messages I save", tag: "saved", tag_name: "saved items", area: AREA, when: "asked" },
+  slack: { take: "Messages I forward", tag: SLACK, tag_name: "for-the-brain", area: AREA, when: "asked" },
+  teams: { take: "What the channel agrees", tag: CHANNEL, tag_name: "Acme / Delivery", area: AREA, when: "catch-up" },
+  calendar: { take: "Client meetings", tag: "brain@group.calendar.example", tag_name: "For the brain", area: AREA, when: "catch-up" },
 };
 const REPO = join(import.meta.dirname, "..");
 const sha = (text: string) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
@@ -119,7 +123,9 @@ test("pull rule refuses a rule that doesn't fit, an unknown Area and an unknown 
   refused(await w.rule("gmail", { check: { state: "passed", at: NOW } }), "INPUT_INVALID", ["/check"]);
   refused(await w.rule("gmail", { when: undefined }), "INPUT_INVALID", ["/when"]);
   refused(await w.rule("gmail", { areas: [{ folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas"]);
-  refused(await w.rule("slack", { tag: "label" }), "INPUT_INVALID", ["/tag"]);
+  for (const tag of ["for-the-brain", "#for-the-brain", "saved"]) refused(await w.rule("slack", { tag }), "INPUT_INVALID", ["/tag"]);
+  refused(await w.rule("teams", { tag: "Acme / Delivery" }), "INPUT_INVALID", ["/tag"]);
+  refused(await w.rule("calendar", { areas: [{ folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas"]);
   refused(await w.rule("drive", { areas: [{ folder: FOLDER, area: AREA }, { folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas/1/folder"]);
   refused(await w.rule("gmail", { area: "area-0000aaaa" }), "UNKNOWN_ID", ["/area"]);
   refused(await w.rule("drive", { areas: [{ folder: FOLDER, area: "area-0000aaaa" }] }), "UNKNOWN_ID", ["/areas/0/area"]);
@@ -183,7 +189,7 @@ test("pull plan names each wrong field of an item by its pointer and quotes none
     ["gmail", mail(1, { mime: "text/plain", path: "a", row: 2, values: {} }), ["/items/0/row", "/items/0/mime", "/items/0/path", "/items/0/values"]],
     ["drive", file(1, { mime: undefined, path: "../x" }), ["/items/0/mime", "/items/0/path"]],
     ["drive", file(1, { mime: "application/vnd.google-apps.folder" }), ["/items/0/mime"]],
-    ["slack", { id: "C1", tags: ["saved"], changed: NOW }, ["/items/0/id"]],
+    ["slack", { id: "C1", tags: [SLACK], changed: NOW }, ["/items/0/id"]],
     ["database:clients", { ...row, changed: NOW }, ["/items/0/changed"]],
     ["database:clients", { ...row, tags: ["yes"] }, ["/items/0/tags"]],
     ["database:clients", { ...row, values: undefined }, ["/items/0/values"]],
@@ -297,6 +303,125 @@ test("Slack: a message already in is never a version, edited or not", async (con
   assert.deepEqual([plan.duplicate, plan.taken], [1, 0]);
 });
 
+for (const app of ["drive", "slack", "teams", "calendar"]) {
+  test(`${app}: an item of another place than the one named refuses the rule on a first and on a later pull, and nothing is kept`, async (context) => {
+    for (const first of [true, false]) {
+      const w = await world(context);
+      await w.connected(app);
+      if (!first) await w.ok(w.record(app, { plan: await w.ok(w.plan(app, await fixture(app))) }));
+      const plan = await w.ok(w.plan(app, await fixture(`${app}-untagged`)));
+      assert.deepEqual([plan.refused, plan.untagged, plan.batches], [true, 1, []]);
+      await w.ok(w.record(app, { plan }));
+      assert.deepEqual((await w.json(`_connected/${app}.json`)).check, { state: "refused", at: NOW, untagged: 1 });
+      refused(await w.plan(app, await fixture(app)), "RULE_REFUSED");
+    }
+  });
+}
+
+test("Teams: a message whose id names another channel is refused whatever its tags say, and one already in is never a version", async (context) => {
+  const w = await world(context);
+  await w.connected("teams");
+  const listing = await fixture("teams");
+  const plan = await w.ok(w.plan("teams", listing));
+  assert.deepEqual(keys(plan), listing.items.map((item: any) => `app:teams/${item.id}`));
+  await w.ok(w.source({ source_key: keys(plan)[0], kind: "chat", pulled_by: "teams" }, "Ship on Friday\n"));
+  listing.items[0].changed = "2026-12-30T00:00:00Z";
+  const again = await w.ok(w.plan("teams", listing));
+  assert.deepEqual([again.duplicate, keys(again)], [1, [keys(plan)[1]]]);
+  const { items: [inside, outside] } = await fixture("teams-untagged");
+  const claimed = await w.ok(w.plan("teams", { items: [inside, { ...outside, tags: [CHANNEL] }] }));
+  assert.deepEqual([claimed.refused, claimed.untagged], [true, 1]);
+});
+
+test("Slack: a message whose id names another channel is refused whatever its tags say", async (context) => {
+  const w = await world(context);
+  await w.connected("slack");
+  const { items: [inside, outside] } = await fixture("slack-untagged");
+  const claimed = await w.ok(w.plan("slack", { items: [inside, { ...outside, tags: [SLACK] }] }));
+  assert.deepEqual([claimed.refused, claimed.untagged], [true, 1]);
+});
+
+test("a Slack rule written before 0.21.0 takes nothing, hides no other app, and a channel replaces it", async (context) => {
+  const w = await world(context);
+  await w.connected("slack");
+  await w.connected("gmail");
+  const path = join(w.dir, "_connected/slack.json");
+  const old = { ...await w.json("_connected/slack.json"), tag: "saved", tag_name: "saved items", check: { state: "passed", at: NOW } };
+  await writeFile(path, JSON.stringify(old));
+  assert.equal((await w.run("lint")).json.data.issues.filter((issue: any) => issue.rule === "connected-record").length, 0);
+  assert.equal((await w.ok(w.plan("gmail", await fixture("gmail")))).taken, 2);
+  for (const tags of [["saved"], [SLACK]]) {
+    const plan = await w.ok(w.plan("slack", { items: [{ id: `${SLACK}/1733500000.000100`, tags, changed: NOW }] }));
+    assert.deepEqual([plan.refused, plan.taken], [true, 0]);
+  }
+  assert.deepEqual((await w.ok(w.rule("slack"))).check, { state: "new" });
+  assert.equal((await w.ok(w.plan("slack", await fixture("slack")))).taken, 1);
+});
+
+test("a forwarded copy recorded as same writes no source and is not planned again", async (context) => {
+  const w = await world(context);
+  await w.connected("slack");
+  const listing = await fixture("slack");
+  const plan = await w.ok(w.plan("slack", listing));
+  await w.ok(w.record("slack", { plan, same: keys(plan) }));
+  const again = await w.ok(w.plan("slack", listing));
+  assert.deepEqual([again.duplicate, again.taken], [1, 0]);
+});
+
+test("Google Calendar: an event comes in once, a changed one as a version, and one only answered adds nothing", async (context) => {
+  const w = await world(context);
+  await w.connected("calendar");
+  const listing = await fixture("calendar");
+  const plan = await w.ok(w.plan("calendar", listing));
+  const [key, other] = keys(plan) as [string, string];
+  const event = (more: Record<string, unknown>, body: string) => w.source({ source_key: key, kind: "note", pulled_by: "calendar", ...more }, body);
+  const first = (await w.ok(event({}, "Delivery review\n20 January 2027\n"))).created[0].id;
+  await w.ok(w.source({ source_key: other, kind: "note", pulled_by: "calendar" }, "Delivery review\n27 January 2027\n"));
+  assert.equal((await w.ok(w.plan("calendar", listing))).duplicate, 2);
+  listing.items.find((item: any) => key.endsWith(item.id)).changed = "2026-12-08T10:00:00Z";
+  const changed = await w.ok(w.plan("calendar", listing));
+  assert.deepEqual(planned(changed).map((item: any) => [item.key, item.replaces]), [[key, first]]);
+  const answered = await w.ok(event({ replaces: first }, "Delivery review\n20 January 2027\n"));
+  assert.deepEqual(answered.skipped.map((entry: any) => [entry.reason, entry.existing]), [["DUPLICATE_SOURCE", first]]);
+  await w.ok(w.record("calendar", { plan: changed, same: [key] }));
+  assert.deepEqual([(await w.ok(w.plan("calendar", listing))).duplicate], [2]);
+  assert.equal((await w.ok(event({ replaces: first }, "Delivery review\n27 January 2027\n"))).created.length, 1, "its new text is the other event's, and it is still its own version");
+});
+
+for (const app of ["gmail", "drive", "slack", "teams", "calendar"]) {
+  test(`${app}: a batch stopped halfway with one bad item is replayed with every item accounted for, none twice and none held back`, async (context) => {
+    const w = await world(context);
+    await w.connected(app);
+    await w.edit((config) => { config.budgets = { ...config.budgets, pull_max_items: 3 }; });
+    const kind = { gmail: "email", drive: "document", slack: "chat", teams: "chat", calendar: "note" }[app]!;
+    const id = (n: number) => ({ teams: `${CHANNEL}/${n}`, slack: `${SLACK}/${n}.000100` })[app] ?? `item${n}`;
+    const given = app === "drive" ? { file_name: "quote.md", converter: "verbatim" } : {};
+    const items = range(1, 6).map((n) => ({ id: id(n), tags: [RULES[app]!.tag], changed: `2026-11-01T00:0${n}:00Z`, ...(app === "drive" ? { mime: "text/plain", path: `f${n}.txt` } : {}) }));
+    const take = (key: string, body = `Text of ${key}\n`) => w.source({ source_key: key, kind, pulled_by: app, ...given }, body);
+    const key = (n: number) => `app:${app}/${id(n)}`;
+
+    const first = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([keys(first), first.left], [[key(1), key(2), key(3)], 3]);
+    await w.ok(take(key(1)));
+    const batch = await w.given({ notes: [{ type: "source", title: "Bad", frontmatter: { source_key: key(2), kind: "minutes", pulled_by: app }, body: "Bad\n" }, { type: "source", title: "Good", frontmatter: { source_key: key(3), kind, pulled_by: app }, body: "Good\n" }] }, "note", "new");
+    refused(batch, "INPUT_INVALID");
+
+    const second = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([second.duplicate, keys(second), second.left], [1, [key(2), key(3), key(4)], 2], "stopped before its record: what was written is dropped, the rest is planned again");
+    for (const n of [3, 4]) await w.ok(take(key(n)));
+    await w.ok(w.record(app, { plan: second, taken: [key(3), key(4)], failed: [key(2)] }));
+
+    const third = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([third.duplicate, keys(third), third.left], [3, [key(5), key(6), key(2)], 0], "the bad one goes last");
+    for (const n of [5, 6]) await w.ok(take(key(n)));
+    await w.ok(w.record(app, { plan: third, taken: [key(5), key(6)], failed: [key(2)] }));
+    const last = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([last.listed, last.duplicate, keys(last), last.left], [6, 5, [key(2)], 0]);
+    const again = await w.ok(take(key(1)));
+    assert.deepEqual([again.created.length, again.skipped[0].reason], [0, "DUPLICATE_SOURCE"]);
+  });
+}
+
 test("Drive: kinds not read are counted, a file takes its nearest folder's Area, and one passed over stays out until it changes", async (context) => {
   const w = await world(context);
   const other = (await w.json("brain.json"), (await readdir(join(w.dir, "areas"))).filter((name) => name.endsWith(".md") && name !== "clients.md"));
@@ -385,6 +510,105 @@ test("an item that failed goes after all the others, and its entry goes once it 
   assert.equal(gone.stale.length, 3);
   await w.ok(w.record("gmail", { plan: gone }));
   assert.equal((await w.json("_connected/passed.json")).skipped.length, 1);
+});
+
+test("two pulled messages with one text are two sources, also when only a key taken out told them apart, and an edit follows its own", async (context) => {
+  const w = await world(context);
+  await w.connected("gmail");
+  await w.connected("slack");
+  const write = async (key: string, body: string, replaces?: string) => w.ok(w.source({ source_key: key, kind: key.startsWith("app:slack/") ? "chat" : "email", pulled_by: key.startsWith("app:slack/") ? "slack" : "gmail", ...(replaces === undefined ? {} : { replaces }) }, body));
+  const token = FAKE["github-token"]!;
+  const other = `${token.slice(0, -4)}Zz99`;
+  const header = (from: string) => `From: ${from}@example.com\nDate: 2026-12-06 09:00\n\nApproved, go ahead.\n`;
+  const pairs: Array<[string, string, string]> = [["thread001", "thread002", "Approved, go ahead.\n"], ["thread003", "thread004", header("dana")]];
+  for (const [first, second, body] of pairs) for (const id of [first, second]) assert.equal((await write(`app:gmail/${id}`, body)).created.length, 1, id);
+  const redacted = [await write("app:gmail/thread005", `The token is ${token}\n`), await write("app:gmail/thread006", `The token is ${other}\n`)];
+  const bodies = await Promise.all(redacted.map(async (result) => (await readFile(join(w.dir, result.created[0].path), "utf8")).split("---\n").at(-1)));
+  assert.equal(bodies[0], "The token is [key removed: github-token]\n");
+  assert.equal(bodies[1], bodies[0]);
+  const slack = await w.ok(w.given({ notes: ["1733500000.000100", "1733500100.000200"].map((ts) => ({ type: "source", title: "ok", frontmatter: { source_key: `app:slack/C0123ABCD/${ts}`, kind: "chat", pulled_by: "slack" }, body: "ok\n" })) }, "note", "new"));
+  assert.deepEqual([slack.created.length, slack.skipped], [2, []]);
+
+  const again = await write("app:gmail/thread002", "Approved, go ahead.\n");
+  assert.deepEqual([again.created, again.skipped[0].reason], [[], "DUPLICATE_SOURCE"]);
+  const edited = planned(await w.ok(w.plan("gmail", { items: [mail(1), mail(2, { changed: "2026-12-08T10:00:00Z" })] })));
+  assert.deepEqual(edited.map((item: any) => [item.key, item.replaces]), [["app:gmail/thread002", again.skipped[0].existing]]);
+  const changed = (await write("app:gmail/thread002", "Approved until March.\n", edited[0].replaces)).created[0].id;
+  assert.equal((await write("app:gmail/thread002", "Approved until March.\n", changed)).skipped[0].existing, changed, "a version with the text it replaces adds nothing");
+  assert.equal((await write("app:gmail/thread002", "Approved, go ahead.\n", changed)).created.length, 1, "a text that goes back is a version");
+});
+
+test("a marked row that goes back to an earlier value is a version, and two rows with one text are two sources", async (context) => {
+  const w = await world(context);
+  await w.database("clients", "notion");
+  const ids = ["5e6f7081-92a3-4b4c-8d5e-6f708192a3b4", "5e6f7081-92a3-4b4c-8d5e-6f708192a3b5"];
+  const take = async (id: string, status: string) => {
+    const [item] = planned(await w.ok(w.plan("database:clients", { items: [{ id, tags: ["checked"], values: { title: "Acme", status } }] })));
+    if (item === undefined) return undefined;
+    const result = await w.ok(w.source({ source_key: item.key, kind: "row", pulled_by: "database:clients", ...(item.replaces === null ? {} : { replaces: item.replaces }) }, item.body, "Acme"));
+    return [item.replaces, result.created[0]?.id];
+  };
+  const first = (await take(ids[0]!, "Proposal"))!;
+  assert.equal(first[0], null);
+  const second = (await take(ids[1]!, "Proposal"))!;
+  assert.deepEqual([second[0], typeof second[1]], [null, "string"]);
+  const won = (await take(ids[0]!, "Won"))!;
+  assert.equal(won[0], first[1]);
+  const back = (await take(ids[0]!, "Proposal"))!;
+  assert.deepEqual([back[0], typeof back[1]], [won[1], "string"]);
+  assert.equal(await take(ids[0]!, "Proposal"), undefined);
+});
+
+test("Drive: a copy of a file still adds nothing", async (context) => {
+  const w = await world(context);
+  await w.connected("drive");
+  const drive = (id: string) => w.ok(w.source({ source_key: `app:drive/${id}`, kind: "document", pulled_by: "drive", file_name: `${id}.pdf`, converter: "markitdown@0.1.3" }, "Price list\n"));
+  const first = (await drive("file001")).created[0].id;
+  assert.deepEqual((await drive("file002")).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+});
+
+test("Drive: a set-back text an earlier release skipped comes in once the file changes again, or at once when that pull wasn't recorded (0161)", async (context) => {
+  const w = await world(context);
+  await w.connected("drive");
+  const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T09:00:00Z`;
+  const version = async (text: string, day: number, replaces?: string) => (await w.ok(w.source({ source_key: "app:drive/file001", kind: "document", pulled_by: "drive", file_name: "f1.txt", converter: "verbatim", captured: at(day), ...(replaces === undefined ? {} : { replaces }) }, text))).created[0].id;
+  const newest = await version("EUR 60\n", 3, await version("EUR 45\n", 1));
+  const plan = async (day: number) => w.ok(w.plan("drive", { items: [file(1, { changed: at(day) })] }));
+  const setBack = await plan(4);
+  assert.deepEqual(planned(setBack).map((item: any) => item.replaces), [newest], "skipped and not recorded: offered again");
+  await w.ok(w.record("drive", { plan: setBack, same: keys(setBack) }));
+  assert.deepEqual([(await plan(4)).duplicate, (await plan(4)).taken], [1, 0], "recorded as same: not offered while the file is as it was");
+  const touched = await plan(5);
+  assert.deepEqual(planned(touched).map((item: any) => item.replaces), [newest]);
+  assert.match(await version("EUR 45\n", 6, planned(touched)[0].replaces), /^src-/);
+});
+
+test("a pull stopped halfway with one unreadable item: each item is accounted for once, and none waits behind the bad one", async (context) => {
+  const w = await world(context);
+  await w.connected("gmail");
+  await w.edit((config) => { config.budgets = { ...config.budgets, pull_max_items: 3 }; });
+  const items = range(1, 5).map((n) => mail(n));
+  const list = async () => w.ok(w.plan("gmail", { items }));
+  const take = async (key: string) => assert.equal((await w.ok(w.source({ source_key: key, kind: "email", pulled_by: "gmail" }, "ok\n"))).created.length, 1, key);
+  const key = (n: number) => `app:gmail/thread00${n}`;
+  const bad = key(1);
+  assert.deepEqual(keys(await list()), [key(1), key(2), key(3)]);
+  await take(key(2));
+
+  const second = await list();
+  assert.deepEqual([second.duplicate, keys(second)], [1, [bad, key(3), key(4)]]);
+  await take(key(3));
+  await take(key(4));
+  await w.ok(w.record("gmail", { plan: second, taken: [key(3), key(4)], failed: [bad] }));
+
+  const third = await list();
+  assert.deepEqual([third.duplicate, keys(third), third.left], [3, [key(5), bad], 0]);
+  await take(key(5));
+  await take(bad);
+  await w.ok(w.record("gmail", { plan: third, taken: [key(5), bad] }));
+  const last = await list();
+  assert.deepEqual([last.duplicate, last.taken], [5, 0]);
+  assert.deepEqual((await w.json("_connected/passed.json")).skipped, []);
 });
 
 test("an id listed twice is one item, with the later change", async (context) => {

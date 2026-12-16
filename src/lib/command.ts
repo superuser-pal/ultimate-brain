@@ -11,7 +11,7 @@ import { resolveNow } from "./time.ts";
 import { refuseWhileJobRuns } from "./unattended-guard.ts";
 import { guardWrongBrain, otherBrainAround } from "./wrong-brain.ts";
 
-const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line", "secrets scan"]);
+const JOURNAL_EXEMPT = new Set(["recover", "run-due", "status-line", "secrets scan", "skills check"]);
 
 export interface OutputWriter {
   write(value: string): unknown;

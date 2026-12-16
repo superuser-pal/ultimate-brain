@@ -8,7 +8,7 @@ import type { Workspace } from "./workspace.ts";
 const CLEANUP_KINDS = new Set(["remove", "restore", "independence"]);
 const NOTE_ID = /^[a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8}$/;
 const NO_INPUT_KEY = /^(?:agent:[a-z0-9-]+\/\S+|notion-edit|user-correction:prp-[0-9a-hjkmnp-tv-z]{8})$/;
-const SOURCE_KEY = /^(?:notion:[0-9a-f-]{32,36}|url:https:\/\/\S+|file:sha256:[0-9a-f]{64}|app:(?:gmail|drive|slack|sheets)\/\S+)$/;
+const SOURCE_KEY = /^(?:notion:[0-9a-f-]{32,36}|url:https:\/\/\S+|file:sha256:[0-9a-f]{64}|app:(?:gmail|drive|slack|teams|calendar|sheets)\/\S+)$/;
 
 export interface Withheld { whole: boolean; changes: Set<number>; notes: Set<string>; links: Set<number> }
 
@@ -26,7 +26,7 @@ export function itemPassages(p: Record<string, unknown>, kind: "change" | "note"
   return entry?.passages;
 }
 
-export function proposalWithheld(proposal: Note, workspace: Workspace, context: Context): Withheld {
+export function proposalWithheld(proposal: Note, workspace: Pick<Workspace, "get">, context: Context): Withheld {
   const a = proposal.attributes;
   const out: Withheld = { whole: false, changes: new Set(), notes: new Set(), links: new Set() };
   if (context.suppressions.length === 0 || a.kind === "notion_change" || a.kind === "notion_correction" || a.kind === "tracked_task" || isRecord(a.cleanup)) return out;

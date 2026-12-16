@@ -14,7 +14,8 @@ import { newNotePath } from "./paths.ts";
 import { fingerprintProblem } from "./reflect.ts";
 import { loadSchemas } from "./schemas.ts";
 import type { Context } from "./eligibility.ts";
-import { linkRefs, passageProblems, proposalWithheld } from "./passages.ts";
+import { passageProblems } from "./passages.ts";
+import { countedTitle, shownProposal, type ShownProposal } from "./proposal-read.ts";
 import { contextFor, publishableNote, publishedTitle, requireSuppressions, withheldSupport } from "./suppressions.ts";
 import { formatDate } from "./time.ts";
 import { hashOf } from "./weekly-state.ts";
@@ -249,6 +250,7 @@ export function stageProposals(
     workspace.restore(start);
     throw error;
   }
+  for (const proposal of created) if (proposal.before !== undefined) proposal.before = shownProposal(workspace.get(proposal.id)!, workspace, excluded).attributes.before;
   return { created, skipped };
 }
 
@@ -305,12 +307,7 @@ export function subjectLabel(workspace: Workspace, subject: string, context: Con
 }
 
 export function reviewTitle(workspace: Workspace, source: string, changes: number, notes: number, links: number, lead = "From", subject?: string): string {
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const parts = [[changes, "change", "changes"], [notes, "new note", "new notes"], [links, "link", "links"]] as const;
-  const counts = parts.filter(([n]) => n > 0).map(([n, one, many]) => count(n, one, many));
-  const joined = counts.length <= 1 ? counts.join("") : `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`;
-  const title = `${lead} ${sourceTitle(workspace, source)}${subject === undefined ? "" : `, ${subject}`}: ${joined}`;
-  return title.length > 120 ? `${title.slice(0, 119)}…` : title;
+  return countedTitle(sourceTitle(workspace, source), changes, notes, links, lead, subject);
 }
 
 function changeEntry(fields: Record<string, unknown>): Record<string, unknown> {
@@ -650,7 +647,9 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
     if (item.before !== undefined && !isDeepStrictEqual(item.before, current)) {
       throw new BrainError(
         "BEFORE_MISMATCH",
-        `${pointer}/before is ${JSON.stringify(item.before)}, but ${target.id} facts.${String(item.field)} is ${current === undefined ? "absent" : JSON.stringify(current)}`,
+        excluded.suppressions.length > 0
+          ? `${pointer}/before differs from what ${target.id} holds for facts.${String(item.field)}`
+          : `${pointer}/before is ${JSON.stringify(item.before)}, but ${target.id} facts.${String(item.field)} is ${current === undefined ? "absent" : JSON.stringify(current)}`,
         [{ pointer: `${pointer}/before`, message: "differs from the note's current value" }],
       );
     }
@@ -755,9 +754,8 @@ function selectProposals(workspace: Workspace, statuses: readonly string[], targ
       || (note.attributes.kind === "review_notes" && ((Array.isArray(note.attributes.notes) && note.attributes.notes.includes(target)) || reviewLinks(note.attributes).some((link) => link.target === target) || listOf(note.attributes.changes).some((change) => isRecord(change) && change.target === target))));
 }
 
-function listed(note: Note, workspace: Workspace, context: Context): Record<string, unknown> {
-  const form = heldForm(note, workspace, context);
-  return form.held === true || (Array.isArray(form.held) && form.title === undefined) ? form : { ...form, path: note.path };
+function listed({ path, attributes }: ShownProposal): Record<string, unknown> {
+  return path === undefined ? { ...attributes } : { ...attributes, path };
 }
 
 const byCreated = (a: Record<string, unknown>, b: Record<string, unknown>): number => compareCodePoints(String(a.created), String(b.created)) || compareCodePoints(String(a.id), String(b.id));
@@ -765,7 +763,7 @@ const byCreated = (a: Record<string, unknown>, b: Record<string, unknown>): numb
 export function listProposals(workspace: Workspace, statuses: readonly string[], target: string | undefined): Array<Record<string, unknown>> {
   const selected = selectProposals(workspace, statuses, target);
   const context = selected.length === 0 ? undefined : contextFor(workspace.notes, requireSuppressions(workspace.root));
-  return selected.map((note) => listed(note, workspace, context!)).sort(byCreated);
+  return selected.map((note) => listed(shownProposal(note, workspace, context!))).sort(byCreated);
 }
 
 export function waitingGroup(a: Record<string, unknown>): 1 | 2 | 3 | 4 {
@@ -787,10 +785,11 @@ export function waitingProposals(workspace: Workspace, target: string | undefine
   const held: Array<Record<string, unknown>> = [];
   for (const note of pending) {
     const group = waitingGroup(note.attributes);
-    if (proposalWithheld(note, workspace, context!).whole) {
-      held.push({ ...heldForm(note, workspace, context!), group, reason: "SOURCE_EXCLUDED", ...(legacyProposal(note.attributes) ? { legacy: true } : {}) });
+    const read = shownProposal(note, workspace, context!);
+    if (read.attributes.held === true) {
+      held.push({ ...listed(read), group, reason: "SOURCE_EXCLUDED", ...(legacyProposal(note.attributes) ? { legacy: true } : {}) });
     } else {
-      waiting.push({ ...listed(note, workspace, context!), group });
+      waiting.push({ ...listed(read), group });
     }
   }
   waiting.sort(order);
@@ -813,40 +812,6 @@ function sourcesTogether(sorted: Array<Record<string, unknown>>): Array<Record<s
     if (!isPart(item)) continue;
     for (const other of sorted) if (!placed.has(other) && isPart(other) && other.source === item.source) { out.push(other); placed.add(other); }
   }
-  return out;
-}
-
-const subjectIsId = (subject: unknown): boolean => typeof subject === "string" && ID.test(subject);
-
-const HELD_WITHOUT = ["title", "why", "before", "after", "from", "content", "answer", "answer_note", "note", "links", "supersedes", "merge_into", "fingerprint", "notion_published", "revisions"];
-
-function heldForm(note: Note, workspace: Workspace, context: Context): Record<string, unknown> {
-  const a = note.attributes;
-  const found = proposalWithheld(note, workspace, context);
-  if (a.kind !== "review_notes") {
-    if (!found.whole) return { ...a };
-    return { ...Object.fromEntries(Object.entries(a).filter(([key]) => !HELD_WITHOUT.includes(key) && !(key === "subject" && !subjectIsId(a.subject)))), held: true };
-  }
-  const changes = listOf(a.changes);
-  const links = listOf(a.links);
-  const notes = listOf(a.notes).map(String);
-  const heldChange = (index: number) => found.changes.has(index);
-  const heldNote = (id: string) => found.notes.has(id);
-  const heldLink = (index: number) => found.links.has(index);
-  const held = [
-    ...changes.flatMap((_change, index) => heldChange(index) ? [{ change: index }] : []),
-    ...notes.flatMap((id) => heldNote(id) ? [{ note: id }] : []),
-    ...links.flatMap((_link, index) => heldLink(index) ? [{ link: index }] : []),
-  ];
-  if (held.length === 0) return { ...a };
-  const out: Record<string, unknown> = { ...a, held };
-  out.changes = changes.map((change, index) => heldChange(index) && isRecord(change) ? Object.fromEntries(Object.entries(change).filter(([key]) => ["kind", "target", "field"].includes(key))) : change);
-  if (Array.isArray(a.links)) out.links = links.map((link, index) => heldLink(index) && isRecord(link) ? { target: link.target, field: link.field } : link);
-  if (a.changes === undefined) delete out.changes;
-  const itemIds = new Set(listOf(a.items).filter(isRecord).filter((item) => (item.kind === "change" && heldChange(Number(item.ref))) || (item.kind === "note" && heldNote(String(item.ref))) || (item.kind === "link" && linkRefs(item.ref).some(heldLink))).map((item) => String(item.item_id)));
-  if (Array.isArray(a.revisions)) out.revisions = a.revisions.filter((revision) => !(isRecord(revision) && itemIds.has(String(revision.item_id))));
-  delete out.notion_published;
-  if (held.length === changes.length + notes.length + links.length) { delete out.title; delete out.why; delete out.fingerprint; if (!subjectIsId(a.subject)) delete out.subject; }
   return out;
 }
 

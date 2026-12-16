@@ -3,7 +3,7 @@ import { isRecord } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { activeOrUnsynced, live } from "./structure.ts";
 import { NOTE_ID } from "./suppressions.ts";
-import { belongsToProject, currentDecisions, formatFactKey, RECENT_DECISIONS, unansweredQuestions } from "./views.ts";
+import { belongsToProject, currentDecisions, formatFactKey, RECENT_DECISIONS, someoneElses, unansweredQuestions } from "./views.ts";
 
 export interface KeyNote { id: string; path: string; title: string }
 export interface KeyDecision extends KeyNote { date: string; assessment: string }
@@ -21,7 +21,9 @@ export interface KeyProject extends KeyArea {
 export interface KeyPerson extends KeyNote { role: string | null; projects: KeyNote[] }
 export interface KeyItems { areas: KeyArea[]; projects: KeyProject[]; people: KeyPerson[] }
 export interface KeyLayer extends KeyItems { withheld: number }
+export interface KeyRule { rule: number; text: string }
 
+const DROP_FOLDER = "Drop folder:";
 const PRIORITIES = ["High", "Medium", "Low"];
 
 export function selectKeyLayer(notes: readonly Note[], eligible: (note: Note) => boolean, config: Record<string, unknown>, carried: CarriedText): KeyLayer {
@@ -31,6 +33,10 @@ export function selectKeyLayer(notes: readonly Note[], eligible: (note: Note) =>
   const unique = [...byId.values()];
   const withheld = [...idsIn(select(unique, owner, carried))].filter((id) => !eligible(byId.get(id)!)).length;
   return { ...select(unique.filter(eligible), owner, carried), withheld };
+}
+
+export function keyRules(lines: readonly string[]): KeyRule[] {
+  return lines.map((text, index) => ({ rule: index + 1, text })).filter(({ text }) => !text.startsWith(DROP_FOLDER));
 }
 
 function idsIn({ areas, projects, people }: KeyItems): Set<string> {
@@ -87,8 +93,8 @@ function select(notes: readonly Note[], owner: string | null, carried: CarriedTe
   };
 }
 
-function factsOf(project: Note, byId: ReadonlyMap<string, Note>): Array<{ key: string; value: string | Note }> {
-  return Object.entries(record(project.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right)).flatMap(([key, value]): Array<{ key: string; value: string | Note }> => {
+export function factsOf(note: Note, byId: ReadonlyMap<string, Note>): Array<{ key: string; value: string | Note }> {
+  return Object.entries(record(note.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right)).flatMap(([key, value]): Array<{ key: string; value: string | Note }> => {
     if (typeof value !== "string" || !NOTE_ID.test(value)) return [{ key, value: String(value) }];
     const person = byId.get(value);
     return person?.type === "person" ? [{ key, value: person }] : [];
@@ -96,8 +102,7 @@ function factsOf(project: Note, byId: ReadonlyMap<string, Note>): Array<{ key: s
 }
 
 const reviewed = (note: Note): boolean => note.attributes.lifecycle === "reviewed";
-const SOMEONE_ELSES = new Map([["decision", ["fact", "conclusion"]], ["question", ["recommendation"]]]);
-const yoursAndReviewed = (note: Note): boolean => reviewed(note) && !(SOMEONE_ELSES.get(note.type) ?? []).includes(String(note.attributes.stance));
+const yoursAndReviewed = (note: Note): boolean => reviewed(note) && !someoneElses(note);
 const title = (note: Note): string => String(note.attributes.title ?? "");
 const byTitle = (left: Note, right: Note): number => compareCodePoints(title(left), title(right)) || compareCodePoints(left.id, right.id);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);

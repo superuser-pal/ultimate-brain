@@ -106,6 +106,8 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       brain schedule token set
       ```
 
+      It says what to paste before it asks. It is the token, not your computer's password, even though a Mac calls it a password and asks for it twice. Nothing shows while you paste, or only asterisks on Windows. If what you pasted isn't a sign-in token, it says so, saves nothing and keeps the sign-in you had.
+
       With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
     - **Pause it when you're away.** Say "pause my schedule until 5 January", and "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.
@@ -363,7 +365,31 @@ Your agent can bring in the emails you label. Your agent needs its own connectio
 - **Keys are taken out.** A key or token in a format the brain knows is removed before the email is saved. An ordinary password isn't recognised, so don't label an email that has one.
 - **To stop:** "stop pulling Gmail" switches it off and keeps your choices. "Forget the Gmail rule" removes them. What already came in stays.
 
-Google Drive, Google Sheets and Slack come in 0.21.0.
+### Files in a Google Drive folder
+
+From 0.21.0. It works as mail does: five lines and one yes, then a pull in a session with you. Your agent needs its own connection to Google Drive.
+
+1. **Make a folder** in Google Drive, for example **For the brain**. What you put in it, its subfolders included, is what your agent may read. Google Docs, Google Sheets, PDFs and Office files are read; images, video and audio are only counted.
+2. **Set it up once:** say "bring in my Drive folder For the brain". A subfolder can go under an Area of its own.
+3. **Pull it:** say "pull my Drive folder".
+
+- **You don't get a note per file.** Files on one subject go into one note, and a page named "Files" and the Area lists what is in the folder.
+- **A file with nothing worth keeping** is passed over. Your agent looks at it again only when it changes.
+- **A large folder** comes in over several pulls.
+
+To read the rows of a Google Sheet as a list, such as your clients, connect it as [a database you keep](#the-databases-you-keep).
+
+### Messages you forward to a Slack channel
+
+From 0.21.0. Your agent reads one Slack channel that you name, and no other.
+
+1. **Make a private channel** in Slack, for example `for-the-brain`, and forward into it what you want to keep. Everything in that channel can come in, so use it only for this.
+2. **Connect Slack to your agent.** In Claude Code, install Slack's plugin with `/plugin install slack`, then sign in. A Slack administrator may have to approve it. In Codex, try the Slack plugin in `/plugins`: OpenAI lists it, but Slack says its connection isn't available in Codex yet. If it doesn't connect, paste the message into your session.
+3. **Set it up once:** say "bring in my Slack channel for-the-brain". **Pull it:** say "pull my Slack channel".
+
+- **The channel is checked every time.** If the list holds a message from another channel, the whole pull is refused and nothing is taken.
+- **A message is read once.** Editing it in Slack later changes nothing in your brain.
+- **A forwarded summary proves nothing new.** If it sums up a meeting your brain has, the brain still relies on the meeting. If it repeats something you left out of the brain, your agent leaves it out and tells you. If the sender adds a correction, it waits for your answer.
 
 ### The databases you keep
 
@@ -377,9 +403,11 @@ The brain changes a row of yours only if you allowed it for that database, and t
 
 ### A context pack for ChatGPT or Claude
 
-A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing.
+A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing to the app.
 
-Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder.
+Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder. Your agent saves the pack's files with it, and nothing else you keep in `packs/`. They are backed up as your backup setting says.
+
+If you changed a pack by hand, your agent asks before it replaces it. To have something in every pack, put it in a note or in your rules.
 
 - **ChatGPT:** in your ChatGPT project, delete the old `chatgpt.md` first, since a new file doesn't replace it. Add `packs/chatgpt.md` to the project's files. Then copy the text of `packs/chatgpt-short.md`, a short form of at most 1,500 characters, into ChatGPT's custom instructions.
 - **Claude:** in your claude.ai project, remove the old `claude.md` or `claude.txt`, then add `packs/claude.md` to its files. If Claude refuses the file, upload a copy named `claude.txt`.

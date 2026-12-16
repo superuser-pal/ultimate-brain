@@ -1,4 +1,4 @@
-import { findCandidates, readInFull } from "../lib/answers.ts";
+import { countDeliveries, findCandidates, readInFull } from "../lib/answers.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { queryTypes, readIds } from "../lib/query.ts";
@@ -9,7 +9,7 @@ export const queryCommand: Command = {
   summary: "Return ranked note candidates for the brain-query skill, or the full text of notes as retrieval may use it.",
   options: { candidates: "string", read: "string", limit: "string", types: "string", repo: "string", historical: "boolean" },
   needsBrain: true,
-  async run({ args, brain }) {
+  async run({ args, brain, now }) {
     const question = args.options.candidates as string | undefined;
     const read = args.options.read as string | undefined;
     if (question === undefined && read === undefined) {
@@ -28,10 +28,12 @@ export const queryCommand: Command = {
 
     if (read !== undefined) {
       const answer = await readInFull(brain!, caller, { ids, historical });
+      await countDeliveries(brain!, "searches", answer.data.notes, now);
       const withheld = answer.data.notes.filter((note) => note.status === "withheld").length;
       return { ...answer, human: `${answer.data.notes.length - withheld} read, ${withheld} withheld.\n` };
     }
     const answer = await findCandidates(brain!, caller, { question: question!, types, limit });
+    await countDeliveries(brain!, "searches", answer.data.candidates, now);
     const count = answer.data.candidates.length;
     return { ...answer, human: `${count} candidate${count === 1 ? "" : "s"}.\n` };
   },

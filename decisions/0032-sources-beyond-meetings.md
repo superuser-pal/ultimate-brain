@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-14
+**Amended by:** [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) (2026-12-15; 0.21.0): a pulled message or row is a duplicate by its key, never by its text; [0154](0154-an-unnamed-capture-is-known-by-its-row.md) (2026-12-15; 0.21.0): so is a capture with no text of its own
 
 ## Context
 v1 ingests one kind of input: meeting minutes. The user also has documents (PDF, Word, PowerPoint, Excel), email and chat threads they can paste, notes of their own, and rows typed into the Notion Capture Inbox, which nothing processed. The 0.2.0 plan (build/TASKS.md, agreed 2026-10-14) adds one ingest path for all of them. Research on converters (2026-10-14): MarkItDown covers Office and HTML with no models and an MIT licence; Claude Code's Read tool already reads PDFs and images, scans included; Codex has no native PDF reading; Docling and Marker are stronger on complex PDFs but heavy, and Marker's model weights carry a revenue-limited licence.

@@ -1,4 +1,4 @@
-import { contentAt, fail, optionalContentAt, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { contentAt, fail, optionalContentAt, repeatedTableRowProblem, sharedDecisionNumberProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
 const pr = process.argv[2] ?? process.env.GITHUB_REF_NAME;
 if (!/^\d+$/.test(pr ?? "")) fail("PR number is required");
@@ -22,26 +22,35 @@ else {
       else if (!baseHistory.ok || !headHistory.ok) fail(`Cannot read build/HISTORY.md: ${(baseHistory.ok ? headHistory : baseHistory).message}`);
       else if (!baseLog.ok || !headLog.ok) fail(`Cannot read CHANGELOG.md: ${(baseLog.ok ? headLog : baseLog).message}`);
       else {
-        // A row moved from TASKS.md to HISTORY.md is not lost (CC-94).
         const baseTasks = taskEntries(`${base.stdout}\n${baseHistory.stdout}`);
         const headTasks = taskEntries(`${head.stdout}\n${headHistory.stdout}`);
         const headLines = changelogIds(headLog.stdout);
         const missingLines = [...changelogIds(baseLog.stdout)].filter((id) => !headLines.has(id));
-        const rows = taskRowProblem(match[2], baseTasks, headTasks);
+        const files = (tasks, history) => [{ path: "build/TASKS.md", text: tasks.stdout }, { path: "build/HISTORY.md", text: history.stdout }];
+        const rows = taskRowProblem(match[2], baseTasks, headTasks) ?? repeatedTableRowProblem(files(base, baseHistory), files(head, headHistory));
         const clash = rows === undefined ? plannedElsewhere(repo.stdout, pr, headTasks.filter((entry) => !baseTasks.some((baseTask) => baseTask.id === entry.id))) : undefined;
+        const numbers = rows === undefined ? decisionNumbersOnceMerged(repo.stdout, details.headRefOid) : undefined;
         if (rows !== undefined) fail(rows);
         else if (missingLines.length > 0) fail(`PR loses CHANGELOG.md line(s): ${missingLines.join(", ")}`);
         else if (clash !== undefined) fail(clash);
+        else if (numbers !== undefined) fail(numbers);
         else process.stdout.write(`PR #${pr} format is valid\n`);
       }
     }
   }
 }
 
-/**
- * The message for a task id this PR adds that another open PR also adds under another title (CC-300), or undefined. A PR stacked on this one,
- * or below it, carries the same row with the same title, so it is no clash.
- */
+function decisionNumbersOnceMerged(repo, head) {
+  const compared = tryCommand("gh", ["api", `repos/${repo}/compare/main...${head}`, "--jq", "[.merge_base_commit.sha, .base_commit.sha] | @tsv"]);
+  if (!compared.ok) return `Cannot compare the PR with main: ${compared.message}`;
+  const [start, main] = compared.stdout.split("\t");
+  const listed = [start, main, head].map((sha) => tryCommand("gh", ["api", `repos/${repo}/git/trees/${sha}?recursive=1`, "--jq", 'if .truncated then error("GitHub cut the file list short") else .tree[].path | select(startswith("decisions/")) end']));
+  const unlisted = listed.find(({ ok }) => !ok);
+  if (unlisted !== undefined) return `Cannot list decisions/: ${unlisted.message}`;
+  const [startPaths, mainPaths, headPaths] = listed.map(({ stdout }) => stdout.split("\n"));
+  return sharedDecisionNumberProblem({ start: startPaths, main: mainPaths, head: headPaths });
+}
+
 function plannedElsewhere(repo, pr, added) {
   if (added.length === 0) return undefined;
   const listed = tryCommand("gh", ["pr", "list", "--state", "open", "--limit", "100", "--json", "number,headRefOid"]);
@@ -57,7 +66,6 @@ function plannedElsewhere(repo, pr, added) {
   return undefined;
 }
 
-/** Task ids with a line in CHANGELOG.md (`- XX-N` or `- XX-N (#N)`). */
 function changelogIds(text) {
   return new Set([...text.matchAll(/^- ((?:CC|CX)-\d+)\b/gm)].map((match) => match[1]));
 }

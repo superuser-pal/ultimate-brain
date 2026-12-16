@@ -3,16 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { command, fail, ROOT, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { command, fail, repeatedTableRowProblem, ROOT, sharedDecisionNumberProblem, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
-// `start <id> --from <branch>` stacks the task on another task's branch (decision 0046); its row may exist only there.
-// `start <id> --new "<title>" --release <x.y.z>` starts a task that has no row yet and writes its row into the worktree.
-// `start <id> --resume` continues a task whose row is already `in progress` on a new branch, when no unmerged branch of it is open
-// (its first part merged and its row carries the rest, as CC-176 and CC-177 under decision 0077); the row is left as it is.
-// `next-id` prints the next free task id, user task id and decision number, counting main and every open task branch (CC-300).
-// `check [<commit> <branch>]` says what is wrong with the task rows of a commit (default: HEAD on the current branch) against the rows it
-// left origin/main with; the pre-push hook runs it, so a format problem stops the push instead of failing CI after the review (CC-301).
-// `clean` removes every task worktree, and its branch, that is merged into origin/main; it keeps a worktree with uncommitted changes.
 const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
 const [action, ...args] = process.argv.slice(2);
 const bare = ["clean", "next-id", "check"].includes(action);
@@ -49,11 +41,20 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   const [commit, branch] = positional.length === 2 ? positional : ["HEAD", tryCommand("git", ["branch", "--show-current"]).stdout ?? ""];
   const match = /^(claude|codex)\/((?:CC|CX)-\d+)-/.exec(branch);
   const base = tryCommand("git", ["merge-base", commit, "origin/main"]);
-  const rows = (ref) => taskEntries(["build/TASKS.md", "build/HISTORY.md"].map((file) => tryCommand("git", ["show", `${ref}:${file}`])).map((shown) => (shown.ok ? shown.stdout : "")).join("\n"));
+  const filesAt = (ref) => ["build/TASKS.md", "build/HISTORY.md"].map((path) => {
+    const shown = tryCommand("git", ["show", `${ref}:${path}`]);
+    return { path, text: shown.ok ? shown.stdout : "" };
+  });
+  const entriesOf = (files) => taskEntries(files.map(({ text }) => text).join("\n"));
+  const listed = base.ok ? [base.stdout, "origin/main", commit].map((ref) => tryCommand("git", ["ls-tree", "-z", "--name-only", ref, "decisions/"])) : [];
+  const unlisted = listed.find(({ ok }) => !ok);
   if (match === null) fail("Branch must match (claude|codex)/(CC|CX)-N-…");
   else if (!base.ok) fail(`Cannot find where ${commit} left origin/main: ${base.message}`);
+  else if (unlisted !== undefined) fail(`Cannot list decisions/: ${unlisted.message}`);
   else {
-    const problem = taskRowProblem(match[2], rows(base.stdout), rows(commit));
+    const [start, main, head] = listed.map(({ stdout }) => stdout.split("\0"));
+    const [before, after] = [filesAt(base.stdout), filesAt(commit)];
+    const problem = taskRowProblem(match[2], entriesOf(before), entriesOf(after)) ?? repeatedTableRowProblem(before, after) ?? sharedDecisionNumberProblem({ start, main, head });
     if (problem !== undefined) fail(problem);
     else process.stdout.write(`${match[2]}: task rows are valid\n`);
   }
@@ -82,7 +83,6 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   const resume = flags["--resume"] === true;
   const base = from === undefined ? "origin/main" : `origin/${from}`;
   const shown = from === undefined && title === undefined ? { ok: true, stdout: undefined } : tryCommand("git", ["show", `${base}:build/TASKS.md`]);
-  // A new id must also be unused among the done rows in build/HISTORY.md (CC-94).
   const shownHistory = title === undefined ? undefined : tryCommand("git", ["show", `${base}:build/HISTORY.md`]);
   const history = shownHistory === undefined || shownHistory.ok || !/exists on disk, but not in|does not exist in/.test(shownHistory.message) ? shownHistory : { ok: true, stdout: "" };
   const rows = !shown.ok || history === undefined ? shown : history.ok ? { ok: true, stdout: `${shown.stdout}\n${history.stdout}` } : history;
@@ -132,18 +132,12 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   }
 }
 
-/**
- * The start-of-work line of the skills-integration check (spec/skills-delivery.md §11.3), run without writing against the new worktree's
- * committed package snapshot (§9.8). Never blocks.
- */
 function skillsIntegrationLine(worktree) {
   const script = fileURLToPath(new URL("./skills-integration.mjs", import.meta.url));
-  // An unknown status exits 1 with its JSON on stdout, so the exit code is not read.
   const result = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", script, "--dry-run", "--json", "--root", worktree], { cwd: worktree, encoding: "utf8" });
   try { return JSON.parse(result.stdout).summary; } catch { return "skills integration: status unknown (the check did not run)"; }
 }
 
-/** `--name value` pairs and the bare `--resume`; undefined when a flag is unknown, repeated or has no value. */
 function parseFlags(list) {
   const result = {};
   for (let index = 0; index < list.length; index += 1) {
@@ -158,7 +152,6 @@ function parseFlags(list) {
   return result;
 }
 
-/** Worktrees on a task branch, as `{ worktree, branch }` with the branch name without `refs/heads/`. */
 function taskWorktrees() {
   const blocks = command("git", ["worktree", "list", "--porcelain"]).split("\n\n");
   return blocks.map((block) => Object.fromEntries(block.split("\n").map((line) => line.split(" ", 2))))
@@ -166,17 +159,12 @@ function taskWorktrees() {
     .map((block) => ({ worktree: block.worktree, branch: block.branch.slice("refs/heads/".length) }));
 }
 
-/** Merged: reachable from origin/main but not on its first-parent line, which is where a started branch with no commits of its own sits (PRs merge with a merge commit). */
 function mergedTaskWorktrees() {
   const mainLine = new Set(command("git", ["rev-list", "--first-parent", "origin/main"]).split("\n"));
   return taskWorktrees().filter(({ branch }) => tryCommand("git", ["merge-base", "--is-ancestor", branch, "origin/main"]).ok
     && !mainLine.has(command("git", ["rev-parse", branch])));
 }
 
-/**
- * The new row goes at the end of its `## <release>` section. A missing section is created before the first release section with a later
- * version, or after the last release section.
- */
 function insertRow(tasks, taskId, title, release) {
   const row = `### ${taskId} · ${title} · \`in progress\`\n**Release:** ${release}\n**Changelog:**\n**Output:**\n**Acceptance:**\n\n`;
   const headings = [...tasks.matchAll(/^## (.*)$/gm)].map((match) => ({ offset: match.index, version: /^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?: |$)/.exec(match[1])?.[1] }));
@@ -192,7 +180,6 @@ function insertRow(tasks, taskId, title, release) {
   return `${before === "" ? "" : before.replace(/\n*$/, "\n\n")}## ${release}\n\n${row}${tasks.slice(at)}`;
 }
 
-/** Semver order of x.y.z[-pre]: a prerelease comes before its release (0.9.0-rc.1 < 0.9.0); two prereleases compare as text. */
 function compareVersions(left, right) {
   const [leftCore, leftPre] = left.split(/-(.*)/s);
   const [rightCore, rightPre] = right.split(/-(.*)/s);
@@ -204,35 +191,27 @@ function compareVersions(left, right) {
   return leftPre < rightPre ? -1 : 1;
 }
 
-/**
- * Removes a merged task's worktree, then its branch. Ancestry of origin/main is already proven, so the branch goes with -D: -d checks the local
- * main, which lags origin/main until the user pulls. Gitignored files in the worktree (node_modules) go with it.
- */
 function removeMerged(worktree, branch) {
   const removed = tryCommand("git", ["worktree", "remove", worktree]);
   return removed.ok ? tryCommand("git", ["branch", "-D", branch]) : removed;
 }
 
-/** Remote branches of `taskId` that are not merged into `base`: a merged one is history, so a resumed task may reuse its name. */
 function unmergedBranches(taskId, base) {
   return openBranches(taskId).filter((branch) => !tryCommand("git", ["merge-base", "--is-ancestor", branch, base]).ok);
 }
 
-/** Remote task branches, so open PRs, that already use `taskId`. */
 function openBranches(taskId) {
   tryCommand("git", ["fetch", "-q", "origin"]);
   const listed = tryCommand("git", ["branch", "-r", "--list", `origin/claude/${taskId}-*`, `origin/codex/${taskId}-*`, "--format=%(refname:short)"]);
   return listed.ok ? listed.stdout.split("\n").filter(Boolean) : [];
 }
 
-/** Remote task branches that are not merged into origin/main: the open PRs and the work about to become one. */
 function openTaskBranches() {
   tryCommand("git", ["fetch", "-q", "origin"]);
   const listed = tryCommand("git", ["branch", "-r", "--list", "origin/claude/*", "origin/codex/*", "--format=%(refname:short)"]);
   return (listed.ok ? listed.stdout.split("\n").filter(Boolean) : []).filter((branch) => !tryCommand("git", ["merge-base", "--is-ancestor", branch, "origin/main"]).ok);
 }
 
-/** The open task branch whose build/TASKS.md has a row for `taskId`, which a planning task may add for a later task (CC-300). */
 function plannedOn(taskId) {
   return openTaskBranches().find((branch) => {
     const shown = tryCommand("git", ["show", `${branch}:build/TASKS.md`]);

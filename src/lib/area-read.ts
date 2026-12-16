@@ -11,6 +11,7 @@ import { assertNoProblems, isRecord, type InputProblem } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { waitingProposals } from "./proposals.ts";
+import { localNotes, NONE, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { eligibleNotes, publishableNote, publishedTitle, requireSuppressions, titleWithheld, contextFor } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 import { isoWeek, localDate, readState } from "./weekly-state.ts";
@@ -82,7 +83,9 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
   const all = workspace.notes;
   const byId = new Map(all.map((note) => [note.id, note]));
   const loaded = requireSuppressions(workspace.root);
-  const shown = eligibleNotes(all, loaded).filter((note) => !titleWithheld(note));
+  const inBrain = localNotes(all);
+  const local = inBrain.has(area.id) ? NONE : inBrain;
+  const shown = local.shared(eligibleNotes(all, loaded)).map(local.strip).filter((note) => !titleWithheld(note));
   const shownById = new Map(shown.map((note) => [note.id, note]));
   const today = formatDate(now);
   const live = options.snapshot !== null && options.snapshot.notion === "live" ? options.snapshot : null;
@@ -119,18 +122,18 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
 
   const named = new Set<string>();
   const lines: AreaLines = {
-    waiting: waitingLine(workspace, live, area, all, targetBelongs, belongs, today),
+    waiting: waitingLine(workspace, live, area, local, targetBelongs, belongs, today),
     gone_quiet: goneQuietLine(workspace, options.snapshot, now, area, shownById, named),
-    next_deadline: nextDeadlineLine(workspace, live, area, all, shown, belongs, today, named),
+    next_deadline: nextDeadlineLine(workspace, live, area, local, shown, belongs, today, named),
     goals: goalsLine(shown, area, named),
-    cleanup: cleanupLine(workspace, options.week, targetBelongs),
+    cleanup: cleanupLine(workspace, options.week, local, targetBelongs),
   };
 
   const inputs = `sha256:${createHash("sha256").update(JSON.stringify([projects.map((project) => [project.id, project.status]), lines]), "utf8").digest("hex")}`;
   const context = contextFor(all, loaded);
-  const areaTitle = publishedTitle(publishableNote(area, context)) ?? area.id;
+  const areaTitle = publishedTitle(local.strip(publishableNote(area, context))) ?? area.id;
   return {
-    reading: { area: { id: area.id, title: areaTitle, path: area.path }, previous, since, changes, projects, lines, inputs, changed: changes.length > 0 || previous === null || previous.inputs !== inputs },
+    reading: { area: { id: area.id, title: areaTitle, path: area.path }, previous, since, changes, projects, lines, inputs, changed: changes.length > 0 || previous === null || previous.inputs !== inputs || (read !== undefined && restsOnLocal(read, all, local)) },
     named: [...named],
     warnings,
   };
@@ -148,9 +151,10 @@ function pagesOf(notes: readonly Note[], rows: ReadonlyArray<{ page_id: string; 
 
 interface TaskView { title: string; due: string | null; open: boolean; belongs: boolean }
 
-function tasksOf(workspace: Workspace, live: Snapshot | null, area: Note, all: readonly Note[], belongs: (note: Note) => boolean): TaskView[] {
+function tasksOf(workspace: Workspace, live: Snapshot | null, area: Note, local: LocalNotes, belongs: (note: Note) => boolean): TaskView[] {
   if (live === null || !modulesOf(workspace.config).tasks) return [];
-  const projectPages = pagesOf(all.filter((note) => note.type === "project"), live.projects ?? []);
+  const all = workspace.notes;
+  const projectPages = pagesOf(local.shared(all).filter((note) => note.type === "project"), live.projects ?? []);
   const areaPages = pagesOf(all.filter((note) => note.type === "area"), live.areas ?? []);
   const state = taskStateOf(live, workspace.config);
   return (live.tasks ?? []).map((task) => {
@@ -160,11 +164,11 @@ function tasksOf(workspace: Workspace, live: Snapshot | null, area: Note, all: r
   });
 }
 
-function waitingLine(workspace: Workspace, live: Snapshot | null, area: Note, all: readonly Note[], targetBelongs: (id: unknown) => boolean, belongs: (note: Note) => boolean, today: string): string | null {
-  const areaPages = live === null ? new Map<string, Note>() : pagesOf(all.filter((note) => note.type === "area"), live.areas ?? []);
+function waitingLine(workspace: Workspace, live: Snapshot | null, area: Note, local: LocalNotes, targetBelongs: (id: unknown) => boolean, belongs: (note: Note) => boolean, today: string): string | null {
+  const areaPages = live === null ? new Map<string, Note>() : pagesOf(workspace.notes.filter((note) => note.type === "area"), live.areas ?? []);
   const meetings = (live?.meetings_to_review ?? []).filter((row) => row.date <= today && row.areas.some((page) => areaPages.get(page)?.id === area.id)).length;
-  const overdue = tasksOf(workspace, live, area, all, belongs).filter((task) => task.belongs && task.open && task.due !== null && task.due < today).length;
-  const proposals = waitingProposals(workspace, undefined).waiting.filter((proposal) => targetBelongs(proposal.target)).length;
+  const overdue = tasksOf(workspace, live, area, local, belongs).filter((task) => task.belongs && task.open && task.due !== null && task.due < today).length;
+  const proposals = waitingProposals(workspace, undefined).waiting.filter((proposal) => targetBelongs(proposal.target) && !local.names(workspace.get(String(proposal.id))?.raw ?? "")).length;
   const parts = [
     meetings > 0 ? `${count(meetings, "meeting")} to review` : null,
     overdue > 0 ? `${count(overdue, "task")} overdue` : null,
@@ -203,12 +207,12 @@ function goalIn(note: Note, statuses: (status: unknown) => boolean): boolean {
   return fields.archived !== true && note.attributes.lifecycle !== "archived" && !note.path.startsWith("archive/") && statuses(fields.status);
 }
 
-function nextDeadlineLine(workspace: Workspace, live: Snapshot | null, area: Note, all: readonly Note[], shown: readonly Note[], belongs: (note: Note) => boolean, today: string, named: Set<string>): string | null {
+function nextDeadlineLine(workspace: Workspace, live: Snapshot | null, area: Note, local: LocalNotes, shown: readonly Note[], belongs: (note: Note) => boolean, today: string, named: Set<string>): string | null {
   const candidates: Array<{ date: string; rank: number; title: string; id: string | null }> = [];
-  for (const task of tasksOf(workspace, live, area, all, belongs)) {
+  for (const task of tasksOf(workspace, live, area, local, belongs)) {
     if (task.belongs && task.open && task.due !== null && task.due >= today) candidates.push({ date: task.due, rank: 0, title: task.title, id: null });
   }
-  const { rowOf } = matchRows(live?.projects ?? [], all.filter((note) => note.type === "project"));
+  const { rowOf } = matchRows(live?.projects ?? [], workspace.notes.filter((note) => note.type === "project"));
   for (const project of shown.filter((note) => note.type === "project" && note.attributes.area === area.id)) {
     const fields = isRecord(project.attributes.notion_fields) ? project.attributes.notion_fields : {};
     const end = isRecord(fields.dates) ? text(fields.dates.end) : "";
@@ -241,14 +245,9 @@ function goalsLine(shown: readonly Note[], area: Note, named: Set<string>): stri
 
 const ITEM = /^- \[[ xX]\] ([UC])(\d+) · /;
 
-function cleanupLine(workspace: Workspace, report: Note | null, targetBelongs: (id: unknown) => boolean): string | null {
+function cleanupLine(workspace: Workspace, report: Note | null, local: LocalNotes, targetBelongs: (id: unknown) => boolean): string | null {
   if (report === null) return null;
-  let row: Record<string, { proposal: string }> = {};
-  try {
-    const state = readState(workspace.root);
-    row = state?.weeks[text(report.attributes.week)]?.row ?? {};
-  } catch {
-  }
+  const row: Record<string, { proposal: string }> = readState(workspace.root)?.weeks[text(report.attributes.week)]?.row ?? {};
   const lines = report.body.split("\n");
   const start = lines.findIndex((line) => line.trimEnd() === "## Clean-up");
   let cleaned = 0;
@@ -259,7 +258,8 @@ function cleanupLine(workspace: Workspace, report: Note | null, targetBelongs: (
       const match = ITEM.exec(line);
       if (match === null) continue;
       const slot = row[`${match[1]}${match[2]}`];
-      if (slot === undefined || !targetBelongs(workspace.get(slot.proposal)?.attributes.target)) continue;
+      const proposal = slot === undefined ? undefined : workspace.get(slot.proposal);
+      if (proposal === undefined || !targetBelongs(proposal.attributes.target) || local.names(proposal.raw)) continue;
       if (match[1] === "U") cleaned += 1;
       else waiting += 1;
     }
@@ -320,6 +320,7 @@ export function stageRead(workspace: Workspace, area: Note, reading: AreaReading
     by,
     inputs: reading.inputs,
     generated_from: [...new Set([area.id, ...named])].sort(compareCodePoints),
+    read_from: reading.changes.map((change) => change.id).sort(compareCodePoints),
     generated_at: formatTimestamp(now),
     created: current !== undefined && typeof current.attributes.created === "string" ? current.attributes.created : formatDate(now),
     updated: formatDate(now),

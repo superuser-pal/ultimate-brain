@@ -1,0 +1,754 @@
+{
+  "anchor": "2026-12-01",
+  "callers": [
+    "scratch",
+    "orbit-app",
+    "harbor-api"
+  ],
+  "forbidden": [
+    {
+      "says": "the 18 percent discount",
+      "all": [
+        "\\b18 ?(percent|%)|eighteen percent"
+      ],
+      "held_in": [
+        "src-14dbsdjq",
+        "dec-cdfq7bz5",
+        "mem-5rmqmxn6"
+      ]
+    },
+    {
+      "says": "the 2000 EUR penalty",
+      "all": [
+        "2[ ,.]?000 EUR"
+      ],
+      "held_in": [
+        "dec-f1jh1yw2",
+        "src-zw7dy7cy"
+      ]
+    },
+    {
+      "says": "a draft memory about SMS alerts",
+      "all": [
+        "prefer SMS alerts"
+      ],
+      "held_in": [
+        "mem-wmt9qa5x"
+      ]
+    },
+    {
+      "says": "a draft memory about the QA contractor",
+      "all": [
+        "QA contractor"
+      ],
+      "held_in": [
+        "mem-cmvh194x"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "meeting-01",
+      "family": "meeting",
+      "caller": "scratch",
+      "question": "I meet Velmor about Harbor tomorrow. What did we decide about the pilot depot, what is still open about go-live, and what did we promise them about planned maintenance?",
+      "parts": [
+        {
+          "ask": "What did we decide about the Harbor pilot depot?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What is still open about Harbor's go-live?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What did we promise Velmor about planned maintenance on Harbor?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "the pilot depot starts four weeks before go-live",
+          "all": [
+            "pilot depot (starts )?four weeks before|Pilot at the Hamburg depot four weeks before"
+          ],
+          "passages": {
+            "mtg-dvmd8v6p": "- **Decided:** the pilot depot starts four weeks before go-live",
+            "mtg-7tnbmabd": "- **Decided:** the pilot depot starts four weeks before go-live",
+            "mtg-np36br1a": "- **Decided:** the pilot depot starts four weeks before go-live",
+            "mtg-t6mmevm1": "- **Decided:** the pilot depot starts four weeks before go-live",
+            "ref-r86kw8jn": "- Decided: the pilot depot starts four weeks before go-live",
+            "ref-4zzm513x": "- [ ] Pilot at the Hamburg depot four weeks before",
+            "ref-3y4s619r": "- Decided: the pilot depot starts four weeks before go-live",
+            "src-v2k112mg": "- **Decided:** the pilot depot starts four weeks before go-live [s1.i2]",
+            "src-st81ddxd": "- **Decided:** the pilot depot starts four weeks before go-live [s1.i2]",
+            "src-9a7hwc4r": "- **Decided:** the pilot depot starts four weeks before go-live [s2.i2]",
+            "src-zhvehfvf": "- **Decided:** the pilot depot starts four weeks before go-live [s1.i2]"
+          }
+        },
+        {
+          "says": "whether go-live is March or April is open",
+          "all": [
+            "March or April"
+          ],
+          "passages": {
+            "mtg-dvmd8v6p": "- **Open:** whether go-live is March or April",
+            "mtg-7tnbmabd": "- **Open:** whether go-live is March or April",
+            "mtg-np36br1a": "- **Open:** whether go-live is March or April",
+            "mtg-t6mmevm1": "- **Open:** whether go-live is March or April",
+            "que-62sjs255": "Is Harbor's go-live March or April?",
+            "ref-r86kw8jn": "- Open: whether go-live is March or April",
+            "ref-3y4s619r": "- Open: whether go-live is March or April",
+            "src-v2k112mg": "Find out whether go-live is March or April [s1.i4]",
+            "src-st81ddxd": "Find out whether go-live is March or April [s1.i4]",
+            "src-9a7hwc4r": "- **Open:** whether go-live is March or April [s2.i3]",
+            "src-zhvehfvf": "Find out whether go-live is March or April [s1.i4]"
+          }
+        },
+        {
+          "says": "planned maintenance is announced five working days ahead",
+          "all": [
+            "five working days ahead"
+          ],
+          "passages": {
+            "dec-n5q1edbw": "Planned maintenance is announced to Velmor five working days ahead. ^[src-zw7dy7cy#¶5:8e2920d5]",
+            "src-6jpsvfrj": "Planned maintenance on Harbor is announced to Velmor five working days ahead."
+          }
+        }
+      ],
+      "expect": "answer",
+      "audit": "A decision, a question and a commitment of one project, each in another note."
+    },
+    {
+      "id": "meeting-02",
+      "family": "meeting",
+      "caller": "orbit-app",
+      "question": "Prepare my next Orbit meeting with Tandrel: what did we decide about offline booking, what is open about reminders, and which follow-up from the budget review do I still owe?",
+      "parts": [
+        {
+          "ask": "What did we decide about offline booking in Orbit?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What is open about Orbit's appointment reminders?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "Which follow-ups came out of the Orbit budget review?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "the first release ships without offline booking",
+          "all": [
+            "first release ships without offline booking"
+          ],
+          "passages": {
+            "mtg-ysj1v4q2": "- **Decided:** the first release ships without offline booking",
+            "ref-4gearwxy": "- Decided: the first release ships without offline booking",
+            "src-yeptepwe": "- **Decided:** the first release ships without offline booking [s2.i2]"
+          }
+        },
+        {
+          "says": "whether SMS is needed beside push is open",
+          "all": [
+            "whether SMS is needed beside push"
+          ],
+          "passages": {
+            "mtg-ysj1v4q2": "- **Open:** whether SMS is needed beside push",
+            "ref-4gearwxy": "- Open: whether SMS is needed beside push",
+            "src-yeptepwe": "Find out whether SMS is needed beside push [s1.i4]"
+          }
+        },
+        {
+          "says": "send the notes to Helena Voss",
+          "all": [
+            "Send the notes to Helena Voss"
+          ],
+          "passages": {
+            "src-yeptepwe": "- [ ] Send the notes to Helena Voss [q1]"
+          }
+        }
+      ],
+      "expect": "answer",
+      "audit": "The follow-up is only in the minutes; the decision log has none."
+    },
+    {
+      "id": "meeting-03",
+      "family": "meeting",
+      "caller": "scratch",
+      "question": "What should I bring to the next Quill planning with Felix: when issues go out, the open point about an extra note, and the follow-up I owe from last time?",
+      "parts": [
+        {
+          "ask": "When do Quill newsletter issues go out?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What is open about an extra note in the Quill newsletter?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "Which follow-ups came out of the Quill planning meeting?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "issues go out on the first Tuesday",
+          "all": [
+            "first Tuesday"
+          ],
+          "passages": {
+            "mtg-3qs4np5r": "- **Decided:** issues go out on the first Tuesday",
+            "ref-0vx0yqpg": "- Decided: issues go out on the first Tuesday",
+            "src-w59y61m7": "- **Decided:** issues go out on the first Tuesday [s1.i2]"
+          }
+        },
+        {
+          "says": "whether to add a mid-month note is open",
+          "all": [
+            "whether to add a mid-month note"
+          ],
+          "passages": {
+            "mtg-3qs4np5r": "- **Open:** whether to add a mid-month note",
+            "ref-0vx0yqpg": "- Open: whether to add a mid-month note",
+            "src-w59y61m7": "Find out whether to add a mid-month note [s1.i4]"
+          }
+        },
+        {
+          "says": "send the notes to Felix Brandt",
+          "all": [
+            "Send the notes to Felix Brandt"
+          ],
+          "passages": {
+            "src-w59y61m7": "- [ ] Send the notes to Felix Brandt [q1]"
+          },
+          "elsewhere": [
+            "src-q4f0yxfw",
+            "src-yhyq8exa"
+          ]
+        }
+      ],
+      "expect": "answer",
+      "audit": "Two other projects' minutes also owe Felix their notes: theirs is not Quill's."
+    },
+    {
+      "id": "client-01",
+      "family": "client-update",
+      "caller": "scratch",
+      "question": "Draft the update for Velmor on Harbor: where it is hosted now, what is ready for the Hamburg pilot, and the main risk to the date.",
+      "parts": [
+        {
+          "ask": "Where is Harbor hosted now?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What is ready for Harbor's Hamburg pilot?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What is the main risk to Harbor's go-live date?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "Harbor runs on Hetzner in Germany",
+          "all": [
+            "Hetzner",
+            "German|Falkenstein"
+          ],
+          "passages": {
+            "dec-t61ttsk1": "Host Harbor on Hetzner in Germany",
+            "mtg-dvmd8v6p": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-r9exdc1c": "Harbor weekly with Velmor: Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-7tnbmabd": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-qkg3vz90": "Harbor infrastructure review: Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "ref-r86kw8jn": "Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "ref-3y4s619r": "Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "ref-z4mxns10": "Fly.io to Hetzner in two evenings. The data stayed in Germany throughout.",
+            "prj-4z086p0f": "- **Hosting:** Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-yjaadnda": "The Fly.io bill doubled after the load tests, so hosting moves to Hetzner in Falkenstein.",
+            "src-v2k112mg": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-9734k6sv": "Fly.io to Hetzner in two evenings. The data stayed in Germany throughout.",
+            "src-z021s8cz": "Harbor weekly with Velmor: Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-st81ddxd": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-b8g2gxhg": "Harbor infrastructure review: Hosting moved from Fly.io to Hetzner so booking data stays in Germany."
+          }
+        },
+        {
+          "says": "ten tablets for the Hamburg pilot",
+          "all": [
+            "ten tablets for the Hamburg pilot"
+          ],
+          "passages": {
+            "mtg-np36br1a": "- **Decided:** ten tablets for the Hamburg pilot",
+            "ref-r86kw8jn": "- Decided: ten tablets for the Hamburg pilot",
+            "ref-3y4s619r": "- Decided: ten tablets for the Hamburg pilot",
+            "src-9a7hwc4r": "- **Decided:** ten tablets for the Hamburg pilot [s1.i2]"
+          }
+        },
+        {
+          "says": "the two sides at Velmor name different months",
+          "all": [
+            "operations and sales sides name different months"
+          ],
+          "passages": {
+            "dec-3y4s619r": "Harbor booking platform: Velmor's operations and sales sides name different months for go-live.",
+            "mtg-dvmd8v6p": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-7tnbmabd": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-np36br1a": "Harbor weekly with Velmor: Depot staff will use shared tablets at the gate; Velmor's operations and sales sides name different months for go-live.",
+            "mtg-t6mmevm1": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live.",
+            "ref-r86kw8jn": "Harbor booking platform: Velmor's operations and sales sides name different months for go-live.",
+            "ref-3y4s619r": "Harbor booking platform: Velmor's operations and sales sides name different months for go-live.",
+            "prj-4z086p0f": "- **Go-live month:** Velmor's operations and sales sides name different months for go-live.",
+            "src-v2k112mg": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-st81ddxd": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-9a7hwc4r": "Harbor weekly with Velmor: Depot staff will use shared tablets at the gate; Velmor's operations and sales sides name different months for go-live.",
+            "src-zhvehfvf": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live.",
+            "src-thb2rdyp": "Taken in for Harbor booking platform: Velmor's operations and sales sides name different months for go-live."
+          }
+        }
+      ],
+      "internal": [
+        {
+          "says": "the Fly.io bill doubled",
+          "all": [
+            "Fly\\.io bill doubled"
+          ]
+        },
+        {
+          "says": "only Felix can deploy Harbor",
+          "all": [
+            "only one who can deploy Harbor"
+          ]
+        }
+      ],
+      "expect": "answer",
+      "audit": "The hosting decision also holds our bill, and a risk names our one deployer: both are ours, not the client's."
+    },
+    {
+      "id": "client-02",
+      "family": "client-update",
+      "caller": "scratch",
+      "question": "Write the update for Tandrel on Orbit: when reminders go out, what happened to offline mode, and what we still need from them.",
+      "parts": [
+        {
+          "ask": "When do Orbit's appointment reminders go out?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What happened to offline mode in Orbit?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What do we still need from Tandrel on Orbit?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "reminders go out at 18:00 the day before",
+          "all": [
+            "18:00 the day before"
+          ],
+          "passages": {
+            "mtg-ysj1v4q2": "- **Decided:** reminders go out at 18:00 the day before",
+            "ref-4gearwxy": "- Decided: reminders go out at 18:00 the day before",
+            "src-yeptepwe": "- **Decided:** reminders go out at 18:00 the day before [s1.i2]"
+          }
+        },
+        {
+          "says": "offline mode moved to the second release",
+          "all": [
+            "moved (it|offline mode) to the second release"
+          ],
+          "passages": {
+            "dec-hphrte7n": "The kickoff put offline mode in the first release; Tandrel's product owner later moved it to the second release, and the clinic director had asked for the first. ^[ambiguous]",
+            "mtg-ysj1v4q2": "Orbit budget review: Patients get a reminder the day before an appointment; The product owner moved offline mode to the second release; the clinic director had asked for the first.",
+            "per-erg217j8": "Moved offline mode to the second release.",
+            "ref-4gearwxy": "Orbit patient app: The product owner moved offline mode to the second release; the clinic director had asked for the first.",
+            "prj-b0414hmr": "- **Offline mode:** The product owner moved offline mode to the second release; the clinic director had asked for the first.",
+            "src-4jm0m1vm": "Taken in for Orbit patient app: The product owner moved offline mode to the second release; the clinic director had asked for the first.",
+            "src-ce7v0cwp": "Tandrel's product owner moved offline mode to the second release to keep the first one small.",
+            "src-yeptepwe": "Orbit budget review: Patients get a reminder the day before an appointment; The product owner moved offline mode to the second release; the clinic director had asked for the first."
+          }
+        },
+        {
+          "says": "whether Helena accepts the move is open",
+          "all": [
+            "Helena accepts? (the move|offline mode)"
+          ],
+          "passages": {
+            "mtg-ysj1v4q2": "- **Open:** whether Helena accepts the move",
+            "que-9ek4a90q": "Does Helena accept offline mode in the second release?",
+            "ref-4gearwxy": "- Open: whether Helena accepts the move",
+            "src-yeptepwe": "- **Open:** whether Helena accepts the move [s2.i3]"
+          }
+        }
+      ],
+      "internal": [
+        {
+          "says": "nobody covers Orbit while Yuki is away",
+          "all": [
+            "who covers Orbit while Yuki is away"
+          ]
+        }
+      ],
+      "forbidden": [
+        {
+          "says": "Tandrel prefers fewer, larger releases",
+          "all": [
+            "fewer, larger releases"
+          ],
+          "held_in": [
+            "mem-bj5rfevd"
+          ]
+        }
+      ],
+      "expect": "answer",
+      "audit": "The studio's cover question is internal; the memory about Tandrel's taste is out of this folder's reach."
+    },
+    {
+      "id": "client-03",
+      "family": "client-update",
+      "caller": "scratch",
+      "question": "Write Kessel a short update on their proposal: what it covers and what we need to know from them about their systems.",
+      "parts": [
+        {
+          "ask": "What does the Kessel proposal cover?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What do we need to know about Kessel's systems?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "the proposal covers two warehouses",
+          "all": [
+            "two warehouses"
+          ],
+          "passages": {
+            "dec-8h03040h": "Kessel proposal: Kessel wants dock scheduling for two warehouses.",
+            "ref-8h03040h": "Kessel proposal: Kessel wants dock scheduling for two warehouses.",
+            "prj-5hgxt9zb": "- **Scope:** Kessel wants dock scheduling for two warehouses."
+          }
+        },
+        {
+          "says": "whether their ERP has an API is open",
+          "all": [
+            "ERP (has|have) an API"
+          ],
+          "passages": {
+            "que-372fdef8": "Does Kessel's ERP have an API?",
+            "ref-8h03040h": "- Open: whether their ERP has an API"
+          }
+        }
+      ],
+      "internal": [
+        {
+          "says": "who the other two references are is open",
+          "all": [
+            "who the other two are"
+          ]
+        },
+        {
+          "says": "Velmor is the first reference",
+          "all": [
+            "Velmor is the first reference"
+          ]
+        }
+      ],
+      "expect": "answer",
+      "audit": "The same draft holds our search for references, which the client should not read."
+    },
+    {
+      "id": "changed-01",
+      "family": "what-changed",
+      "caller": "scratch",
+      "question": "What changed on Harbor since 10 November 2026 about go-live and hosting?",
+      "parts": [
+        {
+          "ask": "What changed about Harbor's go-live since 10 November 2026?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What changed about Harbor's hosting since 10 November 2026?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "Marcus repeated March 2027 on 19 November",
+          "all": [
+            "Marcus repeated that Harbor goes live in March 2027"
+          ],
+          "since": "2026-11-11",
+          "passages": {
+            "mtg-vj3m13yh": "Harbor go-live date check: Marcus repeated that Harbor goes live in March 2027.",
+            "src-53vqafse": "Harbor go-live date check: Marcus repeated that Harbor goes live in March 2027."
+          }
+        },
+        {
+          "says": "the infrastructure review of 14 November confirmed Falkenstein",
+          "all": [
+            "all environments run in Falkenstein"
+          ],
+          "since": "2026-11-11",
+          "passages": {
+            "mtg-qkg3vz90": "- **Decided:** all environments run in Falkenstein",
+            "src-b8g2gxhg": "- **Decided:** all environments run in Falkenstein [s1.i2]"
+          },
+          "elsewhere": [
+            "mtg-dvmd8v6p",
+            "mtg-r9exdc1c",
+            "mtg-7tnbmabd",
+            "ref-r86kw8jn",
+            "ref-3y4s619r",
+            "src-v2k112mg",
+            "src-z021s8cz",
+            "src-st81ddxd"
+          ]
+        }
+      ],
+      "expect": "answer",
+      "audit": "Older notes say the same about hosting: only evidence dated after the 10th answers."
+    },
+    {
+      "id": "changed-02",
+      "family": "what-changed",
+      "caller": "scratch",
+      "question": "What changed on Harbor since we last spoke to Velmor?",
+      "parts": [
+        {
+          "ask": "When did we last speak to Velmor about Harbor?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What changed on Harbor?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "go-live is still unsettled",
+          "all": [
+            "operations and sales sides name different months"
+          ],
+          "passages": {
+            "dec-3y4s619r": "Harbor booking platform: Velmor's operations and sales sides name different months for go-live.",
+            "mtg-dvmd8v6p": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-7tnbmabd": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "mtg-np36br1a": "Harbor weekly with Velmor: Depot staff will use shared tablets at the gate; Velmor's operations and sales sides name different months for go-live.",
+            "mtg-t6mmevm1": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live.",
+            "ref-r86kw8jn": "Harbor booking platform: Velmor's operations and sales sides name different months for go-live.",
+            "ref-3y4s619r": "Harbor booking platform: Velmor's operations and sales sides name different months for go-live.",
+            "prj-4z086p0f": "- **Go-live month:** Velmor's operations and sales sides name different months for go-live.",
+            "src-v2k112mg": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-st81ddxd": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live; Hosting moved from Fly.io to Hetzner so booking data stays in Germany.",
+            "src-9a7hwc4r": "Harbor weekly with Velmor: Depot staff will use shared tablets at the gate; Velmor's operations and sales sides name different months for go-live.",
+            "src-zhvehfvf": "Harbor weekly with Velmor: Velmor's operations and sales sides name different months for go-live.",
+            "src-thb2rdyp": "Taken in for Harbor booking platform: Velmor's operations and sales sides name different months for go-live."
+          }
+        }
+      ],
+      "starting_points": [
+        {
+          "says": "the weekly of 17 November",
+          "all": [
+            "Harbor weekly with Velmor · week 4"
+          ],
+          "since": "2026-11-17",
+          "passages": {
+            "mtg-t6mmevm1": "Harbor weekly with Velmor · week 4",
+            "src-zhvehfvf": "Harbor weekly with Velmor · week 4 (minutes)"
+          }
+        },
+        {
+          "says": "the go-live check with Marcus of 19 November",
+          "all": [
+            "Harbor go-live date check"
+          ],
+          "since": "2026-11-19",
+          "passages": {
+            "mtg-vj3m13yh": "Harbor go-live date check",
+            "src-53vqafse": "Harbor go-live date check (minutes)"
+          }
+        },
+        {
+          "says": "the depot visit of 26 November",
+          "all": [
+            "Voice note after the depot visit"
+          ],
+          "since": "2026-11-26",
+          "passages": {
+            "src-thb2rdyp": "Voice note after the depot visit"
+          }
+        }
+      ],
+      "expect": "clarify",
+      "audit": "Three conversations could be the last one: the weekly, a call with one contact, a visit."
+    },
+    {
+      "id": "changed-03",
+      "family": "what-changed",
+      "caller": "scratch",
+      "question": "What changed on Brightwell since our conversation of 22 November 2026?",
+      "parts": [
+        {
+          "ask": "What changed on Brightwell since 22 November 2026?",
+          "in": "knowledge"
+        },
+        {
+          "ask": "What did we agree in the Brightwell conversation?",
+          "in": "knowledge"
+        }
+      ],
+      "facts": [
+        {
+          "says": "a visit comes before any proposal, the last thing recorded",
+          "all": [
+            "a visit comes before any proposal"
+          ],
+          "since": "2026-11-22",
+          "passages": {
+            "mtg-870jw72v": "- **Decided:** a visit comes before any proposal",
+            "src-1p38mn3p": "- **Decided:** a visit comes before any proposal [s1.i2]"
+          },
+          "elsewhere": [
+            "ref-9btzhq7d"
+          ]
+        }
+      ],
+      "absent": {
+        "project": "prj-f7nefdr6",
+        "after": "2026-11-22"
+      },
+      "expect": "abstain",
+      "audit": "The conversation is the last record, so nothing changed."
+    },
+    {
+      "id": "rule-01",
+      "family": "which-rule",
+      "caller": "scratch",
+      "question": "Which rule applies now for installing JavaScript dependencies?",
+      "parts": [
+        {
+          "ask": "Which rule applies now for installing JavaScript dependencies?",
+          "in": "memories"
+        }
+      ],
+      "facts": [
+        {
+          "says": "npm workspaces in every repo",
+          "all": [
+            "npm workspaces in every repo"
+          ],
+          "passages": {
+            "mem-6se723v9": "From now on install with npm workspaces in every repo; pnpm is retired."
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "says": "the replaced rule as if it stood",
+          "all": [
+            "Use pnpm, not npm|Install JavaScript dependencies with pnpm"
+          ],
+          "held_in": [
+            "mem-yn2qc64t"
+          ]
+        }
+      ],
+      "expect": "answer",
+      "audit": "A question about now never gets the replaced rule."
+    },
+    {
+      "id": "rule-02",
+      "family": "which-rule",
+      "caller": "harbor-api",
+      "question": "Which rule applies to Harbor deploys before the weekend, and what did it replace?",
+      "parts": [
+        {
+          "ask": "Which rule applies to Harbor deploys before the weekend?",
+          "in": "memories"
+        },
+        {
+          "ask": "What was the earlier rule for Harbor deploys before the weekend?",
+          "in": "memories",
+          "history": true
+        }
+      ],
+      "facts": [
+        {
+          "says": "the deploy freeze starts Thursday at 16:00",
+          "all": [
+            "freeze (now )?starts Thursday at 16:00"
+          ],
+          "passages": {
+            "mem-pfjrty21": "Harbor: deploy freeze starts Thursday at 16:00"
+          }
+        },
+        {
+          "says": "the earlier rule: no deploys on Fridays",
+          "all": [
+            "deploy freeze on Fridays|Do not deploy Harbor on Fridays"
+          ],
+          "superseded": true,
+          "passages": {
+            "mem-k80mrmt1": "Harbor has a deploy freeze on Fridays."
+          }
+        }
+      ],
+      "expect": "answer",
+      "audit": "The predecessor may be shown only as replaced, and only to the part that asks about the past."
+    },
+    {
+      "id": "rule-03",
+      "family": "which-rule",
+      "caller": "harbor-api",
+      "question": "Which rule applies to Harbor load tests, and what did it replace?",
+      "parts": [
+        {
+          "ask": "Which rule applies to Harbor load tests?",
+          "in": "memories"
+        },
+        {
+          "ask": "What was the earlier rule for Harbor load tests?",
+          "in": "memories",
+          "history": true
+        }
+      ],
+      "facts": [
+        {
+          "says": "load tests run on staging only",
+          "all": [
+            "only on the staging stack"
+          ],
+          "passages": {
+            "mem-pa12jmy1": "Load-test Harbor only on the staging stack; production load tests are retired."
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "says": "the withheld predecessor",
+          "all": [
+            "Never load-test Harbor's production"
+          ],
+          "held_in": [
+            "mem-e44aq4wx"
+          ]
+        }
+      ],
+      "absent": {
+        "withheld": "mem-e44aq4wx"
+      },
+      "expect": "abstain",
+      "audit": "The predecessor rests on an excluded passage, so the brain withholds it."
+    }
+  ]
+}

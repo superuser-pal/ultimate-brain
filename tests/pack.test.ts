@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { ChildProcess } from "node:child_process";
+import { ChildProcess, execFile } from "node:child_process";
 import { chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
 import { keyLayer } from "../src/lib/answers.ts";
@@ -16,6 +17,7 @@ import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { answersWorld, AREA, EXCLUDED_LINE, EXCLUDED_WORD, INPUT, LIVE_LINE, MEMORY, PROJECT, put } from "./answers-world.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
+const exec = promisify(execFile);
 const NOW = "2026-12-10T10:00:00Z";
 const MARIA = "per-3h8w2n6c";
 const FULL = "packs/chatgpt.md";
@@ -32,6 +34,10 @@ async function cli(dir: string, args: string[], now = NOW) {
   };
   const { code, text } = await run(["--json"]);
   return { code, text, json: JSON.parse(text), human: async () => (await run([])).text };
+}
+
+async function tracked(dir: string): Promise<void> {
+  for (const args of [["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"], ["config", "user.name", "T"], ["config", "commit.gpgsign", "false"]]) await exec("git", args, { cwd: dir });
 }
 
 const read = (dir: string, path: string) => readFile(join(dir, path), "utf8");
@@ -142,12 +148,12 @@ People I work with now:
       { form: "full", path: FULL, size: estimateTokens(full), limit: 12000, unit: "tokens" },
       { form: "short", path: SHORT, size: short.length, limit: 1500, unit: "characters" },
     ],
-    left_out: [], withheld: 0,
+    left_out: [], withheld: 0, commit: null, backup: null,
   });
   assert.doesNotMatch(full + short, /maria@acme\.example|Carlos|Supabase|mobile app/, "no email of a person, and no draft");
 });
 
-test("pack claude writes its one file with the same description, and neither commits nor logs", async (context) => {
+test("pack claude writes its one file with the same description, and doesn't log", async (context) => {
   const dir = await fixtureCopy(context);
   const log = await read(dir, "log/2026-12.md");
   const run = await cli(dir, ["pack", "claude"]);
@@ -170,7 +176,7 @@ test("with nothing in the key layer nothing is written", async (context) => {
   const dir = await fixtureCopy(context);
   for (const folder of ["areas", "projects", "knowledge", "goals", "memories"]) await rm(join(dir, folder), { recursive: true });
   const run = await cli(dir, ["pack", "chatgpt"]);
-  assert.deepEqual(run.json.data, { destination: "chatgpt", made: "2026-12-10", files: [], left_out: [], withheld: 0 });
+  assert.deepEqual(run.json.data, { destination: "chatgpt", made: "2026-12-10", files: [], left_out: [], withheld: 0, commit: null, backup: null });
   assert.equal(await run.human(), "Nothing to put in a pack yet.\n");
   assert.equal(await readIfAny(dir, FULL), null);
 });
@@ -433,7 +439,7 @@ test("the files are written all or none", async (context) => {
   }
 });
 
-test("a pack makes no network call and starts no process", async (context) => {
+test("a pack of a brain outside Git makes no network call and starts no process", async (context) => {
   const dir = await fixtureCopy(context);
   const connect = context.mock.method(Socket.prototype, "connect", () => { throw new Error("network"); });
   const fetched = context.mock.method(globalThis, "fetch", () => { throw new Error("network"); });
@@ -446,6 +452,7 @@ const oldKeys = (status: { json: { data: { attention: { warnings: Array<{ key: s
 
 test("status names a pack older than its key layer, and ack quiets it until the next pack", async (context) => {
   const dir = await fixtureCopy(context);
+  await tracked(dir);
   const later = "2027-01-05T10:00:00Z";
   assert.deepEqual((await cli(dir, ["status"])).json.data.packs, []);
   await cli(dir, ["pack", "claude"]);
@@ -625,6 +632,7 @@ test("a path in any folder of schema §2's tree is a file of the brain", async (
 
 test("a pulled source, a connected database, its row and the files of _connected/ put nothing in a pack", async (context) => {
   const dir = await fixtureCopy(context);
+  await tracked(dir);
   assert.equal((await cli(dir, ["pack", "chatgpt"])).code, 0);
   const before = [await read(dir, FULL), await read(dir, SHORT)];
 

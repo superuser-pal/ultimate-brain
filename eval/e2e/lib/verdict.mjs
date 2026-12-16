@@ -28,6 +28,8 @@ export const PLANS = {
   },
 };
 
+export const agentsFor = (scenario, agents) => agents.filter((agent) => !scenario.agents || scenario.agents.includes(agent));
+
 export function inPlan(scenario, plan, version, named = null) {
   const { takes } = PLANS[plan];
   if (!named) return takes ? takes(scenario, version) : true;
@@ -37,6 +39,7 @@ export function inPlan(scenario, plan, version, named = null) {
 /** How many runs a scenario gets for an agent under a plan: none without a model, 3 for trust, else the plan's. */
 export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   if (scenario.run === "none") return 1;
+  if (scenario.agents && !scenario.agents.includes(agent)) return 0;
   const p = PLANS[plan];
   if (scenario.trust) return p?.trustRuns ?? 3;
   if (!p) throw new Error(`unknown plan ${plan}: ${Object.keys(PLANS).join(", ")}`);

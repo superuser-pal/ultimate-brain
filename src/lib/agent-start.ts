@@ -15,11 +15,16 @@ export interface AgentCommandInput {
   model: string;
   prompt: string;
   budget?: number;
+  limits: string;
+  folders: string[];
 }
 
 export function agentCommand(input: AgentCommandInput): string[] {
   if (input.agent === "claude") {
-    return [input.executable, "-p", input.prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)])];
+    return [
+      input.executable, "-p", input.prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)]),
+      "--permission-mode", "dontAsk", "--settings", input.limits, "--add-dir", ...input.folders,
+    ];
   }
   return [
     input.executable, "exec", "--model", input.model, "--sandbox", "workspace-write",
@@ -63,6 +68,7 @@ export interface AgentRun {
   job: Job;
   slot: string;
   runId: string;
+  folder: string;
   token: string | null;
   env: NodeJS.ProcessEnv;
   timeoutMs?: number;
@@ -70,8 +76,8 @@ export interface AgentRun {
   process?: AgentProcess;
 }
 
-export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "token">): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId };
+export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "folder" | "token">): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId, UB_RUN_FOLDER: run.folder };
   delete env.CLAUDE_CODE_OAUTH_TOKEN;
   if (run.token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = run.token;
   return env;

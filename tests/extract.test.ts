@@ -6,7 +6,10 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { fixtureCopy } from "./helpers.ts";
+import { faults, refusingCommits, stuckRestore } from "./faults.ts";
+import { interrupt } from "./interrupted-write.ts";
 import { brain } from "./pull-fixture.ts";
+import { sha } from "../src/lib/restoration.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const PAGE = "11111111-2222-4333-8444-555555555555";
@@ -93,7 +96,7 @@ test("an interrupted write leaves a journal: every command refuses until recover
   await writeFile(join(dir, tracked), `${original}\nhalf written\n`);
   await writeFile(join(dir, "sources/notion/2026-12-10-new.md"), "---\nid: src-halfhalf\n---\n");
   await mkdir(join(dir, "_journal"), { recursive: true });
-  await writeFile(join(dir, "_journal/op-deadbeef.json"), JSON.stringify({ op: "op-deadbeef", written: NOW, entries: [{ path: tracked, hash: null, new: false }, { path: "sources/notion/2026-12-10-new.md", hash: null, new: true }] }));
+  await writeFile(join(dir, "_journal/op-deadbeef.json"), JSON.stringify({ op: "op-deadbeef", written: NOW, entries: [{ path: tracked, hash: sha(`${original}\nhalf written\n`), new: false }, { path: "sources/notion/2026-12-10-new.md", hash: sha("---\nid: src-halfhalf\n---\n"), new: true }] }));
   const refused = await brain(["status", "--brain", dir, "--json"]);
   assert.equal(refused.json.error.code, "RECOVERY_NEEDED");
   const recovered = await brain(["recover", "--brain", dir, "--json"]);
@@ -104,6 +107,62 @@ test("an interrupted write leaves a journal: every command refuses until recover
   assert.equal(existsSync(join(dir, "_journal")), false);
   assert.equal((await brain(["status", "--brain", dir, "--json"])).code, 0);
   assert.equal((await brain(["recover", "--brain", dir, "--json"])).json.data.recovered.length, 0, "recover is idempotent");
+});
+
+test("an interrupted extract recovers by itself, and keeps an edit made to one of its files since", async (context) => {
+  const dir = await gitBrain(context);
+  const v1 = await extract(dir, SUMMARY("Use in brain"), TRANSCRIPT);
+  assert.equal(v1.code, 0, v1.stdout);
+  const second = () => extract(dir, SUMMARY("Meeting only"), TRANSCRIPT, "--previous", v1.json.data.created[0]);
+  const suppression = join(dir, `_suppressions/${PAGE}.json`);
+  const op = await interrupt(dir, second);
+  assert.ok(existsSync(suppression));
+  assert.deepEqual((await brain(["recover", "--brain", dir, "--json"])).json.data?.recovered, [{ op, action: "restored" }]);
+  assert.equal(git(dir, "status", "--porcelain"), "");
+  assert.equal(existsSync(suppression), false);
+
+  await interrupt(dir, second);
+  const edited = `${await readFile(suppression, "utf8")}\n`;
+  await writeFile(suppression, edited);
+  const held = await brain(["recover", "--brain", dir, "--json"]);
+  assert.deepEqual(held.json.error.details.paths, [{ path: `_suppressions/${PAGE}.json`, reason: "changed" }]);
+  assert.equal(await readFile(suppression, "utf8"), edited);
+});
+
+test("a failed extract says what failed and what became of its files, and once recovered it runs whole, once", async (context) => {
+  const dir = await gitBrain(context);
+  const v1 = await extract(dir, SUMMARY("Use in brain"), TRANSCRIPT);
+  const second = () => extract(dir, SUMMARY("Meeting only"), TRANSCRIPT, "--previous", v1.json.data.created[0]);
+  const commits = () => git(dir, "log", "--oneline").trim().split("\n").length;
+  const suppression = `_suppressions/${PAGE}.json`;
+
+  const allow = await refusingCommits(dir);
+  const back = await second();
+  await allow();
+  assert.equal(back.json.error.code, "INTERNAL");
+  assert.match(back.json.error.message, /^The extract write failed and was rolled back: .*no commits today/s);
+  assert.equal(back.json.error.details.outcome, "restored");
+  assert.deepEqual([git(dir, "status", "--porcelain"), existsSync(join(dir, "_journal"))], ["", false]);
+
+  const fault = faults(context, stuckRestore(dir, suppression));
+  const stuck = await second();
+  fault.stop();
+  assert.equal(stuck.json.error.code, "RECOVERY_NEEDED", stuck.stdout);
+  assert.match(stuck.json.error.message, /^The extract write failed: no more room\. Not every file is back/);
+  assert.doesNotMatch(stuck.json.error.message, /rolled back/);
+  const { details } = stuck.json.error;
+  assert.deepEqual([details.outcome, details.cause.message], ["not-restored", "no more room"]);
+  const changed = git(dir, "status", "--porcelain", "-uall", "--", ".", ":(exclude)_journal").split("\n").filter((line) => line !== "").map((line) => line.slice(3));
+  assert.ok(changed.length > 0);
+  assert.deepEqual(details.paths.map((entry: { path: string }) => entry.path).sort(), changed.sort(), "the files it names are the files that are not back");
+
+  assert.equal((await second()).json.error.code, "RECOVERY_NEEDED", "a second try waits");
+  fault.unlock();
+  assert.deepEqual((await brain(["recover", "--brain", dir, "--json"])).json.data.recovered, [{ op: details.op, action: "restored" }]);
+  const before = commits();
+  assert.equal((await second()).json.data.version, 2);
+  assert.equal(commits(), before + 1);
+  assert.equal(JSON.parse(await readFile(join(dir, suppression), "utf8")).records.length, 1);
 });
 
 test("recover only clears the journal when the Op commit exists", async (context) => {

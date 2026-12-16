@@ -1,9 +1,12 @@
+import type { SkillRefusal } from "./skill-refusals.ts";
 import { posix } from "node:path";
 
 import { isRecord, type InputProblem } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import type { LocalNotes } from "./reach.ts";
 import { pastTitle } from "./tidy.ts";
 import { nextCursor } from "./weekly-corrections.ts";
+import { HELD_ITEM, type ShownAttributes, type ShownProposal } from "./proposal-read.ts";
 import { correctionCursor, type CarryEntry, type PlanData } from "./weekly-plan.ts";
 import { CAPS, type Item, type Selection } from "./weekly-select.ts";
 import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, type RowSlot, type WeeklyState } from "./weekly-state.ts";
@@ -92,6 +95,21 @@ export function recordProblems(input: RecordInput, now: Date, current: WeeklySta
   return problems;
 }
 
+export function localProblems(input: RecordInput, notes: ReadonlyMap<string, Note>, local: LocalNotes): InputProblem[] {
+  if (local.none) return [];
+  const stays = "a note that stays on your computer (reach: local)";
+  const about = (id: string | null): boolean => id !== null && local.names(notes.get(id)?.raw ?? "");
+  const { week_state: _state, report: _report, ...plan } = input.plan;
+  return [
+    ...(local.names(plan) ? [{ pointer: "/plan", message: `names ${stays}: plan again` }] : []),
+    ...input.proposals.flatMap((entry, index) => (about(entry.proposal) ? [{ pointer: `/proposals/${index}/proposal`, message: `is about ${stays}` }] : [])),
+    ...input.selection.items.flatMap((item, index) => (about(item.proposal) ? [{ pointer: `/selection/items/${index}/proposal`, message: `is about ${stays}` }] : [])),
+    ...input.cleaned.flatMap((entry, index) => (about(entry.proposal) ? [{ pointer: `/cleaned/${index}/proposal`, message: `is about ${stays}` }] : [])),
+    ...(local.names(input.in_short) ? [{ pointer: "/in_short", message: `names ${stays}` }] : []),
+    ...(["highlights", "focus_first"] as const).flatMap((part) => input[part].flatMap((line, index) => (local.names(line) ? [{ pointer: `/${part}/${index}`, message: `names ${stays}` }] : []))),
+  ];
+}
+
 export interface RowLine { label: string; proposal: string; text: string }
 export interface Row { A: RowLine[]; C: RowLine[]; U: RowLine[]; slots: Record<string, RowSlot>; moved: Map<string, CarryEntry[]>; queuedCarried: string[]; dropped: string[] }
 
@@ -133,7 +151,7 @@ function notionChangeText(a: Record<string, unknown>, notes: readonly Note[]): s
 
 const isPlacement = (a: Record<string, unknown>): boolean => typeof a.finding === "string" && a.finding.startsWith("no_area:");
 
-export function changeText(a: Record<string, unknown>, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
+export function changeText(a: ShownAttributes, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
   const target = titleOf(get, a.target);
   if (isPlacement(a) && a.kind === "set_field") return `Put ${quote(target)} in ${titleOf(get, a.after)}`;
   if (isPlacement(a) && a.kind === "notion_change") return `Put ${quote(String(a.page_title ?? "the page"))} in ${notionValueWords(String(a.property), a.value_after, notes)}`;
@@ -156,7 +174,8 @@ function cleanedReason(tidy: string): string {
   return ({ pair_half: "one side of a pair was missing", moved_link: "its file was renamed", repeated_value: "a value was listed twice", exact_duplicate: "same title and text", stale_draft: "never reviewed, nothing links to it" } as Record<string, string>)[tidy] ?? "a mechanical fix";
 }
 
-export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[]): Row {
+export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes, read: (id: string) => ShownProposal): Row {
+  const names = new Map(notes.map((note) => [note.id, note]));
   const { selection, plan } = input;
   const reports = (id: string) => posix.relative("reports", get(id)?.path ?? "");
   const highest: Record<string, number> = { A: 0, C: 0, U: 0 };
@@ -171,31 +190,32 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
   for (const item of selection.items) {
     if (item.part === "T") continue;
     const proposal = proposalOf(item);
-    const a = get(proposal)!.attributes;
+    const { attributes: a, held } = read(proposal);
     const label = labelOf(item.part, proposal);
-    const what = changeText(a, get, notes);
+    const what = held ? HELD_ITEM : changeText(a, (id) => names.get(id), notes);
     if (item.part === "A") {
       const why = String(a.why ?? item.because).split("\n")[0]!.replace(/\.$/, "");
       const room = LINE_CHARS - `- [ ] ${label} · `.length;
       const shortWhat = clip(what, Math.max(40, room - 40));
       row.A.push({ label, proposal, text: `${label} · ${shortWhat} (${clip(why, room - shortWhat.length - 3)})` });
     } else {
-      const reason = isPlacement(a) ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
-      const tail = ` · recommended: yes${reason} · [Show the change]()`;
-      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)} · recommended: yes${reason} · [Show the change](${reports(proposal)})` });
+      const reason = isPlacement(a) && a.why !== undefined ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
+      const advice = held ? "" : ` · recommended: yes${reason}`;
+      const tail = `${advice} · [Show the change]()`;
+      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)}${advice} · [Show the change](${reports(proposal)})` });
     }
     row.slots[label] = { proposal, base: [] };
   }
   const cleaned = [
-    ...Object.entries(previous).filter(([label, slot]) => label.startsWith("U") && get(slot.proposal)?.attributes.status === "applied").sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1))).map(([, slot]) => slot.proposal),
+    ...Object.entries(previous).filter(([label, slot]) => label.startsWith("U") && get(slot.proposal)?.attributes.status === "applied" && !local.names(get(slot.proposal)!.raw)).sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1))).map(([, slot]) => slot.proposal),
     ...input.cleaned.map((entry) => entry.proposal),
   ];
   for (const proposal of [...new Set(cleaned)]) {
-    const a = get(proposal)!.attributes;
+    const { attributes: a, held } = read(proposal);
     const label = labelOf("U", proposal);
     const tail = " · tick to undo";
     const reason = ` (${cleanedReason(String(a.tidy))})`;
-    row.U.push({ label, proposal, text: `${label} · ${clip(pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
+    row.U.push({ label, proposal, text: `${label} · ${clip(held ? HELD_ITEM : pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
     row.slots[label] = { proposal, base: [] };
   }
   const admitted = new Set(selection.items.map((item) => item.proposal).filter((id): id is string => id !== null));
@@ -225,7 +245,13 @@ export function unmatchedLine(named: readonly NamedUnmatched[], left: number): s
 
 export interface Rendered { body: string; header: string[]; problems: InputProblem[]; words: number }
 
-export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null): Rendered {
+function refusalLine(refusals: readonly SkillRefusal[]): string[] {
+  if (refusals.length === 0) return [];
+  const named = refusals.map(({ skill, count }) => `${skill} (${count === 1 ? "once" : `${count} times`})`).join(", ");
+  return [`**Skills you tried to change:** ${named}. To keep a change, say *make ${refusals[0]!.skill} my own* in Claude Code or Codex.`];
+}
+
+export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null, keyLayer: string | null = null): Rendered {
   const { plan, selection } = input;
   const problems: InputProblem[] = [];
   const monday = mondayOf(plan.local_date);
@@ -309,6 +335,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     ...(clarify > 0 ? [`${clarify} correction match${clarify === 1 ? " needs" : "es need"} clarification: say "weekly review corrections".`] : []),
     ...(partialLine !== "" ? [partialLine] : []),
     ...(unmatched === null ? [] : [unmatched]),
+    ...refusalLine(plan.skill_refusals ?? []),
   ];
   const itemKeys = new Set(selection.items.map((item) => item.key));
   const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;
@@ -323,7 +350,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   if (new Set(labels).size !== labels.length) problems.push({ pointer: "/selection/items", message: "a label is used twice" });
   for (const line of cleanUp) if (line.replace(/\]\([^)]*\)/g, "]()").length > LINE_CHARS) problems.push({ pointer: "/cleaned", message: `a Clean-up line is over ${LINE_CHARS} characters` });
   const sections = ["## Your week", ...yourWeek, "", "## Clean-up", ...cleanUp];
-  const header = runLine === null ? [line1, line2] : [line1, line2, runLine];
+  const header = [line1, line2, runLine, keyLayer].filter((line): line is string => line !== null);
   const body = `${header.join("\n")}\n\n${sections.join("\n")}\n`;
   return { body, header, problems, words: wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n")) };
 }

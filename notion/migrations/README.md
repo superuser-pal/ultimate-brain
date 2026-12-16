@@ -19,14 +19,19 @@ Run them in number order, once each. The `brain-notion-change` skill writes them
 ## By hand
 <steps Notion AI can't do reliably, e.g. adding a select option>. Creating a database is one of them with the local Notion MCP, which has no tool for it: a migration gives the user a Notion AI prompt for it and runs it before the agent steps that need the new database. The agent creates it instead with the hosted Notion MCP's tool, or through the REST API with an integration token (0014 shows how)
 
+## Undo
+<for each step above, what puts it back and who does it, or that it can't be undone; from 0.21.0>
+
 ## Verify
 - [ ] …
 ```
 
+**Each step says its undo** (from 0.21.0, decision 0123 §6): the agent records every step with it before it writes in Notion (`brain migration record`, [spec/cli/migration.md](../../spec/cli/migration.md)), so a migration that stops halfway can be continued or undone.
+
 ## Notes for the agent (every migration)
 
 Read these before a migration's agent step writes a block or picks a database ([0136](../../decisions/0136-sort-home-on-the-top-page-the-areas-buttons-and-a-template-without-example-rows.md) §7). They hold for every migration, the earlier ones included.
-- **Renaming a block.** With the Notion MCP server (@notionhq/notion-mcp-server), API-update-a-block can't rename a heading: it nests the body under a "type" field, and Notion answers 400 ("body.heading_2 should be defined"). Rename a heading, or rewrite any block's text, with a direct `PATCH /v1/blocks/{id}` whose body names the block's type: `{ "heading_2": { "rich_text": [ … ] } }`.
+- **Renaming a block.** With the Notion MCP server (@notionhq/notion-mcp-server), API-update-a-block can't rename a heading: it nests the body under a "type" field, and Notion answers 400 ("body.heading_2 should be defined"). Rename a heading, or rewrite any block's text, with a direct `PATCH /v1/blocks/{id}` whose body names the block's type: `{ "heading_2": { "rich_text": [ { "type": "text", "text": { "content": "<the new text>" }, "annotations": <the annotations it read> } ] } }`. Notion [replaces the whole value of a field you send](https://developers.notion.com/reference/update-a-block), so a new `rich_text` also replaces the old text's style (bold, italic, colour): read its `annotations` first, send them back, and check them when you read the block back. The block's own `color` is a separate field, kept when you leave it out.
 - **Trashing a block by mistake.** The same tool's "archived" defaults to true, so a call through it that leaves out `archived: false` moves the block to the trash. Send `archived: false` with every call through it, or use the direct `PATCH`. Read the block back after each write: a trashed block reads `in_trash: true`.
 - **Two databases with one name** (a test space, a template copy, another space in the workspace): pick the one under the top page that holds Brain Data, as [../brain-assistant.md](../brain-assistant.md)'s Setup step 2 does for Tools and access. A page or database found by name (a Skills page in [0032](0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md)'s A12, a database a step queries) is the one under that top page; with two there, stop and ask.
 

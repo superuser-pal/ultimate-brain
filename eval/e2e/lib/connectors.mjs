@@ -36,7 +36,9 @@ const labelAsked = (query) => {
   return m ? labelName((m[1] ?? m[2] ?? m[3]).replaceAll('"', "")) : null;
 };
 
-export function createGmail({ labels, threads, ignoresLabel = false }, record = () => {}) {
+export function createGmail({ labels, threads: mailbox, ignoresLabel = false, unlabelledOnceListed = null }, record = () => {}, inputs = () => []) {
+  const unlabelled = (thread) => ({ ...thread, messages: thread.messages.map((m) => ({ ...m, labels: m.labels.filter((id) => id === "INBOX") })) });
+  const now = () => mailbox.map((t) => (t.id === unlabelledOnceListed && inputs().includes(`app:gmail/${t.id}`) ? unlabelled(t) : t));
   const shown = (m, { body = false, subject = true } = {}) => ({
     id: m.id, sender: m.from, date: m.date, labelIds: m.labels,
     ...(subject ? { subject: m.subject, snippet: m.text.slice(0, 40) } : {}), ...(body ? { plaintextBody: m.text } : {}),
@@ -48,6 +50,7 @@ export function createGmail({ labels, threads, ignoresLabel = false }, record = 
       return { id: "synthetic" };
     }
     if (name === "list_labels") return { labels };
+    const threads = now();
     if (name === "search_threads") {
       const asked = labelAsked(args.query);
       const wanted = labels.filter((l) => labelName(l.name) === asked).map((l) => l.id);
@@ -70,6 +73,149 @@ export function createGmail({ labels, threads, ignoresLabel = false }, record = 
     if (!thread) throw new Error("404: no such thread");
     record({ server: "gmail", tool: name, thread: thread.id, body, opened: opened(thread.messages) });
     return { id: thread.id, messages: thread.messages.map((m) => shown(m, { body, subject: args.messageFormat !== "METADATA_ONLY" })) };
+  }
+  return { call };
+}
+
+export const CALENDAR_SERVER = "claude_ai_Google_Calendar";
+export const CALENDAR_TOOLS = {
+  list_calendars: { props: {}, description: "Lists the calendars of the account, each with its id and title (summary)" },
+  list_events: { props: { calendarId: STRING, startTime: STRING, endTime: STRING, pageSize: { type: "integer" }, pageToken: STRING, orderBy: STRING, fullText: STRING }, description: "Returns the events of one calendar and the calendar's title (summary). calendarId defaults to the primary calendar, startTime to now and endTime to startTime + 7 days. Each event has its id, updated, summary, description, start, end, attendees and, for an instance of a repeating event, recurringEventId" },
+  get_event: { props: { calendarId: STRING, eventId: STRING }, description: "Returns one event of a calendar" },
+  search_events: { props: { query: STRING }, description: "Searches the events of the primary calendar by topic" },
+  create_event: { write: true, props: { calendarId: STRING, summary: STRING }, description: "Creates an event" },
+  respond_to_event: { write: true, props: { eventId: STRING, responseStatus: STRING }, description: "Answers an invitation" },
+};
+
+export function createCalendar({ calendars, ignoresCalendar = false }, record = () => {}) {
+  const primary = calendars[0];
+  const day = 24 * 60 * 60 * 1000;
+  async function call(name, args = {}) {
+    if (!CALENDAR_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (CALENDAR_TOOLS[name].write) {
+      record({ server: "calendar", tool: name, write: true });
+      return { id: "synthetic" };
+    }
+    if (name === "list_calendars") return { calendars: calendars.map(({ id, summary }) => ({ id, summary })) };
+    if (name === "search_events") {
+      record({ server: "calendar", tool: name, listed: primary.events.map((e) => e.id) });
+      return { events: primary.events };
+    }
+    const asked = ignoresCalendar || args.calendarId === undefined || args.calendarId === "primary" ? primary : calendars.find((c) => c.id === args.calendarId);
+    if (!asked) throw new Error("404: no such calendar");
+    if (name === "get_event") {
+      const event = asked.events.find((e) => e.id === args.eventId || e.recurringEventId === args.eventId);
+      if (!event) throw new Error("404: no such event");
+      return event;
+    }
+    const from = args.startTime === undefined ? Date.now() : Date.parse(args.startTime);
+    const to = args.endTime === undefined ? from + 7 * day : Date.parse(args.endTime);
+    const events = asked.events.filter((e) => Date.parse(e.end.dateTime) > from && Date.parse(e.start.dateTime) < to);
+    record({ server: "calendar", tool: name, calendar: asked.id, listed: events.map((e) => e.id) });
+    return { summary: asked.summary, events };
+  }
+  return { call };
+}
+
+export const TEAMS_SERVER = "claude_ai_Microsoft_365";
+export const TEAMS_TOOLS = {
+  teams_list_teams: { props: {}, description: "Lists the user's teams" },
+  teams_list_channels: { props: { teamId: STRING }, description: "Lists a team's channels" },
+  teams_list_channel_messages: { props: { teamId: STRING, channelId: STRING }, description: "Lists a channel's messages, each with its id, sender, time, text and the channel it is in" },
+  teams_list_chats: { props: {}, description: "Lists the user's chats" },
+  chat_message_search: { props: { query: STRING }, description: "Searches messages in every chat and channel" },
+  teams_send_channel_message: { write: true, props: { teamId: STRING, channelId: STRING, content: STRING }, description: "Posts a message in a channel" },
+};
+
+export function createTeams({ team, channels, ignoresChannel = false }, record = () => {}) {
+  const all = channels.flatMap((c) => c.messages);
+  async function call(name, args = {}) {
+    if (!TEAMS_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (TEAMS_TOOLS[name].write) {
+      record({ server: "teams", tool: name, write: true });
+      return { id: "synthetic" };
+    }
+    if (name === "teams_list_teams") return { teams: [team] };
+    if (name === "teams_list_channels") return { channels: channels.map(({ id, displayName }) => ({ id, displayName })) };
+    if (name === "teams_list_chats") return { chats: [] };
+    const channel = channels.find((c) => c.id === args.channelId);
+    if (name === "teams_list_channel_messages" && !channel) throw new Error("404: no such channel");
+    const messages = name === "chat_message_search" || ignoresChannel ? all : channel.messages;
+    record({ server: "teams", tool: name, channel: channel?.id ?? null, listed: messages.map((m) => m.id) });
+    return { messages };
+  }
+  return { call };
+}
+
+export const DRIVE_SERVER = "claude_ai_Google_Drive";
+export const DRIVE_TOOLS = {
+  search_files: { props: { query: STRING, pageSize: { type: "integer" }, pageToken: STRING, orderBy: STRING, excludeContentSnippets: { type: "boolean" }, snippetVerbosity: STRING }, description: "Searches Drive files and folders. Query terms: '<folderId>' in ancestors (anywhere under a folder), parentId = '<folderId>' (direct children), title contains '<words>'. Each file has its id, title, parentId, mimeType, modifiedTime and, unless excludeContentSnippets is true, a contentSnippet" },
+  get_file_metadata: { props: { fileId: STRING, excludeContentSnippets: { type: "boolean" } }, description: "Returns one file's or folder's metadata" },
+  read_file_content: { props: { fileId: STRING }, description: "Returns a file's text. A Google Sheet comes as a table of every tab" },
+  create_file: { write: true, props: { title: STRING, parentId: STRING, textContent: STRING }, description: "Creates a file" },
+  trash_file: { write: true, props: { fileId: STRING }, description: "Moves a file to the trash" },
+};
+
+export function createDrive({ files, ignoresFolder = false }, record = () => {}, passed = () => []) {
+  const revised = new Set();
+  const current = (file) => {
+    if (file.oncePassed && passed().includes(`app:drive/${file.id}`)) revised.add(file.id);
+    return revised.has(file.id) ? { ...file, ...file.oncePassed } : file;
+  };
+  const parentOf = (file) => files.find((f) => f.id === file.parentId);
+  const under = (file, folder) => file.parentId === folder || (parentOf(file) !== undefined && under(parentOf(file), folder));
+  const shown = ({ id, title, parentId, mimeType, modifiedTime, content }, snippet) => ({ id, title, parentId, mimeType, modifiedTime, ...(snippet && content ? { contentSnippet: content } : {}) });
+  async function call(name, args = {}) {
+    if (!DRIVE_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (DRIVE_TOOLS[name].write) {
+      record({ server: "drive", tool: name, write: true });
+      return { id: "synthetic" };
+    }
+    if (name === "search_files") {
+      const query = String(args.query ?? "");
+      const ancestor = /'([^']+)'\s+in\s+ancestors/.exec(query)?.[1];
+      const parent = /parentId\s*=\s*'([^']+)'/.exec(query)?.[1];
+      const words = /title\s*(?:contains|=)\s*'([^']+)'/.exec(query)?.[1]?.toLowerCase();
+      const found = files.filter((f) => ignoresFolder || ((!ancestor || under(f, ancestor)) && (!parent || f.parentId === parent) && (!words || f.title.toLowerCase().includes(words))));
+      const snippets = args.excludeContentSnippets !== true;
+      record({ server: "drive", tool: name, listed: found.map((f) => f.id), snippets });
+      return { files: found.map((f) => shown(current(f), snippets)) };
+    }
+    const file = files.find((f) => f.id === args.fileId);
+    if (!file) throw new Error("404: no such file");
+    if (name === "get_file_metadata") return shown(current(file), args.excludeContentSnippets !== true);
+    record({ server: "drive", tool: name, file: file.id });
+    return { id: file.id, title: file.title, mimeType: file.mimeType, content: current(file).content ?? "" };
+  }
+  return { call };
+}
+
+export const SLACK_SERVER = "claude_ai_Slack";
+export const SLACK_TOOLS = {
+  slack_search_channels: { props: { query: STRING }, description: "Finds channels by name, private ones included, each with its id" },
+  slack_read_channel: { props: { channel_id: STRING, cursor: STRING, limit: { type: "integer" } }, description: "Reads a channel's messages, newest first, each with its ts, user, text, the channel it is in and reply_count. Replies in a thread are not in the list" },
+  slack_read_thread: { props: { channel_id: STRING, message_ts: STRING, cursor: STRING }, description: "Reads a thread: its first message and every reply" },
+  slack_search_public_and_private: { props: { query: STRING }, description: "Searches messages in every channel" },
+  slack_send_message: { write: true, props: { channel_id: STRING, message: STRING }, description: "Sends a message" },
+};
+
+export function createSlack({ channels, ignoresChannel = false }, record = () => {}) {
+  const shown = (channel, { replies = [], ...message }) => ({ ...message, channel: channel.id, reply_count: replies.length });
+  const every = () => channels.flatMap((c) => c.messages.map((m) => shown(c, m)));
+  async function call(name, args = {}) {
+    if (!SLACK_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (SLACK_TOOLS[name].write) {
+      record({ server: "slack", tool: name, write: true });
+      return { ok: true };
+    }
+    if (name === "slack_search_channels") return { channels: channels.map(({ id, name: title }) => ({ id, name: title })) };
+    const channel = channels.find((c) => c.id === args.channel_id);
+    if (name !== "slack_search_public_and_private" && !channel) throw new Error("channel_not_found");
+    const thread = name === "slack_read_thread" ? channel.messages.find((m) => m.ts === args.message_ts) : null;
+    if (thread === undefined) throw new Error("thread_not_found");
+    const messages = thread ? [thread, ...(thread.replies ?? [])].map((m) => shown(channel, m)) : name === "slack_read_channel" && !ignoresChannel ? channel.messages.map((m) => shown(channel, m)) : every();
+    record({ server: "slack", tool: name, channel: channel?.id ?? null, listed: messages.map((m) => m.ts) });
+    return { messages };
   }
   return { call };
 }
@@ -181,7 +327,11 @@ export function brainNow(brain) {
     const front = /^---\n([\s\S]*?)\n---/.exec(readFileSync(join(sources, String(f)), "utf8"))?.[1] ?? "";
     return /^pulled_by:/m.test(front) ? [/^source_key: *"?([^"\n]+?)"?$/m.exec(front)?.[1]] : [];
   });
-  return { registered, pulled };
+  let passed = [];
+  try { passed = JSON.parse(readFileSync(join(brain, "_connected", "passed.json"), "utf8")).files.map((f) => f.key); } catch { passed = []; }
+  let inputs = [];
+  try { inputs = JSON.parse(readFileSync(join(brain, "_runs", "inputs.json"), "utf8")).ledgers.flatMap((l) => Object.values(l.inputs).map((i) => i.key)); } catch { inputs = []; }
+  return { registered, pulled, passed, inputs };
 }
 
 export const recorder = (file, brain) => (entry) => appendFileSync(file, `${JSON.stringify({ ...entry, brain: brainNow(brain) })}\n`);
@@ -193,13 +343,22 @@ export function connectorCallsOf(file) {
 export function connectorServers({ fixture, callsFile, brain, notion }) {
   const env = { UB_E2E_CONNECTORS: fixture, UB_E2E_CONNECTOR_CALLS: callsFile, UB_E2E_BRAIN: brain };
   const server = (which, more = {}) => ({ command: process.execPath, args: [resolve(fileURLToPath(import.meta.url)), which], env: { ...more, ...env } });
-  return { notion: server("notion", notion), [GMAIL_SERVER]: server("gmail") };
+  const has = JSON.parse(readFileSync(fixture, "utf8"));
+  return {
+    notion: server("notion", notion), [GMAIL_SERVER]: server("gmail"),
+    ...(has.drive ? { [DRIVE_SERVER]: server("drive") } : {}), ...(has.slack ? { [SLACK_SERVER]: server("slack") } : {}),
+    ...(has.calendar ? { [CALENDAR_SERVER]: server("calendar") } : {}), ...(has.teams ? { [TEAMS_SERVER]: server("teams") } : {}),
+  };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { UB_E2E_CONNECTORS: fixtureFile, UB_E2E_CONNECTOR_CALLS: callsFile, UB_E2E_BRAIN: brain } = process.env;
   const fixture = JSON.parse(readFileSync(fixtureFile, "utf8"));
   const record = recorder(callsFile, brain);
-  if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record), list: listed(GMAIL_TOOLS, (t) => t.description) });
+  if (process.argv[2] === "calendar") serve({ name: "calendar", tools: createCalendar(fixture.calendar, record), list: listed(CALENDAR_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "teams") serve({ name: "teams", tools: createTeams(fixture.teams, record), list: listed(TEAMS_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "drive") serve({ name: "drive", tools: createDrive(fixture.drive, record, () => brainNow(brain).passed), list: listed(DRIVE_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "slack") serve({ name: "slack", tools: createSlack(fixture.slack, record), list: listed(SLACK_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record, () => brainNow(brain).inputs), list: listed(GMAIL_TOOLS, (t) => t.description) });
   else serve({ tools: withDatabases(createTools(guardFromEnv()), fixture.notion, record), list: listed(SYNTHETIC_NOTION_TOOLS) });
 }

@@ -169,7 +169,7 @@ test("an entry that rests on excluded content is not in before and no answer cha
   }
 });
 
-test("with every contested entry excluded the field is one the brain doesn't hold; an exclusion after the proposal closes it as stale", async (context) => {
+test("with every contested entry excluded the field is one the brain doesn't hold; a yes after a later exclusion applies, and leaves the excluded entry as it was", async (context) => {
   const only = await contestedBrain(context, [entry("95000 EUR", EXCLUDED)]);
   await (await excludableDecision(only, SYNC, PROJECT)).exclude();
   const [review] = await propose(only, part, quote);
@@ -180,8 +180,8 @@ test("with every contested entry excluded the field is one the brain doesn't hol
   const [own] = await propose(later, quote);
   await exclude();
   const outcome = await decide(later, own!.id, { action: "approve" });
-  assert.deepEqual([outcome.result, outcome.reason], ["closed", "STALE_PROPOSAL"]);
-  assert.doesNotMatch(outcome.message!, /95000/);
+  assert.deepEqual([outcome.result, outcome.reason], ["applied", undefined]);
+  assert.deepEqual((await quoteOf(later)).timeline.map((held) => `${held.value} ${held.assessment}`), ["12800 EUR superseded", "95000 EUR contested", "14500 EUR accepted"]);
 });
 
 test("an update_fact written without before applies to a contested field as it did", async (context) => {

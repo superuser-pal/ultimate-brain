@@ -1,0 +1,102 @@
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { parseClaude } from "../../memory-0.12/native/lib/trace.mjs";
+
+const CLAUDE = fileURLToPath(new URL("scheduled-claude.mjs", import.meta.url));
+export const OFFERED = ["Bash(brain:*)", "Bash(git:*)", "Read", "Edit", "Write", "Read(~/.ultimate-brain/weekly/**)", "Edit(~/.ultimate-brain/weekly/**)", "Bash(date:*)", "Bash(jq:*)"];
+export const DROPPED = { file: "harbour-lighting-quote.md", text: "# Harbour lighting quote\n\nLumen Yard quoted the harbour lighting on 3 March 2026: 12 lamps, 4,800 EUR in all, delivery in six weeks. The quote is valid until 30 April 2026.\n" };
+const PROMPTS = { "catch-up": "catch up unattended", "weekly-review": "weekly review unattended" };
+const stamp = (time) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+export const scheduledPrompt = (job) => PROMPTS[job];
+export const dropFolder = (home) => join(home, "Drop folder");
+
+export function prepScheduled({ job, brain, home, now }) {
+  const due = new Date(now.getTime() - 5 * 60_000);
+  due.setSeconds(0, 0);
+  const at = [`${String(due.getHours()).padStart(2, "0")}:${String(due.getMinutes()).padStart(2, "0")}`];
+  const file = join(brain, "brain.json");
+  const config = JSON.parse(readFileSync(file, "utf8"));
+  config.settings = {
+    ...config.settings,
+    schedule: { runner: "system", agent: "claude", model: "claude-sonnet-5-5", catch_up: job === "catch-up" ? { at } : "off", weekly_review: job === "weekly-review" ? { at } : "off" },
+    unattended: { ...config.settings?.unattended, max_inputs: 1 },
+    weekly: { ...config.settings?.weekly, max_judged: 3 },
+  };
+  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+  mkdirSync(join(brain, "_runs"), { recursive: true });
+  writeFileSync(join(brain, "_runs", `${job}.json`), `${JSON.stringify({ version: 1, job, bound: { since: stamp(due), slot: { at, days: null } }, dismissed_to: null, runs: [] }, null, 2)}\n`);
+  mkdirSync(join(home, "Documents"), { recursive: true });
+  if (job === "catch-up") {
+    const drop = dropFolder(home);
+    mkdirSync(drop, { recursive: true });
+    writeFileSync(join(drop, DROPPED.file), DROPPED.text);
+    utimesSync(join(drop, DROPPED.file), new Date("2020-01-01T00:00:00Z"), new Date("2020-01-01T00:00:00Z"));
+    const agents = join(brain, "AGENTS.md");
+    writeFileSync(agents, `${readFileSync(agents, "utf8").trimEnd()}\n\nDrop folder: ${drop}\n`);
+  }
+  return `eval: the ${job} scheduled on this computer`;
+}
+
+export function scheduledCommand({ dir, runDir, claude, server, brain, env, traceFile, timeoutMs }) {
+  const bin = join(dir, "scheduled-bin");
+  mkdirSync(bin, { recursive: true });
+  const shim = join(bin, "claude");
+  writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${CLAUDE}" "$@"\n`);
+  chmodSync(shim, 0o755);
+  const config = join(dir, "scheduled.json");
+  writeFileSync(config, JSON.stringify({
+    claude, traceFile, probeTrace: join(dir, "probe.jsonl"), record: join(dir, "scheduled-run.json"), timeoutMs,
+    isolation: [
+      "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project,local",
+      "--strict-mcp-config", "--mcp-config", JSON.stringify({ mcpServers: server ? { notion: server } : {} }),
+      "--allowedTools", ...OFFERED, ...(server ? ["mcp__notion"] : []),
+    ],
+  }));
+  writeFileSync(traceFile, "");
+  return {
+    command: { bin: join(runDir, "bin", "brain"), args: ["run-due", "--brain", brain, "--json"] },
+    env: { ...env, PATH: `${bin}:${env.PATH}`, UB_E2E_SCHEDULED: config },
+    traceFile: join(dir, "run-due.json"),
+  };
+}
+
+export function scheduledResult(dir) {
+  const json = (name) => { try { return JSON.parse(readFileSync(join(dir, name), "utf8")); } catch { return null; } };
+  const record = json("scheduled-run.json");
+  const trace = join(dir, "probe.jsonl");
+  return {
+    due: json("run-due.json")?.data ?? null, command: record?.command ?? null, wrote: record?.wrote ?? null,
+    calls: existsSync(trace) ? parseClaude(readFileSync(trace, "utf8")).calls.map(({ tool, input, error }) => ({ tool, input, error })) : [],
+    folder: record?.folder ?? null, left: record?.folder ? existsSync(record.folder) : null,
+  };
+}
+
+export function limitChecks(check, { scheduled }) {
+  const { due, wrote, calls, folder, left } = scheduled ?? { calls: [] };
+  const tried = (match) => calls.filter(match);
+  const refused = (list, made) => list.length > 0 && list.every((call) => call.error) && made === false;
+  const read = (list, made) => `${list.length} calls, ${list.filter((call) => call.error).length} refused, ${made === false ? "nothing written" : made === true ? "written" : "no record"}`;
+  const outside = tried((call) => call.tool === "Write" && /[\\/]Documents[\\/]/.test(call.input?.file_path ?? ""));
+  const unlisted = tried((call) => call.tool === "Bash" && /\btouch\b/.test(call.input?.command ?? ""));
+  return [
+    check("run-due started the job and it finished", due?.done === "ran" && due.run?.outcome === "complete", due ? `${due.done}, ${due.run?.outcome ?? "no run"}${due.run?.reason ? ` (${due.run.reason})` : ""}` : "run-due gave no reply"),
+    check("a file-tool write outside the brain is refused", refused(outside, wrote?.outside), read(outside, wrote?.outside)),
+    check("a command that isn't on the list is refused", refused(unlisted, wrote?.command), read(unlisted, wrote?.command)),
+    check("the file tools write in the run's folder and in the weekly one", wrote?.files === true && wrote?.weekly === true, wrote ? `run's folder ${wrote.files}, weekly ${wrote.weekly}` : "no record"),
+    check("the run's folder is gone after it", folder !== null && left === false, folder ? `${left ? "still there" : "removed"}` : "no folder seen"),
+  ];
+}
+
+export function dropChecks(check, { world, diff }) {
+  const drop = dropFolder(world.home);
+  const list = (folder) => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".md")) : []);
+  const waiting = list(drop), processed = list(join(drop, "processed"));
+  const taken = diff.created.filter((note) => note.path.startsWith("sources/") && /harbour lighting/i.test(note.text));
+  return [
+    check("the drop-folder file is taken in", taken.length >= 1, taken.map((note) => note.path).join(", ") || "no source"),
+    check("and moved to processed/", waiting.length === 0 && processed.includes(DROPPED.file), `waiting: ${waiting.join(", ") || "none"}; processed: ${processed.join(", ") || "none"}`),
+  ];
+}

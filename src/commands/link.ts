@@ -7,6 +7,7 @@ import { BrainError } from "../lib/errors.ts";
 import { applyLinkedRepo, plannedAction, planLinkedRepo, type LinkSource } from "../lib/managed-block.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { installedProduct } from "../lib/skills.ts";
+import { ownNames } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { homeOf, pinState, snapshotInvalid } from "../lib/skills-pin.ts";
 import { packageProblem, packageSnapshot, sha256 } from "../lib/skills-snapshot.ts";
@@ -30,20 +31,22 @@ export const linkCommand: Command = {
     const source = await linkSource(brain!.root, warnings);
     const { notes } = await scanNotes(brain!.root);
     const { planned, marker, retired, names } = await planLinkedRepo(root, { notes, config: brain!.config, brainRoot: brain!.root, home: environment.homeDirectory, source, options: args.options });
-    await applyLinkedRepo(root, planned, retired);
+    await applyLinkedRepo(root, planned, retired, `brain link "${root}" again with the same options`);
 
     const competing = competingCopies({ treeRoot: root, names, home: homeOf(environment.env), brainRoot: brain!.root });
     if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
+
+    const yours = [...source.folders?.keys() ?? []];
 
     return {
       data: {
         repo_abs: root,
         marker: { path: ".brain", written: planned[0]!.before !== planned[0]!.after, value: marker },
         files: planned.slice(1).map((file) => ({ path: file.path, action: plannedAction(file) })),
-        skills: { source: source.source, name: source.manifest.name, version: source.manifest.version, integrity: source.manifest.integrity, names, competing },
+        skills: { source: source.source, name: source.manifest.name, version: source.manifest.version, integrity: source.manifest.integrity, names, competing, yours },
       },
       warnings,
-      human: `Linked ${root} to the brain.\n`,
+      human: `Linked ${root} to the brain.\n${yours.map((name) => `${name} here is the product's; your version stays in your brain.\n`).join("")}`,
     };
   },
 };
@@ -65,7 +68,19 @@ async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkS
   if (pin.lock !== null) {
     const manifest = pin.lock.snapshot;
     const skills = manifest.skills.filter((skill) => skill.targets.includes("linked_repo"));
+    const own = ownNames(brainRoot);
+    const replaced = skills.filter((skill) => own.has(skill.name));
+    const pkg = replaced.length > 0 ? packageSnapshot(product.root, product.version) : null;
     for (const skill of skills) {
+      if (replaced.includes(skill)) {
+        const shipped = pkg!.reason === null && pkg!.manifest!.name === manifest.name && pkg!.manifest!.version === manifest.version ? pkg!.manifest!.skills.find((entry) => entry.name === skill.name) : undefined;
+        if (shipped === undefined || JSON.stringify(shipped.files) !== JSON.stringify(skill.files)) {
+          throw new BrainError("SKILLS_SNAPSHOT_MISSING", `The installed ultimate-brain ${product.version} doesn't ship the pinned ${skill.name} (${manifest.name} ${manifest.version}), and the brain holds your version of it, which a linked folder never gets. Run brain upgrade in the brain, then brain link again.`, {
+            state: pin.state, name: manifest.name, version: manifest.version, cli: manifest.cli, running: product.version, installed_by: pin.lock.installed_by, path: `.agents/skills/${skill.name}`,
+          });
+        }
+        continue;
+      }
       for (const file of skill.files) {
         const path = `.agents/skills/${skill.name}/${file.path}`;
         let bytes: Buffer | null = null;
@@ -77,7 +92,7 @@ async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkS
         }
       }
     }
-    return { source: "brain", manifest, folder: join(brainRoot, ".agents", "skills"), skills };
+    return { source: "brain", manifest, folder: join(brainRoot, ".agents", "skills"), skills, folders: new Map(replaced.map((skill) => [skill.name, join(pkg!.folder, skill.name)])) };
   }
   const pkg = packageSnapshot(product.root, product.version);
   const problem = packageProblem(pkg);

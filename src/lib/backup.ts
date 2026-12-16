@@ -79,7 +79,7 @@ export function pushFailureReason(gitText: string): string {
   return REASONS.find(([pattern]) => pattern.test(gitText))?.[1] ?? UNKNOWN_REASON;
 }
 
-export async function recordFailedPush(root: string, now: Date, error: unknown): Promise<void> {
+export async function recordFailedPush(root: string, now: Date, error: unknown): Promise<string> {
   const commit = await gitOut(root, ["rev-parse", "HEAD"]);
   const origin = await gitOut(root, ["remote", "get-url", "origin"]);
   const { branch } = await branchCheck(root);
@@ -87,6 +87,27 @@ export async function recordFailedPush(root: string, now: Date, error: unknown):
   const reason = origin === null ? NO_BACKUP : branch !== null && !branch.on_working ? OFF_BRANCH : pushFailureReason(gitText);
   await ensureDirectory(root, RUNS_DIR);
   await atomicWriteFile(root, PUSH_RECORD_PATH, `${JSON.stringify({ version: 1, at: formatTimestamp(now), commit, reason }, null, 2)}\n`);
+  return reason;
+}
+
+export interface BackupResult { state: "done" | "remind" | "failed"; reason: string | null }
+
+export async function backUp(root: string, push: "auto" | "remind", now: Date): Promise<BackupResult> {
+  if (push === "remind") return { state: "remind", reason: null };
+  const failed = (reason: string): BackupResult => ({ state: "failed", reason });
+  const { branch } = await branchCheck(root);
+  if (branch !== null && !branch.on_working) return failed(OFF_BRANCH);
+  if (await gitOut(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]) === null) {
+    return failed(await gitOut(root, ["remote", "get-url", "origin"]) === null ? NO_BACKUP : UNKNOWN_REASON);
+  }
+  try {
+    await exec("git", ["push"], { cwd: root });
+  } catch (error) {
+    const said = isRecord(error) && typeof error.stderr === "string" ? error.stderr : String(error);
+    return failed(await recordFailedPush(root, now, error).catch(() => pushFailureReason(said)));
+  }
+  await clearFailedPush(root).catch(() => undefined);
+  return { state: "done", reason: null };
 }
 
 export async function clearFailedPush(root: string): Promise<void> {

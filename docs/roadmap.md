@@ -155,7 +155,7 @@ Each capability has one main pillar and any others it clearly serves. **Merged**
 | 9.1 | `brain status` and the operation log | X1 | – | Released |
 | 9.2 | Warnings you can acknowledge, and a status line with what waits | X1 | B1 | Merged |
 | 9.3 | "What do you use about me here?": the memories and rules that reach a folder | X4 | B3 | Merged |
-| 9.4 | Switches for each app the brain may reach, off by default (no app uses them yet) | C3 | X2 | Merged |
+| 9.4 | Switches for each app the brain may reach, off by default: every connected source needs its own on before a pull ([capture-and-review.md](../spec/capture-and-review.md) §14.1) | C3 | X2 | Merged |
 | 9.5 | A secret scan before each commit, and the schedule's token in the system's secure store | X2 | – | Merged |
 | 9.6 | A problem report with names, paths and ids removed | B5 | X2 | Merged |
 | 9.7 | An end-to-end run in Claude Code and Codex, and retrieval quality gates | B5 | – | Released |
@@ -195,7 +195,7 @@ The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-acce
 | Release | What it brings | Pillars |
 |---|---|---|
 | **0.20.0 Trusted runs** | The merged work ships. The program checks a scheduled run's result, inputs, plan and publication. Quotes, numbers and dates are checked against their source. Context packs for Claude and ChatGPT. Labelled mail from Gmail | A3, A4, B3, B5, C1, C3, C4, C5, X1, X2, X4 |
-| **0.21.0 The gateway** | A local server so Claude Desktop can read the brain and add captures. Your own skills kept through upgrades. Drive, Sheets and Slack as sources; then scheduled pulls, Outlook, Teams, Excel and calendars, each if its checks pass. A field that says where a note may go. A count of how often each memory is used | A5, B1, B3, C2, C3, C4, X3 |
+| **0.21.0 The gateway** | A local server so Claude Desktop can read the brain and add captures. Your own skills kept through upgrades. Drive and Sheets as sources, from a folder you name; Slack, Teams and Google Calendar, from a channel, chat or calendar you name ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md), [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)). Scheduled pulls wait for 0.23.0 ([0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §1). A field that says where a note may go. A count of how often each memory is used | A5, B1, B3, C2, C3, C4, X3 |
 | **0.22.0 Sync in code** | A measured trial decides whether the program itself reads and writes Notion. One description of the Notion space. Only changed rows are read. "What did the last run change?" | A4, B4, C1, C2, C4, C5, X1 |
 | **0.23.0 Learning and the moved features** | Unused memories proposed for retirement; repeated corrections offered as rules. Reports that say when they are stale, and reports on people and organisations. "Think it through". Where things go, and tasks for the brain. The wrap-up, the factory starter, Obsidian as a reader. The one full functional test | A3, A5, B1, B4, B5, C4 |
 | **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes | A2, B1 |
@@ -212,6 +212,21 @@ The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563)
 | 0.22.0 | Did sync change only what was agreed? | Measure interrupted writes, intervening edits and restore losses in the existing trial. |
 | 0.23.0 | Do Claude Code and Codex both give complete, cited answers? | Score the twelve answers in the functional run. Use misses to target improvements. Resolve private memory review and the choice about repeated corrections with the author. Check stale reports against changed evidence. |
 | 0.24.0 | Do the same questions work in Spanish? | Repeat a subset and measure search speed at 10,000 notes on both platforms before considering a cache. |
+
+### What the architecture review adds
+
+On 2026-12-16 the author agreed a release for each of the review's twenty findings, AR-01 to AR-20. The [build plan](../build/TASKS.md) holds the tasks (CC-579). The release order and the beta criteria stay the same. A finding listed twice has one step that builds it and a later one that proves it.
+
+| When | What changes for the user | Findings | Tasks |
+|---|---|---|---|
+| Before #687 merges | Nothing visible. Each decision number is used once, checked automatically | AR-20 | CC-580 |
+| 0.21.0 | Recovery keeps your later edits, stops when it can't read, and says whether your files were put back. A context pack commits only what it checked. A labelled email waits when its protected reader can't start. Upgrade safeguards, documents and connector tests are brought in line | AR-06, AR-07, AR-08, AR-09, AR-11, AR-12, AR-13, AR-14, AR-16, AR-18 | CC-581 to CC-588 |
+| 0.22.0 | A scheduled run saves your changes first and is checked after every launch. An uncertain write to Notion is read back before it is sent again. One description of the Notion space and one rule for an empty Inbox title | AR-01, AR-02, AR-03, AR-05, AR-10 | CC-530, CC-552, CC-589 to CC-592 |
+| 0.23.0 | The functional test also covers interrupted publication, setup from installation to a first answer, and every supported connector. The guide explains withdrawing a source and restoring on another computer. Delivered and verified are recorded apart | AR-02, AR-15, AR-17, AR-18, AR-19 | CC-593 to CC-597 |
+| 0.24.0 | Spanish field names and default titles work like the English ones. Approving a prepared change in Notion ships only if the product can prove you approved it. Otherwise it moves beyond the beta and you approve in the session | AR-04, AR-05, AR-10 | CC-354, CC-598 |
+| 1.0.0 | The evidence for all twenty is reviewed, deferrals included | All | CC-186 |
+
+The recovery fixes (AR-12, AR-13, AR-14) are placed in 0.21.0. Their timing against the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1 is flagged for the release owner.
 
 ## After 1.0.0
 

@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { openBrain } from "../src/lib/brain.ts";
+import { shownProposal } from "../src/lib/proposal-read.ts";
+import { contextFor } from "../src/lib/suppressions.ts";
 import { showTheChange } from "../src/lib/sync.ts";
 import { changeText } from "../src/lib/weekly-record.ts";
 import { Workspace } from "../src/lib/workspace.ts";
@@ -46,7 +48,7 @@ test("a notion_change reads in words on the row and in Show the change: a relate
   const workspace = await Workspace.open(await openBrain({ brainFlag: dir }));
   const words = (key: string) => {
     const proposal = workspace.get(ids[key]!)!;
-    return [changeText(proposal.attributes, (id) => workspace.get(id), workspace.notes), ...showTheChange(proposal, workspace)];
+    return [changeText(shownProposal(proposal, workspace, contextFor(workspace.notes, { suppressions: [] })).attributes, (id) => workspace.get(id), workspace.notes), ...showTheChange(proposal, workspace)];
   };
   assert.deepEqual(words("project"), ["Set the project of Book a dentist appointment to Acme website", "Project: none → Acme website"]);
   assert.deepEqual(words("unknown"), ["Set the project of Book a dentist appointment to a page not in the brain", "Project: Acme website → a page not in the brain"]);

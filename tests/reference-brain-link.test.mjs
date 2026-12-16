@@ -11,6 +11,9 @@ import { placeholderPage } from "../eval/reference-brain/ids.mjs";
 import { atLastSync, bodyOf, brainCli, compare, planCounts, planOf, syncedAt, writtenAt } from "../eval/reference-brain/link.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { prepareReferenceBrain } from "../eval/e2e/run.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const A = "2026-12-01";
@@ -41,6 +44,11 @@ test("reference brain (linked): sync render --changed has nothing to send, on th
     assert.deepEqual(reply.data.errors, []);
     assert.deepEqual(reply.warnings ?? [], []);
   }
+});
+
+test("reference brain (linked): the proposal its weekly rows name waits for you, held by no exclusion", () => {
+  const { waiting, held } = brainCli(brain, today, ["proposal", "list", "--waiting"]).data;
+  assert.deepEqual([waiting.map((p) => p.title), held], [["Lena Fischer: start date"], []]);
 });
 
 test("reference brain (linked): every row the brain publishes to has its baseline, written by sync record", () => {

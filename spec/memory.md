@@ -1,6 +1,6 @@
 # Memory, handovers and recall (contract, decision 0074)
 
-The 0.12.0 contract for six capabilities: hot opening context, cross-session handover, durable capture, targeted recall, scoped and correctable memory, and reviewed promotion (0074 "Consequences"). It adds one command, `brain recall` (cli.md §5.33), and one setting, `settings.recall` (schema §12). Everything else reuses what exists: memory notes (schema "memory", 0008, 0009), `proposal new` and `apply` decided in chat (cli.md §5.6, §5.7, §5.14.4), the restricted-evidence rule (cli.md §5.13), linked repos and their `.brain` marker (cli.md §5.12, linked-repos.md). It adds no store, queue, index, service or dependency (0074 §5).
+The 0.12.0 contract for six capabilities: hot opening context, cross-session handover, durable capture, targeted recall, scoped and correctable memory, and reviewed promotion (0074 "Consequences"). It adds one command, `brain recall` (cli.md §5.33), and one setting, `settings.recall` (schema §12). Everything else reuses what exists: memory notes (schema "memory", 0008, 0009), `proposal new` and `apply` decided in chat (cli.md §5.6, §5.7, §5.14.4), the restricted-evidence rule (cli.md §5.13), linked repos and their `.brain` marker (cli.md §5.12, linked-repos.md). It adds no store, queue, index, service or dependency (0074 §5). From 0.21.0 the program also counts, on this computer, how often it delivered each memory (§9): that count changes no selection, order or answer.
 
 Both Claude Code and Codex follow this contract. Where their capabilities differ, §7 says how.
 
@@ -40,7 +40,7 @@ Reach follows 0009, default deny:
 | `area` | the caller's `area` is in `areas`, or the caller's project's `area` is |
 | `stack` | the caller's `stacks` and the memory's `stacks` share one |
 
-A caller never widens the reach the writer declared. The brain itself, run with `--repo` naming the brain or with no `.brain`, is a caller with no project, area or stacks: only `general` memories reach it.
+A caller never widens the reach the writer declared. The brain itself, run with `--repo` naming the brain or with no `.brain`, is a caller with no project, area or stacks: only `general` memories reach it. So is Claude Desktop, through the local server (0.21.0, cli.md §5.54.1): it starts in no folder of yours, and no tool lets it name one.
 
 ### 2.2 Labels
 
@@ -161,7 +161,7 @@ Opening recall runs only when `settings.recall` is `opening` (schema §12) **and
 ### 5.1 Selection (normative)
 
 1. **Memories:** the eligible ones (§2), ranked by 0009: `project`, then `area`, then `stack`, then `general`; within a level, by relevance to `--task` when given (§5.4), then by `updated`, newest first, then by `id`.
-2. **Work:** when the caller's folder has a `brain-kit.json` whose `tasks.mode` is `tracked-in-repo` and whose source is `markdown`, the items of that file whose status meaning is `in_progress` or `review` (the kit's `status_map` over §2.4's defaults, linked-repos.md §2.4), in file order. The task file is read from the working tree, like the kit, not from `HEAD`: a `**Stopped:**` line is often not committed yet. Each item is its item key, title, raw status, and its **stopped line**: the first line after the item's line, before the next item or heading, that starts with `**Stopped:**`, without that prefix and trimmed, then cut to its first 300 characters and trimmed again. Characters are counted in Unicode code points here and in §5.3, so a cut never splits one. Only the lines §2.4 reads count (a line in a fenced code block is skipped), and a heading is a line matching `^#{1,6}\s`. Without such a kit there is no work section, and the agent reads its task records itself (§4.1). A kit that isn't valid or a task file that can't be read leaves `work` empty and sets `work_unread` to that file's repo-relative path (`brain-kit.json`, or the task file's `path`; else `null`); it is no error, since the memories still help. Valid means linked-repos.md §2's checks: the JSON Schema, the pattern, `never_read` and the ids in the brain; the `/name` checks don't apply, since the pack reads no `repos` entry.
+2. **Work:** when the caller's folder has a `brain-kit.json` whose `tasks.mode` is `tracked-in-repo` and whose source is `markdown`, the items of that file whose status meaning is `in_progress` or `review` (the kit's `status_map` over §2.4's defaults, linked-repos.md §2.4), in file order. The task file is read from the working tree, like the kit, not from `HEAD`: a `**Stopped:**` line is often not committed yet. Each item is its item key, title, raw status, and its **stopped line**: the first line after the item's line, before the next item or heading, that starts with `**Stopped:**`, without that prefix and trimmed, then cut to its first 300 characters and trimmed again. Characters are counted in Unicode code points here and in §5.3, so a cut never splits one. Only the lines §2.4 reads count (a line in a fenced code block is skipped), and a heading is a line matching `^#{1,6}\s`. Without such a kit there is no work section, and the agent reads its task records itself (§4.1). A kit that isn't valid or can't be read, or a task file that can't be read, leaves `work` empty and sets `work_unread` to that file's repo-relative path (`brain-kit.json`, or the task file's `path`; else `null`); it is no error, since the memories still help. Valid means linked-repos.md §2's checks: the JSON Schema, the pattern, `never_read` and the ids in the brain; the `/name` checks don't apply, since the pack reads no `repos` entry.
 3. The pack holds work first, then memories, each whole, in that order, while the next item fits in the budget (§5.2). An item that doesn't fit is left out whole, never cut; the items after it are still tried. Every left-out item is counted in `omitted`.
 
 ### 5.2 The token budget
@@ -241,6 +241,14 @@ The agent reads the pack silently. It mentions a memory only when it shapes the 
 
 A memory that turns out to be knowledge about the world is promoted by a reviewed step: a `new_item` proposal for the knowledge note with `relations: [{ type: derived_from, target: <mem id> }]`, decided like any other. The memory gets no edit: its link is the computed `used_by` (schema §6). Promotion is never automatic.
 
+### 6.4 "Still true" (0.21.0)
+
+The answer to the check `memory-old` (cli/key-layer.md §5.55.2) when nothing changed. It is an `update_fact` on the memory, decided in chat: `field` `confirmed`, `after` the day of the yes (`YYYY-MM-DD`), `source` and `passages` the session's key (§3.3), `title` `Still true: <the memory's title>`.
+
+- **What it writes:** `facts.confirmed` with its `timeline` entry (schema §5), and `updated` = today, as every applied change does. The check is then quiet for 180 days, and the day of each yes stays in the timeline.
+- **What it leaves:** the memory's `summary`, body, reach, `sources` and `confidence`. Confirming changes no word and, as approval, no `confidence` (§2.2). An `add_to_note` isn't used: it would add a line to the memory's own text at each yes.
+- **Committed** as §3.3 says, with the message `memory: still true: <title>`.
+
 ## 7. Agents and opt-in
 
 | | Claude Code | Codex |
@@ -268,3 +276,54 @@ The evaluation set's adapter maps its cases to these commands:
 | Answer | the agent's answer from those results | 0074 §6's gates: correct, complete enough, cited; inference labelled; unknown stays unknown |
 
 Errors are cli.md §5.33's: `USAGE` for every bad call, a `--repo` that isn't a folder and an invalid `.brain` included, and `SUPPRESSIONS_UNREADABLE`.
+
+## 9. How often a memory is delivered (0.21.0; decision [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7)
+
+The program counts, on this computer, how often it delivered each memory, so that a later release can ask about the ones nothing asks for (CC-544). The author's answers of 2026-12-15 settle what counts: **automatic loads and searches are both counted, and kept apart**; and **a call from a linked repo counts too, with only the memory's id, the numbers and the date kept**, nothing about the repo.
+
+**A delivery is no proof of use.** It says that a command returned the memory, never that an answer relied on it. Every text about the count says "delivered", never "used" or "relied on". A memory every opening pack loads can have a high count and help nobody, which is why a search, a deliberate act, has its own number.
+
+### 9.1 What counts
+
+| Call | Counts as |
+|---|---|
+| `brain recall --pack`: the memories in `memories` | a **load** |
+| `brain recall --search`: the memories in `results` | a **search** |
+| `brain query --candidates`: the memories among `candidates` | a **search** |
+| `brain query --read`: the memories returned `ok` | a **search**: the agent asked for that memory |
+| the local server's `search_brain`: the memories among the page's `notes` (cli.md §5.54) | a **search** |
+| the local server's `read_note`: the memory it returned | a **search** |
+
+- **Once per memory per call**, however often the call names it. A search and then a read of the same memory are two calls, and so are two parts of one long memory.
+- **A search's results are counted as returned.** In a linked repo the context boost (§6.1) puts that project's and Area's memories among the results even when no word of the search matches them, so their number of searches also says how often that repo searched.
+- **Only what was delivered.** Not counted: a memory that is withheld, that the local server leaves out because it stays on this computer (`reach: local`, eligibility.md §18; a session that recalls it here is counted), out of the caller's reach, left out for the budget or the limit, stopped by the local server's private-content scan (cli.md §5.54.5), or returned as an id with no content (an awaiting-cleanup form with no title, text, summary or snippet). A replaced memory that a historical read returned is counted, since it was delivered.
+- **The caller makes no difference:** the brain's own folder, a linked repo, a Factory, any other folder and a scheduled run count alike, and nothing says which it was.
+- **Not counted:** `brain recall --list` (you are looking at what the brain holds), `brain reflect`, `brain pack` and `brain status` (neither delivers a memory to a session), and "My rules", which every session in the brain reads whole.
+
+### 9.2 The file
+
+`_runs/memory-deliveries.json` in the brain, gitignored with the rest of `_runs/` (cli.md §5.21.1), so it stays on this computer: never in Git, in the backup, in Notion, in a report or in any command's output.
+
+```json
+{
+  "version": 1,
+  "since": "2026-12-16",
+  "memories": {
+    "mem-3k8d2m4q": { "loads": { "count": 12, "last": "2027-01-09" }, "searches": { "count": 2, "last": "2026-12-20" } }
+  }
+}
+```
+
+- `since` is the day this file's count began. `loads` and `searches` each hold the count and the day of the last one (UTC); a kind with none is absent. **Nothing else is kept:** no question, answer, title, text, path, folder, repo, agent or time of day.
+- **No history is not zero.** With this file, a memory it doesn't name was never delivered since that day. With no file, or one that can't be read, nothing is known about any memory.
+- **A number is a minimum.** Two processes that count at the same moment never damage the file, since it is replaced whole, but one of the two deliveries can be missed. A call whose process may not write in the brain's folder (an agent's sandbox in a linked repo, for example) isn't counted. Each computer counts its own calls only.
+
+### 9.3 When it can't count
+
+The count never fails or changes an answer, and never makes one wait for another process: it is tried once, without a lock or a retry, and whatever goes wrong is dropped, with no warning and no line in `brain status`. The exit code, the output and the warnings are the same with and without it.
+
+- **A missing file** is created. **A broken one** (not JSON, or not the shape above) is replaced by a new one with today's `since`: the old numbers are lost, and the new `since` says so. One that can't be opened, or whose `version` is a higher number, is left as it is.
+- **A brain whose `.gitignore` has no `_runs/` line** gets no count, so the file can never be committed by accident. `brain init` writes the line and `brain upgrade` adds it (cli.md §5.15 step 1c); reading never edits `.gitignore`.
+- **You can delete the file** at any time: the count starts again.
+
+**One place.** The answer module counts (`countDeliveries` in `src/lib/answers.ts`), and whoever delivers the answer calls it once with the items it delivered: the four modes above, and the local server, after its private-content scan, so a memory the scan kept back isn't counted.

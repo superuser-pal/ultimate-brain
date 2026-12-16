@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
@@ -172,7 +172,7 @@ test("area brief writes the read whole, first in its own file, and logs it; with
   assert.match(String(attributes.id), /^vw-/);
   assert.deepEqual({ ...attributes, id: "vw" }, {
     id: "vw", type: "view", title: "Clients — read", view_kind: "area_read", area: CLIENTS, as_of: NOW, by: "weekly", inputs: first.json.data.inputs,
-    generated_from: [CLIENTS, "gol-aaaaaaa1", "gol-aaaaaaa2", "prj-aaaaaaa2", "prj-aaaaaaa3", "prj-aaaaaaa4"], generated_at: NOW, created: "2026-11-06", updated: "2026-11-06",
+    generated_from: [CLIENTS, "gol-aaaaaaa1", "gol-aaaaaaa2", "prj-aaaaaaa2", "prj-aaaaaaa3", "prj-aaaaaaa4"], read_from: ["dec-aaaaaaa1", "prj-aaaaaaa1"], generated_at: NOW, created: "2026-11-06", updated: "2026-11-06",
   }, "the notes its lines name; the fourth quiet project is not named");
   assert.equal(body, `\n${markdown}\n`);
   assert.deepEqual(await logLines(root), [`- ${NOW} area-read - "Clients" area=${CLIENTS} by=weekly`]);
@@ -312,6 +312,22 @@ test("Clean-up reads only this week's report: an earlier week's clean-up is neve
   assert.equal((await areaRead(root, [CLIENTS, "--week", WEEK_REPORT], SNAPSHOT, nextWeek)).json.data.lines.cleanup, LINES.cleanup, "--week names it");
   const finance = await areaRead(root, [FINANCE]);
   assert.equal(finance.json.data.lines.cleanup, "Clean-up: 1 waits for you in this week's review");
+});
+
+test("Clean-up: no weekly state leaves the line out, and one that can't be read is WEEKLY_STATE_UNREADABLE", async (context) => {
+  const root = await world(context, NOTES);
+  await weekReport(root);
+  const state = join(root, "_weekly/state.json");
+  await rm(state);
+  const without = await areaRead(root, [CLIENTS]);
+  assert.deepEqual([without.code, without.json.data?.lines.cleanup], [0, null], without.stdout);
+  await writeFile(state, "{ not json");
+  const damaged = await areaRead(root, [CLIENTS]);
+  assert.deepEqual([damaged.code, damaged.json.error?.code], [5, "WEEKLY_STATE_UNREADABLE"], damaged.stdout);
+  assert.equal((await areaBrief(root, [CLIENTS, "--by", "session"], INPUT)).json.error?.code, "WEEKLY_STATE_UNREADABLE");
+  await rm(state);
+  await mkdir(state);
+  assert.equal((await areaRead(root, [CLIENTS])).json.error?.code, "WEEKLY_STATE_UNREADABLE");
 });
 
 test("a restricted note is left out of what the read rests on, and the read never names it", async (context) => {
