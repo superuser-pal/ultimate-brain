@@ -87,6 +87,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _runs/push.json             the last push a command saw fail on this computer (JSON, not a note; gitignored, never in Git; cli.md §5.2, §5.15; 0.20.0)
 ├── _runs/sync.json       this computer's newest Notion pull and the plans applied from it (JSON, not a note; gitignored, never in Git; cli.md §5.14; 0.20.0)
 ├── _runs/inputs.json     the run ledger: what this computer's runs had to take in, and how each input ended, by id (JSON, not a note; gitignored, never in Git; cli.md §5.50; 0.20.0)
+├── _runs/memory-deliveries.json   how often this computer's commands delivered each memory: ids, counts and dates (JSON, not a note; gitignored, never in Git; memory.md §9; 0.21.0)
 ├── _runs/skill-refusals.jsonl   the edits to product skills the commit hook refused on this computer, by skill (not a note; gitignored, never in Git; cli.md §5.52.2; 0.21.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
 └── .claude/agents/brain-reader.md   the sub-agent that reads source text, with reading tools only (product-owned; capture-and-review §16; 0.20.0)
@@ -335,8 +336,8 @@ JSON files of the brain, committed, never notes (cli.md §3.7) and never publish
 |---|---|---|
 | `app` | ✔ | `gmail`, `drive`, `slack`, `teams` or `calendar`, the file's name |
 | `take` | ✔ | what to take, in your words, 1 to 300 characters |
-| `tag` | ✔ | what the connector filters on: the Gmail label's display name; the Drive folder's id; `saved` for Slack; the Teams channel's or chat's id; the calendar's id |
-| `tag_name` | ✔ | the tag as you see it: the label's, folder's, channel's, chat's or calendar's name, `saved items` |
+| `tag` | ✔ | what the connector filters on: the Gmail label's display name; the Drive folder's id; the Slack channel's id (0.21.0, [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md); `saved` before); the Teams channel's or chat's id; the calendar's id |
+| `tag_name` | ✔ | the tag as you see it: the label's, folder's, channel's, chat's or calendar's name |
 | `area` | ✔ | the default Area (`area-` id, which must exist) |
 | `areas` | — | `drive` only: `[ { "folder": "<subfolder id>", "area": "area-…" } ]`, an Area per subfolder, each folder once; a file takes the Area of its nearest listed folder, else `area` |
 | `never` | — | what never to take, in your words: up to 20 lines of 1 to 200 characters; absent means none |

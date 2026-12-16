@@ -206,7 +206,7 @@ export function stageNotes(
       const sourceKey = attributes.source_key;
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
-      const knownByKey = attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/");
+      const knownByKey = hasNoTextOfItsOwn(item) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
       const duplicate = workspace.notes.find((note) => {
         if (attributes.extract === true || note.type !== "source") return false;
         const sameText = note.attributes.content_hash === hash && (!knownByKey || note.id === attributes.replaces);
@@ -250,16 +250,22 @@ export function stageNotes(
 export const DEFAULT_CAPTURE_NAMES = ["Untitled", "Untitled capture", "New page"];
 const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
 
+const EMPTY_BLOCK_LINE = /^[^\S\n]*<empty-block\s*\/>[^\S\n]*$/gm;
+
 function visibleText(text: string): string {
-  return text.replace(/\p{Cf}/gu, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
+  return text.replace(/\p{Cf}/gu, "").replace(EMPTY_BLOCK_LINE, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
 }
 
 const NO_TEXT = new Set(["", ...DEFAULT_CAPTURE_NAMES.map(visibleText)]);
 
+function hasNoTextOfItsOwn(item: NoteInput): boolean {
+  return item.type === "source" && item.frontmatter.kind === "capture" && item.frontmatter.extract !== true && NO_TEXT.has(visibleText(item.body));
+}
+
 function emptyCaptureProblems(items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   return items.flatMap((item, index) => {
-    const { kind, extract, file_name: fileName } = item.frontmatter;
-    if (item.type !== "source" || kind !== "capture" || extract === true || !NO_TEXT.has(visibleText(item.body))) return [];
+    if (!hasNoTextOfItsOwn(item)) return [];
+    const fileName = item.frontmatter.file_name;
     const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
     const hasFileInBatch = item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id);
     return namesFile || hasFileInBatch ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
