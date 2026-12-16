@@ -532,14 +532,14 @@ Proposal files written before 0.16.0 keep their `notion`, `notion_published`, `i
 **Kept:** `review_notes` and its `items`, `unsure`, `repeat` and `note_flags`; `item_decisions`; `fix` and `exclude` and the deferral of schema §11.3; `proposal backlog`; the excluded-evidence and stale checks of cli §5.7; correction groups.
 
 **7.11 Partial apply and recovery.** *Operation and recovery (CC-78, CC-79).* Every multi-file write of this contract (a new extract version with its suppression record and views; an item's target note plus its proposal file) follows one protocol.
-1. Before writing, the command writes `_journal/<op-id>.json` with the paths it will touch and, for each, the hash of its new content (a path that does not exist yet is listed as new).
+1. Before writing, the command writes `_journal/<op-id>.json` with the paths it will touch and, for each, the hash of what it will hold, the month's log included (a path that does not exist yet is listed as new, one the write removes as removed; cli.md §5.24).
 2. It writes the files.
 3. It commits (every operation already ends in a git commit).
 4. It deletes the journal.
 
-At the start of **every command, reading or writing** (`query`, `index`, `views`, `lint`, `status`, `reflect`, `sync plan`/`render`/`apply`, and the skills' read-only passes), if a journal exists the command **refuses with `RECOVERY_NEEDED`** until recovery has run; only `brain recover` and the write commands may run it.
+At the start of **every command, reading or writing** (`query`, `index`, `views`, `lint`, `status`, `reflect`, `sync plan`/`render`/`apply`, and the skills' read-only passes), if a journal exists, or `_journal/` is there and can't be read, the command **refuses with `RECOVERY_NEEDED`** until recovery has run; only `brain recover` and the write commands may run it.
 
-Recovery: if the commit carrying the trailer `Op: <op-id>` exists, delete the journal. Otherwise restore each listed path to the last commit (`git checkout -- <path>`), remove each listed new path, then delete the journal and report `RECOVERED <op-id>`. Every step is idempotent, so an interrupted recovery is simply run again; the journal is deleted **last**. If recovery fails (a path cannot be restored, git is unavailable), the journal is kept and every command keeps refusing: the brain fails closed and never proceeds on a partly rolled-back tree.
+Recovery (the rules are in cli.md §5.24, 0158): if the commit carrying the trailer `Op: <op-id>` exists, delete the journal. Otherwise check every listed path first, and undo them only when each is as the last commit has it or exactly as the write left it: back to the last commit, in the folder and the staging area, or removed when it is new. Read the result back, then delete the journal, **last**, and report `RECOVERED <op-id>`. A path changed since, or anything that can't be read, stops it before any change. Every step is idempotent, so an interrupted recovery is simply run again. If recovery fails (a path can't be proven or restored, Git is unavailable), the journal is kept and every command keeps refusing: the brain fails closed and never proceeds on a partly rolled-back tree.
 
 The operation's commit carries `Op: <op-id>`, so the journal and the commit identify each other durably. A working tree that is dirty without a journal is refused (`DIRTY_TREE`), not recovered. So a crash between writes leaves either the old state or a journal that the next run undoes: no half-restricted brain and no half-applied item.
 

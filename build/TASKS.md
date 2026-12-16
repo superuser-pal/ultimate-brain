@@ -154,7 +154,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
 | CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
-| CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `todo` |
+| CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `todo` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `todo` |
@@ -454,7 +454,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - On #687's corrected head the check passes, every renamed link resolves and no citation of the Gmail decision has moved. The reviewer passes that head again.
 - `npm run test:scripts`, `npm run lint:comments`, the leak and PR format checks pass.
 
-### CC-581 · Recovery keeps your later edits and stops when it can't read (AR-12, AR-13) · `todo`
+### CC-581 · Recovery keeps your later edits and stops when it can't read (AR-12, AR-13) · `done` (#728)
 **Release:** 0.21.0
 **Changelog:** After an interrupted write, recovery undoes only what that write left, keeps anything you changed since, and stops with a clear message when it can't read the state.
 **Output:** Contract first in `spec/cli/recover.md`, then `src/lib/journal.ts` and its callers. Today a journal entry with no recorded hash counts as the operation's own, so a later edit to that file can be undone. A file that can't be read counts as missing, and a failed Git lookup counts as no commit.

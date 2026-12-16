@@ -10,7 +10,7 @@ import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { readJsonInput } from "../lib/input.ts";
-import { journalExists } from "../lib/journal.ts";
+import { refuseInterruptedWrite } from "../lib/journal.ts";
 import { assertKitTarget, KIT_FILE, kitBytesIfAny, kitHash, kitInvalid, kitProblems, parseKitBytes, readKitFile, serializeKit, shortHash, validKit, type HubContext, type Kit, type KitRead } from "../lib/link-kit.ts";
 import { factoriesOf, factoriesOn, linkFactory, readFactories, unlinkFactory, type Factory } from "../lib/factories.ts";
 import { appendLog } from "../lib/log.ts";
@@ -179,7 +179,7 @@ async function optionalBrain(args: { options: Record<string, unknown> }, environ
     if (error instanceof BrainError && (error.code === "BRAIN_NOT_CONFIGURED" || error.code === "BRAIN_NOT_FOUND")) return null;
     throw error;
   }
-  if (journalExists(brain.root)) throw new BrainError("RECOVERY_NEEDED", "An interrupted operation left a journal: run `brain recover` first");
+  refuseInterruptedWrite(brain.root);
   if (!PIN_EXEMPT.has("repo kit check")) guardPin(brain.root, () => installedProduct().version);
   return brain;
 }
