@@ -122,6 +122,20 @@ test("a mark added between two calls holds on the next one", async (context) => 
   assert.doesNotMatch(JSON.stringify(await ask(dir, "search_brain", { question: "narwhal price" })), /90k|cccc0001/);
 });
 
+test("a mark added between two parts of one read: the next part is refused and says to read again", async (context) => {
+  const { dir } = await kept(context, false);
+  const long = (path: string) => edit(dir, path, () => {}, (body) => `${body}\n${"Plain words about the plan. ".repeat(3000)}\n\n## Later\nAs in [The narwhal price](narwhal-price.md).\n`);
+  await long(OPEN_PATH);
+  await long(PRICE_PATH);
+  const [shared, own] = [await ask(dir, "read_note", { note_id: OPEN }), await ask(dir, "read_note", { note_id: PRICE })];
+  await mark(dir, PRICE_PATH);
+  for (const [first, code] of [[shared, "ANSWER_CHANGED"], [own, "NOTE_WITHHELD"]] as const) {
+    const reply = await refused(dir, "read_note", first.next.arguments);
+    assert.ok(JSON.stringify(reply).includes(code), JSON.stringify(reply));
+    assert.doesNotMatch(JSON.stringify(reply), /narwhal/i);
+  }
+});
+
 test("a value the schema doesn't know hides the note too, and lint reports it", async (context) => {
   const { dir } = await kept(context, false);
   await edit(dir, PRICE_PATH, (a) => { a.reach = "everyone"; });
