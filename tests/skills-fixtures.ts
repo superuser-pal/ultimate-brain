@@ -9,6 +9,9 @@ import { promisify } from "node:util";
 import { runCli, type CliIo } from "../src/cli.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { buildManifest, computeIntegrity, serializeManifest, type Manifest, type ManifestMeta } from "../src/lib/skills-snapshot.ts";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 export const SNAPSHOTS = join(import.meta.dirname, "fixtures", "skills-snapshots");
 const REPO = join(import.meta.dirname, "..");
@@ -25,7 +28,7 @@ export const FORK_META = (version: string): ManifestMeta => ({
 
 export async function temp(context: TestContext, prefix = "skills-"): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
-  context.after(() => rm(dir, { recursive: true, force: true }));
+  context.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   return dir;
 }
 
