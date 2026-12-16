@@ -232,10 +232,11 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 
 ### CC-467 · No code comments in scripts/ and bin/ · `in progress`
 **Release:** 0.21.0
-**Changelog:** development only: the maintainers' scripts and the launcher carry no comments.
+**Changelog:** development only: the maintainers' scripts and the launcher carry no comments, and a task id that a merge leaves in two table rows is refused.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 (2026-12-10): 0.20.0's sweep is CC-466, and each planned release holds one (0132); this row's rules are unchanged.
 **Output:** `/delete-comment scripts bin` (decision 0126 §3), as CC-466. A comment that explains a release or merge rule goes to docs/releasing.md when it is not there already.
-**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+**With it (#660, 2026-12-16):** `task.mjs check` and CI's `pr-format` refuse a `CC` or `CX` id that stands in more than one table row across build/TASKS.md and build/HISTORY.md, and in more than where the branch started, naming the id and its lines (docs/releasing.md says the limit).
+**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass; tests show a repeated row refused, with its id and lines, in both checks.
 
 ### CC-523 · Connected sources from Drive, Sheets and Slack: the skill text, the guides and the scenarios (0123 §2, 0125 §2) · `done` (#710)
 **Release:** 0.21.0
