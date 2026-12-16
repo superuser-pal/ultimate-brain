@@ -236,6 +236,23 @@ test("two moves at the same moment keep both files, and a move the system refuse
   assert.equal((await readdir(join(world.drop, "processed"))).includes("held.pdf"), false);
 });
 
+test("a file the brain has from an unnamed Inbox row moves, listed or not, and one such a row only names stays", async (context) => {
+  const world = await newWorld(context);
+  const unnamed = (number: number, fileName?: string) => ({ type: "source", id: `src-0000000${number}`, title: "Untitled", file_date: "2026-12-10", frontmatter: { source_key: `notion:c5000000-0000-4000-8000-00000000000${number}`, kind: "capture", ...(fileName === undefined ? {} : { file_name: fileName }) }, body: "Untitled\n" });
+  const attached = (number: number, text: string) => ({ type: "source", title: "A scan", file_date: "2026-12-10", frontmatter: { source_key: keyOf(text), kind: "document", file_name: "scan.pdf", converter: "markitdown 0.1.8", attached_to: `src-0000000${number}` }, body: `It says ${text}.\n` });
+  const written = await ok(world, ["note", "new"], { notes: [unnamed(1), attached(1, "first"), unnamed(2), attached(2, "second"), unnamed(3, "broken.pdf")] });
+  assert.equal(written.created.length, 5, JSON.stringify(written));
+  await writeFile(join(world.drop, "first.pdf"), "first");
+  assert.equal((await move(world, "first.pdf")).moved, true);
+  await writeFile(join(world.drop, "second.pdf"), "second");
+  await writeFile(join(world.drop, "broken.pdf"), "broken");
+  await assertRefused(world, "broken.pdf", "INPUT_NOT_SETTLED");
+  const { closed } = await ok(world, ["inputs", "list", "--only", "drop-folder"]);
+  assert.deepEqual(closed.map((input: Json) => [input.outcome, input.files[0].path]), [["duplicate", "second.pdf"]]);
+  assert.equal((await move(world, "second.pdf")).moved, true);
+  await assertRefused(world, "broken.pdf", "INPUT_NOT_SETTLED");
+});
+
 const CAPTURE = "capture-0123456789abcdef.md";
 
 async function newCapture(context: TestContext, text: string): Promise<World> {
