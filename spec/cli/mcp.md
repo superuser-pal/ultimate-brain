@@ -198,7 +198,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 | `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING` | §5.54.7 | the message's fix |
 | `SUPPRESSIONS_UNREADABLE` | what is excluded can't be read, so nothing is answered | `Open a brain session and run brain lint.` |
 | `UNKNOWN_ID` | no note that can be read has this id; with files that couldn't be read, the message says that it may be one of them, and how many | `search_brain` |
-| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app, or it is of a kind the registry doesn't offer the server ([retrieval.md](../retrieval.md) §10); `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
+| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app, or it is of a kind the registry doesn't offer the server ([retrieval.md](../retrieval.md) §10); `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view and for a note that stays on your computer (eligibility.md §18) too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
 | `NOT_CURRENT` | `get_current_state` for a note that isn't an Area or project of the key layer | `read_note` with the same id |
 | `ANSWER_NOT_SAFE` | the scan stopped the answer (§5.54.5) | another part of the note, or a brain session |
 | `ANSWER_CHANGED` | what the call continues changed (§5.54.4) | the same call without `continue_from` |
@@ -212,5 +212,5 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 #### 5.54.9 Where later work hooks in
 
 Places only; each is settled in its own task.
-- **A `reach` field (CC-524)** belongs in the answer module, as one more condition of eligibility.md §2 applied before any term is counted. The server then needs no change: a note it keeps out is out of the search, the state and `near` already, and what `read_note` answers for its id is CC-524's to say.
+- **The `reach` field** ([0157](../../decisions/0157-one-field-keeps-a-note-on-your-computer.md)) is in the answer module, applied after eligibility.md §2 and before any term is counted. `read_note` on such a note answers `NOTE_WITHHELD`, `not_eligible` (§5.54.8). The whole rule: [eligibility.md](../eligibility.md) §18.
 - **The count of a memory's use (CC-537)** has its place in the answer module, which knows which memories a call returned and for which caller. Only the server knows whether the scan then let the answer out: the point after §5.54.1's step 7 can tell the module. Its file would be the one exception to "nothing in the brain" above, and CC-537 writes it there.

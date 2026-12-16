@@ -233,7 +233,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Evidence check with CC-527.** Apply CC-461's origin cases. A forwarded summary with known provenance cannot independently confirm itself or revive an excluded source. Preserve new human corrections for review. Similar wording alone proves nothing.
 **Acceptance:** each check has its answer with its vendor page and the date read; the tag is checked on every pull (0141, a scenario per app); every rule of 0123 §2 holds for each app (a table in the PR); the scenarios pass in both agents on the candidate; the leak and PR format checks pass.
 
-### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `todo`
+### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `in progress`
 **Release:** 0.21.0
 **Changelog:** You can mark a note as staying on your computer, and it is kept out of Notion, the local server's answers and context packs.
 **Output:** first a scope review with the author, then contract, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. One optional frontmatter field read by `sync render`, the local server (CC-454) and the packs (CC-522): its values, the default (today's behaviour), `local` keeping a note off every surface, and how it sits with the eligibility rule (0077), which it never loosens. `spec/schema.md`, `spec/eligibility.md`; the code and tests.

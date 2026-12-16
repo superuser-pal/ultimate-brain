@@ -154,6 +154,8 @@ A related page is named by its title: the title of the note whose `notion` is th
 - What changed is never cut by the budget: it is deterministic, and every change in the window is covered, as a bullet or by count (§4.3). `covered_to` is therefore always `window.to` of a report that was written. A partial run omits **judgments** only (clusters and correction targets, §10), and those are carried forward explicitly, so nothing omitted is silently marked as handled (0075 §1).
 
 ### 4.2 What counts as a change (deterministic, `weekly plan`)
+
+A note with `reach: local` counts as no change (0.21.0; [eligibility.md](eligibility.md) §18).
 Each candidate has a `kind`, a `ref` (a note id or a Notion task page id), a `date`, and a `weight` used for ordering:
 
 | Kind (label) | A change in the window | Weight |

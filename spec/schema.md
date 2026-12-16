@@ -7,7 +7,7 @@
 
 This is the contract for every file in a user's brain repo. The CLI (`src/`) validates against it, and the skills write to it. When this document and the JSON Schemas disagree, the JSON Schemas win and this document is fixed.
 
-Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 0023, 0032, 0041–0043, 0045, 0048–0050, 0064, 0072, 0098, 0100, 0101, 0112, 0123, 0125, 0134.
+Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 0023, 0032, 0041–0043, 0045, 0048–0050, 0064, 0072, 0098, 0100, 0101, 0112, 0123, 0125, 0134, 0157.
 
 ---
 
@@ -108,6 +108,7 @@ Each type must live in its folder (lint error otherwise). A `view` lives inside 
 | `title` | string | ✔ | brain (you on Notion creation) | ≤120 chars |
 | `created` | date | ✔ | system | |
 | `updated` | date | ✔ | system | last content change |
+| `reach` | enum `local` | | you | 0.21.0, [0157](../decisions/0157-one-field-keeps-a-note-on-your-computer.md). Optional on every type here; a proposal has none. `local`: the note stays off Notion, the local server's answers and the context packs, and the agent in a brain session still reads it. Absent: as before 0.21.0. Any other value is a schema error, and until it is fixed the note is treated as `local`. Written by the agent at your word, or by you in the file; never proposed. It may be added to a source too: it isn't part of the snapshot. What it covers and what each surface does: [eligibility.md](eligibility.md) §18. It isn't a memory's reach (`scope`, §4 memory), which says which folders a memory is for |
 
 ### 3.2 Knowledge fields (all types except `source`, `view`, `proposal`)
 
@@ -352,6 +353,7 @@ Generated; never evidence (lint error if any note's `sources` cites a view).
 | Field | Type | Req |
 |---|---|---|
 | `view_kind` | `brief`·`decision_log`·`area_brief`·`area_read` (0.19.0)·`report`·`weekly_review` | ✔ |
+| `read_from` | list of IDs | `area_read` only (0.21.0): the notes whose changes the read was written from, sorted (§16.3.1) |
 | `project` | ID | ✔ for `brief` and `decision_log`; absent otherwise |
 | `area` | ID | ✔ for `area_brief` and `area_read`; optional for `report`; absent otherwise |
 | `as_of`, `by`, `inputs` | timestamp; `weekly`·`session`; `sha256:<64 hex>` | ✔ for `area_read` (§16.3.1); absent otherwise |
@@ -960,6 +962,8 @@ Rule codes, output format and the folders scanned are in [cli.md](cli.md) §5.10
 
 Views are rebuilt by `brain views` for every project and every area (CX-07, 0041); reports (§16.4) are not rebuilt. Inputs are canonical notes only, in the form the exclusion rule leaves them (cli.md §5.9). All links are relative to the view file. Dates render as stored. Every item line links to the note it came from (headings and `- None` lines have no link), except a note in the awaiting-cleanup form (cli.md §5.13): wherever a line would show `[<title>](<path>)` for it, it shows `<type> <id>, title withheld: awaiting cleanup`, with no link, and the note is not added to `generated_from`; it sorts as an empty title. The view's frontmatter `title` is `<project title> — brief`, `<project title> — decision log` or `<area title> — brief`; the body has no heading of its own. Its layout is: one blank line, the generated block, one blank line, the user block. Inside the generated block, sections are separated by one blank line.
 
+**A note that stays on your computer** (`reach`, 0.21.0; [eligibility.md](eligibility.md) §18) makes no line, adds to no count and isn't named in a view of a project or area that is published; a fact whose value is such a person has no line. The views of a project or area that itself stays on your computer show everything.
+
 **Idempotence:** if the new generated block and `generated_from` equal the current ones, the file is not rewritten (so `generated_at` only changes when content changes). `generated_from` is the project's id plus the id of every note that produced an item line, sorted.
 
 ### 16.1 `brief.md` (`view_kind: brief`)
@@ -1003,7 +1007,7 @@ One per area, rebuilt with the project views; `<area slug>` is the slug of the a
 
 The brain's read of one area: the first part of the area's brief, written by the model once a week by the weekly review run and on request in a session (weekly-review.md §16), never by a catch-up and never by `brain views`. One file per area, replaced whole; Git keeps the earlier ones. `brain area brief` (cli.md §5.40) is its only writer. It is a view: never evidence, never ingested, searched, recalled or cited, and it changes no knowledge (0121 §4).
 
-**Frontmatter:** `type: view`, `view_kind: area_read`, `title` `<area title> — read`, `area`, `as_of` (the run's time, UTC), `by` (`weekly` or `session`), `inputs` (the hash of what the read rests on, cli.md §5.40 `area read`), `generated_from` (the area's id plus every note the read's lines name, sorted), `generated_at`.
+**Frontmatter:** `type: view`, `view_kind: area_read`, `title` `<area title> — read`, `area`, `as_of` (the run's time, UTC), `by` (`weekly` or `session`), `inputs` (the hash of what the read rests on, cli.md §5.40 `area read`), `generated_from` (the area's id plus every note the read's lines name, sorted), `read_from` (0.21.0: the ids of the `changes` the read was written from, sorted), `generated_at`.
 
 **Body (normative;** `{…}` filled in; a line with nothing to show is left out, except Highlights and Recommendation):
 
