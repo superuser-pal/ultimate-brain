@@ -18,7 +18,7 @@ What is in the key layer, and what marks an item in or out, is §5.48.1's table,
 
 No Notion change: no card, property, view or database (0125 §7).
 
-**`recall --key-layer`** reads only, with the brain itself as the caller; `--repo` and every other option are `USAGE` with it. `data` = `{ "rules", "memories", "areas", "projects", "people", "withheld", "checks" }`: the items as §5.48.1 takes them in and in the pack's order, each note with its `id`, `title` and `path`, with no size limit and nothing left out for size. It is an answer surface ([eligibility.md](../eligibility.md) §1). The private-content scan doesn't run: the list stays on the computer.
+**`recall --key-layer`** reads only, with the brain itself as the caller; `--repo` and every other option are `USAGE` with it. `data` = `{ "rules", "memories", "areas", "projects", "people", "withheld", "checks" }`: the items as §5.48.1 takes them in and in the pack's order, each note with its `id`, `title` and `path`, with no size limit and nothing left out for size, and each check with its `check`, `id` and `text`, the sentence of §5.55.2. It is an answer surface ([eligibility.md](../eligibility.md) §1). The private-content scan doesn't run: the list stays on the computer.
 
 **`status.key_layer`** = `{ "areas": 6, "projects": 11, "people": 9, "rules": 4, "memories": 18, "withheld": 1, "checks": [ { "check": "project-ended", "id": "prj-9x4t1b7e" } ] }`. Counts and ids, no title. It is `null` when the answer module refuses to read, which has its own warning. A check is no warning of `attention`: it waits for the week's review or for the user to ask.
 

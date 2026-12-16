@@ -6,7 +6,7 @@ import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } f
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { JOB_TABLE } from "../lib/job-table.ts";
-import { journalExists } from "../lib/journal.ts";
+import { interruptedWrite } from "../lib/journal.ts";
 import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
@@ -154,7 +154,7 @@ function recordOf(outcome: Ended): Partial<Run> {
 async function attempt(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string): Promise<Ended> {
   const root = context.brain!.root;
   const env = context.environment.env ?? process.env;
-  if (journalExists(root)) return { outcome: "not-run", reason: "recovery-needed" };
+  if (interruptedWrite(root) !== "none") return { outcome: "not-run", reason: "recovery-needed" };
   if (!(await exists(join(root, ".claude", "skills", JOBS[job].skill, "SKILL.md")))) return { outcome: "failed", reason: "skill-missing" };
   const executable = await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH);
   if (executable === null) return { outcome: "failed", reason: "agent-not-found" };

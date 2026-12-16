@@ -10,7 +10,7 @@ import type { Command, CommandContext, InputSource, Warning } from "../lib/comma
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile, ensureDirectory, resolveWritableTarget } from "../lib/fs-safe.ts";
 import { isRecord } from "../lib/input.ts";
-import { journalExists } from "../lib/journal.ts";
+import { interruptedWrite } from "../lib/journal.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { logLinesOf } from "../lib/runs.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
@@ -216,7 +216,7 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
   });
   const keys = attention.warnings.map((warning) => warning.key);
   const trust = [
-    ...(journalExists(root) ? ["recovery needed"] : []),
+    ...(interruptedWrite(root) !== "none" ? ["recovery needed"] : []),
     ...Object.entries(TRUST_ITEMS).filter(([key]) => keys.includes(key)).map(([, item]) => item),
     ...backupItem(input.backup, attention.warnings),
   ];

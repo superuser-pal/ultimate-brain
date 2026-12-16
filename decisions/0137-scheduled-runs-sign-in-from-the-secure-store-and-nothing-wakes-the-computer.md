@@ -5,7 +5,7 @@
 **Release:** 0.20.0
 **Amends:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §4 (the secure-store rule is built, for the first secret the product holds) and Q3 (where the `claude setup-token` token is kept); [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §3 (its secure-store rule applies to this token); [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §9 (the Windows task no longer wakes the computer)
 **Keeps:** 0123 §3's other rules (the switches, the brain's secret scan, a refusal that names the switch); 0123 §7 and 0125 Q9 and Q10 (one entry running `brain run-due`, the run log, only the latest missed slot caught up); 0110 §9's other choices (runs only while the user is logged on, a missed start run as soon as possible, no stored password); [0015](0015-notion-access-via-mcp.md) (the brain's program calls no service); [0051](0051-unattended-catch-up-and-schedules.md) as amended; [0104](0104-product-design-principles.md) §7
-**Amended by:** —
+**Amended by:** [0160](0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md) (2026-12-16; 0.21.0): §1: `brain schedule token set` reads the pasted value once, to check it before it replaces the one in use
 
 ## Context
 
