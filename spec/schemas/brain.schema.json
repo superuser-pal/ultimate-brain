@@ -163,6 +163,11 @@
             "replaced": { "description": "Any JSON value, put back by brain status-line off." }
           }
         },
+        "sign_in_rules": {
+          "description": "The deny rules brain init and brain upgrade have given the brain's .claude/settings.json (decision 0153 §1, cli.md §5.15 step 4a): a rule listed here and gone from that file was removed by the user, and is never put back. Absent: none given yet.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "style": {
           "description": "How the agent talks to the user, in its own words (decision 0081, spec/schema.md §12, cli.md §5.3.1). A set dial overrides the preset's value. Absent or {}: Standard.",
           "type": "object",

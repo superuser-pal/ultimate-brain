@@ -156,3 +156,20 @@ The 80 cases join CC-186's final acceptance: **one complete native run in Claude
 | §8 0.13.0 | the task rows | CC-202 |
 | §9 the plan | §4, §8 | CC-204, CC-205, CC-206, CC-186 |
 | Trust invariants | §2, §7.3 | CC-204, CC-205 |
+
+## 10. The registry of searchable kinds (0.21.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4)
+
+**One list says what can be searched.** Each kind of note has one entry, which names the check that applies before a word of it is searched. `brain query` and the local server (cli.md §5.54) read the same list, and everything searched together is ranked one way (cli.md §5.13). A kind with no entry is never searched, so a new one is left out until someone decides its check.
+
+| Kind | Its check (eligibility.md) | `query` searches it | The server offers it |
+|---|---|---|---|
+| `area`, `goal`, `project`, `person`, `org`, `meeting`, `decision`, `question`, `reference`, `concept` | exclusion (§2 item 3) | by default | yes |
+| `source` | exclusion, with older versions and full copies of a changed input left out | by default | yes |
+| `memory` | approval, reach and exclusion (§2) | only when `--types` names it | yes: the `general` ones |
+| `view` | what it rests on (§8) | only when `--types` names it | no |
+| `proposal` | never evidence (§2 item 1) | never | no |
+| `domain` | exclusion | never, as before | no |
+
+- **Memories are searched with the notes in the server only.** An app has one search and can't know where an answer lives. In the CLI they stay apart (`recall --search`), and no gate of §6 moves.
+- **The start check.** Before it answers anything, the server reads the list. A kind registered twice, or one with no check, stops the start: one line on standard error names the kind, and the app shows the server as failed. The product's tests run the same check, so a release can't carry one.
+- **Adding a kind** is an entry here and in the code, with its check, in the contract that brings the kind.
