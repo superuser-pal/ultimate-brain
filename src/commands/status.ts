@@ -10,6 +10,7 @@ import { buildIndex } from "../lib/index-builder.ts";
 import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { scanNotes } from "../lib/notes.ts";
+import { shownLogLine } from "../lib/proposal-read.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { isRecord, readJsonInput } from "../lib/input.ts";
 import { databaseId, modulesOf } from "../lib/modules.ts";
@@ -110,7 +111,7 @@ export const statusCommand: Command = {
       index_stale: currentIndex !== index || issues.some((issue) => issue.rule === "index-stale" && issue.path === "AGENTS.md"),
       views_stale: viewStale,
       suppressions,
-      last_log: lastLog,
+      last_log: lastLog === null ? null : shownLogLine(lastLog, notes, loaded),
       skills,
       version_check: input.version.check,
       product: { path: installedProduct().root },

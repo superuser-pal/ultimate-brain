@@ -6,8 +6,9 @@ import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { localNotes } from "./reach.ts";
 import { reflectCandidates, reflectionNotes } from "./reflect.ts";
+import { shownProposal, withShownProposals } from "./proposal-read.ts";
 import type { SkillRefusal } from "./skill-refusals.ts";
-import type { Loaded } from "./suppressions.ts";
+import { contextFor, type Loaded } from "./suppressions.ts";
 import { formatTimestamp } from "./time.ts";
 import { computeClaims, type Claim, type Cursor, type TitleChange } from "./weekly-corrections.ts";
 import { cleanupSource, type TidyItem, type TidyPlan } from "./tidy.ts";
@@ -167,7 +168,8 @@ export function computePlan(input: PlanInput): PlanData {
   const inWindow = (date: string | null, key: string): boolean => date !== null && date <= toDate && (date > fromDate || (date === fromDate && (window.inclusive || !window.skip.has(key))));
   const datedIn = (date: string | null): boolean => date !== null && date >= fromDate && date <= toDate;
 
-  const eligible = reflectionNotes(notes, input.loaded);
+  const context = contextFor(notes, input.loaded);
+  const eligible = withShownProposals(reflectionNotes(notes, input.loaded), context);
   const byId = new Map(eligible.map((note) => [note.id, note]));
   const proposals = notes.filter((note) => note.type === "proposal");
   const reach = localNotes(notes);
@@ -321,8 +323,9 @@ export function computePlan(input: PlanInput): PlanData {
     const labels = Object.keys(entry.row).filter((label) => label.startsWith("A") || label.startsWith("C")).sort((a, b) => a[0]!.localeCompare(b[0]!) || Number(a.slice(1)) - Number(b.slice(1)));
     for (const label of labels) {
       const proposal = noteById.get(entry.row[label]!.proposal);
-      const a = proposal?.attributes;
-      if (proposal === undefined || hidden.has(proposal.id) || a!.status !== "pending" || a!.weekly !== earlier || (typeof a!.finding === "string" && dismissed.has(a!.finding))) continue;
+      const read = proposal === undefined ? undefined : shownProposal(proposal, noteById, context);
+      const a = read?.attributes;
+      if (proposal === undefined || read!.held || hidden.has(proposal.id) || a!.status !== "pending" || a!.weekly !== earlier || (typeof a!.finding === "string" && dismissed.has(a!.finding))) continue;
       const key = String(a!.finding ?? a!.fingerprint ?? `proposal:${proposal.id}`);
       const target = typeof a!.target === "string" ? a!.target : null;
       carry.push({

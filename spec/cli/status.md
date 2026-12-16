@@ -46,6 +46,8 @@ Read-only health summary; the first call of every skill.
 
 `skills` (always present, 0059) is the brain's skill pin, defined in §5.28. `status` is exempt from the pin guard, so it reports every state.
 
+`last_log` is the last line of the log, or `null` with none. When the line names a note by its id and the brain withholds that note's title now, the title is shown as the exclusion records leave it (0.21.0, CC-578): a proposal's as eligibility.md §9.4 says, empty when it is held, and any other note's as §6 rule 3's label. With a suppression record that can't be read the title is empty. The rest of the line, and the file in `log/`, stay as written.
+
 `weekly_snapshot` (always present, 0.15.0) is the absolute path where the weekly review's skill writes its Notion snapshot: `~/.ultimate-brain/weekly/<folder>-<hash>.json` with `~` expanded to the user's home directory, e.g. `/Users/sam/.ultimate-brain/weekly/brain-1a2b3c4d.json`; `<folder>-<hash>` is as in a schedule label (§5.21), so the label of the brain's `weekly-review` schedule ends in the same `<folder>-<hash>` (§5.34, weekly-review.md §1 step 2). The weekly job's allow rules write `~/.ultimate-brain/weekly/**`, and Claude Code expands their `~` to the same home, so they name this file. `status` only names it: it neither reads nor creates it.
 
 `run_folder` (always present, 0.21.0) is the absolute path of the folder a scheduled run keeps its working files in, from `UB_RUN_FOLDER` (§5.21.4), and `null` outside a scheduled run, where the skill makes its own temporary folder. The run's file tools can write there and in `weekly_snapshot`'s folder, and nowhere else outside the brain (§5.21).

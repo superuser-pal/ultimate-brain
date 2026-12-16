@@ -15,6 +15,7 @@ import { compareCodePoints, scanNotes } from "../lib/notes.ts";
 import { reportLinks } from "../lib/report-body.ts";
 import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { loadSchemas } from "../lib/schemas.ts";
+import { namedNotes, shownProposal, withShownProposals } from "../lib/proposal-read.ts";
 import { contextFor, publishableNote, requireSuppressions, titleWithheld } from "../lib/suppressions.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
@@ -121,7 +122,7 @@ export const weeklySelectCommand: Command = {
     const plan = raw.plan ?? await readHandoff<PlanData>(files.plan, "plan", raw.input_hash!, "plan", "run brain weekly plan again");
     const input: SelectInput = { plan, judged: raw.judged };
     const { notes } = await scanNotes(brain!.root);
-    const byId = new Map(notes.map((note) => [note.id, note]));
+    const byId = new Map(withShownProposals(notes, contextFor(notes, requireSuppressions(brain!.root))).map((note) => [note.id, note]));
     assertNoProblems(selectProblems(input, byId));
     const data = computeSelection(input, byId, readState(brain!.root));
     await saveHandoff(files.selection, data);
@@ -161,7 +162,8 @@ export const weeklyRecordCommand: Command = {
     const proposals = new Map(input.proposals.map((entry) => [entry.key, entry.proposal]));
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
-    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, workspace.notes, local);
+    const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
+    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context));
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;

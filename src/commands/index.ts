@@ -6,9 +6,10 @@ import type { Command, Warning } from "../lib/command.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { buildIndex } from "../lib/index-builder.ts";
 import { scanNotes } from "../lib/notes.ts";
+import { withIndexedProposals } from "../lib/proposal-read.ts";
 import { leftOutPaths } from "../lib/scan-warnings.ts";
 import { planStructure, structureStale } from "../lib/structure.ts";
-import { indexNotes, requireSuppressions } from "../lib/suppressions.ts";
+import { contextFor, indexNotes, requireSuppressions } from "../lib/suppressions.ts";
 
 export const indexCommand: Command = {
   name: "index",
@@ -21,7 +22,8 @@ export const indexCommand: Command = {
     const root = brain!.root;
     const check = args.options.check === true;
     const { notes, problems } = await scanNotes(root);
-    const published = indexNotes(notes, requireSuppressions(root), { exists: (path) => existsSync(join(root, path)) });
+    const suppressions = requireSuppressions(root);
+    const published = withIndexedProposals(indexNotes(notes, suppressions, { exists: (path) => existsSync(join(root, path)) }), notes, contextFor(notes, suppressions));
     const built = buildIndex(published);
     const structure = await planStructure(root, published, brain!.config);
 

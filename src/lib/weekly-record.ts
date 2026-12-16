@@ -6,6 +6,7 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import type { LocalNotes } from "./reach.ts";
 import { pastTitle } from "./tidy.ts";
 import { nextCursor } from "./weekly-corrections.ts";
+import { HELD_ITEM, type ShownAttributes, type ShownProposal } from "./proposal-read.ts";
 import { correctionCursor, type CarryEntry, type PlanData } from "./weekly-plan.ts";
 import { CAPS, type Item, type Selection } from "./weekly-select.ts";
 import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, type RowSlot, type WeeklyState } from "./weekly-state.ts";
@@ -150,7 +151,7 @@ function notionChangeText(a: Record<string, unknown>, notes: readonly Note[]): s
 
 const isPlacement = (a: Record<string, unknown>): boolean => typeof a.finding === "string" && a.finding.startsWith("no_area:");
 
-export function changeText(a: Record<string, unknown>, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
+export function changeText(a: ShownAttributes, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
   const target = titleOf(get, a.target);
   if (isPlacement(a) && a.kind === "set_field") return `Put ${quote(target)} in ${titleOf(get, a.after)}`;
   if (isPlacement(a) && a.kind === "notion_change") return `Put ${quote(String(a.page_title ?? "the page"))} in ${notionValueWords(String(a.property), a.value_after, notes)}`;
@@ -173,7 +174,8 @@ function cleanedReason(tidy: string): string {
   return ({ pair_half: "one side of a pair was missing", moved_link: "its file was renamed", repeated_value: "a value was listed twice", exact_duplicate: "same title and text", stale_draft: "never reviewed, nothing links to it" } as Record<string, string>)[tidy] ?? "a mechanical fix";
 }
 
-export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes): Row {
+export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes, read: (id: string) => ShownProposal): Row {
+  const names = new Map(notes.map((note) => [note.id, note]));
   const { selection, plan } = input;
   const reports = (id: string) => posix.relative("reports", get(id)?.path ?? "");
   const highest: Record<string, number> = { A: 0, C: 0, U: 0 };
@@ -188,18 +190,19 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
   for (const item of selection.items) {
     if (item.part === "T") continue;
     const proposal = proposalOf(item);
-    const a = get(proposal)!.attributes;
+    const { attributes: a, held } = read(proposal);
     const label = labelOf(item.part, proposal);
-    const what = changeText(a, get, notes);
+    const what = held ? HELD_ITEM : changeText(a, (id) => names.get(id), notes);
     if (item.part === "A") {
       const why = String(a.why ?? item.because).split("\n")[0]!.replace(/\.$/, "");
       const room = LINE_CHARS - `- [ ] ${label} · `.length;
       const shortWhat = clip(what, Math.max(40, room - 40));
       row.A.push({ label, proposal, text: `${label} · ${shortWhat} (${clip(why, room - shortWhat.length - 3)})` });
     } else {
-      const reason = isPlacement(a) ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
-      const tail = ` · recommended: yes${reason} · [Show the change]()`;
-      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)} · recommended: yes${reason} · [Show the change](${reports(proposal)})` });
+      const reason = isPlacement(a) && a.why !== undefined ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
+      const advice = held ? "" : ` · recommended: yes${reason}`;
+      const tail = `${advice} · [Show the change]()`;
+      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)}${advice} · [Show the change](${reports(proposal)})` });
     }
     row.slots[label] = { proposal, base: [] };
   }
@@ -208,11 +211,11 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
     ...input.cleaned.map((entry) => entry.proposal),
   ];
   for (const proposal of [...new Set(cleaned)]) {
-    const a = get(proposal)!.attributes;
+    const { attributes: a, held } = read(proposal);
     const label = labelOf("U", proposal);
     const tail = " · tick to undo";
     const reason = ` (${cleanedReason(String(a.tidy))})`;
-    row.U.push({ label, proposal, text: `${label} · ${clip(pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
+    row.U.push({ label, proposal, text: `${label} · ${clip(held ? HELD_ITEM : pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
     row.slots[label] = { proposal, base: [] };
   }
   const admitted = new Set(selection.items.map((item) => item.proposal).filter((id): id is string => id !== null));

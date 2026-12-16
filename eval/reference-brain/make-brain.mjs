@@ -193,11 +193,11 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
   const sourceBody = new Map(); // source id → body, for a whole Document kept from it
   // The proposal a weekly row's waiting item names (contradiction-03): pending, so the row stays New (weekly-review.md §15.4).
   {
-    const from = byKey.get("inb:lena-start-february"), text = raw.get(from.key).text, day = iso(-9);
+    const from = byKey.get("inb:lena-start-february"), day = iso(-9);
     special["prp:lena-start"] = idFor("prp", "prp:lena-start");
     note(`_proposals/${day}-lena-fischer-start-date.md`, {
       id: special["prp:lena-start"], type: "proposal", title: "Lena Fischer: start date", created: day, updated: day, kind: "update_fact", target: held("per:lena"), field: "start_date",
-      after: "1 February", from: iso(offsetOf(from.key)), why: "Her email says she could start on 1 February.", source: from.brain_id, status: "pending", passages: [`${from.brain_id}#¶1:${passageHash(text)}`],
+      after: "1 February", from: iso(offsetOf(from.key)), why: "Her email says she could start on 1 February.", source: from.brain_id, status: "pending", passages: [from.brain_id],
     }, "");
   }
   const weeks = []; // each Weekly row's report, for the run state (weeklyState below)

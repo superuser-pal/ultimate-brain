@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 import { databaseId, modulesOf } from "./modules.ts";
+import { loggedTitle } from "./proposal-read.ts";
 import type { Note } from "./notes.ts";
 import { formatDate } from "./time.ts";
 import type { LogEntry } from "./log.ts";
@@ -252,7 +253,7 @@ export function settle(workspace: Workspace, items: ReadonlyArray<{ proposal: st
       continue;
     }
     settled.push({ proposal: item.proposal, result, changed: workspace.changedSince(start) });
-    log.push({ op: "apply", id: note.id, title: String(note.attributes.title ?? ""), pairs: [["result", result]] });
+    log.push({ op: "apply", id: note.id, title: loggedTitle(note, workspace), pairs: [["result", result]] });
   }
   return { settled, log };
 }

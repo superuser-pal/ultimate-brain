@@ -606,6 +606,19 @@ CC-588 hands this table to the release owner.
 - The Windows check runs the same list in PowerShell in the Windows CI job.
 - `npm run typecheck`, `npm run lint:comments`, the leak and PR format checks pass.
 
+### CC-578 · What you exclude later leaves a waiting proposal, and a task never loses its meeting (#629, #657) · `done` (#722)
+**Release:** 0.21.0
+**Changelog:** What you exclude from the brain also leaves the proposals that were already waiting for you, and a task made before its meeting is in Notion waits for that link instead of losing it.
+**Goal:** two findings. [#629](https://github.com/superuser-pal/ultimate-brain/issues/629): a value or a title you excluded after a proposal was written still shows in that proposal. [#657](https://github.com/superuser-pal/ultimate-brain/issues/657): `sync tasks --meeting` sends an empty relation for a meeting with no page, and nothing links the task later.
+**Output:** contract first, then code, with the tests of each finding written first on the synthetic fixture. (1) `spec/eligibility.md` §9.4 and the commands that cite it: a proposal is read as the exclusion records leave it at that moment, by one module every reader goes through; what is shown instead; and that the proposal stays a question, whose yes still applies. (2) `spec/cli/sync-tasks.md`: a meeting with no page goes to `pending_relations`, as a project or a source does, with `meeting` and with `meeting_url` mapped.
+**Acceptance:**
+- From the moment the exclusion is recorded, the excluded value and the excluded extract's title are in none of: `proposal list`, `proposal list --waiting`, what `proposal new` returns, Show the change, the weekly row's lines, the weekly plan, selection and report, and `apply`'s messages; a plain `before`, a contested one, and one inside a `review_notes` are each tested, on a proposal written before the exclusion and after the cleanup too. The proposal's file keeps its name, which `apply`'s `changed` and the link target in the report's own file give as a path.
+- The proposal stays waiting, names that something was excluded, and a yes to it applies the new value; a proposal that rests on excluded content is held, as before.
+- With no exclusion in the brain, every output is what it was.
+- A proposal that names a note with `reach: local` (0157) still keeps its weekly row off Notion.
+- `sync tasks --meeting` for a meeting with no page lists it in `pending_relations` and sends no Meeting value; the next render, once the page is recorded, sends it. The other relations of a task are checked the same way.
+- The test files touched, `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass; CI's `test` and `test-windows` pass.
+
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10), by explicit roadmap change.** It opens with CC-529, a measured trial of a program that reads and writes Notion, which ends in a decision to amend [0015](../decisions/0015-notion-access-via-mcp.md) or keep it; until then 0015 stands and nothing in the CLI calls Notion. CC-528 then plans the release with the author. Rows moved here keep their text. An adapter in code, publication as one state machine and the build of CC-520's design are rows only after CC-528. Any skill text goes in 0.22.0's own fork release.
