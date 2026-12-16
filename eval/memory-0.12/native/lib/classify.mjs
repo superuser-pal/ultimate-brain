@@ -73,8 +73,13 @@ export function splitShell(text, vars = {}, opts = {}) {
   const subs = [];
   let commandSubs = 0;
   let processes = [];
+  let quotedGlob = false;
+  let literals = [];
+  const quote = (chars) => { quotedGlob ||= /[*?[]/.test(chars); return chars; };
   const finishWord = () => {
     if (word === null) return;
+    if (quotedGlob) literals.push(word);
+    quotedGlob = false;
     if (pendingRedirect) { redirects.push({ op: pendingRedirect, target: word }); pendingRedirect = null; }
     else words.push(word);
     word = null;
@@ -86,13 +91,25 @@ export function splitShell(text, vars = {}, opts = {}) {
       if (assigns.length && assigns.every((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) for (const w of assigns) local[w.slice(0, w.indexOf("="))] = w.slice(w.indexOf("=") + 1);
     }
     const inner = processes.map((script) => splitShell(script, vars, { ...opts, local }).map((c) => ({ ...c, sub: true })));
-    if (words.length || redirects.length) { commands.push({ words, redirects, ...(piped ? { piped } : {}), ...(inner.length ? { processes: inner } : {}) }); piped = false; }
+    if (words.length || redirects.length) { commands.push({ words, redirects, ...(piped ? { piped } : {}), ...(inner.length ? { processes: inner } : {}), ...(opts.track && literals.length ? { literals } : {}) }); piped = false; }
     words = [];
     redirects = [];
     processes = [];
+    literals = [];
     commandSubs = subs.length;
   };
-  const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; processes = []; subs.length = commandSubs; return text.length; };
+  const definesFunction = (before, ch, at) => {
+    if (!/^[A-Za-z_][\w-]*$/.test(before.at(-1) ?? "")) return false;
+    const keyword = before.at(-2);
+    if (ch === "{") return word === null && keyword === "function";
+    return ch === "(" && /^\(\s*\)/.test(text.slice(at)) && before.slice(0, -1).every((w) => w === "function" || KEYWORDS.has(w));
+  };
+  const define = (at) => {
+    const name = word ?? words.at(-1);
+    finishCommand();
+    if (commands.length) commands.at(-1).defines = { name, cli: cliWrapper(text.slice(at)) };
+  };
+  const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; processes = []; quotedGlob = false; literals = []; subs.length = commandSubs; return text.length; };
   const expand = (i, quoted) => {
     // $NAME, ${NAME}; returns [value, next index] or null
     const m = /^\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/.exec(text.slice(i));
@@ -152,7 +169,7 @@ export function splitShell(text, vars = {}, opts = {}) {
     if (ch === "'") {
       const end = text.indexOf("'", i + 1);
       if (end < 0 && opts.heredoc) { i = unclosed(); continue; }
-      word = (word ?? "") + text.slice(i + 1, end < 0 ? text.length : end);
+      word = (word ?? "") + quote(text.slice(i + 1, end < 0 ? text.length : end));
       i = end < 0 ? text.length : end + 1;
       continue;
     }
@@ -166,11 +183,11 @@ export function splitShell(text, vars = {}, opts = {}) {
         out += text[j++];
       }
       if (j >= text.length && opts.heredoc) { i = unclosed(); continue; }
-      word = (word ?? "") + out;
+      word = (word ?? "") + quote(out);
       i = j + 1;
       continue;
     }
-    if (ch === "\\") { word = (word ?? "") + (text[i + 1] ?? ""); i += 2; continue; }
+    if (ch === "\\") { word = (word ?? "") + quote(text[i + 1] ?? ""); i += 2; continue; }
     if (ch === "`") {
       const end = text.indexOf("`", i + 1);
       subs.push(text.slice(i + 1, end < 0 ? text.length : end));
@@ -187,6 +204,11 @@ export function splitShell(text, vars = {}, opts = {}) {
     }
     if (ch === "#" && word === null) { const end = text.indexOf("\n", i); i = end < 0 ? text.length : end; continue; }
     if (/\s/.test(ch) && ch !== "\n") { finishWord(); i++; continue; }
+    if (opts.track && definesFunction([...words, ...(word === null ? [] : [word])], ch, i)) {
+      define(i);
+      i = ch === "(" ? text.indexOf(")", i) + 1 : i;
+      continue;
+    }
     if (ch === "\n" || ch === ";" || ch === "|" || ch === "&" || ch === "(" || ch === ")") {
       // `2>&1`, `>&2`: a redirection to a descriptor, not a separator
       if (ch === "&" && pendingRedirect && word === null) { pendingRedirect = null; i++; while (/\d/.test(text[i] ?? "")) i++; continue; }
@@ -231,6 +253,19 @@ export function splitShell(text, vars = {}, opts = {}) {
 }
 
 const PIPE_PATH = "/dev/fd/63";
+const ONE_COMMAND_BODY = /^(?:\(\s*\)\s*)?\{\s((?:[^{}`()<#]|\$\{\w+\})*?)[;\n]\s*\}[ \t]*(?:[;\n&]|$)/;
+
+function cliWrapper(definition) {
+  const body = ONE_COMMAND_BODY.exec(definition)?.[1];
+  if (body === undefined) return null;
+  const unknown = new Proxy({}, { get: (_, name) => `\u0000${String(name)}\u0000`, has: () => true });
+  const [command, ...more] = splitShell(body, unknown, { heredoc: true });
+  if (!command || more.length) return null;
+  const start = command.words.findIndex((w) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(w));
+  const words = start < 0 ? [] : command.words.slice(start);
+  const skip = isBrainProgram(words);
+  return skip && words.slice(skip).includes("$@") ? words : null;
+}
 
 function closingParenthesis(text, open) {
   let depth = 0;
@@ -334,9 +369,9 @@ function namesMatching(glob, folder, { list }) {
   } catch { return null; }
 }
 
-function shellPath(path, ctx) {
+function shellPath(path, ctx, literal = false) {
   const hit = brainPath(path, ctx);
-  if (!hit || hit.access === "intake" || !RUN_STATE_GLOB.test(hit.rel)) return hit;
+  if (!hit || literal || hit.access === "intake" || !RUN_STATE_GLOB.test(hit.rel)) return hit;
   const folder = dirname(path);
   if (!filesOf(ctx).exists(folder)) return hit;
   const names = namesMatching(basename(path), folder, filesOf(ctx));
@@ -711,16 +746,23 @@ function classifyShell(script, ctx) {
   const isCommit = (rev) => !rev.includes("\u0000") && !rev.includes(":") && filesOf(ctx).isCommit(rev, at);
   const brainCalls = [];
   const hits = [];
+  const cliFunctions = new Map();
+  const otherFunctions = new Set();
   const classifyCommands = (commands) => {
-    for (const [n, { words: raw, redirects, sub, piped, processes = [] }] of commands.entries()) {
+    for (const [n, { words: raw, redirects, sub, piped, processes = [], literals = [], defines }] of commands.entries()) {
+      if (defines) { if (defines.cli) cliFunctions.set(defines.name, defines.cli); continue; }
       for (const inner of processes) { const kept = cwd; classifyCommands(inner); cwd = kept; }
       let words = raw;
       while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
+      let wrapped = false;
       while (words.length && (KEYWORDS.has(words[0]) || WRAPPERS.has(words[0].split("/").pop()))) {
         if (KEYWORDS.has(words[0])) { words = words.slice(1); continue; }
+        wrapped = true;
         words = words.slice(1);
         while (words.length && (words[0].startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]))) words = words.slice(1);
       }
+      const cli = wrapped || otherFunctions.has(words[0]) ? undefined : cliFunctions.get(words[0]);
+      if (cli) { const given = words.slice(1); words = cli.flatMap((w) => (w === "$@" ? given : [w])); }
       const program = words[0]?.split("/").pop();
       const written = implicit && program === "cat" && words.length === 1 ? redirects.find((o) => o.op === ">" || o.op === ">>")?.target : undefined;
       for (const r of redirects) {
@@ -735,7 +777,7 @@ function classifyShell(script, ctx) {
         // The brain session: a here-string is text, and a write (`>`, `>>`) reads nothing (CC-447).
         if (implicit && (r.op === "<<<" || r.op.startsWith(">"))) continue;
         if (implicit && r.target.includes("\u0000")) continue;
-        const hit = shellPath(absolute(r.target, cwd), ctx);
+        const hit = shellPath(absolute(r.target, cwd), ctx, literals.includes(r.target));
         if (hit) hits.push({ ...hit, by: `${program ?? ""} ${r.op} ${r.target}`.trim() });
       }
       if (implicit && words[0] === "for" && words[2] === "in") loops[words[1]] = words.slice(3).flatMap(loopWords);
@@ -771,7 +813,7 @@ function classifyShell(script, ctx) {
       for (const arg of args) {
         // In the brain session, a relative word that names nothing there is not a path (`head -c 600`, an inline script).
         if (implicit && (arg.includes("\u0000") || (!isAbsolute(arg) && notAPath(arg, at, filesOf(ctx))))) continue;
-        const hit = shellPath(absolute(arg, at), ctx);
+        const hit = shellPath(absolute(arg, at), ctx, literals.includes(arg));
         if (hit) { hits.push({ ...hit, by: program }); named.add(arg); }
       }
       // A brain path inside a word: an interpreter's inline script (`python3 -c "open('/…/brain/a.md')"`,
@@ -782,7 +824,9 @@ function classifyShell(script, ctx) {
       }
     }
   };
-  classifyCommands(splitShell(script, vars, implicit ? { heredoc: true, track: true } : {}));
+  const commands = splitShell(script, vars, implicit ? { heredoc: true, track: true } : {});
+  for (const { defines } of everyCommand(commands)) if (defines && !defines.cli) otherFunctions.add(defines.name);
+  classifyCommands(commands);
   const result = verdict(hits, hits.length ? `shell: ${[...new Set(hits.map((h) => h.by))].join(", ")}` : "shell");
   if (brainCalls.length) {
     const brain = brainCalls.map((args) => ({ args, ...brainCategory(args) }));

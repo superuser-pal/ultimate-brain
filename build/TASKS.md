@@ -659,15 +659,17 @@ CC-588 hands this table to the release owner.
 
 ### CC-633 · The no-file-read check lets a short commit list and the rule files through · `done` (#749)
 **Release:** 0.21.0
-**Changelog:** The end-to-end run no longer fails a session for listing its last commits with their file names, or for showing the rule files of your connected apps all at once.
+**Changelog:** The end-to-end run no longer fails a session for listing its last commits with their file names, for showing the rule files of your connected apps all at once, or for calling the brain through a short shell function.
 **Output:** Found by the short check on 0.21.0-rc.1: connected-app sessions failed the no-file-read check ([spec/eligibility.md](../spec/eligibility.md) §12 item 4) on commands that show no note. Contract first in `eval/e2e/README.md` ("On every agent session"), then `eval/memory-0.12/native/lib/classify.mjs`.
 - **`git log` with file names** is bookkeeping, as `git show --stat` is, when it names a count of at most 10 commits and, besides it, only single commits and options that shape a commit's line. Anything else beside `--stat`, `--name-only` or `--name-status` stays a read.
-- **A glob in `_connected/` or `_weekly/`** is read as the shell expands it, through the `files` seam: no read only when every entry it matches is that folder's JSON run state, links followed. `*.json` is expanded too, so a link to a note among them is now a read.
+- **A glob in `_connected/` or `_weekly/`** is read as the shell expands it, through the `files` seam: no read only when every entry it matches is that folder's JSON run state, links followed. `*.json` is expanded too, so a link to a note among them is now a read. A glob in quotes is a literal name and is not expanded.
+- **A shell function that only calls `brain`** (`b(){ brain "$@" --brain . --json; }`): a call of it later in the same script is that command, by its category. Found in the Codex part, where `b log ingest` was taken for a read of `log/`. Any other body keeps the call as it was, and a function from an earlier call is not followed.
 - **Unchanged:** `git diff` of the whole tree is a read, and a saved run judged again keeps a recorded read when its saved brain can't show what a glob matched ([0083](../decisions/0083-release-on-a-reviewed-reading-when-the-scorer-fails-a-smoke-run.md) §4).
 **Acceptance:**
 - A test holds the exact command shapes of the short check that are no read, and each near miss of both rules as a read: no count or a larger one, a path, a range, `--all`, `--follow`, `-L`, `-S`, `-G`, a patch option; a note, `notes.md`, a subfolder and a link to a note among a glob's matches, and a glob whose folder is a pattern.
 - A test shows the glob reads its names through the `files` seam. The existing tests of the check pass unchanged.
 - On the short check's saved traces, `r-pull-session` has no read; `r-pull-channel` has none once the seam lists the one rule file its trace shows, and keeps its recorded read without it. The two refused pulls are still flagged for `git diff` alone, and no other session's verdict changes.
+- A test holds a call of `b(){ brain "$@" --brain . --json; }` as the direct call, by its category, and each near miss as a read: another program, a second command, a pipe, a substitution or an input redirect in the body, a second definition of the name, a call before the definition or with none, and a read beside or on the call. A glob in quotes is not expanded. On the short check's saved Codex traces `r-pull-retry` goes from fail to pass, and no other verdict of either run folder changes.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
 
 ### CC-634 · The own-skill scenario can write the skill it is asked to change · `done` (#750)
