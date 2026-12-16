@@ -1283,6 +1283,16 @@ function putArea(workspace: Workspace, put: (key: string, type: string, value: u
   if (pages.length > 0) put("area", "relation", pages);
 }
 
+function putMeeting(put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string> }, meeting: Note, pending: Array<Record<string, unknown>>): void {
+  const page = meeting.attributes.notion;
+  const key = typeof config.properties.meeting === "string" && config.properties.meeting !== "" ? "meeting" : "meeting_url";
+  const property = config.properties[key];
+  if (typeof property !== "string" || property === "") return;
+  if (typeof page !== "string") pending.push({ property, ids: [meeting.id] });
+  else if (key === "meeting") put(key, "relation", [page]);
+  else put(key, "url", `https://www.notion.so/${page.replaceAll("-", "")}`);
+}
+
 function putOwner(workspace: Workspace, put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string>; owner_type: "person_name" | "relation" }, item: Record<string, unknown>, index: number, waiting: boolean, sendName: boolean, pending: Array<Record<string, unknown>>, warnings: TaskPayloads["warnings"]): void {
   let person: Note | undefined;
   if (item.owner_person !== undefined) {
@@ -1361,7 +1371,7 @@ export function renderTasks(brain: Workspace, targetId: string | undefined, inpu
         if (typeof target.attributes.notion !== "string") pending_relations.push({ property: config.properties.source, ids: [target.id] });
         else put("source", "relation", [target.attributes.notion]);
       }
-    } else if (config.properties.meeting !== "") put("meeting", "relation", [target.attributes.notion]); else put("meeting_url", "url", target.attributes.notion === undefined ? undefined : `https://www.notion.so/${String(target.attributes.notion).replaceAll("-", "")}`);
+    } else putMeeting(put, config, target, pending_relations);
     put("brain_id", "rich_text", target.id);
     const itemId = isRecord(item) ? item.item : undefined;
     if (itemId === undefined && followUp === undefined && target.attributes.extract === true) throw new BrainError("INPUT_INVALID", "a Task from an extract needs the item that authorized it", [{ pointer: `/items/${index}/item`, message: "must name an item of the extract" }]);
@@ -1475,10 +1485,7 @@ export function renderQuestionTask(brain: Workspace, questionId: string, input: 
   putArea(workspace, put, config, newTaskArea(workspace, projects, a.area), warnings, 0, String(a.title));
   const meeting = typeof a.raised_in === "string" ? workspace.get(a.raised_in) : undefined;
   if (meeting !== undefined) {
-    const page = meeting.attributes.notion;
-    if (config.properties.meeting !== "") { if (typeof page === "string") put("meeting", "relation", [page]); else pending_relations.push({ property: config.properties.meeting, ids: [meeting.id] }); }
-    else if (typeof page === "string") put("meeting_url", "url", `https://www.notion.so/${page.replaceAll("-", "")}`);
-    else if (typeof config.properties.meeting_url === "string" && config.properties.meeting_url !== "") pending_relations.push({ property: config.properties.meeting_url, ids: [meeting.id] });
+    putMeeting(put, config, meeting, pending_relations);
   } else if (a.raised_in === undefined && typeof config.properties.source === "string" && config.properties.source !== "") {
     const source = (Array.isArray(a.sources) ? a.sources : []).map((id) => workspace.get(String(id))).find((note): note is Note => note !== undefined && inboxRowOf(note));
     if (source !== undefined) {
