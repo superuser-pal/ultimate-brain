@@ -304,6 +304,40 @@ test("task check refuses a task id a merge of main leaves in two table rows, nam
   assert.equal(check().status, 0);
 });
 
+test("task check and the pre-push hook refuse a branch, valid alone, whose decision number is taken on the fetched main (CC-580)", (t) => {
+  const { parent, root, path } = taskRepository("### CC-1 · One · `in progress`\n**Release:** 1.2.0\n**Changelog:** One\n");
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  mkdirSync(join(root, "decisions"));
+  const env = { PATH: path };
+  const decide = (name) => {
+    writeFileSync(join(root, "decisions", name), `# ${name}\n`);
+    command(root, ["add", "decisions"]);
+    command(root, ["commit", "-q", "-m", name]);
+    return command(root, ["rev-parse", "HEAD"]).trim();
+  };
+  decide("0001-one.md");
+  command(root, ["push", "-q", "origin", "main"]);
+  command(root, ["checkout", "-q", "-b", "claude/CC-1-one"]);
+  const head = decide("0002-on-branch-é.md");
+  const check = () => run("task.mjs", ["check"], { root, env });
+  assert.equal(check().stdout, "CC-1: task rows are valid\n");
+
+  command(root, ["checkout", "-q", "main"]);
+  decide("0002-on-main.md");
+  command(root, ["push", "-q", "origin", "main"]);
+  command(root, ["checkout", "-q", "claude/CC-1-one"]);
+  const refused = check();
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stderr, "PR merged into main has more than one decision numbered 0002 (decisions/0002-on-branch-é.md, decisions/0002-on-main.md): take a free number (node scripts/task.mjs next-id)\n");
+  const hook = spawnSync("sh", [join(source, ".githooks/pre-push")], { input: `refs/heads/x ${head} refs/heads/claude/CC-1-one 0\n`, encoding: "utf8", cwd: root, env: { ...process.env, ...offline, UB_ROOT: root, ...env } });
+  assert.equal(hook.status, 1);
+  assert.match(hook.stderr, /0002-on-main\.md/);
+
+  command(root, ["mv", "decisions/0002-on-branch-é.md", "decisions/0003-on-branch.md"]);
+  command(root, ["commit", "-q", "-m", "renumber"]);
+  assert.equal(check().status, 0);
+});
+
 test("task set takes a row from in progress, or an older row from review, to done with its PR, in the heading and the plan table (decision 0143)", (t) => {
   const tasks = (heading, cell) => `## 1.2.0\n\n| Task | What | Status |\n|---|---|---|\n| CC-1 | One | ${cell} |\n| CC-2 | Two | \`in progress\` |\n\n### CC-1 · Run \`brain init\` · ${heading}\n**Release:** 1.2.0\n**Changelog:** One\n\n### CC-2 · Two · \`in progress\`\n**Release:** 1.2.0\n`;
   const root = temporaryRoot();

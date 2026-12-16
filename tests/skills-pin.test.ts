@@ -70,7 +70,7 @@ test("each state of §3, and the guard on write and read commands", async (conte
   assert.deepEqual(pinned, {
     state: "pinned", name: "ultimate-brain-skills", version: "1.0.0", cli: ">=0.9.0 <0.10.0",
     integrity: JSON.parse(await readFile(join(A, "snapshot.json"), "utf8")).integrity, installed_by: "0.9.0", running: "0.9.0", reason: null,
-    package: { name: "ultimate-brain-skills", version: "1.0.0", compatible: true, reason: null }, drift: [], competing: [],
+    package: { name: "ultimate-brain-skills", version: "1.0.0", compatible: true, reason: null }, drift: [], competing: [], yours: [],
   });
   assert.equal((await guarded(["index"])).code, 0);
 

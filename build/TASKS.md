@@ -133,7 +133,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-454 | The MCP server: its read tools and Capture | `src/`, `tests/` | after CC-453 | `done` (#715) |
 | CC-577 | The key layer shown, the desktop extension and the end-to-end scenarios | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-454 | `done` (#716) |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `done` (#697) |
-| CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
+| CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `done` (#714) |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `done` (#710) |
 | CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `done` (#721) |
 | CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `done` (#695) |
@@ -154,12 +154,12 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
-| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
+| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `done` (#736) |
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `todo` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
-| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
+| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `done` (#735) |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `done` (#734) |
 | CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `done` (#737) |
@@ -246,9 +246,9 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Acceptance:** each rule of 0123 §6 is in exactly one contract place (a table in the PR); the reviewer walks five cases: your copy of the catch-up skill across an upgrade that changed it; a factory that reads a JSON field the release renames; an agent editing a vendored skill; a brain whose CLI is newer than its last upgrade; a migration whose Notion part stopped halfway; `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** the reviewer also walks a committed edit to a product skill across an upgrade, which stops before overwriting it (check 13).
 **The author's answers (2026-12-15):** your own version of a product skill runs in scheduled runs only after one yes for that skill (skills-delivery §13.5); an upgrade stops on a name a release removed or renamed and names it, and `--anyway` goes on (cli.md §5.15.1). **The coordinator's defaults, not the author's answers:** the brain's Git hook refuses an edit to a product skill at the commit (cli.md §5.52.2); a linked folder gets the product's version (skills-delivery §13.7).
 
-### CC-456 · Your own skills and upgrades: the CLI and the brain's hook (0123 §6) · `todo`
+### CC-456 · Your own skills and upgrades: the CLI and the brain's hook (0123 §6) · `done` (#714)
 **Release:** 0.21.0
-**Changelog:** Your own version of a skill survives upgrades and shows what changed upstream, an upgrade warns before it breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
+**Changelog:** Your own version of a skill survives upgrades and shows what changed upstream, an upgrade stops before it overwrites an edit of yours or breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §8 (2026-12-10): your own skills ship in 0.21.0, the gateway; this row's rules are unchanged. Where the row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read its new release.
 **Output:** the code and tests for CC-455's contract, nothing it doesn't define; the hook in `templates/brain/`, reaching an existing brain through `brain upgrade` without touching the user's own lines; the surface list's test.
 **CC-563 · Upgrade check with CC-455.** Exercise a personal skill with a name collision. Preserve the user's version and verify recovery on both platforms.
@@ -450,7 +450,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - The timing question on 0118 §1 is visible to the release owner.
 - Only `build/TASKS.md` and `docs/roadmap.md` change. `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-580 · Each decision number is used once (AR-20) · `todo`
+### CC-580 · Each decision number is used once (AR-20) · `done` (#736)
 **Release:** 0.21.0
 **Changelog:** development only: a pull request that gives two decisions the same number fails its checks, with both files named.
 **Output:** Two accepted decisions would share 0148 if #687 merged as it stands.
@@ -524,7 +524,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
-### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `todo`
+### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `done` (#735)
 **Release:** 0.21.0
 **Changelog:** `brain upgrade` changes nothing when it can't tell the state of your Git repository, and still works in a folder that has none.
 **Output:** CC-539 made a failed read a failure. This task proves it on the packed CLI before the finding closes. Write one package-level check per case, run it on the 0.21.0 candidate and fix any failure left within this scope. An unknown Git state stops the upgrade before any change. A verified folder without Git keeps today's behavior.

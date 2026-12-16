@@ -123,7 +123,7 @@ A product-owned file at the brain root, committed with the brain, written only b
 }
 ```
 
-- `installed_by`: the running CLI version that wrote this pin. Rollback and the `SKILLS_INCOMPATIBLE` message use it.
+- `installed_by`: the highest CLI version that upgraded the brain while this pin stood: the brain's recorded version (cli.md §5.15.1). Rollback and the `SKILLS_INCOMPATIBLE` message use it.
 - `snapshot`: the installed snapshot's `snapshot.json` object, copied field for field.
 - Written as JSON with 2-space indent, the keys in the order above (the manifest's keys as in §2), and a trailing newline. Nothing time-dependent is written.
 
@@ -137,7 +137,7 @@ A product-owned file at the brain root, committed with the brain, written only b
 | 2 | `invalid` | the entry is not a regular file, can't be read, is not JSON, fails its schema, or its `snapshot` fails a manifest check (§2.3 rules 3 and 4) |
 | 3 | `incompatible` | the running CLI version doesn't satisfy `snapshot.cli` |
 | 4 | `missing` | a pinned skill's `SKILL.md` is not a regular file (absent, a folder or a symbolic link) in either tree |
-| 5 | `drift` | some pinned file in either tree is missing, is not a regular file or has other bytes, or a pinned skill's folder holds an entry the lock doesn't list (§2.3 rule 6, applied to the skill folders only; folders of skills the lock doesn't name are not checked) |
+| 5 | `drift` | leaving out each skill your own version stands in for (§13.3), some pinned file in either tree is missing, is not a regular file or has other bytes, or a pinned skill's folder holds an entry the lock doesn't list (§2.3 rule 6, applied to the skill folders only; folders of skills the lock doesn't name are not checked) |
 | 6 | `pinned` | none of the above |
 
 The guard needs only rows 1 to 4, which never hash a file. Row 5 hashes every pinned file and is evaluated only by `status`, `lint`, `upgrade` and `link`.
@@ -177,7 +177,7 @@ For each checked name `N`:
 
 | Kind | Where | Lint rule | Severity |
 |---|---|---|---|
-| `duplicate` | in a tree of the brain (for `link`, of the linked repo): a folder other than `N/` whose `SKILL.md` frontmatter `name` is `N` | `skill-duplicate` | error |
+| `duplicate` | in a tree of the brain (for `link`, of the linked repo): a folder other than `N/` whose name, or whose `SKILL.md` frontmatter `name`, is `N`, compared without case from 0.21.0 (§13.4) | `skill-duplicate` | error |
 | `global` | an entry of any type (a folder, a file, a symbolic link even if broken) at `~/.claude/skills/N`, `~/.agents/skills/N` or `~/.codex/skills/N` | `skill-competing` | warning |
 
 Plus, once per command, independent of names:
@@ -219,7 +219,7 @@ These amend the cli.md sections named. The task that implements a change rewrite
 - **Guard:** the resolved brain must pass the pin guard (cli.md §5.28). The linked repo has no pin and is not guarded.
 - **Linked skills:** the skills of the source below whose `targets` include `linked_repo`.
 - **Source:**
-  - **Pinned brain** (state `pinned` or `drift`): the files listed in the lock, copied from the brain's `.agents/skills/<name>/`. Before any write, link checks that each of those files is a regular file with the locked bytes. The first failure refuses with `SKILLS_SNAPSHOT_MISSING`, naming that file. Unlisted files in the brain's folder and the `.claude/skills` copy are ignored; lint covers them.
+  - **Pinned brain** (state `pinned` or `drift`): the files listed in the lock, copied from the brain's `.agents/skills/<name>/`; a skill your own version stands in for comes from the package snapshot (§13.7). Before any write, link checks that each of those files is a regular file with the locked bytes. The first failure refuses with `SKILLS_SNAPSHOT_MISSING`, naming that file. Unlisted files in the brain's folder and the `.claude/skills` copy are ignored; lint covers them.
   - **`unpinned` brain:** the package snapshot, which must be compatible with the running CLI (else `SKILLS_SNAPSHOT_INVALID`), with warning `SKILLS_UNPINNED`.
 - **Writing:** for each linked skill, both folders in the linked repo (`.agents/skills/<name>/`, `.claude/skills/<name>/`) are written and pruned exactly as §5.12 step 3 says, against that skill's file list.
 - **Retired linked skills:** a name in the previous `.brain` `skills.names` that is no longer a linked skill has both its folders removed (each file `removed`). Folders named in `skills.names` are product-owned in the linked repo, as `brain-query` is today. A `.brain` without `skills.names` (written before 0.9.0) retires nothing.
@@ -245,10 +245,10 @@ These amend the cli.md sections named. The task that implements a change rewrite
 **Step 3 changes** (from 0.21.0, an edit of yours, an added file and a name of yours stop the upgrade first, and your version of a skill is never written: §13, cli.md §5.15.1):
 - For each skill of the package snapshot, in both trees: write each listed file whose bytes differ (`created` or `updated`), and remove every other entry in that skill's folder (`removed`), as today.
 - **Retired skills:** a skill in the old (valid) lock but not in the new snapshot has its folder removed from both trees. Every file in it is listed as `removed`, including files the user added: a product folder is product-owned. The emptied folder goes too. Without a valid old lock, folders the snapshot doesn't name are left alone, as today, since the CLI can't tell a retired skill from the user's own.
-- **New step 3a:** write `skills.lock.json` when the lock is `unpinned` or `invalid`, or its snapshot has another `name` or `version` than the package snapshot (rule 4 has already refused a changed manifest under the same version). Otherwise it stays unchanged, keeping its `installed_by`. A lock that is written gets `installed_by` = the running version, is listed in `files`, and is staged and committed with the other files (§5.15 step 8).
+- **New step 3a:** write `skills.lock.json` when the lock is `unpinned` or `invalid`, or its snapshot has another `name` or `version` than the package snapshot (rule 4 has already refused a changed manifest under the same version). From 0.21.0 it is also written when its `installed_by` is lower than the running version, so the brain's recorded version moves with a release that changed no skill (cli.md §5.15.1, "The recorded version"). Otherwise it stays unchanged. A lock that is written gets `installed_by` = the running version, is listed in `files`, and is staged and committed with the other files (§5.15 step 8).
 
 **Output and commit:**
-- `data.skills` = `{ "from", "to": { "name", "version" }, "retired": [names, sorted], "previous_cli", "competing" }`. `previous_cli` is the old lock's `installed_by` when step 3a wrote a lock over a valid one. When it wrote a lock over a missing or invalid one (the first pin, as when a brain moves to 0.9.0), it is the version named by the newest commit of the brain whose subject is `upgrade: ultimate brain <version>`, alone or followed by `, skills …`, skipping a version equal to the running CLI's (CC-129). Otherwise it is `null`: no lock was written, or the brain was never upgraded since `init` (whose commit names no version), or Git can't be read.
+- `data.skills` = `{ "from", "to": { "name", "version" }, "retired": [names, sorted], "previous_cli", "competing" }`. `previous_cli` is the old lock's `installed_by` when step 3a wrote a lock over a valid one. From 0.21.0 there is also `yours` (cli.md §5.15.1). When it wrote a lock over a missing or invalid one (the first pin, as when a brain moves to 0.9.0), it is the version named by the newest commit of the brain whose subject is `upgrade: ultimate brain <version>`, alone or followed by `, skills …`, skipping a version equal to the running CLI's (CC-129). Otherwise it is `null`: no lock was written, or the brain was never upgraded since `init` (whose commit names no version), or Git can't be read.
 - When anything changed, the commit message is `upgrade: ultimate brain <version>, skills <snapshot name> <snapshot version>`. When nothing changed, nothing is committed, as today. An immediate second upgrade with the same CLI reports `files: []`.
 - `--dry-run` reports the same fields and writes nothing.
 - Lint after the upgrade (step 7) reads the new lock. As today, its findings never fail or undo the upgrade.
@@ -263,6 +263,7 @@ These amend the cli.md sections named. The task that implements a change rewrite
 | `invalid` | nothing (the `skills-lock` error stands in) |
 | `unpinned` | the package snapshot, as today; an invalid package snapshot is today's broken-install case: one `product-file` error with message `installed package not found: <reason>` |
 
+- A skill your own version stands in for isn't compared (§13.3).
 - The cases are those of today: a pinned skill folder missing from a tree, a listed file missing or with different bytes, an entry in a pinned skill's folder that isn't listed.
 - **Claude Code's sandbox leftover** (0.19.0, CC-459) is not an unlisted entry: an empty folder `.cc-writes`, or a folder `.claude` holding nothing but an empty `.cc-writes`, which Claude Code's OS sandbox leaves wherever its shell stood. A `.cc-writes` that holds any file or folder is reported as before. The guard's `drift` (cli.md §5.28) follows lint.
 - One issue per case, `path` = the folder or the file, brain-relative. The message names the snapshot (`ultimate-brain-skills 1.2.0`) and says `run brain upgrade, or file a finding`.
@@ -276,7 +277,8 @@ These amend the cli.md sections named. The task that implements a change rewrite
 | `skills-incompatible` | error | `skills.lock.json` | state `incompatible`. The `SKILLS_INCOMPATIBLE` message (cli.md §5.28) |
 | `skills-unpinned` | info | `skills.lock.json` | state `unpinned`. `skills are not pinned; run brain upgrade to pin them` |
 | `skills-update-available` | info | `skills.lock.json` | state `pinned` or `drift`, and the package snapshot is compatible with the running CLI and either has the pin's `name` and a higher version, or has another `name`. `<package name> <version> is available (pinned: <name> <version>); run brain upgrade` |
-| `skill-duplicate` | error | the duplicate folder | §5.2. `<path> also defines skill <N>; remove it, the pinned copy is <tree>/<N>` |
+| `skill-duplicate` | error | the duplicate folder | §5.2. `<path> and <tree>/<N> both define the skill <N>, and neither is your version of the other: rename one, or remove it` |
+| `own-skill` | warning | your version's folder | §13.3 (0.21.0) |
 | `skill-competing` | warning | the reported path | §5.2. `global` kind: `<path> competes with the pinned skill <N>; remove it`. `plugin` kind: `the retired ultimate-brain plugin is enabled in <path>; disable it` |
 
 `info` issues count as neither errors nor warnings, as cli.md §5.10 already says.
@@ -314,6 +316,7 @@ A skill that gets one of these codes stops the operation and passes the message 
 
 Two consequences follow:
 - The order of steps 1 and 2 doesn't matter: `git revert` is not a brain command, so the guard doesn't apply to it.
+- **Your own version of a skill stays on disk and in use** (0.21.0, §13). A CLI older than 0.21.0 doesn't know it: its lint reports `product-file`, and its `brain upgrade` would overwrite your version, so don't run that there (§13.9).
 - A later `brain upgrade` with the newer CLI re-applies the upgrade. `SKILLS_DOWNGRADE` only stops an older CLI from silently lowering a pin.
 
 **A failed upgrade** restores every file it replaced (cli.md §3.6), lock included, so the last working pin stays.
@@ -791,7 +794,7 @@ The tests build their tarballs with `tar -czf -C <folder> <entries>`, as the for
 
 ## 13. Your own skills (0.21.0, decision [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §6, [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §10)
 
-**Status:** contract, written in CC-455; CC-456 builds it. It amends §3, §5.2, §6.2, §6.3 and §6.4 above, as §13.10 lists. Until CC-456 ships, `brain upgrade` still overwrites a committed edit to a product skill.
+**Status:** contract, written in CC-455 and built in CC-456. It amends §3, §5.2, §6.2, §6.3 and §6.4 above, as §13.10 lists.
 
 Two kinds of skill are yours:
 - **a new skill of yours:** a folder in the two trees whose name no product skill has. Nothing here changes it: no upgrade has ever touched it. It follows §13.6, and the surface check reads it ([surface.md](surface.md) §3);
@@ -818,7 +821,7 @@ metadata:
 | `baseline` | the version of the product's snapshot you last looked at: the one your copy started from, then each one you said you looked at (`brain skills looked`, cli.md §5.52). `none` when yours was never a copy of it (§13.4) |
 | `unattended` | `yes` once you said it may run in scheduled runs (§13.5); `no`, or absent, until then |
 
-A folder **is your version** of skill `N` when, in **both** trees, `N/SKILL.md` is a regular file whose frontmatter has `name: N`, `metadata.replaces: N` and a `metadata.baseline` that is a version (§1) or `none`. Anything less is not: it is an edited product skill, and the upgrade asks about it (cli.md §5.15.1). `brain skills own` (§5.52) writes these keys, so nobody has to type them; a skill that has them by hand counts the same.
+A folder **is your version** of skill `N` when, in **both** trees, `N/SKILL.md` is a regular file whose frontmatter has `name: N`, `metadata.replaces: N` and a `metadata.baseline` that is a version (§1) or `none`. Anything less is not: it is an edited product skill, and the upgrade asks about it (cli.md §5.15.1). `brain skills own` (§5.52) writes these keys, so nobody has to type them; a skill that has them by hand counts the same. When the two files say different values, `unattended` is `yes` only if both say it, and `baseline` is `.agents/skills`'s.
 
 **The two trees hold the same files.** When they differ, Claude Code and Codex follow different instructions: lint names the first file that differs (§13.3), and an edit is made in both.
 
@@ -889,7 +892,7 @@ The commands enforce what they can (a draft, a proposal's passages, what is with
 
 ### 13.7 Linked folders
 
-`brain link` installs brain-query and the workflow skills in a linked folder. **There it always installs the product's version,** also when yours stands in for it in the brain: a linked folder may be shared with other people, and your version may hold private instructions. With your version in the brain, the files come from the package snapshot, which must have the lock's `name`, `version` and hashes for that skill; otherwise `link` refuses with `SKILLS_SNAPSHOT_MISSING`, whose message already says to run `brain upgrade`. `link` says it in one line: `brain-query here is the product's; your version stays in your brain.`
+`brain link` installs brain-query and the workflow skills in a linked folder. **There it always installs the product's version,** also when yours stands in for it in the brain: a linked folder may be shared with other people, and your version may hold private instructions. With your version in the brain, the files come from the package snapshot, which must have the lock's `name`, `version` and hashes for that skill; otherwise `link` refuses with `SKILLS_SNAPSHOT_MISSING`, whose message already says to run `brain upgrade`. `link` says it in one line: `brain-query here is the product's; your version stays in your brain.`, and lists them in `data.skills.yours`.
 
 ### 13.8 What a complete edition installs through
 
@@ -907,9 +910,9 @@ Every step below is a `git` or `brain` command that reads the same in every shel
 | You want the product's again | `brain skills product <N>` |
 | You rolled back to a CLI older than 0.21.0 (§8) | your version stays on disk and in use. That CLI doesn't know `replaces`: its lint reports `product-file`, and **its `brain upgrade` would overwrite your version**, so don't run it there; `_skills/` and the commit hook's second check (cli.md §5.52.2) are ignored |
 
-### 13.10 What CC-456 changes elsewhere
+### 13.10 What CC-456 changed elsewhere
 
-A rule lives in one place: the sections above, and the files named here. CC-456 rewrites these sections to point at it, in the PR of its code, where a test ties the text to the code.
+A rule lives in one place: the sections above, and the files named here, which point at it.
 
 | Section | Change |
 |---|---|
@@ -920,8 +923,8 @@ A rule lives in one place: the sections above, and the files named here. CC-456 
 | cli.md §3.5 | the codes `UPGRADE_NEEDS_YOU`, `SKILL_NOT_FOUND`, `SKILL_TREES_DIFFER`, `SKILL_NOT_COMMITTED`, `SKILL_VERSION_MOVED`, `SKILL_EDITED`, `MIGRATION_RECORD_INVALID` |
 | cli.md §4.1, §4.2 and `src/lib/command-lists.ts` | writing: `skills own`, `skills looked`, `skills product`, `skills check`, `migration record`; reading: `skills changes`, `migration show`. Refused while a job runs: `skills own`, `skills looked`, `skills product`, `migration record`. Allowed: `skills check`, which the commit hook of a job's own commit runs |
 | cli.md §5.21.1, §5.21.3 | the two reasons of §13.5 |
-| schema.md §2's tree, with `src/lib/carried-text.ts` and every list of the brain's own folders | `_skills/<name>.json` (§13.2) and `_migrations/<NNNN>.json` (cli.md §5.53), both committed: in no pack, problem report or answer. A test holds the tree to the list, so both change together |
-| `spec/schemas/` | the schemas of `_skills/<name>.json` (§13.2) and `_migrations/<NNNN>.json` (cli.md §5.53), with examples |
+| schema.md §2's tree, with `src/lib/carried-text.ts` and every list of the brain's own folders | `_skills/<name>.json` (§13.2) and `_migrations/<NNNN>.json` (cli.md §5.53), both committed: in no pack, problem report or answer. A test holds the tree to the list |
+| `spec/schemas/` | [skill-baseline.schema.json](schemas/skill-baseline.schema.json) (§13.2) and [migration-record.schema.json](schemas/migration-record.schema.json) (cli.md §5.53), with examples in `spec/examples/skills/` |
 | cli.md §5.45.3 | the hook's second check (cli.md §5.52.2), and the SHA-256 of 0.20.0's hook among the earlier versions |
 | `templates/brain/AGENTS.md`, "Product files and findings" | "Never edit them" gains the way to your own version: `brain skills own <name>` |
 | `notion/migrations/README.md` | a migration's steps each say their undo (cli.md §5.53) |

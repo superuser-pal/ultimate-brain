@@ -6,6 +6,7 @@ import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
+import { recordRefusals } from "../src/lib/skill-refusals.ts";
 import { area, areaRow, meeting, note, project, projectRow, snapshot, task, world, type NoteSpec } from "./assistant-world.ts";
 import { runProblemLine, withRunSlot } from "../src/lib/run-slot.ts";
 import { brain } from "./pull-fixture.ts";
@@ -622,4 +623,19 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   const quiet = await plan(root, busySnapshot("2026-11-09T09:00:00Z"), "2026-11-09T09:00:00Z");
   assert.deepEqual([quiet.json.data.quiet, quiet.json.data.file], [true, null]);
   await assert.rejects(readFile(summary.file), "a quiet plan writes no file");
+});
+
+test("skills you tried to change are named in one line after the waiting line, and make no week of their own (§3.2)", async (context) => {
+  const root = await busy(context);
+  await recordRefusals(root, ["brain-old"], new Date("2026-10-01T08:00:00Z"));
+  await recordRefusals(root, ["brain-catch-up", "brain-ingest", "brain-catch-up"], new Date(NOW));
+  const week = await runWeek(root, busySnapshot(), NOW, { judge });
+  assert.deepEqual(week.plan.json.data.skill_refusals, [{ skill: "brain-catch-up", count: 2 }, { skill: "brain-ingest", count: 1 }]);
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  const text = await readText(root, REPORT);
+  assert.match(text, /\*\*Waiting for you:\*\*[^\n]*\n\*\*Skills you tried to change:\*\* brain-catch-up \(2 times\), brain-ingest \(once\)\. To keep a change, say \*make brain-catch-up my own\* in Claude Code or Codex\.\n/);
+
+  const quiet = await world(context, []);
+  await recordRefusals(quiet, ["brain-ingest"], new Date(NOW));
+  assert.equal((await plan(quiet, snapshot({ as_of: NOW }), NOW)).json.data.quiet, true);
 });

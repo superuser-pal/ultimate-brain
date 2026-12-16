@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { setUpgradeHooksForTests } from "../src/commands/upgrade.ts";
-import { gitContext, ignoredPaths } from "../src/lib/upgrade-git.ts";
+import { gitContext, headBytes, ignoredPaths } from "../src/lib/upgrade-git.ts";
 import { brain, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-03T10:22:00Z";
@@ -38,8 +38,8 @@ async function gitBrain(context: TestContext): Promise<{ home: string; target: s
   await git(target, ["config", "user.email", "test@example.test"]);
   await git(target, ["add", "."]);
   await git(target, ["commit", "-qm", "init"]);
-  await write(SKILL, "drift\n");
-  await git(target, ["commit", "-qam", "drift"]);
+  await rm(join(target, SKILL));
+  await git(target, ["commit", "-qam", "a product file is gone"]);
   return { home, target, write };
 }
 
@@ -101,7 +101,7 @@ test("upgrade proceeds around unrelated untracked, modified, staged and partly s
   assert.ok(committed.includes(SKILL) && committed.includes(LOG), committed.join(","));
   for (const path of paths) assert.ok(!committed.includes(path), `${path} is not in the upgrade's commit`);
   assert.deepEqual(committed, [...result.json.data.files.map((file: { path: string }) => file.path), LOG].sort());
-  assert.equal(await readFile(join(target, SKILL), "utf8") === "drift\n", false);
+  assert.ok(existsSync(join(target, SKILL)));
 
   const text = await human(home, target, "--dry-run");
   assert.equal(text.code, 0);
@@ -128,12 +128,12 @@ test("upgrade refuses every conflict before writing, with exact paths, and leave
   await write("AGENTS.md", agents.replace(/(<!-- ultimate-brain:rules:start[^\n]*-->\n)/, "$1Old rules line.\n"));
   await git(target, ["commit", "-qam", "old rules"]);
   await unrelatedWork(target, write);
-  await write(".agents/skills/brain-ingest/my nötes.md", "mine\n");
-  await write(".claude/skills/brain-query/SKILL.md", "my edit\n");
-  await git(target, ["add", ".claude/skills/brain-query/SKILL.md"]);
+  await write(".agents/skills/brain-ingest/desktop.ini", "mine\n");
+  await write(".gitattributes", "*.png binary\n");
+  await git(target, ["add", ".gitattributes"]);
   await write(LOG, `${await readFile(join(target, LOG), "utf8")}- my line\n`);
   await write("areas/clients.md", `---\nid: ${AREA}\ntype: area\ntitle: Clients\nsummary: Client work.\nlifecycle: reviewed\n---\n`);
-  const watched = [".agents/skills/brain-ingest/my nötes.md", ".claude/skills/brain-query/SKILL.md", LOG, "areas/clients.md", "AGENTS.md", SKILL, "notes.txt"];
+  const watched = [".agents/skills/brain-ingest/desktop.ini", ".gitattributes", LOG, "areas/clients.md", "AGENTS.md", SKILL, "notes.txt"];
   const filesBefore = await bytes(target, watched);
   const before = await gitState(target);
 
@@ -142,8 +142,8 @@ test("upgrade refuses every conflict before writing, with exact paths, and leave
   assert.equal(result.code, 5);
   const conflicts = result.json.error.details.conflicts;
   assert.deepEqual(conflicts.map((conflict: { path: string; state: string; reason: string; affects: string[] }) => [conflict.path, conflict.state, conflict.reason, conflict.affects]), [
-    [".agents/skills/brain-ingest/my nötes.md", "untracked", "changed", [".agents/skills/brain-ingest/my nötes.md"]],
-    [".claude/skills/brain-query/SKILL.md", "staged", "changed", [".claude/skills/brain-query/SKILL.md"]],
+    [".agents/skills/brain-ingest/desktop.ini", "untracked", "changed", [".agents/skills/brain-ingest/desktop.ini"]],
+    [".gitattributes", "staged", "changed", [".gitattributes"]],
     ["areas/clients.md", "untracked", "input", ["AGENTS.md"]],
     [LOG, "unstaged", "log", [LOG]],
   ]);
@@ -160,8 +160,8 @@ test("upgrade refuses every conflict before writing, with exact paths, and leave
   assert.equal(text.code, 5);
   assert.equal(text.stderr, [
     "error: Upgrade stopped before writing anything: 4 uncommitted files conflict with it.",
-    `  .agents/skills/brain-ingest/my nötes.md (untracked): ${conflicts[0].resolution}`,
-    `  .claude/skills/brain-query/SKILL.md (staged): ${conflicts[1].resolution}`,
+    `  .agents/skills/brain-ingest/desktop.ini (untracked): ${conflicts[0].resolution}`,
+    `  .gitattributes (staged): ${conflicts[1].resolution}`,
     `  areas/clients.md (untracked): ${conflicts[2].resolution}`,
     `  ${LOG} (unstaged): ${conflicts[3].resolution}`,
     "4 other uncommitted files are unrelated to the upgrade and would be left as they are.",
@@ -175,7 +175,7 @@ test("upgrade refuses every conflict before writing, with exact paths, and leave
   assert.equal(dry.json.data.commit, null);
   const dryText = await human(home, target, "--dry-run");
   assert.equal(dryText.code, 1);
-  assert.match(dryText.stdout, /\nThe upgrade would stop before writing: 4 uncommitted files conflict with it\.\n {2}\.agents\/skills\/brain-ingest\/my nötes\.md \(untracked\)/);
+  assert.match(dryText.stdout, /\nThe upgrade would stop before writing: 4 uncommitted files conflict with it\.\n {2}\.agents\/skills\/brain-ingest\/desktop\.ini \(untracked\)/);
   assert.deepEqual(await bytes(target, watched), filesBefore);
   assert.deepEqual(await gitState(target), before);
 });
@@ -242,7 +242,7 @@ test("upgrade refuses GIT_OPERATION_IN_PROGRESS during a merge, and the dry run 
   assert.equal(result.json.error.code, "GIT_OPERATION_IN_PROGRESS", result.stdout);
   assert.equal(result.code, 5);
   assert.equal(result.json.error.message, "Git is in the middle of a merge. Finish it or abort it, then run brain upgrade again.");
-  assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+  assert.ok(!existsSync(join(target, SKILL)));
   assert.equal(await git(target, ["ls-files", "-s"]), index);
 
   const dry = await run(home, target, "--dry-run");
@@ -263,13 +263,13 @@ test("upgrade refuses BRAIN_CHANGED when the brain changes between planning and 
   const result = await run(home, target);
   assert.equal(result.json.error.code, "BRAIN_CHANGED", result.stdout);
   assert.equal(result.json.error.message, "The brain changed while the upgrade was planning (late.txt). Nothing was written; run brain upgrade again.");
-  assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+  assert.ok(!existsSync(join(target, SKILL)));
 
   setUpgradeHooksForTests({ afterPlanning: async () => { await writeFile(join(target, "knowledge/references/draft-pricing.md"), "---\nid: ref-4h7k2m9q\ntype: reference\ntitle: P\nsummary: D.\nlifecycle: draft\n---\nNew.\n"); } });
   const edited = await run(home, target);
   assert.equal(edited.json.error.code, "BRAIN_CHANGED");
   assert.match(edited.json.error.message, /\(knowledge\/references\/draft-pricing\.md\)/);
-  assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+  assert.ok(!existsSync(join(target, SKILL)));
 });
 
 test("a commit Git refuses undoes the upgrade's writes and keeps the user's staged work: UPGRADE_NOT_COMMITTED", async (context) => {
@@ -320,8 +320,8 @@ test("upgrade in a brain inside a larger repository: work outside the brain is n
   await writeFile(join(outer, "outside.txt"), "one\n");
   await git(outer, ["add", "."]);
   await git(outer, ["commit", "-qm", "init"]);
-  await writeFile(join(target, SKILL), "drift\n");
-  await git(outer, ["commit", "-qam", "drift"]);
+  await rm(join(target, SKILL));
+  await git(outer, ["commit", "-qam", "a product file is gone"]);
   await writeFile(join(outer, "outside.txt"), "two\n");
   await git(outer, ["add", "outside.txt"]);
   await writeFile(join(target, "inside.txt"), "mine\n");
@@ -334,7 +334,7 @@ test("upgrade in a brain inside a larger repository: work outside the brain is n
   const refused = await run(home, target);
   assert.equal(refused.json.error.code, "UPGRADE_NOT_COMMITTED", refused.stdout);
   assert.deepEqual(await gitState(outer), before);
-  assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+  assert.ok(!existsSync(join(target, SKILL)));
 
   await rm(hook);
   const result = await run(home, target);
@@ -423,6 +423,48 @@ test("upgrade refuses GIT_UNREADABLE when HEAD's branch is damaged or its commit
     await writeFile(branch, damaged);
     const refused = await run(home, target);
     assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
-    assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
+    assert.ok(!existsSync(join(target, SKILL)));
   }
+});
+
+test("upgrade refuses GIT_UNREADABLE for a damaged index, a setting only status reads, and a .git that says it has no work tree", async (context) => {
+  const { home, target, write } = await gitBrain(context);
+  await unrelatedWork(target, write);
+  const index = join(target, ".git", "index");
+  const config = join(target, ".git", "config");
+  const good = { index: await readFile(index), config: await readFile(config) };
+  const before = await bytes(target, [SKILL, LOG, "notes.txt"]);
+  const cases: Array<[RegExp, () => Promise<unknown>]> = [
+    [/index/, () => writeFile(index, "broken")],
+    [/untracked files mode/i, () => git(target, ["config", "status.showUntrackedFiles", "sideways"])],
+    [/core\.bare/, () => git(target, ["config", "core.bare", "true"])],
+  ];
+  for (const [reason, damage] of cases) {
+    await damage();
+    const damaged = await bytes(target, [".git/index", ".git/config"]);
+    for (const extra of [[], ["--dry-run"]]) {
+      const refused = await run(home, target, ...extra);
+      assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
+      assert.match(refused.json.error.details.reason, reason);
+    }
+    assert.deepEqual(await bytes(target, [".git/index", ".git/config"]), damaged);
+    assert.deepEqual(await bytes(target, [SKILL, LOG, "notes.txt"]), before);
+    await writeFile(index, good.index);
+    await writeFile(config, good.config);
+  }
+});
+
+test("headBytes: a path that isn't in the commit is null, and a committed text Git can't read is GIT_UNREADABLE", async (context) => {
+  const root = await emptyRepo(context);
+  await mkdir(join(root, "folder"));
+  await writeFile(join(root, "folder", "kept.md"), "kept\n");
+  await git(root, ["add", "."]);
+  await git(root, ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm", "one"]);
+  const at = (await gitContext(root))!;
+  assert.equal((await headBytes(root, at, "folder/kept.md"))?.toString("utf8"), "kept\n");
+  assert.equal(await headBytes(root, at, "folder/new.md"), null);
+  assert.equal(await headBytes(root, at, "folder"), null);
+  const blob = (await git(root, ["rev-parse", "HEAD:folder/kept.md"])).trim();
+  await rm(join(root, ".git", "objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+  await assert.rejects(headBytes(root, at, "folder/kept.md"), { code: "GIT_UNREADABLE" });
 });

@@ -38,7 +38,7 @@ test("a pinned brain links its own pinned copy, records skills in .brain and ret
   const integrity = JSON.parse(await readFile(join(A, "snapshot.json"), "utf8")).integrity;
   const marker = JSON.parse(await readFile(join(repo, ".brain"), "utf8"));
   assert.deepEqual(marker.skills, { name: "ultimate-brain-skills", version: "1.0.0", integrity, names: ["brain-query"] });
-  assert.deepEqual(link.json.data.skills, { source: "brain", name: "ultimate-brain-skills", version: "1.0.0", integrity, names: ["brain-query"], competing: [] });
+  assert.deepEqual(link.json.data.skills, { source: "brain", name: "ultimate-brain-skills", version: "1.0.0", integrity, names: ["brain-query"], competing: [], yours: [] });
   assert.deepEqual(link.json.data.files.filter((file: { action: string }) => file.action === "removed").map((file: { path: string }) => file.path), [
     ".agents/skills/brain-gone/SKILL.md", ".agents/skills/brain-gone/references/x.md", ".claude/skills/brain-gone/SKILL.md", ".claude/skills/brain-gone/references/x.md",
   ]);
