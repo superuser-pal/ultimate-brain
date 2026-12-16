@@ -5,6 +5,8 @@ export const FIXED_SWITCHES = [
   { name: "gmail", label: "Gmail" },
   { name: "drive", label: "Google Drive" },
   { name: "slack", label: "Slack" },
+  { name: "teams", label: "Microsoft Teams" },
+  { name: "calendar", label: "Google Calendar" },
   { name: "claude-desktop", label: "Claude Desktop" },
 ] as const;
 

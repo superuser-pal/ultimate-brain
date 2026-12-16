@@ -10,7 +10,7 @@ import { newNotePath, slugify } from "./paths.ts";
 import { citedTextFindings, QUOTE_RULE } from "./quote-check.ts";
 import { databasesOf } from "./databases.ts";
 import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
-import { requireSwitch } from "./switches.ts";
+import { requireSwitch, switchLabel } from "./switches.ts";
 import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -302,7 +302,11 @@ function pulledProblems(workspace: Workspace, items: readonly NoteInput[], point
     const row = kind === "row";
     const database = databases.find((entry) => `database:${entry.name}` === pulledBy);
     if (keysRemoved !== undefined) at("keys_removed", "is set by the CLI");
-    if (app === "slack" && replaces !== undefined) at("replaces", "goes on no Slack message: a message is never a version");
+    if ((app === "slack" || app === "teams") && replaces !== undefined) at("replaces", `goes on no ${switchLabel(app)} message: a message is never a version`);
+    if (pulledBy !== undefined && app !== "drive" && typeof replaces === "string") {
+      const replaced = workspace.get(replaces)?.attributes.source_key ?? items.slice(0, index).find((candidate) => candidate.id === replaces)?.frontmatter.source_key;
+      if (replaced !== undefined && replaced !== key) at("replaces", "must be an earlier version of the same item: a source with the same source_key");
+    }
     if (row && !key.startsWith("notion:") && app !== "sheets") at("source_key", "a database row is keyed notion:<row page id> or app:sheets/<spreadsheet id>/<row key>");
     if (row) for (const field of ROW_REFUSED) if (item.frontmatter[field] !== undefined) at(field, "is not allowed on a database row: it has no Inbox row, and its body is the mapped values");
     if (pulledBy === undefined) {

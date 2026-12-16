@@ -151,7 +151,7 @@
         "switches": {
           "description": "What reaches outside the computer, each off until switched on (decision 0123 §3, spec/schema.md §12, cli.md §5.44): a switch's name to on or off; absent: off. Written only by brain switch on and off.",
           "type": "object",
-          "propertyNames": { "pattern": "^(gmail|drive|slack|claude-desktop|database:[a-z0-9][a-z0-9-]*)$" },
+          "propertyNames": { "pattern": "^(gmail|drive|slack|teams|calendar|claude-desktop|database:[a-z0-9][a-z0-9-]*)$" },
           "additionalProperties": { "enum": ["on", "off"] }
         },
         "status_line": {

@@ -1,0 +1,12 @@
+{
+  "app": "calendar",
+  "take": "Client meetings",
+  "tag": "brain@group.calendar.example",
+  "tag_name": "For the brain",
+  "area": "area-2m7c4h8n",
+  "when": "catch-up",
+  "check": {
+    "state": "new"
+  },
+  "updated": "2026-12-15T09:10:00Z"
+}
