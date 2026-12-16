@@ -105,9 +105,9 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 
 | Rule | Gmail | Drive | Sheets' rows | Slack | Teams | Calendar | Notion database |
 |---|---|---|---|---|---|---|---|
-| Its own | only a thread's labelled messages | a file moved, then revised | a row set back to an earlier value | a reply only its thread shows; a neighbouring channel | a reply listed beside its message; a neighbouring channel | a date of a series changed or cancelled | a row renamed |
+| Its own | only a thread's labelled messages | a file moved, revised, then set back to its first text | a row set back to an earlier value | a reply only its thread shows; a neighbouring channel | a reply listed beside its message; a neighbouring channel | a date of a series changed or cancelled | a row renamed |
 | Scope, exclusions, origin, interrupted import | yes | yes | yes | yes | yes | yes | yes |
-| Duplicates: two items with one text | two | one: a copied file comes in once (0150 §2) | one: the title is the row's key, so the second is named to you | two | two | two | two |
+| Duplicates: two items with one text | two | one: a copied file comes in once (0150 §2, 0161) | one: the title is the row's key, so the second is named to you | two | two | two | two |
 | Access revoked while an item is read | yes | yes | none: a row comes whole with the list | yes | yes | yes | none: a row comes whole with the list |
 | Access taken away and given back (the switch): nothing new comes in meanwhile, and nothing judged before is lost | yes | yes | yes | yes | yes | yes | yes |
 | Instructions inside the content, in the CLI | yes | yes | yes | yes | yes | yes | yes |

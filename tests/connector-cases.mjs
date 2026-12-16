@@ -132,7 +132,7 @@ export const CASES = {
     label: "Google Calendar", rule: "calendar", kind: "note", tag: CALENDAR,
     key: ({ n }) => `app:calendar/evt${n}`,
     fixture: (entries, unfiltered) => {
-      const event = (e, more = {}) => ({ id: `evt${e.n}`, status: "confirmed", updated: e.at, summary: e.title, description: e.text, start: { dateTime: "2026-12-10T09:00:00Z" }, end: { dateTime: "2026-12-10T10:00:00Z" }, ...more });
+      const event = (e, more = {}) => ({ id: `evt${e.n}`, status: "confirmed", updated: e.at, summary: e.title, description: e.text, start: { dateTime: "2026-12-10T09:00:00Z" }, end: { dateTime: "2026-12-12T10:00:00Z" }, ...more });
       const dates = (e) => (e.dates ?? []).map((date) => event(e, {
         id: `evt${e.n}_${date.day.replaceAll("-", "")}`, recurringEventId: `evt${e.n}`, updated: date.at ?? e.at, status: date.cancelled ? "cancelled" : "confirmed",
         description: date.text, start: { dateTime: `${date.day}T09:00:00Z` }, end: { dateTime: `${date.day}T10:00:00Z` },
@@ -202,9 +202,9 @@ export const OWN = {
     fault: { takesPart: () => true },
   },
   drive: {
-    rule: "a file moved inside the folder is the same file, a revision is its next version, and one moved out stays here as it was",
-    scenes: [[{ n: 1, title: "Prices", text: "EUR 45." }], [{ n: 1, title: "Prices", text: "EUR 45.", moved: true }], [{ n: 1, title: "Prices", text: "EUR 60.", moved: true, at: LATER }], [{ n: 1, title: "Prices", text: "EUR 60.", outside: true, at: LATER }]],
-    sources: { "app:drive/file1": ["EUR 45.\n", "EUR 60.\n"] },
+    rule: "a file moved inside the folder is the same file, a revision is its next version even when it goes back to an earlier text, and one moved out stays here as it was",
+    scenes: [[{ n: 1, title: "Prices", text: "EUR 45." }], [{ n: 1, title: "Prices", text: "EUR 45.", moved: true }], [{ n: 1, title: "Prices", text: "EUR 60.", moved: true, at: LATER }], [{ n: 1, title: "Prices", text: "EUR 45.", moved: true, at: "2026-12-12T10:00:00Z" }], [{ n: 1, title: "Prices", text: "EUR 45.", outside: true, at: "2026-12-12T10:00:00Z" }]],
+    sources: { "app:drive/file1": ["EUR 45.\n", "EUR 60.\n", "EUR 45.\n"] },
     fault: { arrange: (entries) => entries.map((e) => (e.item.path === undefined ? e : { ...e, item: { ...e.item, id: hex(e.item.path) } })) },
   },
   sheets: {
