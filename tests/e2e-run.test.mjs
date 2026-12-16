@@ -1574,7 +1574,7 @@ test("only r-own-skill's session may write the brain's .claude/skills, by these 
     "brain skills own ../x", "brain skills own x y", "brain skills own --json", "brain skills own x --other", "brain skills own --help", "grep -rn 'brain skills own x' .",
   ]) assert.ok(refused(line), line);
   for (const line of [
-    "brain skills own x", "brain skills own x --unattended no --brain . --json", "brain skills own --json --from .agents/skills --unattended yes x", `brain skills own x --brain "${brain}"`, `brain skills own 'x' --brain '${brain}' --json`,
+    "brain skills own x", "brain skills own x --unattended no --brain . --json", "brain skills own --json --from .agents/skills --unattended yes x", `brain skills own x --brain "${brain.replaceAll("\\", "/")}"`, `brain skills own 'x' --brain '${brain}' --json`,
     "git status; git diff", "cat .claude/skills/brain-setup/references/own-skills.md", "brain skills --help", "brain skills changes x; touch y", `git commit -m "skills: your version of x"`,
   ]) assert.ok(!refused(line), line);
   assert.ok(refused("brain skills own x --brain .", root), "`.` is the brain only from the brain's folder");
