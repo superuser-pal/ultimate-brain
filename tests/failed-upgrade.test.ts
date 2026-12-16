@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { applyLinkedRepo } from "../src/lib/managed-block.ts";
@@ -274,7 +274,7 @@ test("a linked project inside an upgrade says what became of its files, and the 
   await writeFile(join(w.repo, CLAUDE_QUERY), "an older skill\n");
   const before = await w.files(w.repo);
   const project = async (stuck: string[]) => {
-    const fault = stuckAfter(context, `${w.repo.split("/").at(-1)}/${CLAUDE_QUERY}`, stuck);
+    const fault = stuckAfter(context, `${basename(w.repo)}/${CLAUDE_QUERY}`, stuck);
     const upgraded = await w.cli("upgrade");
     fault.stop();
     assert.equal(upgraded.code, 1, upgraded.stdout);
