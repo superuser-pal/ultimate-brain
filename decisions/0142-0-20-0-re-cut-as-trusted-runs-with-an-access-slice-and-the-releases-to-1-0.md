@@ -8,6 +8,7 @@
 **Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 0.20.0 to 1.0.0): §2: Codex's unattended scenarios gate 0.23.0, not 0.20.0; §4.2: `release.mjs` reads the verdict from 0.23.0; §9: the spike starts beside 0.20.0, and both its outcomes are planned; §10: the learning loop has its rows and the release an order; each release but 0.23.0 gets a short check; [0146](0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) (2026-12-10; 0.22.0): §3.10: the design's decision, with the author's four answers; §12: automatic commits and a retry of a failed slot are decided
 **Amended by:** [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) (2026-12-15; 0.21.0): §8: the scheduled pull of CC-461 leaves 0.21.0 for 0.23.0
 **Amended by:** [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (2026-12-16; 0.23.0): §8: CC-500, the rules block split, leaves 0.21.0 for 0.23.0
+**Amended by:** [0165](0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md) (2026-12-16; 0.23.0): §10: what a finished task taught you, offered at catch-up, joins 0.23.0
 
 ## Context
 
