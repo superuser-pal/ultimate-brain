@@ -77,7 +77,7 @@ A brain made before 0.14.0 that has no `setup` line and whose `databases` and `o
 | The secret scan's hook, and the findings you allowed (0.20.0, §16) | the hook in this clone's Git hooks folder, never in Git; the allowed findings in `brain.json` `secret_scan` (schema §12) | `brain init` and `brain upgrade` (cli.md §5.45.3); `brain secrets allow` (§5.45.4) |
 | This computer's scheduled runs and their bound (0.20.0) | `_runs/` in the brain, gitignored, never in Git | `brain schedule install` and `brain run-due` (cli.md §5.21.1) |
 | The last push a command saw fail on this computer (0.20.0) | `_runs/push.json`, gitignored, never in Git | `brain upgrade` (cli.md §5.15 step 8) |
-| How often each memory was delivered on this computer (0.21.0) | `_runs/memory-deliveries.json`, gitignored, never in Git | `brain recall --pack` and `--search`, `brain query` (memory.md §9) |
+| How often each memory was delivered on this computer (0.21.0) | `_runs/memory-deliveries.json`, gitignored, never in Git | `brain recall --pack` and `--search`, `brain query`, the local server for Claude Desktop (memory.md §9) |
 | The schedule (optional, choice 2) | `brain.json` `settings.schedule`: from 0.17.0 the object of schema §12 (the two slots, `system`, the agent and its model), or `off` when both are declined; `on` or `off` before (schema §12) | `brain schedule install` and `remove` (cli.md §5.21); `off` with `brain config set` |
 | MarkItDown (required for early access, 0097 §5) | `brain.json` `settings.markitdown`, always written `on` by setup (schema §12) | `brain config set`, when the screen is applied |
 | `gh` (required for early access, 0086 §3) | `brain.json` `settings.gh`, always written `on` by setup (schema §12) | `brain config set`, when the screen is applied |
