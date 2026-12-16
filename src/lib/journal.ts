@@ -311,8 +311,9 @@ export async function writeAllOrNone(root: string, files: readonly FileWrite[], 
 }
 
 export async function writeLog(root: string, now: Date, log: readonly LogEntry[], { kept }: Written): Promise<void> {
-  const { path, content } = await logAfter(root, now, log);
-  kept.push({ path, hash: sha(content), before: await bytesIfAny(join(root, path)) });
+  const path = logPath(now);
+  const before = await bytesIfAny(join(root, path));
+  kept.push({ path, hash: sha((await logAfter(root, now, log)).content), before });
   await appendLog(root, now, log);
 }
 
