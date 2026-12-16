@@ -67,6 +67,12 @@ export function parseLogLine(line: string): ParsedLogLine | null {
   return { timestamp: head[1]!, op: head[2]!, id: head[3]!, title: title.text, pairs };
 }
 
+export function withLogTitle(line: string, title: string): string {
+  const head = /^- \S+ [a-z][a-z0-9-]* \S+ /.exec(line);
+  const written = head === null ? null : readQuoted(line, head[0].length);
+  return head === null || written === null ? line : `${head[0]}${quote(title)}${line.slice(written.end)}`;
+}
+
 function readQuoted(line: string, start: number): { text: string; end: number } | null {
   if (line[start] !== '"') return null;
   let text = "";

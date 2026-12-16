@@ -2,10 +2,11 @@ import { isDeepStrictEqual } from "node:util";
 
 import { latestOf, lineageOf, restrictedSources, type Context } from "./eligibility.ts";
 import { isRecord } from "./input.ts";
+import { parseLogLine, withLogTitle } from "./log.ts";
 import type { Note } from "./notes.ts";
 import { citedPassages, linkRefs, proposalWithheld } from "./passages.ts";
 import type { Workspace } from "./workspace.ts";
-import { citeLabel, contextFor, NOTE_ID, PASSAGE, passageLive, publishableNote, publishedTitle, requireSuppressions, restrictionOf, titleWithheld } from "./suppressions.ts";
+import { citeLabel, contextFor, NOTE_ID, PASSAGE, passageLive, publishableNote, publishedTitle, requireSuppressions, restrictionOf, titleWithheld, type AnswerNote, type Loaded } from "./suppressions.ts";
 
 declare const shown: unique symbol;
 export type ShownAttributes = Record<string, unknown> & { readonly [shown]: true };
@@ -71,6 +72,31 @@ export function withShownProposals(notes: readonly Note[], context: Context): No
 export function namedNotes(notes: readonly Note[], context: Context): Note[] {
   if (context.suppressions.length === 0) return [...notes];
   return notes.map((note) => (note.type === "proposal" ? note : { ...publishableNote(note, context), attributes: { ...publishableNote(note, context).attributes, title: nameOf(note, context) } }));
+}
+
+export function withIndexedProposals(published: readonly AnswerNote[], notes: readonly Note[], context: Context): AnswerNote[] {
+  if (context.suppressions.length === 0) return [...published];
+  const byId = new Map(notes.map((note) => [note.id, note]));
+  return published.map((note, position) => {
+    if (note.type !== "proposal" || titleWithheld(note)) return note;
+    const shown = shownProposal(notes[position]!, byId, context);
+    return { ...note, attributes: shown.attributes, ...(shown.path === undefined ? { titleWithheld: true as const } : {}) };
+  });
+}
+
+export function shownLogLine(line: string, notes: readonly Note[], loaded: Loaded): string {
+  const id = parseLogLine(line)?.id;
+  if (id === undefined) return line;
+  if (loaded.problems.length > 0) return withLogTitle(line, "");
+  const context = contextFor(notes, loaded);
+  const byId = new Map(notes.map((note) => [note.id, note]));
+  const note = byId.get(id);
+  if (note === undefined) return line;
+  if (note.type === "proposal") {
+    const shown = shownProposal(note, byId, context);
+    return shown.path === undefined ? withLogTitle(line, String(shown.attributes.title ?? "")) : line;
+  }
+  return extractReplacedByExclusion(note, context) || titleWithheld(publishableNote(note, context)) ? withLogTitle(line, citeLabel(note)) : line;
 }
 
 export function loggedTitle(proposal: Note, workspace: Pick<Workspace, "get" | "notes" | "root">): string {

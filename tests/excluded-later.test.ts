@@ -285,3 +285,46 @@ test("a proposal whose replaced value comes from a local note still keeps its we
   const out = await brain(["sync", "render", "--preview", "--ids", REPORT_ID, "--brain", dir, "--now", NOW, "--json"]);
   assert.deepEqual([out.json.data.items, out.json.data.skipped], [[], [{ id: REPORT_ID, reason: "LOCAL" }]]);
 });
+
+const indexed = async (dir: string, id: string) => {
+  const result = await brain(["index", "--brain", dir, "--json"]);
+  assert.equal(result.code, 0, result.stdout);
+  return { all: result.stdout, entry: result.json.data.notes.find((note: any) => note.id === id) };
+};
+
+test("brain index names a proposal as the exclusion leaves it, with no path, and a held one by neither (cli §5.8)", async (context) => {
+  const { dir, exclude } = await world(context, [FIRST, SECRET]);
+  const [own] = await propose(dir, quote);
+  const [resting] = await propose(dir, { ...quote, field: "quote_note", title: "Rests on Launch extract v1", source: EXCLUDED, passages: [EXCLUDED] });
+  const before = await indexed(dir, own!.id);
+  assert.deepEqual([before.entry.title, before.entry.path], [quote.title, own!.path]);
+  await exclude();
+  const after = await indexed(dir, own!.id);
+  assert.deepEqual([after.entry.title, after.entry.path, after.entry.fields], [`${CITE}: quote_total → 14500 EUR`, null, before.entry.fields]);
+  const held = (await indexed(dir, resting!.id)).entry;
+  assert.deepEqual([held.title, held.path], [null, null]);
+  assert.doesNotMatch(JSON.stringify([after.entry, held]), HIDDEN);
+});
+
+test("brain status shows the last log line without a title the exclusion withholds, and the log file stays (cli §5.2)", async (context) => {
+  const { dir, exclude } = await world(context, [{ ...SECRET, assessment: "accepted" }]);
+  const [own] = await propose(dir, quote);
+  const last = async () => (await brain(["status", "--brain", dir, "--now", NOW, "--json"])).json.data.last_log as string;
+  for (const [id, title, withheld] of [[own!.id, quote.title, `${CITE}: quote_total → 14500 EUR`], [EXCLUDED, "Launch extract v1", `source ${EXCLUDED}, title withheld: awaiting cleanup`]] as const) {
+    const line = `- 2026-12-10T08:00:00Z apply ${id} "${title}" result=applied`;
+    await mkdir(join(dir, "log"), { recursive: true });
+    await writeFile(join(dir, "log", "2026-12.md"), `${line}\n`);
+    if (id === own!.id) {
+      assert.equal(await last(), line, "with no exclusion the line is what the log holds");
+      await exclude();
+      await writeFile(join(dir, "log", "2026-12.md"), `${line}\n`);
+    }
+    assert.equal(await last(), `- 2026-12-10T08:00:00Z apply ${id} "${withheld}" result=applied`);
+    assert.equal(await readFile(join(dir, "log", "2026-12.md"), "utf8"), `${line}\n`);
+  }
+  const kept = '- 2026-12-10T08:00:00Z ingest - "Acme sync" created=4';
+  await writeFile(join(dir, "log", "2026-12.md"), `${kept}\n`);
+  assert.equal(await last(), kept);
+  await writeFile(join(dir, "_suppressions", "damaged.json"), "{");
+  assert.equal(await last(), '- 2026-12-10T08:00:00Z ingest - "" created=4', "a record that can't be read can't clear the title");
+});
