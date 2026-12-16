@@ -4,6 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const source = resolve(import.meta.dirname, "..");
 const script = (args) => spawnSync(process.execPath, [join(source, "scripts/blind-brain.mjs"), ...args], { encoding: "utf8" });

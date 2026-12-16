@@ -6,6 +6,9 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 
 import { commentBlocks, stripComments } from "../scripts/comments.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const source = resolve(import.meta.dirname, "..");
 
