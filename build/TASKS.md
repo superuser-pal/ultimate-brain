@@ -589,7 +589,7 @@ CC-588 hands this table to the release owner.
 - **After a failed upgrade,** `brain recover` runs whatever the pin says and with a `brain.json` that isn't valid JSON, and `brain upgrade` then starts again.
 - **The steps after the files.** The log's line, the index and the commit go through the same check. A commit that was made stands.
 
-**Timing.** The author agreed on 2026-12-16 that it ships in 0.21.0, as 0158 §5 does for CC-581 and CC-582.
+**Timing.** The author agreed on 2026-12-16 that it ships in 0.21.0 and not as a patch of 0.20.0; 0158 §5 names it beside CC-581 and CC-582.
 **When.** After CC-582 and CC-456, on whose code it builds.
 **Acceptance:**
 - For `brain upgrade`, `brain link` and a linked project inside an upgrade, a test forces a write failure whose restore succeeds and one whose restore fails. The report matches the files left on disk and keeps the first error.
