@@ -21,8 +21,6 @@ const lockOf = async (brain: string) => JSON.parse(await readFile(join(brain, "s
 test("upgrade A→B writes changed files, retires brain-old in both trees, moves the pin and names the snapshot in the commit", async (context) => {
   const home = await temp(context);
   const brain = await initBrain(context, await productRoot(context, A, "0.9.0"), home);
-  await writeFile(join(brain, ".claude/skills/brain-old/notes.md"), "the user's file in a product folder\n");
-  await commitAll(brain, "user note");
   const productB = await productRoot(context, B, "0.9.1");
 
   const dry = await run(["upgrade", "--brain", brain, "--dry-run", "--now", NOW, "--json"], { product: productB, home });
@@ -39,14 +37,14 @@ test("upgrade A→B writes changed files, retires brain-old in both trees, moves
     { path: ".claude/skills/brain-apply/SKILL.md", action: "updated" },
     { path: ".claude/skills/brain-new/SKILL.md", action: "created" },
     { path: ".claude/skills/brain-old/SKILL.md", action: "removed" },
-    { path: ".claude/skills/brain-old/notes.md", action: "removed" },
     { path: "skills.lock.json", action: "updated" },
   ]);
   assert.deepEqual(dry.json.data.files, upgrade.json.data.files);
   assert.deepEqual(upgrade.json.data.skills, {
     from: { name: "ultimate-brain-skills", version: "1.0.0" }, to: { name: "ultimate-brain-skills", version: "1.1.0" },
-    retired: ["brain-old"], previous_cli: "0.9.0", competing: [],
+    retired: ["brain-old"], previous_cli: "0.9.0", competing: [], yours: [],
   });
+  assert.deepEqual(upgrade.json.data.needs_you, []);
   assert.deepEqual(upgrade.json.data.lint, { errors: 0, warnings: 0 });
   for (const tree of [".agents/skills", ".claude/skills"]) assert.deepEqual((await readdir(join(brain, tree))).sort(), ["brain-apply", "brain-new", "brain-query"]);
   const lock = await lockOf(brain);

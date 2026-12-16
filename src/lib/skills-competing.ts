@@ -1,8 +1,9 @@
-import { lstatSync, readdirSync, readFileSync, type Dirent } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseFrontmatter } from "./frontmatter.ts";
 import { byteOrder, TREES } from "./skills-snapshot.ts";
+import { folderNames } from "./tree-files.ts";
 
 export interface Competing { kind: "duplicate" | "global" | "plugin"; name: string; path: string }
 
@@ -22,12 +23,12 @@ export function competingCopies(options: CompetingOptions): Competing[] {
   const out: Competing[] = [];
   if (names.size > 0) {
     for (const tree of TREES) {
-      let entries: Dirent[];
-      try { entries = readdirSync(join(options.treeRoot, tree), { withFileTypes: true }); } catch { entries = []; }
-      for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        const name = frontmatterName(join(options.treeRoot, tree, entry.name, "SKILL.md"));
-        if (name !== undefined && names.has(name) && name !== entry.name) out.push({ kind: "duplicate", name, path: `${tree}/${entry.name}` });
+      const folders = folderNames(join(options.treeRoot, tree));
+      for (const folder of folders) {
+        const name = pinnedName(names, frontmatterName(join(options.treeRoot, tree, folder, "SKILL.md"))) ?? pinnedName(names, folder);
+        if (name === undefined || name === folder) continue;
+        const itself = name.toLowerCase() === folder.toLowerCase() && !folders.includes(name);
+        if (!itself) out.push({ kind: "duplicate", name, path: `${tree}/${folder}` });
       }
     }
   }
@@ -44,6 +45,10 @@ export function competingCopies(options: CompetingOptions): Competing[] {
   const brainSettings = options.brainSettings === undefined ? readOptional(join(options.brainRoot, ".claude", "settings.json")) : options.brainSettings;
   if (pluginEnabled(brainSettings)) out.push({ kind: "plugin", name: "ultimate-brain", path: ".claude/settings.json" });
   return out.sort((a, b) => byteOrder(a.path, b.path) || byteOrder(a.kind, b.kind) || byteOrder(a.name, b.name));
+}
+
+function pinnedName(names: ReadonlySet<string>, found: string | undefined): string | undefined {
+  return found === undefined ? undefined : [...names].find((name) => name.toLowerCase() === found.toLowerCase());
 }
 
 function frontmatterName(path: string): string | undefined {
@@ -74,5 +79,5 @@ function pluginEnabled(text: string | null): boolean {
 export function competingMessage(copy: Competing): string {
   if (copy.kind === "plugin") return `the retired ultimate-brain plugin is enabled in ${copy.path}; disable it`;
   if (copy.kind === "global") return `${copy.path} competes with the pinned skill ${copy.name}; remove it`;
-  return `${copy.path} also defines skill ${copy.name}; remove it, the pinned copy is ${copy.path.slice(0, copy.path.lastIndexOf("/"))}/${copy.name}`;
+  return `${copy.path} and ${copy.path.slice(0, copy.path.lastIndexOf("/"))}/${copy.name} both define the skill ${copy.name}, and neither is your version of the other: rename one, or remove it`;
 }

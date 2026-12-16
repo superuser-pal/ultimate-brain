@@ -51,7 +51,7 @@ test("lint flags an edited or missing sub-agent as product-file, and leaves the 
   assert.equal(agentIssues(missing.json.data.issues).length, 1);
 });
 
-test("upgrade creates a missing sub-agent and updates an edited one, and nothing else in .claude/agents/", async (context) => {
+test("upgrade creates a missing sub-agent, asks about an edited one, and touches nothing else in .claude/agents/", async (context) => {
   const { root, target } = await freshBrain(context);
   const shipped = await readFile(TEMPLATE, "utf8");
   await rm(join(target, ".claude/agents"), { recursive: true });
@@ -67,8 +67,13 @@ test("upgrade creates a missing sub-agent and updates an edited one, and nothing
 
   await writeFile(join(target, AGENT), "old sub-agent\n");
   await writeFile(join(target, ".claude/agents/my-agent.md"), "mine\n");
+  const asked = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
+  assert.equal(asked.json.error.code, "UPGRADE_NEEDS_YOU");
+  assert.deepEqual(asked.json.error.details.items.map((item: { kind: string; paths: string[] }) => [item.kind, item.paths]), [["sub_agent_edited", [AGENT]]]);
+  assert.equal(await readFile(join(target, AGENT), "utf8"), "old sub-agent\n");
+  await rm(join(target, AGENT));
   const updated = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
-  assert.deepEqual(updated.json.data.files, [{ path: AGENT, action: "updated" }]);
+  assert.deepEqual(updated.json.data.files, [{ path: AGENT, action: "created" }]);
   assert.equal(await readFile(join(target, AGENT), "utf8"), shipped);
   assert.equal(await readFile(join(target, ".claude/agents/my-agent.md"), "utf8"), "mine\n");
   assert.equal(updated.json.data.lint.errors, 0);

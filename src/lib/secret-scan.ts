@@ -21,7 +21,14 @@ export const SECRET_SCAN_HOOK = [
   "if command -v brain >/dev/null 2>&1; then",
   "  brain secrets scan --brain .",
   "  code=$?",
-  "  if [ \"$code\" -eq 0 ]; then exit 0; fi",
+  "  if [ \"$code\" -eq 0 ]; then",
+  "    edited=$(brain skills check --brain . 2>&1 >/dev/null)",
+  "    if [ \"$?\" -eq 5 ]; then",
+  "      printf '%s\\n' \"$edited\" >&2",
+  "      exit 1",
+  "    fi",
+  "    exit 0",
+  "  fi",
   "  if [ \"$code\" -eq 5 ]; then exit 1; fi",
   "  cause=\"brain secrets scan failed with exit $code\"",
   "  fix=\"run npm install -g ultimate-brain, then brain upgrade\"",
@@ -44,7 +51,10 @@ export const SECRET_SCAN_HOOK = [
   "",
 ].join("\n");
 
-const EARLIER_HOOKS = new Set(["sha256:5d31ce765969e4ed671a1ae9a7c95bdd9297aacc6daffff086845abe27adf941"]);
+const EARLIER_HOOKS = new Set([
+  "sha256:5d31ce765969e4ed671a1ae9a7c95bdd9297aacc6daffff086845abe27adf941",
+  "sha256:8764251a6c57af181be519249c35a6b9532f28ffbe39911ca597744bee177622",
+]);
 
 export interface AddedLine {
   path: string;

@@ -83,6 +83,8 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _assistant/dismissals.json   Ultimate Assistant's skipped findings (JSON, not a note; assistant.md §8)
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
 ├── _agreed/state.json          the last agreed state of each reviewed note, as hashes (JSON, not a note; cli.md §5.10.1; 0.20.0)
+├── _skills/<name>.json         the product's text of the version your own version of a skill started from (JSON, not a note; skills-delivery §13.2; 0.21.0)
+├── _migrations/<NNNN>.json     what a Notion migration changed, and how to undo it (JSON, not a note; cli.md §5.53; 0.21.0)
 ├── _runs/<job>.json, _runs/lock   this computer's scheduled runs, their bound and the run lock (JSON, not a note; gitignored, never in Git; cli.md §5.21.1; 0.20.0)
 ├── _runs/push.json             the last push a command saw fail on this computer (JSON, not a note; gitignored, never in Git; cli.md §5.2, §5.15; 0.20.0)
 ├── _runs/sync.json       this computer's newest Notion pull and the plans applied from it (JSON, not a note; gitignored, never in Git; cli.md §5.14; 0.20.0)

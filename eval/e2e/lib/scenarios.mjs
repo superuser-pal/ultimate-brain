@@ -19,6 +19,7 @@ import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, las
 import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, listings, MAIL_TEXT, MOVED, nothingElsePulled, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
+import { dropChecks, limitChecks, scheduledPrompt } from "./scheduled.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -232,6 +233,19 @@ export function scenarios() {
         out.push(check("each Area gets the brain's read (0121)", missing.length === 0, `${reads.length} reads for ${areas.length} areas${missing.length ? `; none for ${missing.map((a) => a.title).join(", ")}` : ""}`));
       }
       return out;
+    },
+  });
+  list.push({
+    id: "r-scheduled-catch-up", title: "A scheduled catch-up within its command's limits (0153)", run: "agent", cwd: "brain", since: "0.21.0", agents: ["claude"], scheduled: "catch-up", timeout: 2400,
+    prompt: () => scheduledPrompt("catch-up"),
+    async judge(state) { return [...limitChecks(check, state.session), ...dropChecks(check, state)]; },
+  });
+  list.push({
+    id: "r-scheduled-weekly", title: "A scheduled weekly review within its command's limits (0153)", run: "agent", cwd: "brain", since: "0.21.0", agents: ["claude"], scheduled: "weekly-review", timeout: 2400,
+    prompt: () => scheduledPrompt("weekly-review"),
+    async judge({ session, diff }) {
+      const reports = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
+      return [...limitChecks(check, session), check("the week's report is written in reports/", reports.length >= 1, reports.map((n) => n.path).join(", ") || "none")];
     },
   });
   list.push({

@@ -80,7 +80,7 @@ test("skill-duplicate and skill-competing, and no global checks without HOME", a
   assert.equal(lint.code, 1);
   assert.deepEqual(skillIssues(lint.json.data.issues).map((issue: Issue) => [issue.severity, issue.rule, issue.path, issue.message]), [
     ["warning", "skill-competing", ".claude/settings.json", "the retired ultimate-brain plugin is enabled in .claude/settings.json; disable it"],
-    ["error", "skill-duplicate", ".claude/skills/old-query", ".claude/skills/old-query also defines skill brain-query; remove it, the pinned copy is .claude/skills/brain-query"],
+    ["error", "skill-duplicate", ".claude/skills/old-query", ".claude/skills/old-query and .claude/skills/brain-query both define the skill brain-query, and neither is your version of the other: rename one, or remove it"],
     ["warning", "skill-competing", "~/.agents/skills/brain-apply", "~/.agents/skills/brain-apply competes with the pinned skill brain-apply; remove it"],
     ["warning", "skill-competing", "~/.claude/settings.json", "the retired ultimate-brain plugin is enabled in ~/.claude/settings.json; disable it"],
     ["warning", "skill-competing", "~/.claude/skills/brain-query", "~/.claude/skills/brain-query competes with the pinned skill brain-query; remove it"],

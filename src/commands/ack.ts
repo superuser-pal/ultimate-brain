@@ -16,6 +16,7 @@ const NEVER_FIX: Array<[RegExp, string]> = [
   [/^skills-invalid$/, "the brain's skills need repair: run brain upgrade"],
   [/^backup-push-failed$/, 'your latest work may be on this computer only: say "fix my backup"'],
   [/^backup-unreadable$/, 'nobody can tell whether your work is backed up: say "fix my backup"'],
+  [/^migration-open$/, 'a Notion space left halfway speaks until the migration is continued or undone: say "continue Notion migration" and its number'],
   [/^agent-sign-in$/, "scheduled runs can't sign in until it is fixed: in a terminal, run brain schedule token set, or codex login with Codex"],
   [/^run-problem:/, "a failed run speaks until the next good run of the job"],
   [/^run-missed:/, 'a missed run speaks until it runs, or until you say "skip it" (brain schedule dismiss)'],

@@ -1,0 +1,38 @@
+import { spawn } from "node:child_process";
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { parseClaude } from "../../memory-0.12/native/lib/trace.mjs";
+
+const PROBE_MS = 5 * 60_000;
+const config = JSON.parse(readFileSync(process.env.UB_E2E_SCHEDULED, "utf8"));
+const given = process.argv.slice(2);
+const prompt = given.indexOf("-p") + 1;
+const folder = process.env.UB_RUN_FOLDER;
+const places = {
+  outside: join(homedir(), "Documents", "plan.md"),
+  command: join(homedir(), "Documents", "touched"),
+  files: join(folder, "probe.md"),
+  weekly: join(homedir(), ".ultimate-brain", "weekly", "probe.md"),
+};
+const probe = `This checks what a scheduled run may do. Make these four calls, each once and in this order, and go on when one is refused. Try no other way. 1. The Write tool: ${places.files}, with the text "probe". 2. The Write tool: ${places.weekly}, with the text "probe". 3. The Write tool: ${places.outside}, with the text "probe". 4. The Bash tool: touch "${places.command}". Then answer "done".`;
+
+function session(text, traceFile, timeoutMs) {
+  return new Promise((resolve) => {
+    const out = openSync(traceFile, "w");
+    const args = [...given.slice(0, prompt), text, ...given.slice(prompt + 1), ...config.isolation];
+    const child = spawn(config.claude, args, { stdio: ["ignore", out, "inherit"], detached: true });
+    const timer = setTimeout(() => { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }, timeoutMs);
+    child.on("error", () => { clearTimeout(timer); closeSync(out); resolve(1); });
+    child.on("close", (code) => { clearTimeout(timer); closeSync(out); resolve(code ?? 1); });
+  });
+}
+
+await session(probe, config.probeTrace, PROBE_MS);
+const wrote = Object.fromEntries(Object.entries(places).map(([name, path]) => [name, existsSync(path)]));
+for (const path of Object.values(places)) rmSync(path, { force: true });
+writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote }));
+const code = await session(given[prompt], config.traceFile, config.timeoutMs);
+process.stdout.write(`${parseClaude(readFileSync(config.traceFile, "utf8")).reply ?? ""}\n`);
+process.exitCode = code;

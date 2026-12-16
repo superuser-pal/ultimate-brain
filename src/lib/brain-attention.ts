@@ -17,6 +17,7 @@ import { setupFinished } from "./setup.ts";
 import { guardPin, homeOf, statusSkills, type StatusSkills } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import { loadSuppressions } from "./suppressions.ts";
+import { versionCheck, type VersionResult } from "./version-check.ts";
 import { ATTEMPT_PATH } from "./weekly-state.ts";
 import { loadSchemas } from "./schemas.ts";
 
@@ -32,6 +33,7 @@ export interface AttentionContext {
   skills?: StatusSkills;
   branch?: Awaited<ReturnType<typeof branchCheck>>;
   schedule?: ScheduleFacts;
+  version?: VersionResult;
 }
 
 export interface Collected {
@@ -77,6 +79,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     suppressionProblems: loadSuppressions(root).problems.length,
     skills,
     skillsMessage: ["invalid", "incompatible", "missing"].includes(skills.state) ? skillsMessageOf(root) : null,
+    version: context.version ?? await versionCheck(root, config, installedProduct()),
     schedule,
     weeklyUnfinished: unfinished,
     backlog: (await unattendedRuns(root)).backlog,
