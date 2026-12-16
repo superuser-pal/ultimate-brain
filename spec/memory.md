@@ -241,6 +241,14 @@ The agent reads the pack silently. It mentions a memory only when it shapes the 
 
 A memory that turns out to be knowledge about the world is promoted by a reviewed step: a `new_item` proposal for the knowledge note with `relations: [{ type: derived_from, target: <mem id> }]`, decided like any other. The memory gets no edit: its link is the computed `used_by` (schema §6). Promotion is never automatic.
 
+### 6.4 "Still true" (0.21.0)
+
+The answer to the check `memory-old` (cli/key-layer.md §5.55.2) when nothing changed. It is an `update_fact` on the memory, decided in chat: `field` `confirmed`, `after` the day of the yes (`YYYY-MM-DD`), `source` and `passages` the session's key (§3.3), `title` `Still true: <the memory's title>`.
+
+- **What it writes:** `facts.confirmed` with its `timeline` entry (schema §5), and `updated` = today, as every applied change does. The check is then quiet for 180 days, and the day of each yes stays in the timeline.
+- **What it leaves:** the memory's `summary`, body, reach, `sources` and `confidence`. Confirming changes no word and, as approval, no `confidence` (§2.2). An `add_to_note` isn't used: it would add a line to the memory's own text at each yes.
+- **Committed** as §3.3 says, with the message `memory: still true: <title>`.
+
 ## 7. Agents and opt-in
 
 | | Claude Code | Codex |
