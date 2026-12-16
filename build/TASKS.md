@@ -151,7 +151,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `done` (#701) |
 | CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
-| CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `in progress` |
+| CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
 | CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `todo` |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `todo` |
@@ -410,7 +410,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
 - `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
-### CC-579 · Plan the agreed architecture review work through beta · `in progress`
+### CC-579 · Plan the agreed architecture review work through beta · `done` (#724)
 **Release:** 0.21.0
 **Changelog:** development only: the twenty findings of the architecture review have tasks and checks from 0.21.0 to the beta.
 **Output:** Planning only, from the author's agreement of 2026-12-16 on all twenty findings, AR-01 to AR-20. The scope review for them is complete. New rows are CC-580 to CC-598. CC-186, CC-354, CC-527, CC-528, CC-530, CC-534 and CC-552 each gain a paragraph and keep their text. The roadmap shows where each finding lands. No product code, spec, skill or decision changes, and nothing here authorizes a release.
