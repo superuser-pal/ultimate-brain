@@ -1,12 +1,14 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 
 import { BrainError } from "./errors.ts";
+import { failedWrite, keepEvidence } from "./journal.ts";
 import {
   baselineOf, baselinePath, changedSince, foldersNamed, isBaseline, NO_BASELINE, ownSkill, readBaseline, serializeBaseline, SKILL_FILE, skillIn, skillKeys, textOf,
   withOwnKeys, type Baseline,
 } from "./own-skills.ts";
+import { nextAfter, putBack, unknownAfter, writeFailed, type Restoration, type Unresolved, type Written } from "./restoration.ts";
 import { LOCK, parseLock, readLock, snapshotInvalid, type Lock } from "./skills-pin.ts";
 import { assertPlainPath, type InstalledProduct } from "./skills.ts";
 import { byteOrder, packageProblem, packageSnapshot, sha256, TREES, type PackageSnapshot, type SnapshotSkill } from "./skills-snapshot.ts";
@@ -131,12 +133,46 @@ interface Move { tree: Tree; from: string; to: string }
 async function moveFolder(root: string, { tree, from, to }: Move): Promise<void> {
   const temporary = join(root, tree, `.${to}.moving`);
   await rename(join(root, tree, from), temporary);
-  try {
-    await rename(temporary, join(root, tree, to));
-  } catch (error) {
-    await rename(temporary, join(root, tree, from));
-    throw error;
+  await rename(temporary, join(root, tree, to));
+}
+
+function movedTo(root: string, { tree, from, to }: Move): string | null {
+  const names = readdirSync(join(root, tree));
+  return names.includes(from) ? null : [`.${to}.moving`, to].find((name) => names.includes(name)) ?? from;
+}
+
+async function moveFoldersBack(root: string, moves: readonly Move[]): Promise<Unresolved[]> {
+  const left: Unresolved[] = [];
+  for (const move of moves) {
+    const now = movedTo(root, move);
+    if (now !== null) await rename(join(root, move.tree, now), join(root, move.tree, move.from)).catch(() => undefined);
+    const still = movedTo(root, move);
+    if (still !== null) left.push({ path: `${move.tree}/${still}`, reason: still === move.from ? "missing" : "not-undone" });
   }
+  return left;
+}
+
+async function ownFailed(root: string, name: string, error: unknown, written: Written, moves: readonly Move[]): Promise<BrainError> {
+  const files = await putBack(root, written);
+  const again = `run \`brain skills own ${name}\` again, which goes on from there`;
+  if (files.outcome !== "restored") {
+    const op = await keepEvidence(root, new Date(), written.kept);
+    const moved = moves.map(({ tree, to }): Unresolved => ({ path: `${tree}/${to}`, reason: "not-undone" }));
+    return writeFailed("The write", error, { ...files, paths: [...files.paths, ...moved] }, op, moved.length === 0 ? undefined : `${nextAfter(op)}; then ${again}`);
+  }
+  let folders: Restoration;
+  try {
+    const paths = await moveFoldersBack(root, moves);
+    folders = paths.length === 0 ? files : { outcome: "not-restored", paths };
+  } catch (unread) {
+    folders = unknownAfter(unread);
+  }
+  return writeFailed("The write", error, folders, null, `Every file in it has its earlier text. Fix the cause, then ${again}`);
+}
+
+async function writeOrPutBack(root: string, write: (written: Written) => Promise<void>): Promise<void> {
+  const written: Written = { kept: [], folders: [] };
+  try { await write(written); } catch (error) { throw await failedWrite(root, "The write", error, written); }
 }
 
 async function forgetOldCase(root: string, context: GitContext | null, folders: ReadonlyArray<{ tree: string; from: string; to: string }>): Promise<void> {
@@ -213,13 +249,12 @@ export async function makeOwn(root: string, name: string, options: { unattended?
     changes.push(...found === null ? await removal(root, record) : await fileChange(root, record, Buffer.from(serializeBaseline(found))));
   }
 
-  const moved: Move[] = [];
+  const written: Written = { kept: [], folders: [] };
   try {
-    for (const move of moves) { await moveFolder(root, move); moved.push(move); }
-    await writeChanges(root, changes);
+    for (const move of moves) await moveFolder(root, move);
+    await writeChanges(root, changes, written);
   } catch (error) {
-    for (const { tree, from, to } of moved.reverse()) await moveFolder(root, { tree, from: to, to: from }).catch(() => undefined);
-    throw error;
+    throw await ownFailed(root, name, error, written, moves);
   }
   for (const tree of TREES) await pruneEmpty(join(root, tree, name), false);
   await forgetOldCase(root, await gitContext(root), moves);
@@ -292,7 +327,7 @@ export async function moveBaseline(root: string, name: string, version: string, 
   const bytes = new Map<string, Buffer>();
   for (const file of skill.files) bytes.set(file.path, await readFile(join(pkg.folder, name, file.path)));
   changes.push(...await fileChange(root, baselinePath(name), Buffer.from(serializeBaseline(baselineOf(skill, version, (path) => bytes.get(path)!)))));
-  await writeChanges(root, changes);
+  await writeOrPutBack(root, (written) => writeChanges(root, changes, written));
   return { skill: name, baseline: version, files: listed(changes) };
 }
 
@@ -337,14 +372,11 @@ export async function takeProduct(root: string, name: string, product: Installed
     }
   }
   const record = await removal(root, baselinePath(name));
-  await writeChanges(root, [...changes]);
-  for (const { tree, from } of folders) await pruneEmpty(join(root, tree, from), from !== name || skill === undefined);
-  try {
-    await writeChanges(root, [...writes, ...record]);
-  } catch (error) {
-    if (commit !== null) await git(root, ["checkout", commit, "--", ...tracked]).catch(() => undefined);
-    throw error;
-  }
+  await writeOrPutBack(root, async (written) => {
+    await writeChanges(root, changes, written);
+    for (const { tree, from } of folders) await pruneEmpty(join(root, tree, from), from !== name || skill === undefined);
+    await writeChanges(root, [...writes, ...record], written);
+  });
   await forgetOldCase(root, context, folders);
   return { skill: name, version: skill === undefined ? null : pkg.manifest!.version, yours_in: commit, back: commit === null ? null : `git checkout ${commit} -- ${tracked.join(" ")}`, files: listed([...changes, ...writes, ...record]) };
 }
