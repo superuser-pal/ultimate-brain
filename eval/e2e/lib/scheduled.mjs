@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { parseClaude } from "../../memory-0.12/native/lib/trace.mjs";
 
 const CLAUDE = fileURLToPath(new URL("scheduled-claude.mjs", import.meta.url));
-export const OFFERED = ["Bash(brain:*)", "Bash(git:*)", "Read", "Edit", "Write", "Read(~/.ultimate-brain/weekly/**)", "Edit(~/.ultimate-brain/weekly/**)", "Bash(date:*)", "Bash(jq:*)", "Bash(mkdir -p:*)", "Bash(mv -n:*)"];
+export const OFFERED = ["Bash(brain:*)", "Bash(git:*)", "Read", "Edit", "Write", "Read(~/.ultimate-brain/weekly/**)", "Edit(~/.ultimate-brain/weekly/**)", "Bash(date:*)", "Bash(jq:*)"];
 export const DROPPED = { file: "harbour-lighting-quote.md", text: "# Harbour lighting quote\n\nLumen Yard quoted the harbour lighting on 3 March 2026: 12 lamps, 4,800 EUR in all, delivery in six weeks. The quote is valid until 30 April 2026.\n" };
 const PROMPTS = { "catch-up": "catch up unattended", "weekly-review": "weekly review unattended" };
 const stamp = (time) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");

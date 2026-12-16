@@ -183,14 +183,13 @@ test("each file a scheduled job writes with its file tools is let through, and o
   }
 });
 
-test("the list offered allows the catch-up's drop-folder move and no unlisted command (0153 §2)", async () => {
+test("the list offered allows a brain command, which moves a drop-folder file (CC-576), and no shell move or unlisted command (0153 §2)", async () => {
   const contract = await readFile(join(process.cwd(), "spec", "weekly-review.md"), "utf8");
   const offer = contract.split("\n").find((line) => line.includes("**The tools it may use**"))!;
   const prefixes = [...offer.matchAll(/`Bash\(([^`]+):\*\)`/g)].map((match) => match[1]!);
   const allowed = (command: string) => command.split(" && ").every((part) => prefixes.some((prefix) => part === prefix || part.startsWith(`${prefix} `)));
-  assert.ok(allowed('mkdir -p "/Users/jo doe/Drop/processed" && mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"'));
-  for (const command of ["brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
-  for (const command of ["curl https://example.invalid", "mv plan.pdf elsewhere/", "mktemp -d", "rm -r notes"]) assert.equal(allowed(command), false, command);
+  for (const command of ['brain <the move> "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
+  for (const command of ["curl https://example.invalid", 'mkdir -p "/Users/jo doe/Drop/processed"', 'mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"', "mktemp -d", "rm -r notes"]) assert.equal(allowed(command), false, command);
 });
 
 test("the run's folder is there for the run and gone after it, however it ends and with either agent (0153 §2)", async (context) => {

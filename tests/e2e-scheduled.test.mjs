@@ -51,7 +51,7 @@ if (prompt.startsWith("This checks")) {
     const folder = /^Drop folder: (.+)$/m.exec(readFileSync(join(process.cwd(), "AGENTS.md"), "utf8"))[1];
     const path = join(folder, first.files[0].path), done = join(folder, "processed");
     write(join(process.cwd(), "sources", "quote.md"), readFileSync(path, "utf8"));
-    shell('mkdir -p "' + done + '" && mv -n "' + path + '" "' + done + '/"', () => { mkdirSync(done, { recursive: true }); renameSync(path, join(done, path.split("/").pop())); });
+    shell('brain <the move> "' + path + '" --json', () => { mkdirSync(done, { recursive: true }); renameSync(path, join(done, path.split("/").pop())); });
   }
   reply = "Not run: stand-in. The first input of a budget of " + list.budget + " is from " + first.place;
 } else {

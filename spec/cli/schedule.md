@@ -61,10 +61,12 @@ The defaults are what setup and the skills offer (setup.md §7 item 12), and wha
 | Job | Write | By | Passes because |
 |---|---|---|---|
 | `catch-up` | its working files | Write, Edit | they are in `<files>` |
-| `catch-up` | a drop-folder file moved to `processed/` | the shell: `mkdir -p`, `mv -n` | shell commands aren't limited by folder, only by the tools the user allowed (the offered list has both, weekly-review.md §11) |
+| `catch-up` | a drop-folder file moved to `processed/` | a `brain` command (CC-576) | `Bash(brain:*)` is in the offered list, and shell commands aren't limited by folder |
 | `weekly-review` | the snapshot and the skill's input files, `~/.ultimate-brain/weekly/<folder>-<hash>.*` | Write, Edit | they are in `<weekly>` |
 | `weekly-review` | the plan and the selection, in the same folder | the `brain` command | shell, as above |
 | both | Notion rows; `git push` | the Notion tools; the shell | not file tools |
+
+**The drop-folder move is the brain command's** (CC-576; the author's answer of 2026-12-16). The list offers no `mkdir` or `mv`: such a rule matches the command's text only, so it would let the run move any file, while the command moves only a taken-in file inside the drop folder. **The two ship in the same release:** with these limits and without the command, every drop-folder file a scheduled run takes in would stay in the queue.
 
 **What they don't limit:** shell commands (`git -C <another folder>` still works, and so does an allowed script that writes a file), MCP tools, hooks, the files Claude Code keeps for itself (its memory, its session's scratch folder), and Codex, whose command has its own sandbox and is unchanged. They are no security boundary (0153 §4); `run-due`'s check of the write list (§5.21.5) is the record of what changed in the brain.
 
