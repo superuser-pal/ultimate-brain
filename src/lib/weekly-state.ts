@@ -7,6 +7,7 @@ import { isRecord } from "./input.ts";
 import { compareCodePoints } from "./notes.ts";
 import { slugify } from "./paths.ts";
 import { describeErrors, loadSchemas } from "./schemas.ts";
+import { isMissing } from "./unreadable.ts";
 
 export const STATE_PATH = "_weekly/state.json";
 export const ATTEMPT_PATH = "_weekly/attempt.json";
@@ -67,12 +68,11 @@ export function stateFileProblems(root: string): string[] {
 }
 
 export function readState(root: string): WeeklyState | null {
-  const path = join(root, STATE_PATH);
-  if (!existsSync(path)) return null;
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(path, "utf8"));
+    value = JSON.parse(readFileSync(join(root, STATE_PATH), "utf8"));
   } catch (error) {
+    if (isMissing(error)) return null;
     throw new BrainError("WEEKLY_STATE_UNREADABLE", `${STATE_PATH} is not readable JSON (${error instanceof Error ? error.message : String(error)}); run brain lint to see it`);
   }
   const problems = stateProblems(value);

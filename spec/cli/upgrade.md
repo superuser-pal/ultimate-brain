@@ -18,8 +18,9 @@ Brings the product-owned files of an existing brain up to the installed version 
 - **An invalid package snapshot** (skills-delivery §2.3) makes `upgrade`, `init` and `link` on an unpinned brain refuse `SKILLS_SNAPSHOT_INVALID`; for `lint` on an unpinned brain it is the broken-install case above, with the §2.3 reason.
 - **Source checkout:** the root contains `src/cli.ts`.
 
-**Before anything is written:**
+**Before anything is written** (from 0.21.0, also §5.15.1: what needs your answer first):
 - **Published package only.** If the installed package is a source checkout (including `npm link`), refuse with `UNRELEASED_BUILD`. Prereleases (`0.3.0-rc.1`) are published packages and are allowed.
+- **Git can be read** (0.21.0): with a `.git` in the brain folder or in a folder above it, a Git read that fails while the upgrade plans refuses with `GIT_UNREADABLE`, `--dry-run` included, since there is no plan to show. Three answers are ordinary and are not failures: no `core.ignorecase` (case-sensitive), no ignored path, and a branch with no commit yet, where `HEAD` names a branch that doesn't exist. With no `.git` there, the brain isn't a Git repository, as before.
 - **Git state** (0103, from 0.16.1): no merge or other Git operation in progress, else `GIT_OPERATION_IN_PROGRESS` (**Uncommitted work** below, item 1). Before 0.16.1 a clean tree was required here (`BRAIN_DIRTY` for any uncommitted change, 0038); 0103 replaces that rule.
 - The safety checks below.
 - **The skill pin** (0059, skills-delivery §6.3), after the checks above and in this order; `--dry-run` refuses the same way. Upgrade is exempt from the pin guard (§5.28): it is the repair path, whatever the brain's state.
@@ -170,4 +171,45 @@ brain upgrade --json
 7. **The commit takes the footprint only.** It holds `HEAD`'s tree with exactly the footprint's paths set to what the upgrade wrote (a removed path gone), and nothing of the user's: after it, the index entry of every path outside the footprint is what it was before the upgrade, so staged and partly staged content stays staged, and no file outside the footprint changes. A file the upgrade removes that Git doesn't track (an ignored file inside a skill folder) is deleted, with nothing to commit for it. For example: stage the footprint's files alone, never a folder (`git add --all` with literal pathspecs read NUL-separated, `--pathspec-from-file=- --pathspec-file-nul`, with `GIT_LITERAL_PATHSPECS=1`), then `git commit --only` with the same pathspecs, which commits those paths on top of `HEAD` and leaves every other index entry as it was. The commit runs Git's hooks and signing settings as any `git commit` does. Right before it, `HEAD` is checked again (item 6).
 8. **A refused commit** (a hook fails, `HEAD` moved, any other Git failure): the upgrade restores every file of the footprint whose bytes are still the ones it wrote to its bytes from before the upgrade, deletes the files it created, and takes the log line back out (§3.6, from in-memory originals); it sets the footprint's index entries back to what they were (they matched `HEAD`, since no path of the footprint was uncommitted), so the index is exactly as before. A file changed by someone else since the write is left as it is and named. No linked project is written. It fails with `UPGRADE_NOT_COMMITTED`: `Git didn't commit the upgrade (<Git's reason>). Nothing of the upgrade was kept, and your own changes are untouched. Fix the cause, then run brain upgrade again.`, adding `These files were changed since the upgrade wrote them and were left as they are: <paths>.` when there are any. Git's reason is the first non-empty line of Git's error output (a hook's own message, for a hook); a `HEAD` that moved before the commit (item 7) is `HEAD moved since the upgrade planned`. So a brain is never left with an upgrade written but uncommitted, which a second upgrade, finding nothing to write, would never commit. A push that fails after the commit stays the warning `PUSH_FAILED` (step 8).
 
-Errors: `UNRELEASED_BUILD`, `GIT_OPERATION_IN_PROGRESS`, `BRAIN_BUSY`, `BRAIN_DIRTY`, `GIT_IDENTITY_MISSING`, `BRAIN_CHANGED`, `UPGRADE_NOT_COMMITTED`, `OUTSIDE_ROOT`, `SKILLS_SNAPSHOT_INVALID`, `SKILLS_DOWNGRADE`, `WRITE_CONFLICT`, and the brain resolution errors (§4). A linked project never raises an error: its problems are its `unfinished` state (step 9).
+Errors: `UNRELEASED_BUILD`, `GIT_UNREADABLE`, `GIT_OPERATION_IN_PROGRESS`, `BRAIN_BUSY`, `BRAIN_DIRTY`, `GIT_IDENTITY_MISSING`, `BRAIN_CHANGED`, `UPGRADE_NOT_COMMITTED`, `OUTSIDE_ROOT`, `SKILLS_SNAPSHOT_INVALID`, `SKILLS_DOWNGRADE`, `WRITE_CONFLICT`, and the brain resolution errors (§4). A linked project never raises an error: its problems are its `unfinished` state (step 9).
+
+#### 5.15.1 What needs your answer first (0.21.0, decision [0123](../../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §6)
+
+Contract of CC-455, built by CC-456. Your own skills, and what makes a folder your version of a product skill, are [skills-delivery.md](../skills-delivery.md) §13.
+
+**An upgrade never overwrites or removes what you wrote in a skill without your answer.** After the pin's checks, and before the check of uncommitted work, it looks for the cases below in both trees. With any, it stops with `UPGRADE_NEEDS_YOU` (exit 5) before it writes anything, and names **all of them at once**:
+
+| `kind` | When | The answers it names |
+|---|---|---|
+| `edited` | a file of a pinned skill has other bytes than the old lock's, or is gone while its `SKILL.md` is there, and the skill isn't your version | `brain skills own <N>` keeps your edit as your version; `brain skills product <N>` takes the new one |
+| `added_file` | a pinned skill's folder holds a file the old lock doesn't list | the same two; or move the file out of the folder |
+| `retired_edited` | either of the above, in a skill the new snapshot no longer has | `own`: the skill stays, yours alone; `product`: it goes, as the product's did |
+| `name_taken` | the new snapshot has a skill the old lock doesn't, and a skill of yours has that folder or that `name` (skills-delivery §13.4) | the three ways out of skills-delivery §13.4 |
+| `sub_agent_edited` | `.claude/agents/ultimate-assistant.md` or `.claude/agents/brain-reader.md` has bytes no release shipped (below) | save it under another file name and another `name:`, which is yours and never touched, then delete this one; or delete it: the upgrade writes the new one |
+| `surface` | a skill or a Factory of yours uses a name a release changed ([surface.md](../surface.md) §3) | change the name, as the line says; or `brain upgrade --anyway` |
+
+- **Committed or not,** an edit counts the same. `BRAIN_DIRTY` no longer sees an uncommitted one in a skill folder, so it can't send you to commit an edit that the commit hook refuses (§5.52.2).
+- **What isn't an edit:** bytes that equal the new snapshot's; a file that differs only in CRLF for LF; the sandbox leftover (skills-delivery §6.4); `.DS_Store`, `Thumbs.db` and `desktop.ini`. They are replaced or removed, as before 0.21.0.
+- **Your version** of a product skill asks nothing: its folders are outside the plan and the footprint, whatever the new snapshot does with the skill.
+- **`--anyway`** passes the `surface` items and nothing else: those change no file of yours. The upgrade then names them again in its report. It takes no other item, since each of those would lose text of yours.
+- **`--dry-run`** reports the same items in `data.needs_you` with `would_refuse` `UPGRADE_NEEDS_YOU`.
+- **No old lock to compare with:** for an `invalid` one, the newest valid `skills.lock.json` in Git's history stands in. With none there, or in a brain never pinned (before 0.9.0), an edit can't be told from an old release: the upgrade goes on as before, with warning `SKILLS_UNCHECKED`, which names the skill folders whose files it replaced and says that Git has them.
+- The **rules block** of `AGENTS.md` keeps step 1's rule: it is replaced between its markers, and your rules go below it.
+
+**Sub-agent files** have no hash in the lock. The package carries the SHA-256 of every released version of each of the two, as the secret scan's hook does for its own (§5.45.3); a file with one of those, or the new one's, is the product's and is replaced. A test fails when a release would ship a version whose hash isn't in the list.
+
+`details` is `{ "items": [ { "kind", "skill", "paths": [ … ], "answers": [ "brain skills own brain-catch-up", … ] } ] }`, in the table's order and then by `skill` (`null` for a sub-agent's file); `paths` sorted; a `surface` item has `skill` `null`, its find's fields (surface.md §3) and the Factories that weren't checked in `not_checked`. Human output:
+
+```text
+Upgrade stopped before writing anything: 2 things need your answer.
+  You changed brain-catch-up (.agents/skills/brain-catch-up/SKILL.md).
+    Keep it as your own version: brain skills own brain-catch-up
+    Take the product's instead: brain skills product brain-catch-up
+  Your Factory Site uses a name that 9.9.0 changed: counts.waiting is now counts.open (scripts/report.sh:12).
+    Read counts.open; it also counts held decisions. Or go on as it is: brain upgrade --anyway
+Commit your answers, then run brain upgrade again.
+```
+
+**What the upgrade says about your versions.** `data.skills.yours` has one `{ "name", "baseline", "to", "changed": [ <paths> ] }` per skill of yours that stands in for a product skill: `to` the new snapshot's version, `null` when it no longer has the skill; `changed` the product's files that differ from the baseline's record, `null` when that text is unknown or `none` (skills-delivery §13.2). Human output, one line each, only when there is something to look at: `Your brain-catch-up stays. The product's changed since 1.9.0 (SKILL.md, references/run-steps.md): say "show what changed in brain-catch-up".` The baseline moves only when you looked (`brain skills looked`, §5.52).
+
+**The recorded version** of a brain is its lock's `installed_by`: the version that last upgraded it. From 0.21.0 the lock is also rewritten when the running version is **higher** than `installed_by` and the snapshot is the same, so it says so also after a release that changed no skill. A second upgrade with the same version still changes nothing, and `previous_cli` is then always named. A lower version never lowers it.

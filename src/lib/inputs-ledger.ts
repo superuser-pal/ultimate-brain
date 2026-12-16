@@ -99,7 +99,7 @@ const recordOf = (required: Record<string, Check>, optional: Record<string, Chec
 const mapOf = (key: Check, item: Check): Check => (value) => isRecord(value) && Object.entries(value).every(([name, entry]) => key(name) && item(entry));
 
 export const isInputKey = matches(/^(?:notion:|app:|file:sha256:)[!-~]{1,300}$/);
-export const isPlace = matches(/^(?:notion|drop-folder|named|repo:[a-z0-9][a-z0-9-]*|pull:(?:gmail|drive|slack|database:[a-z0-9][a-z0-9-]*))$/);
+export const isPlace = matches(/^(?:notion|drop-folder|named|repo:[a-z0-9][a-z0-9-]*|pull:(?:gmail|drive|slack|teams|calendar|database:[a-z0-9][a-z0-9-]*))$/);
 
 const isInput = recordOf(
   { key: isInputKey, kind: oneOf(KINDS), place: isPlace, at: isTime, before: orNull(idOf("src")), outcome: orNull(oneOf(OUTCOMES)) },

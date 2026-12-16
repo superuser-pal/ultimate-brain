@@ -225,6 +225,33 @@ test("workflow new refuses a repo that an open workflow already names", async (c
   assert.equal(errorCode(result), "DESTINATION_TAKEN");
 });
 
+test("an open workflow whose record can't be read is WORKFLOW_UNREADABLE: no second one is made, and lint names the record", async (context) => {
+  const env = await setup(context);
+  const { id } = await wfNew(env);
+  const path = `_workflows/${id}/workflow.json`;
+  const record = await readFile(join(env.dir, path), "utf8");
+  for (const damaged of [record.slice(0, 40), "[]\n", "{}\n"]) {
+    await writeFile(join(env.dir, path), damaged);
+    await git(env.dir, "commit", "-qam", "damage the record");
+    const before = await head(env);
+    for (const args of [["workflow", "new", "--input", await file(env, newInput(env, { destination: { area: AREA } }))], ["workflow", "find", "--repo", "acme-api"], ["workflow", "show", id], ["repo", "unlink", "acme-api"]]) {
+      const refused = await run(env.dir, args);
+      assert.deepEqual([refused.code, errorCode(refused), refused.json.error?.details?.path], [5, "WORKFLOW_UNREADABLE", path], `${args.join(" ")}: ${refused.stdout}`);
+    }
+    assert.equal(await head(env), before);
+    const lint = await run(env.dir, ["lint"]);
+    assert.ok(lint.json.data.issues.some((issue: { rule: string; path: string }) => issue.rule === "workflow-record" && issue.path === path), lint.stdout);
+  }
+});
+
+test("an item record that can't be read is WORKFLOW_UNREADABLE, and isn't dropped from the workflow", async (context) => {
+  const env = await setup(context);
+  const { id } = await wfNew(env);
+  const item = await mkItem(env, id, { title: "Ship it" });
+  await writeFile(join(env.dir, `_workflows/${id}/items/${item.id}.json`), "{");
+  assert.equal(errorCode(await run(env.dir, ["workflow", "show", id])), "WORKFLOW_UNREADABLE");
+});
+
 test("workflow new refuses a folder whose pointer names an open workflow", async (context) => {
   const env = await setup(context);
   await wfPlain(env);

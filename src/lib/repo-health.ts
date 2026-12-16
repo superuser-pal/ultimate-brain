@@ -4,8 +4,9 @@ import { isRecord } from "./input.ts";
 import { globMatch, KIT_FILE, kitBytesIfAny, kitProblems, matchesAny, parseKitBytes, type HubContext, type Kit } from "./link-kit.ts";
 import { modulesOf } from "./modules.ts";
 import { checkIssueInput, parseIssues, parseMarkdownTasks, statusMap, unmappedOf, type IssueInput } from "./repo-tasks.ts";
-import { assertAncestor, fileAtHead, filesAtHead, headCommit, lastTouched, openRepo, projectsOf, repoChanges, resolveCommit, type LinkedRepo } from "./repos.ts";
-import { listWorkflows } from "./workflow-store.ts";
+import { assertAncestor, fileAtHead, filesAtHead, lastTouched, openRepo, projectsOf, repoChanges, resolveCommit, type LinkedRepo } from "./repos.ts";
+import { headCommit } from "./upgrade-git.ts";
+import { listWorkflows, type WorkflowSummary } from "./workflow-store.ts";
 
 export interface Check { code: string; severity: "error" | "warning" | "info"; message: string; path?: string }
 
@@ -17,17 +18,21 @@ const isArchived = (note: { attributes: Record<string, unknown> } | undefined): 
 export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: string, options: HealthOptions): Promise<Check[]> {
   const checks: Check[] = [];
   let path: string;
+  let head: string | null;
   try {
     path = await openRepo(repo, hub.home);
-  } catch {
+    head = await headCommit(path);
+  } catch (error) {
+    if (!(error instanceof BrainError)) throw error;
+    if (error.code !== "REPO_NOT_FOUND") return [unreadable(error)];
     return [{ code: "PATH_MISSING", severity: "error", message: `${repo.path} doesn't exist or isn't the top of a Git working tree: move it back, or record where it is now with brain repo refresh ${repo.name} --path <path>` }];
   }
 
   let kit: Kit | null = null;
   if (repo.kit !== undefined) {
-    const bytes = await kitBytesIfAny(path);
+    const bytes = await checked(checks, () => kitBytesIfAny(path));
     if (bytes === null) checks.push({ code: "KIT_MISSING", severity: "error", message: `${KIT_FILE} is gone from ${repo.name}`, path: KIT_FILE });
-    else {
+    else if (bytes !== undefined) {
       const read = parseKitBytes(bytes);
       const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, hub, { entry: repo }))];
       for (const problem of problems) checks.push({ code: "KIT_INVALID", severity: "error", message: `${problem.pointer || "/"} ${problem.message}`, path: KIT_FILE });
@@ -47,8 +52,6 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
     }
   }
 
-  let head: string | null = null;
-  try { head = await headCommit(path); } catch {}
   let commitKnown = true;
   if (repo.commit !== "") {
     try {
@@ -94,9 +97,10 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
       else if ((source.kind === "github" || source.kind === "gitlab") && options.issues !== undefined) items = parseIssues(checkIssueInput(options.issues, source.kind), source.kind, map);
       for (const group of items === null ? [] : unmappedOf(items)) checks.push({ code: "STATUS_UNMAPPED", severity: "warning", message: `"${group.raw}" (${group.count}) maps to no status meaning: map it in ${KIT_FILE}` });
     }
-    const open = listWorkflows(brainRoot).filter((workflow) => workflow.folder?.repo === repo.name && (workflow.state === "connected" || workflow.state === "paused"));
-    if (kit.tasks?.mode === "connected" && open.length === 0) checks.push({ code: "CONNECTED_WITHOUT_WORKFLOW", severity: "warning", message: `${repo.name}'s tasks are connected, but no connected workflow names it: set one up or adopt the repo` });
-    const elsewhere = open.find((workflow) => workflow.destination.factory === undefined);
+    const workflows = await checked<WorkflowSummary[]>(checks, () => listWorkflows(brainRoot));
+    const open = workflows?.filter((workflow) => workflow.folder?.repo === repo.name && (workflow.state === "connected" || workflow.state === "paused"));
+    if (kit.tasks?.mode === "connected" && open?.length === 0) checks.push({ code: "CONNECTED_WITHOUT_WORKFLOW", severity: "warning", message: `${repo.name}'s tasks are connected, but no connected workflow names it: set one up or adopt the repo` });
+    const elsewhere = open?.find((workflow) => workflow.destination.factory === undefined);
     if (kit.tasks?.mode !== "connected" && elsewhere !== undefined) checks.push({ code: "WORKFLOW_WITHOUT_CONNECTED", severity: "warning", message: `${elsewhere.id} runs in ${repo.name}, but the kit's mode isn't connected` });
     const link = await readDotBrain(path);
     if (link !== null && (link.area !== kit.placement.area || projectElsewhere(link.project, projectsOf(kit.placement)))) checks.push({ code: "BRAIN_LINK_STALE", severity: "info", message: `.brain in ${repo.name} places it elsewhere than the kit: run brain link again`, path: ".brain" });
@@ -109,6 +113,18 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
     }
   }
   return checks;
+}
+
+const unreadable = (error: BrainError): Check => ({ code: error.code, severity: "error", message: error.message });
+
+async function checked<T>(checks: Check[], read: () => T | Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (!(error instanceof BrainError)) throw error;
+    checks.push(unreadable(error));
+    return undefined;
+  }
 }
 
 const projectElsewhere = (project: string | undefined, projects: readonly string[]): boolean =>
