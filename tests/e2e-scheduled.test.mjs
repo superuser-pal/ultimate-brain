@@ -13,6 +13,9 @@ import { claudeMcpCommand, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { agentsFor } from "../eval/e2e/lib/verdict.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const ROOT = join(import.meta.dirname, "..");
 const POSIX = { skip: process.platform === "win32" ? "the end-to-end run's world (its PATH and shims) is made for macOS" : false };
