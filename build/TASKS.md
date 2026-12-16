@@ -488,7 +488,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - Reminder mode never pushes. A failed backup is reported as such beside a pack that was made.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `todo`
+### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `in progress`
 **Release:** 0.21.0
 **Changelog:** In Claude Code, a labelled email whose protected reader can't start is left for your next session and named, and the rest of your mail still comes in.
 **Output:** [0148](../decisions/0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md) §1 keeps mail bodies out of a Claude Code session, while the reader's skill text tells the session to read the text itself when the reader can't start. A technical failure must never widen access. Contract first in `spec/capture-and-review.md` §16, with no change to 0148.
