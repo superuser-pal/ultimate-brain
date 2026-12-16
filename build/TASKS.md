@@ -130,7 +130,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-454 | The MCP server and the key layer: the CLI and the desktop extension | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-453 | `todo` |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `done` (#697) |
 | CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
-| CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `todo` |
+| CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `done` (#710) |
 | CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
 | CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `done` (#695) |
 | CC-574 | The brain's settings file denies Claude Code reading sign-in files | `spec/`, `templates/brain/`, `src/`, `tests/`, `docs/guide.md`, `eval/e2e/` | after CC-525 | `todo` |
@@ -235,11 +235,12 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** `/delete-comment scripts bin` (decision 0126 §3), as CC-466. A comment that explains a release or merge rule goes to docs/releasing.md when it is not there already.
 **Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
-### CC-523 · Connected sources from Drive, Sheets and Slack: the skill text, the guides and the scenarios (0123 §2, 0125 §2) · `todo`
+### CC-523 · Connected sources from Drive, Sheets and Slack: the skill text, the guides and the scenarios (0123 §2, 0125 §2) · `done` (#710)
 **Release:** 0.21.0
-**Changelog:** Files you put in a Drive folder, sheets and Slack messages you save are pulled in a session, as labelled mail is.
+**Changelog:** The files and sheets you put in a Google Drive folder, and the messages of a Slack channel you name, are pulled in a session, as labelled mail is.
 **Output:** moved out of CC-452, CC-381 and CC-382 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §5.2 and §6: the CLI for these kinds is CC-549's and is not built again. This row holds the catch-up skill's text for Drive and Sheets (a folder) and Slack (saved items), in 0.21.0's fork release; the guides' lines; and the end-to-end scenarios (`since` 0.21.0) CC-452 named for them: a passed file stays out until it changes, a folder is folded into a few notes, a Slack message with an instruction inside it is not followed. It opens with the vendors' pages of the day for each connector in both agents (0125's checks 8 and 9, read again). An app whose check fails moves by an amendment.
 **CC-563 · Evidence check with CC-527.** Apply CC-461's origin cases. A forwarded summary with known provenance cannot independently confirm itself or revive an excluded source. Preserve new human corrections for review. Similar wording alone proves nothing.
+**Outcome (2026-12-16, [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)):** by the author's answer, Slack's tag is a channel you name, in place of saved items, checked as Teams' is. Drive and Sheets pass their checks in both agents. Slack passes in Claude Code; in Codex the vendors' pages disagree, so it is not confirmed. A forwarded copy or summary is no second source (0155 §2). The catch-up skill's text is in the PR's body, ready for CC-527.
 **Acceptance:** each check has its answer with its vendor page and the date read; the tag is checked on every pull (0141, a scenario per app); every rule of 0123 §2 holds for each app (a table in the PR); the scenarios pass in both agents on the candidate; the leak and PR format checks pass.
 
 ### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `todo`
