@@ -9,6 +9,7 @@
 **Amended by:** [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) (2026-12-15; 0.21.0): §8: the scheduled pull of CC-461 leaves 0.21.0 for 0.23.0
 **Amended by:** [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (2026-12-16; 0.23.0): §8: CC-500, the rules block split, leaves 0.21.0 for 0.23.0
 **Amended by:** [0165](0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md) (2026-12-16; 0.23.0): §10: what a finished task taught you, offered at catch-up, joins 0.23.0
+**Amended by:** [0166](0166-save-this-chat-a-short-handoff-you-approve-once.md) (2026-12-16; 0.23.0): §10: "Save this chat" joins 0.23.0
 
 ## Context
 
