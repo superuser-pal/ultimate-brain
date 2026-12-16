@@ -150,6 +150,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `done` (#704) |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `done` (#701) |
 | CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
+| CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
 | CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
@@ -159,8 +160,9 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
-| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `todo` |
+| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
+| CC-599 | The scheduled sign-in says what to paste and checks it before it says Saved (#720) | `spec/cli/schedule.md`, `spec/cli.md`, `decisions/`, `src/lib/secure-store.ts`, `src/commands/schedule.ts`, `tests/`, `docs/setup.md` | any time | `done` (#730) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
 ### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `done` (#698)
@@ -410,6 +412,12 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
 - `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
+### CC-601 · Tests that copy a Git folder keep Git's background upkeep off · `done` (#727)
+**Release:** 0.21.0
+**Changelog:** development only: tests no longer fail at random on macOS while Git tidies a folder that a test is copying.
+**Output:** `test-macos` failed on `main` (48324c31) and on #715 in `tests/e2e-rejudge.test.mjs`: after a commit, Git starts its upkeep in the background, and `.git/objects` changed while the test copied it. [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) already has the setting that stops it (`tests/git-env.ts`). Seven test files that run Git didn't load it: they do now, and a test names any later one that doesn't. No product code changes.
+**Acceptance:** the new test fails on `main`, naming the seven files, and passes here; `test`, `test-windows` and `test-macos` pass; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
 ### CC-579 · Plan the agreed architecture review work through beta · `done` (#724)
 **Release:** 0.21.0
 **Changelog:** development only: the twenty findings of the architecture review have tasks and checks from 0.21.0 to the beta.
@@ -531,7 +539,7 @@ The how-to skill's copy of any changed guide line goes with CC-527.
 - Existing or new tests show a current and an older template version read correctly, a Gmail pull refused with the switch off, and a query logged in the home brain and not from a linked repository.
 - Relative links resolve. The leak and PR format checks pass.
 
-### CC-587 · Each connector has a test that only it could fail (AR-18) · `todo`
+### CC-587 · Each connector has a test that only it could fail (AR-18) · `done` (#729)
 **Release:** 0.21.0
 **Changelog:** development only: every app the brain can pull from has tests for its own edge cases beside the rules all of them share.
 **Output:** Reuse the fixtures and fake connectors of the end-to-end run. Open with a table of supported combinations by connector, agent and execution mode, where an unverified one such as Slack in Codex is named as unverified. Then fill the gaps in two sets.
@@ -560,6 +568,23 @@ CC-588 hands this table to the release owner.
 - The reviewer walks one success route and one failure route of each journey named above against the contracts.
 - At the release handoff the owner confirms each item is applied and its diagram matches, or reports it as outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-599 · The scheduled sign-in says what to paste and checks it before it says Saved (#720) · `done` (#730)
+**Release:** 0.21.0
+**Changelog:** `brain schedule token set` says what to paste before it asks, and refuses what isn't a Claude Code sign-in token, keeping the sign-in you had.
+**Output:** Points 1 and 2 of #720, as the author agreed on 2026-12-16; the rest is CC-600. Contract first in `spec/cli/schedule.md` §5.21.8 and `spec/cli.md` §3.10, with [0160](../decisions/0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md) amending 0137 §1, then `src/lib/secure-store.ts` and `src/commands/schedule.ts`.
+- **What to paste.** Before the system's own prompt the command says in plain words to paste the token `claude setup-token` printed, what shows while pasting, that macOS asks twice and calls it a password, and that it is not the computer's password. Windows has the same, in its own prompt's words.
+- **Checked before "Saved".** What is clearly no sign-in token is refused: empty, with spaces, too short, an API key. A new prefix passes. The value refused never becomes the one in use, and an earlier sign-in stays.
+- **Never shown.** The value is in no output, log, error, command line or test output, and the CLI doesn't hold it while it is typed.
+- No network call and no trial sign-in: that is CC-600.
+**Acceptance:**
+- A test on each system shows the text comes before the system's prompt and names the token, what shows while pasting and that it isn't the computer's password; on macOS also that it is asked twice and called a password.
+- Tests refuse an empty value, one with spaces, a short password, a password with accents and an API key. Each says it isn't a sign-in token, leaves an earlier sign-in and `brain.json` as they were, and never says it is saved.
+- Tests accept a token of today's shape and one with another prefix.
+- Tests show a failed prompt, an unreadable value and a write the store doesn't confirm are each reported as not saved, and the last as not known.
+- Tests show the value in no argument, output or error, and the item being checked deleted after each end.
+- The Windows check runs the same list in PowerShell in the Windows CI job.
+- `npm run typecheck`, `npm run lint:comments`, the leak and PR format checks pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
@@ -796,6 +821,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
+| CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 
 ### CC-534 · Plan 0.23.0 after its opening scope review (0142 §10) · `todo`
@@ -998,6 +1024,27 @@ It covers every row of this release and the review's findings to date. It also r
 - The release owner confirms the handoff is applied or reports what is outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
+### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `todo`
+**Release:** 0.23.0
+**Changelog:** Say "schedule my brain", answer one question in plain words, follow one guided step and see that it works before you leave.
+**Output:** The rest of #720, after CC-599's clearer sign-in. Contract first, then the CLI, the skills and the guide, with the same outcome on macOS and Windows.
+- **One guided command** takes the user through the sign-in from start to end, in place of two commands and a secret copied between them. 0137's rules stay: the token never passes through the agent session.
+- **A test run** starts the agent the way the schedule does, changes nothing and answers in plain words: signed in, tools allowed, Notion reachable, backup reachable. It is offered at the end of every install. A check that couldn't be made says so and never counts as passed.
+- **One question in plain words** offers one recommended setup with its times and what the computer needs (on, and logged in). The full `schedule show` text, the model and the permission rules stay behind "show me the details", and an answer about a time says which job it is for.
+- **The end checklist** names the computer, the sign-in, Notion and the next run's day and time, each done or to do.
+- **The cost** of the chosen model is said for the daily job, and a model per job or a ceiling for the catch-up can be set.
+- **`FOLDER_TRUST`** shows only when the folder's trust is missing or can't be checked.
+- **Offered once by the brain** when none is recorded, at a moment that makes sense, such as after the first catch-ups run by hand or after an upgrade. It doesn't wait for setup to be finished, and a no is remembered. What the setup takes is said before it starts, with the choice of no schedule.
+
+**When.** After CC-534, which settles with the author how the test run reaches the sign-in and the apps, since the program itself calls no service (0015), and whether a model or a ceiling is kept per job.
+**Acceptance:**
+- A scenario in each supported agent goes from "schedule my brain" to the end checklist with one question answered and at most one guided step, and no run id, path or permission rule in what the user reads unless they ask.
+- Tests show the test run writes nothing in the brain, Git or Notion, and names each of: a sign-in refused, a tool not allowed, Notion not reachable, the backup not reachable, and a check that couldn't be made.
+- Tests show `FOLDER_TRUST` absent when the folder is trusted, present when it isn't, and present and worded as not known when it can't be checked.
+- Tests show the model or ceiling of one job leaves the other's alone, and that schedules set before this release keep working unchanged.
+- Tests show the offer comes once, also in a brain whose setup isn't finished, and never again after a no.
+- The token is in no output, log, error, command line or agent session.
+- The Windows CI job passes. `npm test`, the leak and PR format checks pass.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 

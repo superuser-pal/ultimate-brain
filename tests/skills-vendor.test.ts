@@ -11,6 +11,9 @@ import { gzipSync } from "node:zlib";
 import { FORK, forkState, PRODUCT, sha, startMock, TOKEN } from "./fixtures/github-mock.mjs";
 import { buildManifest, serializeManifest, type Manifest, type ManifestMeta } from "../src/lib/skills-snapshot.ts";
 import { snapshotCopy, temp } from "./skills-fixtures.ts";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
