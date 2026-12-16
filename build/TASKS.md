@@ -891,7 +891,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 
-### CC-625 · Plan Save this chat, in 0.23.0 · `in progress`
+### CC-625 · Plan Save this chat, in 0.23.0 · `done` (#746)
 **Release:** 0.23.0
 **Changelog:** development only: "Save this chat", a short handoff from Claude or ChatGPT, joins 0.23.0.
 **Output:** planning only, from the author's question and answer of 2026-12-16: decision [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md), its "Amended by" lines in 0142 and 0152, the rows of CC-626 and CC-627, 0.23.0's line in `AGENTS.md`, this file and `docs/roadmap.md`, and the parked idea on old chats in `docs/v2-ideas.md`.
