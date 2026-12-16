@@ -23,7 +23,7 @@ What a note may show is decided first by the eligibility rule (0077), over the w
 The other versions of a source, a meeting and its transcript, a message's attachments, a Document kept whole from a source or promoted from a decision, and the Briefs of a local project or area follow the mark, whichever of them carries it. An ordinary note drawn from a local source doesn't: the session asks, and marks it too if you say so. A note that replaces or absorbs a local one takes the mark.
 
 ### 4. A view that leaves the computer carries neither its text nor its name
-Briefs, the Decision log, an Area's read and the weekly row are written without it. A report about it stays off Notion. Where another note links to it, its title is written as "a note". The cost, accepted: these views are one file each, so the Brief in Git doesn't list it either.
+Briefs, the Decision log, an Area's read and the weekly row are written without it. A report about it stays off Notion. Where another note points to it, by a link, its id, its path or its file name, "a note" is written instead, and no reply gives its id as replaced or replacing. The cost, accepted: these views are one file each, so the Brief in Git doesn't list it either.
 
 ### 5. A note already in Notion
 Nothing more of it is sent, and **its Notion page stays as it is until you remove it**: the brain never deletes, archives or empties it. The session says so when it marks the note. The same holds for your own links to that page, an Area on a project for one: they are not cleared. Example: you mark the project "Office move"; its page keeps last week's text, and you move it to the trash yourself.

@@ -299,10 +299,10 @@ The server for Claude Desktop (cli.md §5.54) is one more reader under §2, with
 
 | Surface | With a local note |
 |---|---|
-| `search_brain`, and `capture`'s near notes | It is left out before any term is counted: no result, count, `could_mean` or snippet. A shared note that links to it is searched and shown with "a note" in place of the link, so its title finds nothing |
+| `search_brain`, and `capture`'s near notes | It is left out before any term is counted: no result, count, `could_mean` or snippet. A shared note that points to it is searched and shown with "a note" in its place (§18.6), so its title finds nothing |
 | `list_current_work`, `get_current_state` | Not listed, counted or named, as the Area, goal, person, decision or question of another note |
 | `read_note`, `get_current_state` with its id | `NOTE_WITHHELD`, `reason` `not_eligible`, with the id asked for and nothing else; `historical` changes nothing |
-| `read_note` of a shared note | Its links to a local note read "a note", a fact whose value is a local person is left out. An id in `supersedes` or `superseded_by` stays: it names nothing, and without it an old note would look current |
+| `read_note` of a shared note | What points to a local note reads "a note" (§18.6), and a fact whose value is a local person is left out. A local note's id is left out of `supersedes` and `superseded_by`, here and in `search_brain`: it would say that a hidden note exists. The brain still counts the relation, so an old note isn't ranked as current, and its `lifecycle` and `assessment` still say where it stands |
 | `brain pack` | Out of both forms, and not in the count of what was left out |
 | `sync render` | §18.4 |
 | `brain views`, `brain area` | Schema §16: no line, count or name, unless the project or area is local itself |
@@ -314,13 +314,21 @@ The server for Claude Desktop (cli.md §5.54) is one more reader under §2, with
 - **A note already published:** its page stays as it is until you remove it. The brain sends nothing more to it, and never deletes, archives or empties it. What you edit there still comes back through `sync plan`, as before.
 - **The one exception is a row's own state.** A meeting or Inbox row that began in Notion gets its Brain Status (and a meeting's Ingested At) when the brain has taken it in, and nothing else, so a catch-up doesn't take it in again.
 - **Another note's relations:** a link to a local note isn't sent. One that is already on the page, and still true in the brain, is left there: clearing an Area on your board would undo your work. One that was never sent isn't a difference when you edit that property in Notion, and for People your edit keeps it.
-- **Another note's text:** a link to a local note becomes "a note", and a "From the brain" line that rests on one is left blank. A fact whose value is a local person isn't in Key Facts.
+- **Another note's text:** what points to a local note becomes "a note" (§18.6), and a "From the brain" line that rests on one is left blank. A fact whose value is a local person isn't in Key Facts.
 - **A view that still rests on one** (written before the mark; `generated_from`, `read_from` or a link) isn't shown: a Brief or Decision log says it is out of date until `brain views` runs, and an Area's read is left out. A read written before 0.21.0, with no `read_from`, is left out when a local note that belongs to the area is as old as the read.
 - **A report that rests on one**, by its `projects`, `area`, sources or links: never published is `skipped`, `LOCAL`; already published, its page shows the withheld notice of cli.md §5.13.1 until it is refreshed without that note.
 - **A weekly review that names one**: never published is `skipped`, `LOCAL`; already published, only its Brain Status is sent.
 
 **18.5 Proposals.** A proposal names a local note when its frontmatter or text holds that note's id, path or Notion page id. It is decided in the session, as any other (0096). It is in no row and no view.
 
-**18.6 What it doesn't do.** It finds ids, pages and links, not names in prose: a shared note whose own sentence says what the local one says still says it. It isn't about Git: the note is pushed to the brain's private repository. And it doesn't hide the note from anyone who can open the brain's folder.
+**18.6 What is found in another note's text, and what isn't.** In every text field of a shared note (title, summary, facts, body, code included), each of these becomes "a note":
+- a link to the local note, in any of Markdown's forms, as a wikilink or as a Notion address;
+- its id, its Notion page id or its source key, typed as plain text;
+- a path to its file, in prose, a code span or an HTML attribute: from the note's own folder, from the brain's root, or whole; URL-encoded or with Windows separators too. A path inside a local project's folder counts, because the folder has the project's name;
+- its file name alone (`<slug>.md`), unless a shared note has a file of the same name: then the path decides. `project.md`, `brief.md` and `decision-log.md` say nothing alone, so they count only with their folder.
+
+A passage mark whose source is local is taken out whole.
+
+**It doesn't find a subject named in another note's own words:** a shared note whose sentence says what the local one says still says it. It isn't about Git: the note is pushed to the brain's private repository. And it doesn't hide the note from anyone who can open the brain's folder.
 
 **18.7 What sets it.** The person's words in a session ("keep this one on my computer"), after which the agent writes the line and says what was already in Notion; or the file itself. Taking the line out makes the note as any other at the next publish. Nothing in Notion sets it, and the brain never proposes it.

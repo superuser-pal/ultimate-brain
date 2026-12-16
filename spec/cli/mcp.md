@@ -97,7 +97,7 @@ One JSON object, as the tool's structured result with its declared output schema
 
 **The text of a note** is changed as a pack's is (§5.48.2, rules 1, 2 and 4: a link to a brain file becomes its text, a bare path to one becomes `a note`, a web link stays). A passage mark stays: the id in it is a source `read_note` can read.
 
-**`supersedes` and `superseded_by` name an id also when the brain withholds that note,** as `query --read` does: an id says nothing of what the note holds, and reading it answers `NOTE_WITHHELD`. Left out, a withheld predecessor would look like no predecessor.
+**`supersedes` and `superseded_by` name an id also when the brain withholds that note,** as `query --read` does: an id says nothing of what the note holds, and reading it answers `NOTE_WITHHELD`. Left out, a withheld predecessor would look like no predecessor. The one exception is a note that stays on your computer: its id is left out ([eligibility.md](../eligibility.md) §18.3).
 
 **Nothing found is a result:** `{ "notes": [], "nothing_found": true }`, from `search_brain` when nothing matches and from `list_current_work` when nothing is current. When files couldn't be read it is `{ "notes": [], "unread": 2 }`, with no `nothing_found`: the brain can't say there is nothing.
 
