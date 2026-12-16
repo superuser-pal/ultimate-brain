@@ -6,6 +6,7 @@
 **§3 amended by:** [0097](0097-easy-setup-on-windows-and-mac-and-markitdown-required.md) (2026-11-16): MarkItDown, with Python, is required for early access like `gh`; the install steps are given for Windows as well as macOS
 **Amends:** [0078](0078-onboarding-and-early-access-in-0-14-0.md) §2, two sentences: "**Optional,** explained and stored as a setting rather than skipped: MarkItDown, the schedule and `gh`" (`gh` is required for early access; MarkItDown and the schedule stay optional) and "a private remote (created with `gh repo create --private` when `gh` is signed in, otherwise the steps)" (for early access, always created with `gh`; the steps for another Git host return at 1.0)
 **Keeps:** every other rule of 0078; 0038's `settings.push` default `auto`; 0040 and 0073 (this product repository's own pull requests, merged by the author on GitHub, are unchanged); Markdown + Git canonical with a private remote (docs/vision.md)
+**Amended by:** [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) (2026-12-16; 0.25.0): §3: the GitHub sign-in comes after the map; the backup is still required and private
 
 ## Context
 

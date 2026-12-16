@@ -86,7 +86,8 @@ The order of decision [0118](../decisions/0118-one-release-per-planned-set-the-r
 | 0.20.0, 0.21.0, 0.22.0 | the short check, in Claude Code (§3) |
 | 0.23.0 | the functional test: the whole end-to-end run, in Claude Code and in Codex (§4). Before its first candidate, [the list](#the-list) is triaged |
 | 0.24.0 | the short check, in Claude Code, and the Spanish retrieval test (§3) |
-| 1.0.0 | on 1.0.0-rc.1: the author's attended setup (U-31), the readiness recheck (U-32), then the beta's invitations (U-28), and the complete native run in both agents (CC-186 with CC-206). 1.0.0 is cut from a candidate that passed that run, once at least 3 testers completed setup with no developer help and used the brain for 2 weeks, with no trust, data-loss or recovery issue open (§6) |
+| 0.25.0 | the short check, in Claude Code, with `--setup-copy` (§3), and the whole journey run by agents on a clean Mac and a clean Windows PC, in both apps and both languages (CC-617; [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §13). On its candidate: the author's attended setup (U-31), then the readiness recheck (U-32). Once it is released, the beta's invitations (U-28) |
+| 1.0.0 | after 0.25.x's fixes, the complete native run in both agents (CC-186 with CC-206), with no trust, data-loss or recovery issue open (0163 §13; [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) §2). The bar of 3 testers for 2 weeks is full production's |
 | a patch | the trust scenarios and the fix's own, [as below](#a-patch-for-a-trust-data-loss-or-recovery-fault) (0118 §1) |
 
 **1. Freeze.** Every task of the release is merged: each row with `**Release:** <version>` in build/TASKS.md is `done` (#N), but the rows that come after the release (step 6). From here until step 5, merge nothing else: the version is released from the candidate's commit.
