@@ -511,7 +511,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
-### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `todo`
+### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `in progress`
 **Release:** 0.21.0
 **Changelog:** `brain upgrade` changes nothing when it can't tell the state of your Git repository, and still works in a folder that has none.
 **Output:** CC-539 made a failed read a failure. This task proves it on the packed CLI before the finding closes. Write one package-level check per case, run it on the 0.21.0 candidate and fix any failure left within this scope. An unknown Git state stops the upgrade before any change. A verified folder without Git keeps today's behavior.
