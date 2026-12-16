@@ -1184,7 +1184,7 @@ A release for a person who pays for Claude or ChatGPT and has never opened a ter
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
-| CC-604 | Plan 0.25.0, from GitHub to your first answer, and the beta on it | this plan, decision 0163, `docs/roadmap.md`, `AGENTS.md` | now | `in progress` |
+| CC-604 | Plan 0.25.0, from GitHub to your first answer, and the beta on it | this plan, decision 0163, `docs/roadmap.md`, `AGENTS.md` | now | `done` (#741) |
 | CC-605 | Installing without a password, tried on a clean Mac and a clean Windows PC | a findings file under `eval/`, this row | first; CC-606 and CC-607 wait for it | `todo` |
 | CC-606 | The contract of the new setup: its steps, coming back and where each thing is | `spec/setup.md`, `spec/cli/status.md`, `spec/capture-and-review.md` | after CC-605; CC-607 to CC-611 wait for it | `todo` |
 | CC-607 | The install script and "your brain is ready", on macOS and Windows | `scripts/` or `src/`, `package.json`, tests, CI | after CC-606 | `todo` |
@@ -1203,7 +1203,7 @@ A release for a person who pays for Claude or ChatGPT and has never opened a ter
 | U-58 | The repository's page on GitHub: description, topics, homepage and social image | GitHub settings | with CC-615 | author's task |
 | U-28, U-31, U-32, U-36 | The beta's checks and invitations, moved here from 1.0.0 | below, under Your tasks | on 0.25.0 and its candidate | author's tasks |
 
-### CC-604 · Plan 0.25.0, from GitHub to your first answer, and the beta on it · `in progress`
+### CC-604 · Plan 0.25.0, from GitHub to your first answer, and the beta on it · `done` (#741)
 **Release:** 0.25.0
 **Changelog:** development only: the version that takes a new person from GitHub to their first answer is planned, and the beta opens on it.
 **Output:** planning only, from the author's grilling session of 2026-12-16 on the onboarding review and on the four moments before it: decision 0163, this section, the rows U-56 to U-58, the beta's rows moved to 0.25.0, and the release tables. No code, spec or skill changes.
