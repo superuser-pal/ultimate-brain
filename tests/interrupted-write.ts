@@ -16,7 +16,7 @@ export async function interrupt(dir: string, write: () => Promise<unknown>, left
   git(dir, "reset", "-q", left === "staged" ? "--soft" : "--mixed", "HEAD~1");
   cpSync(saved, join(dir, "_journal"), { recursive: true });
   await rm(saved, { recursive: true });
-  const names = readdirSync(join(dir, "_journal"));
+  const names = readdirSync(join(dir, "_journal")).filter((name) => name.endsWith(".json"));
   assert.equal(names.length, 1);
   return names[0]!.replace(/\.json$/, "");
 }

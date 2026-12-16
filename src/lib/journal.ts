@@ -10,14 +10,14 @@ import { atomicCreateFile, atomicWriteFile, ensureDirectory } from "./fs-safe.ts
 import { isRecord } from "./input.ts";
 import { appendLog, logAfter, logPath, type LogEntry } from "./log.ts";
 import { compareCodePoints } from "./notes.ts";
-import { attempt, bytesOf, checkKept, namedPaths, putBack, sha, told, undoKept, unknownAfter, writeFailed, type Attempt, type Kept, type Unfinished, type Unresolved, type UnresolvedReason } from "./restoration.ts";
+import { attempt, bytesOf, checkKept, namedPaths, putBack, removeFile, sha, told, undoKept, unknownAfter, writeFailed, type Attempt, type Kept, type Unfinished, type Unresolved, type UnresolvedReason } from "./restoration.ts";
 import { gitUnreadable, isMissing, reasonOf } from "./unreadable.ts";
 import type { Workspace } from "./workspace.ts";
 
 const exec = promisify(execFile);
 const DIR = "_journal";
 const OP_ID = /^op-[0-9a-f]{8}$/;
-const LEFT_BY_A_WRITE = /^\.op-[0-9a-f]{8}\.json\..+\.tmp$/;
+const LEFT_BY_A_WRITE = /^(?:\.gitignore|\.(?:op-[0-9a-f]{8}\.json|\.gitignore)\..+\.tmp)$/;
 
 export interface JournalEntry { path: string; hash: string | null; new: boolean; removed?: true }
 export interface Journal { op: string; written: string; entries: JournalEntry[] }
@@ -59,6 +59,7 @@ export async function assertCleanTree(root: string): Promise<void> {
 
 async function writeJournal(root: string, journal: Journal | { op: string; written: string; kept: unknown[] }): Promise<void> {
   await ensureDirectory(root, DIR);
+  await atomicWriteFile(root, `${DIR}/.gitignore`, "*\n");
   await atomicWriteFile(root, `${DIR}/${journal.op}.json`, `${JSON.stringify(journal, null, 2)}\n`);
 }
 
@@ -144,7 +145,7 @@ async function check(root: string, journal: Journal): Promise<{ undo: Found[]; u
 async function undoPath(root: string, { entry: { path }, head }: Found): Promise<void> {
   if (head !== null) { await git(root, ["restore", "--source=HEAD", "--staged", "--worktree", "--", path]); return; }
   await git(root, ["rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", path]);
-  await rm(join(root, path), { force: true });
+  await removeFile(root, path);
   await pruneEmpty(root, posix.dirname(path));
 }
 
@@ -317,7 +318,7 @@ export async function writeAllOrNone(root: string, files: readonly FileWrite[], 
     }
     for (const path of remove) {
       const entry: Kept = { path, hash: null, before: await before(path) };
-      await rm(join(root, path), { force: true });
+      await removeFile(root, path);
       kept.push(entry);
     }
     if (log.length > 0) {

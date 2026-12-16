@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
@@ -10,6 +10,7 @@ import { openBrain } from "../src/lib/brain.ts";
 import { BrainError } from "../src/lib/errors.ts";
 import { commitJournaled, stagedEntries } from "../src/lib/journal.ts";
 import { appendLog } from "../src/lib/log.ts";
+import { sha, undoKept } from "../src/lib/restoration.ts";
 import { Workspace } from "../src/lib/workspace.ts";
 import { faults, refusingCommits, stuckRestore } from "./faults.ts";
 import { agreeAllNotes, brain, fixtureCopy } from "./helpers.ts";
@@ -29,7 +30,7 @@ const git = (dir: string, ...args: string[]): string => execFileSync("git", args
 const read = (dir: string, path: string): string => readFileSync(join(dir, path), "utf8");
 const there = (dir: string, path: string): boolean => existsSync(join(dir, path));
 const cli = (dir: string, ...args: string[]) => brain([...args, "--brain", dir, "--now", NOW, "--json"]);
-const journals = (dir: string): string[] => there(dir, "_journal") ? readdirSync(join(dir, "_journal")) : [];
+const journals = (dir: string): string[] => there(dir, "_journal") ? readdirSync(join(dir, "_journal")).filter((name) => name.endsWith(".json")) : [];
 
 async function gitBrain(context: TestContext): Promise<string> {
   const dir = await fixtureCopy(context);
@@ -102,6 +103,56 @@ test("a batch that can't be put back names the file, keeps its earlier text, hol
   assert.equal(there(dir, "_journal"), false);
   assert.deepEqual((await cli(dir, "recover")).json.data.recovered, []);
   assert.equal((await cli(dir, "note", "new", "--input", input)).code, 0);
+});
+
+async function stuckInGit(context: TestContext): Promise<{ dir: string; op: string }> {
+  const dir = await gitBrain(context);
+  await writeFile(join(dir, CHANGED), `${read(dir, CHANGED)}${UNCOMMITTED}`);
+  let failing = false;
+  const fault = faults(context, (call, path) => {
+    failing ||= lastFails(call, path) !== undefined;
+    return failing && !path.includes("/_journal/") ? new Error("no more room") : undefined;
+  });
+  const { details } = await failureOf((await staged(dir)).commit(ENTRY, new Date(NOW)));
+  fault.stop();
+  return { dir, op: details.op };
+}
+
+test("the user's own git add -A never takes the journal, in a brain with no line for it in its .gitignore", async (context) => {
+  const { dir, op } = await stuckInGit(context);
+  assert.equal(there(dir, ".gitignore"), false);
+  assert.match(read(dir, `_journal/${op}.json`), /nobody committed/);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-q", "-m", "mine");
+  assert.equal(git(dir, "ls-files", "--", "_journal"), "");
+  assert.equal((await cli(dir, "recover")).code, 0);
+  assert.match(read(dir, CHANGED), /nobody committed/);
+  assert.equal(there(dir, "_journal"), false);
+});
+
+test("a journal that Git already tracks still recovers, and its removal shows as a change", async (context) => {
+  const { dir, op } = await stuckInGit(context);
+  git(dir, "add", "-f", "--", `_journal/${op}.json`);
+  git(dir, "commit", "-q", "-m", "a journal", "--", "_journal");
+  assert.deepEqual((await cli(dir, "recover")).json.data.recovered, [{ op, action: "restored" }]);
+  assert.deepEqual([there(dir, "_journal"), there(dir, CREATED)], [false, false]);
+  assert.match(git(dir, "status", "--porcelain"), new RegExp(`^ D _journal/${op}\\.json$`, "m"));
+});
+
+test("a journal edited to point outside the brain removes nothing there", async (context) => {
+  const dir = await fixtureCopy(context);
+  const outside = join(dir, "..", "outside");
+  await mkdir(outside);
+  await writeFile(join(outside, "mine.md"), "Mine.\n");
+  await symlink(outside, join(dir, "areas", "linked"), "junction");
+  await mkdir(join(dir, "_journal"));
+  for (const path of ["../outside/mine.md", "areas/linked/mine.md"]) {
+    await writeFile(join(dir, "_journal/op-0000aaaa.json"), JSON.stringify({ op: "op-0000aaaa", written: NOW, kept: [{ path, hash: sha("Mine.\n"), before: null }] }));
+    const { error } = (await cli(dir, "recover")).json;
+    assert.deepEqual([error.code, error.details.outcome], ["RECOVERY_NEEDED", "unknown"], path);
+    await assert.rejects(undoKept(dir, { path, hash: sha("Mine.\n"), before: null }), { code: "OUTSIDE_ROOT" }, path);
+    assert.equal(readFileSync(join(outside, "mine.md"), "utf8"), "Mine.\n", path);
+  }
 });
 
 test("a file of the batch that changed meanwhile is kept, and its earlier text stays within reach", async (context) => {

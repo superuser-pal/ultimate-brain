@@ -55,8 +55,17 @@ export async function checkKept(root: string, kept: readonly Kept[]): Promise<{ 
   return { undo, unresolved };
 }
 
+export async function removeFile(root: string, path: string): Promise<void> {
+  try {
+    const { target } = await resolveWritableTarget(root, path);
+    await rm(target, { force: true });
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+  }
+}
+
 export async function undoKept(root: string, { path, before }: Kept): Promise<void> {
-  if (before === null) { await rm(join(root, path), { force: true }); return; }
+  if (before === null) { await removeFile(root, path); return; }
   await ensureDirectory(root, join(path, ".."));
   await atomicWriteFile(root, path, before);
 }
