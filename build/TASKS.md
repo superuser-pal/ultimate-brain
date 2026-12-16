@@ -157,7 +157,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `done` (#736) |
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `done` (#732) |
-| CC-603 | A failed upgrade or link is checked to be put back (#733) | `spec/cli/`, `src/`, `tests/` | after CC-582 and CC-456 | `in progress` |
+| CC-603 | A failed upgrade or link is checked to be put back (#733) | `spec/cli/`, `src/`, `tests/` | after CC-582 and CC-456 | `done` (#738) |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `done` (#735) |
@@ -580,7 +580,7 @@ CC-588 hands this table to the release owner.
 - At the release handoff the owner confirms each item is applied and its diagram matches, or reports it as outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-603 · brain upgrade and brain link check that a failed write was put back (#733) · `in progress`
+### CC-603 · brain upgrade and brain link check that a failed write was put back (#733) · `done` (#738)
 **Release:** 0.21.0
 **Changelog:** When `brain upgrade`, `brain link` or `brain skills` fails halfway, it says whether your files were put back, names any that weren't and tells you the next step.
 **Output:** `brain upgrade` and `brain link` put files back with their own code after a failed write and ignored a step that failed ([#733](https://github.com/superuser-pal/ultimate-brain/issues/733)). Both, and `brain skills own`, `looked` and `product`, which write the same way, now give CC-582's checked result ([0158](../decisions/0158-recovery-undoes-only-what-it-can-prove.md) §2 and §4). Contract first in `spec/cli/recover.md` §5.24.1, `spec/cli/upgrade.md` §5.15, `spec/cli/link.md` §5.12 and `spec/cli/skills.md` §5.52. One mechanism: no second journal, command or setting.
