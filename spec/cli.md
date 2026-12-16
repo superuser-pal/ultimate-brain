@@ -516,6 +516,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.48.1 | The key layer, as a pack reads it | [pack.md](cli/pack.md) |
 | 5.48.2 | The text | [pack.md](cli/pack.md) |
 | 5.48.3 | The destinations | [pack.md](cli/pack.md) |
+| 5.48.4 | Replacing, saving and backing up a pack | [pack.md](cli/pack.md) |
 | 5.49 | `brain mine` | [mine.md](cli/mine.md) |
 | 5.50 | `brain inputs`: the run ledger | [inputs.md](cli/inputs.md) |
 | 5.50.1 | The ledger file | [inputs.md](cli/inputs.md) |
