@@ -7,7 +7,7 @@ Text that comes into the brain was often written by someone else. `brain-reader`
 - **The reader:** the text of a new input. One reader per input (a meeting, an Inbox row with its attachments, a file), one per batch of rows from a connected database or of items pulled from Drive, Slack, Teams or Google Calendar, or one per labelled Gmail thread. A catch-up may run up to 4 at a time. A Gmail thread's reader fetches its labelled messages itself, by id ([pull.md](pull.md) step 5): the session never holds the mail.
 - **The session itself:** a selected input (its ids and passages come from `brain source extract-plan`, [selection.md](selection.md)), and a re-read (only the lines `brain source diff` gives).
 - **No other sub-agent** is ever given source text.
-- **When the reader can't start, and always in Codex,** the session reads the text itself, one input after another, with the same rules. That is never a reason to skip an input.
+- **When the reader can't start, and always in Codex,** the session reads the text itself, one input after another, with the same rules. That is never a reason to skip an input. **Labelled Gmail is the exception:** in Claude Code, a thread whose reader can't start waits for the next pull, and the session never opens it ([pull.md](pull.md) step 5).
 
 ## What the session does first
 

@@ -126,7 +126,7 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Pause the schedule while you're away | **“Pause my schedule until Monday.”** / **“Resume my schedule.”** |
 | Deal with a run that was missed | **“Catch up”** or **“Weekly review”** to run it now, or **“Skip it.”** |
 | See what waits under the prompt | **“Show my brain in the status line.”** / **“Remove it.”** |
-| Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. |
+| Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. If you changed the old pack by hand, it asks before replacing it. |
 | Use your brain from Claude Desktop | Install the extension (full guide, **Your brain in Claude Desktop**), then say **“Switch on Claude Desktop.”** |
 | Change how a skill works, for your brain only | **“Change how catch-up works.”** An upgrade never overwrites your version; **“Show what changed in brain-catch-up”** compares it with the product's. |
 | Let the brain read a Notion database of yours | **“Connect my Reading list database.”** Then tick **For the brain** on the rows to take in. |

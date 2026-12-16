@@ -98,4 +98,4 @@ Read [references/report.md](references/report.md) before step 1, and follow it f
 - **Don't present a superseded or contested value as current.** The user acts on what you call current. Give the current value, and name the old one as history or both disputed values as contested.
 - **Don't grep, list or open the brain's note files for an answer.** Search with `brain query --candidates` and `brain recall --search`, read with `brain query --read`.
 - **Don't read the whole brain.** Search, then read a few notes; read more only when those point to them.
-- **Don't edit anything,** including a "fix" you notice: answering is read-only (AGENTS.md rule 9), so a question never changes what the brain holds. Report it instead; the user can change it through a proposal or in Notion.
+- **Don't edit anything,** including a "fix" you notice: answering changes no knowledge (AGENTS.md rule 9). Report it instead; the user can change it through a proposal or in Notion.

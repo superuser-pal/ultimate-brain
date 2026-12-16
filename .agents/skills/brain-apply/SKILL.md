@@ -59,6 +59,8 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | an `add_to_note` with `section: from_the_brain` | `From the brain, add to the end of <Document>?`, each line of its `content` lettered with the note it cites, then `All, all except …, none, or later?` (brain-ingest references/task-document.md). All: `approve`. All except: `reject` it and write one new `add_to_note` with the lines kept, approved in the same `apply`. None: `reject` |
 | any other pending proposal (an `add_link` or `add_to_note` of its own, a fact with no `before` written before 0.16.0) | what it adds |
 
+**An item with `withheld`** holds something the user excluded after it was proposed. Ask it as usual, with the words the list gives in its place (`a value you excluded`, `a line you excluded`), and say that they excluded what it would replace. A yes applies the new one. Don't look the old one up, and don't say "withheld" to the user.
+
 A **grouped link item** ("People on Pilot rollout: + Ana Ruiz, + Lee Chen") is one letter, decided whole. Never offer to turn down one link of a group. When the user names one ("not Lee"), say the item goes in or out whole, and ask: accept it, or turn it down (and say which link to add on its own).
 
 **Held proposals** (`held`) are not questions: say `<n> more rest on content you excluded, so they can never be applied. Reject them?` and, on a yes, reject them together. Never look up a held proposal's title, value or text anywhere (its file, Notion, an earlier list): show its kind and target only.
@@ -126,7 +128,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
 
 1. **Read the results** of each item:
    - **`applied`:** done. **`awaiting_notion`:** an approved `notion_change`; carry out its write ("Notion writes"). Without Notion reachable, leave it: the proposal stays `approved` and the next run carries it out.
-   - **`closed`:** a rejection, `STALE_PROPOSAL` (the note changed since: tell the user its current value) or `SOURCE_EXCLUDED` (it rested on content the user excluded: say so without its wording).
+   - **`closed`:** a rejection, `STALE_PROPOSAL` (the note changed since: tell the user its current value as `brain query --read` returns it; when the user excluded it, say so and never the value) or `SOURCE_EXCLUDED` (it rested on content the user excluded: say so without its wording).
    - **`review_notes`** results list `notes` (`reviewed`, `archived`, `kept_draft`, `unchanged`), `changes` (`applied`, `dropped`, `deferred`, `rejected`) and `deferred` (the new pending proposal holding what was left for later). Name the `kept_draft`, `unchanged`, dropped and deferred items once, under Check.
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
 2. **Rebuild:** `brain index`, `brain views`, `brain lint`. If lint reports an error in a file this run changed, stop and report; don't commit.
@@ -138,7 +140,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
    Needs you: 3 decisions still wait
    Next: say "more", or "what needs my decision" later
    ```
-   Below them, only when there is something: **Fixes** (each correction you read, repeated back: "2: budget set to 90000 EUR") and **Check** (stale items with the current value, deferred items, failures). Never ids, paths or commands. Then the backup line (brain-setup references/backup.md, "The report's last line").
+   Below them, only when there is something: **Fixes** (each correction you read, repeated back: "2: budget set to 90000 EUR") and **Check** (stale items with the current value unless the user excluded it, deferred items, failures). Never ids, paths or commands. Then the backup line (brain-setup references/backup.md, "The report's last line").
 
 ## Notion writes
 
