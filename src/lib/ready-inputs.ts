@@ -40,7 +40,7 @@ export class ReadyRows {
     if (!Object.hasOwn(properties, "Brain Status")) return undefined;
     const edited = utc(page.last_edited_time);
     if (edited === null) return { pointer: `${pointer}/last_edited_time`, message: "must be a timestamp" };
-    const ready = READY[database].has(properties["Brain Status"]) && !(database === "inbox" && NOT_CAPTURES.has(properties.Kind));
+    const ready = READY[database].has(properties["Brain Status"]) && !(database === "inbox" && (NOT_CAPTURES.has(properties.Kind) || (!filled(properties["Brain ID"]) && filled(properties["Submission ID"]))));
     const date = database === "meetings" && isRecord(properties.Date) ? utc(properties.Date.start) : null;
     const at = date ?? utc(page.created_time);
     if (ready && at === null) return { pointer: `${pointer}/created_time`, message: "must be a timestamp" };

@@ -98,7 +98,7 @@ function shape(database: string, properties: Record<string, unknown>, config: Sn
   const brainId = properties["Brain ID"];
   const isReport = typeof brainId === "string" && brainId.startsWith("vw-");
   if (database === "inbox") {
-    if (blank(brainId)) return undefined;
+    if (blank(brainId)) return blank(properties["Submission ID"]) ? undefined : pick(properties, ["Submission ID"]);
     if (isReport) { const report = reportRow(properties); if (report !== undefined) return report; }
     return properties["Document asked"] === true ? pick(properties, ["Brain ID", "Document asked", "Only keep"]) : pick(properties, ["Brain ID"]);
   }
@@ -241,6 +241,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
     const key = compactId(row.page_id);
     if (extraPages.has(key)) { problems.push({ pointer, message: `page ${row.page_id} is twice in the rows files` }); continue; }
     extraPages.add(key);
+    if (row.database === "inbox" && Object.hasOwn(row.properties, "Submission ID")) { problems.push({ pointer, message: "submission receipts require an Inbox query reply" }); continue; }
     const base = fromReplies.get(key);
     if (base === undefined) { rows.set(key, row); continue; }
     if (base.database !== row.database) { problems.push({ pointer: `${pointer}/database`, message: `page ${row.page_id} is a ${base.database} row in a query reply` }); continue; }

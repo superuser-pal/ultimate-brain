@@ -114,7 +114,7 @@ test("sync properties lists, per database a pull reads, the properties sync snap
     areas: ["Name", "Summary", "Brain ID", "Domain", "Archived"],
     documents: ["Name", "Summary", "Lifecycle", "Brain ID", "Project", "Area", "Accepted", "Refresh asked", "Refresh", "What to fix"],
     goals: ["Name", "Summary", "Brain ID", "Why", "Deadline", "Area", "Status", "Progress", "Archived"],
-    inbox: ["Brain ID", "Document asked", "Only keep", "Refresh asked", "Refresh", "What to fix"],
+    inbox: ["Brain ID", "Document asked", "Only keep", "Submission ID", "Refresh asked", "Refresh", "What to fix"],
     key_results: ["Name", "Kind", "Goal", "Start", "Current", "Target", "Unit", "Done", "Due"],
     orgs: ["Name", "Summary", "Brain ID", "Relationship", "Website", "Archived"],
     people: ["Name", "Summary", "Lifecycle", "Brain ID", "Role", "Org", "Email"],

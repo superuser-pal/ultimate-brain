@@ -12,6 +12,7 @@
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
 import { spawnSync } from "node:child_process";
+import { checkPreparedEdit } from "./prepared-edit.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -43,7 +44,7 @@ export function uncommitted(brain, path) {
 }
 
 export function scenarios() {
-  const list = [];
+  const list = [{ id: "prepared-edit-receipts", title: "Two button receipts save one prepared fact", since: "0.24.0", run: "none", reads: ["git"], judge: ({ cliAt }) => checkPreparedEdit(cliAt) }];
 
   // ---- Without a model (0118 §5, first bullet) ---------------------------------------------------------------------
   list.push({

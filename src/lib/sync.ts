@@ -1,3 +1,4 @@
+import { receiptProblem, submissionKey } from "./prepared-edit.ts";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
@@ -55,6 +56,7 @@ export interface SyncPlan {
   withdrawn: Withdrawn[];
   tracked_tasks: PlannedTrackedTask[];
   decisions: DecisionInput[];
+  receipts?: Array<{ submission: string; proposal: string; target: string; pages: string[] }>;
   document_requests: Array<{ page_id: string; source: string; files: string[]; only_keep: string | null; existing?: string[] }>;
   task_documents: TaskDocumentRequest[];
   task_areas: TaskArea[];
@@ -386,6 +388,25 @@ function planWeekly(workspace: Workspace, row: SnapshotRow, note: Note, out: Syn
 }
 
 function planInbox(workspace: Workspace, row: SnapshotRow, out: SyncPlan): void {
+  if (Object.hasOwn(row.properties, "Submission ID")) {
+    const submission = submissionKey(row.properties["Submission ID"]);
+    const matches = submission && workspace.notes.filter((note) => isRecord(note.attributes.receipt_binding) && note.attributes.receipt_binding.submission === submission);
+    if (!submission || !matches || matches.length !== 1) {
+      out.conflicts.push(conflict(row, "UNKNOWN_SUBMISSION", "Receipt needs one matching prepared edit"));
+      return;
+    }
+    const note = matches[0]!;
+    const problem = receiptProblem(workspace, note, submission);
+    if (problem === "ALREADY_TERMINAL_OR_DECIDED") out.ignored.push(ignoredRow(row, problem));
+    else if (problem) out.conflicts.push(conflict(row, problem, "The prepared edit needs review"));
+    else {
+      const receipts = out.receipts ??= [];
+      const existing = receipts.find((item) => item.submission === submission);
+      if (existing) existing.pages.push(row.page_id);
+      else receipts.push({ submission, proposal: note.id, target: String(note.attributes.target), pages: [row.page_id] });
+    }
+    return;
+  }
   const modules = modulesOf(workspace.config);
   const brainId = property(row.properties, "Brain ID");
   const note = typeof brainId === "string" && brainId !== "" ? workspace.get(brainId) : undefined;
@@ -531,7 +552,7 @@ export function pullProperties(config: Record<string, unknown>): Record<string, 
   const mapped = isRecord(tasks.properties) ? tasks.properties : {};
   const out: Record<string, string[]> = {};
   for (const database of expectedDatabases(config).filter((name) => name !== "tasks")) {
-    if (database === "inbox") { out.inbox = ["Brain ID", "Document asked", "Only keep", ...REPORT_ASKS]; continue; }
+    if (database === "inbox") { out.inbox = ["Brain ID", "Document asked", "Only keep", "Submission ID", ...REPORT_ASKS]; continue; }
     if (database === "key_results") { out.key_results = [...KEY_RESULT_PROPERTIES]; continue; }
     const compared = brainProperties(database).map(([name]) => name);
     const common = compared.filter((name) => COMMON_PROPERTIES.has(name));
@@ -661,8 +682,9 @@ function wordingItemProblems(item: Record<string, unknown>, at: string): InputPr
 
 export function parsePlan(input: unknown): SyncPlan {
   if (!isRecord(input)) assertNoProblems([{ pointer: "", message: "must be an object" }]);
-  const p = input as Record<string, unknown>; const problems = unknownKeys(p, ["binding", "as_of", "create", "updates", "corrections", "withdrawn", "tracked_tasks", "decisions", "document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched", "conflicts", "ignored"], "");
+  const p = input as Record<string, unknown>; const problems = unknownKeys(p, ["receipts", "binding", "as_of", "create", "updates", "corrections", "withdrawn", "tracked_tasks", "decisions", "document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched", "conflicts", "ignored"], "");
   for (const key of ["document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched"]) if (p[key] !== undefined && !Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
+  if (p.receipts !== undefined && (!Array.isArray(p.receipts) || !p.receipts.every((r) => isRecord(r) && submissionKey(r.submission) === r.submission && typeof r.submission === "string" && typeof r.proposal === "string" && typeof r.target === "string" && Array.isArray(r.pages) && r.pages.length && r.pages.every((page) => typeof page === "string")))) problems.push({ pointer: "/receipts", message: "invalid prepared receipt" });
   if (!isTimestamp(p.as_of)) problems.push({ pointer: "/as_of", message: "must be an ISO 8601 UTC timestamp" });
   for (const key of ["create", "updates", "corrections", "decisions", "conflicts", "ignored"]) if (!Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
   for (const key of ["withdrawn", "tracked_tasks"]) if (p[key] !== undefined && !Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
