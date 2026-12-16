@@ -657,6 +657,19 @@ CC-588 hands this table to the release owner.
 - A test shows `r-scheduled-catch-up`'s checks fail by name on a run whose Notion part was skipped.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
 
+### CC-633 · The no-file-read check lets a short commit list and the rule files through · `in progress`
+**Release:** 0.21.0
+**Changelog:** The end-to-end run no longer fails a session for listing its last commits with their file names, or for showing the rule files of your connected apps all at once.
+**Output:** Found by the short check on 0.21.0-rc.1: connected-app sessions failed the no-file-read check ([spec/eligibility.md](../spec/eligibility.md) §12 item 4) on commands that show no note. Contract first in `eval/e2e/README.md` ("On every agent session"), then `eval/memory-0.12/native/lib/classify.mjs`.
+- **`git log` with file names** is bookkeeping, as `git show --stat` is, when it names a count of at most 10 commits and, besides it, only single commits and options that shape a commit's line. Anything else beside `--stat`, `--name-only` or `--name-status` stays a read.
+- **A glob in `_connected/` or `_weekly/`** is read as the shell expands it, through the `files` seam: no read only when every entry it matches is that folder's JSON run state, links followed. `*.json` is expanded too, so a link to a note among them is now a read.
+- **Unchanged:** `git diff` of the whole tree is a read, and a saved run judged again keeps a recorded read when its saved brain can't show what a glob matched ([0083](../decisions/0083-release-on-a-reviewed-reading-when-the-scorer-fails-a-smoke-run.md) §4).
+**Acceptance:**
+- A test holds the exact command shapes of the short check that are no read, and each near miss of both rules as a read: no count or a larger one, a path, a range, `--all`, `--follow`, `-L`, `-S`, `-G`, a patch option; a note, `notes.md`, a subfolder and a link to a note among a glob's matches, and a glob whose folder is a pattern.
+- A test shows the glob reads its names through the `files` seam. The existing tests of the check pass unchanged.
+- On the short check's saved traces, the two sessions with only these commands have no read, the two refused pulls are still flagged for `git diff` alone, and no other finished session's verdict changes.
+- `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
+
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10), by explicit roadmap change.** It opens with CC-529, a measured trial of a program that reads and writes Notion, which ends in a decision to amend [0015](../decisions/0015-notion-access-via-mcp.md) or keep it; until then 0015 stands and nothing in the CLI calls Notion. CC-528 then plans the release with the author. Rows moved here keep their text. An adapter in code, publication as one state machine and the build of CC-520's design are rows only after CC-528. Any skill text goes in 0.22.0's own fork release.
