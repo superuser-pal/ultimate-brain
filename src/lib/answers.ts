@@ -12,6 +12,7 @@ import { keyRules, selectKeyLayer, type KeyLayer, type KeyRule } from "./key-lay
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
+import { localNotes, type LocalNotes } from "./reach.ts";
 import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type PackMemory, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
 import { checkOf } from "./searchable.ts";
@@ -44,7 +45,8 @@ export interface WholeKeyLayer { rules: KeyRule[]; memories: PackMemory[]; layer
 
 export async function findCandidates(brain: Brain, caller: AnswerCaller, args: { question: string; types: ReadonlySet<QueryType>; limit: number; toCarry?: boolean }): Promise<Answer<Candidates>> {
   const opened = await openWithRule(brain, caller, false);
-  const { notes, warnings, unread, context, rule } = opened;
+  const { warnings, unread, context } = opened;
+  const { notes, rule } = args.toCarry === true ? withoutLocal(opened) : opened;
   const tokens = queryTerms(args.question);
   const carry = args.toCarry === true ? carriersFrom(brain, opened) : null;
   const found = searchCandidates(notes, tokens, args.types, context, rule.eligible, carry === null ? undefined : { first: args.limit, carry: carry.lines });
@@ -53,6 +55,7 @@ export async function findCandidates(brain: Brain, caller: AnswerCaller, args: {
     carry === null || named.title === null ? named : { ...named, title: carry.line(named.title, byId.get(named.id)!.path) };
   const candidates = found.candidates.slice(0, args.limit).map((candidate): FoundNote => {
     if (carry === null) return candidate;
+    if (opened.local.has(candidate.superseded_by)) delete candidate.superseded_by;
     const { path, attributes } = byId.get(candidate.id)!;
     return worded({
       ...candidate, summary: candidate.summary === null ? null : carry.line(candidate.summary, path),
@@ -71,10 +74,18 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   const read = readNotes(notes, args.ids, rule.eligible, rule.viewWithheld);
   if (args.toCarry !== true) return { data: { context, notes: read }, warnings, unread: unread.length };
   const carry = carriersFrom(brain, opened);
+  const { local } = opened;
+  const { rule: ruleToCarry } = withoutLocal(opened);
   const byId = new Map(notes.map((note) => [note.id, note]));
-  const shown = (id: string): Note | null => { const note = byId.get(id); return note === undefined ? null : rule.eligible(note); };
+  const shown = (id: string): Note | null => { const note = byId.get(id); return note === undefined ? null : ruleToCarry.eligible(note); };
   return {
-    data: { context, notes: read.map((note) => (note.status === "ok" ? { ...note, carried: carriedNote(byId.get(note.id)!, shown(note.id)!, shown, carry) } : note)) },
+    data: { context, notes: read.map((note) => {
+      if (local.has(note.id)) return { id: note.id, status: "withheld", reason: "not_eligible" };
+      if (note.status !== "ok") return note;
+      const { superseded_by: newer, ...rest } = note;
+      const carried = carriedNote(byId.get(note.id)!, shown(note.id)!, shown, carry);
+      return { ...rest, ...(newer === undefined || local.has(newer) ? {} : { superseded_by: newer }), carried: { ...carried, supersedes: carried.supersedes.filter((id) => !local.has(id)) } };
+    }) },
     warnings, unread: unread.length,
   };
 }
@@ -83,7 +94,7 @@ export async function openingPack(brain: Brain, caller: AnswerCaller, args: { bu
   const opened = await openBrainFor(brain, caller);
   const { notes, loaded, warnings, unread, root, identity } = opened;
   const work = await readWork(root, notes, brain.config);
-  return { data: buildPack({ notes, loaded, caller: identity, work, budget: args.budget, ...(args.task === undefined ? {} : { task: args.task }), ...(args.toCarry === true ? { carried: carriersFrom(brain, opened).line } : {}) }), warnings, unread: unread.length };
+  return { data: buildPack({ notes, loaded, caller: identity, work, budget: args.budget, ...(args.task === undefined ? {} : { task: args.task }), ...(args.toCarry === true ? { carried: carriersFrom(brain, opened).line, local: opened.local } : {}) }), warnings, unread: unread.length };
 }
 
 export async function findMemories(brain: Brain, caller: AnswerCaller, args: { query: string; limit: number; includeSuperseded: boolean }): Promise<Answer<Search>> {
@@ -94,6 +105,7 @@ export async function findMemories(brain: Brain, caller: AnswerCaller, args: { q
 export async function listReach(brain: Brain, caller: AnswerCaller, args: { toCarry?: boolean } = {}): Promise<Answer<Reach>> {
   const opened = await openBrainFor(brain, caller);
   const { notes, loaded, warnings, unread, root, identity } = opened;
+  const leaves = (id: string): boolean => args.toCarry !== true || !opened.local.has(id);
   const rules = await readMyRules(brain.root);
   const carried = args.toCarry === true ? carriersFrom(brain, opened).line : null;
   const inBrain = (await realpath(root)) === (await realpath(brain.root));
@@ -104,8 +116,8 @@ export async function listReach(brain: Brain, caller: AnswerCaller, args: { toCa
       rules_block: RULES_BLOCK_LINE,
       rules: carried === null ? rules : rules.map((rule) => carried(rule, "AGENTS.md")),
       rules_apply_here: inBrain,
-      memories: listMemories(notes, loaded, identity),
-      track: trackLists(notes, loaded, identity, inBrain),
+      memories: listMemories(notes, loaded, identity).filter(({ id }) => leaves(id)),
+      track: trackLists(notes, loaded, identity, inBrain).filter(({ area }) => leaves(area)),
     },
     warnings, unread: unread.length,
   };
@@ -113,45 +125,55 @@ export async function listReach(brain: Brain, caller: AnswerCaller, args: { toCa
 
 export async function keyLayer(brain: Brain, caller: AnswerCaller): Promise<Answer<KeyLayer>> {
   const opened = await openBrainFor(brain, caller);
-  return { data: layerOf(brain, opened, carriersFrom(brain, opened).line), warnings: opened.warnings, unread: opened.unread.length };
+  return { data: layerOf(brain, opened, carriersFrom(brain, opened).line, opened.local), warnings: opened.warnings, unread: opened.unread.length };
 }
 
 export async function wholeKeyLayer(brain: Brain, caller: AnswerCaller): Promise<Answer<WholeKeyLayer>> {
   const opened = await openBrainFor(brain, caller);
-  return { data: await wholeLayerOf(brain, opened), warnings: opened.warnings, unread: opened.unread.length };
+  return { data: await wholeLayerOf(brain, opened, opened.local), warnings: opened.warnings, unread: opened.unread.length };
 }
 
-export async function checkedKeyLayer(brain: Brain, today: string): Promise<Answer<WholeKeyLayer & { checks: LayerCheck[] }>> {
+export async function checkedKeyLayer(brain: Brain, today: string, args: { toCarry?: boolean } = {}): Promise<Answer<WholeKeyLayer & { checks: LayerCheck[] }>> {
   const opened = await openBrainFor(brain, "the brain itself");
-  const whole = await wholeLayerOf(brain, opened);
+  const left = args.toCarry === true ? opened.local : undefined;
+  const whole = await wholeLayerOf(brain, opened, left);
   const exclusions = contextFor(opened.notes, opened.loaded);
-  const eligible = opened.notes.filter((note) => nothingRestricted(note, exclusions));
+  const eligible = (left?.shared(opened.notes) ?? opened.notes).filter((note) => nothingRestricted(note, exclusions));
   const checks = checkLayer({ ...whole.layer, memories: whole.memories }, eligible, brain.config, today);
   return { data: { ...whole, checks }, warnings: opened.warnings, unread: opened.unread.length };
 }
 
 type Opened = Awaited<ReturnType<typeof openBrainFor>>;
 
-function layerOf(brain: Brain, { notes, loaded }: Opened, carried: CarriedText): KeyLayer {
+function layerOf(brain: Brain, { notes, loaded }: Opened, carried: CarriedText, left?: LocalNotes): KeyLayer {
   const exclusions = contextFor(notes, loaded);
-  return selectKeyLayer(notes, (note) => nothingRestricted(note, exclusions), brain.config, carried);
+  const restricted = new Set(notes.filter((note) => !nothingRestricted(note, exclusions)).map((note) => note.id));
+  return selectKeyLayer(left === undefined ? notes : left.shared(notes).map(left.strip), (note) => !restricted.has(note.id), brain.config, carried);
 }
 
-async function wholeLayerOf(brain: Brain, opened: Opened): Promise<WholeKeyLayer> {
-  const carried = carriersFrom(brain, opened).line;
+async function wholeLayerOf(brain: Brain, opened: Opened, left?: LocalNotes): Promise<WholeKeyLayer> {
+  const carried = carriersFrom(brain, opened, left === undefined).line;
   const { notes, loaded, identity } = opened;
-  const pack = buildPack({ notes, loaded, caller: identity, work: { work: [], unread: null }, budget: Infinity, carried });
+  const pack = buildPack({ notes, loaded, caller: identity, work: { work: [], unread: null }, budget: Infinity, carried, ...(left === undefined ? {} : { local: left }) });
   return {
     rules: keyRules((await readMyRules(brain.root)).map((rule) => carried(rule, "AGENTS.md"))),
     memories: pack.memories.filter((memory) => memory.scope === "general"),
-    layer: layerOf(brain, opened, carried),
+    layer: layerOf(brain, opened, carried, left),
   };
 }
 
-function carriersFrom(brain: Brain, { notes, loaded, identity, leftOut }: Opened): Carriers {
+function withoutLocal({ notes, rule, local }: Awaited<ReturnType<typeof openWithRule>>): { notes: Note[]; rule: Rule } {
+  const eligible = (note: Note): Note | null => {
+    const kept = local.has(note.id) ? null : rule.eligible(note);
+    return kept === null ? null : local.strip(kept);
+  };
+  return { notes: local.shared(notes), rule: { ...rule, eligible } };
+}
+
+function carriersFrom(brain: Brain, { notes, loaded, identity, leftOut, local }: Opened, carriesLocal = false): Carriers {
   const { eligible } = ruleFor(brain.root, notes, loaded, identity, false);
   const exclusions = contextFor(notes, loaded);
-  const keptOut = notes.filter((note) => eligible(note) === null || !nothingRestricted(note, exclusions)).map((note) => note.path);
+  const keptOut = notes.filter((note) => eligible(note) === null || !nothingRestricted(note, exclusions) || (!carriesLocal && local.has(note.id))).map((note) => note.path);
   const paths = notes.map((note) => note.path);
   const names = namesIn(brain.root);
   return { line: carriedText(brain.root, paths, [...keptOut, ...leftOut], names), lines: carriedLines(brain.root, paths, [...keptOut, ...leftOut], names) };
@@ -166,7 +188,7 @@ async function openBrainFor(brain: Brain, caller: AnswerCaller) {
   guardAnswers(brain);
   const { root, caller: identity } = caller === "the brain itself" ? { root: brain.root, caller: { ...NO_CALLER } } : await readCaller(caller.folder);
   const { notes, problems } = await scanNotes(brain.root);
-  return { notes, loaded: requireSuppressions(brain.root), warnings: leftOutCounts(problems), leftOut: problems.map((problem) => problem.path), unread: problems.filter(({ code }) => code === "UNREADABLE" || code === "UNPARSEABLE"), root, identity };
+  return { notes, local: localNotes(notes), loaded: requireSuppressions(brain.root), warnings: leftOutCounts(problems), leftOut: problems.map((problem) => problem.path), unread: problems.filter(({ code }) => code === "UNREADABLE" || code === "UNPARSEABLE"), root, identity };
 }
 
 async function openWithRule(brain: Brain, caller: AnswerCaller, historical: boolean) {

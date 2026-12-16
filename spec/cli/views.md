@@ -8,6 +8,8 @@ brain views [--project <id> | --area <id>] [--check]
 
 Regenerates `brief.md` and `decision-log.md` for every project (in `projects/` and `archive/projects/`), or one project, and `areas/briefs/<slug>.md` for every area, per schema §16 (CX-07, 0041). Reports are never touched. Creates missing view files (with a new `vw-` id). Replaces only the generated block; the `@user` block is preserved byte for byte. Idempotent per schema §16. An existing view file without exactly one well-formed `@generated` block is **not** rewritten (it may hold your text): it is listed in `errors` as `{path, reason: "MARKERS_INVALID"}` and the command exits 1.
 
+A note with `reach: local` is in no view of a project or area that is published (0.21.0; schema §16, [eligibility.md](../eligibility.md) §18).
+
 ```json
 { "data": {
     "projects": 1,

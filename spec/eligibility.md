@@ -25,7 +25,7 @@ Evidence is **eligible** for a caller when all three hold, and an agent uses evi
    - a memory: `reviewed` and superseded by nothing (memory.md §2 rules 1 and 2), except in the historical read (§5);
    - a proposal: **never** evidence. Its change is not in the brain until it is applied (0003), and it may propose what its evidence no longer supports. No answer surface searches or returns one: `query --types` doesn't take `proposal` (CC-502), and `query --read` withholds it;
    - a view (Brief, Decision log, area Brief, report): navigation, never evidence (schema §4); §8 decides when it may be shown at all.
-2. **Reach** (0009): a memory reaches the caller by memory.md §2.1's table, default deny. Knowledge notes, sources and views have no reach: a project or area on them only ranks (cli.md §5.13 step 4).
+2. **Reach** (0009): a memory reaches the caller by memory.md §2.1's table, default deny. Knowledge notes, sources and views have no reach of this kind: a project or area on them only ranks (cli.md §5.13 step 4). The frontmatter field `reach` is another thing: §18.
 3. **Exclusion** (0055): capture-and-review §5.1's algorithm leaves the claim in. A claim with no live passage is restricted; a note with nothing eligible left, or with unmappable text in the lineage of a changed input, is restricted whole.
 
 **Ordinary approval never overrides an exclusion** (0077 §1). An Approve, an Accept, a `reviewed` lifecycle or a reconciled cleanup does not make an excluded passage live again; only a Restore item does (capture-and-review §5.2).
@@ -281,3 +281,54 @@ The server for Claude Desktop (cli.md §5.54) is one more reader under §2, with
 - **A withheld note is an error,** with the id the app gave and the reason, and nothing else (§6 rule 1). In a list it is not there and not counted. A note in the awaiting-cleanup form is shown by its `cite` (§6 rule 3), and never named as near a capture.
 - **The private-content scan comes after this rule** (cli.md §5.54.5). It can only take away: an answer it lets pass is one this rule already allowed.
 - **What an app returns is not evidence.** A capture is a file outside the brain until the user takes it in; then it is a source like any other (§10).
+
+## 18. A note that stays on your computer (`reach: local`, 0.21.0, decision [0157](../decisions/0157-one-field-keeps-a-note-on-your-computer.md))
+
+`reach: local` (schema §3.1) keeps a note off every surface that leaves the computer: Notion, the local server (§17) and the context packs. The agent in a brain session reads it as before: `query`, `recall`, `reflect`, `status`, `index.md` and the proposals don't change, and neither does a linked repository's session on this computer. What only this computer keeps or moves doesn't change either: the count of memories delivered (memory.md §9) and `inputs move` (cli.md §5.50.8).
+
+**18.1 It only removes.** §2 decides first, over every note of the brain, the local ones included. Then each surface below drops what is local from what §2 left. So the field never makes a withheld note visible, and a local source still counts in the lineage of what rests on it.
+
+**18.2 Which notes are local.**
+- A note with `reach`, whatever its value: what can't be understood is kept in.
+- The same text elsewhere in the brain, in both directions: the versions of a source (`replaces`, `checked_from`), a meeting and its transcript (`source`), a Document kept whole and its source, a Document promoted from a decision and that decision.
+- The attachments of a local source (`attached_to`).
+- The views of a local project or area (`brief`, `decision_log`, `area_brief`, `area_read`).
+- Not local: an ordinary note drawn from a local source. The session asks about it. A note that supersedes a local one, or that one is merged into, gets the field written when the proposal is applied (cli.md §5.7).
+
+**18.3 What each surface does.**
+
+| Surface | With a local note |
+|---|---|
+| `search_brain`, and `capture`'s near notes | It is left out before any term is counted: no result, count, `could_mean` or snippet. A shared note that points to it is searched and shown with "a note" in its place (§18.6), so its title finds nothing |
+| `list_current_work`, `get_current_state` | Not listed, counted or named, as the Area, goal, person, decision or question of another note |
+| `read_note`, `get_current_state` with its id | `NOTE_WITHHELD`, `reason` `not_eligible`, with the id asked for and nothing else; `historical` changes nothing |
+| `read_note` of a shared note | What points to a local note reads "a note" (§18.6), and a fact whose value is a local person is left out. A local note's id is left out of `supersedes` and `superseded_by`, here and in `search_brain`: it would say that a hidden note exists. The brain still counts the relation, so an old note isn't ranked as current, and its `lifecycle` and `assessment` still say where it stands |
+| `brain pack` | Out of both forms, and not in the count of what was left out |
+| `sync render` | §18.4 |
+| `brain views`, `brain area` | Schema §16: no line, count or name, unless the project or area is local itself |
+| `brain weekly` | No change, finding, cluster, correction, clean-up item, carried item or count names one; `weekly record` refuses a line that links to one and a proposal about one. A correction that touches one isn't checked by the weekly review |
+| `sync tasks`, `source check` | Refused for a local meeting, source, question or original, and for an item that names a local project, area or person. A local project a meeting brings by itself is left out |
+
+**18.4 Notion.**
+- A local note is never created or updated. `--ids` naming one lists it in `skipped` with reason `LOCAL`.
+- **A note already published:** its page stays as it is until you remove it. The brain sends nothing more to it, and never deletes, archives or empties it. What you edit there still comes back through `sync plan`, as before.
+- **The one exception is a row's own state.** A meeting or Inbox row that began in Notion gets its Brain Status (and a meeting's Ingested At) when the brain has taken it in, and nothing else, so a catch-up doesn't take it in again.
+- **Another note's relations:** a link to a local note isn't sent. One that is already on the page, and still true in the brain, is left there: clearing an Area on your board would undo your work. One that was never sent isn't a difference when you edit that property in Notion, and for People your edit keeps it.
+- **Another note's text:** what points to a local note becomes "a note" (§18.6), and a "From the brain" line that rests on one is left blank. A fact whose value is a local person isn't in Key Facts.
+- **A view that still rests on one** (written before the mark; `generated_from`, `read_from` or a link) isn't shown: a Brief or Decision log says it is out of date until `brain views` runs, and an Area's read is left out. A read written before 0.21.0, with no `read_from`, is left out when a local note that belongs to the area is as old as the read.
+- **A report that rests on one**, by its `projects`, `area`, sources or links: never published is `skipped`, `LOCAL`; already published, its page shows the withheld notice of cli.md §5.13.1 until it is refreshed without that note.
+- **A weekly review that names one**: never published is `skipped`, `LOCAL`; already published, only its Brain Status is sent.
+
+**18.5 Proposals.** A proposal names a local note when its frontmatter or text holds that note's id, path or Notion page id. It is decided in the session, as any other (0096). It is in no row and no view.
+
+**18.6 What is found in another note's text, and what isn't.** In every text field of a shared note (title, summary, facts, body, code included), each of these becomes "a note":
+- a link to the local note, in any of Markdown's forms, as a wikilink or as a Notion address;
+- its id, its Notion page id or its source key, typed as plain text;
+- a path to its file, in prose, a code span or an HTML attribute: from the note's own folder, from the brain's root, or whole; URL-encoded or with Windows separators too. A path inside a local project's folder counts, because the folder has the project's name;
+- its file name alone (`<slug>.md`), unless a shared note has a file of the same name: then the path decides. `project.md`, `brief.md` and `decision-log.md` say nothing alone, so they count only with their folder.
+
+A passage mark whose source is local is taken out whole.
+
+**It doesn't find a subject named in another note's own words:** a shared note whose sentence says what the local one says still says it. It isn't about Git: the note is pushed to the brain's private repository. And it doesn't hide the note from anyone who can open the brain's folder.
+
+**18.7 What sets it.** The person's words in a session ("keep this one on my computer"), after which the agent writes the line and says what was already in Notion; or the file itself. Taking the line out makes the note as any other at the next publish. Nothing in Notion sets it, and the brain never proposes it.

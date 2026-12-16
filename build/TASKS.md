@@ -135,7 +135,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `done` (#697) |
 | CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `done` (#710) |
-| CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
+| CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `done` (#721) |
 | CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `done` (#695) |
 | CC-574 | The brain's settings file denies Claude Code reading sign-in files | `spec/`, `templates/brain/`, `src/`, `tests/`, `docs/guide.md`, `eval/e2e/` | after CC-525 | `done` (#712) |
 | CC-575 | A scheduled Claude Code run limited on its command, and PowerShell in the offered tools | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-525; its skill text with CC-527 | `todo` |
@@ -270,7 +270,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Outcome (2026-12-16, [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)):** by the author's answer, Slack's tag is a channel you name, in place of saved items, checked as Teams' is. Drive and Sheets pass their checks in both agents. Slack passes in Claude Code; in Codex the vendors' pages disagree, so it is not confirmed. A forwarded copy or summary is no second source (0155 §2). The catch-up skill's text is in the PR's body, ready for CC-527.
 **Acceptance:** each check has its answer with its vendor page and the date read; the tag is checked on every pull (0141, a scenario per app); every rule of 0123 §2 holds for each app (a table in the PR); the scenarios pass in both agents on the candidate; the leak and PR format checks pass.
 
-### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `todo`
+### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `done` (#721)
 **Release:** 0.21.0
 **Changelog:** You can mark a note as staying on your computer, and it is kept out of Notion, the local server's answers and context packs.
 **Output:** first a scope review with the author, then contract, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. One optional frontmatter field read by `sync render`, the local server (CC-454) and the packs (CC-522): its values, the default (today's behaviour), `local` keeping a note off every surface, and how it sits with the eligibility rule (0077), which it never loosens. `spec/schema.md`, `spec/eligibility.md`; the code and tests.

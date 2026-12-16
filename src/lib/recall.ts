@@ -9,6 +9,7 @@ import { queryTerms, queryTypes, queryWords, rankCandidates } from "./query.ts";
 import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-tasks.ts";
 import { answerNote, citeLabel, contextFor, eligibleNote, nothingRestricted, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
+import type { LocalNotes } from "./reach.ts";
 
 export interface RecallCaller { repo: string | null; project: string | null; area: string | null; stacks: string[] }
 
@@ -232,14 +233,16 @@ export interface PackInput {
   budget: number;
   task?: string;
   carried?: (text: string, path: string) => string;
+  local?: LocalNotes;
 }
 
 export function buildPack(input: PackInput): Pack {
   const taskTokens = input.task === undefined ? null : new Set(queryWords(input.task));
   const ranked = memoriesInReach(input.notes, input.loaded, input.caller)
+    .filter(({ note }) => input.local?.has(note.id) !== true)
     .filter(isEligible)
     .filter(({ unrestricted }) => unrestricted || input.carried === undefined)
-    .map((candidate) => ({ candidate, memory: input.carried === undefined ? packMemory(candidate.note) : packMemory(candidate.original, input.carried) }))
+    .map((candidate) => ({ candidate, memory: input.carried === undefined ? packMemory(candidate.note) : packMemory(input.local?.strip(candidate.original) ?? candidate.original, input.carried) }))
     .map((entry) => ({ ...entry, relevance: taskTokens === null ? 0 : overlap(taskTokens, entry.memory.text) }))
     .sort((left, right) => left.candidate.level - right.candidate.level
       || right.relevance - left.relevance

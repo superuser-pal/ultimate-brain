@@ -98,7 +98,7 @@ One JSON object, as the tool's structured result with its declared output schema
 
 **The text of a note** is changed as a pack's is (§5.48.2, rules 1, 2 and 4: a link to a brain file becomes its text, a bare path to one becomes `a note`, a web link stays). A passage mark stays: the id in it is a source `read_note` can read.
 
-**`supersedes` and `superseded_by` name an id also when the brain withholds that note,** as `query --read` does: an id says nothing of what the note holds, and reading it answers `NOTE_WITHHELD`. Left out, a withheld predecessor would look like no predecessor.
+**`supersedes` and `superseded_by` name an id also when the brain withholds that note,** as `query --read` does: an id says nothing of what the note holds, and reading it answers `NOTE_WITHHELD`. Left out, a withheld predecessor would look like no predecessor. The one exception is a note that stays on your computer: its id is left out ([eligibility.md](../eligibility.md) §18.3).
 
 **Nothing found is a result:** `{ "notes": [], "nothing_found": true }`, from `search_brain` when nothing matches and from `list_current_work` when nothing is current. When files couldn't be read it is `{ "notes": [], "unread": 2 }`, with no `nothing_found`: the brain can't say there is nothing.
 
@@ -199,7 +199,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 | `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING` | §5.54.7 | the message's fix |
 | `SUPPRESSIONS_UNREADABLE` | what is excluded can't be read, so nothing is answered | `Open a brain session and run brain lint.` |
 | `UNKNOWN_ID` | no note that can be read has this id; with files that couldn't be read, the message says that it may be one of them, and how many | `search_brain` |
-| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app, or it is of a kind the registry doesn't offer the server ([retrieval.md](../retrieval.md) §10); `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
+| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app, or it is of a kind the registry doesn't offer the server ([retrieval.md](../retrieval.md) §10); `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view and for a note that stays on your computer (eligibility.md §18) too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
 | `NOT_CURRENT` | `get_current_state` for a note that isn't an Area or project of the key layer | `read_note` with the same id |
 | `ANSWER_NOT_SAFE` | the scan stopped the answer (§5.54.5) | another part of the note, or a brain session |
 | `ANSWER_CHANGED` | what the call continues changed (§5.54.4) | the same call without `continue_from` |
@@ -212,5 +212,4 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.9 Where later work hooks in
 
-A place only; it is settled in its own task.
-- **A `reach` field (CC-524)** belongs in the answer module, as one more condition of eligibility.md §2 applied before any term is counted. The server then needs no change: a note it keeps out is out of the search, the state and `near` already, and what `read_note` answers for its id is CC-524's to say.
+- **The `reach` field** ([0157](../../decisions/0157-one-field-keeps-a-note-on-your-computer.md)) is in the answer module, applied after eligibility.md §2 and before any term is counted. `read_note` on such a note answers `NOTE_WITHHELD`, `not_eligible` (§5.54.8). The whole rule: [eligibility.md](../eligibility.md) §18.

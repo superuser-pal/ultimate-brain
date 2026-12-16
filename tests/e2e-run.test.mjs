@@ -506,10 +506,10 @@ test("Claude Desktop's scenarios pass on the reference brain twice alike, and fa
     assert.equal(s.run, "none");
     assert.equal(s.since, "0.21.0");
     if (s.prep === "planted-key") prepPlantedKey(brain);
-    const cli = (args) => ({ json: JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } })) });
+    const cli = (args) => ({ json: JSON.parse(spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } }).stdout) });
     return s.judge({ world: { home, brain }, server: entry, cli, ctx });
   };
-  for (const id of ["r-desktop-read", "r-desktop-capture", "r-desktop-refused"]) {
+  for (const id of ["r-desktop-read", "r-desktop-capture", "r-desktop-refused", "r-local-note"]) {
     const checks = await judged(id);
     assert.ok(checks.every((c) => c.ok), `${id}: ${JSON.stringify(checks)}`);
     assert.deepEqual(await judged(id), checks, id);

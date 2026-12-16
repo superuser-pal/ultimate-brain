@@ -172,7 +172,7 @@ test("area brief writes the read whole, first in its own file, and logs it; with
   assert.match(String(attributes.id), /^vw-/);
   assert.deepEqual({ ...attributes, id: "vw" }, {
     id: "vw", type: "view", title: "Clients — read", view_kind: "area_read", area: CLIENTS, as_of: NOW, by: "weekly", inputs: first.json.data.inputs,
-    generated_from: [CLIENTS, "gol-aaaaaaa1", "gol-aaaaaaa2", "prj-aaaaaaa2", "prj-aaaaaaa3", "prj-aaaaaaa4"], generated_at: NOW, created: "2026-11-06", updated: "2026-11-06",
+    generated_from: [CLIENTS, "gol-aaaaaaa1", "gol-aaaaaaa2", "prj-aaaaaaa2", "prj-aaaaaaa3", "prj-aaaaaaa4"], read_from: ["dec-aaaaaaa1", "prj-aaaaaaa1"], generated_at: NOW, created: "2026-11-06", updated: "2026-11-06",
   }, "the notes its lines name; the fourth quiet project is not named");
   assert.equal(body, `\n${markdown}\n`);
   assert.deepEqual(await logLines(root), [`- ${NOW} area-read - "Clients" area=${CLIENTS} by=weekly`]);
