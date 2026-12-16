@@ -96,6 +96,17 @@ test("every connector the CLI pulls from has its cases, and the spec's table nam
   assert.deepEqual([...status.values()].slice(APPS.length), [["no", "no", "no"]], "the rest is not read at all");
 });
 
+test("with one connector's rule broken, its own case fails and every other connector's passes", async (context) => {
+  for (const broken of APPS) {
+    const w = await world(context, APPS);
+    for (const app of APPS) {
+      await pullOwnScenes(w, app, OWN[broken].fault);
+      const check = app === broken ? assert.notDeepEqual : assert.deepEqual;
+      check(await w.sources(app), inOrder(OWN[app].sources), `${broken}'s rule broken, on ${app}'s data`);
+    }
+  }
+});
+
 for (const [app, named, neighbour, id] of [["slack", "C0123ABCD", "C0123ABCD2", "1733500000.000100"], ["teams", "19:a1b2c3d4", "19:a1b2c3d4@thread.tacv2", "1733500000000"]]) {
   test(`${app}: a channel whose id begins as the named one's is another channel, and one message id in both is two messages`, async (context) => {
     const w = await world(context, [app]);
@@ -120,15 +131,6 @@ for (const app of APPS) {
     const w = await world(context, [app]);
     await pullOwnScenes(w, app);
     assert.deepEqual(await w.sources(app), inOrder(OWN[app].sources));
-  });
-
-  test(`only ${app}'s own case fails when its rule is broken`, async (context) => {
-    const w = await world(context, APPS);
-    for (const other of APPS) {
-      await pullOwnScenes(w, other, OWN[app].fault);
-      const check = other === app ? assert.notDeepEqual : assert.deepEqual;
-      check(await w.sources(other), inOrder(OWN[other].sources), `${app}'s rule broken, on ${other}'s data`);
-    }
   });
 
   test(`${app} · scope: what is outside the tag never comes in, and a connector that lists it anyway is refused`, async (context) => {
