@@ -34,4 +34,4 @@ The same check read "can't be read" as "isn't there": a journal folder with no p
 - A log line that another session adds between the interruption and the recovery is kept, and recovery asks.
 
 ## Evidence
-- The tests of `tests/recover.test.ts`, each of which fails on the code before this decision.
+- `tests/recover.test.ts`: 20 of its 27 tests fail on the code before this decision. The other seven hold what already worked, the ordinary recovery first.
