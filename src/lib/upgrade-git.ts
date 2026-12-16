@@ -7,6 +7,7 @@ import { isAbsolute, join } from "node:path";
 import { AGREED_PATH } from "./agreed.ts";
 import { NOTE_FOLDERS } from "./notes.ts";
 import { gitUnreadable, insideRepository } from "./unreadable.ts";
+import { waitForIndex } from "./workflow-store.ts";
 
 export type UncommittedState = "staged" | "unstaged" | "partly_staged" | "untracked";
 export interface Uncommitted { path: string; state: UncommittedState }
@@ -59,14 +60,23 @@ export interface GitContext {
 
 export async function gitContext(root: string): Promise<GitContext | null> {
   try {
-    if ((await git(root, ["rev-parse", "--is-inside-work-tree"])).stdout.toString("utf8").trim() !== "true") return null;
+    const inside = (await git(root, ["rev-parse", "--is-inside-work-tree"])).stdout.toString("utf8").trim();
+    if (inside !== "true") throw new Error("Git says it isn't in a work tree, as when core.bare is true");
   } catch (error) {
     if (insideRepository(root)) throw gitUnreadable(root, error);
     return null;
   }
-  const prefix = (await git(root, ["rev-parse", "--show-prefix"])).stdout.toString("utf8").trim();
+  const prefix = (await gitAnswer(root, ["rev-parse", "--show-prefix"])).toString("utf8").trim();
   const ignoreCase = (await answerOrNone(root, ["config", "--bool", "core.ignorecase"]))?.trim() === "true";
   return { prefix, ignoreCase, head: await headCommit(root) };
+}
+
+async function gitAnswer(root: string, args: readonly string[], options: { literal?: boolean } = {}): Promise<Buffer> {
+  try {
+    return (await git(root, args, options)).stdout;
+  } catch (error) {
+    throw gitUnreadable(root, error);
+  }
 }
 
 async function answerOrNone(root: string, args: readonly string[], input?: string): Promise<string | null> {
@@ -87,17 +97,13 @@ export async function headCommit(root: string): Promise<string | null> {
 }
 
 export async function commitSubjects(root: string): Promise<string[]> {
-  try {
-    return (await git(root, ["log", "--format=%s"])).stdout.toString("utf8").split("\n");
-  } catch (error) {
-    throw gitUnreadable(root, error);
-  }
+  return (await gitAnswer(root, ["log", "--format=%s"])).toString("utf8").split("\n");
 }
 
 export interface StatusRead { entries: Uncommitted[]; unmerged: boolean; raw: Map<string, string> }
 
 export async function readStatus(root: string, context: GitContext): Promise<StatusRead> {
-  const { stdout } = await git(root, ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames", "--", "."]);
+  const stdout = await gitAnswer(root, ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all", "--no-renames", "--", "."]);
   const fields = stdout.toString("utf8").split("\0");
   const entries: Uncommitted[] = [];
   const raw = new Map<string, string>();
@@ -157,13 +163,20 @@ export function gitOperationMessage(operation: string, command = "brain upgrade"
 }
 
 async function gitPath(root: string, name: string): Promise<string> {
-  const path = (await git(root, ["rev-parse", "--git-path", name])).stdout.toString("utf8").trim();
+  const path = (await gitAnswer(root, ["rev-parse", "--git-path", name])).toString("utf8").trim();
   return isAbsolute(path) ? path : join(root, path);
 }
 
 export async function headBytes(root: string, context: GitContext, path: string): Promise<Buffer | null> {
   if (context.head === null) return null;
-  try { return (await git(root, ["cat-file", "blob", `${context.head}:${context.prefix}${path}`])).stdout; } catch { return null; }
+  const full = `${context.prefix}${path}`;
+  try {
+    return (await git(root, ["cat-file", "blob", `${context.head}:${full}`])).stdout;
+  } catch (error) {
+    const listed = (await gitAnswer(root, ["ls-tree", "-z", "--full-tree", context.head, "--", full], { literal: true })).toString("utf8");
+    if (/^\d+ blob /.test(listed)) throw gitUnreadable(root, error);
+    return null;
+  }
 }
 
 export async function ignoredPaths(root: string, paths: readonly string[]): Promise<Set<string>> {
@@ -175,7 +188,7 @@ export async function ignoredPaths(root: string, paths: readonly string[]): Prom
 export async function indexEntries(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
   const entries = new Map<string, string>();
   if (paths.length === 0) return entries;
-  const { stdout } = await git(root, ["ls-files", "-s", "-z", "--full-name", "--", ...paths], { literal: true });
+  const stdout = await gitAnswer(root, ["ls-files", "-s", "-z", "--full-name", "--", ...paths], { literal: true });
   for (const line of stdout.toString("utf8").split("\0")) {
     if (line === "") continue;
     const tab = line.indexOf("\t");
@@ -186,19 +199,37 @@ export async function indexEntries(root: string, context: GitContext, paths: rea
   return entries;
 }
 
-export async function restoreIndex(root: string, context: GitContext, paths: readonly string[], before: Map<string, string>): Promise<void> {
-  if (paths.length === 0) return;
-  const zero = "0".repeat(40);
-  const lines = paths.map((path) => `${before.get(path) ?? `0 ${zero}`}\t${context.prefix}${path}\0`).join("");
-  await git(root, ["update-index", "-z", "--index-info"], { input: lines });
+export type StagedLeft = Array<{ path: string; reason: "still-staged" | "staged" }>;
+
+export async function restoreIndex(root: string, context: GitContext, paths: readonly string[], before: Map<string, string>, ours: Map<string, string>): Promise<StagedLeft> {
+  const now = await indexEntries(root, context, paths);
+  const undo = paths.filter((path) => now.get(path) !== before.get(path) && now.get(path) === ours.get(path));
+  if (undo.length > 0) {
+    const zero = "0".repeat(40);
+    const lines = undo.map((path) => `${before.get(path) ?? `0 ${zero}`}\t${context.prefix}${path}\0`).join("");
+    await waitForIndex(root).catch(() => undefined);
+    await git(root, ["update-index", "-z", "--index-info"], { input: lines }).catch(() => undefined);
+  }
+  const after = await indexEntries(root, context, paths);
+  return paths.filter((path) => after.get(path) !== before.get(path)).map((path) => ({ path, reason: after.get(path) === ours.get(path) ? "still-staged" : "staged" }));
 }
 
-export async function stageOnly(root: string, paths: readonly string[]): Promise<void> {
+export function unstageCommand(left: ReadonlyArray<{ path: string; reason: string }>, noHead: boolean): string {
+  const paths = left.filter(({ reason }) => reason === "still-staged").map(({ path }) => `"${path}"`).join(" ");
+  return paths === "" ? "" : `Run \`git ${noHead ? "rm --cached" : "restore --staged"} -- ${paths}\` in the brain's folder`;
+}
+
+export async function stageOnly(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
   await git(root, ["add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
+  return indexEntries(root, context, paths);
+}
+
+export async function isCommitOn(root: string, parent: string | null, subject: string): Promise<boolean> {
+  if ((await headCommit(root)) === parent) return false;
+  return (await git(root, ["log", "-1", "--no-show-signature", "--format=%P%n%s"])).stdout.toString("utf8").trimEnd() === `${parent ?? ""}\n${subject}`;
 }
 
 export async function commitOnly(root: string, paths: readonly string[], message: string): Promise<void> {
-  await stageOnly(root, paths);
   await git(root, ["commit", "--only", "--quiet", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
 }
 

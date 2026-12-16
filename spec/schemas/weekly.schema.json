@@ -200,6 +200,12 @@
         "as_of": { "$ref": "#/$defs/timestamp" },
         "local_date": { "description": "The run's local date (the machine's time zone): the week's day.", "$ref": "#/$defs/date" },
         "notion": { "enum": ["live", "unreachable"] },
+        "skill_refusals": {
+          "description": "From 0.21.0: the product skills the commit hook refused an edit to since window.from, on this computer (weekly-review.md §3.2, cli.md §5.52.2), most often first, at most 3. Left out of input_hash: it makes no week worth a report. Absent in a plan of an earlier version.",
+          "type": "array",
+          "maxItems": 3,
+          "items": { "type": "object", "required": ["skill", "count"], "additionalProperties": false, "properties": { "skill": { "type": "string", "minLength": 1 }, "count": { "type": "integer", "minimum": 1 } } }
+        },
         "window": {
           "description": "weekly-review.md §4.1. first: no earlier week's success, so from is as_of minus 7 days. days: whole days from from to to.",
           "type": "object",

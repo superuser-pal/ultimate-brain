@@ -392,17 +392,18 @@ for (const { name, environment, cause, fix } of [
 test("an upgrade whose own commit the hook stops keeps nothing, and its error holds the cause and both ways on (cli.md §5.45.3)", async (context) => {
   const { root, target } = await gitBrain(context);
   await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
-  const skill = join(target, ".agents", "skills", "brain-query", "SKILL.md");
-  await writeFile(skill, "drift\n");
+  const agents = join(target, "AGENTS.md");
+  const older = (await readFile(agents, "utf8")).replace(/(<!-- ultimate-brain:rules:start[^\n]*-->\n)/, "$1An older line.\n");
+  await writeFile(agents, older);
   await git(target, ["add", "."]);
-  await git(target, ["commit", "-q", "-m", "drift"], await brainOnPath(root));
+  await git(target, ["commit", "-q", "-m", "older rules"], await brainOnPath(root));
   const saved = process.env.PATH;
   context.after(() => { process.env.PATH = saved; });
   process.env.PATH = (await failingBrainOnPath(root)).PATH;
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(run.json.error?.code, "UPGRADE_NOT_COMMITTED", run.stdout);
   for (const part of ["brain secrets scan failed with exit 2", "Fix it: run npm install -g ultimate-brain", "git config brain.secretScan pass-once"]) assert.ok(run.json.error.message.includes(part), run.json.error.message);
-  assert.equal(await readFile(skill, "utf8"), "drift\n");
+  assert.equal(await readFile(agents, "utf8"), older);
 });
 
 test("a pass never lets a finding through, is used up by a commit the scan checked, and isn't given when it can't be recorded (cli.md §5.45.3)", async (context) => {

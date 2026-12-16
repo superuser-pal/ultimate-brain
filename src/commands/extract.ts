@@ -95,6 +95,7 @@ export const sourceExtractCommand: Command = {
 
 export const recoverCommand: Command = {
   name: "recover",
+  allowInvalidBrainConfig: true,
   usage: "brain recover [--json]",
   summary: "Finish or roll back an interrupted multi-file write left by a journal.",
   options: {},

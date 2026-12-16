@@ -1,12 +1,12 @@
 import { BrainError } from "./errors.ts";
 import { writeAllOrNone } from "./journal.ts";
 import { undated, type BuiltForm, type Destination } from "./pack.ts";
-import { bytesOf, sha, told } from "./restoration.ts";
+import { bytesOf, namedPaths, sha, told, type Unresolved } from "./restoration.ts";
 import { scanStoppedMessage } from "./secret-scan.ts";
 import { assertPlainPath } from "./skills.ts";
 import { gitUnreadable, insideRepository, isMissing, pathUnreadable } from "./unreadable.ts";
 import {
-  commitOnly, git, gitContext, GitFailure, gitOperation, gitOperationMessage, hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, readStatus, restoreIndex, stageOnly,
+  commitOnly, git, gitContext, GitFailure, gitOperation, gitOperationMessage, hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, isCommitOn, readStatus, restoreIndex, stageOnly, unstageCommand,
   type GitContext, type StatusRead,
 } from "./upgrade-git.ts";
 import { waitForIndex } from "./workflow-store.ts";
@@ -35,7 +35,7 @@ export async function savePack(root: string, destination: Destination, forms: re
     commit = await commitTargets(root, context, targets, destination);
   };
   try {
-    await writeAllOrNone(root, targets.map(({ path, text, inFolder }) => ({ path, content: text, isNew: inFolder === null, ...(inFolder === null ? {} : { replaces: inFolder }) })),
+    await writeAllOrNone(root, targets.map(({ path, text, inFolder }) => ({ path, content: text, isNew: inFolder === null, ...(inFolder === null ? {} : { planned: inFolder }) })),
       read === null ? {} : { commit: () => commitPack(read.context) });
   } catch (error) {
     if (!(error instanceof BrainError) || error.code !== "PACK_NOT_COMMITTED") throw error;
@@ -134,10 +134,11 @@ async function commitTargets(root: string, context: GitContext, targets: readonl
   const paths = targets.map(({ path }) => path);
   const subject = `pack: ${destination}`;
   const before = await readable(root, () => indexEntries(root, context, paths));
+  let staged = before;
   let made: string | null = null;
   try {
     if ((await headCommit(root)) !== context.head) throw new Error("HEAD moved since the pack was checked");
-    await stageOnly(root, paths);
+    staged = await stageOnly(root, context, paths);
     const { entries } = await readStatus(root, context);
     if (!entries.some(({ path }) => paths.includes(path))) return null;
     const refused = await commitOnly(root, paths, `${subject}\n\n${targets.map(recordLine).join("\n")}`).then(() => null, (error: unknown) => error);
@@ -147,23 +148,18 @@ async function commitTargets(root: string, context: GitContext, targets: readonl
     return (await git(root, ["rev-parse", "--short", made!])).stdout.toString("utf8").trim();
   } catch (error) {
     const undone = made === null || made === context.head ? null : await undoCommit(root, context, made, subject);
-    const restored = await restoreIndex(root, context, paths, before).then(() => true, () => false);
+    const left: Unresolved[] = await restoreIndex(root, context, paths, before, staged).catch(() => [{ path: "the staging area", reason: "unreadable" }]);
     const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? told(error);
     throw new BrainError("PACK_NOT_COMMITTED", [
       `The pack wasn't committed (${reason}).`,
       ...(undone === true ? ["The commit was undone."] : undone === false ? [`Commit ${made} couldn't be undone. It wasn't pushed: look at it before the next push.`] : []),
-      ...(restored ? [] : [`Git's staging area couldn't be put back for ${paths.join(", ")}.`]),
-    ].join(" "), { reason, undone, staging_restored: restored });
+      ...(left.length === 0 ? [] : [`What Git has staged isn't as it was: ${namedPaths(left)}. ${unstageCommand(left, context.head === null) || "Look at `git status`"}.`]),
+    ].join(" "), { reason, undone, staging_restored: left.length === 0 });
   }
 }
 
-async function isOwnCommit(root: string, context: GitContext, commit: string, subject: string): Promise<boolean> {
-  const [parents, said] = (await git(root, ["log", "-1", "--no-show-signature", "--format=%P%n%s", commit])).stdout.toString("utf8").split("\n");
-  return parents === (context.head ?? "") && said === subject;
-}
-
 async function verifyCommit(root: string, context: GitContext, commit: string, subject: string, targets: readonly Target[]): Promise<void> {
-  if (!(await isOwnCommit(root, context, commit, subject))) throw new Error("another commit was made at the same time, or a hook changed this one");
+  if (!(await isCommitOn(root, context.head, subject))) throw new Error("another commit was made at the same time, or a hook changed this one");
   const changed = (await git(root, ["diff-tree", "--root", "-r", "-z", "--no-renames", "--name-only", "--no-commit-id", commit])).stdout.toString("utf8").split("\0").filter((path) => path !== "");
   const own = new Set(targets.map(({ path }) => `${context.prefix}${path}`));
   const different = changed.filter((path) => !own.has(path));
@@ -177,7 +173,7 @@ async function verifyCommit(root: string, context: GitContext, commit: string, s
 
 async function undoCommit(root: string, context: GitContext, commit: string, subject: string): Promise<boolean> {
   try {
-    if (!(await isOwnCommit(root, context, commit, subject))) return false;
+    if (!(await isCommitOn(root, context.head, subject))) return false;
     await git(root, context.head === null ? ["update-ref", "-d", "HEAD", commit] : ["update-ref", "-m", `${subject} (undone)`, "HEAD", context.head, commit]);
     return true;
   } catch {

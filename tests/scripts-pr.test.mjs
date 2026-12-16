@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { parse } from "yaml";
 
-import { REQUIRED_CI_JOBS } from "../scripts/common.mjs";
+import { REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../scripts/common.mjs";
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
@@ -85,6 +85,65 @@ test("PR format rejects a task id another open PR plans under another title, and
   const unlisted = run("pr-format.mjs", ["7"], { root, env: { PATH: gh(base, "echo 'gh: rate limited' >&2; exit 1") } });
   assert.equal(unlisted.status, 1);
   assert.match(unlisted.stderr, /Cannot list the open PRs: gh: rate limited/);
+});
+
+test("two decisions that share a number are refused with both paths, on the tree the merge would produce (CC-580)", () => {
+  const [one, two, three] = ["decisions/0001-one.md", "decisions/0002-two.md", "decisions/0003-three.md"];
+  const problem = (start, main, head) => sharedDecisionNumberProblem({ start, main, head });
+  const refused = (number, ...paths) => `PR merged into main has more than one decision numbered ${number} (${paths.join(", ")}): take a free number (node scripts/task.mjs next-id)`;
+
+  assert.equal(problem([one], [one], [one, two, three]), undefined);
+  assert.equal(problem([one], [one], [one, two, "decisions/0002-other.md"]), refused("0002", "decisions/0002-other.md", two));
+
+  assert.equal(problem([one], [one, two], [one, "decisions/0002-late.md"]), refused("0002", "decisions/0002-late.md", two), "taken on main after the branch started");
+  assert.equal(problem([one], [one, two], [one, three]), undefined);
+
+  assert.equal(problem([one, two], [one, two], [one, "decisions/0002-renamed.md"]), undefined, "renamed on the branch, same number");
+  assert.equal(problem([one, two], [one, "decisions/0002-renamed.md"], [one, two, three]), undefined, "renamed on main");
+  assert.equal(problem([one, two], [one, two], [two, "decisions/0001-new.md"]), undefined, "deleted, and its number reused");
+  assert.equal(problem([one, two], [one, two], [one, "decisions/0001-two.md"]), refused("0001", one, "decisions/0001-two.md"), "renumbered onto a taken number");
+
+  const others = ["decisions/_template.md", "decisions/README.md", "decisions/0001-diagram.svg", "decisions/0001-notes/a.md"];
+  assert.equal(problem([one], [one], [one, ...others]), undefined, "files that aren't decisions");
+  assert.equal(problem([], [], [""]), undefined);
+
+  const twice = [one, "decisions/0001-uno.md"];
+  assert.equal(problem(twice, twice, [...twice, two]), undefined, "already shared on main");
+  assert.equal(problem([one], twice, [one, two]), undefined, "shared on main since the branch started");
+  assert.equal(problem(twice, twice, [one, two]), undefined, "the branch repairs it");
+  assert.equal(problem(twice, twice, [...twice, "decisions/0001-third.md"]), refused("0001", one, "decisions/0001-third.md", "decisions/0001-uno.md"));
+});
+
+test("PR format refuses a decision number main took after the branch started, and an unreadable or cut list (CC-580)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const list = (...names) => `printf '%s\\n' ${names.map((name) => `decisions/${name}`).join(" ")}`;
+  const start = list("0001-one.md", "_template.md");
+  const format = ({ compare = "printf 'start\\tmainnow'", main = list("0001-one.md", "_template.md", "0002-on-main.md"), head }) => run("pr-format.mjs", ["1"], { root, env: { PATH: fakeCommands(root, {
+    gh: `case "$1 $2" in
+      "pr view") printf '%s' '{"headRefName":"claude/CC-1-one","headRefOid":"head","baseRefOid":"stale","title":"CC-1: One"}' ;;
+      "repo view") printf owner/repo ;;
+      "api repos/owner/repo/contents/build/TASKS.md?ref=stale"|"api repos/owner/repo/contents/build/TASKS.md?ref=head") printf '%s' '${taskRows(claudeTask)}' ;;
+      "api repos/owner/repo/compare/main...head") ${compare} ;;
+      "api repos/owner/repo/git/trees/start?recursive=1") ${start} ;;
+      "api repos/owner/repo/git/trees/mainnow?recursive=1") ${main} ;;
+      "api repos/owner/repo/git/trees/head?recursive=1") ${head} ;;
+    esac`,
+  }) } });
+
+  const clash = format({ head: list("0001-one.md", "_template.md", "0002-on-branch.md") });
+  assert.equal(clash.status, 1);
+  assert.equal(clash.stderr, "PR merged into main has more than one decision numbered 0002 (decisions/0002-on-branch.md, decisions/0002-on-main.md): take a free number (node scripts/task.mjs next-id)\n");
+
+  const free = format({ head: list("0001-one.md", "_template.md", "0003-on-branch.md") });
+  assert.equal(free.status, 0, free.stderr);
+
+  const cut = format({ head: "echo 'GitHub cut the file list short' >&2; exit 1" });
+  assert.equal(cut.status, 1);
+  assert.match(cut.stderr, /Cannot list decisions\/: GitHub cut the file list short/);
+  const uncompared = format({ compare: "echo 'gh: rate limited' >&2; exit 1", head: start });
+  assert.equal(uncompared.status, 1);
+  assert.match(uncompared.stderr, /Cannot compare the PR with main: gh: rate limited/);
 });
 
 test("merge dry-run accepts every valid done-suffix form that names its PR", (t) => {

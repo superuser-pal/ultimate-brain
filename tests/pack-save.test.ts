@@ -270,7 +270,7 @@ test("a file edited between the question and the write is not replaced", async (
     if (call === "rename" && path.endsWith("/packs/chatgpt.md")) writeFileSync(join(dir, "packs/chatgpt-short.md"), "Mine.\n");
     return undefined;
   });
-  await refused(dir, ["chatgpt"], "BRAIN_CHANGED");
+  await refused(dir, ["chatgpt"], "WRITE_CONFLICT");
   fault.stop();
   assert.deepEqual([read(dir, "packs/chatgpt.md"), read(dir, "packs/chatgpt-short.md"), there(dir, "_journal")], [earlier, "Mine.\n", false]);
   assert.deepEqual(state(dir).slice(0, 2), before.slice(0, 2));
@@ -288,6 +288,47 @@ test("a commit Git refuses leaves no pack, no commit and the staging area as it 
   unchanged();
   await allow();
   assert.notEqual((await made(dir, ["chatgpt"])).commit, null);
+});
+
+test("a commit that was made stands, though Git reported a failure", { skip: process.platform === "win32" }, async (context) => {
+  const dir = await gitBrain(context);
+  const { tip } = await withBackup(dir);
+  const unchanged = await userWork(dir);
+  await hook(dir, "post-commit", "kill -9 $PPID");
+  const data = await made(dir, ["chatgpt"]);
+  assert.deepEqual([data.commit, data.backup.state, tip()], [git(dir, "rev-parse", "--short", "HEAD"), "done", git(dir, "rev-parse", "HEAD")]);
+  assert.deepEqual(committedPaths(dir), pathsOf("chatgpt").sort());
+  unchanged();
+});
+
+test("after a refused commit, a version somebody else staged since is named and left", async (context) => {
+  const dir = await gitBrain(context);
+  await made(dir, ["chatgpt"]);
+  await renameArea(dir, "Customers");
+  const before = index(dir).split("\n");
+  const theirs = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: dir, input: "Theirs.\n", encoding: "utf8" }).trim();
+  await hook(dir, "pre-commit", "cp .git/index .git/theirs", `GIT_INDEX_FILE=.git/theirs git update-index --cacheinfo 100644,${theirs},packs/chatgpt.md`, "mv -f .git/theirs .git/index", "echo 'no commits today' >&2", "exit 1");
+  const error = await refused(dir, ["chatgpt"], "PACK_NOT_COMMITTED");
+  assert.deepEqual(error.details, { reason: "no commits today", undone: null, staging_restored: false });
+  assert.match(error.message, /packs\/chatgpt\.md/);
+  assert.doesNotMatch(error.message, /packs\/chatgpt-short\.md|restore --staged/);
+  assert.deepEqual(index(dir).split("\n").filter((line) => !before.includes(line)), [`100644 ${theirs} 0\tpacks/chatgpt.md`]);
+});
+
+test("a staging area that can't be set back is named with the command that clears it", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async (context) => {
+  const dir = await gitBrain(context);
+  await made(dir, ["claude"]);
+  await renameArea(dir, "Customers");
+  const before = read(dir, "packs/claude.md");
+  await hook(dir, "pre-commit", "chmod 555 .git", "echo 'no commits today' >&2", "exit 1");
+  let error: Json;
+  try { error = await refused(dir, ["claude"], "PACK_NOT_COMMITTED"); } finally { await chmod(join(dir, ".git"), 0o755); }
+  rmSync(join(dir, ".git/index.lock"), { force: true });
+  assert.equal(error.details.staging_restored, false);
+  assert.equal(read(dir, "packs/claude.md"), before);
+  const command = /`git (restore --staged -- .+?)`/.exec(error.message)![1]!;
+  git(dir, ...command.split(" ").map((part) => part.replaceAll('"', "")));
+  assert.equal(git(dir, "status", "--porcelain", "--", "packs"), "");
 });
 
 test("Git's state: a merge, an ignored pack and no identity refuse before any write; a detached HEAD and a first commit go on", async (context) => {

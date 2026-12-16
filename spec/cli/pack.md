@@ -169,7 +169,7 @@ Tokens are memory.md §5.2's estimate, over the whole file. Characters are UTF-1
 
 #### 5.48.4 Replacing, saving and backing up a pack (0.21.0)
 
-**The command owns the pack's commit.** A commit holds exactly the destination's files, with the text the scan of step 3 passed, whatever else is in `packs/` or staged. Until 0.21.0 the skill committed the whole folder. The footprint, the commit on named paths and the staging area put back are `upgrade`'s own (§5.15, "Uncommitted work", items 1, 7 and 8).
+**The command owns the pack's commit.** A commit holds exactly the destination's files, with the text the scan of step 3 passed, whatever else is in `packs/` or staged. Until 0.21.0 the skill committed the whole folder. The footprint, the commit on named paths and the staging area put back are `upgrade`'s own (§5.15, "Uncommitted work", items 1 and 7 to 9).
 
 **Before the first write,** in this order. Each refusal writes nothing:
 
@@ -195,14 +195,16 @@ Any other version is an edit, committed or not: `edited` when a line for that pa
 **The answer.** `PACK_EDITED` (exit 5) has `details` `{ "replace": "<sha256>", "files": [ { "path": "packs/claude.md", "reason": "edited", "saved": false } ] }`, one entry per file with an edit. `saved` says whether the last commit holds that version, so that Git keeps it after a replacement. No text of the file is printed. The user's yes is `--replace <sha256>`, given that hash: it names exactly the versions the question was about. A file edited again since has another hash, so it is asked about again. With nothing edited the option changes nothing. A no needs no command: the pack stays as it is. What the user wants in every pack belongs in a note or in "My rules"; a copy under another name in `packs/` is never touched.
 
 **Scanned, written and committed are one text.**
-1. Each file is read again right before it is replaced: one that changed since the check is `BRAIN_CHANGED`.
+1. Each file is read again right before it is replaced: one that changed since the check is `WRITE_CONFLICT`, as one that appeared is, and stays as it is.
 2. Right before the commit, each file must hold the scanned text, and `HEAD` must be the commit the command started from.
-3. The commit is `pack: <destination>`, on the pack's paths alone. Git's hooks run on it, the secret scan (§5.45) included.
+3. The commit is `pack: <destination>`, on the pack's paths alone. Git's hooks run on it, the secret scan (§5.45) included. The hook's second check (§5.52.2) sees the pack's files alone, so a skill you edited and staged doesn't stop a pack.
 4. The commit is read back before anything is pushed. It must change no other path and hold the scanned text, and so must the folder. A hook that rewrote a file or added one is found here: the commit is undone, only if `HEAD` is still that commit, and never pushed.
 
-A file that changed is never committed as it is. The command stops, and the next run builds and scans again. After a stop the staging area is as it was, and §5.24.1 says what became of the files: all back, the error is the cause's own (`BRAIN_CHANGED`, or `PACK_NOT_COMMITTED` with Git's reason); a file that someone else changed stays as they left it, and the answer is `RECOVERY_NEEDED` with the journal.
+A file that changed is never committed as it is. The command stops, and the next run builds and scans again. After a stop the staging area is put back by the rule of `upgrade`'s item 9: an entry is set back only when it is the one this command staged, then it is read again. §5.24.1 says what became of the files: all back, the error is the cause's own (`WRITE_CONFLICT`, `BRAIN_CHANGED`, or `PACK_NOT_COMMITTED` with Git's reason); a file that someone else changed stays as they left it, and the answer is `RECOVERY_NEEDED` with the journal.
 
-`PACK_NOT_COMMITTED` (exit 5) has `details` `{ "reason", "undone", "staging_restored" }`. `undone` is `true` when a commit was made and taken back, `false` when one stands that couldn't be taken back (the message names it and says it wasn't pushed), and `null` when none was made. `staging_restored` is `false` when the staging area couldn't be put back, and the message says so.
+`PACK_NOT_COMMITTED` (exit 5) has `details` `{ "reason", "undone", "staging_restored" }`. `undone` is `true` when a commit was made and taken back, `false` when one stands that couldn't be taken back (the message names it and says it wasn't pushed), and `null` when none was made. `staging_restored` is `false` when an entry isn't as it was, or the staging area can't be read. The message names each path, as `still-staged` (the pack's version, with the command that takes it out) or `staged` (someone else's, which is left).
+
+**A commit that was made stands,** also when Git reported a failure: `HEAD` is this command's commit on the `HEAD` it started from. It is read back as any other (step 4), and the pack is made.
 
 A command killed between the write and the commit leaves the new files uncommitted. The next run takes them for its own while the brain holds the same, and otherwise asks.
 
