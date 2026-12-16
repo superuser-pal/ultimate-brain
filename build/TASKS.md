@@ -162,7 +162,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
 | CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `todo` |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
-| CC-599 | The scheduled sign-in says what to paste and checks it before it says Saved (#720) | `spec/cli/schedule.md`, `spec/cli.md`, `decisions/`, `src/lib/secure-store.ts`, `src/commands/schedule.ts`, `tests/`, `docs/setup.md` | any time | `in progress` |
+| CC-599 | The scheduled sign-in says what to paste and checks it before it says Saved (#720) | `spec/cli/schedule.md`, `spec/cli.md`, `decisions/`, `src/lib/secure-store.ts`, `src/commands/schedule.ts`, `tests/`, `docs/setup.md` | any time | `done` (#730) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
 ### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `done` (#698)
@@ -567,7 +567,7 @@ CC-588 hands this table to the release owner.
 - At the release handoff the owner confirms each item is applied and its diagram matches, or reports it as outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-599 · The scheduled sign-in says what to paste and checks it before it says Saved (#720) · `in progress`
+### CC-599 · The scheduled sign-in says what to paste and checks it before it says Saved (#720) · `done` (#730)
 **Release:** 0.21.0
 **Changelog:** `brain schedule token set` says what to paste before it asks, and refuses what isn't a Claude Code sign-in token, keeping the sign-in you had.
 **Output:** Points 1 and 2 of #720, as the author agreed on 2026-12-16; the rest is CC-600. Contract first in `spec/cli/schedule.md` §5.21.8 and `spec/cli.md` §3.10, with [0160](../decisions/0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md) amending 0137 §1, then `src/lib/secure-store.ts` and `src/commands/schedule.ts`.
