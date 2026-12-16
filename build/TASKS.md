@@ -446,7 +446,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - On #687's corrected head the check passes, every renamed link resolves and no citation of the Gmail decision has moved. The reviewer passes that head again.
 - `npm run test:scripts`, `npm run lint:comments`, the leak and PR format checks pass.
 
-### CC-581 · Recovery keeps your later edits and stops when it can't read (AR-12, AR-13) · `todo`
+### CC-581 · Recovery keeps your later edits and stops when it can't read (AR-12, AR-13) · `in progress`
 **Release:** 0.21.0
 **Changelog:** After an interrupted write, recovery undoes only what that write left, keeps anything you changed since, and stops with a clear message when it can't read the state.
 **Output:** Contract first in `spec/cli/recover.md`, then `src/lib/journal.ts` and its callers. Today a journal entry with no recorded hash counts as the operation's own, so a later edit to that file can be undone. A file that can't be read counts as missing, and a failed Git lookup counts as no commit.
