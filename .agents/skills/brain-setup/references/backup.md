@@ -84,6 +84,9 @@ One line: `Backup fixed: <n> changes backed up.` (`<n>` the commits the push sen
 | "I know", about one with `acknowledgeable` `false` (a failed push, a run that can't sign in, a missed run) | nothing is written: say the step its message names |
 | "skip it", about a missed run | `brain schedule dismiss <job>` (`catch-up` or `weekly-review`). It is this computer's record: nothing to commit |
 | "catch up" or "weekly review", about a missed run | run it now |
+| "show my captures" | brain-ingest references/desktop.md |
+| "let my <skill> run on schedule", "check my skills", or about `version-mismatch` | [own-skills.md](own-skills.md) |
+| "continue Notion migration <NNNN>", "undo" it | the brain-notion-change skill, "Migrate" |
 | "save my changes" | below |
 
 The backup's five lines:

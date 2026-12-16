@@ -70,9 +70,9 @@ A file at the top level of the drop folder's `meetings/` subfolder, and a `.vtt`
 
 1. **Get its text.** `.txt`, `.md`, `.vtt` and `.srt` as they are; another type converted as sources.md "Get the text" says, into the run's temporary folder.
 2. **Render the row:** `brain minutes row --file <file> [--text <converted text>]`. It returns the row's `properties` (Name and Date from the file name, or Date from the file's modified date; Brain Status New), its `body` (one toggle `Transcript` holding the text, a caption file's timings and cue numbers dropped, each speaker's turn one paragraph) and its `hash`.
-   - `FILE_ALREADY_A_ROW`: the file was made a row before (`details.page`). Make no second row; move the file to `processed/` (step 4) and say "<file>: already a meeting".
+   - `FILE_ALREADY_A_ROW`: the file was made a row before (`details.page`). Make no second row; move the file (step 4) and say "<file>: already a meeting".
 3. **Create the row** in the Meetings database through the MCP with those properties and that body (the toggle with its paragraphs as children; "One write, final content"), then log `brain log meeting-file - page=<new page id> hash=<hash>` and commit it: `meeting: <Name> <Date>`.
-4. **Move the file** to the drop folder's `processed/`, as for any drop-folder file (sources.md, "The drop folder", step 4), never to `meetings/processed/`.
+4. **Move the file** with `brain inputs move "<file>" --json` (sources.md, "The drop folder", step 4), with its path from the drop folder (`meetings/call.vtt`), after the `meeting-file` log line. A listed file the user marked "meeting" is closed `--dropped` first.
 5. **Its minutes,** in the same run: attended, the new row joins §2's question (the user's yes to the file list is not a yes to its minutes); scheduled, §3 writes them, within §4's cap.
 
 The row isn't an input and takes nothing in, so it doesn't count in the budget, attended or scheduled. A scheduled run makes it only with `settings.publish: auto`; with `ask` it writes nothing to Notion, the file stays in the queue, and Needs you says "<n> meeting files wait: say "catch up" to add them to Meetings." Attendees, Project and Area stay empty for the user, or are filled at the ingest from the minutes' Attendees and Projects lines.

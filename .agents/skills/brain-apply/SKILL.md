@@ -1,6 +1,6 @@
 ---
 name: brain-apply
-description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
+description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "keep this one on my computer", "don't put this in Notion", "share this note again", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
 ---
 
 # Decide in the session
@@ -9,7 +9,7 @@ Proposals are changes the brain wants to make to what it holds (decision 0003). 
 
 Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
 
-**Working files.** Make your own temporary folder with `mktemp -d`, outside the brain, and keep every `--input` file in it, never under a fixed name such as `/tmp/ub-apply`: another session would overwrite it. Inside a catch-up, use the catch-up's folder.
+**Working files.** Keep every `--input` file in `brain status`'s `run_folder`, else in your own from `mktemp -d`, outside the brain, never under a fixed name such as `/tmp/ub-apply`, which another session would overwrite. Inside a catch-up, use the catch-up's folder.
 
 **Off its working branch:** when `brain status` (run it first) has the warning `BRAIN_OFF_WORKING_BRANCH`, say its message in one line and offer "fix my backup" before writing anything (brain-setup references/backup.md, "Off the working branch, at the start of a run"). Never create a branch, a worktree or a pull request in the brain (decision 0086). A catch-up has already checked it.
 
@@ -150,10 +150,10 @@ For each item `{ proposal, database, page_id, property, payload, expect, value }
 3. **A failed write** settles nothing and isn't retried in this run: the proposal stays `approved`, the next run carries it out, and the report names it under Needs you.
 4. **Settle:** `brain proposal settle --input` with `{ "settled": [ { "proposal": "<prp id>", "result": "applied" | "stale" } ] }`, then commit the `changed` paths (`apply: <n> Notion changes`).
 
-**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md).
+**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md). **"Keep this one on my computer":** [references/local-note.md](references/local-note.md).
 
 ## Don'ts
 
 - **Don't decide for the user.**
-- **Don't edit notes or proposal files directly** (`sed`, a text editor, a script; U-18). A proposal that is wrong is rejected or fixed, and `brain apply` writes the result.
+- **Don't edit notes or proposal files directly** (`sed`, a text editor, a script; U-18). A proposal that is wrong is rejected or fixed, and `brain apply` writes the result. The one exception is the line of local-note.md.
 - **Don't send the user to Notion to decide.**

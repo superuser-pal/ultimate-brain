@@ -39,7 +39,7 @@ One turn, nothing taken in. The preview before the write names the changes; the 
 
 **One waiting row per original.** Before writing a row, look for one already waiting for the same original (below, "Finding the rows"). A further change asked while it waits is made to that row: show the new text and What changed, and on the user's yes replace the row's body and What changed through the MCP. A change asked after the row went in is a change to the checked source: a new checked row whose original is that checked source.
 
-**A drop-folder file** answered "only …" is recorded (step 1, with its `only_keep`), its row written, and then moved to `processed/` like any file the brain has.
+**A drop-folder file** answered "only …" is recorded (step 1, with its `only_keep`), its row written, its input closed `--taken --no-notes`, and then moved with `brain inputs move` (sources.md, "The drop folder", step 4).
 
 ## Finding the rows
 

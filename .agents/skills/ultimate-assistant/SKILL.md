@@ -7,7 +7,7 @@ description: Review the structure of the user's work (Areas, Domains, Projects a
 
 A review session over the user's work: read Notion live, compute the findings, show the report, then carry out the user's answers one by one (decisions 0064, 0072). **Report first, and the user picks:** the session changes something only after the user's yes in this chat, leaves a pending proposal only when the user says "propose", and remembers a skip only when the user says "skip". The CLI does the deterministic half (the signals, the ranking, the report text, the proposals, the skips); this skill reads Notion and linked repos, talks with the user, and writes Notion through the MCP.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Keep working files (`snapshot.json`, `exclude.json`, inputs) in a folder of your own from `mktemp -d`, outside the brain.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Keep working files (`snapshot.json`, `exclude.json`, inputs) in `brain status`'s `run_folder`, else one from `mktemp -d`, outside the brain.
 
 ## Notion Brain Assistant's skills, by name (0.17.0)
 

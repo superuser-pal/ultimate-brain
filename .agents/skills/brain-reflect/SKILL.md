@@ -9,7 +9,7 @@ A reflection session over the content of the user's notes (decisions 0052, 0076)
 
 The CLI does the deterministic half: `brain reflect --candidates` finds the clusters (places where something may be wrong), applies the restricted-evidence rule and leaves out what the user already answered. This skill does the judgment: it reads each cluster's notes and inputs through `brain query --read`, decides what is wrong, if anything, and talks with the user. Ultimate Assistant reviews the structure of the user's work (projects, tasks, Areas); this skill reviews the notes themselves.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Keep working files (inputs to `proposal new`, `apply`, `note new`) in a folder of your own from `mktemp -d`, outside the brain.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Keep working files (inputs to `proposal new`, `apply`, `note new`) in `brain status`'s `run_folder`, else one from `mktemp -d`, outside the brain.
 
 ## Which run this is
 

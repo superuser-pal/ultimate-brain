@@ -4,14 +4,14 @@ Text that comes into the brain was often written by someone else. `brain-reader`
 
 ## Who reads what
 
-- **The reader:** the text of a new input. One reader per input (a meeting, an Inbox row with its attachments, a file), one per batch of rows from a connected database, or one per labelled Gmail thread. A catch-up may run up to 4 at a time. A Gmail thread's reader fetches its labelled messages itself, by id ([pull.md](pull.md) step 5): the session never holds the mail.
+- **The reader:** the text of a new input. One reader per input (a meeting, an Inbox row with its attachments, a file), one per batch of rows from a connected database or of items pulled from Drive, Slack, Teams or Google Calendar, or one per labelled Gmail thread. A catch-up may run up to 4 at a time. A Gmail thread's reader fetches its labelled messages itself, by id ([pull.md](pull.md) step 5): the session never holds the mail.
 - **The session itself:** a selected input (its ids and passages come from `brain source extract-plan`, [selection.md](selection.md)), and a re-read (only the lines `brain source diff` gives).
 - **No other sub-agent** is ever given source text.
 - **When the reader can't start, and always in Codex,** the session reads the text itself, one input after another, with the same rules. That is never a reason to skip an input.
 
 ## What the session does first
 
-1. Fetch or convert the text ("Get the text" in [sources.md](sources.md), [notion.md](notion.md) for a meeting), but never a Gmail message, and save it in the run's temporary folder, outside the brain, as returned or converted, never retyped or edited. A long document is cut to the parts the user chose. The saved file is the same text the source note will hold.
+1. Fetch or convert the text ("Get the text" in [sources.md](sources.md), [notion.md](notion.md) for a meeting), but never a Gmail message, and save it in the run's folder, outside the brain, as returned or converted, never retyped or edited. A long document is cut to the parts the user chose. The saved file is the same text the source note will hold.
 2. Look up what the brain has, small:
    - **one** search per input over all the names in it: `brain query --candidates "<every name, project and client>" --types person,project,org,area --limit 50 --json`;
    - **one** `brain query --read <id>,<id>` of at most 8 notes (SKILL.md step 5).

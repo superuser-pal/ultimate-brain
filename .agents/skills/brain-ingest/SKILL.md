@@ -1,6 +1,6 @@
 ---
 name: brain-ingest
-description: Ingest meeting minutes, documents (PDF, Word, PowerPoint, Excel, HTML, images), web pages, pasted emails, chats and notes, the Notion Inbox, files attached in Notion, labelled Gmail and a linked repo's changed files into the brain. Use when the user says "ingest my meetings", "ingest this PDF", "ingest this page" with a link, "ingest this email", "process my inbox", "process my drop folder", "pull my tagged mail", "stop pulling Gmail", "keep only the … section", "go", "keep the … task as a document", "track it", "turn my to-do questions into tasks", "promote the decision on … to a document", "write the minutes for Acme sync", or after setting meetings Ready. Shows each input part by part, by subject, and writes only once answered. Writes a document to change first to the Inbox to check; keeps a task's page as a document; tracks a question or risk; writes minutes from a transcript.
+description: Ingest meeting minutes, documents and files, web pages, emails, chats and notes, the Notion Inbox, what you tag in Gmail, Drive, Slack, Teams or Google Calendar, and a linked repo's changed files into the brain. Use when the user says "ingest my meetings", "ingest this PDF", "ingest this page" with a link, "ingest this email", "process my inbox", "process my drop folder", "pull my tagged mail", "pull my Drive folder", "stop pulling Gmail", "show my captures", "switch on Claude Desktop", "keep only the … section", "go", "keep the … task as a document", "track it", "turn my to-do questions into tasks", "promote the decision on … to a document", "write the minutes for Acme sync", or after setting meetings Ready. Shows each input by subject and writes only once answered. Writes a document to change to the Inbox first; keeps a task's page as a document; writes minutes from a transcript.
 ---
 
 # Ingest into the brain
@@ -38,7 +38,7 @@ What `--read` returns is all there is. A note with `status: "withheld"` is not l
 
 - **Notion mode (default):** meetings come from the Notion Meetings database through the Notion MCP. Run it only when `brain status` shows `notion.configured` includes `meetings`.
 - **Markdown-only mode:** the user gives a minutes file (or pastes the text) plus the meeting's title, date and, if known, project. Skip every step marked *(Notion)*. Use this mode when Notion is not configured or the user asks for it.
-- **Other sources:** a document file, the drop folder, a pasted email, chat thread or note, the Inbox, a file attached in Notion, labelled mail from Gmail ([references/pull.md](references/pull.md)), or a linked repo's changed files. Follow [references/sources.md](references/sources.md) instead of the procedure below; it says which of these steps still apply. To link a repo ("link the repo at <path>"), use the brain-repos skill.
+- **Other sources:** a document file, the drop folder, a pasted email, chat thread or note, the Inbox, a file attached in Notion, what the user tags in an app ([references/pull.md](references/pull.md)), a capture from Claude Desktop ([references/desktop.md](references/desktop.md)), or a linked repo's changed files. Follow [references/sources.md](references/sources.md) instead of the procedure below; it says which of these steps still apply. To link a repo ("link the repo at <path>"), use the brain-repos skill.
 
 ## Without the user: one blocked input never holds back the others (spec/cli.md §6.1)
 
@@ -65,11 +65,11 @@ When the user wants a document changed before it goes in, or Keep as document ha
 
 ## Promote to document (decision 0099 §9)
 
-*(Documents)* "Promote the decision on … to a document" is asked here, in the session: follow [references/extraction.md](references/extraction.md), "Promote to document".
+*(Documents)* "Promote the decision on … to a document" is asked here: follow [references/extraction.md](references/extraction.md), "Promote to document".
 
 ## Minutes the agent writes (decision 0101 §8)
 
-A New meeting with a transcript and no minutes gets its minutes from you, checked by `brain minutes check` before they are written on the page, and then waits for the user's review and Ready: nothing is read for the brain before then. Attended, you offer them in the run's one question; a scheduled run writes them. "Write the minutes for <meeting>" writes them on the user's ask, again if the brain wrote them before. A transcript file in the drop folder (its `meetings/` folder, or a `.vtt` or `.srt` file) becomes a Meetings row first. Follow [references/minutes.md](references/minutes.md).
+A New meeting with a transcript and no minutes gets its minutes from you, checked by `brain minutes check` before they are written on the page, then waits for the user's review and Ready. Attended, you offer them in the run's one question; a scheduled run writes them. "Write the minutes for <meeting>" writes them, also again. A transcript file in the drop folder (its `meetings/` folder, or a `.vtt` or `.srt` file) becomes a Meetings row first. Follow [references/minutes.md](references/minutes.md).
 
 ## Only the ingest creates a meeting's Tasks (decision 0101 §5)
 

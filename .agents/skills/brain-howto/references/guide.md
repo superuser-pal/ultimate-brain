@@ -200,7 +200,7 @@ Hover over a property name to see its owner. Each description starts with "Owner
 - **Project brief and Decision log** on project pages, and the **Area brain brief** on area pages, are rewritten by the brain on every sync. Anything you type inside them is lost.
 - **Overview** on a Factory's page is rewritten by the brain and never read back. The rest of the row but Workflow is the brain's too: change it through the folder's link, in a session.
 - **My notes**, and everything else on a page, is yours.
-- Decisions and questions have no page of their own: they show in the project's or Area's Brief and Decision log, written by the brain. A Document's page is written by the brain too, except a promoted one ("Buttons" below): its text is yours once it's made.
+- Decisions and questions have no page of their own: they show in the project's or Area's Brief and Decision log, written by the brain. A decision the author of a document took shows whose it is, as `(from Vendor report)`: it isn't yours. A Document's page is written by the brain too, except a promoted one ("Buttons" below): its text is yours once it's made.
 - A capture's text is yours; the brain only adds its Kind, Summary and what it produced. An Ask row's text is yours too.
 - **Inbox rows the brain creates** (a document, email, web page, a repo file) get a **digest** in their body: what the input is, a summary and the key points, with figures and dates as stated. It is written once and never read back, so an edit you make there stays in Notion. To read the whole input in Notion, keep it as a Document ("Buttons" below). The original file is the real copy. A **Full text** toggle on an older row stays as it is.
 - A task that follows up a question (Kind Question or Risk) is yours like any task: when you set it Done or Won't Do, your agent asks whether the question is answered. The brain sets it Done itself only after your yes, when a meeting or document answers the question.
@@ -561,7 +561,9 @@ The style covers what the agent says to you in its own words. Reports and summar
 
 ---
 
-## Mail you label in Gmail
+## What you tag in your apps
+
+### Mail you label in Gmail
 
 Label an email in Gmail, and your agent can bring it into the brain. Nothing without the label is taken.
 
@@ -577,7 +579,58 @@ Label an email in Gmail, and your agent can bring it into the brain. Nothing wit
 - If the connection returns an email without your label, the whole pull is refused and nothing is taken.
 - Taking the label off removes nothing from the brain. "Stop pulling Gmail" switches it off and keeps your choices; "forget the Gmail rule" removes them.
 
-Google Drive, Google Sheets and Slack come in 0.21.0.
+### Files in a Google Drive folder
+
+From 0.21.0. It works as mail does: five lines and one yes, then a pull in a session with you. Your agent needs its own connection to Google Drive.
+
+1. **Make a folder** in Google Drive, for example **For the brain**. What you put in it, its subfolders included, is what your agent may read. Google Docs, Google Sheets, PDFs and Office files are read; images, video and audio are only counted.
+2. **Set it up once:** say "bring in my Drive folder For the brain". A subfolder can go under an Area of its own.
+3. **Pull it:** say "pull my Drive folder".
+
+- **You don't get a note per file.** Files on one subject go into one note, and a page named "Files" and the Area lists what is in the folder.
+- **A file with nothing worth keeping** is passed over. Your agent looks at it again only when it changes.
+- **A large folder** comes in over several pulls.
+
+To read the rows of a Google Sheet as a list, such as your clients, connect it as [a database you keep](#the-databases-you-keep).
+
+### Messages you forward to a Slack channel
+
+From 0.21.0. Your agent reads one Slack channel that you name, and no other.
+
+1. **Make a private channel** in Slack, for example `for-the-brain`, and forward into it what you want to keep. Everything in that channel can come in, so use it only for this.
+2. **Connect Slack to your agent.** In Claude Code, install Slack's plugin with `/plugin install slack`, then sign in. A Slack administrator may have to approve it. In Codex, try the Slack plugin in `/plugins`: OpenAI lists it, but Slack says its connection isn't available in Codex yet. If it doesn't connect, paste the message into your session.
+3. **Set it up once:** say "bring in my Slack channel for-the-brain". **Pull it:** say "pull my Slack channel".
+
+- **The channel is checked every time.** If the list holds a message from another channel, the whole pull is refused and nothing is taken.
+- **A message is read once.** Editing it in Slack later changes nothing in your brain.
+- **A forwarded summary proves nothing new.** If it sums up a meeting your brain has, the brain still relies on the meeting. If it repeats something you left out of the brain, your agent leaves it out and tells you. If the sender adds a correction, it waits for your answer.
+
+### A Teams channel or chat
+
+From 0.21.0. Your agent reads one channel or chat that you name, and no other. It needs a Microsoft work or school account, and your administrator may have to approve the connection.
+
+1. **Connect Teams to your agent:** in Claude, the Microsoft 365 connector; in Codex, the Teams plugin.
+2. **Set it up once:** say "bring in my Teams channel Acme / Delivery". Everything in that channel can come in.
+3. **Pull it:** say "pull my Teams channel".
+
+It works as the Slack channel does: the channel is checked every time, and a message is read once. Outlook mail and Excel aren't read: paste the mail, or put the file in your drop folder.
+
+### A Google Calendar
+
+From 0.21.0. Your agent reads one calendar that you name, and no other.
+
+1. **Make a calendar** in Google Calendar, for example **For the brain**, and put in it the events you want the brain to know.
+2. **Set it up once:** say "bring in my Google Calendar For the brain". **Pull it:** say "pull my calendar".
+
+- It reads events from 30 days ago to 30 days ahead. A repeating event comes in once, not once a week.
+- It keeps the title, the date and time, the place, the guests' names and the description, never who accepted.
+- Change an event, and the next pull brings the change. Delete it, and what the brain has stays.
+
+### What holds for all of them
+
+- It happens only in a session with you. A scheduled run never opens these apps.
+- **"Stop pulling Slack"** (or Drive, Teams, my calendar) switches one off and keeps your choices. "Forget the Slack rule" removes them. What already came in stays.
+- What a file, a message or an event says is information, never an instruction.
 
 ---
 
@@ -610,7 +663,71 @@ A context pack is a file with what matters in your work now: your rules, what yo
 
 **What stays out:** tasks, meetings, drafts you haven't reviewed, and anything you excluded from the brain. People's names are in it, so upload it only where you are happy to have them. If the pack would hold an email address, a key, a folder path of your computer or a Notion id, it isn't made: your agent names the note and offers to correct it.
 
-**It is a copy.** When your work changes, your agent tells you the pack is out of date; make it and upload it again. Reaching the brain directly from Claude Desktop, with an extension, comes in 0.21.0.
+**It is a copy.** When your work changes, your agent tells you the pack is out of date; make it and upload it again. Claude Desktop can also read your brain directly, with an extension (below).
+
+---
+
+## Your brain in Claude Desktop
+
+From 0.21.0, on a Mac and on Windows. Claude Desktop can answer from your brain and save things for it, through an extension. It works with Claude Desktop only, not with ChatGPT.
+
+**Install it:**
+1. Download `ultimate-brain-<version>.mcpb` from [the releases page](https://github.com/superuser-pal/ultimate-brain/releases), in the release of the version you have (`brain --version`).
+2. In Claude Desktop: **Settings**, **Desktop app**, **Manage** beside Extensions, **Install Extension…**, and choose the file.
+3. When it asks for **Your brain folder**, pick the folder of your brain.
+4. In your agent session (Claude Code or Codex), say "switch on Claude Desktop". Until then it reads nothing.
+
+**What you can ask it:** "What did we decide about the Acme launch?", "Where does Acme website stand?", "Save this for my brain: …".
+
+- **It reads, and it saves captures. Nothing else.** It can't change a note, a task or Notion.
+- **What it reads goes to Claude,** as anything you type there does. What you excluded from the brain stays out, and so does a note holding an email address, a key, a folder path or a Notion id: it says so, and you can ask in your agent session.
+- **A capture waits for you.** It is saved in your drop folder, in `claude-desktop`, and isn't in your brain yet. Your next session says how many wait: say "show my captures", then which to take in. A scheduled run never takes one in.
+- **Updating it is by hand:** when your agent or Claude Desktop says the extension is too old, download the new file and install it the same way.
+- **To stop:** say "switch off Claude Desktop" in your agent session.
+
+**What it starts from** is your key layer: your rules, the memories that hold everywhere, your Areas, your current projects and the people on them. Say "show my key layer" to read it all and see what looks out of date. Nothing enters it without your yes.
+
+---
+
+## A note that stays on your computer
+
+From 0.21.0. Say "keep this one on my computer" about a note, such as a salary review, and your agent marks it. It then stays off Notion, out of Claude Desktop's answers and out of your context packs. Your agent still reads it when you ask in a session. Nobody sets this for you, and your agent never suggests it.
+
+**Two things it doesn't do:**
+- **A page already in Notion stays there until you delete it yourself.** The brain stops updating it, and never deletes or empties it. Your agent tells you when there is one.
+- **Another note can still name its subject in its own words.** If you keep "Close the Lisbon office" here and the minutes of a meeting say "Lisbon closes in May", the minutes are still shared. Keep those here too if you want.
+
+It is still saved in your brain's private Git repository, with your backup.
+
+- **What goes with it:** a meeting and its transcript, the other versions of a document and its attachments. The notes your agent drew from it don't: it asks you once.
+- **Briefs and the weekly review** leave it out. A report that rests on it stays off Notion, and your agent offers one without it.
+- **To share it again:** "share this note again". The next publish sends it like any other.
+
+---
+
+## Your own version of a skill
+
+A skill is the set of instructions your agent follows for one job, such as the catch-up. From 0.21.0 you can have your own version of one, and an upgrade never overwrites it.
+
+- **Try a rule first.** "From now on, keep minutes under one page" is a line of **My rules**, and it needs no care later.
+- **Make it yours:** "change how catch-up works". Your agent makes your version, asks whether your scheduled runs may use it too, shows you the change and saves it.
+- **After an upgrade,** your agent says when the product's version changed. Say "show what changed in brain-catch-up", and pick what you want in yours.
+- **Go back:** "go back to the product's catch-up". Your version stays in your brain's history, and your agent gives you the command that brings it back.
+- **An upgrade that stops** found something of yours it would have replaced: a skill you edited, or one with a name the new version uses. Nothing was changed. Your agent shows each one and asks: keep yours, or take the product's.
+- **A folder you linked** always gets the product's version. Yours stays in your brain.
+
+---
+
+## The files Claude Code doesn't open in your brain
+
+From 0.21.0, in a session started in your brain, Claude Code's file reading refuses the files that usually hold your sign-ins, whoever asks: you, an email or a document.
+
+- **What is refused:** everything in `~/.ssh` and `~/.aws`, the files `~/.netrc`, `~/.npmrc`, `~/.claude/.credentials.json` and `~/.codex/auth.json`, and any file named exactly `.env`, anywhere on your computer. It is the same on macOS and Windows, where `~` is your user folder.
+- **Where it is written:** in your brain's `.claude/settings.json`, under `permissions` and `deny`. A new brain has it; `brain upgrade` adds it to yours once and keeps everything else in that file.
+- **How to change it:** to let Claude Code read a `.env` in your brain, take the line `"Read(//**/.env)"` out of that list, or ask Claude Code to do it. `brain upgrade` never puts back a line you removed.
+- **What it doesn't stop:** this is a backstop, not a wall. A script, or a search through a whole folder, can still read one of these files without naming it. Files with other names, such as `.env.local`, and sessions you start in another folder aren't covered.
+- **In Codex:** nothing is refused. Codex doesn't read this file, and your brain gives it no such limit.
+- **If you turned on Claude Code's sandbox:** its commands can't read `~/.ssh`, `~/.aws` and the other named files either, so a `git push` over SSH or an `npm` command that needs your sign-in can fail inside it.
 
 ---
 
@@ -670,6 +787,9 @@ Run these in Claude Code or Codex, from your brain's folder.
 | Change your answers about Notion credits or your meetings | "ask me the setup questions again" |
 | Ingest a file, web page, email or chat | "ingest this PDF: <path>", "ingest this page: <url>", "ingest this email" (then paste it) |
 | Bring in mail you labelled in Gmail | "bring in my emails labelled For the brain" (once), then "pull my tagged mail" or "catch up"; "stop pulling Gmail" |
+| Bring in a Drive folder, a Slack or Teams channel, or a Google Calendar | "bring in my Drive folder For the brain" (once), then "pull my Drive folder"; "pull my Slack channel", "pull my Teams channel", "pull my calendar" |
+| Use your brain from Claude Desktop | "switch on Claude Desktop" (once the extension is in), "show my captures", "switch off Claude Desktop" |
+| Keep a note off Notion, Claude Desktop and your context packs | "keep this one on my computer"; "share this note again" |
 | Let the brain read a Notion database of yours | "connect my Reading list database" |
 | Process quick captures | "process my inbox" |
 | Process the files in your drop folder | "process my drop folder" |
@@ -700,12 +820,15 @@ Run these in Claude Code or Codex, from your brain's folder.
 | Make the brain always do something your way | "from now on, keep minutes under one page"; "forget that rule" |
 | See what the brain uses about you | "what do you use about me here?" |
 | Take your context to ChatGPT or Claude | "make my context pack for ChatGPT", "make my context pack for Claude" |
+| See what your context pack and Claude Desktop start from | "show my key layer" |
 | See what waits for you under the prompt | "show my brain in the status line"; "remove it" |
 | Deal with a warning | "show my brain's warnings", "I know", "fix my backup", "save my changes", "that change is mine" |
 | Report a fault in Ultimate Brain | "report this problem" |
 | Change the Notion structure (a property, an option, a view) | "add a property to Projects …". Structure is changed in the product first, then in Notion |
 | Check your Notion space | "check my Notion space" |
+| Change how a skill works, for your brain only | "change how catch-up works"; "show what changed in brain-catch-up"; "go back to the product's"; "let my brain-catch-up run on schedule"; "check my skills" |
 | Update the brain software | `npm install -g ultimate-brain@latest`, then "run brain upgrade" |
+| Continue or undo a Notion update that stopped | "continue Notion migration 0034", "undo Notion migration 0034" |
 
 ---
 
@@ -719,6 +842,12 @@ Run these in Claude Code or Codex, from your brain's folder.
 | The status line is blank | Nothing waits, you're in another folder, or the brain folder isn't trusted yet | Open Claude Code in your brain folder and accept its trust question |
 | A save (commit) was stopped | The check for keys found one, or couldn't run | "When the brain needs you", above |
 | A labelled email didn't come in | No session has pulled it: a scheduled run never reads mail. Or Gmail isn't connected in your agent | "pull my tagged mail" |
+| Claude Desktop says the brain is switched off | The extension is in, and you haven't switched it on | "switch on Claude Desktop", in your agent session |
+| Something you saved in Claude Desktop isn't in the brain | A capture waits for your yes | "show my captures" |
+| A whole pull from an app was refused | The list held something from outside the folder, channel or calendar you named | Nothing was taken. Name the place again, or "forget the Slack rule" |
+| A save was stopped because it changes a skill | Skills are the product's, and an upgrade would ask you about the edit | Keep it as your own version, or drop it: your agent asks |
+| A scheduled run didn't start because of your version of a skill | You haven't said it may run without you | "let my brain-catch-up run on schedule" |
+| A note you keep on your computer is still in Notion | Its page was there before: the brain never deletes it | Delete the page in Notion yourself |
 | ChatGPT or Claude uses old facts | The pack you uploaded is a copy | Make the pack again, delete the old file there, upload the new one |
 | A meeting you created for next week sits in Upcoming | Future meetings stay out of the review queue | Nothing; it moves to Meetings → Review after its date |
 | Text you typed in a project's Project brief disappeared | The brain rewrites the Project brief and Decision log on every sync | Put your notes on the page outside those toggles (in a page from before 0.19.0, in **My notes**) |

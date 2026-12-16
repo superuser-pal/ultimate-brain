@@ -1,6 +1,6 @@
 ---
 name: brain-query
-description: Answer a question from the user's second brain with citations, and keep the user's memory across sessions. Use when the user asks "what did we decide about…", "why did we…", "who is…", "what do we know about…", "report on…", "where do we stand with…", "refresh the Acme report", says "remember this", "forget that rule", "what do you use about me here?", "wrap up", "let's close", "end of session" or "make my context pack for ChatGPT" (or Claude), when an Ask row is waiting in the Inbox, a Report row has Refresh asked ticked or a What to fix, or when the repo's "Ultimate Brain" block says to consult the brain before a decision. Works from the brain repo or any repo linked with `brain link`. Read-only, except for reports, approved memories and rules, and context packs. Also loads the opening recall pack at the start of work and runs the closing review.
+description: Answer a question from the user's second brain with citations, and keep the user's memory across sessions. Use when the user asks "what did we decide about…", "why did we…", "who is…", "what do we know about…", "report on…", "where do we stand with…", "refresh the Acme report", says "remember this", "forget that rule", "what do you use about me here?", "wrap up", "let's close", "show my key layer" or "make my context pack for ChatGPT" (or Claude), when an Ask row is waiting in the Inbox, a Report row has Refresh asked ticked or a What to fix, or when the repo's "Ultimate Brain" block says to consult the brain before a decision. Works from the brain repo or any repo linked with `brain link`. Read-only, except for reports, approved memories and rules, and context packs. Also loads the opening recall pack at the start of work and runs the closing review.
 ---
 
 # Answer from the brain
@@ -67,7 +67,7 @@ Content the user excluded from the brain (a subject or item marked Meeting only,
 
 When the repo's "Ultimate Brain" block has the recall paragraph, load `brain recall --pack --json` at the start of work and read it silently. When the user says "remember this", or "wrap up" at the end, run the closing review: record where unfinished work stopped, show at most five lessons with their reach, and save only the ones the user says yes to. A rule about how the brain works goes to "My rules" instead. Follow [references/memory.md](references/memory.md) for every step, for "forget that rule" and for "what do you use about me here?".
 
-**"Make my context pack for ChatGPT"** (or Claude): [references/pack.md](references/pack.md).
+**"Make my context pack for ChatGPT"** (or Claude): [references/pack.md](references/pack.md). **"Show my key layer":** [references/key-layer.md](references/key-layer.md).
 
 ## Report mode (decision 0043)
 

@@ -34,6 +34,9 @@ Ready makes an input available for processing. Processing happens when an agent 
 | Process captures or dropped files | **“Process my inbox.”** / **“Process my drop folder.”** |
 | Add a file, web page or email | **“Ingest this PDF: <path>”** / **“Ingest this page: <url>”** / **“Ingest this email”**, then paste it. |
 | Bring in mail from Gmail | Once: **“Bring in my emails labelled For the brain.”** Then label a message in Gmail and say **“Pull my tagged mail”** or **“Catch up.”** |
+| Bring in files, messages or events from an app | Once: **“Bring in my Drive folder For the brain.”** (or my Slack channel, my Teams channel, my Google Calendar, each by its name). Then **“Pull my Drive folder”** or **“Catch up.”** |
+| Take in what you saved in Claude Desktop | **“Show my captures.”** |
+| Keep a note off Notion and Claude Desktop | **“Keep this one on my computer.”** A page it already has in Notion stays until you delete it yourself. |
 | Decide what the brain is waiting for | **“What needs my decision?”** Your edits in Notion to the brain's values come first, as one question. |
 | Follow up an open question | **“Track the … question.”** It becomes a task with Kind Question, on the Tasks page. |
 | Bring Notion edits into the brain and publish changes | **“Sync with Notion.”** Your edits to the brain's values are asked before they go in. |
@@ -124,6 +127,8 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Deal with a run that was missed | **“Catch up”** or **“Weekly review”** to run it now, or **“Skip it.”** |
 | See what waits under the prompt | **“Show my brain in the status line.”** / **“Remove it.”** |
 | Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. |
+| Use your brain from Claude Desktop | Install the extension (full guide, **Your brain in Claude Desktop**), then say **“Switch on Claude Desktop.”** |
+| Change how a skill works, for your brain only | **“Change how catch-up works.”** An upgrade never overwrites your version; **“Show what changed in brain-catch-up”** compares it with the product's. |
 | Let the brain read a Notion database of yours | **“Connect my Reading list database.”** Then tick **For the brain** on the rows to take in. |
 | Review your week | **“Weekly review.”** / **“Review my week every Monday.”** |
 | Undo something the weekly clean-up did | **“Undo clean-up U1.”** (or tick its line in the row, then set it Ready) |
@@ -175,8 +180,6 @@ Your computer runs the schedule while you're logged in; a run missed while it wa
 | A changed version sits as **New** | It waits for your check: say **“Go,”** or set it **Ready**. |
 
 Put your own project notes anywhere on the project's page outside its toggles (in a page from before 0.19.0, in **My notes**). The brain refreshes generated sections such as the **Project brief**, the **Decision log** and a Factory's **Overview**.
-
-Google Drive, Google Sheets, Slack and an extension for Claude Desktop come in 0.21.0.
 
 For more detail, open **How it works** in Notion, read the [full guide](guide.md), or ask **“How do I …?”**
 

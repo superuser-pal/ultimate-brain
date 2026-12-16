@@ -9,6 +9,8 @@ The one rule for every skill that writes the brain's pages to Notion with `brain
 
 With `settings.publish: ask`, ask before step 2: a no needs no pull.
 
+**`LOCAL` in `skipped`:** the user keeps that note on this computer. Nothing to do, and never send it another way (brain-apply references/local-note.md).
+
 **Renders without a plan.** Three, and no other:
 - `--preview`: to look at or show what would be sent. Its payloads are never written to Notion.
 - `--pending <render.json>`: the pending relations of an earlier render of this publication, from the saved `data` of its reply, not the whole reply. Repeat with each new reply's `data` until none is left. `--changed --plan <plan.json>` again does the same.
