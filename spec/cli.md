@@ -140,7 +140,7 @@ Failure:
 | `BRAIN_NOT_CONFIGURED` | 3 | no `--brain`, no `BRAIN_DIR`, no config file |
 | `BRAIN_NOT_FOUND` | 3 | resolved path missing, or has no `brain.json` |
 | `WRONG_BRAIN` | 5 | a writing command run inside a brain other than the one §4 resolved, which neither `--brain` nor `BRAIN_DIR` chose; `details` `{ brain, inside }`, both absolute; nothing is written (§4.1; 0.20.0) |
-| `NOT_IN_A_JOB` | 5 | a governing command, run while a scheduled job runs; `details` `{ command, job }`; nothing is changed (§4.2; 0.20.0) |
+| `NOT_IN_A_JOB` | 5 | a governing command, or an `inputs move` that follows your answer (§5.50.8), run while a scheduled job runs; `details` `{ command, job }`; nothing is changed (§4.2; 0.20.0) |
 | `GIT_IDENTITY_MISSING` | 3 | `init`, and `upgrade` when it has something to commit: Git has no name or email to commit with; nothing is written (§5.1; 0.15.2; §5.15, 0103) |
 | `BRAIN_IS_PRODUCT_REPO` | 3 | the resolved path itself contains `spec/cli.md` and `src/cli.ts` |
 | `BRAIN_CONFIG_INVALID` | 3 | the global config, or `brain.json` where a command needs it (§4), fails its schema |
@@ -177,7 +177,7 @@ Failure:
 | `STALE_RECORD` | 4 | a workflow record changed since the caller read it (`--rev`, or a change between the command's read and write); nothing is written (connected-workflows.md §10.1) |
 | `CLAIMED` | 4 | `workflow item claim` on an item another session holds; `details` `{ holder }` (§10.1) |
 | `NOT_APPROVED` | 4 | `workflow item claim` on an item whose scope and criteria aren't approved (§7) |
-| `DESTINATION_TAKEN` | 4 | `workflow new` for a destination, or a linked repo, that an open workflow already has (§3.1); from 0.18.0 `workflow set` with a Factory that has one (§3.5) |
+| `DESTINATION_TAKEN` | 4 | `workflow new` for a destination, or a linked repo, that an open workflow already has (§3.1); from 0.18.0 `workflow set` with a Factory that has one (§3.5); from 0.21.0 `inputs move` for a capture whose name is taken where it would go (§5.50.8) |
 | `TASK_TAKEN` | 4 | `workflow item put` with `task`: another work item, or another clone's, holds that task; `details` `{ workflow, item, holder }`, each `null` when unknown here (connected-workflows.md §8.4; 0.18.0) |
 | `FACTORY_NOT_FOUND` | 4 | a `factory` command's id or name is no entry of `brain.json` `factories` (§5.39; 0.18.0) |
 | `FACTORY_EXISTS` | 4 | `factory add`: the folder is a linked repo, or a Factory that isn't archived has it, or the name is another entry's (§5.39; 0.18.0) |
@@ -374,7 +374,7 @@ A **governing command** is a writing command (§4.1) that can change what govern
 - **Refused while a job runs:** `init`, `config set`, `config unset`, `repo add`, `repo refresh`, `repo unlink`, `repo new`, `mine`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `ack`, `status-line on`, `status-line off`, `workflow set`, `factory add`, `factory set`, `factory archive`, `switch on`, `switch off`, `secrets allow`, `database add`, `database connect`, `database known`, `database ignore`, `pull rule`, `pack`.
 - **Allowed while a job runs:** `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo record`, `repo kit write`, `question drop`, `apply`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `run-due`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory overview`, `area brief`, `pull record`, `inputs list`, `inputs close`, `inputs finish`, `inputs move`.
 
-`workflow set` is in the first list because ending a workflow archives its Factory in `brain.json`, and it changes the workflow's own settings; `init`, because it writes a `brain.json` and, with `--set-default`, the global config. `pull rule` is there too: a source's rule (`_connected/<app>.json`, §5.46.1) chooses what comes into the brain. So is `pack`: a pack (§5.48) is a copy of the brain meant to leave it, so a person asks for it. And `mine`, because only you can say a change is yours (§5.49).
+`workflow set` is in the first list because ending a workflow archives its Factory in `brain.json`, and it changes the workflow's own settings; `init`, because it writes a `brain.json` and, with `--set-default`, the global config. `pull rule` is there too: a source's rule (`_connected/<app>.json`, §5.46.1) chooses what comes into the brain. So is `pack`: a pack (§5.48) is a copy of the brain meant to leave it, so a person asks for it. And `mine`, because only you can say a change is yours (§5.49). `inputs move` is allowed, for a file the run took in; with `--skipped`, or on a capture from Claude Desktop, it follows your answer and is refused too (§5.50.8).
 
 **The refusal.** While a job runs, a governing command stops with `NOT_IN_A_JOB` (exit 5) before it reads its input or changes anything, also when it would have changed nothing. The message names the command and the job and says to leave it for a session with the user; `details` is `{ "command": "switch on", "job": "catch-up" }`. `WRONG_BRAIN` (§4.1) comes first when both apply. `--help` still prints the help.
 
@@ -492,7 +492,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.50.5 | `inputs finish`, and the counts | [inputs.md](cli/inputs.md) |
 | 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
 | 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
-| 5.50.8 | `inputs move`: a taken-in file leaves the queue | [inputs.md](cli/inputs.md) |
+| 5.50.8 | `inputs move`: a file leaves the queue | [inputs.md](cli/inputs.md) |
 | 5.51 | `brain log find` | [log-find.md](cli/log-find.md) |
 
 ## 6. Standard sequences (for skills)
