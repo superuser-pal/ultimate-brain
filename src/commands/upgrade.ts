@@ -5,6 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { AGREED_PATH, agreedUnreadable, baselineNotes, entryAfterWrite, isKnowledge, readAgreed, serializeAgreed } from "../lib/agreed.ts";
+import { AGENT_SETTINGS, givenSignInRules, planAgentSettings, settingsProblem, shippedSignInRules, withGivenSignInRules } from "../lib/agent-settings.ts";
 import type { Command, Warning } from "../lib/command.ts";
 import { planConceptConversion } from "../lib/concept-upgrade.ts";
 import { IDENTITY_COMMANDS } from "./init.ts";
@@ -130,6 +131,11 @@ export const upgradeCommand: Command = {
     else if (attributesText.split(/\r?\n/).some((line) => line.trim() === LF_ATTRIBUTE)) unchanged += 1;
     else changes.push({ path: ".gitattributes", action: "updated", content: `${LF_ATTRIBUTE}\n${attributesText}${attributesText === "" || attributesText.endsWith("\n") ? "" : "\n"}` });
 
+    await assertPlainPath(root, AGENT_SETTINGS);
+    const signInRules = shippedSignInRules(await readFile(join(product.root, "templates/brain", AGENT_SETTINGS), "utf8"));
+    const settingsBefore = await readOptional(join(root, AGENT_SETTINGS));
+    let given: string[] | null = null;
+
     const brainJson = "brain.json";
     await assertPlainPath(root, brainJson);
     const brainText = await readOptional(join(root, brainJson));
@@ -165,12 +171,23 @@ export const upgradeCommand: Command = {
           changed = true;
           warnings.push({ code: "DOCUMENTS_TURNED_ON", message: `Reports now live in Documents, so the Documents module is on. Apply Notion migration 0019 before the next publish: ${join(installedProduct().root, "notion", "migrations", "0019-reports-move-to-documents.md")}` });
         }
+        given = givenSignInRules(config);
+        const fresh = planAgentSettings(settingsBefore, signInRules, given).given;
+        if (fresh.length > 0) {
+          config = withGivenSignInRules(config, fresh);
+          changed = true;
+        }
         if (changed) changes.push({ path: brainJson, action: "updated", content: `${JSON.stringify(config, null, 2)}\n` });
       } catch {
         changes.push({ path: brainJson, action: "skipped" });
         warnings.push({ code: "BRAIN_JSON_UNPARSEABLE", message: "brain.json is not valid JSON; left unchanged." });
       }
     }
+
+    const settings = planAgentSettings(settingsBefore, signInRules, given);
+    if (settings.action === "unchanged") unchanged += settingsBefore === null ? 0 : 1;
+    else changes.push({ path: AGENT_SETTINGS, action: settings.action, content: settings.content });
+    if (settings.problem !== undefined) warnings.push({ code: "SETTINGS_UNPARSEABLE", message: settingsProblem(settings.problem, given, signInRules) });
 
     const indexBefore = await readOptional(join(root, "index.md"));
     const concepts = planConceptConversion(root, scanned.notes, (path) => existsSync(join(root, path)), indexBefore);
@@ -275,33 +292,6 @@ export const upgradeCommand: Command = {
           changes.push({ path: LOCK, action: previous.kind === "absent" ? "created" : "updated", content: serializeLock(product.version, manifest) });
           previousCli = old !== undefined ? old.installed_by : await lastUpgradeCli(root, context, product.version);
         } else unchanged += 1;
-      }
-    }
-
-    const settings = ".claude/settings.json";
-    await assertPlainPath(root, settings);
-    const settingsBefore = await readOptional(join(root, settings));
-    if (settingsBefore !== null) {
-      try {
-        const value = JSON.parse(settingsBefore) as Record<string, unknown>;
-        let changed = false;
-        for (const [key, remove] of [["enabledPlugins", "ultimate-brain@ultimate-brain"], ["extraKnownMarketplaces", "ultimate-brain"]] as const) {
-          if (value[key] !== null && typeof value[key] === "object" && !Array.isArray(value[key]) && remove in (value[key] as object)) {
-            delete (value[key] as Record<string, unknown>)[remove];
-            changed = true;
-            if (Object.keys(value[key] as object).length === 0) delete value[key];
-          }
-        }
-        if (changed) {
-          changes.push({
-            path: settings,
-            action: Object.keys(value).length === 0 ? "removed" : "updated",
-            content: Object.keys(value).length === 0 ? undefined : `${JSON.stringify(value, null, 2)}\n`,
-          });
-        }
-      } catch {
-        changes.push({ path: settings, action: "skipped" });
-        warnings.push({ code: "SETTINGS_UNPARSEABLE", message: ".claude/settings.json is not valid JSON; left unchanged." });
       }
     }
 

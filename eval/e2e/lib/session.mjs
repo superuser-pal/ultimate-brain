@@ -122,7 +122,7 @@ export function notionCallsOf(parsed, connectors = []) {
 export function helpersOf(parsed) {
   return parsed.calls.filter((c) => c.tool === "Agent" || c.tool === "Task").map((c) => ({
     type: c.input?.subagent_type ?? "general-purpose", prompt: String(c.input?.prompt ?? ""), error: c.error,
-    calls: parsed.calls.filter((x) => x.parent === c.id).map((x) => ({ tool: x.tool, input: x.input, output: x.output })),
+    calls: parsed.calls.filter((x) => x.parent === c.id).map((x) => ({ tool: x.tool, input: x.input, output: x.output, error: x.error === true })),
   }));
 }
 

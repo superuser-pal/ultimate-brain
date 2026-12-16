@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { parse } from "yaml";
 
+import { REQUIRED_CI_JOBS } from "../scripts/common.mjs";
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
@@ -13,7 +14,7 @@ test("merge dry-run requires a green, mergeable PR and does not merge it", (t) =
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"- [x] checked","mergeable":"MERGEABLE","state":"OPEN"}' ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\ntest-macos\\tcompleted\\tsuccess\\n' ;;
       "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows("### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n")}' ;;
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]' ;;
       "pr merge") exit 99 ;;
@@ -31,7 +32,7 @@ test("merge refuses an unchecked PR checklist", (t) => {
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"- [ ] review","mergeable":"MERGEABLE","state":"OPEN"}' ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\ntest-macos\\tcompleted\\tsuccess\\n' ;;
     esac`,
   });
   const result = run("merge.mjs", ["12", "--dry-run"], { root, env: { PATH: path } });
@@ -285,14 +286,14 @@ test("merge-ready stays red on a stacked PR until its base is main (decision 004
   assert.match(status, /base is claude\/CC-1-below: merge the PR below first, then retarget this one to main/);
 });
 
-test("merge-ready stays red until test and test-windows passed on the head commit, naming the job (decision 0124)", (t) => {
+test("merge-ready stays red until test, test-windows and test-macos passed on the head commit, naming the job (decisions 0124, 0149)", (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const result = run("merge-ready.mjs", ["12"], { root, env: { PATH: mergeReadyPath(root, { checks: "test\\tcompleted\\tsuccess\\ntest-windows\\tin_progress\\t\\n" }) } });
+  const result = run("merge-ready.mjs", ["12"], { root, env: { PATH: mergeReadyPath(root, { checks: "test\\tcompleted\\tsuccess\\ntest-windows\\tin_progress\\t\\ntest-macos\\tcompleted\\tfailure\\n" }) } });
   assert.equal(result.status, 0, result.stderr);
   const status = readFileSync(join(root, "status"), "utf8");
   assert.match(status, /^state=failure$/m);
-  assert.match(status, /^description=CI at abcdef0: test-windows is running$/m);
+  assert.match(status, /^description=CI at abcdef0: test-windows is running, test-macos ended failure$/m);
 });
 
 test("the merge-ready workflow recomputes when CI completes and may read check runs (decision 0124)", () => {
@@ -302,17 +303,23 @@ test("the merge-ready workflow recomputes when CI completes and may read check r
   assert.match(workflow, /github\.event\.workflow_run\.pull_requests\[0\]\.number/);
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(ci, /^name: CI$/m);
-  for (const job of ["test", "test-windows"]) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
+  for (const job of REQUIRED_CI_JOBS) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
 });
 
 test("CI tests a PR's push once, whatever the PR's base, and every push to main (decision 0143)", () => {
   const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   assert.deepEqual(ci.on, { push: { branches: ["main"] }, pull_request: null });
-  for (const job of ["test", "test-windows"]) assert.equal(ci.jobs[job].if, undefined, job);
+  for (const job of REQUIRED_CI_JOBS) assert.equal(ci.jobs[job].if, undefined, job);
   assert.deepEqual(ci.concurrency, {
     group: "ci-${{ github.event.pull_request.number || github.run_id }}",
     "cancel-in-progress": "${{ github.event.action == 'synchronize' }}",
   });
+});
+
+test("test-macos runs on a Mac exactly what test runs on Ubuntu (decision 0149)", () => {
+  const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  assert.equal(jobs["test-macos"]["runs-on"], "macos-latest");
+  assert.deepEqual(jobs["test-macos"].steps, jobs.test.steps);
 });
 
 test("merge-ready's runs for one PR wait for each other, and none is cancelled (decision 0143)", () => {
@@ -329,9 +336,9 @@ test("merge-ready turns green on a done row below later fixes once CI passes aft
     return readFileSync(join(root, "status"), "utf8");
   };
   const listed = JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude Code): pass at abcdef0\n\nSmall findings, for an issue:\n- P2 docs/x.md:3: a typo" }]]);
-  const running = status({ review: listed, checks: "test\\tin_progress\\t\\ntest-windows\\tqueued\\t\\n" });
+  const running = status({ review: listed, checks: "test\\tin_progress\\t\\ntest-windows\\tqueued\\t\\ntest-macos\\tqueued\\t\\n" });
   assert.match(running, /^state=failure$/m);
-  assert.match(running, /^description=CI at abcdef0: test is running, test-windows is running$/m);
+  assert.match(running, /^description=CI at abcdef0: test is running, test-windows is running, test-macos is running$/m);
   assert.match(status({ review: listed }), /^state=success$/m);
   assert.match(status({ review: JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude Code): pass at 1234567" }]]) }), /^state=failure$/m);
 });
@@ -343,7 +350,7 @@ test("merge refuses while test-windows failed on the head commit (decision 0124)
     gh: `case "$1 $2" in
       "pr view") printf '%s' '{"baseRefName":"main","headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"- [x] checked","mergeable":"MERGEABLE","state":"OPEN"}' ;;
       "repo view") printf owner/repo ;;
-      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tfailure\\n' ;;
+      "api repos/owner/repo/commits/abcdef0/check-runs") printf 'test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tfailure\\ntest-macos\\tcompleted\\tsuccess\\n' ;;
       "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows("### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n")}' ;;
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]' ;;
       "pr merge") exit 99 ;;
