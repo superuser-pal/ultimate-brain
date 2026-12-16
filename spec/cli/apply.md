@@ -124,4 +124,4 @@ Exit 1 if any item `failed` (a stale proposal is `closed`, not failed). Errors (
 
 After `apply`, skills run `index`, `views`, `lint`, then commit.
 
-**A local note replaced or merged** (`reach: local`, 0.21.0; [eligibility.md](../eligibility.md) §18.2): `supersede` writes the older note's `reach` on the newer one, and `merge` writes it on the kept note when either side has it.
+**A local note replaced or merged** (`reach: local`, 0.21.0; [eligibility.md](../eligibility.md) §18.2): when the older note is local, by its own field or by §18.2, `supersede` writes `reach: local` on the newer one, and `merge` writes it on the kept note.

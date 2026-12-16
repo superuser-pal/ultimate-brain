@@ -37,6 +37,8 @@ import { planTaskDocument, type TaskDocumentRequest } from "./task-documents.ts"
 import { byPage, newTaskArea, planTaskArea, type PlannedCreate, type TaskArea, type TaskAreaUnset } from "./task-areas.ts";
 import { changeText, dayMonthYear, NOTION_PROPERTY, notionValueWords } from "./weekly-record.ts";
 import { readState, type RowSlot } from "./weekly-state.ts";
+import { localNotes, restsOnLocal, type LocalNotes } from "./reach.ts";
+import { viewLinks } from "./report-body.ts";
 
 export const DATABASES = ["domains", "areas", "goals", "key_results", "projects", "people", "orgs", "decisions", "questions", "documents", "review", "inbox", "tasks"] as const;
 const CREATABLE = new Set(["domains", "areas", "goals", "projects", "people", "orgs"]);
@@ -253,25 +255,98 @@ function publishedBaseline(row: SnapshotRow, rendered: Record<string, unknown>):
   return Object.fromEntries(Object.keys(rendered).filter((name) => Object.hasOwn(row.properties, name)).map((name) => [name, row.properties[name]]));
 }
 
-const publishForms = new WeakMap<Workspace, { forms: Map<string, Note>; context: Context; withheld: Set<string> }>();
+interface PublishState { forms: Map<string, Note>; context: Context; withheld: Set<string> }
+const publishForms = new WeakMap<Workspace, PublishState>();
 const WITHHELD_REPORT = "Withheld: this report rests on content you excluded from the brain, or was written before you excluded it, so it is not shown. Tick Refresh asked to rebuild it from what the brain may use now.";
 const WITHHELD_VIEW = "Withheld: this view rests on a note awaiting cleanup, so it is not shown. brain views rebuilds it once that note is cleaned up.";
-function publishState(workspace: Workspace): { forms: Map<string, Note>; context: Context; withheld: Set<string> } {
+function publishState(workspace: Workspace): PublishState {
   let state = publishForms.get(workspace);
-  if (state === undefined) {
-    const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
-    const dependencies = viewDependencies(workspace.notes, (path) => workspace.exists(path));
-    const withheld = new Set(workspace.notes.filter((note) => note.type === "view" && withheldView(note, dependencies, context) !== null).map((note) => note.id));
-    const form = (candidate: Note): Note => {
-      if (candidate.type === "source" || candidate.type === "proposal") return candidate;
-      if (withheld.has(candidate.id)) return isReport(candidate) ? { ...candidate, attributes: { ...candidate.attributes, title: `report ${candidate.id}, withheld: refresh to rebuild` }, body: `${WITHHELD_REPORT}\n` } : candidate;
-      return publishableNote(candidate, context);
-    };
-    state = { forms: new Map(workspace.notes.map((candidate) => [candidate.id, form(candidate)])), context, withheld };
-    publishForms.set(workspace, state);
-  }
+  if (state === undefined) { state = statesOf(workspace); publishForms.set(workspace, state); }
   return state;
 }
+function statesOf(workspace: Workspace): PublishState {
+  const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
+  const dependencies = viewDependencies(workspace.notes, (path) => workspace.exists(path));
+  const withheld = new Set(workspace.notes.filter((note) => note.type === "view" && withheldView(note, dependencies, context) !== null).map((note) => note.id));
+  const form = (candidate: Note): Note => {
+    if (candidate.type === "source" || candidate.type === "proposal") return candidate;
+    if (withheld.has(candidate.id)) return isReport(candidate) ? { ...candidate, attributes: { ...candidate.attributes, title: `report ${candidate.id}, withheld: refresh to rebuild` }, body: `${WITHHELD_REPORT}\n` } : candidate;
+    return publishableNote(candidate, context);
+  };
+  return { forms: new Map(workspace.notes.map((candidate) => [candidate.id, form(candidate)])), context, withheld };
+}
+
+const OUT_OF_DATE_VIEW = "Withheld: this view is out of date, so it is not shown. brain views rebuilds it.";
+const OUT_OF_DATE_REPORT = "Withheld: this report is out of date, so it is not shown. Tick Refresh asked to rebuild it.";
+interface Outbound { workspace: Workspace; local: LocalNotes; resting: ReadonlySet<string> }
+const outbounds = new WeakMap<Workspace, Outbound>();
+
+function outbound(workspace: Workspace): Outbound {
+  let out = outbounds.get(workspace);
+  if (out === undefined) { out = leaving(workspace, publishState(workspace)); outbounds.set(workspace, out); }
+  return out;
+}
+
+export function publishedContentHash(note: Note, workspace: Workspace): string | undefined {
+  const local = localNotes(workspace.notes);
+  if (local.none) return renderedContent(note, workspace).hash;
+  return renderedContent(local.strip(note), leaving(workspace, statesOf(workspace)).workspace).hash;
+}
+
+function leaving(workspace: Workspace, state: PublishState): Outbound {
+  const all = workspace.notes;
+  const local = localNotes(all);
+  if (local.none) return { workspace, local, resting: new Set() };
+  const resting = new Set(all.filter((note) => note.type === "view" && !local.has(note.id) && (restsOnLocal(note, workspace.notes, local) || (isWeekly(note) && weeklyNamesLocal(note, workspace, local)))).map((note) => note.id));
+  const notes = local.shared(all).map((note) => (note.type === "proposal" ? note : local.strip(note)));
+  const byId = new Map(notes.map((note) => [note.id, note]));
+  const shared = Object.create(workspace, { notes: { value: notes }, get: { value: (id: string) => byId.get(id) } }) as Workspace;
+  const form = (note: Note): Note => (resting.has(note.id) && isReport(note) ? { ...note, attributes: { ...note.attributes, title: `report ${note.id}, withheld: refresh to rebuild` }, body: `${OUT_OF_DATE_REPORT}\n` } : local.strip(state.forms.get(note.id) ?? note));
+  publishForms.set(shared, { context: state.context, forms: new Map(notes.map((note) => [note.id, form(note)])), withheld: new Set([...state.withheld, ...resting]) });
+  const out = { workspace: shared, local, resting };
+  outbounds.set(shared, out);
+  return out;
+}
+
+function weeklyNamesLocal(view: Note, workspace: Workspace, local: LocalNotes): boolean {
+  const slots = Object.values(weeklyRow(view, workspace)?.slots ?? {}).map((slot) => slot.proposal);
+  return [...viewLinks(workspace.notes, view).linked, ...slots].some((id) => { const note = workspace.get(id); return note?.type === "proposal" && local.names(note.raw); });
+}
+
+function valuesToSend(workspace: Workspace, note: Note): Record<string, unknown> {
+  const { workspace: shared, local } = outbound(workspace);
+  if (local.none || local.has(note.id)) return renderedBrainValues(publishable(workspace, note), workspace);
+  const values = renderedBrainValues(publishable(shared, note), shared);
+  const sent = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
+  return withLinksAlreadyThere(values, sent, local, () => renderedBrainValues(publishable(workspace, note), workspace));
+}
+
+function withLinksAlreadyThere(values: Record<string, unknown>, sent: Record<string, unknown>, local: LocalNotes, whole: () => Record<string, unknown>): Record<string, unknown> {
+  const held = Object.entries(sent).filter(([name, value]) => Array.isArray(value) && value.some((page) => local.pages.has(String(page))) && Array.isArray(values[name]));
+  if (held.length === 0) return values;
+  const all = whole();
+  return { ...values, ...Object.fromEntries(held.map(([name, value]) => {
+    const pages = (value as unknown[]).map(String);
+    const still = (Array.isArray(all[name]) ? all[name] as unknown[] : []).map(String).filter((page) => local.pages.has(page) && pages.includes(page));
+    return [name, [...new Set([...(values[name] as string[]), ...still])]];
+  })) };
+}
+
+function hiddenPeople(workspace: Workspace, note: Note, sent: unknown): string[] {
+  const { local } = outbound(workspace);
+  const pages = Array.isArray(sent) ? sent : [];
+  return (Array.isArray(note.attributes.people) ? note.attributes.people : []).filter((id) => local.has(id) && !pages.includes(workspace.get(String(id))?.attributes.notion));
+}
+
+function rowState(workspace: Workspace, note: Note, page: string): { properties: Record<string, unknown>; published: Record<string, unknown> } | null {
+  if (note.type !== "meeting" && note.type !== "source" && !isWeekly(note)) return null;
+  const sent = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
+  const values = renderedBrainValues(note, workspace);
+  const names = ["Brain Status", "Ingested At"].filter((name) => Object.hasOwn(values, name) && (!Object.hasOwn(sent, name) || !sameValue(values[name], renamedValue(note.type === "meeting" ? "meetings" : "inbox", name, sent[name]))));
+  if (names.length === 0 || page === "") return null;
+  return { properties: Object.fromEntries(names.map((name) => [name, { type: name === "Ingested At" ? "date" : "select", value: values[name] }])), published: Object.fromEntries(names.map((name) => [name, values[name]])) };
+}
+
 function publishable(workspace: Workspace, note: Note): Note { return publishState(workspace).forms.get(note.id) ?? note; }
 function shownTitle(workspace: Workspace, note: Note): unknown { const form = publishable(workspace, note); return titleWithheld(form) ? citeLabel(form) : form.attributes.title; }
 function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note: Note, out: SyncPlan, waiting: ReadonlyMap<string, Note>, keyResults?: KeyResultGroups): void {
@@ -281,7 +356,7 @@ function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note
   if (row.database === "goals" && note.type === "goal" && keyResults !== undefined) fields = withKeyResults(note, Object.keys(fields).length > 1 ? fields : { ...storedFields(note), as_of: asOf }, keyResults);
   if (Object.keys(fields).length > 1 && !isDeepStrictEqual(withoutAsOf(note.attributes.notion_fields), withoutAsOf(fields))) updates.notion_fields = fields;
   const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : undefined;
-  const rendered = renderedBrainValues(publishable(workspace, note), workspace);
+  const rendered = valuesToSend(workspace, note);
   const publish = (name: string, value: unknown) => { updates.published = { ...(isRecord(updates.published) ? updates.published : {}), [name]: value }; };
   const off = offRelations(workspace.config, row.database);
   for (const [name, brainField] of brainProperties(row.database)) {
@@ -293,7 +368,9 @@ function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note
     const brainChanged = !sameValue(b, s) || linksUnpublished(workspace, note, brainField);
     if (s === undefined) { if (sameValue(n, b) && !brainChanged) publish(name, row.properties[name]); continue; }
     if (sameValue(n, s)) { planCorrection(out, pending, { state: "SET_BACK" }); continue; }
-    const value = brainValue(workspace, row, name, brainField, out.conflicts);
+    const read = brainValue(workspace, row, name, brainField, out.conflicts);
+    const hidden = brainField === "people" ? hiddenPeople(workspace, note, published?.[name]) : [];
+    const value = Array.isArray(read) && hidden.length > 0 ? [...new Set([...read, ...hidden])].sort(compareCodePoints) : read;
     if (value === undefined && !blank(n)) continue;
     if (name === "Lifecycle" && blank(n)) { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", `${name} cannot be empty`, name, null, note.attributes.lifecycle)); continue; }
     if (name === "Lifecycle" && !LIFECYCLES.includes(String(value))) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: name, reason: "UNKNOWN_OPTION" }); continue; }
@@ -567,7 +644,8 @@ function brainValue(workspace: Workspace, row: SnapshotRow, name: string, brainF
 function linksUnpublished(workspace: Workspace, note: Note, brainField: string): boolean {
   if (!["domain", "area", "goal", "client", "org", "people"].includes(brainField)) return false;
   const raw = note.attributes[brainField]; const ids = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
-  return ids.some((id) => typeof workspace.get(String(id))?.attributes.notion !== "string");
+  const { local } = outbound(workspace);
+  return ids.some((id) => !local.has(id) && typeof workspace.get(String(id))?.attributes.notion !== "string");
 }
 
 function tasksDatabaseOn(config: Record<string, unknown>): boolean {
@@ -748,11 +826,12 @@ function awaitsReview(note: Note | undefined): boolean {
 }
 
 export function unpublishDrafts(workspace: Workspace, now: Date): RenderItem[] {
+  const { local } = outbound(workspace);
   const held = new Set(workspace.notes.filter((note) => note.type === "proposal" && note.attributes.kind === "review_notes" && note.attributes.status === "pending").flatMap((note) => Array.isArray(note.attributes.notes) ? note.attributes.notes.map(String) : []));
   const items: RenderItem[] = [];
   for (const note of workspace.notes) {
     const a = note.attributes; const database = DATABASE_FOR_TYPE[note.type];
-    if (!REVIEWED_PAGE_TYPES.has(note.type) || database === undefined || typeof a.notion !== "string" || a.lifecycle !== "draft" || !held.has(note.id)) continue;
+    if (!REVIEWED_PAGE_TYPES.has(note.type) || database === undefined || typeof a.notion !== "string" || a.lifecycle !== "draft" || !held.has(note.id) || local.has(note.id)) continue;
     if (a.origin === "promoted" || (isRecord(a.notion_published) && a.notion_published["@trashed"] !== undefined) || !typeIsOn(workspace.config, note.type)) continue;
     const databaseId = databaseIdFor(workspace, database); if (databaseId === "") continue;
     items.push({ id: note.id, type: note.type, database, database_id: databaseId, page_id: a.notion, action: "trash", properties: {}, body: null, sections: null, pending_relations: [], published: { "@trashed": formatTimestamp(now) } });
@@ -793,7 +872,10 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
   const waiting: RenderItem[] = [];
   const modules = modulesOf(workspace.config);
   const correcting = heldByCorrections(workspace);
+  const { workspace: shared, local, resting } = outbound(workspace);
   for (const note of selected) {
+    const stays = local.has(note.id);
+    if (stays && note.type !== "source" && (typeof note.attributes.notion !== "string" || (note.type !== "view" && DATABASE_FOR_TYPE[note.type] === undefined))) { if (ids !== undefined) skipped.push({ id: note.id, reason: "LOCAL" }); continue; }
     if (NO_DATABASE_TYPES.has(note.type)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NO_DATABASE" }); continue; }
     const database = isWeekly(note) ? "inbox" : isReport(note) ? "documents" : DATABASE_FOR_TYPE[note.type]; if (database === undefined || (note.type === "source" && note.attributes.kind === undefined)) continue;
     if (weeklyHistory(note)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "HISTORY" }); continue; }
@@ -807,18 +889,25 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     const ownRow = note.type === "source" && (note.attributes.kind === "capture" || note.attributes.checked_from !== undefined);
     const capturePage = ownRow && typeof note.attributes.source_key === "string" && note.attributes.source_key.startsWith("notion:") ? note.attributes.source_key.slice("notion:".length) : undefined;
     if (note.type === "source" && note.attributes.kind === "capture" && (capturePage === undefined || (typeof note.attributes.notion === "string" && note.attributes.notion !== capturePage))) { errors.push({ id: note.id, reason: "NOTION_ID_MISMATCH" }); continue; }
-    const form = publishable(workspace, note);
-    const rendered = renderedBrainValues(form, workspace); const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
+    if (stays || (resting.has(note.id) && (isWeekly(note) || (isReport(note) && note.attributes.notion === undefined)))) {
+      const page = typeof note.attributes.notion === "string" ? note.attributes.notion : capturePage ?? "";
+      const state = rowState(workspace, note, page);
+      if (state !== null) items.push({ id: note.id, type: note.type, database, database_id: databaseId, page_id: page, action: "update", ...state, body: null, sections: null, pending_relations: [] });
+      else if (ids !== undefined || !stays) skipped.push({ id: note.id, reason: "LOCAL" });
+      continue;
+    }
+    const form = publishable(shared, note);
+    const rendered = valuesToSend(workspace, note); const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
     for (const name of offRelations(workspace.config, database)) delete rendered[name];
     const properties: Record<string, unknown> = {}; const pending: Array<Record<string, unknown>> = []; const heldProperties = heldNames([...(holds?.properties.get(note.id) ?? []), ...(correcting.get(note.id) ?? [])]);
     const isCreate = note.attributes.notion === undefined && capturePage === undefined;
     const moved = isReport(note) && !isCreate && !Object.hasOwn(published, "Origin");
-    for (const [name, value] of Object.entries(rendered)) { if (name === "@content" || heldProperties.has(name) || (capturePage !== undefined && name === "Name")) continue; const encoded = notionProperty(name, value, note, workspace, pending); if (encoded !== undefined && (isCreate || moved || !Object.hasOwn(published, name) || !sameValue(value, renamedValue(database, name, published[name])))) properties[name] = encoded; }
+    for (const [name, value] of Object.entries(rendered)) { if (name === "@content" || heldProperties.has(name) || (capturePage !== undefined && name === "Name")) continue; const encoded = notionProperty(name, value, shared.get(note.id)!, shared, pending); if (encoded !== undefined && (isCreate || moved || !Object.hasOwn(published, name) || !sameValue(value, renamedValue(database, name, published[name])))) properties[name] = encoded; }
     for (const name of heldProperties) delete rendered[name];
-    const content = renderedContent(form, workspace); if (content.hash !== undefined) rendered["@content"] = content.hash;
+    const content = renderedContent(form, shared); if (content.hash !== undefined) rendered["@content"] = content.hash;
     if (note.type === "reference" && note.attributes.origin === "promoted" && !isCreate) { content.body = null; delete rendered["@content"]; if (Object.hasOwn(published, "@content")) rendered["@content"] = published["@content"]; content.hash = undefined; }
     const contentChanged = content.hash !== undefined && !isDeepStrictEqual(content.hash, published["@content"]);
-    const noticeOnly = publishState(workspace).withheld.has(note.id);
+    const noticeOnly = publishState(shared).withheld.has(note.id);
     if ((note.type === "reference" && note.attributes.origin === "promoted" && isCreate) || ((isReport(note) || (note.type === "reference" && note.attributes.origin === "workflow")) && (isCreate || contentChanged) && !noticeOnly)) rendered["@git_body"] = textHash(gitBodyOf(note));
     let reportDue = false;
     if (isReport(note)) {
@@ -869,8 +958,10 @@ export function parseEarlierRender(input: unknown): EarlierRender {
 export function renderPending(workspace: Workspace, now: Date, earlier: EarlierRender, holds: PlanHolds): { items: RenderItem[]; errors: Array<Record<string, unknown>>; skipped: Array<{ id: string; reason: string }> } {
   const items: RenderItem[] = []; const errors: Array<Record<string, unknown>> = []; const skipped: Array<{ id: string; reason: string }> = [];
   const correcting = heldByCorrections(workspace);
+  const { local } = outbound(workspace);
   for (const { id, pending_relations: named } of earlier.items) {
     if (named.length === 0) continue;
+    if (local.has(id)) { skipped.push({ id, reason: "LOCAL" }); continue; }
     const factory = factoryById(workspace.config, id);
     const note = workspace.get(id);
     if (factory === undefined && note === undefined) { errors.push({ id, reason: "UNKNOWN_ID" }); continue; }
@@ -891,12 +982,13 @@ export function renderPending(workspace: Workspace, now: Date, earlier: EarlierR
 
 function pendingNote(workspace: Workspace, note: Note): RenderItem {
   const database = isReport(note) ? "documents" : DATABASE_FOR_TYPE[note.type]!;
-  const values = renderedBrainValues(publishable(workspace, note), workspace);
+  const { workspace: shared } = outbound(workspace);
+  const values = valuesToSend(workspace, note);
   const sentBefore = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
   for (const name of offRelations(workspace.config, database)) delete values[name];
   const properties: Record<string, unknown> = {}; const pending: Array<Record<string, unknown>> = [];
   for (const [name, value] of Object.entries(values)) {
-    const encoded = notionProperty(name, value, note, workspace, pending);
+    const encoded = notionProperty(name, value, shared.get(note.id)!, shared, pending);
     if (!Object.hasOwn(sentBefore, name) || !sameValue(value, sentBefore[name])) properties[name] = encoded;
   }
   return { id: note.id, type: note.type, database, database_id: databaseIdFor(workspace, database), page_id: String(note.attributes.notion), action: "update", properties, body: null, sections: null, pending_relations: pending, published: values };
@@ -904,8 +996,12 @@ function pendingNote(workspace: Workspace, note: Note): RenderItem {
 
 function renderFactory(workspace: Workspace, entry: Factory, databaseId: string, now: Date): RenderItem {
   const area = factoryArea(workspace.config, entry);
-  const relations: Record<string, string[]> = { Area: area === undefined ? [] : [area], Projects: factoryProjects(workspace.config, entry) };
-  const published: Record<string, unknown> = { Name: entry.name, Area: relationPages(relations.Area, workspace), Projects: relationPages(relations.Projects, workspace), ...(entry.overview === undefined ? {} : { "Overview as of": dateOutput(entry.overview.as_of) }), Archived: entry.archived === true, "Brain ID": entry.id };
+  const all: Record<string, string[]> = { Area: area === undefined ? [] : [area], Projects: factoryProjects(workspace.config, entry) };
+  const { local } = outbound(workspace);
+  const relations = Object.fromEntries(Object.entries(all).map(([name, ids]) => [name, ids.filter((id) => !local.has(id))]));
+  const pagesOf = (named: Record<string, string[]>) => Object.fromEntries(Object.entries(named).map(([name, ids]) => [name, relationPages(ids, workspace)]));
+  const linked = withLinksAlreadyThere(pagesOf(relations), entry.published ?? {}, local, () => pagesOf(all));
+  const published: Record<string, unknown> = { Name: entry.name, Area: linked.Area, Projects: linked.Projects, ...(entry.overview === undefined ? {} : { "Overview as of": dateOutput(entry.overview.as_of) }), Archived: entry.archived === true, "Brain ID": entry.id };
   const pending: Array<Record<string, unknown>> = [];
   for (const [property, ids] of Object.entries(relations)) {
     const missing = ids.filter((id) => typeof workspace.get(id)?.attributes.notion !== "string");
@@ -1027,7 +1123,7 @@ function sourceMoved(note: Note, workspace: Workspace): boolean {
   });
 }
 export function renderedContent(note: Note, workspace: Workspace): { body: string | null; sections: Record<string, string> | null; hash?: string } {
-  const section = (view: Note | undefined, base: Note): string => view !== undefined && publishState(workspace).withheld.has(view.id) ? WITHHELD_VIEW : notionMarkdown(generatedBlock(view?.body ?? ""), base, workspace, { draftsUnlinked: true });
+  const section = (view: Note | undefined, base: Note): string => view !== undefined && publishState(workspace).withheld.has(view.id) ? (outbound(workspace).resting.has(view.id) ? OUT_OF_DATE_VIEW : WITHHELD_VIEW) : notionMarkdown(generatedBlock(view?.body ?? ""), base, workspace, { draftsUnlinked: true });
   if (note.type === "area") {
     const brief = workspace.notes.find((x) => x.type === "view" && x.attributes.view_kind === "area_brief" && x.attributes.area === note.id); if (brief === undefined) return { body: null, sections: null };
     const read = workspace.notes.find((x) => x.path === areaReadPath(note) && x.type === "view" && x.attributes.view_kind === "area_read" && x.attributes.area === note.id && !publishState(workspace).withheld.has(x.id));
@@ -1218,8 +1314,20 @@ function checkTaskBound(target: Note | undefined, items: number, asked: boolean)
   if (total > PULLED_TASK_BOUND) throw new BrainError("TASK_BOUND", `${target.id} would have ${total} tasks: at most ${PULLED_TASK_BOUND} come from one pulled source unless you choose them (--asked)`, { source: target.id, items: total, bound: PULLED_TASK_BOUND });
 }
 
-export function renderTasks(workspace: Workspace, targetId: string | undefined, input: unknown, asked = false): TaskPayloads {
+function taskWorkspace(brain: Workspace, targetId: string | undefined, input: unknown): Workspace {
+  const { workspace, local } = outbound(brain);
+  if (local.none) return workspace;
+  if (local.has(targetId)) throw new BrainError("INPUT_INVALID", `${targetId} stays on your computer (reach: local), so no task in Notion is made from it: one you want anyway is a --direct task, in your words`);
+  const stays = "names a note that stays on your computer (reach: local)";
+  const items = isRecord(input) && Array.isArray(input.items) ? input.items : [];
+  assertNoProblems(items.flatMap((item, index) => (isRecord(item) ? Object.entries(item) : []).flatMap(([key, value]) =>
+    Array.isArray(value) ? value.flatMap((entry, at) => (local.names(entry) ? [{ pointer: `/items/${index}/${key}/${at}`, message: stays }] : [])) : local.names(value) ? [{ pointer: `/items/${index}/${key}`, message: stays }] : [])));
+  return workspace;
+}
+
+export function renderTasks(brain: Workspace, targetId: string | undefined, input: unknown, asked = false): TaskPayloads {
   if (!isRecord(input) || !Array.isArray(input.items)) throw new BrainError("INPUT_INVALID", "tasks input needs an items list");
+  const workspace = taskWorkspace(brain, targetId, input);
   if (targetId === undefined) return renderDirectTasks(workspace, input.items);
   const config = tasksConfig(workspace); const target = workspace.get(targetId); const sourceMode = target?.type === "source";
   if (target === undefined) throw new BrainError("UNKNOWN_ID", `No meeting or source has id ${targetId}`);
@@ -1332,7 +1440,8 @@ function openQuestion(note: Note): boolean {
   return note.type === "question" && note.attributes.answer === undefined && note.attributes.dropped === undefined && note.attributes.lifecycle !== "archived";
 }
 
-export function renderQuestionTask(workspace: Workspace, questionId: string, input: unknown): TaskPayloads {
+export function renderQuestionTask(brain: Workspace, questionId: string, input: unknown): TaskPayloads {
+  const workspace = taskWorkspace(brain, questionId, input);
   const question = workspace.get(questionId);
   if (question === undefined) throw new BrainError("UNKNOWN_ID", `No question has id ${questionId}`);
   if (question.type !== "question") throw new BrainError("INPUT_INVALID", `${questionId} is a ${question.type}, not a question`);
