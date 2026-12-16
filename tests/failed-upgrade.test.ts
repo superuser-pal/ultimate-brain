@@ -64,6 +64,16 @@ test("an upgrade whose write fails is put back, and says so after the first erro
   }
 });
 
+test("an upgrade whose month's log can't be read is put back too, and keeps INTERNAL", async (context) => {
+  const w = await world(context, false);
+  await rm(join(w.brain, LOG), { force: true });
+  await mkdir(join(w.brain, LOG), { recursive: true });
+  const before = await w.files(w.brain);
+  const failed = await w.cli("upgrade");
+  assert.deepEqual([failed.code, failed.json.error.code, failed.json.error.details.outcome], [10, "INTERNAL", "restored"], failed.stdout);
+  assert.deepEqual(await w.files(w.brain), before);
+});
+
 test("an upgrade that can't be put back names the file, holds the next command, recovers text nobody committed, and then finishes", async (context) => {
   const w = await world(context, false);
   const before = await w.files(w.brain);
