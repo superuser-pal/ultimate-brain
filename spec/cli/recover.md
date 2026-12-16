@@ -37,6 +37,8 @@ For a path of `kept`, the check is: it holds its earlier text (nothing to do); i
 
 **The undoing.** A path the last commit has goes back to it in the folder and the staging area (`git restore --source=HEAD --staged --worktree`); a new one is unstaged and removed, with the folders it leaves empty. Paths are literal: a `*` or `[` in a name matches only itself. A path of `kept` gets its earlier text back, or is removed when it had none. Each file is checked again to be inside the brain just before it is removed or written. Then every path is read again. Only when all are as they were (as the last commit has them, or with their earlier text) is the journal deleted, last, and the operation reported (`restored`, printed as `RECOVERED <op> (restored)`). An interrupted recovery is run again: what is already back needs nothing. A second call does nothing.
 
+**It runs with a `brain.json` that isn't valid JSON**, as `brain upgrade` does: that upgrade may have left the journal, and nothing here reads the settings.
+
 **Result.** `data` = `{ recovered: [{ op, action }] }`, with `action` `committed` or `restored`; an empty list when there is nothing to do.
 
 **When it stops:** `RECOVERY_NEEDED`, with every journal kept. `details` = `{ op, outcome, paths: [{ path, reason }] }`. `op` is `null` when the journal itself can't be read.
@@ -54,6 +56,7 @@ For a path of `kept`, the check is: it holds its earlier text (nothing to do); i
 | `committed-since` | was committed, or taken out of Git, since the write began |
 | `no-proof` | is in an older journal that doesn't say what the write left, and differs from the last commit |
 | `not-undone` | is still the write's own after a restore that failed |
+| `still-staged` | is back, and the failed upgrade's version of it is still in the staging area (§5.15, Uncommitted work item 9; never from `recover`) |
 | `unreadable` | couldn't be read |
 
 The message names the paths and the two ways on, and never quotes a file. For `not-restored`: put each named file back as the last commit has it (after copying out what is worth keeping) and run `brain recover` again, or delete the journal to leave every file as it is now. For a journal of earlier text the first way is to remove the file, after copying out what is worth keeping, and run `brain recover` again: the earlier text is in the journal, not in the last commit. For `unknown`: make it readable and run it again.
@@ -62,7 +65,7 @@ The message names the paths and the two ways on, and never quotes a file. For `n
 
 #### 5.24.1 When a write fails (0.21.0, 0158 §4)
 
-**What failed and what became of the files are two facts, and the command says both.** It holds for the five kinds of write: a batch of notes (§3.6), a journaled write (`cleanup apply` and `undo`, `factory overview --written`, `sync apply` with review decisions), `source extract`, a workflow write and `pack`. Each puts its files back under the rules above (it undoes only what it wrote, checks every path first, and reads the result back), then reports one of these:
+**What failed and what became of the files are two facts, and the command says both.** It holds for every write of several files: a batch of notes (§3.6), a journaled write (`cleanup apply` and `undo`, `factory overview --written`, `sync apply` with review decisions), `source extract`, a workflow write, `pack`, `brain upgrade` (§5.15), `skills own`, `looked` and `product` (§5.52), and `brain link` (§5.12). Each puts its files back under the rules above (it undoes only what it wrote, checks every path first, and reads the result back), then reports one of these:
 
 | The files | What the command says | What it leaves |
 |---|---|---|
@@ -75,4 +78,7 @@ The message names the paths and the two ways on, and never quotes a file. For `n
 - **The journal is the evidence, and it holds other writes back.** A journaled write keeps the one it had. A write without one leaves a journal of earlier text, only in this case, so an ordinary write costs nothing more. Every other command then refuses with `RECOVERY_NEEDED` until `brain recover` has put the rest back.
 - **Work that was committed stands.** When the failure came after the commit with the `Op` trailer, recovery finds it: the command ends as if nothing had failed, and nothing is done twice.
 - **Running it again.** After `brain recover` the same command starts from the files as they were. What an earlier item already committed or recorded isn't repeated: `cleanup apply` plans again from the brain, and `sync apply` continues its plan (§5.14.3).
+- **`brain upgrade` and `brain skills` leave the journal of earlier text.** They keep each file's bytes from just before it was replaced, an edit nobody committed included, and write a journal only when not all are back. `brain recover` runs whatever the pin says, so a brain with half an upgrade's skills recovers with the CLI that is installed then. After it, or after the journal is deleted as its message says, `brain upgrade` starts again: its own journal never holds it back for good. A CLI older than 0.21.0 can't read this journal: its `brain recover` says so, changes nothing, and names the file.
+- **A linked folder gets no journal.** It isn't a brain: `brain recover` doesn't run there, and a file with earlier text doesn't belong in someone's repository. Nothing the user wrote is at stake either, since `brain link` writes its own files and keeps the rest of `AGENTS.md` and `CLAUDE.md` in the new text. So the answer is `INTERNAL` with `op` `null`, the named paths, and one next step: the `brain link` command that finishes the work (§5.12 step 4).
+- **What isn't a file isn't claimed.** Folders the write created are removed when they are empty. One that can't be removed stays, empty, and isn't named.
 - **A command of several items stops.** After a write whose files aren't all back, `cleanup apply` tries no further item (§5.38).

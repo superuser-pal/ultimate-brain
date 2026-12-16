@@ -570,9 +570,23 @@ CC-588 hands this table to the release owner.
 
 ### CC-603 · brain upgrade and brain link check that a failed write was put back (#733) · `in progress`
 **Release:** 0.21.0
-**Changelog:**
-**Output:**
+**Changelog:** When `brain upgrade`, `brain link` or `brain skills` fails halfway, it says whether your files were put back, names any that weren't and tells you the next step.
+**Output:** `brain upgrade` and `brain link` put files back with their own code after a failed write and ignored a step that failed ([#733](https://github.com/superuser-pal/ultimate-brain/issues/733)). Both, and `brain skills own`, `looked` and `product`, which write the same way, now give CC-582's checked result ([0158](../decisions/0158-recovery-undoes-only-what-it-can-prove.md) §2 and §4). Contract first in `spec/cli/recover.md` §5.24.1, `spec/cli/upgrade.md` §5.15, `spec/cli/link.md` §5.12 and `spec/cli/skills.md` §5.52. One mechanism: no second journal, command or setting.
+- **Where the evidence is.** In a brain, the journal `brain recover` reads, and only when a file isn't back. In a linked folder there is none: the answer names the paths and the one command that finishes the work.
+- **Whose file it is.** A file that isn't what the write left, or that appeared or changed before it was written, is named and never overwritten.
+- **After a failed upgrade,** `brain recover` runs whatever the pin says and with a `brain.json` that isn't valid JSON, and `brain upgrade` then starts again.
+- **The steps after the files.** The log's line, the index and the commit go through the same check. A commit that was made stands.
+
+**Timing.** The author agreed on 2026-12-16 that it ships in 0.21.0, as 0158 §5 does for CC-581 and CC-582.
+**When.** After CC-582 and CC-456, on whose code it builds.
 **Acceptance:**
+- For `brain upgrade`, `brain link` and a linked project inside an upgrade, a test forces a write failure whose restore succeeds and one whose restore fails. The report matches the files left on disk and keeps the first error.
+- The same for `brain skills own` and `product`, a folder that `own` had moved included.
+- After an upgrade that isn't all back, the next command is refused with its reason, `brain recover` puts the files back, uncommitted text included, and the next upgrade finishes. A linked folder holds no journal, and the command the message names finishes the work, retired skills included.
+- A file edited between the write and the failure survives in both commands and is named.
+- A refused commit whose index can't be set back names what is still staged, and the command it gives clears it. A commit that was made although Git reported a failure is kept.
+- The new tests fail on the code before this task.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
