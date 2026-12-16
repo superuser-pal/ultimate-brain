@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -24,6 +25,10 @@ const HIDDEN = /95[ ,.]?000|Launch extract v1/i;
 const withoutFileNames = (text: string) => text.replace(/_proposals\/[a-z0-9-]+\.md/g, "");
 const GONE = "a value you excluded";
 const CITE = `project ${PROJECT}, title withheld: awaiting cleanup`;
+
+function saveInGit(dir: string): void {
+  for (const args of [["init", "-q", "-b", "main"], ["config", "user.name", "Test Owner"], ["config", "user.email", "owner@example.com"], ["config", "commit.gpgsign", "false"], ["add", "-A"], ["commit", "-qm", "the brain"]]) execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+}
 
 type Held = { value: string; source: string; assessment: "accepted" | "contested" };
 const FIRST: Held = { value: "12800 EUR", source: KICKOFF, assessment: "contested" };
@@ -352,6 +357,7 @@ test("what you excluded after a proposal comes back through no read of the local
   const { dir, exclude } = await world(context, [{ ...SECRET, assessment: "accepted" }]);
   const [own] = await propose(dir, quote);
   await turnSwitch(dir, "on");
+  saveInGit(dir);
   const server = async () => {
     const replies: unknown[] = [await ask(dir, "list_current_work")];
     for (const question of ["95000 EUR", "Launch extract v1", "quote total 14500 EUR"]) replies.push(await ask(dir, "search_brain", { question }));
