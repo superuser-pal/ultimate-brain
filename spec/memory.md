@@ -241,6 +241,14 @@ The agent reads the pack silently. It mentions a memory only when it shapes the 
 
 A memory that turns out to be knowledge about the world is promoted by a reviewed step: a `new_item` proposal for the knowledge note with `relations: [{ type: derived_from, target: <mem id> }]`, decided like any other. The memory gets no edit: its link is the computed `used_by` (schema §6). Promotion is never automatic.
 
+### 6.4 "Still true" (0.21.0)
+
+The answer to the check `memory-old` (cli/key-layer.md §5.55.2) when nothing changed. It is an `update_fact` on the memory, decided in chat: `field` `confirmed`, `after` the day of the yes (`YYYY-MM-DD`), `source` and `passages` the session's key (§3.3), `title` `Still true: <the memory's title>`.
+
+- **What it writes:** `facts.confirmed` with its `timeline` entry (schema §5), and `updated` = today, as every applied change does. The check is then quiet for 180 days, and the day of each yes stays in the timeline.
+- **What it leaves:** the memory's `summary`, body, reach, `sources` and `confidence`. Confirming changes no word and, as approval, no `confidence` (§2.2). An `add_to_note` isn't used: it would add a line to the memory's own text at each yes.
+- **Committed** as §3.3 says, with the message `memory: still true: <title>`.
+
 ## 7. Agents and opt-in
 
 | | Claude Code | Codex |
@@ -283,10 +291,12 @@ The program counts, on this computer, how often it delivered each memory, so tha
 | `brain recall --search`: the memories in `results` | a **search** |
 | `brain query --candidates`: the memories among `candidates` | a **search** |
 | `brain query --read`: the memories returned `ok` | a **search**: the agent asked for that memory |
+| the local server's `search_brain`: the memories among the page's `notes` (cli.md §5.54) | a **search** |
+| the local server's `read_note`: the memory it returned | a **search** |
 
-- **Once per memory per call**, however often the call names it. A search and then a read of the same memory are two calls.
+- **Once per memory per call**, however often the call names it. A search and then a read of the same memory are two calls, and so are two parts of one long memory.
 - **A search's results are counted as returned.** In a linked repo the context boost (§6.1) puts that project's and Area's memories among the results even when no word of the search matches them, so their number of searches also says how often that repo searched.
-- **Only what was delivered.** Not counted: a memory that is withheld, out of the caller's reach, left out for the budget or the limit, or returned as an id with no content (an awaiting-cleanup form with no title, text, summary or snippet). A replaced memory that a historical read returned is counted, since it was delivered.
+- **Only what was delivered.** Not counted: a memory that is withheld, out of the caller's reach, left out for the budget or the limit, stopped by the local server's private-content scan (cli.md §5.54.5), or returned as an id with no content (an awaiting-cleanup form with no title, text, summary or snippet). A replaced memory that a historical read returned is counted, since it was delivered.
 - **The caller makes no difference:** the brain's own folder, a linked repo, a Factory, any other folder and a scheduled run count alike, and nothing says which it was.
 - **Not counted:** `brain recall --list` (you are looking at what the brain holds), `brain reflect`, `brain pack` and `brain status` (neither delivers a memory to a session), and "My rules", which every session in the brain reads whole.
 
@@ -316,4 +326,4 @@ The count never fails or changes an answer, and never makes one wait for another
 - **A brain whose `.gitignore` has no `_runs/` line** gets no count, so the file can never be committed by accident. `brain init` writes the line and `brain upgrade` adds it (cli.md §5.15 step 1c); reading never edits `.gitignore`.
 - **You can delete the file** at any time: the count starts again.
 
-**One place.** The answer module counts (`countDeliveries` in `src/lib/answers.ts`), and whoever delivers the answer calls it once with the items it delivered: the four modes above, and the local server's tools, which call it after their last check, so a memory that check kept back isn't counted.
+**One place.** The answer module counts (`countDeliveries` in `src/lib/answers.ts`), and whoever delivers the answer calls it once with the items it delivered: the four modes above, and the local server, after its private-content scan, so a memory the scan kept back isn't counted.

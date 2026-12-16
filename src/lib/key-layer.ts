@@ -21,7 +21,9 @@ export interface KeyProject extends KeyArea {
 export interface KeyPerson extends KeyNote { role: string | null; projects: KeyNote[] }
 export interface KeyItems { areas: KeyArea[]; projects: KeyProject[]; people: KeyPerson[] }
 export interface KeyLayer extends KeyItems { withheld: number }
+export interface KeyRule { rule: number; text: string }
 
+const DROP_FOLDER = "Drop folder:";
 const PRIORITIES = ["High", "Medium", "Low"];
 
 export function selectKeyLayer(notes: readonly Note[], eligible: (note: Note) => boolean, config: Record<string, unknown>, carried: CarriedText): KeyLayer {
@@ -31,6 +33,10 @@ export function selectKeyLayer(notes: readonly Note[], eligible: (note: Note) =>
   const unique = [...byId.values()];
   const withheld = [...idsIn(select(unique, owner, carried))].filter((id) => !eligible(byId.get(id)!)).length;
   return { ...select(unique.filter(eligible), owner, carried), withheld };
+}
+
+export function keyRules(lines: readonly string[]): KeyRule[] {
+  return lines.map((text, index) => ({ rule: index + 1, text })).filter(({ text }) => !text.startsWith(DROP_FOLDER));
 }
 
 function idsIn({ areas, projects, people }: KeyItems): Set<string> {

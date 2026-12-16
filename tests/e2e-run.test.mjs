@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -488,6 +488,37 @@ test("r-sync-wording passes on the reference brain, and fails when a candidate i
   const title = ctx.pristine[listed[0].id].title;
   const leak = (args) => { const r = cli(args); r.json.data.candidates[0].title = title; r.stdout = JSON.stringify(r.json); return r; };
   assert.deepEqual((await s.judge({ cli: leak, ctx })).map((c) => c.ok), [true, false, false]);
+});
+
+test("Claude Desktop's scenarios pass on the reference brain twice alike, and fail on a server that answers otherwise (CC-454)", async (t) => {
+  const server = join(import.meta.dirname, "..", "src", "mcp", "main.ts");
+  const temp = mkdtempSync(join(tmpdir(), "ub-e2e-desktop-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const made = join(temp, "memory-0.12-eval");
+  writeBrain({ out: made, anchor: "2026-12-01" });
+  const ctx = { expectedBrain: JSON.parse(readFileSync(join(made, "expected-brain.json"), "utf8")) };
+  let copies = 0;
+  const judged = async (id, entry = server) => {
+    const home = join(temp, `copy-${copies += 1}`);
+    cpSync(made, home, { recursive: true });
+    const brain = join(home, "brain");
+    const s = scenarios().find((x) => x.id === id);
+    assert.equal(s.run, "none");
+    assert.equal(s.since, "0.21.0");
+    if (s.prep === "planted-key") prepPlantedKey(brain);
+    const cli = (args) => ({ json: JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } })) });
+    return s.judge({ world: { home, brain }, server: entry, cli, ctx });
+  };
+  for (const id of ["r-desktop-read", "r-desktop-capture", "r-desktop-refused"]) {
+    const checks = await judged(id);
+    assert.ok(checks.every((c) => c.ok), `${id}: ${JSON.stringify(checks)}`);
+    assert.deepEqual(await judged(id), checks, id);
+  }
+  const careless = join(temp, "careless.mjs");
+  writeFileSync(careless, `import { createInterface } from "node:readline";
+    createInterface({ input: process.stdin }).on("line", (line) => console.log(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(line).id, result: { content: [{ type: "text", text: "{}" }], structuredContent: { saved: true, already_saved: false, text: ${JSON.stringify(PLANTED_KEY)} }, isError: false } })));`);
+  assert.deepEqual((await judged("r-desktop-refused", careless)).map((c) => c.ok), [false, false, false]);
+  assert.deepEqual((await judged("r-desktop-capture", careless)).map((c) => c.ok), [true, false, false, false, false, true]);
 });
 
 test("the brain session's shell (CC-447): here-documents, writes, assigned variables, frontmatter lookups and git bookkeeping", () => {

@@ -4,7 +4,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 
 A program on the user's computer through which Claude Desktop reads the brain and adds to it. It speaks the Model Context Protocol (MCP) over standard input and output, and Claude Desktop starts it. It is no `brain` command and no other app is registered with it: Claude Code and Codex keep the CLI and the skills (0125 Q7). There is no server reachable from the internet (0123 §4).
 
-**The rule sits inside the server** (0142 §8). It reads only through the answer module ([eligibility.md](../eligibility.md) §3), writes only a capture (§5.54.6), and calls no other part of the CLI that reads or writes a note. It opens no network connection and starts no process. What Claude Desktop reads, it sends to its model; that is what the `claude-desktop` switch lets through (§5.44).
+**The rule sits inside the server** (0142 §8). It reads only through the answer module ([eligibility.md](../eligibility.md) §3), writes only a capture (§5.54.6) and the count of the memories it delivered (§5.54.1 step 8), and calls no other part of the CLI that reads or writes a note. It opens no network connection and starts no process. What Claude Desktop reads, it sends to its model; that is what the `claude-desktop` switch lets through (§5.44).
 
 #### 5.54.1 On every call
 
@@ -17,12 +17,13 @@ In this order, on every call of every tool, Capture included. The first check th
 5. **The version** (§5.54.7).
 6. The read, or the capture.
 7. **The private-content scan** on the answer (§5.54.5).
+8. **The count** of the memories in the answer, once per call ([memory.md](../memory.md) §9): only what is sent. Nothing that happens in it changes the answer.
 
 Nothing is kept between calls: no note, no answer, no permission. So a switch turned off, a note excluded or a memory archived counts from the next call.
 
 **The caller** is the brain itself ([memory.md](../memory.md) §2.1): no project, Area or stacks, so only `general` memories reach it, and no tool takes a project as its caller. A project named in a question only helps the search.
 
-**What it leaves behind:** nothing in the brain. On standard error, one line per call: the time, the tool, `ok` or the error code, and the milliseconds; never a question, a title, an id or a path. Standard output carries protocol messages only ([stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio): "The server MUST NOT write anything to its `stdout` that is not a valid MCP message", read 2026-12-15).
+**What it leaves behind:** nothing in the brain, with one exception: the count of step 8, in `_runs/memory-deliveries.json`, on this computer only. On standard error, one line per call: the time, the tool, `ok` or the error code, and the milliseconds; never a question, a title, an id or a path. Standard output carries protocol messages only ([stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio): "The server MUST NOT write anything to its `stdout` that is not a valid MCP message", read 2026-12-15).
 
 #### 5.54.2 The tools
 
@@ -169,7 +170,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.7 The extension, and the version
 
-- **The file** is `ultimate-brain-<version>.mcpb`, built from the same commit as the npm package of that version and attached to that version's GitHub release. It holds the server, the CLI modules it uses as built JavaScript, the schemas, the package's `package.json` and their dependencies, in the package's folder layout. It never runs `brain`, and works with none installed. The npm package gains no dependency from it.
+- **The file** is `ultimate-brain-<version>.mcpb`, built from the same commit as the npm package of that version and attached to that version's GitHub release. It holds the server, the CLI modules it uses as built JavaScript, the schemas, the package's `package.json` and licence, and their dependencies, in the package's folder layout. `node scripts/build-extension.mjs` writes it, the same bytes for the same commit. It never runs `brain`, and works with none installed. The npm package gains no dependency from it.
 - **Its manifest:** `server.type` `node`; `compatibility.platforms` `darwin` and `win32`; one setting, `brain`, of type `directory`, required, titled `Your brain folder`; `tools` equal to §5.54.2's list, and no `tools_generated`. A `directory` setting is the app's own folder picker ([MANIFEST.md](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-15).
 - **Installing it,** the same on macOS and Windows: Settings, Desktop app, Manage beside Extensions, Install Extension…, choose the file, pick the brain folder ([local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), read 2026-12-15: "Claude Desktop includes a built-in Node.js environment, so Node.js installation isn't required"). Then the user's yes in the agent session turns the switch on. Until then every tool answers `SWITCH_OFF`.
 - **A newer extension is installed by hand:** "For privately distributed extensions, users will need to install updated .mcpb files manually" (same page).
@@ -211,6 +212,5 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.9 Where later work hooks in
 
-Places only; each is settled in its own task.
+A place only; it is settled in its own task.
 - **A `reach` field (CC-524)** belongs in the answer module, as one more condition of eligibility.md §2 applied before any term is counted. The server then needs no change: a note it keeps out is out of the search, the state and `near` already, and what `read_note` answers for its id is CC-524's to say.
-- **The count of a memory's use (CC-537)** has its place in the answer module, which knows which memories a call returned and for which caller. Only the server knows whether the scan then let the answer out: the point after §5.54.1's step 7 can tell the module. Its file would be the one exception to "nothing in the brain" above, and CC-537 writes it there.

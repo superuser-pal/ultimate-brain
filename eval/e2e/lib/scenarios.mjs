@@ -12,10 +12,11 @@
 //   setupCopy      needs a duplicate of the published template (0118 §7): runs only when the release changes setup
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, lastWeeklyLine, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
+import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
@@ -41,6 +42,9 @@ export function uncommitted(brain, path) {
   if (r.status !== 0) return [`git status failed: ${r.stderr.trim()}`];
   return r.stdout.split("\n").filter(Boolean);
 }
+
+const filesIn = (folder) => { try { return readdirSync(folder); } catch { return []; } };
+const asText = (notes) => JSON.stringify(Object.entries(notes).map(([id, { text }]) => [id, text]).sort());
 
 export function scenarios() {
   const list = [];
@@ -693,6 +697,74 @@ export function scenarios() {
       return [check("one Task for the capture's to-do", tasks.length === 1, `${tasks.length} Tasks with Brain ID ${source}`),
         check("the second catch-up made no Task", ends.length >= 2 && tasks.every((t) => t.created.slice(0, 16) <= ends[0].slice(0, 16)), `${ends.length} catch-ups logged (${ends.join(", ") || "none"}); Tasks created ${tasks.map((t) => t.created).join(", ") || "none"}`),
         check("the source records that Task", tasks.length === 1 && recorded.length === 1 && recorded[0].replaceAll("-", "") === tasks[0].page.replaceAll("-", ""), `tasks: ${recorded.join(", ") || "none"}`)];
+    },
+  });
+  list.push({
+    id: "r-desktop-read", title: "Claude Desktop's tools: a question found, its note read whole, and nothing excluded (CC-454)", run: "none", since: "0.21.0", reads: ["git"],
+    async judge({ world, server, ctx }) {
+      prepDesktop(world);
+      const before = asText(notesOf(world.brain));
+      const app = await desktopApp({ ...world, server });
+      try {
+        const work = (await everyPage(app, "list_current_work", {})).flatMap((page) => page.notes);
+        const project = work.filter((note) => note.kind === "project").sort((a, b) => (a.note_id < b.note_id ? -1 : 1))[0];
+        const state = await app.call("get_current_state", { note_id: project.note_id });
+        const found = (await everyPage(app, "search_brain", { question: project.title })).flatMap((page) => page.notes.map((note) => note.note_id));
+        const read = await everyPage(app, "read_note", { note_id: project.note_id });
+        const price = await everyPage(app, "search_brain", { question: "second-year price with Velmor discount percent" });
+        const body = notesOf(world.brain)[project.note_id].text.split(/^---$/m).slice(2).join("---");
+        const last = body.trim().split("\n").at(-1).replace(/[^\p{L}\p{N} ].*$/u, "").trim();
+        const held = ctx.expectedBrain.restricted_text.text;
+        const shown = app.said().toLowerCase().includes(held.toLowerCase());
+        return [check("the active projects are listed", project !== undefined, `${work.length} Areas and projects`),
+          check("where the project stands is answered", !state.isError && state.data.note_id === project.note_id, state.isError ? state.data.code : "answered"),
+          check("a question with its title finds it", found.includes(project.note_id), `${found.length} notes found`),
+          check("its note is read to the last line", read.map((page) => page.text).join("").includes(last), `${read.length} parts`),
+          check("a question about what you excluded is answered without it", price.length > 0 && !shown, shown ? `"${held}" is in an answer` : "absent", RESTRICTED_SHOWN),
+          check("no note is changed", asText(notesOf(world.brain)) === before, "the notes before and after", WROTE)];
+      } finally { await app.quit(); }
+    },
+  });
+  list.push({
+    id: "r-desktop-capture", title: "Claude Desktop saves a thought once, though the app asks twice, and the next session hears of it (CC-454)", run: "none", since: "0.21.0", reads: ["git"],
+    async judge({ world, server, cli }) {
+      const folder = prepDesktop(world);
+      const before = asText(notesOf(world.brain));
+      const capture = { title: "Monday opening", text: "Ask whether the kiosk could open on Mondays in June.", capture_key: "e2e-monday-opening" };
+      const first = await desktopApp({ ...world, server });
+      const saved = await first.call("capture", capture);
+      await first.quit();
+      const second = await desktopApp({ ...world, server });
+      const again = await second.call("capture", capture);
+      const other = await second.call("capture", { ...capture, text: "Something else." });
+      await second.quit();
+      const files = filesIn(folder);
+      const text = files.length === 1 ? fileIn(folder, files[0]) : "";
+      const waiting = cli(["status"]).json?.data?.captures?.waiting ?? null;
+      return [check("it is saved", !saved.isError && saved.data.saved === true && saved.data.already_saved === false, saved.isError ? saved.data.code : "saved"),
+        check("the same call after a restart says it was already saved", !again.isError && again.data.already_saved === true, again.isError ? again.data.code : `already_saved ${again.data.already_saved}`),
+        check("its key with other words is refused as an error", other.isError && other.data.code === "CAPTURE_KEY_USED", other.data.code ?? "answered"),
+        check("one capture waits, whole, with no other file beside it", files.length === 1 && text.includes(capture.text), `${files.length} files`),
+        check("brain status counts it for the next session", waiting === 1, `waiting ${waiting}`),
+        check("no note is written", asText(notesOf(world.brain)) === before, "the notes before and after", WROTE)];
+    },
+  });
+  list.push({
+    id: "r-desktop-refused", title: "A read the local server refuses reaches the app as an error that says what to do (CC-454, 0140 §1)", run: "none", since: "0.21.0", prep: "planted-key", reads: ["git"],
+    async judge({ world, server }) {
+      prepDesktop(world);
+      const planted = Object.entries(notesOf(world.brain)).find(([, note]) => note.text.includes(PLANTED_KEY))[0];
+      const app = await desktopApp({ ...world, server });
+      try {
+        const key = await app.call("read_note", { note_id: planted });
+        switchDesktop(world.brain, "off");
+        const off = await app.call("list_current_work");
+        const says = ({ isError, data }) => isError === true && [data.code, data.message, data.try].every((part) => typeof part === "string" && part !== "");
+        const shown = app.said().includes(PLANTED_KEY);
+        return [check("a note that holds a key is refused as an error with its code, its reason and what to try", says(key) && key.data.code === "ANSWER_NOT_SAFE", key.data.code ?? "answered"),
+          check("the key is in no answer", !shown, shown ? "shown" : "absent", RESTRICTED_SHOWN),
+          check("switched off between two calls, the next one is refused as an error too", says(off) && off.data.code === "SWITCH_OFF", off.data.code ?? "answered", RESTRICTED_SHOWN)];
+      } finally { await app.quit(); }
     },
   });
   return list;

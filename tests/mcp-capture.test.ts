@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { saveCapture, type FileSystem } from "../src/lib/captures.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { EXCLUDED_WORD } from "./answers-world.ts";
+import { EXCLUDED_WORD, MEMORY, put } from "./answers-world.ts";
 import { brain } from "./helpers.ts";
 import { ask, desktopWorld, refused, startServer, type DesktopWorld } from "./mcp-world.ts";
 
@@ -181,6 +181,16 @@ test("near: at most three notes the rule lets an app see, no memory, none the sc
     assert.deepEqual(Object.keys(note), ["note_id", "title"]);
     assert.doesNotMatch(note.note_id, /^mem-/);
   }
+  const words = "Ask before a database migration";
+  const first = (await ask(world.dir, "search_brain", { question: words })).notes[0];
+  assert.deepEqual([first.note_id, first.kind], [MEMORY.general, "memory"], "the search puts the memory first");
+  const besideMemory = await ask(world.dir, "capture", { title: words, text: words, capture_key: "near-check-3" });
+  assert.ok(besideMemory.near.every((note: { note_id: string }) => !note.note_id.startsWith("mem-")), JSON.stringify(besideMemory.near));
+  for (const [id, line] of [["dec-near0001", "Write to someone@example.invalid about the narwhal."], ["dec-near0002", "The narwhal stays."]] as const) {
+    await put(world.dir, `knowledge/decisions/${id}.md`, { id, type: "decision", title: "The narwhal plan", summary: line, lifecycle: "reviewed", assessment: "accepted", date: "2026-12-01", created: "2026-12-01", updated: "2026-12-01" }, `## Decision\n${line}\n`);
+  }
+  const besideEmail = await ask(world.dir, "capture", { title: "Narwhal", text: "The narwhal.", capture_key: "near-check-4" });
+  assert.deepEqual(besideEmail.near, [{ note_id: "dec-near0002", title: "The narwhal plan" }]);
   const excluded = await ask(world.dir, "capture", { title: EXCLUDED_WORD, text: EXCLUDED_WORD, capture_key: "near-check-2" });
   assert.deepEqual(excluded.near, []);
 });

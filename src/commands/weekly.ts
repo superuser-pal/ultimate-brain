@@ -20,6 +20,8 @@ import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
 import { appendLog } from "../lib/log.ts";
 import { collectAttention } from "../lib/brain-attention.ts";
+import { keyLayerLine } from "../lib/key-layer-checks.ts";
+import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { runProblemLine, withRunSlot } from "../lib/run-slot.ts";
 import { reflectionNotes } from "../lib/reflect.ts";
 import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/weekly-corrections.ts";
@@ -172,7 +174,7 @@ export const weeklyRecordCommand: Command = {
       ...(environment.hostname === undefined ? {} : { host: environment.hostname }),
     });
     const unmatched = nameUnmatched(workspace, input.plan);
-    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched);
+    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched, keyLayerLine(await keyLayerSummary(brain!, now)));
     assertNoProblems(rendered.problems);
     if (rendered.words > MAX_WORDS) throw new BrainError("WEEKLY_TOO_LONG", `Your week is ${rendered.words} words, over ${MAX_WORDS} (the header, the to-dos and link targets not counted): shorten In short, Highlights and Focus first`);
 

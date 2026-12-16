@@ -2,12 +2,12 @@ import { existsSync } from "node:fs";
 import { readFile, rmdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
-import { keyLayer, listReach, openingPack } from "./answers.ts";
+import { wholeKeyLayer } from "./answers.ts";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
 import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
-import type { KeyArea, KeyLayer, KeyNote, KeyPerson, KeyProject } from "./key-layer.ts";
+import type { KeyArea, KeyLayer, KeyNote, KeyPerson, KeyProject, KeyRule } from "./key-layer.ts";
 import { scanText, type PrivateTerms, type ScanKind } from "./private-scan.ts";
 import { estimateTokens, memoryLine, type PackMemory } from "./recall.ts";
 import { MONTHS } from "./slots.ts";
@@ -15,7 +15,6 @@ import { oneLine } from "./structure.ts";
 import { formatDate } from "./time.ts";
 
 const FOLDER = "packs";
-const DROP_FOLDER = "Drop folder:";
 const LEFT_OUT_LINE = "Some of my context was left out of this file for its size.";
 const DATED_OPENING = /^((?:From my brain|My work in short, from my brain) on )(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})(?=\.)/m;
 
@@ -34,8 +33,7 @@ export const DESTINATIONS: Readonly<Record<Destination, { app: string; forms: re
   },
 };
 
-interface Rule { rule: number; text: string }
-export interface PackContent { rules: Rule[]; memories: PackMemory[]; layer: KeyLayer; warnings: Warning[] }
+export interface PackContent { rules: KeyRule[]; memories: PackMemory[]; layer: KeyLayer; warnings: Warning[] }
 
 type Origin = { item: "rule"; rule: number } | { item: string; id: string; path: string };
 interface Part { text: string; origin: Origin | null }
@@ -50,16 +48,8 @@ export interface BuiltForm extends FormSpec { text: string; lines: readonly Line
 export type UnsafeItem = { kind: ScanKind } & Origin;
 
 export async function readPackContent(brain: Brain): Promise<PackContent> {
-  const caller = { folder: brain.root };
-  const reach = await listReach(brain, caller, { toCarry: true });
-  const opening = await openingPack(brain, caller, { budget: Infinity, toCarry: true });
-  const layer = await keyLayer(brain, caller);
-  return {
-    rules: reach.data.rules.map((text, index) => ({ rule: index + 1, text })).filter(({ text }) => !text.startsWith(DROP_FOLDER)),
-    memories: opening.data.memories.filter((memory) => memory.scope === "general"),
-    layer: layer.data,
-    warnings: layer.warnings,
-  };
+  const { data, warnings } = await wholeKeyLayer(brain, { folder: brain.root });
+  return { ...data, warnings };
 }
 
 export function buildForms(destination: Destination, content: PackContent, day: string): BuiltForm[] {
@@ -139,7 +129,7 @@ const from = (item: string, { id, path }: { id: string; path: string }, text: st
 const named = (item: string, note: KeyNote): Part => from(item, note, note.title);
 const entryOf = (item: "area" | "project" | "person", { id, title }: KeyNote): LeftOutItem => ({ item, id, title });
 
-const ruleItem = ({ rule, text }: Rule): Item => ({ entry: { item: "rule", rule }, lines: [[plain("- "), { text: oneLine(text), origin: { item: "rule", rule } }]] });
+const ruleItem = ({ rule, text }: KeyRule): Item => ({ entry: { item: "rule", rule }, lines: [[plain("- "), { text: oneLine(text), origin: { item: "rule", rule } }]] });
 const memoryItem = (memory: PackMemory): Item => ({ entry: { item: "memory", id: memory.id }, lines: [[from("memory", { id: memory.id, path: memory.path ?? "" }, memoryLine(memory))]] });
 const nameAndRole = (person: KeyPerson): Part[] => [plain("- "), named("person", person), ...(person.role === null ? [] : [plain(" — "), from("person", person, person.role)])];
 

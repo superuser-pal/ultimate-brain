@@ -7,6 +7,7 @@ import { BrainError } from "../lib/errors.ts";
 import { worstBackup } from "../lib/backup.ts";
 import { branchCheck } from "../lib/branch.ts";
 import { buildIndex } from "../lib/index-builder.ts";
+import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
@@ -116,6 +117,7 @@ export const statusCommand: Command = {
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
       branch,
       packs: input.packs,
+      key_layer: await keyLayerSummary(brain!, now),
       captures: { waiting: input.captures?.length ?? null },
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
