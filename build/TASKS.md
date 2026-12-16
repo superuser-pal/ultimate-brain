@@ -461,7 +461,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - Unchanged files are recovered, and a second call does nothing.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-582 · A rollback is verified before it is reported (AR-14) · `todo`
+### CC-582 · A rollback is verified before it is reported (AR-14) · `in progress`
 **Release:** 0.21.0
 **Changelog:** When a write fails, the brain says whether your files were put back, names any that weren't and holds conflicting writes until that is settled.
 **Output:** After CC-581, on its contract. `commitJournaled` ignores a failed recovery and still says the write was rolled back. One verified result covers workspace, journal, extraction, workflow and pack writes. It carries the original error and the outcome of the restoration as separate facts. When restoration is incomplete or unknown, the recovery evidence stays, the unresolved paths are named and conflicting writes are refused until it is resolved. Contract in `spec/cli/recover.md` and the sections of the commands that report it.

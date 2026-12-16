@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { decisionFingerprint } from "../src/lib/proposals.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { meeting, note, snapshot, world, type NoteSpec } from "./assistant-world.ts";
+import { faults, stuckRestore } from "./faults.ts";
 import { brain } from "./pull-fixture.ts";
 import { bodies, configure, plan, proposalFiles, readText, runWeek, tree } from "./weekly-world.ts";
 
@@ -109,6 +110,23 @@ test("plan finds each mechanical kind once, in §15.2's order, and leaves the ne
   for (const id of [PAINT_A, PAINT_B, YOUNG, LINKED, OLD_REVIEWED]) assert.equal(all.includes(id), false, `${id} is no mechanical item`);
   assert.equal(items.some((item: any) => item.tidy === "repeated_value" && item.targets[0] === MEET), false, "a meeting's lists other than decisions and questions are never cleaned up");
   assert.deepEqual(await tree(root), before, "plan writes nothing");
+});
+
+test("apply stops at an item whose files aren't all back, says what is left, and once recovered goes on without repeating an item", async (context) => {
+  const root = await fixture(context);
+  const base = git(root, "rev-parse", "HEAD").trim();
+  const fault = faults(context, stuckRestore(root, `knowledge/people/${LENA}.md`));
+  const stopped = await run(root, ["cleanup", "apply"]);
+  fault.stop();
+  const { applied, failed, left } = stopped.json.data;
+  assert.equal(stopped.code, 1);
+  assert.deepEqual([applied.map((item: any) => item.tidy), failed.map((item: any) => item.reason), left], [KINDS.slice(0, 2), ["RECOVERY_NEEDED"], 3]);
+  assert.deepEqual([failed[0].recovery.outcome, failed[0].recovery.cause.message], ["not-restored", "no more room"]);
+  assert.equal((await run(root, ["cleanup", "apply"])).json.error.code, "RECOVERY_NEEDED");
+  fault.unlock();
+  assert.equal((await run(root, ["recover"])).code, 0);
+  assert.deepEqual((await run(root, ["cleanup", "apply"])).json.data.applied.map((item: any) => item.tidy), KINDS.slice(2));
+  assert.equal(subjects(root, `${base}..HEAD`).length, KINDS.length, "one commit per item");
 });
 
 test("apply: each item in its own commit with its trailers, decided by the clean-up; each undo leaves the brain as it was; an undone item is never applied alone again", async (context) => {

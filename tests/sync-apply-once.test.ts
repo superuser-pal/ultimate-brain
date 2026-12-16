@@ -11,6 +11,7 @@ import { bindPlan, planRunSaver, readPull, requireApplicable, type PlanRun } fro
 import { parsePlan } from "../src/lib/sync.ts";
 import { textHash } from "../src/lib/wording.ts";
 import { Workspace } from "../src/lib/workspace.ts";
+import { faults } from "./faults.ts";
 import { agreeAllNotes, approveNote } from "./helpers.ts";
 import { EDITED, MARIA, MARIA_PATH, NOW, PROJECT, at, bench, mariaRow, projectRow, type Bench } from "./pull-bench.ts";
 
@@ -129,6 +130,33 @@ test("an apply stopped at any item resumes: earlier items aren't run again, and 
     assert.deepEqual(await brainState(b), whole, name);
     assert.equal((await b.run(["sync", "apply", "--input", path])).json.error.code, "PLAN_APPLIED", name);
   }
+});
+
+test("an apply whose files couldn't be put back waits for recover, then goes on from the item that failed", async (context) => {
+  const b = await bench(context);
+  const { path, verifiedPath, keys } = await everyKind(b);
+  b.keep();
+  const apply = ["sync", "apply", "--input", path, "--verified", verifiedPath];
+  await b.ok(apply);
+  const whole = await brainState(b);
+  b.restore();
+
+  let logs = 0;
+  const fault = faults(context, (call, target) => {
+    if (call === "appendFile" && target.includes("/log/")) logs += 1;
+    return logs >= 2 && !target.includes("/_journal/") ? new Error("no more room") : undefined;
+  });
+  const stuck = (await b.run(apply)).json.error;
+  fault.stop();
+  assert.equal(stuck.code, "RECOVERY_NEEDED");
+  assert.deepEqual([stuck.details.outcome, stuck.details.cause.message], ["not-restored", "no more room"]);
+  const recorded = (await outcomes(b)).map(([key]) => key);
+  assert.ok(recorded.length > 0 && recorded.length < keys.length, recorded.join());
+  assert.equal((await b.run(apply)).json.error.code, "RECOVERY_NEEDED", "a second apply waits");
+  await b.ok(["recover"]);
+  const data = await b.ok(apply);
+  assert.deepEqual(everyResult(data).map((item) => [item.result, item.earlier]), RESULTS.map((result, index) => [result, index < recorded.length ? true : undefined]));
+  assert.deepEqual(await brainState(b), whole);
 });
 
 test("an apply stopped after two of five items runs the other three, and its own writes don't make it stale", async (context) => {

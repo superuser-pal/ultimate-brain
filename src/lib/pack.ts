@@ -1,12 +1,11 @@
-import { existsSync } from "node:fs";
-import { readFile, rmdir, unlink } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { keyLayer, listReach, openingPack } from "./answers.ts";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
-import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
+import { writeAllOrNone } from "./journal.ts";
 import type { KeyArea, KeyLayer, KeyNote, KeyPerson, KeyProject } from "./key-layer.ts";
 import { scanText, type PrivateTerms, type ScanKind } from "./private-scan.ts";
 import { estimateTokens, memoryLine, type PackMemory } from "./recall.ts";
@@ -188,35 +187,8 @@ export function unsafeItems(forms: readonly BuiltForm[], terms: PrivateTerms): U
   return [...found.values()];
 }
 
-export async function writePack(root: string, forms: readonly BuiltForm[]): Promise<void> {
-  const isNew = !existsSync(join(root, FOLDER));
-  const earlier = await Promise.all(forms.map(({ path }) => bytesIfAny(join(root, path))));
-  await ensureDirectory(root, FOLDER);
-  let written = 0;
-  try {
-    for (const { path, text } of forms) {
-      await atomicWriteFile(root, path, text);
-      written += 1;
-    }
-  } catch (error) {
-    for (const [index, { path }] of forms.slice(0, written).entries()) {
-      const bytes = earlier[index]!;
-      if (bytes === null) await unlink(join(root, path)).catch(() => undefined);
-      else await atomicWriteFile(root, path, bytes).catch(() => undefined);
-    }
-    if (isNew) await rmdir(join(root, FOLDER)).catch(() => undefined);
-    throw error;
-  }
-}
-
-async function bytesIfAny(path: string): Promise<Buffer | null> {
-  try {
-    return await readFile(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
-}
+export const writePack = (root: string, forms: readonly BuiltForm[]): Promise<void> =>
+  writeAllOrNone(root, forms.map(({ path, text }) => ({ path, content: text, isNew: false })));
 
 export interface PackStatus { destination: Destination; made: string | null; old: boolean | null }
 

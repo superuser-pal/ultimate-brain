@@ -72,5 +72,5 @@ The message names the paths and the two ways on, and never quotes a file. For `n
 
 - **The journal is the evidence, and it holds other writes back.** A journaled write keeps the one it had. A write without one leaves a journal of earlier text, only in this case, so an ordinary write costs nothing more. Every other command then refuses with `RECOVERY_NEEDED` until `brain recover` has put the rest back.
 - **Work that was committed stands.** When the failure came after the commit with the `Op` trailer, recovery finds it: the command ends as if nothing had failed, and nothing is done twice.
-- **Running it again.** After `brain recover` the same command starts from the files as they were. What an earlier item already committed or recorded isn't repeated: `cleanup apply` plans again from the brain, and `sync apply` continues its plan (§5.9).
+- **Running it again.** After `brain recover` the same command starts from the files as they were. What an earlier item already committed or recorded isn't repeated: `cleanup apply` plans again from the brain, and `sync apply` continues its plan (§5.14.3).
 - **A command of several items stops.** After a write whose files aren't all back, `cleanup apply` tries no further item (§5.38).

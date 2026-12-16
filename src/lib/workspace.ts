@@ -1,14 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
-import { rmdir, unlink } from "node:fs/promises";
-import { join, posix } from "node:path";
+import { join } from "node:path";
 
 import { AGREED_PATH, agreedUnreadable, entryAfterUndo, entryAfterWrite, isKnowledge, readAgreed, serializeAgreed, serializeEntry, type AgreedEntry, type AgreedFile, type AgreedNotes } from "./agreed.ts";
 import type { Brain } from "./brain.ts";
-import { BrainError } from "./errors.ts";
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterDocument } from "./frontmatter.ts";
-import { atomicCreateFile, atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
+import { writeAllOrNone } from "./journal.ts";
 import { lintBrain, type Issue } from "./lint.ts";
-import { appendLog, type LogEntry } from "./log.ts";
+import type { LogEntry } from "./log.ts";
 import { compareCodePoints, parseNote, scanNotes, type Note, type ScanProblem } from "./notes.ts";
 
 interface Staged {
@@ -161,7 +159,7 @@ export class Workspace {
   }
 
   isNew(path: string): boolean {
-    return this.staged.get(path)?.original === null;
+    return path === AGREED_PATH ? !existsSync(join(this.root, path)) : this.staged.get(path)?.original === null;
   }
 
   newErrors(paths?: Iterable<string>): Issue[] {
@@ -178,31 +176,12 @@ export class Workspace {
       .filter((issue) => issue.severity === "warning" && wanted.has(issue.path));
   }
 
-  async commit(log: readonly LogEntry[] = [], now: Date = new Date()): Promise<CommitResult> {
+  async commit(log: readonly LogEntry[] = [], now: Date = new Date(), options: { remove?: readonly string[]; journaled?: boolean } = {}): Promise<CommitResult> {
     this.refuseUnreadableAgreed();
     const notesThenAgreed = [...[...this.staged].sort(([a], [b]) => compareCodePoints(a, b)), ...this.agreedWrite()];
-    const done: Array<[string, Staged]> = [];
-    const folders: string[] = [];
-    try {
-      for (const [path, staged] of notesThenAgreed) {
-        folders.push(...missingFolders(this.root, posix.dirname(path)));
-        await ensureDirectory(this.root, posix.dirname(path));
-        if (staged.original === null) await atomicCreateFile(this.root, path, staged.content);
-        else await atomicWriteFile(this.root, path, staged.content);
-        done.push([path, staged]);
-      }
-      if (log.length > 0) await appendLog(this.root, now, log);
-    } catch (error) {
-      for (const [path, staged] of done.reverse()) {
-        if (staged.original === null) await unlink(join(this.root, path)).catch(() => undefined);
-        else await atomicWriteFile(this.root, path, staged.original).catch(() => undefined);
-      }
-      for (const folder of folders.reverse()) await rmdir(join(this.root, folder)).catch(() => undefined);
-      if (error instanceof BrainError && error.code !== "INTERNAL") throw error;
-      throw new BrainError("INTERNAL", `Write failed; restored the files already written: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    const created = done.filter(([, staged]) => staged.original === null).map(([path]) => path);
-    const changed = done.filter(([, staged]) => staged.original !== null).map(([path]) => path);
+    await writeAllOrNone(this.root, notesThenAgreed.map(([path, { content, original }]) => ({ path, content, isNew: original === null })), { log, now, ...options });
+    const created = notesThenAgreed.filter(([, staged]) => staged.original === null).map(([path]) => path);
+    const changed = notesThenAgreed.filter(([, staged]) => staged.original !== null).map(([path]) => path);
     this.staged.clear();
     this.agreedChanges.clear();
     this.agreedFile = undefined;
@@ -229,14 +208,6 @@ export class Workspace {
       pendingPaths,
     });
   }
-}
-
-function missingFolders(root: string, folder: string): string[] {
-  const missing: string[] = [];
-  for (let current = folder; current !== "." && current !== "" && !existsSync(join(root, current)); current = posix.dirname(current)) {
-    missing.unshift(current);
-  }
-  return missing;
 }
 
 function issueKey(issue: Issue): string {
