@@ -138,7 +138,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `done` (#694) |
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-576 | A brain command moves a taken-in file inside the drop folder | `spec/cli/inputs.md`, `src/`, `tests/` | with CC-575; its skill text with CC-527 | `done` (#717) |
-| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
+| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `done` (#725) |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `done` (#711) |
 | CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `done` (#706) |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
@@ -230,7 +230,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Upgrade check with CC-455.** Exercise a personal skill with a name collision. Preserve the user's version and verify recovery on both platforms.
 **Acceptance:** each contract rule has a test named in the PR; upgrade tests cover a replaced skill, two skills with one name, and a removed name a factory uses; the hook's refusal names the way to your own skill; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** a test shows a committed edit to a product skill is never overwritten without the user's answer.
 
-### CC-467 · No code comments in scripts/ and bin/ · `in progress`
+### CC-467 · No code comments in scripts/ and bin/ · `done` (#725)
 **Release:** 0.21.0
 **Changelog:** development only: the maintainers' scripts and the launcher carry no comments, and a task id that a merge leaves in two table rows is refused.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 (2026-12-10): 0.20.0's sweep is CC-466, and each planned release holds one (0132); this row's rules are unchanged.
