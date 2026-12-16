@@ -3,10 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Tests provide UB_ROOT to exercise the scripts against an isolated repository.
 export const ROOT = process.env.UB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** Room for a large command output: Node's 1 MB default is too small for a release's history file (CC-419). */
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
 export function command(command, args, options = {}) {
@@ -23,13 +21,11 @@ export function fail(message) {
   process.exitCode = 1;
 }
 
-/** build/TASKS.md followed by build/HISTORY.md, the done releases moved out of it (CC-94), when that exists. */
 export function taskFiles() {
   const history = resolve(ROOT, "build/HISTORY.md");
   return readFileSync(resolve(ROOT, "build/TASKS.md"), "utf8") + (existsSync(history) ? `\n${readFileSync(history, "utf8")}` : "");
 }
 
-/** A file's text at a commit, or "" when the file is not there; for build/HISTORY.md, which older commits lack. */
 export function optionalContentAt(repo, path, ref) {
   const result = contentAt(repo, path, ref);
   return result.ok || !/\(HTTP 404\)/.test(result.message) ? result : { ok: true, stdout: "" };
@@ -52,11 +48,6 @@ export function taskEntries(tasks = taskFiles()) {
   return entries;
 }
 
-/**
- * The first thing wrong with a branch's task rows (`head`) against the rows it started from (`base`), or undefined: its own task has no
- * row, a row or a `**Changelog:**` line of the base is gone, or its own `**Changelog:**` line is missing or empty. CI's pr-format and the
- * pre-push hook (`task.mjs check`, CC-301) both ask this.
- */
 export function taskRowProblem(id, base, head) {
   const task = head.find((entry) => entry.id === id);
   const missingHeadings = base.filter((entry) => !head.some((headTask) => headTask.id === entry.id)).map((entry) => entry.id);
@@ -79,7 +70,6 @@ export function donePrNumbers(suffix) {
   return match?.[1].split(", #").map(Number);
 }
 
-/** A commit's check runs, one `name\tstatus\tconclusion` line each (GitHub's newest run of each check in each suite). Read by `merge.mjs` and `readinessProblems`. */
 export function checkRunsAt(repo, sha) {
   return tryCommand("gh", ["api", `repos/${repo}/commits/${sha}/check-runs`, "--paginate", "--jq", ".check_runs[] | [.name,.status,.conclusion] | @tsv"]);
 }
@@ -88,7 +78,6 @@ function checkRuns(tsv) {
   return tsv.split("\n").filter(Boolean).map((line) => line.split("\t")).map(([name, status, conclusion = ""]) => ({ name, status, conclusion }));
 }
 
-/** CI passed when every check run (`checkRunsAt`'s lines) completed as success, skipped or neutral, and at least one succeeded (a job that doesn't apply to the event is skipped). */
 export function checksPassed(tsv) {
   const runs = checkRuns(tsv);
   return runs.some(({ conclusion }) => conclusion === "success")
@@ -109,16 +98,10 @@ export function ciJobsProblem(tsv, sha) {
   return states.length === 0 ? undefined : `CI at ${String(sha).slice(0, 7)}: ${states.join(", ")}`;
 }
 
-/**
- * True when the newest `push` run of the `CI` workflow on branch `main` finished green. `tsv` is one `name\tevent\tbranch\tstatus\tconclusion` line per
- * workflow run, newest first. Other workflows (`merge-ready` runs on comments and attaches to main's HEAD) and runs for a tag or another branch at the same
- * SHA do not count: `main-guard` runs only for `refs/heads/main`.
- */
 export function ciWorkflowPassed(tsv) {
   return ciWorkflowState(tsv) === "success";
 }
 
-/** The newest `CI` push run on `main` in `tsv` (as for `ciWorkflowPassed`): `missing`, `pending` (not completed), `success` or `failure`. */
 export function ciWorkflowState(tsv) {
   const runs = tsv.split("\n").filter(Boolean).map((line) => line.split("\t"));
   const latest = runs.find(([name, event, branch]) => name === "CI" && event === "push" && branch === "main");
@@ -132,11 +115,8 @@ export function packageVersion() {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).version : undefined;
 }
 
-/** The note `merge.mjs --reviewed-by-user` writes into the merge commit body; main-guard accepts it in place of a pass. */
 export const REVIEW_OVERRIDE_NOTE = "Review gate overridden by user.";
 
-/** A file's text at a commit, read through the GitHub contents API. */
-/** A file at a ref, in the contents API's raw form: its JSON form leaves out the content of a file over 1 MB (CC-419). Not trimmed. */
 export function contentAt(repo, path, ref) {
   try {
     const stdout = execFileSync("gh", ["api", `repos/${repo}/contents/${path}?ref=${ref}`, "-H", "Accept: application/vnd.github.raw"], { cwd: ROOT, encoding: "utf8", maxBuffer: MAX_OUTPUT, stdio: ["ignore", "pipe", "pipe"] });
@@ -144,16 +124,10 @@ export function contentAt(repo, path, ref) {
   } catch (error) { return { ok: false, message: String(error.stderr || error.message).trim() }; }
 }
 
-/** Who may pass a PR, by its branch prefix: never the author. A `claude/` PR is passed by Codex or by the Claude reviewer sub-agent (decision 0063). */
 export function reviewersFor(author) {
   return author === "codex" ? ["Claude Code"] : ["Codex", "Claude reviewer"];
 }
 
-/**
- * True when a reviewer for `author` (the branch prefix) posted `Review (<reviewer>): pass at <sha>` naming `head` (decisions 0038, 0063).
- * Only the repo owner's account counts: every agent posts through it (Codex on #154, Claude Code on #91, #94 and #99), so a comment from anyone else is no review. An operational assumption (build/TASKS.md, CC-85):
- * the check sees the verdict's text, not which agent wrote it (decision 0063).
- */
 export function hasOtherAgentPass(repo, pr, head, author) {
   const endpoint = [`repos/${repo}/pulls/${pr}/reviews`, `repos/${repo}/issues/${pr}/comments`];
   const verdict = new RegExp(`^Review \\((?:${reviewersFor(author).join("|")})\\): pass at ([0-9a-f]{7,})\\b`, "i");
@@ -171,29 +145,21 @@ export function hasOtherAgentPass(repo, pr, head, author) {
   });
 }
 
-/** Block this process for `ms` milliseconds. */
 export function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/**
- * What must hold before a PR is merged, besides mergeability, which GitHub shows itself (decision 0040): the branch and title format, a base of `main`,
- * every box ticked, CI's required jobs passed on the head commit (decision 0149), the task `done` with this PR's number, and a reviewer's
- * pass naming the head. `skipPass` drops the last one (`merge.mjs --reviewed-by-user`). Returns the problems, empty when ready.
- */
 export function readinessProblems(repo, pr, details, { skipPass = false } = {}) {
   const problems = [];
   const branch = /^(claude|codex)\/((?:CC|CX)-\d+)-/.exec(details.headRefName ?? "");
   if (branch === null) problems.push("branch must be claude|codex/<CC|CX>-N-…");
   else if (!new RegExp(`^${branch[2]}:`).test(details.title ?? "")) problems.push("title must start with its task id and colon");
   if (/^- \[ \]/m.test(details.body ?? "")) problems.push("unticked checklist boxes");
-  // A stacked PR merges only once the PR below it is merged and it is retargeted to main (decision 0046).
   if (details.baseRefName !== undefined && details.baseRefName !== "main") problems.push(`base is ${details.baseRefName}: merge the PR below first, then retarget this one to main`);
   const checks = checkRunsAt(repo, details.headRefOid);
   const ci = checks.ok ? ciJobsProblem(checks.stdout, details.headRefOid) : `cannot read CI's check runs: ${checks.message}`;
   if (ci !== undefined) problems.push(ci);
   if (branch !== null) {
-    // The row may have moved to build/HISTORY.md (CC-94), as when a PR only corrects a done row.
     const tasks = contentAt(repo, "build/TASKS.md", details.headRefOid);
     const history = tasks.ok ? optionalContentAt(repo, "build/HISTORY.md", details.headRefOid) : tasks;
     const rows = history.ok ? { ok: true, stdout: `${tasks.stdout}\n${history.stdout}` } : history;

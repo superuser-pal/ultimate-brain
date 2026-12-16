@@ -22,7 +22,6 @@ else {
       else if (!baseHistory.ok || !headHistory.ok) fail(`Cannot read build/HISTORY.md: ${(baseHistory.ok ? headHistory : baseHistory).message}`);
       else if (!baseLog.ok || !headLog.ok) fail(`Cannot read CHANGELOG.md: ${(baseLog.ok ? headLog : baseLog).message}`);
       else {
-        // A row moved from TASKS.md to HISTORY.md is not lost (CC-94).
         const baseTasks = taskEntries(`${base.stdout}\n${baseHistory.stdout}`);
         const headTasks = taskEntries(`${head.stdout}\n${headHistory.stdout}`);
         const headLines = changelogIds(headLog.stdout);
@@ -38,10 +37,6 @@ else {
   }
 }
 
-/**
- * The message for a task id this PR adds that another open PR also adds under another title (CC-300), or undefined. A PR stacked on this one,
- * or below it, carries the same row with the same title, so it is no clash.
- */
 function plannedElsewhere(repo, pr, added) {
   if (added.length === 0) return undefined;
   const listed = tryCommand("gh", ["pr", "list", "--state", "open", "--limit", "100", "--json", "number,headRefOid"]);
@@ -57,7 +52,6 @@ function plannedElsewhere(repo, pr, added) {
   return undefined;
 }
 
-/** Task ids with a line in CHANGELOG.md (`- XX-N` or `- XX-N (#N)`). */
 function changelogIds(text) {
   return new Set([...text.matchAll(/^- ((?:CC|CX)-\d+)\b/gm)].map((match) => match[1]));
 }
