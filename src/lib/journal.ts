@@ -1,27 +1,28 @@
 import { execFile } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, readdirSync } from "node:fs";
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { promisify } from "node:util";
 
 import { BrainError } from "./errors.ts";
-import { atomicWriteFile, ensureDirectory, resolveWritableTarget } from "./fs-safe.ts";
+import { atomicCreateFile, atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { isRecord } from "./input.ts";
-import { logAfter, type LogEntry } from "./log.ts";
+import { appendLog, logAfter, logPath, type LogEntry } from "./log.ts";
 import { compareCodePoints } from "./notes.ts";
-import { gitUnreadable, isMissing, pathUnreadable, reasonOf } from "./unreadable.ts";
+import { attempt, bytesOf, checkKept, namedPaths, putBack, removeFile, sha, told, undoKept, unknownAfter, writeFailed, type Attempt, type Kept, type Unfinished, type Unresolved, type UnresolvedReason } from "./restoration.ts";
+import { gitUnreadable, isMissing, reasonOf } from "./unreadable.ts";
 import type { Workspace } from "./workspace.ts";
 
 const exec = promisify(execFile);
 const DIR = "_journal";
 const OP_ID = /^op-[0-9a-f]{8}$/;
-const LEFT_BY_A_WRITE = /^\.op-[0-9a-f]{8}\.json\..+\.tmp$/;
+const LEFT_BY_A_WRITE = /^(?:\.gitignore|\.(?:op-[0-9a-f]{8}\.json|\.gitignore)\..+\.tmp)$/;
 
 export interface JournalEntry { path: string; hash: string | null; new: boolean; removed?: true }
 export interface Journal { op: string; written: string; entries: JournalEntry[] }
+interface KeptJournal { op: string; written: string; kept: Kept[] }
 
-export const sha = (content: string | Buffer): string => createHash("sha256").update(content).digest("hex");
 export const newOpId = (): string => `op-${randomBytes(4).toString("hex")}`;
 
 export type InterruptedWrite = "none" | "waiting" | "unknown";
@@ -56,12 +57,13 @@ export async function assertCleanTree(root: string): Promise<void> {
   if (status.trim() !== "") throw new BrainError("DIRTY_TREE", "The brain has uncommitted changes and no journal: commit or discard them first");
 }
 
-export async function writeJournal(root: string, journal: Journal): Promise<void> {
+async function writeJournal(root: string, journal: Journal | { op: string; written: string; kept: unknown[] }): Promise<void> {
   await ensureDirectory(root, DIR);
+  await atomicWriteFile(root, `${DIR}/.gitignore`, "*\n");
   await atomicWriteFile(root, `${DIR}/${journal.op}.json`, `${JSON.stringify(journal, null, 2)}\n`);
 }
 
-export async function removeJournal(root: string, op: string): Promise<boolean> {
+async function removeJournal(root: string, op: string): Promise<boolean> {
   try {
     await rm(join(root, DIR, `${op}.json`), { force: true });
     const left = readdirSync(join(root, DIR));
@@ -72,7 +74,7 @@ export async function removeJournal(root: string, op: string): Promise<boolean> 
   }
 }
 
-export async function commitWithOp(root: string, op: string, paths: string[], subject: string, trailers: readonly string[] = []): Promise<void> {
+async function commitWithOp(root: string, op: string, paths: string[], subject: string, trailers: readonly string[] = []): Promise<void> {
   await git(root, ["add", "-A", "--", ...paths]);
   await git(root, ["commit", "-m", `${subject}\n\n${[`Op: ${op}`, ...trailers].join("\n")}`, "--only", "--", ...paths]);
 }
@@ -81,10 +83,6 @@ async function commitExists(root: string, op: string): Promise<boolean> {
   return (await readGit(root, "the brain's history", ["log", "-1", "--format=%H", "--basic-regexp", `--grep=^Op: ${op}$`])).trim() !== "";
 }
 
-export type UnresolvedReason = "changed" | "missing" | "staged" | "committed-since" | "no-proof" | "not-undone" | "unreadable";
-export interface Unresolved { path: string; reason: UnresolvedReason }
-export interface Unfinished { outcome: "not-restored" | "unknown"; paths: Unresolved[] }
-export type Restoration = { outcome: "restored" } | Unfinished;
 export interface Recovered { op: string; action: "committed" | "restored" }
 
 interface Found { entry: JournalEntry; content: string | null; blob: string | null; head: string | null; staged: string | null }
@@ -102,23 +100,14 @@ async function blobs(root: string, what: string, args: string[], paths: readonly
   return found;
 }
 
-async function contentOf(root: string, path: string): Promise<string | null> {
-  try {
-    const { target } = await resolveWritableTarget(root, path);
-    return sha(await readFile(target));
-  } catch (error) {
-    if (isMissing(error)) return null;
-    throw pathUnreadable(path, error);
-  }
-}
-
 async function findAll(root: string, entries: readonly JournalEntry[]): Promise<Found[]> {
   const paths = entries.map((entry) => entry.path);
   const head = await blobs(root, "the last commit", ["ls-tree", "HEAD"], paths);
   const index = await blobs(root, "the staging area", ["ls-files", "-s"], paths);
   const found: Found[] = [];
   for (const entry of entries) {
-    const content = await contentOf(root, entry.path);
+    const bytes = await bytesOf(root, entry.path);
+    const content = bytes === null ? null : sha(bytes);
     const blob = content === null ? null : (await readGit(root, entry.path, ["hash-object", "--", entry.path])).trim();
     const key = entry.path.normalize("NFC");
     found.push({ entry, content, blob, head: head.get(key) ?? null, staged: index.get(key) ?? null });
@@ -142,11 +131,6 @@ async function judge(root: string, found: Found): Promise<"as-committed" | "to-u
   return staged === head || await stagedByTheWrite(root, found) ? "to-undo" : "staged";
 }
 
-function unknownAfter(error: unknown): Unfinished {
-  const path = error instanceof BrainError ? (error.details as { path?: string } | undefined)?.path : undefined;
-  return { outcome: "unknown", paths: [{ path: path ?? "the brain", reason: "unreadable" }] };
-}
-
 async function check(root: string, journal: Journal): Promise<{ undo: Found[]; unresolved: Unresolved[] }> {
   const undo: Found[] = [];
   const unresolved: Unresolved[] = [];
@@ -161,70 +145,65 @@ async function check(root: string, journal: Journal): Promise<{ undo: Found[]; u
 async function undoPath(root: string, { entry: { path }, head }: Found): Promise<void> {
   if (head !== null) { await git(root, ["restore", "--source=HEAD", "--staged", "--worktree", "--", path]); return; }
   await git(root, ["rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", path]);
-  await rm(join(root, path), { force: true });
+  await removeFile(root, path);
   await pruneEmpty(root, posix.dirname(path));
 }
-
-async function restore(root: string, journal: Journal, undo: readonly Found[]): Promise<{ result: Restoration; failure?: unknown }> {
-  let failure: unknown;
-  try { for (const found of undo) await undoPath(root, found); } catch (error) { failure = error; }
-  try {
-    const left = await check(root, journal);
-    const paths = [...left.undo.map(({ entry }) => ({ path: entry.path, reason: "not-undone" as const })), ...left.unresolved];
-    return { result: paths.length === 0 ? { outcome: "restored" } : { outcome: "not-restored", paths }, failure };
-  } catch (error) {
-    return { result: unknownAfter(error), failure: failure ?? error };
-  }
-}
-
-const REASONS: Record<UnresolvedReason, string> = {
-  changed: "changed after the interrupted operation",
-  missing: "not there any more, and the operation didn't remove it",
-  staged: "something else is staged for it",
-  "committed-since": "committed, or taken out of Git, since the operation began",
-  "no-proof": "differs from the last commit, and this older journal doesn't say what the operation left",
-  "not-undone": "could not be put back",
-  unreadable: "can't be read",
-};
-
-const told = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 function stopped(op: string | null, result: Unfinished, sentence: string): BrainError {
   return new BrainError("RECOVERY_NEEDED", sentence, { op, outcome: result.outcome, paths: result.paths });
 }
 
-function unresolvedError(op: string, result: Unfinished, start: string, failure?: unknown): BrainError {
+function unresolvedError(journal: Journal | KeptJournal, result: Unfinished, start: string, failure?: unknown): BrainError {
   const why = failure === undefined ? "" : ` (${told(failure)})`;
-  const named = result.paths.map(({ path, reason }) => `${path}: ${REASONS[reason]}`).join("; ");
+  const back = "kept" in journal
+    ? "remove each file and run `brain recover` again, which puts back its earlier text"
+    : "put each file back with `git restore --source=HEAD --staged --worktree -- <path>` (or remove it when the last commit doesn't have it) and run `brain recover` again";
   const next = result.outcome === "unknown"
     ? "Make it readable, then run `brain recover` again"
-    : `Copy out what you want to keep, put each file back with \`git restore --source=HEAD --staged --worktree -- <path>\` (or remove it when the last commit doesn't have it) and run \`brain recover\` again; or delete ${DIR}/${op}.json to leave every file as it is now`;
-  return stopped(op, result, `${start}${why}. The journal was kept. ${named}. ${next}`);
+    : `Copy out what you want to keep, ${back}; or delete ${DIR}/${journal.op}.json to leave every file as it is now`;
+  return stopped(journal.op, result, `${start}${why}. The journal was kept. ${namedPaths(result.paths)}. ${next}`);
 }
 
-async function readJournal(root: string, name: string): Promise<Journal> {
+async function readJournal(root: string, name: string): Promise<Journal | KeptJournal> {
   try {
-    const journal = JSON.parse(await readFile(join(root, DIR, name), "utf8")) as Journal;
-    if (!isJournal(journal) || name !== `${journal.op}.json`) throw new Error("not a journal");
-    return journal;
+    const value: unknown = JSON.parse(await readFile(join(root, DIR, name), "utf8"));
+    if (!isRecord(value) || typeof value.op !== "string" || !OP_ID.test(value.op) || typeof value.written !== "string" || name !== `${value.op}.json`) throw new Error("not a journal");
+    const { op, written } = value;
+    if (Array.isArray(value.entries) && value.entries.every(isEntry)) return { op, written, entries: value.entries };
+    if (Array.isArray(value.kept)) return { op, written, kept: value.kept.map(keptOf) };
+    throw new Error("not a journal");
   } catch {
     const path = `${DIR}/${name}`;
     throw stopped(null, { outcome: "unknown", paths: [{ path, reason: "unreadable" }] }, `${path} cannot be read, so recovery cannot tell what to undo: check \`git status\`, undo the operation by hand and delete that file`);
   }
 }
 
-function isJournal(value: unknown): value is Journal {
-  if (!isRecord(value) || typeof value.op !== "string" || !OP_ID.test(value.op) || typeof value.written !== "string" || !Array.isArray(value.entries)) return false;
-  return value.entries.every((entry) => isRecord(entry) && isBrainPath(entry.path) && typeof entry.new === "boolean"
-    && (entry.removed === undefined || (entry.removed === true && entry.hash === null))
-    && (entry.hash === null || (typeof entry.hash === "string" && /^[0-9a-f]{64}$/.test(entry.hash))));
+function isEntry(entry: unknown): entry is JournalEntry {
+  return isRecord(entry) && isBrainPath(entry.path) && typeof entry.new === "boolean"
+    && (entry.removed === undefined || (entry.removed === true && entry.hash === null)) && isHash(entry.hash);
 }
 
-function isBrainPath(path: unknown): boolean {
+const isHash = (value: unknown): value is string | null => value === null || (typeof value === "string" && /^[0-9a-f]{64}$/.test(value));
+
+function keptOf(entry: unknown): Kept {
+  if (!isRecord(entry) || !isBrainPath(entry.path) || !isHash(entry.hash)) throw new Error("not a journal");
+  const { path, hash, before, before_base64: coded } = entry;
+  if (typeof coded === "string") return { path, hash, before: Buffer.from(coded, "base64") };
+  if (before !== null && typeof before !== "string") throw new Error("not a journal");
+  return { path, hash, before: before === null ? null : Buffer.from(before) };
+}
+
+function savedKept({ path, hash, before }: Kept): Record<string, unknown> {
+  if (before === null) return { path, hash, before };
+  const text = before.toString("utf8");
+  return { path, hash, ...(Buffer.from(text).equals(before) ? { before: text } : { before_base64: before.toString("base64") }) };
+}
+
+function isBrainPath(path: unknown): path is string {
   return typeof path === "string" && path !== "" && !/^\/|\\|^[A-Za-z]:/.test(path) && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
-async function waitingJournals(root: string): Promise<Journal[]> {
+async function waitingJournals(root: string): Promise<Array<Journal | KeptJournal>> {
   let names: string[];
   try {
     names = readdirSync(join(root, DIR)).filter((name) => name.endsWith(".json")).sort();
@@ -232,35 +211,44 @@ async function waitingJournals(root: string): Promise<Journal[]> {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw stopped(null, { outcome: "unknown", paths: [{ path: `${DIR}/`, reason: "unreadable" }] }, `${DIR}/ is there and can't be read (${reasonOf(error)}), so recovery can't tell whether an operation was interrupted. Nothing was changed: make it readable, then run \`brain recover\` again`);
   }
-  const journals: Journal[] = [];
+  const journals: Array<Journal | KeptJournal> = [];
   for (const name of names) journals.push(await readJournal(root, name));
   return journals.sort((a, b) => compareCodePoints(a.written, b.written));
 }
 
+interface Plan { unresolved: Unresolved[]; undo: () => Promise<Attempt> }
+
+async function planFor(root: string, journal: Journal | KeptJournal): Promise<Plan | null> {
+  if ("kept" in journal) {
+    const { undo, unresolved } = await checkKept(root, journal.kept);
+    const step = async (entry: Kept) => { await undoKept(root, entry); if (entry.before === null) await pruneEmpty(root, posix.dirname(entry.path)); };
+    return { unresolved, undo: () => attempt(undo, step, ({ path }) => path, () => checkKept(root, journal.kept)) };
+  }
+  if (await commitExists(root, journal.op)) return null;
+  const { undo, unresolved } = await check(root, journal);
+  return { unresolved, undo: () => attempt(undo, (found) => undoPath(root, found), ({ entry }) => entry.path, () => check(root, journal)) };
+}
+
 export async function recoverAll(root: string): Promise<Recovered[]> {
-  const plans: Array<{ journal: Journal; undo: Found[] | null }> = [];
+  const plans: Array<{ journal: Journal | KeptJournal; plan: Plan | null }> = [];
   for (const journal of await waitingJournals(root)) {
     const start = `Recovery of ${journal.op} changed nothing`;
-    let checked: Awaited<ReturnType<typeof check>> | null;
-    try {
-      checked = await commitExists(root, journal.op) ? null : await check(root, journal);
-    } catch (error) {
-      throw unresolvedError(journal.op, unknownAfter(error), start, error);
-    }
-    if (checked !== null && checked.unresolved.length > 0) throw unresolvedError(journal.op, { outcome: "not-restored", paths: checked.unresolved }, start);
-    plans.push({ journal, undo: checked?.undo ?? null });
+    let plan: Plan | null;
+    try { plan = await planFor(root, journal); } catch (error) { throw unresolvedError(journal, unknownAfter(error), start, error); }
+    if (plan !== null && plan.unresolved.length > 0) throw unresolvedError(journal, { outcome: "not-restored", paths: plan.unresolved }, start);
+    plans.push({ journal, plan });
   }
   const done: Recovered[] = [];
-  for (const { journal, undo } of plans) {
-    if (undo !== null) {
-      const { result, failure } = await restore(root, journal, undo);
-      if (result.outcome !== "restored") throw unresolvedError(journal.op, result, `Recovery of ${journal.op} could not finish`, failure);
+  for (const { journal, plan } of plans) {
+    if (plan !== null) {
+      const { result, failure } = await plan.undo();
+      if (result.outcome !== "restored") throw unresolvedError(journal, result, `Recovery of ${journal.op} could not finish`, failure);
     }
     if (!await removeJournal(root, journal.op)) {
       const path = `${DIR}/${journal.op}.json`;
-      throw stopped(journal.op, { outcome: "unknown", paths: [{ path, reason: "unreadable" }] }, `${undo === null ? `${journal.op} is committed` : `Every file of ${journal.op} is as the last commit has it`}, but ${path} can't be removed: make ${DIR}/ writable, then run \`brain recover\` again`);
+      throw stopped(journal.op, { outcome: "unknown", paths: [{ path, reason: "unreadable" }] }, `${plan === null ? `${journal.op} is committed` : `Every file of ${journal.op} is back as it was`}, but ${path} can't be removed: make ${DIR}/ writable, then run \`brain recover\` again`);
     }
-    done.push({ op: journal.op, action: undo === null ? "committed" : "restored" });
+    done.push({ op: journal.op, action: plan === null ? "committed" : "restored" });
   }
   return done;
 }
@@ -279,21 +267,100 @@ export async function logEntry(root: string, now: Date, log: readonly LogEntry[]
   return { path, hash: sha(content), new: isNew };
 }
 
-export async function commitJournaled(root: string, workspace: Workspace, log: readonly LogEntry[], now: Date, subject: string, options: { trailers?: readonly string[]; remove?: readonly string[] } = {}): Promise<string> {
-  await assertCleanTree(root);
+export interface Journaled { entries: JournalEntry[]; now: Date; subject: string; trailers?: readonly string[]; what?: string }
+
+export async function writeJournaled(root: string, { entries, now, subject, trailers, what = "The write" }: Journaled, write: () => Promise<unknown>): Promise<string> {
   const op = newOpId();
-  const entries = stagedEntries(workspace);
-  for (const path of options.remove ?? []) entries.push({ path, hash: null, new: false, removed: true });
-  if (log.length > 0) entries.push(await logEntry(root, now, log));
   await writeJournal(root, { op, written: now.toISOString(), entries });
   try {
-    await workspace.commit(log, now);
-    for (const path of options.remove ?? []) await rm(join(root, path), { force: true });
-    await commitWithOp(root, op, entries.map((entry) => entry.path), subject, options.trailers);
+    await write();
+    await commitWithOp(root, op, entries.map((entry) => entry.path), subject, trailers);
   } catch (error) {
-    try { await recoverAll(root); } catch {}
-    throw error instanceof BrainError ? error : new BrainError("INTERNAL", `The write failed and was rolled back: ${error instanceof Error ? error.message : String(error)}`);
+    if (await stands(root, op, what, error)) return op;
+    throw writeFailed(what, error, { outcome: "restored" }, null);
   }
   await removeJournal(root, op);
   return op;
+}
+
+async function stands(root: string, op: string, what: string, error: unknown): Promise<boolean> {
+  let done: Recovered[];
+  try {
+    done = await recoverAll(root);
+  } catch (stop) {
+    throw writeFailed(what, error, stop instanceof BrainError ? stop.details as Unfinished : unknownAfter(stop), op);
+  }
+  const own = done.find((entry) => entry.op === op);
+  if (own === undefined) throw writeFailed(what, error, { outcome: "unknown", paths: [{ path: `${DIR}/${op}.json`, reason: "missing" }] }, null);
+  return own.action === "committed";
+}
+
+export interface FileWrite { path: string; content: string; isNew: boolean }
+export interface WriteOptions { log?: readonly LogEntry[]; now?: Date; remove?: readonly string[]; journaled?: boolean }
+
+export async function writeAllOrNone(root: string, files: readonly FileWrite[], { log = [], now = new Date(), remove = [], journaled = false }: WriteOptions = {}): Promise<void> {
+  const kept: Kept[] = [];
+  const folders: string[] = [];
+  const before = (path: string) => bytesIfAny(join(root, path));
+  try {
+    for (const { path, content, isNew } of files) {
+      const folder = posix.dirname(path);
+      folders.push(...missingFolders(root, folder));
+      await ensureDirectory(root, folder);
+      const entry: Kept = { path, hash: sha(content), before: isNew ? null : await before(path) };
+      if (isNew) {
+        kept.push(entry);
+        await atomicCreateFile(root, path, content).catch((error: unknown) => { if (error instanceof BrainError && error.code === "WRITE_CONFLICT") kept.pop(); throw error; });
+      } else {
+        await atomicWriteFile(root, path, content);
+        kept.push(entry);
+      }
+    }
+    for (const path of remove) {
+      const entry: Kept = { path, hash: null, before: await before(path) };
+      await removeFile(root, path);
+      kept.push(entry);
+    }
+    if (log.length > 0) {
+      const path = logPath(now);
+      const earlier = await before(path);
+      kept.push({ path, hash: sha((await logAfter(root, now, log)).content), before: earlier });
+      await appendLog(root, now, log);
+    }
+  } catch (error) {
+    if (journaled) throw error;
+    const restoration = await putBack(root, kept);
+    for (const folder of folders.reverse()) await rmdir(join(root, folder)).catch(() => undefined);
+    const op = restoration.outcome === "restored" ? null : await keepEvidence(root, now, kept);
+    throw writeFailed("The write", error, restoration, op);
+  }
+}
+
+function missingFolders(root: string, folder: string): string[] {
+  const missing: string[] = [];
+  for (let current = folder; current !== "." && current !== "" && !existsSync(join(root, current)); current = posix.dirname(current)) missing.unshift(current);
+  return missing;
+}
+
+async function keepEvidence(root: string, now: Date, kept: readonly Kept[]): Promise<string | null> {
+  const op = newOpId();
+  try {
+    await writeJournal(root, { op, written: now.toISOString(), kept: kept.map(savedKept) });
+    return op;
+  } catch {
+    return null;
+  }
+}
+
+async function bytesIfAny(path: string): Promise<Buffer | null> {
+  try { return await readFile(path); } catch (error) { if (isMissing(error)) return null; throw error; }
+}
+
+export async function commitJournaled(root: string, workspace: Workspace, log: readonly LogEntry[], now: Date, subject: string, options: { trailers?: readonly string[]; remove?: readonly string[] } = {}): Promise<string> {
+  await assertCleanTree(root);
+  const remove = options.remove ?? [];
+  const entries = stagedEntries(workspace);
+  for (const path of remove) entries.push({ path, hash: null, new: false, removed: true });
+  if (log.length > 0) entries.push(await logEntry(root, now, log));
+  return writeJournaled(root, { entries, now, subject, trailers: options.trailers }, () => workspace.commit(log, now, { remove, journaled: true }));
 }

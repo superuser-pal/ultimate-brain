@@ -12,7 +12,7 @@ In order, the command:
 1. reads the key layer (§5.48.1) through the answer module ([eligibility.md](../eligibility.md) §3), with the brain itself as the caller: the rules from `listReach`, the memories from `openingPack`, and the rest from one new function there, `keyLayer(brain, caller)`, which returns the Areas, projects and people that are in, the decisions, questions and goal each one shows, and the `withheld` count, all under the eligibility rule. The command reads no note around that module;
 2. builds each form's text (§5.48.2) within the destination's limits (§5.48.3);
 3. runs the private-content scan on each text (§5.43.1). A hit in any of them refuses the whole pack with `PACK_NOT_SAFE`: no file is written, and an earlier pack stays as it was;
-4. writes the destination's files, all or none, replacing the earlier ones.
+4. writes the destination's files, all or none, replacing the earlier ones. A failed write says whether the earlier pack is back (§5.24.1).
 
 It logs nothing and doesn't commit: the skill commits `packs/` alone (`pack: <destination>`) and pushes per `settings.push`. No scheduled job makes a pack: the command is refused while one runs (`NOT_IN_A_JOB`, §4.2).
 

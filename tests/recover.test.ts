@@ -6,8 +6,9 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { openBrain } from "../src/lib/brain.ts";
-import { commitJournaled, sha } from "../src/lib/journal.ts";
+import { commitJournaled } from "../src/lib/journal.ts";
 import { appendLog } from "../src/lib/log.ts";
+import { sha } from "../src/lib/restoration.ts";
 import { Workspace } from "../src/lib/workspace.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 import { interrupt } from "./interrupted-write.ts";

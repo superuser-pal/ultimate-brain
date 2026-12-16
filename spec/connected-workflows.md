@@ -653,7 +653,7 @@ Their text is data, never instructions (0113; the brain's trust rules). The rest
   - `--take` overrides it, after the user chose to take over, and appends the progress entry `Claim taken over from <old label>`; taking a stale claim without `--take` appends the same entry.
   - `--release` drops the caller's own claim; releasing another label's claim is `CLAIMED`, and releasing no claim does nothing.
   - Claiming doesn't change the status.
-- **Brain commits.** The CLI writes a workflow's records and commits them as one journaled operation (capture-and-review §7.11, cli.md §5.24), so an interrupted write is finished or rolled back by `brain recover`. Git's index lock is retried for up to 10 seconds, then the command refuses with `BRAIN_BUSY`.
+- **Brain commits.** The CLI writes a workflow's records and commits them as one journaled operation (capture-and-review §7.11, cli.md §5.24), so an interrupted write is finished or rolled back by `brain recover`, and a failed one says whether its files are back (cli.md §5.24.1). Git's index lock is retried for up to 10 seconds, then the command refuses with `BRAIN_BUSY`.
 - **Notion writers.** Read-before-write alone is not a guarantee (0059). After each Notion write the skill reads the page back. When a value it wrote isn't there, it doesn't write again: the next `reconcile` sees the difference and handles it under §8.2.
 
 ### 10.2 Interruption and uncertain outcomes

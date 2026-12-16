@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -90,20 +90,23 @@ export const cleanupApplyCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const plan = await findTidyItems(root, workspace.notes, requireSuppressions(root), now, localDate(now));
     const applied: Applied[] = [];
-    const failed: Array<{ title: string; reason: string }> = [];
+    const failed: Array<{ title: string; reason: string; recovery?: unknown }> = [];
     const touched = new Set<string>();
     let deferred = 0;
-    for (const item of plan.items.slice(0, max)) {
+    const tried = plan.items.slice(0, max);
+    let left = plan.items.length - tried.length;
+    for (const [index, item] of tried.entries()) {
       try {
         const outcome = await applyItem(root, brain!, item, now, touched);
         if ("deferred" in outcome) deferred += 1;
         else if ("commit" in outcome) applied.push(outcome);
         else failed.push(outcome);
       } catch (error) {
-        failed.push({ title: item.title, reason: error instanceof BrainError ? error.code : "INTERNAL" });
+        const notBack = error instanceof BrainError && error.code === "RECOVERY_NEEDED";
+        failed.push({ title: item.title, reason: error instanceof BrainError ? error.code : "INTERNAL", ...(notBack ? { recovery: error.details } : {}) });
+        if (notBack) { left += tried.length - index - 1; break; }
       }
     }
-    const left = Math.max(0, plan.items.length - max);
     const human = [...applied.map((item) => `cleaned  ${item.title}`), ...failed.map((item) => `failed   ${item.title} (${item.reason})`)];
     return {
       data: { applied, failed, deferred, left },
@@ -285,8 +288,7 @@ export const cleanupTicksCommand: Command = {
     });
     const count = (result: TickResult) => results.filter((entry) => entry.result === result).length;
     const log: LogEntry[] = [...undoLog, { op: "weekly-ticks", id: "-", title: "", pairs: [["week", week], ["applied", count("applied")], ["declined", count("declined")], ["open", count("open")], ["stale", count("stale")], ["waiting", count("waiting")], ["undone", count("undone")], ["skipped", count("skipped")]] }];
-    await workspace.commit(log, now);
-    for (const path of remove) await rm(join(root, path), { force: true });
+    await workspace.commit(log, now, { remove });
     return {
       data: { week, results, notion_writes: writes, done },
       exitCode: results.some((result) => result.result === "failed") ? 1 : 0,

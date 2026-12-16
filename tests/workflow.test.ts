@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 
 import { committedFixture } from "./fixture-templates.ts";
 import { brain } from "./helpers.ts";
+import { faults, refusingCommits, stuckRestore } from "./faults.ts";
 import { interrupt } from "./interrupted-write.ts";
 
 const exec = promisify(execFile);
@@ -315,6 +316,41 @@ test("an interrupted workflow write that removes a record recovers by itself, an
   const held = await brain(["recover", "--brain", env.dir, "--json"]);
   assert.deepEqual(held.json.error.details.paths.map((entry: any) => entry.reason), ["changed"]);
   assert.equal(await readFile(record, "utf8"), before);
+});
+
+test("a failed workflow write says what failed and what became of its records, and once recovered it runs whole, once", async (context) => {
+  const env = await setup(context);
+  const { id } = await wfNew(env);
+  const { op } = await itemWithOp(env, id);
+  const start = await head(env);
+  const move = () => opState(env, id, op.id, "pending");
+  assert.equal((await opState(env, id, op.id, "in_flight")).code, 0);
+
+  const allow = await refusingCommits(env.dir);
+  const back = await move();
+  await allow();
+  assert.match(back.json.error.message, /^The write failed and was rolled back: .*no commits today/s);
+  assert.equal(back.json.error.details.outcome, "restored");
+  assert.equal(await exists(join(env.dir, "_journal")), false);
+  await clean(env);
+
+  const fault = faults(context, stuckRestore(env.dir, "log/2026-11.md"));
+  const stuck = await move();
+  fault.stop();
+  assert.equal(errorCode(stuck), "RECOVERY_NEEDED", stuck.stdout);
+  assert.doesNotMatch(stuck.json.error.message, /rolled back/);
+  const { details } = stuck.json.error;
+  assert.deepEqual([details.outcome, details.cause.message], ["not-restored", "no more room"]);
+  const changed = (await git(env.dir, "status", "--porcelain", "-uall", "--", ".", ":(exclude)_journal")).split("\n").map((line) => line.trim().split(" ").at(-1));
+  assert.deepEqual(details.paths.map((entry: any) => entry.path).sort(), changed.sort(), "the records it names are the records that are not back");
+  assert.equal(errorCode(await move()), "RECOVERY_NEEDED", "a second try waits");
+
+  fault.unlock();
+  assert.equal((await brain(["recover", "--brain", env.dir, "--json"])).code, 0);
+  assert.equal((await move()).code, 0);
+  assert.equal((await show(env, id)).ops.find((entry: any) => entry.id === op.id).state, "pending");
+  assert.equal(await git(env.dir, "rev-list", "--count", `${start}..HEAD`), "2", "each move is committed once");
+  await clean(env);
 });
 
 test("every workflow command refuses while _journal/ holds an operation", async (context) => {
