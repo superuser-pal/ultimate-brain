@@ -141,7 +141,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `done` (#694) |
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-576 | A brain command moves a taken-in file inside the drop folder | `spec/cli/inputs.md`, `src/`, `tests/` | with CC-575; its skill text with CC-527 | `done` (#717) |
-| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
+| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `done` (#725) |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `done` (#711) |
 | CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `done` (#706) |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
@@ -245,12 +245,13 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Upgrade check with CC-455.** Exercise a personal skill with a name collision. Preserve the user's version and verify recovery on both platforms.
 **Acceptance:** each contract rule has a test named in the PR; upgrade tests cover a replaced skill, two skills with one name, and a removed name a factory uses; the hook's refusal names the way to your own skill; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** a test shows a committed edit to a product skill is never overwritten without the user's answer.
 
-### CC-467 · No code comments in scripts/ and bin/ · `todo`
+### CC-467 · No code comments in scripts/ and bin/ · `done` (#725)
 **Release:** 0.21.0
-**Changelog:** development only: the maintainers' scripts and the launcher carry no comments.
+**Changelog:** development only: the maintainers' scripts and the launcher carry no comments, and a task id that a merge leaves in two table rows is refused.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 (2026-12-10): 0.20.0's sweep is CC-466, and each planned release holds one (0132); this row's rules are unchanged.
 **Output:** `/delete-comment scripts bin` (decision 0126 §3), as CC-466. A comment that explains a release or merge rule goes to docs/releasing.md when it is not there already.
-**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+**With it (#660, 2026-12-16):** `task.mjs check` and CI's `pr-format` refuse a `CC` or `CX` id that stands in more than one table row across build/TASKS.md and build/HISTORY.md, and in more than where the branch started, naming the id and its lines (docs/releasing.md says the limit).
+**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass; tests show a repeated row refused, with its id and lines, in both checks.
 
 ### CC-523 · Connected sources from Drive, Sheets and Slack: the skill text, the guides and the scenarios (0123 §2, 0125 §2) · `done` (#710)
 **Release:** 0.21.0
