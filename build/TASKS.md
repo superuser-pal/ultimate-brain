@@ -491,7 +491,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - A conflicting write during an uncertain outcome is refused with its reason.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-583 · A context pack's commit holds only the files that were checked (AR-06) · `todo`
+### CC-583 · A context pack's commit holds only the files that were checked (AR-06) · `in progress`
 **Release:** 0.21.0
 **Changelog:** Making a context pack commits only the files it checked for private content, and asks before replacing one you edited.
 **Output:** The author chose that the CLI owns the commit. Contract first in `spec/cli/pack.md`, whose line that the command doesn't commit is replaced, then the code. Today the query skill adds the whole `packs/` folder, so an unrelated file there can be committed unscanned.
