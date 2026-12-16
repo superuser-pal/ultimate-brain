@@ -147,7 +147,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `done` (#704) |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `done` (#701) |
 | CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
-| CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `in progress` |
+| CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -397,7 +397,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
 - `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
-### CC-601 · Tests that copy a Git folder keep Git's background upkeep off · `in progress`
+### CC-601 · Tests that copy a Git folder keep Git's background upkeep off · `done` (#727)
 **Release:** 0.21.0
 **Changelog:** development only: tests no longer fail at random on macOS while Git tidies a folder that a test is copying.
 **Output:** `test-macos` failed on `main` (48324c31) and on #715 in `tests/e2e-rejudge.test.mjs`: after a commit, Git starts its upkeep in the background, and `.git/objects` changed while the test copied it. [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) already has the setting that stops it (`tests/git-env.ts`). Seven test files that run Git didn't load it: they do now, and a test names any later one that doesn't. No product code changes.
