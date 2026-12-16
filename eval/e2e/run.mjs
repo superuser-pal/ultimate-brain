@@ -20,6 +20,7 @@ import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, 
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
 import { prepInterruptedRun, prepTasksNotMade } from "./lib/ledger.mjs";
+import { pinSkills } from "./lib/own-skill.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
 import { checkLogins } from "./lib/login.mjs";
 import { agentUnavailable, loginFailed, noAnswer, runAgentSession } from "./lib/session.mjs";
@@ -512,6 +513,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
         git(w.brain, ["commit", "-q", "-m", "ingest: a capture taken in by a run that didn't publish"]);
       }
     }
+    if (s.prep === "pinned-skills") pinSkills((args) => brainCli(out, w.home, args));
     if (s.prep === "planted-key") git(w.brain, ["commit", "-q", "-am", prepPlantedKey(w.brain)]);
     let connected = null;
     if (s.connected) {
