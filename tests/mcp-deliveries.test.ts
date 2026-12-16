@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { MEMORY, PROJECT, put } from "./answers-world.ts";
+import { brain } from "./helpers.ts";
 import { ask, desktopWorld, refused, turnSwitch } from "./mcp-world.ts";
 
 const PRIVATE = "mem-cccc0001";
 const LONG = "mem-cccc0002";
+const KEPT = "mem-cccc0003";
 const FILE = join("_runs", "memory-deliveries.json");
 
 async function countingWorld(context: TestContext): Promise<string> {
@@ -17,10 +19,10 @@ async function countingWorld(context: TestContext): Promise<string> {
   return dir;
 }
 
-async function memory(dir: string, id: string, title: string, body: string): Promise<void> {
+async function memory(dir: string, id: string, title: string, body: string, extra: Record<string, unknown> = {}): Promise<void> {
   await put(dir, `memories/2026/12/2026-12-02-${id}.md`, {
     id, type: "memory", title, summary: title, lifecycle: "reviewed", scope: "general", confidence: "verified", origin: "acme-api",
-    sources: ["agent:claude-code/2026-12-02-session"], created: "2026-12-02", updated: "2026-12-02",
+    sources: ["agent:claude-code/2026-12-02-session"], created: "2026-12-02", updated: "2026-12-02", ...extra,
   }, body);
 }
 
@@ -72,6 +74,22 @@ test("a memory that was withheld, stopped by the scan or in a call that failed i
   const found = await ask(dir, "search_brain", { question: "database" });
   assert.deepEqual(found.left_out, [{ note_id: PRIVATE, kinds: ["email"] }]);
   assert.deepEqual(await counts(dir), { [MEMORY.general]: { searches: 1 } });
+});
+
+test("a memory that stays on this computer is counted when a session recalls it, and never by the server, which doesn't send it", async (context) => {
+  const dir = await countingWorld(context);
+  await memory(dir, KEPT, "The walrus database", "Ask the walrus.\n", { reach: "local" });
+  const found = await ask(dir, "search_brain", { question: "walrus database" });
+  assert.doesNotMatch(JSON.stringify(found), /walrus|mem-cccc0003/i);
+  assert.equal((await refused(dir, "read_note", { note_id: KEPT })).code, "NOTE_WITHHELD");
+  assert.deepEqual(await counts(dir), { [MEMORY.general]: { searches: 1 } });
+
+  for (const args of [["recall", "--search", "walrus"], ["query", "--candidates", "walrus", "--types", "memory"], ["query", "--read", KEPT], ["recall", "--pack"]]) {
+    const { code, stdout } = await brain([...args, "--brain", dir, "--json"], dir);
+    assert.equal(code, 0, stdout);
+    assert.match(stdout, new RegExp(KEPT), args.join(" "));
+  }
+  assert.deepEqual((await counts(dir))[KEPT], { searches: 3, loads: 1 });
 });
 
 test("a count that can't be written leaves the answer as it was (memory.md §9.3)", async (context) => {

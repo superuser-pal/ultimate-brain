@@ -321,6 +321,29 @@ test("the views of a shared project and area leave it out, and a Brief written b
   assert.doesNotMatch(JSON.stringify(fresh), /out of date/);
 });
 
+test("a decision taken from a local document doesn't name it in the published views, and one written before the mark isn't shown", async (context) => {
+  const { dir } = await kept(context, false);
+  const DOCUMENT = /Narwhal file|src-cccc0006/;
+  const views = ["projects/acme-website/brief.md", "projects/acme-website/decision-log.md", "areas/briefs/clients.md"];
+  await edit(dir, OPEN_PATH, (a) => { a.stance = "conclusion"; a.sources = [FILE]; });
+  await ok(dir, ["views"]);
+  for (const path of views) assert.match(await read(dir, path), /from Narwhal file/, path);
+  await mark(dir, "sources/text/narwhal-file.md");
+  const published = async () => JSON.stringify([await payloads(dir, PROJECT), await payloads(dir, AREA)]);
+  const stale = await published();
+  assert.doesNotMatch(stale, DOCUMENT);
+  assert.match(stale, /out of date/);
+  await ok(dir, ["views"]);
+  for (const path of views) {
+    assert.doesNotMatch(await read(dir, path), DOCUMENT, path);
+    assert.match(await read(dir, path), /The open plan.*from someone else's document/, path);
+  }
+  const fresh = await published();
+  assert.doesNotMatch(fresh, DOCUMENT);
+  assert.match(fresh, /from someone else's document/);
+  assert.doesNotMatch(fresh, /out of date/);
+});
+
 test("an Area's read gathers nothing from a local note, and a read that rested on one is left out and written again", async (context) => {
   const { dir } = await kept(context, false);
   const since = await ok(dir, ["area", "read", AREA]);
