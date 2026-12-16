@@ -213,6 +213,21 @@ The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563)
 | 0.23.0 | Do Claude Code and Codex both give complete, cited answers? | Score the twelve answers in the functional run. Use misses to target improvements. Resolve private memory review and the choice about repeated corrections with the author. Check stale reports against changed evidence. |
 | 0.24.0 | Do the same questions work in Spanish? | Repeat a subset and measure search speed at 10,000 notes on both platforms before considering a cache. |
 
+### What the architecture review adds
+
+On 2026-12-16 the author agreed a release for each of the review's twenty findings, AR-01 to AR-20. The [build plan](../build/TASKS.md) holds the tasks (CC-579). The release order and the beta criteria stay the same. A finding listed twice has one step that builds it and a later one that proves it.
+
+| When | What changes for the user | Findings | Tasks |
+|---|---|---|---|
+| Before #687 merges | Nothing visible. Each decision number is used once, checked automatically | AR-20 | CC-580 |
+| 0.21.0 | Recovery keeps your later edits, stops when it can't read, and says whether your files were put back. A context pack commits only what it checked. A labelled email waits when its protected reader can't start. Upgrade safeguards, documents and connector tests are brought in line | AR-06, AR-07, AR-08, AR-09, AR-11, AR-12, AR-13, AR-14, AR-16, AR-18 | CC-581 to CC-588 |
+| 0.22.0 | A scheduled run saves your changes first and is checked after every launch. An uncertain write to Notion is read back before it is sent again. One description of the Notion space and one rule for an empty Inbox title | AR-01, AR-02, AR-03, AR-05, AR-10 | CC-530, CC-552, CC-589 to CC-592 |
+| 0.23.0 | The functional test also covers interrupted publication, setup from installation to a first answer, and every supported connector. The guide explains withdrawing a source and restoring on another computer. Delivered and verified are recorded apart | AR-02, AR-15, AR-17, AR-18, AR-19 | CC-593 to CC-597 |
+| 0.24.0 | Spanish field names and default titles work like the English ones. Approving a prepared change in Notion ships only if the product can prove you approved it. Otherwise it moves beyond the beta and you approve in the session | AR-04, AR-05, AR-10 | CC-354, CC-598 |
+| 1.0.0 | The evidence for all twenty is reviewed, deferrals included | All | CC-186 |
+
+The recovery fixes (AR-12, AR-13, AR-14) are placed in 0.21.0. Their timing against the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1 is flagged for the release owner.
+
 ## After 1.0.0
 
 ### The first month
