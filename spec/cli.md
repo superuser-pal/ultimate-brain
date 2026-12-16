@@ -478,6 +478,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.22 | `brain source extract-plan` | [source-extract-plan.md](cli/source-extract-plan.md) |
 | 5.23 | `brain source extract` | [source-extract.md](cli/source-extract.md) |
 | 5.24 | `brain recover` | [recover.md](cli/recover.md) |
+| 5.24.1 | When a write fails | [recover.md](cli/recover.md) |
 | 5.25 | `brain source cleanup-plan` | [source-cleanup-plan.md](cli/source-cleanup-plan.md) |
 | 5.26 | `brain source cleanup-propose` | [source-cleanup-propose.md](cli/source-cleanup-propose.md) |
 | 5.27 | `brain proposal revise` | [proposal-revise.md](cli/proposal-revise.md) |
