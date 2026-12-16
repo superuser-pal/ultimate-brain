@@ -14,7 +14,7 @@
       "properties": {
         "app": { "enum": ["gmail", "drive", "slack", "teams", "calendar"] },
         "take": { "description": "What to take, in your words.", "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" },
-        "tag": { "description": "What the connector filters on: the Gmail label's display name, the Drive folder's id, saved for Slack, the Teams channel's or chat's id, the calendar's id (decision 0151).", "type": "string", "minLength": 1 },
+        "tag": { "description": "What the connector filters on: the Gmail label's display name, the Drive folder's id, the Slack channel's id (decision 0155; saved before 0.21.0, which pull rule no longer writes), the Teams channel's or chat's id, the calendar's id (decision 0151).", "type": "string", "minLength": 1 },
         "tag_name": { "description": "The tag as you see it.", "type": "string", "minLength": 1 },
         "area": { "$ref": "#/$defs/areaId" },
         "areas": {
@@ -41,7 +41,7 @@
         "updated": { "$ref": "#/$defs/utc" }
       },
       "allOf": [
-        { "if": { "properties": { "app": { "const": "slack" } } }, "then": { "properties": { "tag": { "const": "saved" } } } },
+        { "if": { "properties": { "app": { "const": "slack" } } }, "then": { "properties": { "tag": { "pattern": "^(saved|[CG][0-9A-Z]+)$" } } } },
         { "if": { "properties": { "app": { "const": "teams" } } }, "then": { "properties": { "tag": { "pattern": "^[0-9A-Za-z:._@=-]+$" } } } },
         { "if": { "properties": { "app": { "not": { "const": "drive" } } } }, "then": { "not": { "required": ["areas"] } } }
       ]
