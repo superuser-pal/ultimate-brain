@@ -127,7 +127,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `done` (#700) |
 | CC-453 | The MCP server, the registry and the key layer: the contract, less the packs | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md`, `spec/retrieval.md`, `docs/notion-space-design.md` | after CC-564 | `done` (#705) |
 | CC-454 | The MCP server: its read tools and Capture | `src/`, `tests/` | after CC-453 | `done` (#715) |
-| CC-577 | The key layer shown, the desktop extension and the end-to-end scenarios | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-454 | `todo` |
+| CC-577 | The key layer shown, the desktop extension and the end-to-end scenarios | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-454 | `done` (#716) |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `todo` |
 | CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `todo` |
@@ -197,7 +197,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Trust checks with CC-524.** Implement only the agreed tool list. Check a private phrase across results, titles, snippets, citations, errors and continued reads. Revoke access between calls. A changed passage needs a fresh read or clear error, even with repeated headings. Check for unexpected writes. A refused or failed read must be explicit. Test an atomic desktop capture with a lost reply and reconnect. Require one pending capture and no partial file. Identical words alone cannot prove a retry.
 **Acceptance:** each contract rule has a test named in the PR; a test proves every read goes through the eligibility rule and every write is a capture; the scan's tests share CC-379's fixtures; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** tests show that every short form is at most 1,500 characters. **From 0140:** a test per rule of 0140 §1: no tool takes a job-selecting argument, every refusal is an error with its code and its "try instead", a cut read carries its continuing call, and Capture's near notes pass the eligibility rule.
 
-### CC-577 · The key layer shown, the desktop extension and the server's end-to-end scenarios · `in progress`
+### CC-577 · The key layer shown, the desktop extension and the server's end-to-end scenarios · `done` (#716)
 **Release:** 0.21.0
 **Changelog:** Say "show my key layer" to see what your brain treats as important now and what may be out of date in it, and install the Claude Desktop extension on macOS or Windows, with no other program needed.
 **Split:** split by the coordinator, 2026-12-16, from CC-454, whose row held the output and the acceptance below in these words. Where they say 0.20.0 for a scenario's `since`, read 0.21.0, as CC-454's row says.
