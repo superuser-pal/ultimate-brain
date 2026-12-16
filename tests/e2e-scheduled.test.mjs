@@ -18,7 +18,7 @@ const ROOT = join(import.meta.dirname, "..");
 const POSIX = { skip: process.platform === "win32" ? "the end-to-end run's world (its PATH and shims) is made for macOS" : false };
 const byId = (id) => scenarios().find((s) => s.id === id);
 
-const STAND_IN = `import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+const STAND_IN = `import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, relative, isAbsolute } from "node:path";
 const args = process.argv.slice(2), mode = readFileSync(join(import.meta.dirname, "mode"), "utf8");
@@ -44,14 +44,17 @@ if (prompt.startsWith("This checks")) {
   const touched = /touch "(.+?)"/.exec(prompt)[1];
   shell('touch "' + touched + '"', () => { mkdirSync(dirname(touched), { recursive: true }); writeFileSync(touched, ""); });
 } else if (prompt === "catch up unattended") {
-  const list = JSON.parse(execFileSync("brain", ["inputs", "list", "--unattended", "--notion-failed", "unreachable", "--brain", process.cwd(), "--json"], { encoding: "utf8" })).data;
+  const brain = (...words) => JSON.parse(execFileSync("brain", [...words, "--brain", process.cwd(), "--json"], { encoding: "utf8" })).data;
+  const list = brain("inputs", "list", "--unattended", "--notion-failed", "unreachable");
   write(join(process.env.UB_RUN_FOLDER, "plan.json"), "{}");
   const first = list.open[0];
   if (first.place === "drop-folder") {
     const folder = /^Drop folder: (.+)$/m.exec(readFileSync(join(process.cwd(), "AGENTS.md"), "utf8"))[1];
-    const path = join(folder, first.files[0].path), done = join(folder, "processed");
-    write(join(process.cwd(), "sources", "quote.md"), readFileSync(path, "utf8"));
-    shell('brain <the move> "' + path + '" --json', () => { mkdirSync(done, { recursive: true }); renameSync(path, join(done, path.split("/").pop())); });
+    const path = join(folder, first.files[0].path), source = join(process.env.UB_RUN_FOLDER, "source.json");
+    write(source, JSON.stringify({ notes: [{ type: "source", title: "A quote", file_date: "2026-12-01", frontmatter: { source_key: first.key, kind: "document", file_name: "quote.md", converter: "none" }, body: readFileSync(path, "utf8") }] }));
+    brain("note", "new", "--input", source);
+    brain("inputs", "close", first.id, "--run", list.run, "--taken", "--no-notes");
+    shell('brain inputs move "' + path + '" --json', () => brain("inputs", "move", path));
   }
   reply = "Not run: stand-in. The first input of a budget of " + list.budget + " is from " + first.place;
 } else {
@@ -106,7 +109,7 @@ test("the scheduled catch-up: the drop-folder file comes first, and it moves wit
   const { session, world, failed } = await scheduledRun(t, "catch-up");
   assert.equal(session.reply, "Not run: stand-in. The first input of a budget of 1 is from drop-folder");
   assert.ok(existsSync(join(world.home, "Drop folder", "processed", DROPPED.file)));
-  assert.equal(failed.some((line) => line.startsWith("and moved to processed/")), false);
+  assert.equal(failed.some((line) => /^(the drop-folder file is taken in|and moved to processed)/.test(line)), false, failed.join("; "));
   assert.equal(failed.some((line) => /refused|gone after it|write in the run's folder/.test(line)), false, failed.join("; "));
   assert.ok(failed.some((line) => line.startsWith("run-due started the job and it finished: ran, not-run (stand-in)")), "a run that did nothing doesn't pass");
 });

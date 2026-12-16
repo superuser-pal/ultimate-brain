@@ -34,19 +34,19 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   const shipped = await readFile(agentsPath, "utf8");
   const productBlock = shipped.slice(shipped.search(START), shipped.indexOf(END) + END.length);
   await writeFile(agentsPath, `${shipped.replace(productBlock, "<!-- ultimate-brain:rules:start v0 -->\nold rules\n<!-- ultimate-brain:rules:end -->")}\nCall Mike "Michael Chen".\n`);
-  await writeFile(join(target, ".agents/skills/brain-ingest/SKILL.md"), "old skill\n");
-  await writeFile(join(target, ".agents/skills/brain-ingest/references/retired.md"), "no longer shipped\n");
+  await rm(join(target, ".agents/skills/brain-ingest/SKILL.md"));
+  await writeFile(join(target, ".agents/skills/brain-ingest/references/desktop.ini"), "left by the file manager\n");
   await mkdir(join(target, ".agents/skills/my-skill"), { recursive: true });
   await writeFile(join(target, ".agents/skills/my-skill/SKILL.md"), "mine\n");
 
   const dry = await brain(["upgrade", "--brain", target, "--dry-run", "--now", NOW, "--json"], root);
   assert.equal(dry.code, 0, dry.stdout);
   assert.deepEqual(dry.json.data.files, [
-    { path: ".agents/skills/brain-ingest/SKILL.md", action: "updated" },
-    { path: ".agents/skills/brain-ingest/references/retired.md", action: "removed" },
+    { path: ".agents/skills/brain-ingest/SKILL.md", action: "created" },
+    { path: ".agents/skills/brain-ingest/references/desktop.ini", action: "removed" },
     { path: "AGENTS.md", action: "updated" },
   ]);
-  assert.equal(await readFile(join(target, ".agents/skills/brain-ingest/SKILL.md"), "utf8"), "old skill\n");
+  assert.ok(!existsSync(join(target, ".agents/skills/brain-ingest/SKILL.md")));
 
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(run.code, 0, run.stdout);
@@ -54,8 +54,8 @@ test("upgrade restores product-owned files and keeps everything the user wrote",
   const agents = await readFile(agentsPath, "utf8");
   assert.ok(agents.includes(productBlock));
   assert.ok(agents.endsWith(`\nCall Mike "Michael Chen".\n`));
-  assert.notEqual(await readFile(join(target, ".agents/skills/brain-ingest/SKILL.md"), "utf8"), "old skill\n");
-  await assert.rejects(readFile(join(target, ".agents/skills/brain-ingest/references/retired.md")));
+  assert.match(await readFile(join(target, ".agents/skills/brain-ingest/SKILL.md"), "utf8"), /^---\nname: brain-ingest\n/);
+  await assert.rejects(readFile(join(target, ".agents/skills/brain-ingest/references/desktop.ini")));
   assert.equal(await readFile(join(target, ".agents/skills/my-skill/SKILL.md"), "utf8"), "mine\n");
   assert.match(await readFile(join(target, "log/2026-12.md"), "utf8"), /upgrade - "[^"]+" files=3\n$/);
 
@@ -169,7 +169,7 @@ test("upgrade leaves a CLAUDE.md that links to AGENTS.md alone", async (context)
 
 test("upgrade dry-run lints the product files it plans to repair", async (context) => {
   const { root, target } = await freshBrain(context);
-  await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n");
+  await rm(join(target, ".agents/skills/brain-query/SKILL.md"));
   const run = await brain(["upgrade", "--brain", target, "--dry-run", "--now", NOW, "--json"], root);
   assert.equal(run.code, 0, run.stdout);
   assert.equal(run.json.data.lint.errors, 0, JSON.stringify(run.json.data.lint));
@@ -184,11 +184,11 @@ test("upgrade refuses UNRELEASED_BUILD without writing", async (context) => {
 });
 
 test("upgrade reports BRAIN_DIRTY and dry-run dirty", async (context) => {
-  const { root, target } = await freshBrain(context); await gitBrain(target); const stale = join(target, ".agents/skills/brain-query/SKILL.md"); await writeFile(stale, "drift\n");
+  const { root, target } = await freshBrain(context); await gitBrain(target); const stale = join(target, ".gitattributes"); await writeFile(stale, "*.png binary\n");
   const blocked = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(blocked.json.error.code, "BRAIN_DIRTY");
-  assert.deepEqual(blocked.json.error.details.conflicts.map((conflict: { path: string; reason: string }) => [conflict.path, conflict.reason]), [[".agents/skills/brain-query/SKILL.md", "changed"]]);
-  assert.equal(await readFile(stale, "utf8"), "drift\n");
+  assert.deepEqual(blocked.json.error.details.conflicts.map((conflict: { path: string; reason: string }) => [conflict.path, conflict.reason]), [[".gitattributes", "changed"]]);
+  assert.equal(await readFile(stale, "utf8"), "*.png binary\n");
   const dry = await brain(["upgrade", "--brain", target, "--dry-run", "--now", NOW, "--json"], root);
   assert.equal(dry.json.data.dirty, true); assert.equal(dry.json.data.would_refuse, "BRAIN_DIRTY"); assert.equal(dry.code, 1);
 });
@@ -257,19 +257,19 @@ test("upgrade keeps a configured Inbox id, replaces an empty one, and warns for 
 });
 
 test("upgrade warns PUSH_SKIPPED when no upstream exists", async (context) => {
-  const { root, target } = await freshBrain(context); await gitBrain(target); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
+  const { root, target } = await freshBrain(context); await gitBrain(target); await rm(join(target, ".agents/skills/brain-query/SKILL.md")); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.ok(run.json.data.commit); assert.ok(run.json.warnings.some((warning: { code: string }) => warning.code === "PUSH_SKIPPED"));
 });
 
 test("upgrade pushes its commit to a local bare remote", async (context) => {
-  const { root, target } = await freshBrain(context); await gitBrain(target); const remote = join(root, "remote.git"); await exec("git", ["init", "--bare", remote]); await git(target, ["remote", "add", "origin", remote]); await git(target, ["push", "-u", "origin", "HEAD"]); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
+  const { root, target } = await freshBrain(context); await gitBrain(target); const remote = join(root, "remote.git"); await exec("git", ["init", "--bare", remote]); await git(target, ["remote", "add", "origin", remote]); await git(target, ["push", "-u", "origin", "HEAD"]); await rm(join(target, ".agents/skills/brain-query/SKILL.md")); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root); assert.equal(run.json.data.pushed, true); assert.ok(run.json.data.commit); await git(root, ["--git-dir", remote, "cat-file", "-e", `${run.json.data.commit}^{commit}`]);
 });
 
 test("upgrade keeps its commit when push fails", async (context) => {
   const { root, target } = await freshBrain(context); await gitBrain(target); await git(target, ["remote", "add", "origin", "file:///missing/remote.git"]);
-  const branch = (await git(target, ["branch", "--show-current"])).trim(); await git(target, ["config", `branch.${branch}.remote`, "origin"]); await git(target, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]); await git(target, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
+  const branch = (await git(target, ["branch", "--show-current"])).trim(); await git(target, ["config", `branch.${branch}.remote`, "origin"]); await git(target, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]); await git(target, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]); await rm(join(target, ".agents/skills/brain-query/SKILL.md")); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root); assert.equal(run.code, 0); assert.ok(run.json.data.commit); assert.ok(run.json.warnings.some((warning: { code: string }) => warning.code === "PUSH_FAILED"));
   const record = JSON.parse(await readFile(join(target, "_runs/push.json"), "utf8"));
   assert.deepEqual(record, { version: 1, at: NOW, commit: (await git(target, ["rev-parse", "HEAD"])).trim(), reason: "the push failed" });
@@ -278,7 +278,7 @@ test("upgrade keeps its commit when push fails", async (context) => {
 
   const savedPath = process.env.PATH; context.after(() => { process.env.PATH = savedPath; }); process.env.PATH = (await brainOnPath(root)).PATH;
   const remote = join(root, "remote.git"); await exec("git", ["init", "--bare", remote]); await git(target, ["remote", "set-url", "origin", remote]);
-  await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift again\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift again"]);
+  await rm(join(target, ".gitattributes")); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift again"]);
   const again = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(again.json.data.pushed, true, again.stdout);
   assert.equal(existsSync(join(target, "_runs/push.json")), false, "a push that works removes the record");
@@ -288,16 +288,143 @@ test("upgrade refuses GIT_IDENTITY_MISSING before writing when Git has no identi
   const oldGlobal = process.env.GIT_CONFIG_GLOBAL; const oldNoSystem = process.env.GIT_CONFIG_NOSYSTEM;
   process.env.GIT_CONFIG_GLOBAL = "/dev/null"; process.env.GIT_CONFIG_NOSYSTEM = "1";
   context.after(() => { if (oldGlobal === undefined) delete process.env.GIT_CONFIG_GLOBAL; else process.env.GIT_CONFIG_GLOBAL = oldGlobal; if (oldNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM; else process.env.GIT_CONFIG_NOSYSTEM = oldNoSystem; });
-  const { root, target } = await freshBrain(context); await git(target, ["init"]); await git(target, ["config", "user.useConfigOnly", "true"]); await git(target, ["add", "."]); await git(target, ["-c", "user.name=Bootstrap", "-c", "user.email=bootstrap@example.test", "commit", "-m", "init"]); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["-c", "user.name=Bootstrap", "-c", "user.email=bootstrap@example.test", "commit", "-m", "drift"]);
+  const { root, target } = await freshBrain(context); await git(target, ["init"]); await git(target, ["config", "user.useConfigOnly", "true"]); await git(target, ["add", "."]); await git(target, ["-c", "user.name=Bootstrap", "-c", "user.email=bootstrap@example.test", "commit", "-m", "init"]); await rm(join(target, ".agents/skills/brain-query/SKILL.md")); await git(target, ["add", "."]); await git(target, ["-c", "user.name=Bootstrap", "-c", "user.email=bootstrap@example.test", "commit", "-m", "drift"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(run.json.error.code, "GIT_IDENTITY_MISSING", run.stdout); assert.equal(run.code, 3);
-  assert.equal(await readFile(join(target, ".agents/skills/brain-query/SKILL.md"), "utf8"), "drift\n");
+  assert.ok(!existsSync(join(target, ".agents/skills/brain-query/SKILL.md")));
   assert.equal(await git(target, ["status", "--porcelain"]), "");
   const dry = await brain(["upgrade", "--brain", target, "--now", NOW, "--dry-run", "--json"], root);
   assert.equal(dry.code, 1); assert.equal(dry.json.data.would_refuse, "GIT_IDENTITY_MISSING");
 });
 
 test("upgrade stages only its files and log", async (context) => {
-  const { root, target } = await freshBrain(context); await gitBrain(target); await writeFile(join(target, "AGENTS.md"), "user rules\n"); await writeFile(join(target, "unrelated.txt"), "keep\n"); await writeFile(join(target, ".agents/skills/brain-query/SKILL.md"), "drift\n"); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift and user files"]);
+  const { root, target } = await freshBrain(context); await gitBrain(target); await writeFile(join(target, "AGENTS.md"), "user rules\n"); await writeFile(join(target, "unrelated.txt"), "keep\n"); await rm(join(target, ".agents/skills/brain-query/SKILL.md")); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift and user files"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root); const show = await git(target, ["show", "--name-only", "--format=", run.json.data.commit]); assert.ok(!show.includes("AGENTS.md") && !show.includes("unrelated.txt"));
+});
+
+const SETTINGS_PATH = ".claude/settings.json";
+const SIGN_IN_RULES = ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.netrc)", "Read(~/.npmrc)", "Read(~/.claude/.credentials.json)", "Read(~/.codex/auth.json)", "Read(//**/.env)"];
+
+async function brainBeforeSignInRules(context: TestContext, settings: string | null) {
+  const { root, target } = await freshBrain(context);
+  const configPath = join(target, "brain.json");
+  const settingsPath = join(target, SETTINGS_PATH);
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  delete config.settings.sign_in_rules;
+  await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+  if (settings === null) await rm(settingsPath);
+  else await writeFile(settingsPath, settings);
+  return {
+    root, target, configPath, settingsPath,
+    upgrade: async (...more: string[]) => (await brain(["upgrade", "--brain", target, "--now", NOW, "--json", ...more], root)).json,
+    settings: async () => JSON.parse(await readFile(settingsPath, "utf8")),
+    given: async () => JSON.parse(await readFile(configPath, "utf8")).settings.sign_in_rules,
+  };
+}
+
+test("the shipped settings deny exactly the files 0153 §1 lists, and nothing else is set", async () => {
+  assert.deepEqual(JSON.parse(await readFile(join(import.meta.dirname, "..", "templates/brain", SETTINGS_PATH), "utf8")), { permissions: { deny: SIGN_IN_RULES } });
+  const spec = await readFile(join(import.meta.dirname, "..", "spec/capture-and-review.md"), "utf8");
+  assert.deepEqual([...spec.matchAll(/^\| `(Read\([^`]+\))` \|/gm)].map((match) => match[1]), SIGN_IN_RULES, "the contract's table");
+});
+
+test("upgrade writes the sign-in rules in a brain with no settings file, records them, and a second upgrade changes nothing", async (context) => {
+  const old = await brainBeforeSignInRules(context, null);
+  const dry = await old.upgrade("--dry-run");
+  assert.deepEqual(dry.data.files, [{ path: SETTINGS_PATH, action: "created" }, { path: "brain.json", action: "updated" }]);
+  assert.equal(existsSync(old.settingsPath), false);
+  const run = await old.upgrade();
+  assert.deepEqual(run.data.files, dry.data.files);
+  assert.deepEqual(await old.settings(), { permissions: { deny: SIGN_IN_RULES } });
+  assert.deepEqual(await old.given(), SIGN_IN_RULES);
+  assert.equal(run.data.lint.errors, 0);
+  assert.deepEqual((await old.upgrade()).data.files, []);
+});
+
+test("upgrade adds the sign-in rules after the user's own, keeps every other key in its order, and repeats none", async (context) => {
+  const mine = {
+    statusLine: { type: "command", command: "brain status-line" },
+    permissions: { allow: ["Bash(brain query *)"], deny: ["Read(./private/**)", "Read(~/.netrc)"], ask: ["Bash(git push *)"] },
+    enabledPlugins: { "ultimate-brain@ultimate-brain": true, "other@market": true },
+    hooks: {},
+  };
+  const old = await brainBeforeSignInRules(context, JSON.stringify(mine));
+  const run = await old.upgrade();
+  assert.deepEqual(run.data.files, [{ path: SETTINGS_PATH, action: "updated" }, { path: "brain.json", action: "updated" }]);
+  const after = await old.settings();
+  assert.deepEqual(Object.keys(after), Object.keys(mine));
+  assert.deepEqual(after, { ...mine, enabledPlugins: { "other@market": true }, permissions: { ...mine.permissions, deny: ["Read(./private/**)", "Read(~/.netrc)", ...SIGN_IN_RULES.filter((rule) => rule !== "Read(~/.netrc)")] } });
+  assert.deepEqual(await old.given(), SIGN_IN_RULES, "a rule the file already had counts as given");
+  assert.deepEqual((await old.upgrade()).data.files, []);
+});
+
+test("upgrade never puts back a sign-in rule the user removed, edited, or deleted with the file, in a new brain or an upgraded one", async (context) => {
+  for (const upgradedFirst of [false, true]) {
+    const old = upgradedFirst ? await brainBeforeSignInRules(context, "{}\n") : null;
+    if (old !== null) await old.upgrade();
+    const { root, target } = old ?? await freshBrain(context);
+    const path = join(target, SETTINGS_PATH);
+    const upgrade = async () => (await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root)).json.data.files;
+    const changed = `${JSON.stringify({ permissions: { deny: ["Read(~/.ssh/id_*)", ...SIGN_IN_RULES.slice(1, -1)] } }, null, 2)}\n`;
+    await writeFile(path, changed);
+    assert.deepEqual(await upgrade(), []);
+    assert.equal(await readFile(path, "utf8"), changed);
+    await rm(path);
+    assert.deepEqual(await upgrade(), []);
+    assert.equal(existsSync(path), false);
+  }
+});
+
+test("a rule a later release ships is added once, beside the ones the user kept", async (context) => {
+  const old = await brainBeforeSignInRules(context, `${JSON.stringify({ permissions: { deny: ["Read(~/.aws/**)"] } })}\n`);
+  const config = JSON.parse(await readFile(old.configPath, "utf8"));
+  config.settings.sign_in_rules = SIGN_IN_RULES.slice(0, -1);
+  await writeFile(old.configPath, `${JSON.stringify(config, null, 2)}\n`);
+  await old.upgrade();
+  assert.deepEqual((await old.settings()).permissions.deny, ["Read(~/.aws/**)", "Read(//**/.env)"]);
+  assert.deepEqual(await old.given(), SIGN_IN_RULES);
+});
+
+test("upgrade leaves a settings file it can't add to as it is, says so, and adds the sign-in rules once it is fixed", async (context) => {
+  for (const [text, problem] of [["{bad\n", /is not valid JSON/], ["[1]\n", /is not a JSON object/], ['{"permissions":[]}\n', /permissions that is not an object/], ['{"permissions":{"deny":"Read"}}\n', /deny that is not a list/]] as const) {
+    const old = await brainBeforeSignInRules(context, text);
+    const run = await old.upgrade();
+    assert.deepEqual(run.data.files, [{ path: SETTINGS_PATH, action: "skipped" }], text);
+    const warning = run.warnings.find((one: { code: string }) => one.code === "SETTINGS_UNPARSEABLE");
+    assert.match(warning.message, problem);
+    assert.match(warning.message, /sign-in files are not in it: fix the file, then run brain upgrade again/);
+    assert.equal(await readFile(old.settingsPath, "utf8"), text);
+    assert.equal(await old.given(), undefined);
+    await writeFile(old.settingsPath, "{}\n");
+    await old.upgrade();
+    assert.deepEqual((await old.settings()).permissions.deny, SIGN_IN_RULES);
+  }
+});
+
+test("with a brain.json that can't keep the record, upgrade adds no sign-in rule", async (context) => {
+  const old = await brainBeforeSignInRules(context, "{}\n");
+  await writeFile(old.configPath, "{bad\n");
+  const run = await old.upgrade();
+  assert.ok(run.data.files.every((file: { path: string }) => file.path !== SETTINGS_PATH), JSON.stringify(run.data.files));
+  assert.equal(await readFile(old.settingsPath, "utf8"), "{}\n");
+});
+
+test("the settings file and its record are one commit, and an uncommitted edit of the file stops the upgrade", async (context) => {
+  const old = await brainBeforeSignInRules(context, '{ "other": true }\n');
+  const savedPath = process.env.PATH;
+  context.after(() => { process.env.PATH = savedPath; });
+  process.env.PATH = (await brainOnPath(old.root)).PATH;
+  await gitBrain(old.target);
+  await writeFile(old.settingsPath, '{ "other": false }\n');
+  const blocked = await old.upgrade();
+  assert.equal(blocked.error.code, "BRAIN_DIRTY");
+  assert.deepEqual(blocked.error.details.conflicts.map((conflict: { path: string }) => conflict.path), [SETTINGS_PATH]);
+  await git(old.target, ["commit", "-qam", "mine"]);
+  await old.upgrade();
+  assert.deepEqual((await git(old.target, ["show", "--name-only", "--format=", "HEAD"])).trim().split("\n"), [SETTINGS_PATH, "brain.json", "log/2026-12.md"]);
+  await git(old.target, ["revert", "--no-edit", "HEAD"]);
+  assert.deepEqual(await old.settings(), { other: false });
+  const again = await old.upgrade();
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual(await old.settings(), { other: false, permissions: { deny: SIGN_IN_RULES } });
 });

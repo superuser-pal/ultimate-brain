@@ -23,7 +23,7 @@ const FROM_HERE = /^\.\.?\//;
 const HOST = /^[\w-]+(?:\.[\w-]+)+$/;
 
 const folded = (path: string): string => path.normalize("NFC").toLowerCase();
-const OWN_FOLDERS = new Set<string>([...NOTE_FOLDERS, "log", "packs", "_connected", "_assistant", "_weekly", "_agreed", "_runs", ".claude"]);
+const OWN_FOLDERS = new Set<string>([...NOTE_FOLDERS, "log", "packs", "_connected", "_assistant", "_weekly", "_agreed", "_runs", "_skills", "_migrations", ".claude"]);
 const FOLDER_NAMES = new Set<string>([...OWN_FOLDERS, "briefs", "people", "orgs", "meetings", "decisions", "questions", "references", "notion", "files", "text", "apps", "agents"]);
 
 function inOwnFolder(path: string): boolean {
@@ -32,6 +32,11 @@ function inOwnFolder(path: string): boolean {
 }
 
 export function carriedText(root: string, paths: readonly string[], keptOut: readonly string[], names: readonly string[] = []): CarriedText {
+  const lines = carriedLines(root, paths, keptOut, names);
+  return (text, fromPath) => lines(oneLine(text).replace(new RegExp(`\\s*(?:${PASSAGE_REF.source})`, "g"), ""), fromPath);
+}
+
+export function carriedLines(root: string, paths: readonly string[], keptOut: readonly string[], names: readonly string[] = []): CarriedText {
   const splitNames = splitNamesPattern(names);
   const known = new Set([...paths, ...keptOut].map(folded));
   const hidden = new Set(keptOut.map(folded));
@@ -51,8 +56,7 @@ export function carriedText(root: string, paths: readonly string[], keptOut: rea
     return (isAbsolute(path) || FROM_HERE.test(path) ? places : [posix.normalize(path)]).some(inOwnFolder);
   };
 
-  return (text, fromPath) => oneLine(text)
-    .replace(new RegExp(`\\s*(?:${PASSAGE_REF.source})`, "g"), "")
+  return (text, fromPath) => text
     .replace(LINK, (link: string, label: string, inside: string) => {
       const target = inside.trim().replace(LINK_TITLE, "").replace(/^<(.*)>$/, "$1");
       if (!isFileOfBrain(target, fromPath)) return link;

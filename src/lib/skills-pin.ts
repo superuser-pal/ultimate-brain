@@ -2,6 +2,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { BrainError } from "./errors.ts";
+import { ownNames, yourSkills, type YourSkill } from "./own-skills.ts";
 import { loadSchemas } from "./schemas.ts";
 import { competingCopies, type Competing } from "./skills-competing.ts";
 import { isNewerThanRange, satisfies } from "./skills-range.ts";
@@ -76,8 +77,10 @@ export function pinState(root: string, running: () => string, options: { drift: 
 
 export function skillDrift(root: string, manifest: Manifest, planned?: ReadonlyMap<string, string | Buffer | null>): string[] {
   const out: string[] = [];
+  const own = ownNames(root);
   for (const tree of TREES) {
     for (const skill of manifest.skills) {
+      if (own.has(skill.name)) continue;
       const folder = `${tree}/${skill.name}`;
       const plannedHere = planned !== undefined && [...planned.entries()].some(([path, value]) => value !== null && path.startsWith(`${folder}/`));
       if (!plannedHere && kind(join(root, folder)) !== "folder") { out.push(folder); continue; }
@@ -108,7 +111,7 @@ function sandboxLeftover(path: string): boolean {
   return name === ".claude" && entries.length === 1 && entries[0] === ".cc-writes" && folderEntries(join(path, ".cc-writes"))?.length === 0;
 }
 
-export const PIN_EXEMPT = new Set(["status", "lint", "upgrade", "recover", "run-due", "status-line", "secrets scan"]);
+export const PIN_EXEMPT = new Set(["status", "lint", "upgrade", "recover", "run-due", "status-line", "secrets scan", "skills own", "skills changes", "skills looked", "skills product", "skills check"]);
 
 const npm = (version: string) => `npm install -g ultimate-brain@${version}`;
 
@@ -161,6 +164,7 @@ export interface StatusSkills {
   package: { name: string | null; version: string | null; compatible: boolean; reason: string | null };
   drift: string[];
   competing: Competing[];
+  yours: YourSkill[];
 }
 
 export function statusSkills(root: string, product: { root: string; version: string }, home: string | undefined): StatusSkills {
@@ -182,6 +186,7 @@ export function statusSkills(root: string, product: { root: string; version: str
     package: { name: pkg.manifest?.name ?? null, version: pkg.manifest?.version ?? null, compatible: pkg.compatible, reason: pkg.reason },
     drift,
     competing: competingCopies({ treeRoot: root, names: checkedNames(pin, pkg), home, brainRoot: root }),
+    yours: yourSkills(root, pkg),
   };
 }
 

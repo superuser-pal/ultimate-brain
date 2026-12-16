@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { access, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { access, appendFile, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -183,13 +183,54 @@ test("each file a scheduled job writes with its file tools is let through, and o
   }
 });
 
-test("the list offered allows a brain command, which moves a drop-folder file (CC-576), and no shell move or unlisted command (0153 §2)", async () => {
+test("the list offered allows brain inputs move, the drop-folder move (CC-576), and no shell move or unlisted command (0153 §2)", async () => {
   const contract = await readFile(join(process.cwd(), "spec", "weekly-review.md"), "utf8");
   const offer = contract.split("\n").find((line) => line.includes("**The tools it may use**"))!;
   const prefixes = [...offer.matchAll(/`Bash\(([^`]+):\*\)`/g)].map((match) => match[1]!);
   const allowed = (command: string) => command.split(" && ").every((part) => prefixes.some((prefix) => part === prefix || part.startsWith(`${prefix} `)));
-  for (const command of ['brain <the move> "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
+  for (const command of ['brain inputs move "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
   for (const command of ["curl https://example.invalid", 'mkdir -p "/Users/jo doe/Drop/processed"', 'mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"', "mktemp -d", "rm -r notes"]) assert.equal(allowed(command), false, command);
+});
+
+test("a scheduled catch-up moves the file it took in with brain inputs move, and not one it didn't (CC-576)", async (context) => {
+  const w = await world(context);
+  const drop = join(w.home, "Drop folder");
+  await mkdir(drop);
+  for (const name of ["quote.txt", "unread.txt"]) await writeFile(join(drop, name), name);
+  await appendFile(join(w.dir, "AGENTS.md"), `\nDrop folder: ${drop}\n`);
+  await git(w.dir, "commit", "-qam", "rules: drop folder");
+  const moves: any[] = [];
+  const agent = fakeAgent({ stdout: "Run outcome: complete. One quote to read." }, async (spawn) => {
+    const brain = (...args: string[]) => cli(w, args, { env: { ...w.env, ...spawn.env }, now: iso(2026, 11, 21, 7, 41) }).then((ran) => ran.json);
+    const { run, open } = (await brain("inputs", "list", "--unattended")).data;
+    const input = open.find((item: any) => item.files?.[0].path === "quote.txt");
+    const source = join(spawn.env.UB_RUN_FOLDER!, "source.json");
+    await writeFile(source, JSON.stringify({ notes: [{ type: "source", title: "A quote", file_date: "2026-11-21", frontmatter: { source_key: input.key, kind: "document", file_name: "quote.txt", converter: "none" }, body: "It says quote.txt.\n" }] }));
+    for (const args of [["note", "new", "--input", source], ["inputs", "close", input.id, "--run", run, "--taken", "--no-notes"]]) {
+      const reply = await brain(...args);
+      assert.equal(reply.ok, true, JSON.stringify(reply));
+    }
+    for (const name of ["quote.txt", "unread.txt"]) moves.push(await brain("inputs", "move", name));
+  }, async () => undefined);
+  const run = (await runDue(w, iso(2026, 11, 21, 7, 40), { agent: agent.process })).json.data.run;
+  assert.deepEqual(moves[0].data, { moved: true, to: "processed/quote.txt" }, JSON.stringify(moves[0]));
+  assert.equal(moves[1].error.code, "INPUT_NOT_SETTLED");
+  assert.deepEqual([(await readdir(drop)).sort(), await readdir(join(drop, "processed"))], [["processed", "unread.txt"], ["quote.txt"]]);
+  assert.deepEqual([run.outcome, run.reason], ["failed", "incomplete"], "the file left open is said, and nothing was written outside the list");
+});
+
+test("a run never starts with instructions its added folders would load, nor makes a folder for a skill that isn't allowed (skills-delivery.md §13.5)", async (context) => {
+  const w = await pinned(context);
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  assert.equal((await cli(w, ["skills", "own", "brain-ingest"])).code, 0);
+  assert.equal((await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run.reason, "skill-not-allowed");
+  assert.equal(await there(weeklyOf(w)), false, "the rule comes before the folders");
+  assert.equal((await cli(w, ["skills", "own", "brain-ingest", "--unattended", "yes"])).code, 0);
+  await mkdir(join(weeklyOf(w), ".claude", "skills", "brain-ingest"), { recursive: true });
+  const run = (await runDue(w, iso(2026, 11, 22, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([run.outcome, run.reason, agent.calls.length], ["failed", "run-folder", 0]);
+  await rm(join(weeklyOf(w), ".claude"), { recursive: true });
+  assert.equal((await runDue(w, iso(2026, 11, 23, 8, 0), { agent: agent.process })).json.data.run.outcome, "complete");
 });
 
 test("the run's folder is there for the run and gone after it, however it ends and with either agent (0153 §2)", async (context) => {
@@ -242,7 +283,7 @@ test("a run whose folders can't be made doesn't start and says so (0153 §2)", a
   assert.equal(await there(runFolderOf(run.id)), false);
   const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 7, 45) })).json.data;
   assert.equal(status.run_folder, null, "outside a scheduled run there is none");
-  assert.match(status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up").message, /couldn't make its working folder on this computer\.$/);
+  assert.match(status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up").message, /couldn't make its working folders on this computer, or /);
 });
 
 test("a real process in a folder with spaces gets the limits whole, and its folder is removed (0153 §2)", async (context) => {
@@ -594,6 +635,82 @@ test("the write list: a repository with no commit yet is read, and a folder that
   assert.equal(await outsideWriteList(dir, list, { ...baseline!, head: "1".repeat(40) }), null, "a baseline commit Git can't find");
 });
 
+interface WrittenCase {
+  name: string;
+  setup?: (dir: string) => Promise<unknown>;
+  during: (dir: string) => Promise<unknown>;
+  outside: string[];
+}
+
+async function checkWritten(context: TestContext, cases: readonly WrittenCase[], firstCommit: boolean) {
+  const list = JOB_TABLE["catch-up"].writeList;
+  const found: Record<string, string[] | null> = {};
+  for (const { name, setup, during } of cases) {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "write-list-")));
+    context.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    await git(dir, "init", "-q");
+    for (const folder of ["inbox", "knowledge"]) {
+      await mkdir(join(dir, folder));
+      await writeFile(join(dir, folder, "kept.md"), `${folder} stays\n`);
+    }
+    await writeFile(join(dir, "inbox", "x.md"), "one\ntwo\nthree\nfour\n");
+    if (firstCommit) await commitAll(dir, "start");
+    await setup?.(dir);
+    const baseline = await takeBaseline(dir);
+    assert.notEqual(baseline, null, name);
+    await during(dir);
+    found[name] = await outsideWriteList(dir, list, baseline);
+  }
+  assert.deepEqual(found, Object.fromEntries(cases.map(({ name, outside }) => [name, outside])));
+}
+
+async function commitAll(dir: string, message: string) {
+  await git(dir, "add", "-A");
+  await git(dir, "commit", "-q", "-m", message);
+}
+
+const X = join("inbox", "x.md");
+const MOVED = join("knowledge", "x.md");
+const copyX = async (dir: string) => writeFile(join(dir, MOVED), await readFile(join(dir, X)));
+
+test("the write list: a file a commit moves from outside the list to inside it is reported at its old path", async (context) => {
+  await checkWritten(context, [
+    { name: "moved", during: async (dir) => { await git(dir, "mv", X, MOVED); await commitAll(dir, "move"); }, outside: ["inbox/x.md"] },
+    { name: "moved and edited", during: async (dir) => { await git(dir, "mv", X, MOVED); await writeFile(join(dir, MOVED), "one\ntwo\nthree\nfour\nfive\n"); await commitAll(dir, "move"); }, outside: ["inbox/x.md"] },
+    { name: "moved out of the list", during: async (dir) => { await git(dir, "mv", join("knowledge", "kept.md"), join("inbox", "taken.md")); await commitAll(dir, "move"); }, outside: ["inbox/taken.md"] },
+    { name: "moved inside the list", during: async (dir) => { await git(dir, "mv", join("knowledge", "kept.md"), MOVED); await commitAll(dir, "move"); }, outside: [] },
+    { name: "copied, copies detected", setup: (dir) => git(dir, "config", "diff.renames", "copies"), during: async (dir) => { await copyX(dir); await commitAll(dir, "copy"); }, outside: [] },
+    { name: "copied and edited, copies detected", setup: (dir) => git(dir, "config", "diff.renames", "copies"), during: async (dir) => { await copyX(dir); await writeFile(join(dir, X), "one\ntwo\nthree\nfour\nfive\n"); await commitAll(dir, "copy"); }, outside: ["inbox/x.md"] },
+    { name: "deleted", during: async (dir) => { await rm(join(dir, X)); await commitAll(dir, "delete"); }, outside: ["inbox/x.md"] },
+  ], true);
+});
+
+test("the write list: a file moved, copied or deleted and not committed is reported at its whole old path", async (context) => {
+  await checkWritten(context, [
+    { name: "moved, staged", during: (dir) => git(dir, "mv", X, MOVED), outside: ["inbox/x.md"] },
+    { name: "moved, not staged", during: async (dir) => { await copyX(dir); await rm(join(dir, X)); }, outside: ["inbox/x.md"] },
+    { name: "moved, only the new path marked to add", during: async (dir) => { await copyX(dir); await rm(join(dir, X)); await git(dir, "add", "-N", MOVED); }, outside: ["inbox/x.md"] },
+    {
+      name: "moved from a folder whose name ends like an allowed one, only the new path marked to add",
+      setup: async (dir) => { await mkdir(join(dir, "my-knowledge")); await git(dir, "mv", X, join("my-knowledge", "x.md")); await commitAll(dir, "my folder"); },
+      during: async (dir) => { await writeFile(join(dir, MOVED), await readFile(join(dir, "my-knowledge", "x.md"))); await rm(join(dir, "my-knowledge", "x.md")); await git(dir, "add", "-N", MOVED); },
+      outside: ["my-knowledge/x.md"],
+    },
+    { name: "copied, copies detected", setup: (dir) => git(dir, "config", "status.renames", "copies"), during: async (dir) => { await copyX(dir); await git(dir, "add", "-A"); }, outside: [] },
+    { name: "deleted, staged", during: (dir) => git(dir, "rm", "-q", X), outside: ["inbox/x.md"] },
+    { name: "deleted, not staged", during: (dir) => rm(join(dir, X)), outside: ["inbox/x.md"] },
+    { name: "moved before the run and left alone", setup: (dir) => git(dir, "mv", X, MOVED), during: async () => undefined, outside: [] },
+  ], true);
+});
+
+test("the write list: with no commit before the run, every commit of the run is read", async (context) => {
+  const outsideFile = (dir: string) => writeFile(join(dir, "outside.txt"), "outside\n");
+  await checkWritten(context, [
+    { name: "moved, then committed", during: async (dir) => { await copyX(dir); await rm(join(dir, X)); await commitAll(dir, "first"); }, outside: ["inbox/kept.md", "inbox/x.md"] },
+    { name: "written in the first of two commits", during: async (dir) => { await outsideFile(dir); await commitAll(dir, "first"); await writeFile(join(dir, MOVED), "note\n"); await commitAll(dir, "second"); }, outside: ["inbox/kept.md", "inbox/x.md", "outside.txt"] },
+  ], false);
+});
+
 test("the run ledger: a catch-up that says complete is failed when it left an input out, couldn't list a place, or listed nothing", async (context) => {
   const open: Ledger["inputs"] = { "inp-3f9a1c7e5b20": { key: "notion:c5000000-0000-4000-8000-000000000001", kind: "row", place: "notion", at: SLOT_21, before: null, outcome: null } };
   const unreachable: Ledger["places"] = { notion: { state: "failed", reason: "unreachable" } };
@@ -678,4 +795,39 @@ test("no file of src/ but the agent-start module builds an agent's command line"
     if (/"-p"|"exec"|"--sandbox"|"--max-budget-usd"|approval_policy|shell_environment_policy/.test(text)) offenders.push(path);
   }
   assert.deepEqual(offenders, []);
+});
+
+async function pinned(context: TestContext): Promise<World> {
+  const w = await world(context);
+  for (const [key, value] of [["user.name", "Test"], ["user.email", "test@example.invalid"], ["commit.gpgsign", "false"]]) await git(w.dir, "config", key!, value!);
+  const upgrade = await cli(w, ["upgrade"]);
+  assert.ok(upgrade.json.data?.commit, JSON.stringify(upgrade.json));
+  return w;
+}
+
+test("a job that uses your version of a skill starts only after your yes, and one with two definitions doesn't start (skills-delivery.md §13.11.7)", async (context) => {
+  const w = await pinned(context);
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done.\n" });
+  const own = async (...args: string[]) => { const made = await cli(w, ["skills", "own", "brain-ingest", ...args]); assert.equal(made.code, 0, JSON.stringify(made.json)); };
+  const problem = async (now: string) => (await cli(w, ["status"], { now })).json.data.attention.warnings.find((warning: { key: string }) => warning.key === "run-problem:catch-up")?.message;
+  await own();
+  const blocked = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([blocked.outcome, blocked.reason, blocked.skill, agent.calls.length], ["not-run", "skill-not-allowed", "brain-ingest", 0]);
+  assert.match(await problem(iso(2026, 11, 21, 9, 0)), /didn't run: your version of brain-ingest isn't allowed in scheduled runs yet; say "let my brain-ingest run on schedule"\.$/);
+  await own("--unattended", "yes");
+  assert.equal((await runDue(w, iso(2026, 11, 22, 8, 0), { agent: agent.process })).json.data.run.outcome, "complete");
+  assert.equal(agent.calls.length, 1);
+
+  await mkdir(join(w.dir, ".claude", "skills", "my-sync"));
+  await writeFile(join(w.dir, ".claude", "skills", "my-sync", "SKILL.md"), "---\nname: brain-sync\ndescription: Mine.\n---\n");
+  const twice = (await runDue(w, iso(2026, 11, 23, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([twice.outcome, twice.reason, twice.skill, agent.calls.length], ["not-run", "skill-duplicate", "brain-sync", 1]);
+  assert.match(await problem(iso(2026, 11, 23, 9, 0)), /didn't run: two skills are named brain-sync; say "check my skills"\.$/);
+});
+
+test("your version of a skill the job doesn't use stops nothing", async (context) => {
+  const w = await pinned(context);
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done.\n" });
+  assert.equal((await cli(w, ["skills", "own", "brain-weekly-review"])).code, 0);
+  assert.equal((await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run.outcome, "complete");
 });

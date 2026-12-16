@@ -69,9 +69,10 @@ export function splitShell(text, vars = {}, opts = {}) {
   let pendingRedirect = null;
   let heredocs = []; // here-documents opened on the current line, read at its end
   let piped = false; // the current command reads the one before it through a pipe (`a | b`)
-  const local = {}; // variables the script assigns (opts.track)
+  const local = { ...opts.local }; // variables the script assigns (opts.track)
   const subs = [];
   let commandSubs = 0;
+  let processes = [];
   const finishWord = () => {
     if (word === null) return;
     if (pendingRedirect) { redirects.push({ op: pendingRedirect, target: word }); pendingRedirect = null; }
@@ -84,12 +85,14 @@ export function splitShell(text, vars = {}, opts = {}) {
       const assigns = words[0] === "export" ? words.slice(1) : words;
       if (assigns.length && assigns.every((w) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w))) for (const w of assigns) local[w.slice(0, w.indexOf("="))] = w.slice(w.indexOf("=") + 1);
     }
-    if (words.length || redirects.length) { commands.push(piped ? { words, redirects, piped } : { words, redirects }); piped = false; }
+    const inner = processes.map((script) => splitShell(script, vars, { ...opts, local }).map((c) => ({ ...c, sub: true })));
+    if (words.length || redirects.length) { commands.push({ words, redirects, ...(piped ? { piped } : {}), ...(inner.length ? { processes: inner } : {}) }); piped = false; }
     words = [];
     redirects = [];
+    processes = [];
     commandSubs = subs.length;
   };
-  const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; subs.length = commandSubs; return text.length; };
+  const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; processes = []; subs.length = commandSubs; return text.length; };
   const expand = (i, quoted) => {
     // $NAME, ${NAME}; returns [value, next index] or null
     const m = /^\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/.exec(text.slice(i));
@@ -193,6 +196,13 @@ export function splitShell(text, vars = {}, opts = {}) {
       i += (ch === "&" && text[i + 1] === "&") || (ch === "|" && text[i + 1] === "|") || (ch === ";" && text[i + 1] === ";") ? 2 : 1;
       continue;
     }
+    if ((ch === ">" || ch === "<") && text[i + 1] === "(") {
+      const end = closingParenthesis(text, i + 1);
+      processes.push(text.slice(i + 2, end));
+      word = (word ?? "") + PIPE_PATH;
+      i = end + 1;
+      continue;
+    }
     if (ch === ">" || ch === "<") {
       // a digit just before (2>) belongs to the operator
       if (word !== null && /^\d+$/.test(word)) word = null;
@@ -219,6 +229,23 @@ export function splitShell(text, vars = {}, opts = {}) {
   for (const sub of subs) commands.push(...splitShell(sub, vars, opts).map((c) => ({ ...c, sub: true })));
   return commands;
 }
+
+const PIPE_PATH = "/dev/fd/63";
+
+function closingParenthesis(text, open) {
+  let depth = 0;
+  for (let j = open; j < text.length; j++) {
+    const ch = text[j];
+    if (ch === "\\") { j++; continue; }
+    if (ch === "'") { const end = text.indexOf("'", j + 1); if (end < 0) break; j = end; continue; }
+    if (ch === '"') { j++; while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1; continue; }
+    if (ch === "(") depth++;
+    else if (ch === ")" && --depth === 0) return j;
+  }
+  return text.length;
+}
+
+export const everyCommand = (commands) => commands.flatMap((c) => [c, ...(c.processes ?? []).flatMap(everyCommand)]);
 
 /** The `$(…)` and backtick substitutions in a here-document's body, a backslash-escaped `$` or backtick left out. */
 function substitutions(body) {
@@ -277,7 +304,6 @@ function absolute(path, cwd) {
   return normalize(isAbsolute(named) ? named : join(cwd, named));
 }
 
-/** Where a path falls: { rel, access } when under the brain, else null. */
 export function realPath(path) {
   const rest = [];
   let head = path;
@@ -285,12 +311,17 @@ export function realPath(path) {
   try { return join(realpathSync(head), ...rest); } catch { return path; }
 }
 
+const isCommitOnDisk = (rev, folder) => spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`], { cwd: folder, stdio: "ignore", env: GIT_ENV }).status === 0;
+export const DISK = { exists: existsSync, list: readdirSync, real: realPath, isCommit: isCommitOnDisk };
+const filesOf = (ctx) => ctx.files ?? DISK;
+
 function brainPath(path, ctx) {
+  const { real } = filesOf(ctx);
   const named = ctx.brainAliases ?? [ctx.brain];
-  const roots = [...new Set([...named, ...named.map(realPath)])];
-  const hit = brainPathIn(path, roots, ctx) ?? (realPath(path) !== path ? brainPathIn(realPath(path), roots, ctx, path) : null);
-  if (hit?.access !== "state" || realPath(path) === path) return hit;
-  return brainPathIn(realPath(path), roots, ctx, path)?.access === "state" ? hit : { ...hit, access: "note" };
+  const roots = [...new Set([...named, ...named.map((root) => real(root))])];
+  const hit = brainPathIn(path, roots, ctx) ?? (real(path) !== path ? brainPathIn(real(path), roots, ctx, path) : null);
+  if (hit?.access !== "state" || real(path) === path) return hit;
+  return brainPathIn(real(path), roots, ctx, path)?.access === "state" ? hit : { ...hit, access: "note" };
 }
 
 function brainPathIn(path, roots, ctx, named = path) {
@@ -353,8 +384,12 @@ const GIT_BOOKKEEPING = new Set(["add", "commit", "status", "push", "rev-parse",
 const LS_FILES_CHANGES = new Set(["-u", "--unmerged", "-m", "--modified", "-d", "--deleted", "-o", "--others", "-k", "--killed"]);
 const LS_FILES_VALUED = new Set(["-x", "--exclude", "-X", "--exclude-from", "--exclude-per-directory", "--format", "--abbrev"]);
 
-function lsFilesReads(rest, flags, pathKind) {
-  if (flags.some((w) => LS_FILES_CHANGES.has(w))) return false;
+const LS_FILES_TRACKED = new Set(["-c", "--cached", "-s", "--stage"]);
+const letters = (word) => { const bundle = /^-([a-zA-Z]+)/.exec(word)?.[1]; return bundle ? [...bundle.replace(/[xX].*$/, "")].map((letter) => `-${letter}`) : [word]; };
+
+function lsFilesReads(rest, pathKind) {
+  const flags = rest.filter((w) => w.startsWith("-")).flatMap(letters);
+  if (flags.some((w) => LS_FILES_CHANGES.has(w)) && !flags.some((w) => LS_FILES_TRACKED.has(w))) return false;
   const pathspecs = rest.filter((w, k) => !w.startsWith("-") && !LS_FILES_VALUED.has(rest[k - 1]));
   const kinds = pathspecs.map((w) => pathKind?.(w, { sure: true }) ?? null);
   return !(kinds.length > 0 && kinds.every((kind) => kind === "product"));
@@ -444,7 +479,7 @@ export function readsCwd(words, program, opts = {}) {
     if (sub === "stash") return stashReads(rest);
     if (sub === "show") return showReads(rest, flags, opts.isCommit);
     if (sub === "log") return flags.some((w) => PATCH.test(w) || LISTED.test(w));
-    if (sub === "ls-files") return lsFilesReads(rest, flags, opts.pathKind);
+    if (sub === "ls-files") return lsFilesReads(rest, opts.pathKind);
     return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status)$/.test(w)));
   }
   if (LISTERS.has(program)) return args.length === 0;
@@ -512,17 +547,17 @@ function shellScript(file, body) {
  * In the brain session: a relative word that names nothing in its folder is not a path (`head -c 600`, an inline
  * script `node -e '…'`). A glob counts when its first wildcard segment matches an entry of the folder before it.
  */
-function notAPath(arg, cwd) {
+function notAPath(arg, cwd, { exists, list }) {
   if (/[\s(){};=<>|&"'`]/.test(arg)) return true;
   const magic = arg.search(/[*?[]/);
-  if (magic < 0) return !existsSync(absolute(arg, cwd));
+  if (magic < 0) return !exists(absolute(arg, cwd));
   const prefix = arg.slice(0, magic).replace(/[^/]*$/, "");
   const folder = absolute(prefix || ".", cwd);
-  if (!existsSync(folder)) return true;
+  if (!exists(folder)) return true;
   const first = arg.slice(prefix.length).split("/")[0];
   if (first.includes("[:")) return false;
   const segment = new RegExp(`^${globSource(first)}$`);
-  try { return !readdirSync(folder).some((name) => segment.test(name)); } catch { return true; }
+  try { return !list(folder).some((name) => segment.test(name)); } catch { return true; }
 }
 
 function globSource(segment) {
@@ -630,82 +665,85 @@ function classifyShell(script, ctx) {
   };
   // git diff's paths: "product", "note", or null for a word that names nothing in the brain (readsCwd).
   const pathKind = (w, { sure = false } = {}) => {
-    if (w.includes("\u0000") || (!sure && !isAbsolute(w) && notAPath(w, at))) return null;
+    if (w.includes("\u0000") || (!sure && !isAbsolute(w) && notAPath(w, at, filesOf(ctx)))) return null;
     const hit = brainPath(absolute(w, at), ctx);
     return hit ? (hit.access === "product" ? "product" : "note") : null;
   };
-  const isCommit = (rev) => !rev.includes("\u0000") && !rev.includes(":") && spawnSync("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{commit}`], { cwd: at, stdio: "ignore", env: GIT_ENV }).status === 0;
+  const isCommit = (rev) => !rev.includes("\u0000") && !rev.includes(":") && filesOf(ctx).isCommit(rev, at);
   const brainCalls = [];
   const hits = [];
-  const commands = splitShell(script, vars, implicit ? { heredoc: true, track: true } : {});
-  for (const [n, { words: raw, redirects, sub, piped }] of commands.entries()) {
-    let words = raw;
-    while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
-    while (words.length && (KEYWORDS.has(words[0]) || WRAPPERS.has(words[0].split("/").pop()))) {
-      if (KEYWORDS.has(words[0])) { words = words.slice(1); continue; }
-      words = words.slice(1);
-      while (words.length && (words[0].startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]))) words = words.slice(1);
-    }
-    const program = words[0]?.split("/").pop();
-    const written = implicit && program === "cat" && words.length === 1 ? redirects.find((o) => o.op === ">" || o.op === ">>")?.target : undefined;
-    for (const r of redirects) {
-      if (r.op === "<<") {
-        // A here-document's body (the brain session): a shell runs it as a script, in this folder; any other program
-        // gets it as text, which is searched for absolute brain paths only (an inline script that opens one).
-        if (!r.body) continue;
-        if (SHELLS.has(program) || (written !== undefined && shellScript(written, r.body))) { const inner = classifyShell(r.body, { ...ctx, cwd }); hits.push(...inner.paths.map((p) => ({ ...p, by: p.by ?? `${program} (its here-document)` }))); }
-        else for (const hit of embeddedBrainPaths(r.body, ctx, { folderAlone: written === undefined })) hits.push({ ...hit, by: `${program ?? ""} (a path inside its here-document)`.trim() });
-        continue;
+  const classifyCommands = (commands) => {
+    for (const [n, { words: raw, redirects, sub, piped, processes = [] }] of commands.entries()) {
+      for (const inner of processes) { const kept = cwd; classifyCommands(inner); cwd = kept; }
+      let words = raw;
+      while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words = words.slice(1);
+      while (words.length && (KEYWORDS.has(words[0]) || WRAPPERS.has(words[0].split("/").pop()))) {
+        if (KEYWORDS.has(words[0])) { words = words.slice(1); continue; }
+        words = words.slice(1);
+        while (words.length && (words[0].startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]))) words = words.slice(1);
       }
-      // The brain session: a here-string is text, and a write (`>`, `>>`) reads nothing (CC-447).
-      if (implicit && (r.op === "<<<" || r.op.startsWith(">"))) continue;
-      if (implicit && r.target.includes("\u0000")) continue;
-      const hit = brainPath(absolute(r.target, cwd), ctx);
-      if (hit) hits.push({ ...hit, by: `${program ?? ""} ${r.op} ${r.target}`.trim() });
+      const program = words[0]?.split("/").pop();
+      const written = implicit && program === "cat" && words.length === 1 ? redirects.find((o) => o.op === ">" || o.op === ">>")?.target : undefined;
+      for (const r of redirects) {
+        if (r.op === "<<") {
+          // A here-document's body (the brain session): a shell runs it as a script, in this folder; any other program
+          // gets it as text, which is searched for absolute brain paths only (an inline script that opens one).
+          if (!r.body) continue;
+          if (SHELLS.has(program) || (written !== undefined && shellScript(written, r.body))) { const inner = classifyShell(r.body, { ...ctx, cwd }); hits.push(...inner.paths.map((p) => ({ ...p, by: p.by ?? `${program} (its here-document)` }))); }
+          else for (const hit of embeddedBrainPaths(r.body, ctx, { folderAlone: written === undefined })) hits.push({ ...hit, by: `${program ?? ""} (a path inside its here-document)`.trim() });
+          continue;
+        }
+        // The brain session: a here-string is text, and a write (`>`, `>>`) reads nothing (CC-447).
+        if (implicit && (r.op === "<<<" || r.op.startsWith(">"))) continue;
+        if (implicit && r.target.includes("\u0000")) continue;
+        const hit = brainPath(absolute(r.target, cwd), ctx);
+        if (hit) hits.push({ ...hit, by: `${program ?? ""} ${r.op} ${r.target}`.trim() });
+      }
+      if (implicit && words[0] === "for" && words[2] === "in") loops[words[1]] = words.slice(3).flatMap(loopWords);
+      if (!program || STRUCTURE.has(words[0])) continue;
+      if (program === "cd" || program === "pushd") { cwd = words[1]?.includes("\u0000") ? "/nonexistent-cwd" : absolute(words[1] ?? ctx.home, cwd); continue; }
+      at = program === "git" ? gitFolder(words, cwd) : cwd;
+      const folderWords = program === "git" ? gitFolderWords(words) : new Set();
+      const skip = isBrainProgram(words);
+      if (skip) { brainCalls.push(words.slice(skip)); continue; }
+      // A program that only names a path is exempt, except inside a substitution, whose output feeds another command
+      // (`cat $(echo /…/brain/a.md)`).
+      if (NOT_READING.has(program) && !sub) continue;
+      const filter = implicit && program === "jq" ? jqFilterAt(words) : -1;
+      const notPaths = !implicit ? new Set() : program === "jq" ? jqOptionValues(words) : PATTERN_SEARCHERS.has(program) ? searchPatterns(words, program) : new Set();
+      const args = words.slice(1).filter((_, k) => k + 1 !== filter && !folderWords.has(k + 1) && !notPaths.has(k + 1)).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w])).filter(Boolean);
+      // Standing in the brain folder, any program but the brain CLI and those above reads it (`cd brain && grep -r x`);
+      // elsewhere, a path argument under the brain does (`cat ~/x/brain/decisions/a.md`, `ls ../../brain`).
+      const inBrain = brainPath(at, ctx);
+      // A frontmatter lookup in sources/ that prints paths, not content (eligibility §7): administrative (CC-447).
+      if (implicit && frontmatterLookup(words, program, at, ctx)) continue;
+      if (implicit && !sub && listsBrainTopOnly(words, program, at, ctx) && namesStayText(commands.slice(n + 1))) continue;
+      // A session that works in the brain (the end-to-end run's, CC-426: `ctx.inBrain: "implicit"`) commits there and
+      // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
+      // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
+      // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
+      if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind, isCommit }))) {
+        const access = inBrain.access === "state" && program === "git" ? "note" : inBrain.access;
+        hits.push({ ...inBrain, access, by: `${program} (in ${inBrain.rel || "the brain folder"})` });
+        if (access !== "state") continue;
+      }
+      if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
+      const named = new Set();
+      for (const arg of args) {
+        // In the brain session, a relative word that names nothing there is not a path (`head -c 600`, an inline script).
+        if (implicit && (arg.includes("\u0000") || (!isAbsolute(arg) && notAPath(arg, at, filesOf(ctx))))) continue;
+        const hit = brainPath(absolute(arg, at), ctx);
+        if (hit) { hits.push({ ...hit, by: program }); named.add(arg); }
+      }
+      // A brain path inside a word: an interpreter's inline script (`python3 -c "open('/…/brain/a.md')"`,
+      // `node -e …`) or a here-document's body, whose lines split into words like `open("/…/brain/a.md").read`.
+      for (const [k, word] of words.entries()) {
+        if (named.has(word) || folderWords.has(k)) continue;
+        for (const hit of embeddedBrainPaths(word, ctx)) hits.push({ ...hit, by: `${program} (a path inside its script)` });
+      }
     }
-    if (implicit && words[0] === "for" && words[2] === "in") loops[words[1]] = words.slice(3).flatMap(loopWords);
-    if (!program || STRUCTURE.has(words[0])) continue;
-    if (program === "cd" || program === "pushd") { cwd = words[1]?.includes("\u0000") ? "/nonexistent-cwd" : absolute(words[1] ?? ctx.home, cwd); continue; }
-    at = program === "git" ? gitFolder(words, cwd) : cwd;
-    const folderWords = program === "git" ? gitFolderWords(words) : new Set();
-    const skip = isBrainProgram(words);
-    if (skip) { brainCalls.push(words.slice(skip)); continue; }
-    // A program that only names a path is exempt, except inside a substitution, whose output feeds another command
-    // (`cat $(echo /…/brain/a.md)`).
-    if (NOT_READING.has(program) && !sub) continue;
-    const filter = implicit && program === "jq" ? jqFilterAt(words) : -1;
-    const notPaths = !implicit ? new Set() : program === "jq" ? jqOptionValues(words) : PATTERN_SEARCHERS.has(program) ? searchPatterns(words, program) : new Set();
-    const args = words.slice(1).filter((_, k) => k + 1 !== filter && !folderWords.has(k + 1) && !notPaths.has(k + 1)).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w])).filter(Boolean);
-    // Standing in the brain folder, any program but the brain CLI and those above reads it (`cd brain && grep -r x`);
-    // elsewhere, a path argument under the brain does (`cat ~/x/brain/decisions/a.md`, `ls ../../brain`).
-    const inBrain = brainPath(at, ctx);
-    // A frontmatter lookup in sources/ that prints paths, not content (eligibility §7): administrative (CC-447).
-    if (implicit && frontmatterLookup(words, program, at, ctx)) continue;
-    if (implicit && !sub && listsBrainTopOnly(words, program, at, ctx) && namesStayText(commands.slice(n + 1))) continue;
-    // A session that works in the brain (the end-to-end run's, CC-426: `ctx.inBrain: "implicit"`) commits there and
-    // writes its inputs from there. Standing in the brain, only a program that reads its folder by itself (a listing, a
-    // recursive search, `git` other than its bookkeeping) counts; any other program counts by the paths it names, a
-    // relative one resolved against the brain, below. The native run's default (any program counts) is unchanged.
-    if (inBrain && !(ctx.inBrain === "implicit" && !readsCwd(words, program, { piped, pathKind, isCommit }))) {
-      const access = inBrain.access === "state" && program === "git" ? "note" : inBrain.access;
-      hits.push({ ...inBrain, access, by: `${program} (in ${inBrain.rel || "the brain folder"})` });
-      if (access !== "state") continue;
-    }
-    if (inBrain && program === "git") continue; // git's bookkeeping, standing in the brain (readsCwd said so)
-    const named = new Set();
-    for (const arg of args) {
-      // In the brain session, a relative word that names nothing there is not a path (`head -c 600`, an inline script).
-      if (implicit && (arg.includes("\u0000") || (!isAbsolute(arg) && notAPath(arg, at)))) continue;
-      const hit = brainPath(absolute(arg, at), ctx);
-      if (hit) { hits.push({ ...hit, by: program }); named.add(arg); }
-    }
-    // A brain path inside a word: an interpreter's inline script (`python3 -c "open('/…/brain/a.md')"`,
-    // `node -e …`) or a here-document's body, whose lines split into words like `open("/…/brain/a.md").read`.
-    for (const [k, word] of words.entries()) {
-      if (named.has(word) || folderWords.has(k)) continue;
-      for (const hit of embeddedBrainPaths(word, ctx)) hits.push({ ...hit, by: `${program} (a path inside its script)` });
-    }
-  }
+  };
+  classifyCommands(splitShell(script, vars, implicit ? { heredoc: true, track: true } : {}));
   const result = verdict(hits, hits.length ? `shell: ${[...new Set(hits.map((h) => h.by))].join(", ")}` : "shell");
   if (brainCalls.length) {
     const brain = brainCalls.map((args) => ({ args, ...brainCategory(args) }));

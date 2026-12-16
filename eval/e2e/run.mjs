@@ -445,6 +445,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       const w = copyWorld(out, dir);
       if (s.prep === "template-0031") { const f = join(w.brain, "brain.json"); const j = JSON.parse(readFileSync(f, "utf8")); j.notion.template_version = "0031"; writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); }
       if (s.prep === "failed-run") prepFailedRun(w.brain, new Date());
+      if (s.prep === "planted-key") prepPlantedKey(w.brain);
       const cli = (args) => brainCli(out, w.home, args);
       const pull = async () => {
         const folder = join(dir, "pull");
@@ -454,7 +455,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       };
       let checks;
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson }); } catch (e) { checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }]; }
+      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson, world: w, server: join(pkg.installed, "dist", "mcp", "main.js") }); } catch (e) { checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }]; }
       record(s, "none", { round, ok: runOk({ checks }), checks });
       say(`${s.id} round ${round}: ${runOk({ checks }) ? "pass" : "fail"}`);
       if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });

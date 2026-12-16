@@ -43,6 +43,10 @@
     },
     "updated": {
       "$ref": "#/$defs/date"
+    },
+    "reach": {
+      "description": "local: the note stays off Notion, the local server and the context packs (spec/eligibility.md §18).",
+      "enum": ["local"]
     }
   },
   "allOf": [
@@ -286,7 +290,7 @@
         },
         {
           "description": "An item pulled from a connected app (0.20.0, decision 0123 §2; capture-and-review §14.2).",
-          "pattern": "^app:(gmail/[0-9A-Za-z_-]+|drive/[0-9A-Za-z_-]+|slack/[0-9A-Z]+/[0-9]+\\.[0-9]+|sheets/[A-Za-z0-9_-]{20,}/[0-9a-f]{16})$"
+          "pattern": "^app:(gmail/[0-9A-Za-z_-]+|drive/[0-9A-Za-z_-]+|slack/[0-9A-Z]+/[0-9]+\\.[0-9]+|teams/[0-9A-Za-z:._@=-]+/[0-9]+|calendar/[0-9A-Za-z_-]+|sheets/[A-Za-z0-9_-]{20,}/[0-9a-f]{16})$"
         },
         {
           "pattern": "^notion-edit$"
@@ -1257,7 +1261,7 @@
         "pulled_by": {
           "description": "0.20.0 (decision 0123 §2; capture-and-review §14): the switch the item was pulled under.",
           "type": "string",
-          "pattern": "^(gmail|drive|slack|database:[a-z0-9][a-z0-9-]*)$"
+          "pattern": "^(gmail|drive|slack|teams|calendar|database:[a-z0-9][a-z0-9-]*)$"
         },
         "keys_removed": {
           "description": "0.20.0 (capture-and-review §14.7): how many keys or tokens note new took out of the body before it was written.",
@@ -1691,6 +1695,14 @@
           "then": { "properties": { "kind": { "const": "chat" }, "pulled_by": { "const": "slack" } } }
         },
         {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:teams/" } } },
+          "then": { "properties": { "kind": { "const": "chat" }, "pulled_by": { "const": "teams" } } }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:calendar/" } } },
+          "then": { "properties": { "kind": { "const": "note" }, "pulled_by": { "const": "calendar" } } }
+        },
+        {
           "description": "A marked row of a connected database (0.20.0, capture-and-review §14.9.3): a notion: or app:sheets/ key, pulled under its database's switch, no Inbox row and nothing a converted input carries.",
           "if": { "required": ["kind"], "properties": { "kind": { "const": "row" } } },
           "then": {
@@ -1864,6 +1876,11 @@
             "$ref": "#/$defs/id"
           }
         },
+        "read_from": {
+          "description": "area_read: the ids of the changes the read was written from, sorted (spec/schema.md §16.3.1, 0.21.0).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        },
         "generated_at": {
           "$ref": "#/$defs/timestamp"
         },
@@ -2029,14 +2046,14 @@
           }
         },
         {
-          "description": "The brain's read of an area (spec/schema.md §16.3.1, 0.19.0) has its area, as_of, by and inputs, and none of a project view's or a report's fields; no other view has as_of, by or inputs.",
+          "description": "The brain's read of an area (spec/schema.md §16.3.1, 0.19.0) has its area, as_of, by and inputs, and none of a project view's or a report's fields; no other view has as_of, by, inputs or read_from.",
           "if": { "properties": { "view_kind": { "const": "area_read" } } },
           "then": {
             "required": ["area", "as_of", "by", "inputs"],
             "not": { "anyOf": [ { "required": ["project"] }, { "required": ["projects"] }, { "required": ["question"] }, { "required": ["asked_in"] }, { "required": ["fixes"] }, { "required": ["notion"] }, { "required": ["last_synced"] }, { "required": ["notion_published"] } ] }
           },
           "else": {
-            "not": { "anyOf": [ { "required": ["as_of"] }, { "required": ["by"] }, { "required": ["inputs"] } ] }
+            "not": { "anyOf": [ { "required": ["as_of"] }, { "required": ["by"] }, { "required": ["inputs"] }, { "required": ["read_from"] } ] }
           }
         },
         {

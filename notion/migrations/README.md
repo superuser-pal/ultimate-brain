@@ -19,9 +19,14 @@ Run them in number order, once each. The `brain-notion-change` skill writes them
 ## By hand
 <steps Notion AI can't do reliably, e.g. adding a select option>. Creating a database is one of them with the local Notion MCP, which has no tool for it: a migration gives the user a Notion AI prompt for it and runs it before the agent steps that need the new database. The agent creates it instead with the hosted Notion MCP's tool, or through the REST API with an integration token (0014 shows how)
 
+## Undo
+<for each step above, what puts it back and who does it, or that it can't be undone; from 0.21.0>
+
 ## Verify
 - [ ] …
 ```
+
+**Each step says its undo** (from 0.21.0, decision 0123 §6): the agent records every step with it before it writes in Notion (`brain migration record`, [spec/cli/migration.md](../../spec/cli/migration.md)), so a migration that stops halfway can be continued or undone.
 
 ## Notes for the agent (every migration)
 
