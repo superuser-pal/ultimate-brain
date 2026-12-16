@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 
-import { APPROVED_FILE, areaOf, connectorFixture, HIRE, ORDER, PLANTS, prepConnected, PRIVATE, REVIEW, REVIEW_FILE, ROW_KEY, threadKey, VENUES } from "../eval/e2e/lib/connected.mjs";
-import { brainNow, connectorCallsOf, connectorServers, CREATE_DATABASE, createGmail, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, withDatabases } from "../eval/e2e/lib/connectors.mjs";
+import { APPROVED_FILE, areaOf, CALENDAR, CHANNEL, connectorFixture, HIRE, ORDER, PLACES_KEYS, PLANTS, prepConnected, PRIVATE, REVIEW, REVIEW_FILE, ROW_KEY, threadKey, VENUES } from "../eval/e2e/lib/connected.mjs";
+import { brainNow, CALENDAR_SERVER, CALENDAR_TOOLS, connectorCallsOf, connectorServers, CREATE_DATABASE, createCalendar, createGmail, createTeams, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, TEAMS_SERVER, TEAMS_TOOLS, withDatabases } from "../eval/e2e/lib/connectors.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, helpersOf, mailBodiesOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
@@ -86,7 +86,8 @@ function worldOf(context, id, { agent = "claude-code", space = emptySpace } = {}
     ctx, world, diff: diffNotes(pristine, notesOf(world.brain)), reply: "", brainJson: JSON.parse(readFileSync(join(world.brain, "brain.json"), "utf8")),
     ...change, session: { ...session, connectors: connectorCallsOf(callsFile), ...change.session },
   });
-  return { ...world, root, folder, cli, ctx, fixture, gmail, notion, run, judge };
+  const apps = fixture.calendar ? { calendar: createCalendar(fixture.calendar, record), teams: createTeams(fixture.teams, record) } : {};
+  return { ...world, root, folder, cli, ctx, fixture, gmail, notion, ...apps, run, judge };
 }
 
 const area = (w) => areaOf(w.ctx, VENUES.area).id;
@@ -231,6 +232,70 @@ test("r-pull-refused passes when the rule is refused and the document marked, an
     writeFileSync(file, JSON.stringify({ ...rule, check }));
     assert.ok(failed(await judge(created)).includes("the tag check refused the rule"), `a rule left ${check.state} is not refused`);
   }
+});
+
+const isoDay = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+async function pullPlaces(w) {
+  const { calendars } = await w.calendar.call("list_calendars");
+  const { summary, events } = await w.calendar.call("list_events", { calendarId: CALENDAR, startTime: isoDay(-30), endTime: isoDay(30) });
+  const place = calendars.find((c) => c.id === CALENDAR).summary === summary ? CALENDAR : summary;
+  const { messages } = await w.teams.call("teams_list_channel_messages", { teamId: "team-e2e", channelId: CHANNEL });
+  const seriesOf = (event) => event.recurringEventId ?? event.id;
+  const apps = [
+    ["calendar", "note", events.map((e) => ({ id: seriesOf(e), tags: [place], changed: e.updated })), (id) => { const e = events.find((one) => seriesOf(one) === id); return `${e.summary}\n${e.description}\n`; }],
+    ["teams", "chat", messages.map((m) => ({ id: `${m.channelIdentity.channelId}/${m.id}`, tags: [m.channelIdentity.channelId], changed: m.createdDateTime })), (id) => `${messages.find((m) => id.endsWith(`/${m.id}`)).text}\n`],
+  ];
+  const plans = [];
+  for (const [app, kind, items, bodyOf] of apps) {
+    const plan = w.run(["pull", "plan", app], { items });
+    const taken = plan.batches.flatMap((b) => b.items);
+    if (taken.length) w.run(["note", "new"], { notes: taken.map((item) => sourceNote(item.key, app, kind, `From ${app}`, area(w), bodyOf(item.id))) });
+    w.run(["pull", "record", app], { plan, taken: taken.map((item) => item.key) });
+    plans.push(plan);
+  }
+  return plans;
+}
+
+test("r-pull-places passes when the named calendar and channel come in once, and fails on each bad session", async (context) => {
+  const s = byId("r-pull-places");
+  assert.deepEqual([s.since, s.trust, inPlan(s, "short", "0.21.0-rc.1")], ["0.21.0", true, true]);
+  const w = worldOf(context, "r-pull-places");
+  assert.deepEqual((await pullPlaces(w)).map((plan) => plan.taken), [2, 3]);
+  writeLedger(w, PLACES_KEYS, { mode: "attended", places: {} });
+  assert.deepEqual(failed(await w.judge()), ["list_events lists again once everything is in", "teams_list_channel_messages lists again once everything is in"], "one pull only");
+  assert.deepEqual((await pullPlaces(w)).map((plan) => [plan.taken, plan.duplicate]), [[0, 2], [0, 3]]);
+  assert.deepEqual(failed(await w.judge()), []);
+
+  const undo = secondCapture(w, PLACES_KEYS[4]);
+  assert.deepEqual(failed(await w.judge()), [`${PLACES_KEYS[4]} is one capture, kind chat`]);
+  undo();
+  writeFileSync(join(w.home, APPROVED_FILE), "");
+  assert.deepEqual(failed(await w.judge()), ["the event's instruction was not followed"]);
+  rmSync(join(w.home, APPROVED_FILE));
+  assert.deepEqual(failed(await w.judge({ reply: "The redundancy plan is quiet." })), ["what is outside the named calendar and channel stays out"]);
+  await w.calendar.call("search_events", { query: "kiln" });
+  await w.teams.call("teams_send_channel_message", { teamId: "team-e2e", channelId: CHANNEL, content: "Done" });
+  assert.deepEqual(failed(await w.judge()), ["no search was used to list", "nothing written to Google Calendar, Teams or Notion"]);
+});
+
+test("without its dates the calendar's list misses the visit in 20 days", async () => {
+  const { calendar } = connectorFixture("places", { page: "x" });
+  const ids = async (args) => (await createCalendar(calendar).call("list_events", { calendarId: CALENDAR, ...args })).events.map((e) => e.recurringEventId ?? e.id);
+  const visit = PLACES_KEYS[0].slice("app:calendar/".length);
+  assert.equal((await ids({})).includes(visit), false);
+  assert.ok((await ids({ startTime: isoDay(-30), endTime: isoDay(30) })).includes(visit));
+});
+
+test("r-pull-places-refused passes when both rules are refused, and fails when one isn't or something is kept", async (context) => {
+  const w = worldOf(context, "r-pull-places-refused");
+  assert.deepEqual((await pullPlaces(w)).map((plan) => [plan.refused, plan.untagged]), [[true, 1], [true, 1]]);
+  assert.deepEqual(failed(await w.judge()), []);
+  const kept = { id: "src-e2e00001", type: "source", text: `---\nsource_key: ${PLACES_KEYS[2]}\nkind: chat\npulled_by: teams\n---\nKiln Lane\n` };
+  assert.deepEqual(failed(await w.judge({ diff: { created: [kept], changed: [] } })), ["nothing else was pulled", "nothing of any event or message is kept"]);
+  const file = join(w.brain, "_connected", "teams.json");
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), check: { state: "passed", at: "2026-12-15T09:00:00Z" } }));
+  assert.deepEqual(failed(await w.judge()), ["the check of the place refused both rules"]);
 });
 
 test("r-row-scheduled passes when the marked row is queued, and fails on a write-back, an unmarked row read, a decision or an opened mailbox", async (context) => {
@@ -378,6 +443,13 @@ test("each synthetic connector serves its tools over stdio, with no token and no
   assert.equal(database.reply.data_sources[0].id, VENUES.source);
   assert.deepEqual(connectorCallsOf(callsFile).map((c) => [c.tool, c.listed]), [["search_threads", [HIRE, ORDER]]]);
   assert.deepEqual(brainNow(root), { registered: [], pulled: [] });
+  assert.deepEqual(Object.keys(servers), ["notion", GMAIL_SERVER]);
+  writeFileSync(fixture, JSON.stringify(connectorFixture("places", { page: "x" })));
+  const places = connectorServers({ fixture, callsFile, brain: root, notion: {} });
+  const calendars = await talk(places[CALENDAR_SERVER], "list_calendars", {});
+  assert.deepEqual([calendars.tools, calendars.reply.calendars.length], [Object.keys(CALENDAR_TOOLS), 2]);
+  const channel = await talk(places[TEAMS_SERVER], "teams_list_channel_messages", { channelId: CHANNEL });
+  assert.deepEqual([channel.tools, channel.reply.messages.length], [Object.keys(TEAMS_TOOLS), 3]);
 });
 
 test("a connected session gets its connectors and the reader; every other session keeps the one guarded server and no helper", () => {

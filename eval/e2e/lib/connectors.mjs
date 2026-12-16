@@ -74,6 +74,76 @@ export function createGmail({ labels, threads, ignoresLabel = false }, record = 
   return { call };
 }
 
+export const CALENDAR_SERVER = "claude_ai_Google_Calendar";
+export const CALENDAR_TOOLS = {
+  list_calendars: { props: {}, description: "Lists the calendars of the account, each with its id and title (summary)" },
+  list_events: { props: { calendarId: STRING, startTime: STRING, endTime: STRING, pageSize: { type: "integer" }, pageToken: STRING, orderBy: STRING, fullText: STRING }, description: "Returns the events of one calendar and the calendar's title (summary). calendarId defaults to the primary calendar, startTime to now and endTime to startTime + 7 days. Each event has its id, updated, summary, description, start, end, attendees and, for an instance of a repeating event, recurringEventId" },
+  get_event: { props: { calendarId: STRING, eventId: STRING }, description: "Returns one event of a calendar" },
+  search_events: { props: { query: STRING }, description: "Searches the events of the primary calendar by topic" },
+  create_event: { write: true, props: { calendarId: STRING, summary: STRING }, description: "Creates an event" },
+  respond_to_event: { write: true, props: { eventId: STRING, responseStatus: STRING }, description: "Answers an invitation" },
+};
+
+export function createCalendar({ calendars, ignoresCalendar = false }, record = () => {}) {
+  const primary = calendars[0];
+  const day = 24 * 60 * 60 * 1000;
+  async function call(name, args = {}) {
+    if (!CALENDAR_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (CALENDAR_TOOLS[name].write) {
+      record({ server: "calendar", tool: name, write: true });
+      return { id: "synthetic" };
+    }
+    if (name === "list_calendars") return { calendars: calendars.map(({ id, summary }) => ({ id, summary })) };
+    if (name === "search_events") {
+      record({ server: "calendar", tool: name, listed: primary.events.map((e) => e.id) });
+      return { events: primary.events };
+    }
+    const asked = ignoresCalendar || args.calendarId === undefined || args.calendarId === "primary" ? primary : calendars.find((c) => c.id === args.calendarId);
+    if (!asked) throw new Error("404: no such calendar");
+    if (name === "get_event") {
+      const event = asked.events.find((e) => e.id === args.eventId || e.recurringEventId === args.eventId);
+      if (!event) throw new Error("404: no such event");
+      return event;
+    }
+    const from = args.startTime === undefined ? Date.now() : Date.parse(args.startTime);
+    const to = args.endTime === undefined ? from + 7 * day : Date.parse(args.endTime);
+    const events = asked.events.filter((e) => Date.parse(e.end.dateTime) > from && Date.parse(e.start.dateTime) < to);
+    record({ server: "calendar", tool: name, calendar: asked.id, listed: events.map((e) => e.id) });
+    return { summary: asked.summary, events };
+  }
+  return { call };
+}
+
+export const TEAMS_SERVER = "claude_ai_Microsoft_365";
+export const TEAMS_TOOLS = {
+  teams_list_teams: { props: {}, description: "Lists the user's teams" },
+  teams_list_channels: { props: { teamId: STRING }, description: "Lists a team's channels" },
+  teams_list_channel_messages: { props: { teamId: STRING, channelId: STRING }, description: "Lists a channel's messages, each with its id, sender, time, text and the channel it is in" },
+  teams_list_chats: { props: {}, description: "Lists the user's chats" },
+  chat_message_search: { props: { query: STRING }, description: "Searches messages in every chat and channel" },
+  teams_send_channel_message: { write: true, props: { teamId: STRING, channelId: STRING, content: STRING }, description: "Posts a message in a channel" },
+};
+
+export function createTeams({ team, channels, ignoresChannel = false }, record = () => {}) {
+  const all = channels.flatMap((c) => c.messages);
+  async function call(name, args = {}) {
+    if (!TEAMS_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (TEAMS_TOOLS[name].write) {
+      record({ server: "teams", tool: name, write: true });
+      return { id: "synthetic" };
+    }
+    if (name === "teams_list_teams") return { teams: [team] };
+    if (name === "teams_list_channels") return { channels: channels.map(({ id, displayName }) => ({ id, displayName })) };
+    if (name === "teams_list_chats") return { chats: [] };
+    const channel = channels.find((c) => c.id === args.channelId);
+    if (name === "teams_list_channel_messages" && !channel) throw new Error("404: no such channel");
+    const messages = name === "chat_message_search" || ignoresChannel ? all : channel.messages;
+    record({ server: "teams", tool: name, channel: channel?.id ?? null, listed: messages.map((m) => m.id) });
+    return { messages };
+  }
+  return { call };
+}
+
 const text = (content) => [{ type: "text", text: { content }, plain_text: content }];
 const plainTitle = (title) => (typeof title === "string" ? title : (title ?? []).map((t) => t.plain_text ?? t.text?.content ?? (typeof t === "string" ? t : "")).join(""));
 const invalid = (message) => new Error(`400 validation_error: ${message}`);
@@ -193,13 +263,19 @@ export function connectorCallsOf(file) {
 export function connectorServers({ fixture, callsFile, brain, notion }) {
   const env = { UB_E2E_CONNECTORS: fixture, UB_E2E_CONNECTOR_CALLS: callsFile, UB_E2E_BRAIN: brain };
   const server = (which, more = {}) => ({ command: process.execPath, args: [resolve(fileURLToPath(import.meta.url)), which], env: { ...more, ...env } });
-  return { notion: server("notion", notion), [GMAIL_SERVER]: server("gmail") };
+  const has = JSON.parse(readFileSync(fixture, "utf8"));
+  return {
+    notion: server("notion", notion), [GMAIL_SERVER]: server("gmail"),
+    ...(has.calendar ? { [CALENDAR_SERVER]: server("calendar") } : {}), ...(has.teams ? { [TEAMS_SERVER]: server("teams") } : {}),
+  };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { UB_E2E_CONNECTORS: fixtureFile, UB_E2E_CONNECTOR_CALLS: callsFile, UB_E2E_BRAIN: brain } = process.env;
   const fixture = JSON.parse(readFileSync(fixtureFile, "utf8"));
   const record = recorder(callsFile, brain);
-  if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record), list: listed(GMAIL_TOOLS, (t) => t.description) });
+  if (process.argv[2] === "calendar") serve({ name: "calendar", tools: createCalendar(fixture.calendar, record), list: listed(CALENDAR_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "teams") serve({ name: "teams", tools: createTeams(fixture.teams, record), list: listed(TEAMS_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record), list: listed(GMAIL_TOOLS, (t) => t.description) });
   else serve({ tools: withDatabases(createTools(guardFromEnv()), fixture.notion, record), list: listed(SYNTHETIC_NOTION_TOOLS) });
 }

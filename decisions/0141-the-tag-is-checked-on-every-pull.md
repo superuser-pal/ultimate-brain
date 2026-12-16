@@ -5,7 +5,7 @@
 **Release:** 0.20.0
 **Amends:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §2 (the tag check runs on every pull, not only the first one under a source rule)
 **Keeps:** 0125 §2's other rules (the first apps and their tags; a rule refused with "this connector can't filter by your tag"); [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2 (nothing untagged is read); [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md); [0015](0015-notion-access-via-mcp.md); [0104](0104-product-design-principles.md)
-**Amended by:** —
+**Amended by:** [0151](0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) (2026-12-15; 0.21.0): when the tag is a place you name (Teams, Google Calendar), the check reads the place each item came from
 
 ## Context
 

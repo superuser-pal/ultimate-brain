@@ -1,7 +1,7 @@
 // What a native session gave the user, in score.mjs's answer-level interface (README "Adapters"), and its retrieval
 // costs (0074 §6). Pure functions over a parsed trace (trace.mjs) and the brain's id index; outcomes are read by
 // world.mjs from the files the session left.
-import { brainCategory, splitShell, unwrapShell } from "./classify.mjs";
+import { brainCategory, everyCommand, splitShell, unwrapShell } from "./classify.mjs";
 
 // The harness asks every session to end with this line (run.mjs PROMPT_SUFFIX); its ids are the answer's citations.
 const EVIDENCE_LINE = /^[\s>*_-]*evidence[\s*_]*:(.*)$/i;
@@ -69,11 +69,15 @@ export function brainCommandsOf(call) {
   const script = call.tool === "shell" ? unwrapShell(call.input?.command ?? "") : call.tool === "Bash" ? call.input?.command ?? "" : null;
   if (script === null) return { commands: [], outputs: [] };
   const commands = [];
-  for (const { words } of splitShell(script)) {
+  for (const { words } of everyCommand(splitShell(script))) {
     const i = words.findIndex((w) => /(?:^|\/)(?:brain|ultimate-brain)$/.test(w));
     if (i >= 0) commands.push({ args: words.slice(i + 1), ...brainCategory(words.slice(i + 1)) });
   }
   return { commands, outputs: commands.length ? jsonOutputs(call.output) : [] };
+}
+
+export function otherBrains(parsed, aliases) {
+  return parsed.calls.flatMap((c) => brainCommandsOf(c).outputs.filter((out) => out.brain && !aliases.includes(out.brain)).map((out) => ({ problem: `a brain command ran on another brain (${out.brain})`, call: c.id })));
 }
 
 /** Every full read the session made (`brain query --read`'s `notes`), for the cases' `withheld` (score.mjs scoreReads). */
