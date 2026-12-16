@@ -11,6 +11,8 @@ import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
 import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
+import { ownSkill } from "../lib/own-skills.ts";
+import { competingCopies } from "../lib/skills-competing.ts";
 import { gitSlotLines, pausesOf } from "../lib/schedule-status.ts";
 import { systemStore, tokenItem } from "../lib/secure-store.ts";
 import { LOOKBACK_DAYS, dueSlots, latestSlotTime, pauseNow, slotStamp, type Pause } from "../lib/slots.ts";
@@ -134,7 +136,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   }
 }
 
-type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[] };
+type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string };
 
 function recordOf(outcome: Ended): Partial<Run> {
   const out: Partial<Run> = { outcome: outcome.outcome };
@@ -148,6 +150,7 @@ function recordOf(outcome: Ended): Partial<Run> {
   if (outcome.paths !== undefined) out.paths = outcome.paths;
   if (outcome.open !== undefined) out.open = outcome.open;
   if (outcome.places !== undefined) out.places = outcome.places;
+  if (outcome.skill !== undefined) out.skill = outcome.skill;
   return out;
 }
 
@@ -156,6 +159,11 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
   const env = context.environment.env ?? process.env;
   if (interruptedWrite(root) !== "none") return { outcome: "not-run", reason: "recovery-needed" };
   if (!(await exists(join(root, ".claude", "skills", JOBS[job].skill, "SKILL.md")))) return { outcome: "failed", reason: "skill-missing" };
+  const uses = JOBS[job].uses;
+  const twice = competingCopies({ treeRoot: root, names: uses, home: undefined, brainRoot: root, brainSettings: null }).find((copy) => copy.kind === "duplicate");
+  if (twice !== undefined) return { outcome: "not-run", reason: "skill-duplicate", skill: twice.name };
+  const notAllowed = uses.find((name) => ownSkill(root, name)?.unattended === false);
+  if (notAllowed !== undefined) return { outcome: "not-run", reason: "skill-not-allowed", skill: notAllowed };
   const executable = await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH);
   if (executable === null) return { outcome: "failed", reason: "agent-not-found" };
   let token: string | null = null;

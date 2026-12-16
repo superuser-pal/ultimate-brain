@@ -1,3 +1,4 @@
+import type { SkillRefusal } from "./skill-refusals.ts";
 import { posix } from "node:path";
 
 import { isRecord, type InputProblem } from "./input.ts";
@@ -241,6 +242,12 @@ export function unmatchedLine(named: readonly NamedUnmatched[], left: number): s
 
 export interface Rendered { body: string; header: string[]; problems: InputProblem[]; words: number }
 
+function refusalLine(refusals: readonly SkillRefusal[]): string[] {
+  if (refusals.length === 0) return [];
+  const named = refusals.map(({ skill, count }) => `${skill} (${count === 1 ? "once" : `${count} times`})`).join(", ");
+  return [`**Skills you tried to change:** ${named}. To keep a change, say *make ${refusals[0]!.skill} my own* in Claude Code or Codex.`];
+}
+
 export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null, keyLayer: string | null = null): Rendered {
   const { plan, selection } = input;
   const problems: InputProblem[] = [];
@@ -325,6 +332,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     ...(clarify > 0 ? [`${clarify} correction match${clarify === 1 ? " needs" : "es need"} clarification: say "weekly review corrections".`] : []),
     ...(partialLine !== "" ? [partialLine] : []),
     ...(unmatched === null ? [] : [unmatched]),
+    ...refusalLine(plan.skill_refusals ?? []),
   ];
   const itemKeys = new Set(selection.items.map((item) => item.key));
   const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;

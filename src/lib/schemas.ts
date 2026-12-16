@@ -13,6 +13,9 @@ export interface SchemaSet {
   skillsSnapshot: ValidateFunction;
   skillsLock: ValidateFunction;
   linkKit: ValidateFunction;
+  skillBaseline: ValidateFunction;
+  migrationRecord: ValidateFunction;
+  migrationInput: ValidateFunction;
   workflow(def: string): ValidateFunction;
   assistant(def: string): ValidateFunction;
   weekly(def: string): ValidateFunction;
@@ -36,6 +39,8 @@ export function loadSchemas(): SchemaSet {
   const skillsSnapshot = read("skills-snapshot.schema.json");
   const skillsLock = read("skills-lock.schema.json");
   const linkKit = read("link-kit.schema.json");
+  const skillBaseline = read("skill-baseline.schema.json");
+  const migrationRecord = read("migration-record.schema.json");
   const workflow = read("workflow.schema.json");
   const assistant = read("assistant.schema.json");
   const weekly = read("weekly.schema.json");
@@ -49,6 +54,8 @@ export function loadSchemas(): SchemaSet {
   ajv.addSchema(skillsSnapshot);
   ajv.addSchema(skillsLock);
   ajv.addSchema(linkKit);
+  ajv.addSchema(skillBaseline);
+  ajv.addSchema(migrationRecord);
   ajv.addSchema(workflow);
   ajv.addSchema(assistant);
   ajv.addSchema(weekly);
@@ -74,6 +81,9 @@ export function loadSchemas(): SchemaSet {
     skillsSnapshot: ajv.getSchema(skillsSnapshot.$id)!,
     skillsLock: ajv.getSchema(skillsLock.$id)!,
     linkKit: ajv.getSchema(linkKit.$id)!,
+    skillBaseline: ajv.getSchema(skillBaseline.$id)!,
+    migrationRecord: ajv.getSchema(migrationRecord.$id)!,
+    migrationInput: ajv.getSchema(`${migrationRecord.$id}#/$defs/input`)!,
     workflow: (def) => ajv.getSchema(`${workflow.$id}#/$defs/${def}`)!,
     assistant: (def) => ajv.getSchema(`${assistant.$id}#/$defs/${def}`)!,
     weekly: (def) => ajv.getSchema(`${weekly.$id}#/$defs/${def}`)!,

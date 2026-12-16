@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "skill": "brain-catch-up",
+  "version": "1.9.0",
+  "files": [
+    {
+      "path": "SKILL.md",
+      "sha256": "1adaf9a595b4024583c34614697c4de557629fc1448162f52d9480858d359d5e",
+      "bytes": 75
+    },
+    {
+      "path": "assets/shape.png",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 10,
+      "text": null
+    }
+  ]
+}
