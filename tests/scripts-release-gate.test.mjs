@@ -165,19 +165,20 @@ test("CI passes with skipped jobs, but not with a failure, a running job or noth
   assert.equal(checksPassed(""), false);
 });
 
-test("merge-ready's CI problem names each of test and test-windows that has not passed in every run on the head (decision 0124)", async () => {
+test("merge-ready's CI problem names each of test, test-windows and test-macos that has not passed in every run on the head (decisions 0124, 0149)", async () => {
   const { ciJobsProblem } = await import("../scripts/common.mjs");
-  const green = "test\tcompleted\tsuccess\ntest-windows\tcompleted\tsuccess\n";
+  const green = "test\tcompleted\tsuccess\ntest-windows\tcompleted\tsuccess\ntest-macos\tcompleted\tsuccess\n";
   assert.equal(ciJobsProblem(green, "abcdef0123"), undefined);
   assert.equal(ciJobsProblem(`${green}${green}`, "abcdef0123"), undefined);
   assert.equal(ciJobsProblem(`${green}pr-format\tcompleted\tfailure\ncompute merge-ready\tin_progress\t\n`, "abcdef0123"), undefined);
-  assert.equal(ciJobsProblem("", "abcdef0123"), "CI at abcdef0: test has not run, test-windows has not run");
-  assert.equal(ciJobsProblem("test\tcompleted\tsuccess\ntest-windows\tqueued\t\n", "abcdef0123"), "CI at abcdef0: test-windows is running");
+  assert.equal(ciJobsProblem("", "abcdef0123"), "CI at abcdef0: test has not run, test-windows has not run, test-macos has not run");
+  assert.equal(ciJobsProblem("test\tcompleted\tsuccess\ntest-windows\tqueued\t\ntest-macos\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test-windows is running");
   assert.equal(ciJobsProblem(`${green}test\tcompleted\tfailure\n`, "abcdef0123"), "CI at abcdef0: test ended failure");
+  assert.equal(ciJobsProblem("test\tcompleted\tsuccess\ntest-windows\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test-macos has not run", "a head tested before the job existed");
   for (const conclusion of ["skipped", "neutral", "cancelled", "timed_out"]) {
-    assert.equal(ciJobsProblem(`test\tcompleted\tsuccess\ntest-windows\tcompleted\t${conclusion}\n`, "abcdef0123"), `CI at abcdef0: test-windows ended ${conclusion}`);
+    assert.equal(ciJobsProblem(`test\tcompleted\tsuccess\ntest-windows\tcompleted\t${conclusion}\ntest-macos\tcompleted\tsuccess\n`, "abcdef0123"), `CI at abcdef0: test-windows ended ${conclusion}`);
   }
-  assert.equal(ciJobsProblem("test\tin_progress\t\ntest\tcompleted\tfailure\ntest-windows\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test is running");
+  assert.equal(ciJobsProblem("test\tin_progress\t\ntest\tcompleted\tfailure\ntest-windows\tcompleted\tsuccess\ntest-macos\tcompleted\tsuccess\n", "abcdef0123"), "CI at abcdef0: test is running");
 });
 
 test("the release gate reads only the newest push run of the CI workflow on main", async () => {

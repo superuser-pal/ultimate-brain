@@ -48,6 +48,24 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:package
 
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node --experimental-strip-types scripts/vendor-skills.mjs --check --online
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm run typecheck
+      - run: npm run test:package
+      - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
+      - run: npm run lint:comments
+
   pr-format:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
