@@ -82,6 +82,11 @@ When `settings.recall` is `off` or absent, there is no recall paragraph, and a r
    - **Retired linked skills.** A name in the previous `.brain` `skills.names` that is no longer linked has both its folders removed (each file `removed`, then the emptied folders). A `.brain` without `skills` retires nothing.
    - Nothing else under `.agents/` or `.claude/` is touched. Every skill file appears in `files` with its `action` (`created`, `updated` or `unchanged`), and a removed file appears with `action: "removed"`, e.g. `{ "path": ".agents/skills/brain-query/SKILL.md", "action": "created" }`.
 
+4. **When a write fails (0.21.0, §5.24.1).** The files are written in the order of their paths, `.brain` last, so a run that stopped halfway never leaves a `.brain` that says the new skills are there, and the next run still knows which retired skills to remove. Each file's bytes are read again just before it is replaced or removed, and one that no longer holds what the plan read stops the run (`WRITE_CONFLICT`), as does one that appeared where the plan creates it. Then the files already written are put back and read again:
+   - **All back:** the first error, `The link failed and was rolled back: …`, or its own code when it has one.
+   - **Some not back, or unknown:** `INTERNAL`, with `details` `{ op: null, outcome, paths, cause }`. `The link failed: <the first error>.`, then each path and its reason, then: `Nothing is left in this folder to recover from. Fix the cause, copy out what you want to keep from a file named as changed, then run brain link "<folder>" again with the same options: it writes its own files afresh and keeps the rest of AGENTS.md and CLAUDE.md`. A file someone changed since the write is named and never overwritten, and then no other file is put back either.
+   - The brain isn't touched, and no command is held back.
+
 Idempotent: a second run with the same options changes no bytes.
 
 `brain upgrade` writes the same files, with no options, in every project registered in `brain.json` `repos`, and reports a project it can't finish instead of refusing (§5.15 step 9, 0077 §4). A plain folder's Factory that isn't archived is registered too, by its `factories` entry (0.18.0). A folder linked here but not registered is refreshed only by running `brain link` there again.
@@ -96,4 +101,4 @@ Idempotent: a second run with the same options changes no bytes.
 ```
 `skills.source` is `brain` or `package`; `competing` (skills-delivery §5.2) covers duplicates in the linked repo's two trees, global copies of the linked skills, and the retired plugin in `~/.claude/settings.json` and the brain's `.claude/settings.json`, with warning `SKILLS_COMPETING` when non-empty. `action` is one of `created`, `updated`, `unchanged`, and `removed` for a stale skill file. Paths here are relative to the repo.
 
-Errors: `UNKNOWN_ID`, `OUTSIDE_ROOT`, `USAGE` (path missing or not a directory), `INPUT_INVALID` (a malformed `.brain`), the pin guard's codes (§5.28), `SKILLS_SNAPSHOT_MISSING`, `SKILLS_SNAPSHOT_INVALID`.
+Errors: `WRITE_CONFLICT` (step 4), `UNKNOWN_ID`, `OUTSIDE_ROOT`, `USAGE` (path missing or not a directory), `INPUT_INVALID` (a malformed `.brain`), the pin guard's codes (§5.28), `SKILLS_SNAPSHOT_MISSING`, `SKILLS_SNAPSHOT_INVALID`.

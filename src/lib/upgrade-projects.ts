@@ -1,5 +1,5 @@
 import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { isProductRepository } from "./brain-path.ts";
 import { parseMarker, type RepoMarker } from "./brain-marker.ts";
@@ -29,6 +29,7 @@ interface ProjectPlan {
   root?: string;
   planned?: PlannedFile[];
   retired?: string[];
+  again?: string;
 }
 
 export interface ProjectsInput {
@@ -106,7 +107,7 @@ async function planProject(report: ProjectReport, stored: string, source: LinkSo
     throw error;
   }
   const files = plan.planned.filter((file) => file.before !== file.after).map((file) => ({ path: file.path, action: plannedAction(file) as "created" | "updated" | "removed" }));
-  return { report: { ...report, state: files.length > 0 ? "upgraded" : "unchanged", files }, root, planned: plan.planned, retired: plan.retired };
+  return { report: { ...report, state: files.length > 0 ? "upgraded" : "unchanged", files }, root, planned: plan.planned, retired: plan.retired, again: `brain link "${root}"${parsed.repo === undefined || parsed.repo === basename(root) ? "" : ` --repo-name "${parsed.repo}"`}` };
 }
 
 async function readFileIn(root: string, path: string): Promise<string | null> {
@@ -169,7 +170,7 @@ export async function writeProjects(plans: readonly ProjectPlan[], manifest: Man
     const report = plan.report;
     if (report.state === "upgraded") {
       try {
-        await applyLinkedRepo(plan.root, plan.planned, plan.retired ?? []);
+        await applyLinkedRepo(plan.root, plan.planned, plan.retired ?? [], plan.again!);
       } catch (error) {
         Object.assign(report, { state: "unfinished", reason: "write_failed", message: messageOf(error), files: [] });
         continue;

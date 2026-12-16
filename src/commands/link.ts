@@ -31,7 +31,7 @@ export const linkCommand: Command = {
     const source = await linkSource(brain!.root, warnings);
     const { notes } = await scanNotes(brain!.root);
     const { planned, marker, retired, names } = await planLinkedRepo(root, { notes, config: brain!.config, brainRoot: brain!.root, home: environment.homeDirectory, source, options: args.options });
-    await applyLinkedRepo(root, planned, retired);
+    await applyLinkedRepo(root, planned, retired, `brain link "${root}" again with the same options`);
 
     const competing = competingCopies({ treeRoot: root, names, home: homeOf(environment.env), brainRoot: brain!.root });
     if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });

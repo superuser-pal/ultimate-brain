@@ -1,17 +1,18 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { readFile, rm, rmdir } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { promisify } from "node:util";
 
 import { BrainError } from "./errors.ts";
-import { atomicCreateFile, atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
+import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { isRecord } from "./input.ts";
 import { appendLog, logAfter, logPath, type LogEntry } from "./log.ts";
 import { compareCodePoints } from "./notes.ts";
-import { attempt, bytesOf, checkKept, namedPaths, putBack, removeFile, sha, told, undoKept, unknownAfter, writeFailed, type Attempt, type Kept, type Unfinished, type Unresolved, type UnresolvedReason } from "./restoration.ts";
-import { gitUnreadable, isMissing, reasonOf } from "./unreadable.ts";
+import { attempt, bytesOf, checkKept, namedPaths, putBack, removeFile, sha, told, undoKept, unknownAfter, writeFailed, type Attempt, type Kept, type Unfinished, type Unresolved, type UnresolvedReason, type Written } from "./restoration.ts";
+import { bytesIfAny, writeChanges } from "./tree-files.ts";
+import { gitUnreadable, reasonOf } from "./unreadable.ts";
 import type { Workspace } from "./workspace.ts";
 
 const exec = promisify(execFile);
@@ -299,50 +300,29 @@ export interface FileWrite { path: string; content: string; isNew: boolean }
 export interface WriteOptions { log?: readonly LogEntry[]; now?: Date; remove?: readonly string[]; journaled?: boolean }
 
 export async function writeAllOrNone(root: string, files: readonly FileWrite[], { log = [], now = new Date(), remove = [], journaled = false }: WriteOptions = {}): Promise<void> {
-  const kept: Kept[] = [];
-  const folders: string[] = [];
-  const before = (path: string) => bytesIfAny(join(root, path));
+  const written: Written = { kept: [], folders: [] };
   try {
-    for (const { path, content, isNew } of files) {
-      const folder = posix.dirname(path);
-      folders.push(...missingFolders(root, folder));
-      await ensureDirectory(root, folder);
-      const entry: Kept = { path, hash: sha(content), before: isNew ? null : await before(path) };
-      if (isNew) {
-        kept.push(entry);
-        await atomicCreateFile(root, path, content).catch((error: unknown) => { if (error instanceof BrainError && error.code === "WRITE_CONFLICT") kept.pop(); throw error; });
-      } else {
-        await atomicWriteFile(root, path, content);
-        kept.push(entry);
-      }
-    }
-    for (const path of remove) {
-      const entry: Kept = { path, hash: null, before: await before(path) };
-      await removeFile(root, path);
-      kept.push(entry);
-    }
-    if (log.length > 0) {
-      const path = logPath(now);
-      const earlier = await before(path);
-      kept.push({ path, hash: sha((await logAfter(root, now, log)).content), before: earlier });
-      await appendLog(root, now, log);
-    }
+    await writeChanges(root, files.map(({ path, content, isNew }) => ({ path, action: isNew ? "created" : "updated", content })), written);
+    await writeChanges(root, remove.map((path) => ({ path, action: "removed" })), written);
+    if (log.length > 0) await writeLog(root, now, log, written);
   } catch (error) {
-    if (journaled) throw error;
-    const restoration = await putBack(root, kept);
-    for (const folder of folders.reverse()) await rmdir(join(root, folder)).catch(() => undefined);
-    const op = restoration.outcome === "restored" ? null : await keepEvidence(root, now, kept);
-    throw writeFailed("The write", error, restoration, op);
+    throw journaled ? error : await failedWrite(root, "The write", error, written, now);
   }
 }
 
-function missingFolders(root: string, folder: string): string[] {
-  const missing: string[] = [];
-  for (let current = folder; current !== "." && current !== "" && !existsSync(join(root, current)); current = posix.dirname(current)) missing.unshift(current);
-  return missing;
+export async function writeLog(root: string, now: Date, log: readonly LogEntry[], { kept }: Written): Promise<void> {
+  const path = logPath(now);
+  const before = await bytesIfAny(join(root, path));
+  kept.push({ path, hash: sha((await logAfter(root, now, log)).content), before });
+  await appendLog(root, now, log);
 }
 
-async function keepEvidence(root: string, now: Date, kept: readonly Kept[]): Promise<string | null> {
+export async function failedWrite(root: string, what: string, error: unknown, written: Written, now: Date = new Date()): Promise<BrainError> {
+  const restoration = await putBack(root, written);
+  return writeFailed(what, error, restoration, restoration.outcome === "restored" ? null : await keepEvidence(root, now, written.kept));
+}
+
+export async function keepEvidence(root: string, now: Date, kept: readonly Kept[]): Promise<string | null> {
   const op = newOpId();
   try {
     await writeJournal(root, { op, written: now.toISOString(), kept: kept.map(savedKept) });
@@ -350,10 +330,6 @@ async function keepEvidence(root: string, now: Date, kept: readonly Kept[]): Pro
   } catch {
     return null;
   }
-}
-
-async function bytesIfAny(path: string): Promise<Buffer | null> {
-  try { return await readFile(path); } catch (error) { if (isMissing(error)) return null; throw error; }
 }
 
 export async function commitJournaled(root: string, workspace: Workspace, log: readonly LogEntry[], now: Date, subject: string, options: { trailers?: readonly string[]; remove?: readonly string[] } = {}): Promise<string> {

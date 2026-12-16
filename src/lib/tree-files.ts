@@ -1,12 +1,14 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { lstat, readdir, readFile, rmdir, unlink } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { lstat, readdir, readFile, rmdir } from "node:fs/promises";
+import { join, posix, relative, sep } from "node:path";
 
-import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
+import { BrainError } from "./errors.ts";
+import { atomicCreateFile, atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
+import { removeFile, sha, type Kept, type Written } from "./restoration.ts";
+import { isMissing } from "./unreadable.ts";
 
 export type Action = "created" | "updated" | "removed" | "skipped";
-export interface Change { path: string; action: Action; content?: string | Buffer }
-export interface Written { path: string; before: Buffer | null; after: Buffer | null }
+export interface Change { path: string; action: Action; content?: string | Buffer; planned?: string }
 
 const NOISE = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
@@ -18,29 +20,52 @@ export function unixLines(bytes: Buffer): Buffer {
 
 export const sameButLineEndings = (a: Buffer, b: Buffer): boolean => a.equals(b) || unixLines(a).equals(unixLines(b));
 
-export async function writeChanges(root: string, written: readonly Change[]): Promise<Written[]> {
-  const done: Array<{ change: Change; before: Buffer | null }> = [];
-  try {
-    for (const change of written) {
-      const before = change.action === "created" ? null : await readOptionalBuffer(join(root, change.path));
-      if (change.action === "removed") await unlink(join(root, change.path));
-      else {
-        await ensureDirectory(root, dirname(change.path));
-        await atomicWriteFile(root, change.path, change.content!);
-      }
-      done.push({ change, before });
+export async function writeChanges(root: string, changes: readonly Change[], { kept, folders }: Written): Promise<void> {
+  for (const { path, action, content, planned } of changes) {
+    const hash = action === "removed" ? null : sha(content!);
+    if (hash !== null) {
+      folders.push(...missingFolders(root, posix.dirname(path)));
+      await ensureDirectory(root, posix.dirname(path));
     }
-    return done.map(({ change, before }) => ({ path: change.path, before, after: change.action === "removed" ? null : Buffer.from(change.content!) }));
-  } catch (error) {
-    for (const { change, before } of done.reverse()) {
-      if (before === null) await unlink(join(root, change.path)).catch(() => undefined);
-      else {
-        await ensureDirectory(root, dirname(change.path)).catch(() => undefined);
-        await atomicWriteFile(root, change.path, before).catch(() => undefined);
+    if (action === "created") {
+      const entry: Kept = { path, hash, before: null };
+      kept.push(entry);
+      try {
+        await atomicCreateFile(root, path, content!);
+      } catch (error) {
+        if ((error instanceof BrainError && error.code === "WRITE_CONFLICT") || isAbsent(join(root, path))) kept.pop();
+        throw error;
       }
+      await mergeOtherCase(root, entry, kept);
+      continue;
     }
-    throw error;
+    const before = await bytesIfAny(join(root, path));
+    if (planned !== undefined && before?.toString("utf8") !== planned) throw new BrainError("WRITE_CONFLICT", `${path} changed after this run read it`);
+    if (hash === null) await removeFile(root, path);
+    else await atomicWriteFile(root, path, content!);
+    kept.push({ path, hash, before });
   }
+}
+
+async function mergeOtherCase(root: string, created: Kept, kept: Kept[]): Promise<void> {
+  const removed = kept.find((entry) => entry.hash === null && entry.path !== created.path && entry.path.toLowerCase() === created.path.toLowerCase());
+  if (removed === undefined || await bytesIfAny(join(root, removed.path)) === null) return;
+  removed.hash = created.hash;
+  kept.splice(kept.indexOf(created), 1);
+}
+
+function isAbsent(path: string): boolean {
+  try { lstatSync(path); return false; } catch (error) { return isMissing(error); }
+}
+
+function missingFolders(root: string, folder: string): string[] {
+  const missing: string[] = [];
+  for (let current = folder; current !== "." && current !== "" && !existsSync(join(root, current)); current = posix.dirname(current)) missing.unshift(current);
+  return missing;
+}
+
+export async function bytesIfAny(path: string): Promise<Buffer | null> {
+  try { return await readFile(path); } catch (error) { if (isMissing(error)) return null; throw error; }
 }
 
 export async function pruneEmpty(folder: string, self: boolean): Promise<void> {

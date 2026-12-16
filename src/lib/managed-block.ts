@@ -1,15 +1,16 @@
-import { lstat, readdir, readFile, realpath, rmdir, unlink } from "node:fs/promises";
+import { lstat, readdir, readFile, realpath, rmdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { KEBAB, parseMarker, type RepoMarker } from "./brain-marker.ts";
 import { BrainError } from "./errors.ts";
-import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { factoriesOn, factoryAt, factoryWorkflow } from "./factories.ts";
 import type { Note } from "./notes.ts";
 import { assertPlainPath } from "./skills.ts";
 import { modulesOf } from "./modules.ts";
+import { putBack, writeFailed, type Written } from "./restoration.ts";
 import { styleLines, styleParagraph } from "./style.ts";
 import { TREES, type Manifest, type SnapshotSkill } from "./skills-snapshot.ts";
+import { writeChanges, type Action, type Change } from "./tree-files.ts";
 
 export const START = "<!-- ultimate-brain:start -->";
 export const END = "<!-- ultimate-brain:end -->";
@@ -59,8 +60,16 @@ export async function planLinkedRepo(root: string, input: {
   return { planned, marker, retired, names };
 }
 
-export async function applyLinkedRepo(root: string, planned: readonly PlannedFile[], retired: readonly string[]): Promise<void> {
-  await writePlan(root, planned);
+export async function applyLinkedRepo(root: string, planned: readonly PlannedFile[], retired: readonly string[], again: string): Promise<void> {
+  const written: Written = { kept: [], folders: [] };
+  const [marker, ...files] = planned;
+  const changes = [...files, marker!].filter((file) => file.before !== file.after)
+    .map((file): Change => ({ path: file.path, action: plannedAction(file) as Action, content: file.after ?? undefined, planned: file.before ?? undefined }));
+  try {
+    await writeChanges(root, changes, written);
+  } catch (error) {
+    throw writeFailed("The link", error, await putBack(root, written), null, `Nothing is left in this folder to recover from. Fix the cause, copy out what you want to keep from a file named as changed, then run ${again}: it writes its own files afresh and keeps the rest of AGENTS.md and CLAUDE.md`);
+  }
   for (const name of retired) for (const tree of TREES) await removeEmptyFolders(join(root, tree, name));
 }
 
@@ -310,27 +319,6 @@ async function listFiles(root: string, folder: string): Promise<string[]> {
     else paths.push(path);
   }
   return paths;
-}
-
-async function writePlan(root: string, files: readonly PlannedFile[]): Promise<void> {
-  const changed = files.filter((file) => file.before !== file.after);
-  const done: PlannedFile[] = [];
-  try {
-    for (const file of changed) {
-      if (file.after === null) await unlink(`${root}/${file.path}`);
-      else {
-        await ensureDirectory(root, file.path.split("/").slice(0, -1).join("/") || ".");
-        await atomicWriteFile(root, file.path, file.after);
-      }
-      done.push(file);
-    }
-  } catch (error) {
-    for (const file of done.reverse()) {
-      if (file.before === null) await unlink(`${root}/${file.path}`).catch(() => undefined);
-      else await atomicWriteFile(root, file.path, file.before).catch(() => undefined);
-    }
-    throw error;
-  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -42,3 +42,15 @@ export async function refusingCommits(dir: string): Promise<() => Promise<void>>
   await fsPromises.writeFile(hook, "#!/bin/sh\necho 'no commits today' >&2\nexit 1\n", { mode: 0o755 });
   return () => fsPromises.rm(hook);
 }
+
+export function stuckAfter(context: TestContext, first: string, stuck: readonly string[] = [], between: () => void = () => undefined): Faults {
+  let failing = false;
+  return faults(context, (_call, path) => {
+    if (!failing && path.endsWith(`/${first}`)) {
+      failing = true;
+      between();
+      return new Error("no more room");
+    }
+    return failing && stuck.some((each) => path.endsWith(`/${each}`)) ? new Error("read-only") : undefined;
+  });
+}

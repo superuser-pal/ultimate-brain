@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat, readFile, rmdir, unlink } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { lstat, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { AGREED_PATH, agreedUnreadable, baselineNotes, entryAfterWrite, isKnowledge, readAgreed, serializeAgreed } from "../lib/agreed.ts";
@@ -12,8 +12,7 @@ import { IDENTITY_COMMANDS } from "./init.ts";
 import { BrainError, type ErrorCode } from "../lib/errors.ts";
 import { ownNames } from "../lib/own-skills.ts";
 import { comparableLock } from "../lib/own-skills-write.ts";
-import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
-import { appendLog } from "../lib/log.ts";
+import { failedWrite, keepEvidence, writeLog } from "../lib/journal.ts";
 import { isRecord } from "../lib/input.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { storedBlock, storedModules, withModules } from "../lib/modules.ts";
@@ -25,15 +24,16 @@ import { notionMigrations, notionMigrationsLine } from "../lib/notion-migrations
 import { competingCopies } from "../lib/skills-competing.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
 import { homeOf, LOCK, readLock, serializeLock, snapshotInvalid, type Lock } from "../lib/skills-pin.ts";
+import { causeOf, namedPaths, nextAfter, putBack, writeFailed, type Restoration, type Unresolved, type Written } from "../lib/restoration.ts";
 import { comparePrecedence } from "../lib/skills-range.ts";
 import { packageProblem, packageSnapshot, serializeManifest, TREES, type Manifest } from "../lib/skills-snapshot.ts";
 import { planProjects, projectsHuman, projectWarnings, nextLines, skillsDiffer, writeProjects } from "../lib/upgrade-projects.ts";
 import {
   commitOnly, commitSubjects, compare, compareUncommitted, conflictLines, fingerprint, firstChange, gitContext, gitOperation, gitOperationMessage, GitFailure,
-  hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, leftAsTheyWere, readStatus, restoreIndex, type Footprint, type GitContext, type StatusRead,
+  hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, isCommitOn, leftAsTheyWere, readStatus, restoreIndex, stageOnly, type Footprint, type GitContext, type StatusRead,
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
-import { listFiles, pruneEmpty, readOptionalBuffer, writeChanges, type Change, type Written } from "../lib/tree-files.ts";
+import { listFiles, pruneEmpty, readOptionalBuffer, writeChanges, type Change } from "../lib/tree-files.ts";
 import { needsError, needsLines, uncheckedWarning, upgradeNeeds, yourVersionLines, yourVersions, type Needs } from "../lib/upgrade-needs.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
@@ -368,7 +368,7 @@ export const upgradeCommand: Command = {
     const projects = await planProjects({ brainRoot: root, config: brain!.config, notes: scanned.notes, manifest: manifest!, folder: pkg.folder, homeDirectory: environment.homeDirectory, home });
     const files = [...footprint.files.keys()].sort(compare);
     let entriesBefore = new Map<string, string>();
-    let done: Written[] = [];
+    const undo: Written = { kept: [], folders: [] };
     if (!dryRun && written.length > 0) {
       await hooks.afterPlanning?.();
       if (context !== null) {
@@ -378,40 +378,38 @@ export const upgradeCommand: Command = {
         if (changed !== null) throw new BrainError("BRAIN_CHANGED", `The brain changed while the upgrade was planning (${changed}). Nothing was written; run brain upgrade again.`);
         entriesBefore = await indexEntries(root, context, files);
       }
-      done = await writeChanges(root, written);
-      for (const [folder, self] of prune) await pruneEmpty(join(root, folder), self);
-      if (concepts.converted.length > 0) await pruneEmpty(join(root, "knowledge/concepts"), true);
-      const logBefore = await readOptionalBuffer(join(root, logPath));
-      await appendLog(root, now, [{ op: "upgrade", id: "-", title: version, pairs: [["files", written.length]] }]);
-      done.push({ path: logPath, before: logBefore, after: await readOptionalBuffer(join(root, logPath)) });
+      try {
+        await writeChanges(root, written, undo);
+        for (const [folder, self] of prune) await pruneEmpty(join(root, folder), self);
+        if (concepts.converted.length > 0) await pruneEmpty(join(root, "knowledge/concepts"), true);
+        await writeLog(root, now, [{ op: "upgrade", id: "-", title: version, pairs: [["files", written.length]] }], undo);
+      } catch (error) {
+        throw await failedWrite(root, "The upgrade", error, undo, now);
+      }
     }
-    const { notes, problems } = dryRun ? { notes: concepts.notes, problems: scanned.problems } : await scanNotes(root);
-    const plannedProductFiles = new Map<string, string | null>();
-    for (const change of changes) if (change.action !== "skipped") plannedProductFiles.set(change.path, change.action === "removed" ? null : Buffer.from(change.content!).toString("utf8"));
-    const agentsMarkdown = dryRun && plannedProductFiles.has("AGENTS.md") ? plannedProductFiles.get("AGENTS.md")! : await readAgentsMarkdown(root);
-    const lint = lintBrain({ root, notes, problems, brainConfig: brain!.config, indexMarkdown: dryRun && concepts.index !== null ? concepts.index : await readOptional(join(root, "index.md")), agentsMarkdown,
-      pendingPaths: dryRun ? new Set(concepts.changes.filter((change) => change.action === "created").map((change) => change.path)) : undefined, plannedProductFiles, skillsLock: lock, home, checkAgreed: !dryRun });
-    const competing = competingCopies({ treeRoot: root, names: manifest!.skills.map((skill) => skill.name), home, brainRoot: root, brainSettings: plannedProductFiles.get(".claude/settings.json") });
-    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
     let commit: string | null = null;
     let pushed = false;
     if (!dryRun && written.length > 0 && context !== null) {
       const paths = files.filter((path) => entriesBefore.has(path) || existsSync(join(root, path)));
+      const subject = `upgrade: ultimate brain ${version}, skills ${manifest!.name} ${manifest!.version}`;
+      let staged = entriesBefore;
       try {
         await hooks.beforeCommit?.();
         if ((await headCommit(root)) !== context.head) throw new Error("HEAD moved since the upgrade planned");
         await waitForIndex(root);
-        await commitOnly(root, paths, `upgrade: ultimate brain ${version}, skills ${manifest!.name} ${manifest!.version}`);
-        commit = (await exec("git", ["rev-parse", "--short", "HEAD"], { cwd: root })).stdout.trim();
+        staged = await stageOnly(root, context, paths);
+        await commitOnly(root, paths, subject);
       } catch (error) {
-        const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? (error instanceof Error ? error.message : String(error));
-        const left = await undoWrites(root, done, [...footprint.folders]);
-        await restoreIndex(root, context, paths, entriesBefore);
-        throw new BrainError("UPGRADE_NOT_COMMITTED", [
-          `Git didn't commit the upgrade (${reason}). Nothing of the upgrade was kept, and your own changes are untouched. Fix the cause, then run brain upgrade again.`,
-          ...(left.length > 0 ? [`These files were changed since the upgrade wrote them and were left as they are: ${left.join(", ")}.`] : []),
-        ].join(" "));
+        const stands = await isCommitOn(root, context.head, subject).catch(() => null);
+        if (stands !== true) {
+          const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? (error instanceof Error ? error.message : String(error));
+          const unread = (path: string): GitLeft => ({ outcome: "unknown", paths: [{ path, reason: "unreadable" }] });
+          const left = await restoreIndex(root, context, paths, entriesBefore, staged)
+            .then((entries): GitLeft => ({ outcome: entries.length === 0 ? "restored" : "not-restored", paths: entries }), () => unread("the staging area"));
+          throw await notCommitted({ root, now, undo, reason, git: stands === null ? unread("the brain's history") : left, noHead: context.head === null });
+        }
       }
+      commit = (await exec("git", ["rev-parse", "--short", "HEAD"], { cwd: root })).stdout.trim();
       if (commit !== null) {
         try {
           await exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], { cwd: root });
@@ -430,6 +428,14 @@ export const upgradeCommand: Command = {
         }
       }
     }
+    const { notes, problems } = dryRun ? { notes: concepts.notes, problems: scanned.problems } : await scanNotes(root);
+    const plannedProductFiles = new Map<string, string | null>();
+    for (const change of changes) if (change.action !== "skipped") plannedProductFiles.set(change.path, change.action === "removed" ? null : Buffer.from(change.content!).toString("utf8"));
+    const agentsMarkdown = dryRun && plannedProductFiles.has("AGENTS.md") ? plannedProductFiles.get("AGENTS.md")! : await readAgentsMarkdown(root);
+    const lint = lintBrain({ root, notes, problems, brainConfig: brain!.config, indexMarkdown: dryRun && concepts.index !== null ? concepts.index : await readOptional(join(root, "index.md")), agentsMarkdown,
+      pendingPaths: dryRun ? new Set(concepts.changes.filter((change) => change.action === "created").map((change) => change.path)) : undefined, plannedProductFiles, skillsLock: lock, home, checkAgreed: !dryRun });
+    const competing = competingCopies({ treeRoot: root, names: manifest!.skills.map((skill) => skill.name), home, brainRoot: root, brainSettings: plannedProductFiles.get(".claude/settings.json") });
+    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
     const hook = await installSecretScanHook(root, dryRun);
     const secretScan = hook.result;
     warnings.push(...hookWarnings(hook));
@@ -487,20 +493,23 @@ async function readOptional(path: string): Promise<string | null> {
   return buffer === null ? null : buffer.toString("utf8");
 }
 
-async function undoWrites(root: string, done: readonly Written[], folders: readonly string[]): Promise<string[]> {
-  const left: string[] = [];
-  for (const { path, before, after } of [...done].reverse()) {
-    const now = await readOptionalBuffer(join(root, path));
-    const ours = after === null ? now === null && !(await exists(join(root, path))) : now !== null && now.equals(after);
-    if (!ours) { left.push(path); continue; }
-    if (before === null) await unlink(join(root, path)).catch(() => undefined);
-    else {
-      await ensureDirectory(root, dirname(path));
-      await atomicWriteFile(root, path, before);
-    }
+interface GitLeft { outcome: Restoration["outcome"]; paths: Unresolved[] }
+interface Refused { root: string; now: Date; undo: Written; reason: string; git: GitLeft; noHead: boolean }
+
+async function notCommitted({ root, now, undo, reason, git, noHead }: Refused): Promise<BrainError> {
+  const refused = `Git didn't commit the upgrade (${reason})`;
+  const files = await putBack(root, undo);
+  if (files.outcome === "restored" && git.outcome === "restored") return new BrainError("UPGRADE_NOT_COMMITTED", `${refused}. Nothing of the upgrade was kept, and your own changes are untouched. Fix the cause, then run brain upgrade again.`);
+  const error = new BrainError("UPGRADE_NOT_COMMITTED", refused);
+  const staged = git.paths.filter((entry) => entry.reason === "still-staged").map(({ path }) => `"${path}"`).join(" ");
+  const unstage = staged === "" ? "" : `Run \`git ${noHead ? "rm --cached" : "restore --staged"} -- ${staged}\` in the brain's folder`;
+  if (files.outcome === "restored") {
+    const state = git.outcome === "unknown" ? "what Git holds isn't known" : "what Git has staged isn't";
+    return new BrainError("UPGRADE_NOT_COMMITTED", `${refused}. Every file is back as it was, but ${state}. ${namedPaths(git.paths)}. ${unstage === "" ? "Look at `git status`" : unstage}, fix the cause, then run brain upgrade again.`, { outcome: git.outcome, paths: git.paths, cause: causeOf(error) });
   }
-  for (const folder of [...folders].sort((a, b) => b.length - a.length)) await rmdir(join(root, folder)).catch(() => undefined);
-  return left.sort(compare);
+  const op = await keepEvidence(root, now, undo.kept);
+  const outcome = git.outcome === "unknown" ? "unknown" : files.outcome;
+  return writeFailed("The upgrade", error, { outcome, paths: [...files.paths, ...git.paths] }, op, [nextAfter(op), unstage].filter(Boolean).join(". "));
 }
 
 function planAgents(current: string | null, template: string, config: Record<string, unknown>, readable: boolean, notes: readonly Note[], suppressions: Loaded) {
