@@ -768,10 +768,23 @@ test("0.21.0-rc.1's hits: a short commit list with file names and a glob over th
   read(["git log --stat", "git log -11 --stat", "git log -n 11 --stat", "git log --max-count=100 --name-only", "git log -3 -n 50 --stat", "git log -n -1 --stat", "git log -n --stat", "git log -3 --stat -p", "git log -3 --stat -U1", "git log -3 -p", "git log -3 --stat knowledge/decisions/a.md", "git log -3 --stat -- knowledge", "git log -3 --stat HEAD~2..HEAD", "git log -3 --stat ^HEAD~2 HEAD", "git log -3 --stat nosuchrev", "git log -3 --stat $REV", "git log -3 --stat --all", "git log -3 --stat --follow knowledge/decisions/a.md", "git log -3 --stat -L1,1:knowledge/decisions/a.md", "git log -3 --stat -Sword", "git log -3 --stat -G word -p", "git log -3 --stat --output=x"]);
   read(["git diff", "git log -1 --stat; git diff"]);
 
+  const brainOf = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).brain?.map((b) => [b.sub, b.category]) ?? [];
+  const B = 'b(){ brain "$@" --brain . --json; }';
+  mkdirSync(join(brain, "log"));
+  for (const c of [`${B}\nb log ingest src-a created=1`, `${B}; b log ingest src-a && b lint`, 'b() {\n  brain "$@" --json\n}\nb log ingest x', 'function b { brain "$@"; }; b log x', 'b(){ BRAIN_DIR=. node $CLI/bin/brain.js "$@" 2>/dev/null; }; b log x', `${B}; if b log x; then b lint; fi`, `${B}; R=$(b log find x)`]) {
+    assert.equal(kind(c), "brain-cli", c);
+    assert.ok(brainOf(c).some(([sub, category]) => sub === "log" && category === "administrative"), c);
+  }
+  assert.ok(brainOf(`${B}; b query --read dec-1`).some(([sub, category]) => sub === "query --read" && category === "answer"));
+  assert.ok(brainOf(`${B}; b apply --input x.json`).some(([sub, category]) => sub === "apply" && category === "write"));
+  read(['f(){ cat "$@"; }; f knowledge/decisions/a.md', `b log; ${B}`, 'b(){ brain "$@"; cat log/x; }; b log', 'b(){ brain "$@" | cat - "$1"; }; b log', 'b(){ brain "$@" $(cat "$1"); }; b log', 'b(){ brain lint < "$1"; }; b log', 'b(){ brain "$@"; } < "$1"; b log', 'b(){ brain lint; }; b log', 'b(){ git "$@"; }; b log', 'b()( brain "$@" ); b log', `${B}; b(){ cat "$@"; }; b log`, `${B}; function b { cat "$@"; }; b log`, "b log ingest", `${B}; xargs b log`, `${B}; b lint < knowledge/decisions/a.md`, `${B}; b lint $(cat knowledge/decisions/a.md)`, `${B}; b lint; cat log`, "cat knowledge/*()"]);
+
   const connected = sh(join(brain, "_connected"));
   noRead(["cat _connected/*", "ls _connected/*", "cat _connected/*.json", "cat _connected/[gp]*", "cat _connected/gmai?.json", `cat ${connected}/*`, "cd _connected && cat *", 'for f in _connected/*; do cat "$f"; done', "cat _weekly/s*", "cat _weekly/*.json"]);
   read(["cat _weekly/*", "cat _weekly/n*", "cat _connected/* knowledge/decisions/*", "cat _*/*", "cat _connecte[d]/*", "cat _connected/.*", `cat ${connected}/nothing*`, "git diff _connected/*", "cd _weekly && cat *"]);
   noRead(["cat _connected/nothing*"]);
+  read(['cat "_connected/*"', "cat '_connected/*'", "cat _connected/\\*", `cat "${connected}/*"`]);
+  noRead(['cat "_connected"/*', 'D=_connected; cat "$D"/*']);
 
   const listing = (names) => ({ files: { ...DISK, list: (folder) => (folder === join(brain, "_connected") ? names : DISK.list(folder)) } });
   noRead(["cat _connected/*"], listing(["slack.json"]));
