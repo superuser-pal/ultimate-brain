@@ -302,7 +302,7 @@ Then say "set up my brain": only the checks that didn't pass run again. The sche
 
 ### The schedule didn't install (`schedule-not-loaded`)
 
-Your computer's scheduler refused the entry: launchd on a Mac, Task Scheduler on Windows. Setup shows its message. Your times are kept in your brain all the same, and `brain status` shows the job as not installed on this computer. Fix what the message names, then say "schedule my brain", or run `brain schedule install` in your brain folder: it installs every time your brain holds. When it says your agent can't be found (`AGENT_NOT_FOUND`), the scheduler looks for `claude` or `codex` where your terminal finds it: open a new terminal, check that `claude --version` or `codex --version` works there, and try again.
+Your computer's scheduler refused the entry: launchd on a Mac, Task Scheduler on Windows. Setup shows its message. Your times are kept in your brain all the same, and `brain status` shows the job as not installed on this computer. Fix what the message names, then say "schedule my brain", or run `brain schedule install` in your brain folder: it installs every time your brain holds. When it says your agent can't be found (`AGENT_NOT_FOUND`), the scheduler looks for `claude` or `codex` where your terminal finds it: open a new terminal, check that `claude --version` or `codex --version` works there. In that case your new times weren't saved: say "schedule my brain" and choose them again.
 
 ### Something else
 
@@ -327,6 +327,7 @@ Ask "what do you use about me here?". You get one list: how your agent talks to 
 ### What a scheduled run may not change
 
 - **It can't change how your brain works.** While a job runs, the `brain` command refuses to change your settings, what is switched on, your modules, the schedule, your linked folders and the brain's version. The run writes no rule and no memory, and it never reads your mail.
+- **With Claude Code, a tool you haven't allowed is refused** (from 0.21.0), and its file tools write only in your brain and in the brain's own working folders. The commands it runs in the shell aren't held to those folders. The folder limit needs Claude Code 2.1.314 or later.
 - **What it changed is checked.** After a run, the files it changed are compared with the list you saw before your yes. Any other file is named: "The catch-up … changed files it may not".
 - **What a catch-up took in is counted.** The `brain` command lists what it found ready and how each item ended. When a run leaves something out, you are told ("The catch-up … didn't account for everything: 1 input left out"), and the next one goes on from there.
 - **What needs you waits** for your next session: the run decides nothing you haven't decided.
