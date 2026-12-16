@@ -155,7 +155,7 @@ Each capability has one main pillar and any others it clearly serves. **Merged**
 | 9.1 | `brain status` and the operation log | X1 | – | Released |
 | 9.2 | Warnings you can acknowledge, and a status line with what waits | X1 | B1 | Merged |
 | 9.3 | "What do you use about me here?": the memories and rules that reach a folder | X4 | B3 | Merged |
-| 9.4 | Switches for each app the brain may reach, off by default (no app uses them yet) | C3 | X2 | Merged |
+| 9.4 | Switches for each app the brain may reach, off by default: every connected source needs its own on before a pull ([capture-and-review.md](../spec/capture-and-review.md) §14.1) | C3 | X2 | Merged |
 | 9.5 | A secret scan before each commit, and the schedule's token in the system's secure store | X2 | – | Merged |
 | 9.6 | A problem report with names, paths and ids removed | B5 | X2 | Merged |
 | 9.7 | An end-to-end run in Claude Code and Codex, and retrieval quality gates | B5 | – | Released |
