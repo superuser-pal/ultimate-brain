@@ -8,7 +8,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { setUpgradeHooksForTests } from "../src/commands/upgrade.ts";
-import { gitContext, ignoredPaths } from "../src/lib/upgrade-git.ts";
+import { gitContext, headBytes, ignoredPaths } from "../src/lib/upgrade-git.ts";
 import { brain, initCopy } from "./helpers.ts";
 
 const NOW = "2026-12-03T10:22:00Z";
@@ -425,4 +425,46 @@ test("upgrade refuses GIT_UNREADABLE when HEAD's branch is damaged or its commit
     assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
     assert.equal(await readFile(join(target, SKILL), "utf8"), "drift\n");
   }
+});
+
+test("upgrade refuses GIT_UNREADABLE for a damaged index, a setting only status reads, and a .git that says it has no work tree", async (context) => {
+  const { home, target, write } = await gitBrain(context);
+  await unrelatedWork(target, write);
+  const index = join(target, ".git", "index");
+  const config = join(target, ".git", "config");
+  const good = { index: await readFile(index), config: await readFile(config) };
+  const before = await bytes(target, [SKILL, LOG, "notes.txt"]);
+  const cases: Array<[RegExp, () => Promise<unknown>]> = [
+    [/index/, () => writeFile(index, "broken")],
+    [/untracked files mode/i, () => git(target, ["config", "status.showUntrackedFiles", "sideways"])],
+    [/core\.bare/, () => git(target, ["config", "core.bare", "true"])],
+  ];
+  for (const [reason, damage] of cases) {
+    await damage();
+    const damaged = await bytes(target, [".git/index", ".git/config"]);
+    for (const extra of [[], ["--dry-run"]]) {
+      const refused = await run(home, target, ...extra);
+      assert.deepEqual([refused.code, refused.json.error.code], [5, "GIT_UNREADABLE"], refused.stdout);
+      assert.match(refused.json.error.details.reason, reason);
+    }
+    assert.deepEqual(await bytes(target, [".git/index", ".git/config"]), damaged);
+    assert.deepEqual(await bytes(target, [SKILL, LOG, "notes.txt"]), before);
+    await writeFile(index, good.index);
+    await writeFile(config, good.config);
+  }
+});
+
+test("headBytes: a path that isn't in the commit is null, and a committed text Git can't read is GIT_UNREADABLE", async (context) => {
+  const root = await emptyRepo(context);
+  await mkdir(join(root, "folder"));
+  await writeFile(join(root, "folder", "kept.md"), "kept\n");
+  await git(root, ["add", "."]);
+  await git(root, ["-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-qm", "one"]);
+  const at = (await gitContext(root))!;
+  assert.equal((await headBytes(root, at, "folder/kept.md"))?.toString("utf8"), "kept\n");
+  assert.equal(await headBytes(root, at, "folder/new.md"), null);
+  assert.equal(await headBytes(root, at, "folder"), null);
+  const blob = (await git(root, ["rev-parse", "HEAD:folder/kept.md"])).trim();
+  await rm(join(root, ".git", "objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+  await assert.rejects(headBytes(root, at, "folder/kept.md"), { code: "GIT_UNREADABLE" });
 });

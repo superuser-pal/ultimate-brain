@@ -345,6 +345,8 @@ export const upgradeCommand: Command = {
     if (agreedRefusal !== null) wouldRefuse ??= "AGREED_UNREADABLE";
     const home = homeOf(environment.env);
     const projects = await planProjects({ brainRoot: root, config: brain!.config, notes: scanned.notes, manifest: manifest!, folder: pkg.folder, homeDirectory: environment.homeDirectory, home });
+    const files = [...footprint.files.keys()].sort(compare);
+    let entriesBefore = new Map<string, string>();
     let done: Written[] = [];
     if (!dryRun && written.length > 0) {
       await hooks.afterPlanning?.();
@@ -353,6 +355,7 @@ export const upgradeCommand: Command = {
         const again = moved === null ? await readStatus(root, context) : null;
         const changed = moved ?? (again === null ? null : firstStatusChange(status!, again)) ?? firstChange(plannedFrom!, await fingerprint(root, [...footprint.files.keys()]));
         if (changed !== null) throw new BrainError("BRAIN_CHANGED", `The brain changed while the upgrade was planning (${changed}). Nothing was written; run brain upgrade again.`);
+        entriesBefore = await indexEntries(root, context, files);
       }
       done = await writeChanges(root, written);
       for (const [folder, self] of prune) await pruneEmpty(join(root, folder), self);
@@ -372,9 +375,7 @@ export const upgradeCommand: Command = {
     let commit: string | null = null;
     let pushed = false;
     if (!dryRun && written.length > 0 && context !== null) {
-      const files = [...footprint.files.keys()].sort(compare);
-      const before = await indexEntries(root, context, files);
-      const paths = files.filter((path) => before.has(path) || existsSync(join(root, path)));
+      const paths = files.filter((path) => entriesBefore.has(path) || existsSync(join(root, path)));
       try {
         await hooks.beforeCommit?.();
         if ((await headCommit(root)) !== context.head) throw new Error("HEAD moved since the upgrade planned");
@@ -384,7 +385,7 @@ export const upgradeCommand: Command = {
       } catch (error) {
         const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? (error instanceof Error ? error.message : String(error));
         const left = await undoWrites(root, done, [...footprint.folders]);
-        await restoreIndex(root, context, paths, before);
+        await restoreIndex(root, context, paths, entriesBefore);
         throw new BrainError("UPGRADE_NOT_COMMITTED", [
           `Git didn't commit the upgrade (${reason}). Nothing of the upgrade was kept, and your own changes are untouched. Fix the cause, then run brain upgrade again.`,
           ...(left.length > 0 ? [`These files were changed since the upgrade wrote them and were left as they are: ${left.join(", ")}.`] : []),
