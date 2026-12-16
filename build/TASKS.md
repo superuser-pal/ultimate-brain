@@ -144,6 +144,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `done` (#702) |
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
+| CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -351,6 +352,24 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - Relative links resolve from TASKS.md and HISTORY.md.
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
+
+### CC-571 · The scheduled run's write check sees a moved file (#603) · `done` (#699)
+**Release:** 0.21.0
+**Changelog:** The check of what a scheduled run wrote now sees a file the run moved from a place its job may not write, and, in a brain with no commit before the run, every commit the run made.
+**Output:** from #603, found by the review of #598 (CC-506). `changedSince` in `src/lib/write-list.ts` reads the run's commits with `git diff --name-only`, and with Git's rename detection a file moved from outside the job's write list to inside it shows only its new path, so the check passes (0142 §3.1: a check that can't see never passes). Contract first, in spec/cli/schedule.md §5.21.5: a moved file is two changed paths, the old and the new, and both reads of changed paths turn rename detection off. Every other read of changed paths in that file is tried for the same hole, and only what a test shows is wrong is fixed:
+- **The working tree's status** cuts three letters from the old path of a move that Git marks in the second column (the new path marked with `git add -N`), so `my-knowledge/x.md` reads as `knowledge/x.md` and passes.
+- **A repository with no commit before the run** is read from its last commit alone, so a path written in an earlier commit of the run passes.
+- **A copy and a deletion** are read right, and keep a test.
+
+No other behaviour changes, and it is the same on macOS and Windows.
+**Acceptance:**
+- A test shows that a file a commit moves from outside the list to inside it, unchanged or edited, is reported at its old path; it fails on `main`. A file moved inside the list is not reported, and a file moved out of the list is reported at its new path.
+- A test shows that a move left uncommitted, staged or not or with only its new path marked to add, is reported at its whole old path, and that a move made before the run and left alone is not.
+- A test shows that, with no commit before the run, a path written in the first of the run's two commits is reported.
+- Tests show that a copy from outside the list is not reported when its source is unchanged, and that a deletion outside the list is, committed or not.
+- The earlier tests of `tests/run-due.test.ts` pass unchanged, so an ordinary run passes as before.
+- spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
+- `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
