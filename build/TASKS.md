@@ -158,7 +158,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `todo` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `todo` |
-| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
+| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `done` (#735) |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
 | CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `todo` |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
@@ -511,7 +511,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
-### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `in progress`
+### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `done` (#735)
 **Release:** 0.21.0
 **Changelog:** `brain upgrade` changes nothing when it can't tell the state of your Git repository, and still works in a folder that has none.
 **Output:** CC-539 made a failed read a failure. This task proves it on the packed CLI before the finding closes. Write one package-level check per case, run it on the 0.21.0 candidate and fix any failure left within this scope. An unknown Git state stops the upgrade before any change. A verified folder without Git keeps today's behavior.
