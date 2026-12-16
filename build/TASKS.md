@@ -142,7 +142,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
 | CC-566 | Plan the three check fixes from the 0.20.0 build's retro | this plan | after 0.20.0 is released | `done` (#690) |
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `done` (#702) |
-| CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
+| CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `done` (#704) |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
 | CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
@@ -322,7 +322,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 The same for Codex, and on macOS and Windows.
 **Acceptance:** tests with a stand-in agent show: a failed login refuses before any Notion call, with exit 3 and the login command; a login that answers lets the run start; a run of scenarios without a model makes no model call; a login that fails at the second session makes that session and the later ones unavailable; `catch-up-attended` and `r-publish-without-pull` don't pass on an empty or failed session, and still pass on a real one that wrote nothing. The earlier tests of `tests/e2e-run.test.mjs` pass. `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-568 · Judge a saved end-to-end run again without running it · `todo`
+### CC-568 · Judge a saved end-to-end run again without running it · `done` (#704)
 **Release:** 0.21.0
 **Changelog:** development only: a saved end-to-end run can be judged again after a fix to its checks, with no model session and no call to Notion.
 **Output:** Three times in 0.20.0's candidates a check misread what the agent did: filtered queries counted as writes (CC-557), an option's value and a search pattern taken for a path (CC-559), and the false positives of #673. Each fix was tried by hand on the saved files. Contract first, in eval/e2e/README.md: one command reads a run's folder and judges each saved session again with the current code, from its `trace.jsonl`, `notion-calls.log` and `session.json`.
