@@ -7,6 +7,7 @@
 **Keeps:** [0015](0015-notion-access-via-mcp.md); [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2 and §3 (no item twice; no new token the product holds); [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) §6 (the scheduled catch-up reads a connected Notion database's marked rows); the file dedupe of 0032, Drive's included
 **Amended by:** [0151](0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) (2026-12-15; 0.21.0): §2: a version replaces only a source of its own key, a Drive file excepted; Teams messages and Google Calendar events follow the rule
 **Amended by:** [0154](0154-an-unnamed-capture-is-known-by-its-row.md) (2026-12-15; 0.21.0): §2's rule also covers a capture with no text of its own
+**Amended by:** [0161](0161-a-changed-drive-file-is-compared-with-the-version-it-replaces.md) (2026-12-16; 0.21.0): §2: a Drive file's version is compared only with the version it replaces; its first pull keeps the rule
 
 ## Context
 
