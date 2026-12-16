@@ -135,24 +135,25 @@ async function commitTargets(root: string, context: GitContext, targets: readonl
   const subject = `pack: ${destination}`;
   const before = await readable(root, () => indexEntries(root, context, paths));
   let staged = before;
-  let made: string | null = null;
+  let made: string | null | "unknown" = null;
   try {
     if ((await headCommit(root)) !== context.head) throw new Error("HEAD moved since the pack was checked");
     staged = await stageOnly(root, context, paths);
     const { entries } = await readStatus(root, context);
     if (!entries.some(({ path }) => paths.includes(path))) return null;
     const refused = await commitOnly(root, paths, `${subject}\n\n${targets.map(recordLine).join("\n")}`).then(() => null, (error: unknown) => error);
-    made = await headCommit(root);
-    if (made === context.head) throw refused ?? new Error("Git made no commit");
-    await verifyCommit(root, context, made!, subject, targets);
-    return (await git(root, ["rev-parse", "--short", made!])).stdout.toString("utf8").trim();
+    made = await headCommit(root).catch(() => "unknown");
+    if (made === "unknown") throw refused ?? new Error("Git's history can't be read");
+    if (made === null || made === context.head) throw refused ?? new Error("Git made no commit");
+    await verifyCommit(root, context, made, subject, targets);
+    return (await git(root, ["rev-parse", "--short", made])).stdout.toString("utf8").trim();
   } catch (error) {
-    const undone = made === null || made === context.head ? null : await undoCommit(root, context, made, subject);
+    const undone = made === null || made === context.head ? null : made === "unknown" ? made : await undoCommit(root, context, made, subject);
     const left: Unresolved[] = await restoreIndex(root, context, paths, before, staged).catch(() => [{ path: "the staging area", reason: "unreadable" }]);
     const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? told(error);
     throw new BrainError("PACK_NOT_COMMITTED", [
       `The pack wasn't committed (${reason}).`,
-      ...(undone === true ? ["The commit was undone."] : undone === false ? [`Commit ${made} couldn't be undone. It wasn't pushed: look at it before the next push.`] : []),
+      ...(undone === true ? ["The commit was undone."] : undone === false ? [`Commit ${made} couldn't be undone. It wasn't pushed: look at it before the next push.`] : undone === "unknown" ? ["Whether a commit was made isn't known, since Git's history can't be read. Nothing was pushed."] : []),
       ...(left.length === 0 ? [] : [`What Git has staged isn't as it was: ${namedPaths(left)}. ${unstageCommand(left, context.head === null) || "Look at `git status`"}.`]),
     ].join(" "), { reason, undone, staging_restored: left.length === 0 });
   }

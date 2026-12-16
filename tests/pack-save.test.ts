@@ -331,6 +331,17 @@ test("a staging area that can't be set back is named with the command that clear
   assert.equal(git(dir, "status", "--porcelain", "--", "packs"), "");
 });
 
+test("when Git's history can't be read after the attempt, whether a commit was made is said to be unknown", async (context) => {
+  const dir = await gitBrain(context);
+  const head = read(dir, ".git/HEAD");
+  await hook(dir, "pre-commit", "echo 'ref: nowhere' > .git/HEAD", "echo 'no commits today' >&2", "exit 1");
+  const error = await refused(dir, ["claude"], "PACK_NOT_COMMITTED");
+  assert.deepEqual(error.details, { reason: "no commits today", undone: "unknown", staging_restored: false });
+  assert.match(error.message, /Whether a commit was made isn't known/);
+  assert.equal(there(dir, "packs"), false);
+  await writeFile(join(dir, ".git/HEAD"), head);
+});
+
 test("Git's state: a merge, an ignored pack and no identity refuse before any write; a detached HEAD and a first commit go on", async (context) => {
   const dir = await gitBrain(context);
   const head = git(dir, "rev-parse", "HEAD");
