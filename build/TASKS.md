@@ -850,7 +850,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 - Scenarios (`since` 0.22.0) give CC-593 the same cases to run in both agents.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-628 · Plan the Notion space work: databases you keep repaired in 0.22.0, your own changes after 1.0.0 · `in progress`
+### CC-628 · Plan the Notion space work: databases you keep repaired in 0.22.0, your own changes after 1.0.0 · `done` (#747)
 **Release:** 0.22.0
 **Changelog:** development only: 0.22.0 gains the repairs to the databases you keep, and your own changes to your Notion space are placed after 1.0.0.
 **Output:** planning only, from the author's answers of 2026-12-16 to two adversarial reviews: decision [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md), its "Amended by" lines in 0022, 0134, 0142 and 0145, the rows of CC-629 to CC-631, a paragraph in CC-529 and CC-530, 0.22.0's line in `AGENTS.md`, this file and `docs/roadmap.md`, the two features after 1.0.0 in `docs/roadmap.md`, and Architect in `docs/v2-ideas.md`.
