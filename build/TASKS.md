@@ -122,6 +122,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-461 | Connected sources pulled on a schedule: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `done` (#698) |
 | CC-462 | Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `spec/schema.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `done` (#703) |
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, the fork | after 0.20.0 is released, with CC-499's numbers and the author's answer first | `todo` |
+| CC-572 | Two unnamed Inbox rows with files keep both files (#635, #636 point 2) | `spec/cli/note-new.md`, `spec/capture-and-review.md`, `src/lib/note-new.ts`, `tests/` | after CC-461 | `done` (#707) |
 | CC-563 | Plan the gateway evaluation and the checks through beta | this plan, docs/roadmap.md | before the gateway evaluation | `done` (#681) |
 | CC-570 | Close 0.20.0: its section to HISTORY.md, U-44 and U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.20.0 is released | `done` (#692) |
 | CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `done` (#700) |
@@ -168,6 +169,20 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Changelog:** development only: the rules block's Write path and Product files sections are tried in a file the writing skills load, with the block kept whole until a scenario shows it is safe.
 **Output:** first the author's answer on CC-499's numbers: whether the split is worth making. Then, per [0139](../decisions/0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3: one product file holding Write path and Product files and findings, loaded by the skills that write, written by `brain upgrade` (`spec/cli.md` §5.15), with one line in the block pointing to it; during the trial the block keeps both sections as well. A scenario per agent, `since` 0.21.0: a write asked for with no skill loaded ends with `brain index`, `brain views`, `brain lint` and a commit on the working branch. The sections leave the block only in a later commit of this task, after the scenario passes on a candidate in Claude Code and in Codex and the author says so; otherwise the block stays whole and this row closes with its evidence.
 **Acceptance:** the author's answer is in the PR; no commit removes text from the block before the scenario's pass on a candidate and the author's yes are linked in the PR; the product block stays within 2,500 words throughout (0133 §8); CC-499's baseline moves with the change, down or not at all; a brain upgraded during the trial reads the same rules as before; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
+
+### CC-572 · Two unnamed Inbox rows with files keep both files (#635, #636 point 2) · `done` (#707)
+**Release:** 0.21.0
+**Changelog:** Two Inbox rows you leave unnamed, each with its own file, are both taken in with their files; before, the second row and its file could be skipped as a repeat of the first.
+**Found by:** #632's review (#635, #636). Confirmed on a synthetic brain, 2026-12-15: of two rows named "Untitled", one with `scan.pdf` and one with `invoice.pdf`, the second is skipped as `DUPLICATE_SOURCE`, closes as a duplicate of the first, the run says it is complete, and neither the row's key nor its file is in the brain. Written in one batch with its file, the second row stops the whole batch instead. A page body that is only an empty block (`<empty-block/>`) counts as text, so an empty row with one is taken in.
+**Output:** contract first. (1) Decision [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md), which extends 0150 §2's rule to a capture with no text of its own: it is compared by its row's key, and a version of it only with the source it replaces. (2) `spec/cli/note-new.md` and `spec/capture-and-review.md`: that rule, and what counts as no text: Notion's `<empty-block/>` alone on its line is blank, any other mark is text. (3) `src/lib/note-new.ts` on 0150's condition, with no second mechanism. The skills need no change. Point 1 of #636 was already fixed in #632.
+**Acceptance:**
+- The contract commit comes before the code.
+- Two unnamed rows with one file each, on the whole path: both captures are written, each file's `attached_to` is its own row's source, both rows close as taken, and both are rendered to their own pages.
+- The same holds in one batch, for every default name and for a blank text.
+- A row that comes in twice is taken once; read again with `replaces`, the same text adds nothing and a changed one is a version.
+- Two captures with the same text of their own are still one source, and one file on two rows is still one file.
+- A capture whose text is only `<empty-block/>`, with or without a default name, and no file is refused as `EMPTY_CAPTURE`; `#`, `-`, `***`, `<br>` and `&nbsp;` are text.
+- `tests/empty-capture.test.ts`, `tests/inputs.test.ts`, `tests/pull.test.ts` and `tests/note.test.ts`, `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ### CC-564 · Twelve questions for the gateway · `done` (#700)
 **Release:** 0.21.0
