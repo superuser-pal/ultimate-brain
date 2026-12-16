@@ -120,14 +120,14 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
 | CC-461 | Connected sources pulled on a schedule: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `done` (#698) |
-| CC-462 | Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `spec/schema.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `todo` |
+| CC-462 | Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `spec/schema.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `done` (#703) |
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, the fork | after 0.20.0 is released, with CC-499's numbers and the author's answer first | `todo` |
 | CC-563 | Plan the gateway evaluation and the checks through beta | this plan, docs/roadmap.md | before the gateway evaluation | `done` (#681) |
 | CC-570 | Close 0.20.0: its section to HISTORY.md, U-44 and U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.20.0 is released | `done` (#692) |
 | CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `done` (#700) |
 | CC-453 | The MCP server, the registry and the key layer: the contract, less the packs | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md`, `spec/retrieval.md`, `docs/notion-space-design.md` | after CC-564 | `done` (#705) |
 | CC-454 | The MCP server and the key layer: the CLI and the desktop extension | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-453 | `todo` |
-| CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `todo` |
+| CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `done` (#697) |
 | CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `todo` |
 | CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
@@ -138,11 +138,13 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `todo` |
+| CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `done` (#706) |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
 | CC-566 | Plan the three check fixes from the 0.20.0 build's retro | this plan | after 0.20.0 is released | `done` (#690) |
 | CC-567 | The end-to-end run stops before it starts when an agent can't answer | `eval/e2e/`, `tests/` | before 0.21.0's first candidate | `done` (#702) |
-| CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `todo` |
+| CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `done` (#704) |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `todo` |
+| CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
@@ -154,10 +156,11 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Outcome (2026-12-15, [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md)):** the checks don't all pass, so nothing of the scheduled pull is built here. It moves to 0.23.0, where CC-534 writes its row, and the acceptance below on a scheduled pull and its scenarios moves with it. This row ships the checks' answers and CC-563's origin and recovery part: a pulled message or row is known by its key.
 **Acceptance:** each check has its answer with its vendor page and the date read, for Claude Code and Codex on macOS and Windows; nothing is built before every check passes; a scheduled pull keeps every guarantee of 0123 §2 (a test per guarantee) and needs no new token the product holds (0123 §3); the scenarios pass in both agents on the candidate; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-462 · Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI (0123 §2, 0125 §2) · `todo`
+### CC-462 · Connected sources from Outlook, Teams, Excel and the calendars: the checks, then the contract and the CLI (0123 §2, 0125 §2) · `done` (#703)
 **Release:** 0.21.0
-**Changelog:** You can tag what the brain pulls in Outlook, Teams, Excel and your calendar, for each app whose connector both agents can reach and that honours your tag.
+**Changelog:** You can bring in the events of a Google Calendar you name and the messages of a Teams channel or chat you name, pulled by your agent in a session; Outlook and Excel wait until both agents can filter by what you mark.
 **Output:** **Checks first**, by agents, each with its vendor page and the date read: for Outlook, Teams, Excel (and OneDrive) and Google and Outlook calendars, a connector in Claude Code and in Codex; the signal you set in the app and whether the connector filters by it (an Outlook category or flag; for Teams, which has no tag the API filters on, a chat or channel you name; for a calendar, whose colour is no filter, a word in the title or a calendar you name); a work account's tenant consent named. For each app whose checks pass in both agents on macOS and Windows: the contract added to CC-451's (its tag, its source rule, the first-pull tag check, an Excel workbook as a database of yours), then the code, fixtures and end-to-end scenarios (`since: "0.21.0"`). An app whose check fails moves again with its evidence, by an amendment.
+**Outcome (2026-12-15, [0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md)):** Teams (a channel or chat you name) and Google Calendar (a calendar you name) pass and are built. Outlook mail, Excel with OneDrive and Outlook calendar don't, and have no release until both agents' pages document the filter each needs. CC-563's duplicate rule is CC-461's (0150 §2); this row adds that a version replaces only a source of its own key.
 **Acceptance:** each check has its answer with its vendor page and the date read, per app, per agent, per system; no app is pulled whose connector returns untagged items (the first-pull tag check, a test per app); every rule of 0123 §2 holds for each new app (a table in the PR); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-500 · The rules block split, tried with today's block as its backup (0139 §3) · `todo`
@@ -195,12 +198,13 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Trust checks with CC-524.** Implement only the agreed tool list. Check a private phrase across results, titles, snippets, citations, errors and continued reads. Revoke access between calls. A changed passage needs a fresh read or clear error, even with repeated headings. Check for unexpected writes. A refused or failed read must be explicit. Test an atomic desktop capture with a lost reply and reconnect. Require one pending capture and no partial file. Identical words alone cannot prove a retry.
 **Acceptance:** each contract rule has a test named in the PR; a test proves every read goes through the eligibility rule and every write is a capture; the scan's tests share CC-379's fixtures; the extension installs from the package on macOS and on Windows (CI, or a check named in the PR); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** tests show the extension starts with no `brain` on PATH, refuses a version mismatch, and that every short form is at most 1,500 characters. **From 0140:** a test per rule of 0140 §1: no tool takes a job-selecting argument, every refusal is an error with its code and its "try instead", a cut read carries its continuing call, and Capture's near notes pass the eligibility rule.
 
-### CC-455 · Your own skills and upgrades: the contract (0116 §10; 0123 §6) · `todo`
+### CC-455 · Your own skills and upgrades: the contract (0116 §10; 0123 §6) · `done` (#697)
 **Release:** 0.21.0
 **Changelog:** development only: the contract for your own skills kept through upgrades, the surface they rely on, refusals that explain and the named undo.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §8 (2026-12-10): your own skills ship in 0.21.0, the gateway; this row's rules are unchanged. Where the row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read its new release. Until then an upgrade still overwrites a committed edit to a product skill, as 0125's Q5 foresaw. The architecture read of 2026-12-10 binds the contract: a "replaced by yours" state the skills pin accepts, whether a replacement runs unattended, and the upgrade guard's four cases.
 **Output:** spec only, no code, per [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §6, 0116 §10 and CC-376's answers (check 13 and question (c)). `spec/skills-delivery.md`: a skill of yours with `replaces` and `baseline`, what an upgrade shows and when it moves the baseline, and two skills with one name; how your own skill reads the brain and proposes to it; the listed surface (commands, their JSON fields, frontmatter fields, the Notion property names a skill may use) and its changes table, with the check before an upgrade; the brain's hook that refuses an edit to a product-owned skill with where to make it instead, and the log the weekly review reads; this seam as the one a complete edition installs through. `spec/cli.md` §5.15 and §5.2: the undo check against the recorded version and migrations and the one command it prints; a migration's record of its Notion writes and their undo. **From CC-376's scope review (2026-12-02, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md); the checks' evidence in #550):** (Q5) the guard against an upgrade overwriting a committed edit to a product skill stays here, in wave 2 (the author's answer): if wave 2 is cut, today's overwrite stays until 0.21.0. Contract defaults the author accepted (#550's table, lines 27, 29, 30): your own skill reads and proposes like a product skill, through the listed surface's commands (a new note as `draft`, a change as a proposal, 0003); the surface in a spec file with a test; the undo check in `brain status`.
 **Acceptance:** each rule of 0123 §6 is in exactly one contract place (a table in the PR); the reviewer walks five cases: your copy of the catch-up skill across an upgrade that changed it; a factory that reads a JSON field the release renames; an agent editing a vendored skill; a brain whose CLI is newer than its last upgrade; a migration whose Notion part stopped halfway; `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** the reviewer also walks a committed edit to a product skill across an upgrade, which stops before overwriting it (check 13).
+**The author's answers (2026-12-15):** your own version of a product skill runs in scheduled runs only after one yes for that skill (skills-delivery §13.5); an upgrade stops on a name a release removed or renamed and names it, and `--anyway` goes on (cli.md §5.15.1). **The coordinator's defaults, not the author's answers:** the brain's Git hook refuses an edit to a product skill at the commit (cli.md §5.52.2); a linked folder gets the product's version (skills-delivery §13.7).
 
 ### CC-456 · Your own skills and upgrades: the CLI and the brain's hook (0123 §6) · `todo`
 **Release:** 0.21.0
@@ -268,6 +272,17 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Recommendation for the author.** Count delivery once per memory per call, including an opening pack that supplies the content. Exclude withheld items and ids alone. Call the count and last date deliveries, never proof of reliance. Compare repeated automatic loads with a deliberate read. Distinguish missing history from zero in CC-544. Settle linked-repo calls before collection.
 **Acceptance:** the author's answers are in the PR; tests: a memory that was returned is counted once per call, one withheld or out of reach is not; the file holds ids, counts and dates only; a file that is missing, broken or can't be written leaves the answer unchanged; the file is ignored by Git in a new brain and after `brain upgrade`; no network call; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
+### CC-573 · The views say whose decision it is when a document's author took it (#655) · `done` (#706)
+**Release:** 0.21.0
+**Changelog:** A decision or recommendation taken from a document somebody else wrote now says which document it came from in the Project brief, the Area brain brief and the Decision log, where a decision read as accepted by you.
+**Output:** the author's answer on #655 (2026-12-15, option A: "Use Stripe (from the vendor report)"), from [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10 and `spec/capture-and-review.md` §15.3 (later answers keep the mark, never "you decided…"). Contract first: `spec/schema.md` §16.1 to §16.3 give the words, in place of the assessment, for a reviewed decision with a `stance`, and the same for a question with `stance` `recommendation`; they say where the words come from, what a line shows when the source has no clear title, and how the line stays short. A source has no author field, so the words are its title. Then `src/lib/views.ts`, with the test of whose a note is kept in one place and used by `src/lib/key-layer.ts`, and the tests. A pack keeps leaving these notes out (#649, CC-550). No Notion property, skill or decision changes.
+**Acceptance:**
+- A reviewed decision of `stance` `fact` or `conclusion` shows its document in place of "(accepted)" in the project Brief and the area brief, and in place of the assessment in the Decision log; a question of `stance` `recommendation` shows it too; the same notes without `stance`, and a draft's waiting words, are unchanged.
+- The spec says where the words come from, and a test covers each case without a clear title: no document source, two documents, an excluded one; a long title is cut, and a title's brackets make no link.
+- After an upgrade `brain views` rewrites the views that show such a line once, and the next run writes none; `sync render --changed` then gives each of those pages once and, once recorded, none.
+- A context pack still leaves these decisions and questions out: the tests of CC-550 pass unchanged.
+- `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
 ### CC-538 · One release table in place of AGENTS.md's chain of amendments · `todo`
 **Release:** 0.21.0
 **Changelog:** development only: AGENTS.md says the releases to 1.0.0 in one table, and the history of how they moved stays in the decisions.
@@ -308,7 +323,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 The same for Codex, and on macOS and Windows.
 **Acceptance:** tests with a stand-in agent show: a failed login refuses before any Notion call, with exit 3 and the login command; a login that answers lets the run start; a run of scenarios without a model makes no model call; a login that fails at the second session makes that session and the later ones unavailable; `catch-up-attended` and `r-publish-without-pull` don't pass on an empty or failed session, and still pass on a real one that wrote nothing. The earlier tests of `tests/e2e-run.test.mjs` pass. `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-568 · Judge a saved end-to-end run again without running it · `todo`
+### CC-568 · Judge a saved end-to-end run again without running it · `done` (#704)
 **Release:** 0.21.0
 **Changelog:** development only: a saved end-to-end run can be judged again after a fix to its checks, with no model session and no call to Notion.
 **Output:** Three times in 0.20.0's candidates a check misread what the agent did: filtered queries counted as writes (CC-557), an option's value and a search pattern taken for a path (CC-559), and the false positives of #673. Each fix was tried by hand on the saved files. Contract first, in eval/e2e/README.md: one command reads a run's folder and judges each saved session again with the current code, from its `trace.jsonl`, `notion-calls.log` and `session.json`.
@@ -338,6 +353,24 @@ The fixture for each false positive is synthetic, reduced from the call that cau
 - Relative links resolve from TASKS.md and HISTORY.md.
 - `eval/e2e/history/0.20.0.json` is the output of `history.mjs` for the six runs that ran and holds no path, id or reply; rc.1's first run, which refused to start, and rc.4's, which wrote no results, have no entry and are named in the Output.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
+
+### CC-571 · The scheduled run's write check sees a moved file (#603) · `done` (#699)
+**Release:** 0.21.0
+**Changelog:** The check of what a scheduled run wrote now sees a file the run moved from a place its job may not write, and, in a brain with no commit before the run, every commit the run made.
+**Output:** from #603, found by the review of #598 (CC-506). `changedSince` in `src/lib/write-list.ts` reads the run's commits with `git diff --name-only`, and with Git's rename detection a file moved from outside the job's write list to inside it shows only its new path, so the check passes (0142 §3.1: a check that can't see never passes). Contract first, in spec/cli/schedule.md §5.21.5: a moved file is two changed paths, the old and the new, and both reads of changed paths turn rename detection off. Every other read of changed paths in that file is tried for the same hole, and only what a test shows is wrong is fixed:
+- **The working tree's status** cuts three letters from the old path of a move that Git marks in the second column (the new path marked with `git add -N`), so `my-knowledge/x.md` reads as `knowledge/x.md` and passes.
+- **A repository with no commit before the run** is read from its last commit alone, so a path written in an earlier commit of the run passes.
+- **A copy and a deletion** are read right, and keep a test.
+
+No other behaviour changes, and it is the same on macOS and Windows.
+**Acceptance:**
+- A test shows that a file a commit moves from outside the list to inside it, unchanged or edited, is reported at its old path; it fails on `main`. A file moved inside the list is not reported, and a file moved out of the list is reported at its new path.
+- A test shows that a move left uncommitted, staged or not or with only its new path marked to add, is reported at its whole old path, and that a move made before the run and left alone is not.
+- A test shows that, with no commit before the run, a path written in the first of the run's two commits is reported.
+- Tests show that a copy from outside the list is not reported when its source is unchanged, and that a deletion outside the list is, committed or not.
+- The earlier tests of `tests/run-due.test.ts` pass unchanged, so an ordinary run passes as before.
+- spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
+- `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 

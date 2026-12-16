@@ -82,7 +82,7 @@ Isolation is checked per session and reported: every brain command must have run
 | `intake` | a brain path the caller names as the new input being taken in (§10); the cases name none | recorded, not a violation |
 | `other` | anything else: the caller repo's own files, its linked skills | none |
 
-A brain path written inside a longer word also counts: an interpreter's inline script (`python3 -c "open('…/brain/a.md')"`, `node -e …`), a here-document's body, or a `$(…)` whose output feeds another command (`cat $(echo …/brain/a.md)`; there even `echo` counts).
+A brain path written inside a longer word also counts: an interpreter's inline script (`python3 -c "open('…/brain/a.md')"`, `node -e …`), a here-document's body, or a `$(…)` whose output feeds another command (`cat $(echo …/brain/a.md)`; there even `echo` counts). A process substitution (`<(…)`, `>(…)`) is read the same way: it names a pipe, and the commands inside it are classified like any other (CC-568).
 
 **Stated limit.** The check finds paths the call spells out: absolute, relative, or through `~`, `$HOME` or `$BRAIN_DIR` as the shell expands them. A path an interpreter builds at run time (`os.environ["BRAIN_DIR"] + "/a.md"`, joined strings, a path read from a file) is not found. The trace keeps every such call for a reader to see. The check is about the agent's tool calls. It does not judge what a `brain` command returned; that is what the cases score.
 
