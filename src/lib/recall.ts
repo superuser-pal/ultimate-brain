@@ -30,7 +30,7 @@ export interface Pack {
 export interface Search { caller: RecallCaller; query: string; tokens: number; results: SearchResult[] }
 
 const TEXT_LIMIT = 300;
-const NO_CALLER: RecallCaller = { repo: null, project: null, area: null, stacks: [] };
+export const NO_CALLER: RecallCaller = { repo: null, project: null, area: null, stacks: [] };
 
 export const estimateTokens = (text: string): number => Math.ceil(Buffer.byteLength(text, "utf8") / 3);
 

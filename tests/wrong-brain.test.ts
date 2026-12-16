@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { COMMANDS, runCli } from "../src/cli.ts";
-import { READING_COMMANDS, WRITING_COMMANDS } from "../src/lib/command-lists.ts";
+import { ANSWER_COMMANDS, READING_COMMANDS, WRITING_COMMANDS } from "../src/lib/command-lists.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
@@ -164,4 +164,9 @@ test("a job's writing command that would change another brain stops", async (con
   const run = await cli(w, w.other, [...LOG, "--json"], JOB);
   assert.equal(run.json.error?.code, "WRONG_BRAIN");
   assert.equal(await bytesOf(w.configured, w.other), before);
+});
+
+test("every answer command is a reading one, and they are the three of cli.md §4.3", () => {
+  assert.deepEqual(ANSWER_COMMANDS, ["query", "reflect", "recall"]);
+  for (const name of ANSWER_COMMANDS) assert.ok(READING_COMMANDS.includes(name), name);
 });

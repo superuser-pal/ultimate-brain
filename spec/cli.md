@@ -249,6 +249,8 @@ Failure:
 | `AGREED_UNREADABLE` | 5 | `_agreed/state.json` cannot be read or fails its schema: the commands §5.10.1 names refuse rather than lose what was agreed (`lint` flags it, `agreed-state`; 0.20.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
+**`CAPTURES_UNREADABLE` is a warning, not an error** (0.21.0): `status`, when the folder of the captures from Claude Desktop is there and can't be read. `captures.waiting` is then `null`, never 0 ([status](cli/status.md), §5.54.6).
+
 Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report **per-item** results with their own `reason` codes, listed under each command.
 
 ### 3.6 Write safety
