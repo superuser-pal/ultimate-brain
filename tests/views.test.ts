@@ -3,6 +3,9 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import type { Note } from "../src/lib/notes.ts";
+import { deriveView } from "../src/lib/views.ts";
+import { put } from "./answers-world.ts";
 import { approveNote, fixtureCopy, FIXTURE_BRAIN } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
@@ -237,4 +240,131 @@ Use Auth0.
   const approved = await readFile(join(dir, DECISION_LOG), "utf8");
   assert.match(approved, /^- 2026-12-05 — \[Use Postgres row-level security\]\([^)]+\) — accepted$/m);
   assert.doesNotMatch(approved, /Use Postgres row-level security\]\([^)]+\) — waiting for your decision/);
+});
+
+const ACME = "prj-9x4t1b7e";
+const CLIENTS = "area-2m7c4h8n";
+const REPORT = "src-6k2v8n4t";
+
+const decisionBy = (dir: string, id: string, title: string, date: string, extra: Record<string, unknown>) =>
+  put(dir, `knowledge/decisions/${date}-${id}.md`, { id, type: "decision", title, summary: `${title}.`, lifecycle: "reviewed", date, assessment: "accepted", projects: [ACME], sources: [REPORT], created: date, updated: date, ...extra }, "## Decision\nYes.\n");
+const questionBy = (dir: string, id: string, title: string, created: string, extra: Record<string, unknown>) =>
+  put(dir, `knowledge/questions/${id}.md`, { id, type: "question", title, summary: `${title}.`, lifecycle: "reviewed", kind: "question", projects: [ACME], sources: [REPORT], created, updated: created, ...extra }, "Asked.\n");
+
+async function vendorReport(dir: string): Promise<void> {
+  const file = join(dir, "source.json");
+  await writeFile(file, JSON.stringify({ notes: [{ type: "source", id: REPORT, title: "Vendor report", frontmatter: { source_key: `file:sha256:${"a".repeat(64)}`, kind: "document", file_name: "vendor-report.md", converter: "verbatim" }, body: "Use Stripe.\n" }] }));
+  const run = await brain(["note", "new", "--input", file, "--brain", dir, "--now", NOW, "--json"]);
+  assert.equal(run.code, 0, run.stdout);
+  await rm(file);
+}
+
+async function documentDecisions(dir: string, marked = true): Promise<void> {
+  const stance = (value: string) => marked ? { stance: value } : {};
+  await decisionBy(dir, "dec-4h6j8k2m", "Use Stripe", "2026-12-05", stance("conclusion"));
+  await decisionBy(dir, "dec-5h6j8k2m", "Acme renewed", "2026-12-04", { ...stance("fact"), assessment: "contested" });
+  await decisionBy(dir, "dec-6h6j8k2m", "Use Paddle", "2026-12-02", { relations: [{ type: "supersedes", target: "dec-8h6j8k2m" }] });
+  await decisionBy(dir, "dec-7h6j8k2m", "Use Adyen", "2026-12-01", { ...stance("conclusion"), lifecycle: "draft" });
+  await decisionBy(dir, "dec-8h6j8k2m", "Use cheques", "2026-11-01", { ...stance("fact"), lifecycle: "archived", assessment: "superseded", valid_until: "2026-12-02", relations: [{ type: "superseded_by", target: "dec-6h6j8k2m" }] });
+  await questionBy(dir, "que-4h6j8k2m", "Move the launch to April?", "2026-12-05", stance("recommendation"));
+  await questionBy(dir, "que-5h6j8k2m", "Could the vendor close?", "2026-12-04", { ...stance("recommendation"), kind: "risk" });
+  await questionBy(dir, "que-6h6j8k2m", "Who signs?", "2026-12-03", {});
+}
+
+test("a decision or a recommendation from someone else's document names the document, in the Brief, the area Brief and the Decision log (schema §16.1 to §16.3)", async (context) => {
+  const dir = await fixtureCopy(context);
+  await vendorReport(dir);
+  await documentDecisions(dir);
+  const run = await brain(["views", "--brain", dir, "--now", NOW, "--json"]);
+  assert.equal(run.code, 0, run.stdout);
+
+  for (const path of [BRIEF, AREA_BRIEF]) {
+    const view = await readFile(join(dir, path), "utf8");
+    const lines = view.split("\n").map((line) => line.replace(/\]\([^)]+\)/, "]"));
+    const section = (heading: string) => lines.slice(lines.indexOf(heading) + 1, lines.indexOf("", lines.indexOf(heading)));
+    assert.deepEqual(section("## Recent decisions"), [
+      "- 2026-12-05 — [Use Stripe] (from Vendor report)",
+      "- 2026-12-04 — [Acme renewed] (from Vendor report, contested)",
+      "- 2026-12-02 — [Use Paddle] (accepted)",
+    ], path);
+    assert.deepEqual(lines.slice(lines.indexOf("## Open questions and risks") + 1).slice(0, 3), [
+      "- [Move the launch to April?] (from Vendor report)",
+      "- [Could the vendor close?] (risk, from Vendor report)",
+      "- [Who signs?]",
+    ], path);
+    assert.match(view, /^generated_from: \[.*src-6k2v8n4t.*\]$/m, path);
+  }
+  const log = await readFile(join(dir, DECISION_LOG), "utf8");
+  assert.match(log, /\[Use Stripe\]\([^)]+\) — from Vendor report$/m);
+  assert.match(log, /\[Acme renewed\]\([^)]+\) — from Vendor report, contested$/m);
+  assert.match(log, /\[Use Paddle\]\([^)]+\) — accepted — supersedes /);
+  assert.match(log, /\[Use Adyen\]\([^)]+\) — waiting for your decision$/m);
+  assert.match(log, /\[Use cheques\]\([^)]+\) — from Vendor report — superseded by \[Use Paddle\]/);
+  const lint = await brain(["lint", "--brain", dir, "--json"]);
+  assert.equal(lint.json.data.errors, 0, JSON.stringify(lint.json.data.issues));
+  assert.deepEqual(lint.json.data.issues.filter((issue: { rule: string }) => issue.rule === "view-stale"), []);
+});
+
+test("the document is named by its title, cut and escaped, or as someone else's document when no one title is clear (schema §16.1)", () => {
+  const note = (id: string, type: string, attributes: Record<string, unknown>): Note => ({ id, type, path: type === "project" ? "projects/acme/project.md" : `${id}.md`, attributes: { title: id, ...attributes }, body: "", raw: "" });
+  const project = note(ACME, "project", {});
+  const document = (id: string, title: string, kind = "document") => note(id, "source", { title, kind });
+  const shown = (sources: string[], ...notes: Note[]) => {
+    const decision = note("dec-4h6j8k2m", "decision", { title: "D", date: "2026-12-05", assessment: "accepted", lifecycle: "reviewed", stance: "fact", projects: [ACME], sources });
+    const view = deriveView(project, "brief", [project, decision, ...notes]);
+    return { words: /^- 2026-12-05 — \[D\]\([^)]+\) \((.*)\)$/m.exec(view.generatedBlock)?.[1], from: view.generatedFrom.filter((id) => id.startsWith("src-")) };
+  };
+  const unnamed = { words: "from someone else's document", from: [] };
+
+  assert.deepEqual(shown(["src-a", "src-b"], document("src-a", "Vendor report"), document("src-b", "Vendor report")), { words: "from Vendor report", from: ["src-a", "src-b"] }, "two versions with one title");
+  assert.deepEqual(shown(["src-a", "src-b"], document("src-a", "Vendor report"), document("src-b", "My note", "note")), { words: "from Vendor report", from: ["src-a"] }, "only the document is named");
+  assert.deepEqual(shown(["src-a", "src-b"], document("src-a", "Vendor report"), document("src-b", "Audit")), unnamed, "two documents");
+  assert.deepEqual(shown(["mtg-a"], note("mtg-a", "meeting", {})), unnamed, "no document");
+  assert.deepEqual(shown(["src-a"], document("src-a", "  ")), unnamed, "an empty title");
+  assert.deepEqual(shown(["src-a", "src-b"], document("src-a", "Vendor report")), unnamed, "a source the exclusion rule leaves out");
+  assert.deepEqual(shown(["src-a"], { ...document("src-a", "Vendor report"), titleWithheld: true } as Note), unnamed, "a withheld title");
+
+  assert.equal(shown(["src-a"], document("src-a", "Report\n[v2](https://example.com)")).words, "from Report \\[v2\\](https://example.com)");
+  const fifty = `${"word ".repeat(9)}words`;
+  assert.equal(fifty.length, 50);
+  assert.equal(shown(["src-a"], document("src-a", fifty)).words, `from ${fifty}`);
+  assert.equal(shown(["src-a"], document("src-a", `${fifty} more`)).words, `from ${fifty}…`);
+  assert.equal(shown(["src-a"], document("src-a", `${fifty}mith`)).words, `from ${"word ".repeat(9).trim()}…`);
+  assert.equal(shown(["src-a"], document("src-a", "x".repeat(60))).words, `from ${"x".repeat(50)}…`);
+});
+
+test("after an upgrade the changed lines are written once, in the brain and in Notion, and then nothing (schema §16)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const views = () => brain(["views", "--brain", dir, "--now", NOW, "--json"]);
+  const publish = async (): Promise<Array<[string, string[]]>> => {
+    const render = await brain(["sync", "render", "--changed", "--brain", dir, "--now", NOW, "--json"]);
+    assert.equal(render.code, 0, render.stdout);
+    const items = render.json.data.items as Array<{ id: string; page_id: string | null; properties: Record<string, unknown>; published: Record<string, unknown> }>;
+    const file = join(dir, "record.json");
+    await writeFile(file, JSON.stringify({ records: items.map((item, index) => ({ id: item.id, notion: item.page_id ?? `10000000-0000-4000-8000-${String(index).padStart(12, "0")}`, synced_at: NOW, published: item.published })) }));
+    if (items.length > 0) {
+      const record = await brain(["sync", "record", "--input", file, "--brain", dir, "--now", NOW, "--json"]);
+      assert.equal(record.code, 0, record.stdout);
+    }
+    await rm(file);
+    return items.map((item) => [item.id, Object.keys(item.properties)]);
+  };
+  await vendorReport(dir);
+  await documentDecisions(dir, false);
+  assert.equal((await views()).code, 0);
+  for (let run = 0; run < 3 && (await publish()).length > 0; run += 1);
+  assert.deepEqual(await publish(), [], "Notion is in step with the lines of the version before");
+  const before = await readFile(join(dir, BRIEF), "utf8");
+  assert.match(before, /\[Use Stripe\]\([^)]+\) \(accepted\)/);
+
+  await documentDecisions(dir);
+  assert.deepEqual((await views()).json.data.written, [AREA_BRIEF, BRIEF, DECISION_LOG]);
+  const after = await readFile(join(dir, BRIEF), "utf8");
+  assert.match(after, /\[Use Stripe\]\([^)]+\) \(from Vendor report\)/);
+  const sent = await publish();
+  assert.deepEqual(sent.map(([id]) => id).sort(), [CLIENTS, ACME], "one update for each page that shows such a line");
+
+  assert.deepEqual((await views()).json.data.written, []);
+  assert.equal(await readFile(join(dir, BRIEF), "utf8"), after);
+  assert.deepEqual(await publish(), []);
 });

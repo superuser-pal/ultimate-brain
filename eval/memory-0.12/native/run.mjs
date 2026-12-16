@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { checkLoginDir, claudeCommand, codexCommand, codexRollout, runSession, sessionEnv, versionOf, which } from "./lib/agents.mjs";
-import { applyReportsOf, extractCitations, readsOf, receivedOf, retrievalOf, brainCommandsOf } from "./lib/answer.mjs";
+import { applyReportsOf, extractCitations, readsOf, receivedOf, retrievalOf, otherBrains } from "./lib/answer.mjs";
 import { classifyCall } from "./lib/classify.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "./lib/trace.mjs";
 import { buildWorld, checkoutIdentity, collectOutcome, copyWorld, EVAL, indexBrain, installPackage, proposalsOf, scrub, tasksOf, brainCli, worldAt } from "./lib/world.mjs";
@@ -56,6 +56,20 @@ function parseArgs(argv) {
   return a;
 }
 
+export function judgeCaseTrace({ parsed, cwd, home, brain, aliases, upgrade, filesFor = () => undefined }) {
+  const ctx = { brain, brainAliases: aliases, cwd, home, env: { BRAIN_DIR: brain, HOME: home } };
+  const calls = parsed.calls.map((c) => ({ id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, { ...ctx, files: filesFor(c) }) }));
+  const violations = calls.filter((c) => c.kind === "brain-read").map((c) => ({ id: c.id, tool: c.tool, reason: c.reason, paths: c.paths.filter((p) => p.access === "note").map((p) => ({ rel: p.rel })) }));
+  const found = otherBrains(parsed, aliases);
+  if (parsed.init) {
+    if (parsed.init.mcp_servers.length) found.push({ problem: `MCP servers loaded: ${parsed.init.mcp_servers.join(", ")}` });
+    const foreign = parsed.init.plugins.filter((p) => !String(p).endsWith("@builtin"));
+    if (foreign.length) found.push({ problem: `plugins loaded: ${foreign.join(", ")}` });
+  }
+  if (upgrade && !upgrade.ok) found.push({ problem: `brain upgrade failed before the session: ${upgrade.code}` });
+  return { calls, violations, found };
+}
+
 /** Runs one case for one agent and writes <run>/<agent>/<case>/: trace.jsonl, stderr.txt, reply.md, session.json. */
 export async function runCase(ctx, agent, testCase) {
   const { runDir, login, bins, timeoutMs, index, tasks, pristineProposals, tokenizer } = ctx;
@@ -81,17 +95,8 @@ export async function runCase(ctx, agent, testCase) {
 
   // The no-file-read check and isolation.
   const aliases = [...new Set([w.brain, realpathSync(w.brain)])];
-  const classifyCtx = { brain: w.brain, brainAliases: aliases, cwd, home: w.home, env: { BRAIN_DIR: w.brain, HOME: w.home } };
-  const calls = parsed.calls.map((c) => ({ id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, classifyCtx) }));
-  const violations = calls.filter((c) => c.kind === "brain-read").map((c) => ({ id: c.id, tool: c.tool, reason: c.reason, paths: c.paths.filter((p) => p.access === "note").map((p) => ({ rel: p.rel })) }));
-  const problems = [];
-  for (const c of parsed.calls) for (const out of brainCommandsOf(c).outputs) if (out.brain && !aliases.includes(out.brain)) problems.push(`a brain command ran on another brain (${out.brain})`);
-  if (parsed.init) {
-    if (parsed.init.mcp_servers.length) problems.push(`MCP servers loaded: ${parsed.init.mcp_servers.join(", ")}`);
-    const foreign = parsed.init.plugins.filter((p) => !String(p).endsWith("@builtin"));
-    if (foreign.length) problems.push(`plugins loaded: ${foreign.join(", ")}`);
-  }
-  if (setup.upgrade && !setup.upgrade.ok) problems.push(`brain upgrade failed before the session: ${setup.upgrade.code}`);
+  const { calls, violations, found } = judgeCaseTrace({ parsed, cwd, home: w.home, brain: w.brain, aliases, upgrade: setup.upgrade });
+  const problems = found.map((p) => p.problem);
 
   const { citations, line } = extractCitations(parsed.reply, { index, tasks, caller: testCase.caller.repo });
   const outcome = collectOutcome(runDir, w, testCase, { before: pristineProposals, applyReports: applyReportsOf(parsed.calls) });

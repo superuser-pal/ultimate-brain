@@ -17,10 +17,13 @@ const PROJECT = "prj-9x4t1b7e";
 const FOLDER = "1FoLdErIdAbCdEfGhIjKlMnOpQrSt";
 const ROOT = "1RoOtFoLdErIdAbCdEfGhIjKlMn";
 const SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+const CHANNEL = "19:a1b2c3d4@thread.tacv2";
 const RULES: Record<string, Record<string, unknown>> = {
   gmail: { take: "Client emails about our projects", tag: "For the brain", tag_name: "For the brain", area: AREA, never: ["anything from my bank"], when: "catch-up" },
   drive: { take: "Project files", tag: ROOT, tag_name: "For the brain", area: AREA, when: "catch-up" },
   slack: { take: "Messages I save", tag: "saved", tag_name: "saved items", area: AREA, when: "asked" },
+  teams: { take: "What the channel agrees", tag: CHANNEL, tag_name: "Acme / Delivery", area: AREA, when: "catch-up" },
+  calendar: { take: "Client meetings", tag: "brain@group.calendar.example", tag_name: "For the brain", area: AREA, when: "catch-up" },
 };
 const REPO = join(import.meta.dirname, "..");
 const sha = (text: string) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
@@ -120,6 +123,8 @@ test("pull rule refuses a rule that doesn't fit, an unknown Area and an unknown 
   refused(await w.rule("gmail", { when: undefined }), "INPUT_INVALID", ["/when"]);
   refused(await w.rule("gmail", { areas: [{ folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas"]);
   refused(await w.rule("slack", { tag: "label" }), "INPUT_INVALID", ["/tag"]);
+  refused(await w.rule("teams", { tag: "Acme / Delivery" }), "INPUT_INVALID", ["/tag"]);
+  refused(await w.rule("calendar", { areas: [{ folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas"]);
   refused(await w.rule("drive", { areas: [{ folder: FOLDER, area: AREA }, { folder: FOLDER, area: AREA }] }), "INPUT_INVALID", ["/areas/1/folder"]);
   refused(await w.rule("gmail", { area: "area-0000aaaa" }), "UNKNOWN_ID", ["/area"]);
   refused(await w.rule("drive", { areas: [{ folder: FOLDER, area: "area-0000aaaa" }] }), "UNKNOWN_ID", ["/areas/0/area"]);
@@ -296,6 +301,89 @@ test("Slack: a message already in is never a version, edited or not", async (con
   const plan = await w.ok(w.plan("slack", listing));
   assert.deepEqual([plan.duplicate, plan.taken], [1, 0]);
 });
+
+for (const app of ["teams", "calendar"]) {
+  test(`${app}: an item of another place than the one named refuses the rule on a first and on a later pull, and nothing is kept`, async (context) => {
+    for (const first of [true, false]) {
+      const w = await world(context);
+      await w.connected(app);
+      if (!first) await w.ok(w.record(app, { plan: await w.ok(w.plan(app, await fixture(app))) }));
+      const plan = await w.ok(w.plan(app, await fixture(`${app}-untagged`)));
+      assert.deepEqual([plan.refused, plan.untagged, plan.batches], [true, 1, []]);
+      await w.ok(w.record(app, { plan }));
+      assert.deepEqual((await w.json(`_connected/${app}.json`)).check, { state: "refused", at: NOW, untagged: 1 });
+      refused(await w.plan(app, await fixture(app)), "RULE_REFUSED");
+    }
+  });
+}
+
+test("Teams: a message whose id names another channel is refused whatever its tags say, and one already in is never a version", async (context) => {
+  const w = await world(context);
+  await w.connected("teams");
+  const listing = await fixture("teams");
+  const plan = await w.ok(w.plan("teams", listing));
+  assert.deepEqual(keys(plan), listing.items.map((item: any) => `app:teams/${item.id}`));
+  await w.ok(w.source({ source_key: keys(plan)[0], kind: "chat", pulled_by: "teams" }, "Ship on Friday\n"));
+  listing.items[0].changed = "2026-12-30T00:00:00Z";
+  const again = await w.ok(w.plan("teams", listing));
+  assert.deepEqual([again.duplicate, keys(again)], [1, [keys(plan)[1]]]);
+  const { items: [inside, outside] } = await fixture("teams-untagged");
+  const claimed = await w.ok(w.plan("teams", { items: [inside, { ...outside, tags: [CHANNEL] }] }));
+  assert.deepEqual([claimed.refused, claimed.untagged], [true, 1]);
+});
+
+test("Google Calendar: an event comes in once, a changed one as a version, and one only answered adds nothing", async (context) => {
+  const w = await world(context);
+  await w.connected("calendar");
+  const listing = await fixture("calendar");
+  const plan = await w.ok(w.plan("calendar", listing));
+  const [key, other] = keys(plan) as [string, string];
+  const event = (more: Record<string, unknown>, body: string) => w.source({ source_key: key, kind: "note", pulled_by: "calendar", ...more }, body);
+  const first = (await w.ok(event({}, "Delivery review\n20 January 2027\n"))).created[0].id;
+  await w.ok(w.source({ source_key: other, kind: "note", pulled_by: "calendar" }, "Delivery review\n27 January 2027\n"));
+  assert.equal((await w.ok(w.plan("calendar", listing))).duplicate, 2);
+  listing.items.find((item: any) => key.endsWith(item.id)).changed = "2026-12-08T10:00:00Z";
+  const changed = await w.ok(w.plan("calendar", listing));
+  assert.deepEqual(planned(changed).map((item: any) => [item.key, item.replaces]), [[key, first]]);
+  const answered = await w.ok(event({ replaces: first }, "Delivery review\n20 January 2027\n"));
+  assert.deepEqual(answered.skipped.map((entry: any) => [entry.reason, entry.existing]), [["DUPLICATE_SOURCE", first]]);
+  await w.ok(w.record("calendar", { plan: changed, same: [key] }));
+  assert.deepEqual([(await w.ok(w.plan("calendar", listing))).duplicate], [2]);
+  assert.equal((await w.ok(event({ replaces: first }, "Delivery review\n27 January 2027\n"))).created.length, 1, "its new text is the other event's, and it is still its own version");
+});
+
+for (const app of ["gmail", "teams", "calendar"]) {
+  test(`${app}: a batch stopped halfway with one bad item is replayed with every item accounted for, none twice and none held back`, async (context) => {
+    const w = await world(context);
+    await w.connected(app);
+    await w.edit((config) => { config.budgets = { ...config.budgets, pull_max_items: 3 }; });
+    const kind = { gmail: "email", teams: "chat", calendar: "note" }[app]!;
+    const id = (n: number) => (app === "teams" ? `${CHANNEL}/${n}` : `item${n}`);
+    const items = range(1, 6).map((n) => ({ id: id(n), tags: [RULES[app]!.tag], changed: `2026-11-01T00:0${n}:00Z` }));
+    const take = (key: string, body = `Text of ${key}\n`) => w.source({ source_key: key, kind, pulled_by: app }, body);
+    const key = (n: number) => `app:${app}/${id(n)}`;
+
+    const first = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([keys(first), first.left], [[key(1), key(2), key(3)], 3]);
+    await w.ok(take(key(1)));
+    const batch = await w.given({ notes: [{ type: "source", title: "Bad", frontmatter: { source_key: key(2), kind: "minutes", pulled_by: app }, body: "Bad\n" }, { type: "source", title: "Good", frontmatter: { source_key: key(3), kind, pulled_by: app }, body: "Good\n" }] }, "note", "new");
+    refused(batch, "INPUT_INVALID");
+
+    const second = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([second.duplicate, keys(second), second.left], [1, [key(2), key(3), key(4)], 2], "stopped before its record: what was written is dropped, the rest is planned again");
+    for (const n of [3, 4]) await w.ok(take(key(n)));
+    await w.ok(w.record(app, { plan: second, taken: [key(3), key(4)], failed: [key(2)] }));
+
+    const third = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([third.duplicate, keys(third), third.left], [3, [key(5), key(6), key(2)], 0], "the bad one goes last");
+    for (const n of [5, 6]) await w.ok(take(key(n)));
+    await w.ok(w.record(app, { plan: third, taken: [key(5), key(6)], failed: [key(2)] }));
+    const last = await w.ok(w.plan(app, { items }));
+    assert.deepEqual([last.listed, last.duplicate, keys(last), last.left], [6, 5, [key(2)], 0]);
+    const again = await w.ok(take(key(1)));
+    assert.deepEqual([again.created.length, again.skipped[0].reason], [0, "DUPLICATE_SOURCE"]);
+  });
+}
 
 test("Drive: kinds not read are counted, a file takes its nearest folder's Area, and one passed over stays out until it changes", async (context) => {
   const w = await world(context);
