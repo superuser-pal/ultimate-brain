@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import type { Note } from "../src/lib/notes.ts";
+import type { ShownAttributes } from "../src/lib/proposal-read.ts";
 import { changeText } from "../src/lib/weekly-record.ts";
 import {
   AS_OF, area, areaPage, areaRow, daysAgo, domain, findings, keys, meeting, note, page, project, projectPage, projectRow, snapshot, stampAgo, task, taskPage, world,
@@ -311,6 +312,6 @@ test("weekly words a task's placement as Put … in …, by the Area's title", (
   const notes = [{ id: CLIENTS, type: "area", path: "areas/x.md", attributes: { title: "Clients", notion: areaPage(1) } }] as unknown as Note[];
   const get = (id: string) => notes.find((candidate) => candidate.id === id);
   const placement = { kind: "notion_change", database: "tasks", page: taskPage(1), page_title: "Call someone", property: "area", value_before: [], value_after: [areaPage(1)], finding: `no_area:notion:${taskPage(1)}` };
-  assert.equal(changeText(placement, get, notes), 'Put "Call someone" in Clients');
-  assert.equal(changeText({ ...placement, finding: `task_no_project:notion:${taskPage(1)}` }, get, notes), "Set the area of Call someone to Clients");
+  assert.equal(changeText(placement as unknown as ShownAttributes, get, notes), 'Put "Call someone" in Clients');
+  assert.equal(changeText({ ...placement, finding: `task_no_project:notion:${taskPage(1)}` } as unknown as ShownAttributes, get, notes), "Set the area of Call someone to Clients");
 });

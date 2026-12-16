@@ -27,6 +27,7 @@ import { expectedDatabases } from "./sync-pull.ts";
 import { parseReviewPageInput, planReviewRow, planReviewRow2, type ItemDecision, type ReviewDecision, type ReviewHeld, type ReviewPage, type ReviewRevision } from "./review-plan.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
+import { HELD_ITEM, namedNotes, shownProposal, type ShownProposal } from "./proposal-read.ts";
 import { citeLabel, contextFor, publishableNote, publishedTitle, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
 import { importedItems } from "./selection.ts";
 import { chainOf, FOLLOW_UP } from "./extract.ts";
@@ -1162,7 +1163,10 @@ function weeklyRowName(note: Note): string {
 }
 function weeklyProposals(note: Note, workspace: Workspace): Note[] {
   const section = note.body.split(/^## (?:What needs your decision|Clean-up)$/m)[1] ?? "";
-  return [...section.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => workspace.notes.find((candidate) => candidate.path === normalizeRelative("reports", match[1]!))).filter((target): target is Note => target?.type === "proposal");
+  return weeklyLinks(section, workspace);
+}
+function weeklyLinks(text: string, workspace: Workspace): Note[] {
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => workspace.notes.find((candidate) => candidate.path === normalizeRelative("reports", match[1]!))).filter((target): target is Note => target?.type === "proposal");
 }
 function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Record<string, RowSlot> } | null {
   if (!/^## Clean-up$/m.test(note.body)) return null;
@@ -1193,40 +1197,64 @@ function weeklyMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<st
   });
   const body = note.body.replace(/^\n+/, "");
   const row = weeklyRow(note, workspace);
-  if (row === null) return links(body);
+  const { context } = publishState(workspace);
+  const readOf = (id: string | undefined): ShownProposal | undefined => { const proposal = id === undefined ? undefined : workspace.get(id); return proposal?.type === "proposal" ? shownProposal(proposal, workspace, context) : undefined; };
+  const names = shownNames(workspace);
+  const words = ({ held, attributes }: ShownProposal): string => (held ? HELD_ITEM : changeText(attributes, (id) => names.get(id), [...names.values()]));
+  if (row === null) {
+    const rewritten = (line: string) => weeklyLinks(line, workspace).map((proposal) => readOf(proposal.id)!).find((read) => read.rewritten);
+    if (!body.split("\n").some((line) => rewritten(line) !== undefined)) return links(body);
+    return body.split("\n").map((line) => {
+      const read = rewritten(line);
+      return read === undefined ? links(line) : `${/^\s*(?:(?:[-*]|\d+\.)\s+(?:\[[ x]\]\s+)?)?/.exec(line)![0]}${words(read)} · ${WEEKLY_DECIDE_IN_SESSION}`;
+    }).join("\n");
+  }
   return body.split("\n").flatMap((line) => {
     const todo = /^- \[ \] ([ACU]\d+) · (.*)$/.exec(line);
     if (todo === null) return [links(line)];
     const [, label, rest] = todo as unknown as [string, string, string];
     const read = state?.get(label);
-    const text = rest.replace(/ · \[Show the change\]\([^)]*\)$/, "");
+    const proposal = readOf(row.slots[label]?.proposal);
+    const text = proposal?.rewritten === true ? rewrittenItem(label, proposal, words) : rest.replace(/ · \[Show the change\]\([^)]*\)$/, "");
     const head = `- [${read?.ticked === true ? "x" : " "}] ${label} · ${links(text)}`;
     if (label.startsWith("U")) return [head];
     const yourNote = `\tYour note: ${read?.note ?? ""}`.trimEnd();
     if (label.startsWith("A")) return [head, yourNote];
-    const proposal = row.slots[label] === undefined ? undefined : workspace.get(row.slots[label]!.proposal);
-    const change = proposal === undefined ? [] : showTheChange(proposal, workspace);
+    const change = proposal === undefined ? [] : showTheChange(workspace.get(proposal.id)!, workspace);
     return [head, "\t<details>", "\t<summary>Show the change</summary>", ...change.map((entry) => `\t\t${entry}`), "\t</details>", yourNote];
   }).join("\n");
 }
-function inputTitle(source: unknown, workspace: Workspace): string {
-  const input = workspace.get(String(source)) ?? workspace.notes.find((note) => note.type === "source" && note.attributes.source_key === source);
-  if (input === undefined) return "another input";
-  return publishedTitle(publishableNote(input, contextFor(workspace.notes, requireSuppressions(workspace.root)))) ?? "another input";
+const notesByName = new WeakMap<Workspace, Map<string, Note>>();
+function shownNames(workspace: Workspace): Map<string, Note> {
+  let names = notesByName.get(workspace);
+  if (names === undefined) { names = new Map(namedNotes(workspace.notes, publishState(workspace).context).map((note) => [note.id, note])); notesByName.set(workspace, names); }
+  return names;
+}
+
+function rewrittenItem(label: string, proposal: ShownProposal, words: (proposal: ShownProposal) => string): string {
+  const what = words(proposal);
+  if (label.startsWith("U")) return `${proposal.held ? what : String(proposal.attributes.title)} · tick to undo`;
+  if (proposal.held) return what;
+  const why = typeof proposal.attributes.why === "string" ? ` (${proposal.attributes.why.split("\n")[0]!.replace(/\.$/, "")})` : "";
+  return label.startsWith("A") ? `${what}${why}` : `${what} · recommended: yes`;
 }
 
 export function showTheChange(proposal: Note, workspace: Workspace): string[] {
-  const a = proposal.attributes;
-  const get = (id: string) => workspace.get(id);
-  const title = (id: unknown) => String(workspace.get(String(id))?.attributes.title ?? id);
+  const read = shownProposal(proposal, workspace, publishState(workspace).context);
+  if (read.held) return [HELD_ITEM];
+  const a = read.attributes;
+  const names = shownNames(workspace);
+  const get = (id: string) => names.get(id);
+  const title = (id: unknown) => String(get(String(id))?.attributes.title ?? id);
+  const inputTitle = (source: unknown) => { const input = get(String(source)) ?? [...names.values()].find((note) => note.type === "source" && note.attributes.source_key === source); return String(input?.attributes.title ?? "another input"); };
   const shown = (value: unknown) => (typeof value === "string" && workspace.get(value) !== undefined ? title(value) : value === undefined ? "(none)" : typeof value === "string" ? value : JSON.stringify(value));
   switch (a.kind) {
     case "update_fact": {
-      const input = typeof a.source === "string" ? workspace.get(a.source) : undefined;
+      const input = typeof a.source === "string" ? get(a.source) : undefined;
       const date = input === undefined ? "" : String(input.attributes.date ?? input.attributes.captured ?? input.attributes.created ?? "").slice(0, 10);
       const contested = Array.isArray(a.before) ? a.before.filter(isRecord) : undefined;
-      const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source, workspace)})`).join(" or ");
-      const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`];
+      const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source)})`).join(" or ");
+      const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`, ...(Array.isArray(a.withheld) && a.withheld.includes("before") ? ["A value you excluded isn't shown."] : [])];
       return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
     }
     case "add_to_note": return [`Adds to ${title(a.target)}${typeof a.section === "string" ? ` (${a.section})` : ""}:`, ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
@@ -1241,7 +1269,7 @@ export function showTheChange(proposal: Note, workspace: Workspace): string[] {
     case "set_field": return [`${String(a.field)}: ${shown(a.before)} → ${shown(a.after)}`];
     case "notion_change": {
       const property = String(a.property);
-      return [`${NOTION_PROPERTY[property] ?? property}: ${notionValueWords(property, a.value_before, workspace.notes)} → ${notionValueWords(property, a.value_after, workspace.notes)}`];
+      return [`${NOTION_PROPERTY[property] ?? property}: ${notionValueWords(property, a.value_before, [...names.values()])} → ${notionValueWords(property, a.value_after, [...names.values()])}`];
     }
     case "new_task": return [`New task "${String(a.task_title)}" in ${title(a.target)}.`];
     case "new_item": return [`A draft Document "${String(isRecord(a.note) ? a.note.title : a.title)}"${isRecord(a.note) && typeof a.note.summary === "string" ? `: ${a.note.summary}` : "."}`];
@@ -1252,7 +1280,7 @@ export function showTheChange(proposal: Note, workspace: Workspace): string[] {
       return [`${title(a.target)}: a draft never reviewed${days === null ? "" : `, ${days} days old`}, and nothing links to it. Archived, not deleted.`];
     }
     case "fix_structure": return typeof a.line_before === "string" ? [`Before: ${a.line_before}`, `After: ${String(a.line_after)}`] : [`${String(a.field)}: ${shown(a.before)} → ${shown(a.after)}`];
-    default: return [changeText(a, get, workspace.notes)];
+    default: return [changeText(a, get, [...names.values()])];
   }
 }
 

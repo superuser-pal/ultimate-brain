@@ -26,7 +26,7 @@ export function itemPassages(p: Record<string, unknown>, kind: "change" | "note"
   return entry?.passages;
 }
 
-export function proposalWithheld(proposal: Note, workspace: Workspace, context: Context): Withheld {
+export function proposalWithheld(proposal: Note, workspace: Pick<Workspace, "get">, context: Context): Withheld {
   const a = proposal.attributes;
   const out: Withheld = { whole: false, changes: new Set(), notes: new Set(), links: new Set() };
   if (context.suppressions.length === 0 || a.kind === "notion_change" || a.kind === "notion_correction" || a.kind === "tracked_task" || isRecord(a.cleanup)) return out;

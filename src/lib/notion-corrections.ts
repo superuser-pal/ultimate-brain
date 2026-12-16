@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 
 import { isRecord } from "./input.ts";
+import { loggedTitle } from "./proposal-read.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { writeProposal } from "./proposals.ts";
 import { citeLabel, contextFor, publishableNote, requireSuppressions, titleWithheld } from "./suppressions.ts";
@@ -123,7 +124,7 @@ export function withdraw(workspace: Workspace, item: Withdrawn, today: string, l
     workspace.save(proposal.path, document);
     return { result: "withdrawn", proposal: proposal.id };
   });
-  if (result.result === "withdrawn") log.push({ op: "apply", id: proposal.id, title: String(proposal.attributes.title), pairs: [["result", "closed"]] });
+  if (result.result === "withdrawn") log.push({ op: "apply", id: proposal.id, title: loggedTitle(proposal, workspace), pairs: [["result", "closed"]] });
   return { ...head, ...result };
 }
 
