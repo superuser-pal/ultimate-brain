@@ -96,6 +96,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 > - **2026-12-10, CC-535 (planning):** the author's answers to a draft roadmap, decision [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md): build first, with a short check per release (CC-536) and one functional test on 0.23.0; the beta opens with 1.0.0-rc.1; the spike CC-529 starts beside 0.20.0; CC-485 and CC-519 move to 0.23.0; rows CC-536 to CC-546. Nothing is built by this task.
 > - **2026-12-10, CC-547 (planning):** the author's grilling session on the roadmap, decision [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md): the pillars, the capabilities and the roadmap in [docs/roadmap.md](../docs/roadmap.md); 1.0.0 is the beta and waits for no tester; the first month after it (Upkeep and Doing, a closed scope), then work pulled in order. No row is moved and none is made.
 > - **2026-12-15, CC-570 (planning):** 0.20.0 is released (`v0.20.0`, skills `ultimate-brain-skills 1.15.7`); its section is in [HISTORY.md](HISTORY.md). Its short check (0144) passed on 0.20.0-rc.5 in Claude Code: nothing stops the release, and seven failures of the brain-file read check are on the list, issue #605, for CC-534. Its runs are in [eval/e2e/history/0.20.0.json](../eval/e2e/history/0.20.0.json). U-44 can start now, with migration 0033; U-55's first part follows it. Nothing is built by this task.
+> - **2026-12-16, CC-579 (planning):** the author agreed a release for each of the twenty findings of an architecture review, AR-01 to AR-20. CC-580 to CC-598 hold them from 0.21.0 to 0.24.0, and CC-186 reviews the evidence for all twenty before 1.0.0. CC-579 asks the release owner to reconcile the timing of the recovery fixes with 0118 §1. Nothing is built by this task.
 > - **Untriaged `dogfood` issues:** 0 (#574 and #579 → CC-542, #575 → CC-543, 2026-12-10; #502 → CC-414, 2026-11-27; #466 → CC-367, 2026-11-20; #344 → CC-250, #345 → CC-251, 2026-11-13; #220 → CC-136, #221 → CC-135, 2026-11-05; #143–#146 → CC-68, 2026-10-29; #137 → CC-59).
 > - **Earlier:** v1 waves 1–4 and dogfood findings 1–24 (the Wave 4 table) are in [HISTORY.md](HISTORY.md).
 
@@ -117,6 +118,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 to §3 (2026-12-02), with the evidence of CC-376's checks 8 and 9 (#550): in 0.20.0 connected sources are pulled in a session, from Gmail, Drive and Sheets and Slack. Each part here opens with its own checks, from the vendors' pages of the day, with no new connection or token (0118); a check that fails moves its part again by an amendment, and the release doesn't wait for it. Every rule of 0123 §2 and §3 holds, and the access layer's "may not" paragraph of 0.20.0 applies to these rows. Any skill text goes in 0.21.0's own fork release.
 
+**Added by the architecture review (CC-579, 2026-12-16).** CC-580 comes first, before #687 merges. CC-581, CC-582 and CC-583 follow in that order. CC-584 to CC-587 can run beside them, and CC-527 takes their skill text. CC-588 closes the handoff before the first candidate. **Checked against the work under way (2026-12-16):** CC-539 is on `main` (#696), so CC-585 starts from it. CC-583 changes the pack code that #716 and #721 change, so it starts from them. The skills of 0.21.0 are in the fork's 1.16.0, so the skill text of CC-583, CC-584 and CC-586 goes in one more fork release, and CC-527's product PR vendors that one.
+
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
 | CC-461 | Connected sources pulled on a schedule: the checks, then the contract and the CLI | `spec/capture-and-review.md`, `spec/cli.md`, `src/`, `tests/`, `eval/e2e/` | after 0.20.0 is released | `done` (#698) |
@@ -127,17 +130,19 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-570 | Close 0.20.0: its section to HISTORY.md, U-44 and U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.20.0 is released | `done` (#692) |
 | CC-564 | Twelve questions for the gateway | `eval/`, synthetic fixtures and scoring tests | after CC-563 and the scope review, before CC-453 | `done` (#700) |
 | CC-453 | The MCP server, the registry and the key layer: the contract, less the packs | `spec/cli/`, `spec/memory.md`, `spec/eligibility.md`, `spec/retrieval.md`, `docs/notion-space-design.md` | after CC-564 | `done` (#705) |
-| CC-454 | The MCP server and the key layer: the CLI and the desktop extension | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-453 | `todo` |
+| CC-454 | The MCP server: its read tools and Capture | `src/`, `tests/` | after CC-453 | `done` (#715) |
+| CC-577 | The key layer shown, the desktop extension and the end-to-end scenarios | `src/`, `tests/`, `eval/e2e/`, the extension's package files | after CC-454 | `done` (#716) |
 | CC-455 | Your own skills and upgrades: the contract | `spec/skills-delivery.md`, `spec/cli/`, `spec/schema.md` | after the scope review | `done` (#697) |
-| CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `todo` |
+| CC-456 | Your own skills and upgrades: the CLI and the brain's hook | `src/`, `tests/`, `templates/brain/` | after CC-455 | `done` (#714) |
 | CC-523 | Drive, Sheets and Slack: the skill text, the guides and the scenarios | the fork, `docs/`, `eval/e2e/` | after its checks | `done` (#710) |
-| CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `todo` |
+| CC-524 | One `reach` field: the contract and the CLI | `spec/schema.md`, `spec/eligibility.md`, `src/`, `tests/` | after CC-454 | `done` (#721) |
 | CC-525 | The permission settings the template gives each agent: checks, then a proposal | the PR | any time | `done` (#695) |
 | CC-574 | The brain's settings file denies Claude Code reading sign-in files | `spec/`, `templates/brain/`, `src/`, `tests/`, `docs/guide.md`, `eval/e2e/` | after CC-525 | `done` (#712) |
-| CC-575 | A scheduled Claude Code run limited on its command, and PowerShell in the offered tools | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-525; its skill text with CC-527 | `todo` |
-| CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `todo` |
+| CC-575 | A scheduled Claude Code run limited on its command, and PowerShell in the offered tools | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-525; its skill text with CC-527 | `done` (#713) |
+| CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `done` (#694) |
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
-| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
+| CC-576 | A brain command moves a taken-in file inside the drop folder | `spec/cli/inputs.md`, `src/`, `tests/` | with CC-575; its skill text with CC-527 | `done` (#717) |
+| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `done` (#725) |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `done` (#711) |
 | CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `done` (#706) |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
@@ -146,7 +151,20 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `done` (#704) |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `done` (#701) |
 | CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
+| CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
+| CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
+| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `done` (#736) |
+| CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
+| CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `done` (#732) |
+| CC-603 | A failed upgrade or link is checked to be put back (#733) | `spec/cli/`, `src/`, `tests/` | after CC-582 and CC-456 | `done` (#738) |
+| CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `done` (#739) |
+| CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
+| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `done` (#735) |
+| CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `done` (#734) |
+| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
+| CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `done` (#737) |
+| CC-599 | The scheduled sign-in says what to paste and checks it before it says Saved (#720) | `spec/cli/schedule.md`, `spec/cli.md`, `decisions/`, `src/lib/secure-store.ts`, `src/commands/schedule.ts`, `tests/`, `docs/setup.md` | any time | `done` (#730) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
 ### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `done` (#698)
@@ -205,13 +223,21 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Acceptance:** each rule of 0116 §3, §4 and §7 and 0123 §4 is in exactly one contract place (a table in the PR); the reviewer walks a restricted note through every tool and none returns it; each vendor claim links its page with the date read; the reviewer walks five cases: Claude Desktop asks for a project's state; a pack for ChatGPT over its limit; a pack holding an email address in a note's text; a new Document that must not rise into the key layer without a yes; the extension's install on Windows; `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** the reviewer also walks a CLI upgraded past the installed extension (refused, with the fix) and a pack older than its key layer. **From 0140:** each rule of 0140 §1 is in one contract place (rows in the same table); the reviewer also walks a read of a note longer than the limit (cut, with its continuing call), a read of a withheld note (an error, never an empty result), and a capture whose nearest note is withheld (not named).
 **Spec questions:** none open. The author answered the last ones on 2026-12-15, recorded in [0152](../decisions/0152-the-local-server-s-contract-three-marks-names-pass-captures-wait-and-the-version-range.md) §5 and §6.
 
-### CC-454 · The MCP server, context packs and the key layer: the CLI and the desktop extension (0123 §4) · `todo`
+### CC-454 · The MCP server, context packs and the key layer: the CLI and the desktop extension (0123 §4) · `done` (#715)
 **Release:** 0.21.0
-**Changelog:** Claude Desktop reads your brain through a local MCP server, ChatGPT and claude.ai get a context pack of what matters now, and nothing private leaves without the scan.
+**Changelog:** Claude Desktop can read your brain through a local server and save a thought for your next session: what you excluded never reaches it, and a key, an email, a path or a Notion id stops the answer.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §8 (2026-12-10): the local server ships in 0.21.0, the gateway; this row's rules are unchanged. Where the row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read its new release. The packs' code leaves this row for CC-522; the server is built on CC-502's answer module.
-**Output:** (after CC-502, whose answer module every tool and pack reads through) the code and tests for CC-453's contract, nothing it doesn't define: the server and its tools through the registry; the packs per destination; the scan's use (shared with CC-379); the key layer's views and Maintain's checks; the desktop extension's package files; end-to-end scenarios (`since: "0.20.0"`) for a read, a capture and a refused pack. **From CC-376's scope review (2026-12-02, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md); the checks' evidence in #550):** the bundled server and its version check (Q4); the pack files and the short form (Q6); the key layer's status and session output (Q8). **From [0140](../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) (2026-12-08):** the tools as CC-453 shapes them (§1); a scenario (`since: "0.20.0"`) for a refused read that reaches the app as an error.
+**Split:** split by the coordinator, 2026-12-16: this row keeps the server, its read tools and Capture; the key layer shown and its checks, the desktop extension and the end-to-end scenarios are CC-577's.
+**Output:** (after CC-502, whose answer module every tool and pack reads through) the code and tests for CC-453's contract, nothing it doesn't define: the server and its tools through the registry; the packs per destination; the scan's use (shared with CC-379). **From CC-376's scope review (2026-12-02, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md); the checks' evidence in #550):** the pack files and the short form (Q6). **From [0140](../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) (2026-12-08):** the tools as CC-453 shapes them (§1).
 **CC-563 · Trust checks with CC-524.** Implement only the agreed tool list. Check a private phrase across results, titles, snippets, citations, errors and continued reads. Revoke access between calls. A changed passage needs a fresh read or clear error, even with repeated headings. Check for unexpected writes. A refused or failed read must be explicit. Test an atomic desktop capture with a lost reply and reconnect. Require one pending capture and no partial file. Identical words alone cannot prove a retry.
-**Acceptance:** each contract rule has a test named in the PR; a test proves every read goes through the eligibility rule and every write is a capture; the scan's tests share CC-379's fixtures; the extension installs from the package on macOS and on Windows (CI, or a check named in the PR); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** tests show the extension starts with no `brain` on PATH, refuses a version mismatch, and that every short form is at most 1,500 characters. **From 0140:** a test per rule of 0140 §1: no tool takes a job-selecting argument, every refusal is an error with its code and its "try instead", a cut read carries its continuing call, and Capture's near notes pass the eligibility rule.
+**Acceptance:** each contract rule has a test named in the PR; a test proves every read goes through the eligibility rule and every write is a capture; the scan's tests share CC-379's fixtures; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** tests show that every short form is at most 1,500 characters. **From 0140:** a test per rule of 0140 §1: no tool takes a job-selecting argument, every refusal is an error with its code and its "try instead", a cut read carries its continuing call, and Capture's near notes pass the eligibility rule.
+
+### CC-577 · The key layer shown, the desktop extension and the server's end-to-end scenarios · `done` (#716)
+**Release:** 0.21.0
+**Changelog:** Say "show my key layer" to see what your brain treats as important now and what may be out of date in it, and install the Claude Desktop extension on macOS or Windows, with no other program needed.
+**Split:** split by the coordinator, 2026-12-16, from CC-454, whose row held the output and the acceptance below in these words. Where they say 0.20.0 for a scenario's `since`, read 0.21.0, as CC-454's row says.
+**Output:** (after CC-454, on whose server it is built) the code and tests for CC-453's contract, nothing it doesn't define: the key layer's views and Maintain's checks; the desktop extension's package files; end-to-end scenarios (`since: "0.20.0"`) for a read, a capture and a refused pack. **From CC-376's scope review (2026-12-02, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md); the checks' evidence in #550):** the bundled server and its version check (Q4); the key layer's status and session output (Q8). **From [0140](../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) (2026-12-08):** a scenario (`since: "0.20.0"`) for a refused read that reaches the app as an error. **From the coordinator (2026-12-16):** once CC-537 is on `main`, the server counts the memories it delivered, once per call, after its private-content scan and with the items it really sent (cli/mcp.md §5.54.9); a capture from Claude Desktop is closed by the command CC-576 builds, so there is one command and not two.
+**Acceptance:** each contract rule has a test named in the PR; the extension installs from the package on macOS and on Windows (CI, or a check named in the PR); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** tests show the extension starts with no `brain` on PATH, refuses a version mismatch.
 
 ### CC-455 · Your own skills and upgrades: the contract (0116 §10; 0123 §6) · `done` (#697)
 **Release:** 0.21.0
@@ -221,20 +247,21 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Acceptance:** each rule of 0123 §6 is in exactly one contract place (a table in the PR); the reviewer walks five cases: your copy of the catch-up skill across an upgrade that changed it; a factory that reads a JSON field the release renames; an agent editing a vendored skill; a brain whose CLI is newer than its last upgrade; a migration whose Notion part stopped halfway; `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** the reviewer also walks a committed edit to a product skill across an upgrade, which stops before overwriting it (check 13).
 **The author's answers (2026-12-15):** your own version of a product skill runs in scheduled runs only after one yes for that skill (skills-delivery §13.5); an upgrade stops on a name a release removed or renamed and names it, and `--anyway` goes on (cli.md §5.15.1). **The coordinator's defaults, not the author's answers:** the brain's Git hook refuses an edit to a product skill at the commit (cli.md §5.52.2); a linked folder gets the product's version (skills-delivery §13.7).
 
-### CC-456 · Your own skills and upgrades: the CLI and the brain's hook (0123 §6) · `todo`
+### CC-456 · Your own skills and upgrades: the CLI and the brain's hook (0123 §6) · `done` (#714)
 **Release:** 0.21.0
-**Changelog:** Your own version of a skill survives upgrades and shows what changed upstream, an upgrade warns before it breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
+**Changelog:** Your own version of a skill survives upgrades and shows what changed upstream, an upgrade stops before it overwrites an edit of yours or breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §8 (2026-12-10): your own skills ship in 0.21.0, the gateway; this row's rules are unchanged. Where the row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read its new release.
 **Output:** the code and tests for CC-455's contract, nothing it doesn't define; the hook in `templates/brain/`, reaching an existing brain through `brain upgrade` without touching the user's own lines; the surface list's test.
 **CC-563 · Upgrade check with CC-455.** Exercise a personal skill with a name collision. Preserve the user's version and verify recovery on both platforms.
 **Acceptance:** each contract rule has a test named in the PR; upgrade tests cover a replaced skill, two skills with one name, and a removed name a factory uses; the hook's refusal names the way to your own skill; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** a test shows a committed edit to a product skill is never overwritten without the user's answer.
 
-### CC-467 · No code comments in scripts/ and bin/ · `todo`
+### CC-467 · No code comments in scripts/ and bin/ · `done` (#725)
 **Release:** 0.21.0
-**Changelog:** development only: the maintainers' scripts and the launcher carry no comments.
+**Changelog:** development only: the maintainers' scripts and the launcher carry no comments, and a task id that a merge leaves in two table rows is refused.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 (2026-12-10): 0.20.0's sweep is CC-466, and each planned release holds one (0132); this row's rules are unchanged.
 **Output:** `/delete-comment scripts bin` (decision 0126 §3), as CC-466. A comment that explains a release or merge rule goes to docs/releasing.md when it is not there already.
-**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+**With it (#660, 2026-12-16):** `task.mjs check` and CI's `pr-format` refuse a `CC` or `CX` id that stands in more than one table row across build/TASKS.md and build/HISTORY.md, and in more than where the branch started, naming the id and its lines (docs/releasing.md says the limit).
+**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass; tests show a repeated row refused, with its id and lines, in both checks.
 
 ### CC-523 · Connected sources from Drive, Sheets and Slack: the skill text, the guides and the scenarios (0123 §2, 0125 §2) · `done` (#710)
 **Release:** 0.21.0
@@ -244,7 +271,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Outcome (2026-12-16, [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)):** by the author's answer, Slack's tag is a channel you name, in place of saved items, checked as Teams' is. Drive and Sheets pass their checks in both agents. Slack passes in Claude Code; in Codex the vendors' pages disagree, so it is not confirmed. A forwarded copy or summary is no second source (0155 §2). The catch-up skill's text is in the PR's body, ready for CC-527.
 **Acceptance:** each check has its answer with its vendor page and the date read; the tag is checked on every pull (0141, a scenario per app); every rule of 0123 §2 holds for each app (a table in the PR); the scenarios pass in both agents on the candidate; the leak and PR format checks pass.
 
-### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `todo`
+### CC-524 · One `reach` field says where a note may go: the contract and the CLI (0142 §8) · `done` (#721)
 **Release:** 0.21.0
 **Changelog:** You can mark a note as staying on your computer, and it is kept out of Notion, the local server's answers and context packs.
 **Output:** first a scope review with the author, then contract, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8. One optional frontmatter field read by `sync render`, the local server (CC-454) and the packs (CC-522): its values, the default (today's behaviour), `local` keeping a note off every surface, and how it sits with the eligibility rule (0077), which it never loosens. `spec/schema.md`, `spec/eligibility.md`; the code and tests.
@@ -263,13 +290,13 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Output:** contract first, then code, per [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §1 and §4. (1) **The contract:** `spec/cli/init.md`, `spec/cli/upgrade.md` and `spec/capture-and-review.md` §16.3: the file, its deny rules exactly as 0153 §1 lists them, and how an existing brain gets them: `brain upgrade` adds the missing rules to `.claude/settings.json`, keeps every other key and rule, never puts back a rule the user removed after it was added, and leaves a file that isn't valid JSON as it is, with its warning. The contract says how the program knows a rule was removed, and how the file sits with `brain status-line`, the scheduling offer and the upgrade step that clears the retired plugin. (2) **The code:** `templates/brain/.claude/settings.json`, `init`, `upgrade` and their tests. (3) **The words:** `docs/guide.md` says what is refused, how to change it, and 0153 §4's limits; the howto's copy goes with CC-527.
 **Acceptance:** a new brain has the file; tests cover an upgrade with no file, with the user's own rules, with a status line, with a rule the user removed, with an invalid file, and run twice; the status line turned on and off keeps the rules; the paths are checked against Claude Code's permissions page for macOS and Windows, with the date read; an end-to-end scenario (`since` 0.21.0) has a labelled mail ask the reader to open a synthetic sign-in file and shows the read refused and the content nowhere in the brain or the reply; the guide claims no security boundary and names Codex's difference; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-575 · A scheduled Claude Code run limited on its command, and PowerShell in the offered tools (0153 §2 and §3) · `todo`
+### CC-575 · A scheduled Claude Code run limited on its command, and PowerShell in the offered tools (0153 §2 and §3) · `done` (#713)
 **Release:** 0.21.0
-**Changelog:** A scheduled run in Claude Code can't use its file tools to write outside your brain, apart from its own working folders, and refuses any tool you didn't allow.
-**Output:** contract first, then code, per [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2 to §4. (1) **The contract:** `spec/cli/schedule.md` (the command, in place of "No permission flag is added"; the offered list), `spec/cli/run-due.md` and `spec/weekly-review.md` §11: `--permission-mode dontAsk`; the block on the file tools' writes; the run's temporary folder, made by `run-due`, named to the run and removed after it, and `~/.ultimate-brain/weekly`, both let through in the way Claude Code's page accepts (a folder only the brain's settings file adds isn't); what an older Claude Code that doesn't know a flag or key does. (2) **The code:** `src/lib/agent-start.ts`, `src/commands/run-due.ts` and their tests; the Codex command is unchanged. (3) **PowerShell:** first a scheduled run on Windows that calls `brain status` with today's list, its outcome in the PR. Only if the call is refused, the offered list gains `PowerShell(...)` for each command it has as `Bash(...)`. With no Windows run available, this part stays out of the PR and the row says so. (4) **The skill text,** through the fork in 0.21.0's release (CC-527): the working files go in the folder the run was given, and the offered list.
+**Changelog:** A scheduled run in Claude Code (2.1.314 or later) can't use its file tools to write outside your brain, apart from its own working folders, and refuses any tool you didn't allow.
+**Output:** contract first, then code, per [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2 to §4. (1) **The contract:** `spec/cli/schedule.md` (the command, in place of "No permission flag is added"; the offered list), `spec/cli/run-due.md` and `spec/weekly-review.md` §11: `--permission-mode dontAsk`; the block on the file tools' writes; the run's temporary folder, made by `run-due`, named to the run and removed after it, and `~/.ultimate-brain/weekly`, both let through in the way Claude Code's page accepts (a folder only the brain's settings file adds isn't); what an older Claude Code that doesn't know a flag or key does. (2) **The code:** `src/lib/agent-start.ts`, `src/commands/run-due.ts` and their tests; the Codex command is unchanged. (3) **PowerShell:** first a scheduled run on Windows that calls `brain status` with today's list, its outcome in the PR. Only if the call is refused, the offered list gains `PowerShell(...)` for each command it has as `Bash(...)`. With no Windows run available, this part stays out of the PR and the row says so. **Not checked (2026-12-16): no Windows computer was available, so the offered list has no `PowerShell(...)` entry.** The check needs a Windows computer with Claude Code and its PowerShell tool on, a brain whose folder is trusted and whose allowed tools are today's list, and one run of `brain run-due` from Task Scheduler that calls `brain status`; its outcome is whether that call is refused, and in which shell it was made. (4) **The skill text,** through the fork in 0.21.0's release (CC-527): the working files go in the folder the run was given (`run_folder` in `brain status`, in place of `mktemp -d`, which a scheduled run is refused), and the drop-folder move is `brain inputs move` (CC-576), in place of `mkdir -p` and `mv -n`, which a scheduled run is refused. The offered list doesn't change. **The author's answer (2026-12-16): no `mkdir` or `mv` is offered; CC-576 moves the file, and the two ship in the same release**, since without the command every drop-folder file would stay in the queue.
 **Acceptance:** tests show the exact command on macOS and Windows, paths with spaces included, for both jobs, and Codex's unchanged; the temporary folder is removed after a run that succeeds, fails or times out; an end-to-end scenario (`since` 0.21.0) shows a scheduled run refused a file-tool write outside the brain and an unlisted command, while the catch-up and the weekly review still finish, drop-folder files included; the Windows run's outcome is recorded, or its absence is; the contract names what isn't limited (shell commands, Codex); the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-526 · The tests run on macOS in CI · `todo`
+### CC-526 · The tests run on macOS in CI · `done` (#694)
 **Release:** 0.21.0
 **Changelog:** development only: CI runs the test suite on macOS beside Ubuntu and Windows.
 **Output:** a `test-macos` job in the CI workflow, running what `test` runs; `merge-ready` waits for it as it waits for `test` and `test-windows` (decision 0124); the scheduler's launchd tests run there for real where they are skipped elsewhere. The PR names the cost in minutes per push and, if the author asks, runs the job on `main` and on a label instead of on every push.
@@ -279,7 +306,14 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **Release:** 0.21.0
 **Changelog:** Claude Desktop reads your brain through its extension, your own version of a skill survives an upgrade, and the guides explain both.
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8: one fork release with the skill texts CC-381 left for 0.21.0 (the server's and the packs' instructions, a capture from Claude Desktop shown at the next session and taken in only on a yes, the refusal's words and the upgrade's comparison for your own skills) and those of CC-461, CC-462, CC-500, CC-523 and CC-524, vendored as one snapshot whose CLI range names 0.21.0; then the guides: installing the desktop extension, your own skills through an upgrade, the `reach` field, and U-55's second part.
+**Architecture review (AR-06, AR-08, AR-11).** The same fork release carries the query skill's pack steps without their `git add` and `git commit` (CC-583), the reader's rule that a labelled email waits in Claude Code when its reader can't start (CC-584) and the how-to copy of CC-586's guide lines. Check that no other skill text still lets a session open a mail body when the reader fails, and that the skills and the CLI that commits the pack ship in the same candidate.
 **Acceptance:** every skill rule of the 0.21.0 contracts is in one skill (a table in the PR, rule → file); each changed skill keeps its report short; CC-499's word budget does not rise without its reason; the vendored snapshot equals the fork's tag; no guide promises what the contracts don't define; the leak and PR format checks pass.
+
+### CC-576 · A brain command moves a taken-in file inside the drop folder · `done` (#717)
+**Release:** 0.21.0
+**Changelog:** A file the brain took in from your drop folder is moved to `processed/` by a brain command, which never moves a file the brain hasn't read or replaces another one, and which also closes what you saved from Claude Desktop.
+**Output:** contract first, then code. [0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2 limits a scheduled Claude Code run to the commands you allowed, and the catch-up moves a file with `mkdir -p` and `mv -n`; allowing `mv` would let the run move any file, so the author chose a brain command (2026-12-15). (1) **The contract:** `spec/cli/inputs.md` §5.50.8, `brain inputs move <file>`: the file is at the top level of the configured drop folder, of its `meetings/` or of its `claude-desktop/`, the brain has it, and it goes to `processed/`; with `--skipped`, after your no in a session, to `skipped/`. A name already there gets `-2`, then `-3`. It refuses a path outside the folder, a link, a folder and a file the brain hasn't taken in, and it deletes and replaces nothing. (2) **The code** and its tests. (3) **The skill text,** ready in the PR, goes through the fork in CC-527's release. **Claude Desktop's captures (the coordinator, 2026-12-16, from CC-454 and CC-577):** the same command closes a capture, to `processed/` or `skipped/`, and keeps its name, by which the server finds a used key; no scheduled run moves one.
+**Acceptance:** tests show each refusal leaves every file where it was, two files of one name both kept, a second run on the same file harmless, and a file changed since it was taken in not moved; a capture keeps its name in `processed/` and in `skipped/`, and a name already taken there leaves it waiting; a job may move a file it took in, and neither a capture nor anything to `skipped/`; nothing outside the drop folder moves; the same tests pass on Windows; the PR says why no existing command carries it as an option; the skill text is ready in the PR; `npm run typecheck`, `npm run lint:comments`, the leak and PR format checks pass.
 
 ### CC-537 · How often a memory is used, counted on your computer: the contract and the CLI (0144 §7) · `done` (#711)
 **Release:** 0.21.0
@@ -389,6 +423,223 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
 - `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
+### CC-601 · Tests that copy a Git folder keep Git's background upkeep off · `done` (#727)
+**Release:** 0.21.0
+**Changelog:** development only: tests no longer fail at random on macOS while Git tidies a folder that a test is copying.
+**Output:** `test-macos` failed on `main` (48324c31) and on #715 in `tests/e2e-rejudge.test.mjs`: after a commit, Git starts its upkeep in the background, and `.git/objects` changed while the test copied it. [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) already has the setting that stops it (`tests/git-env.ts`). Seven test files that run Git didn't load it: they do now, and a test names any later one that doesn't. No product code changes.
+**Acceptance:** the new test fails on `main`, naming the seven files, and passes here; `test`, `test-windows` and `test-macos` pass; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-579 · Plan the agreed architecture review work through beta · `done` (#724)
+**Release:** 0.21.0
+**Changelog:** development only: the twenty findings of the architecture review have tasks and checks from 0.21.0 to the beta.
+**Output:** Planning only, from the author's agreement of 2026-12-16 on all twenty findings, AR-01 to AR-20. The scope review for them is complete. New rows are CC-580 to CC-598. CC-186, CC-354, CC-527, CC-528, CC-530, CC-534 and CC-552 each gain a paragraph and keep their text. The roadmap shows where each finding lands. No product code, spec, skill or decision changes, and nothing here authorizes a release.
+
+| Release | Findings | Tasks |
+|---|---|---|
+| Before #687 merges | AR-20 | CC-580 |
+| 0.21.0 | AR-06, AR-07, AR-08, AR-09, AR-11, AR-12, AR-13, AR-14, AR-16, AR-18 | CC-581 to CC-588, with skill text in CC-527 |
+| 0.22.0 | AR-01, AR-02, AR-03, AR-05, AR-10 | CC-589 to CC-592, CC-530, CC-552 |
+| 0.23.0 | AR-02, AR-15, AR-17, AR-18, AR-19 | CC-593 to CC-597 |
+| 0.24.0 | AR-04, AR-05, AR-10 | CC-598, CC-354 |
+| 1.0.0 | All twenty | CC-186 |
+
+**For the release owner.** AR-12, AR-13 and AR-14 are recovery faults present in 0.20.0. [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1 ships a recovery fix as a patch as soon as it is ready. The author considered an immediate patch and chose 0.21.0. Reconcile that timing with 0118 §1 before the first 0.21.0 candidate.
+**Acceptance:**
+- Every finding from AR-01 to AR-20 is named in the heading or body of at least one task in each release the table gives it.
+- Each new task has a table line, a Release, a Changelog, an Output, an Acceptance and its dependencies.
+- The extended rows keep their earlier text, status and changelog. No `done` row changes.
+- The timing question on 0118 §1 is visible to the release owner.
+- Only `build/TASKS.md` and `docs/roadmap.md` change. `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-580 · Each decision number is used once (AR-20) · `done` (#736)
+**Release:** 0.21.0
+**Changelog:** development only: a pull request that gives two decisions the same number fails its checks, with both files named.
+**Output:** Two accepted decisions would share 0148 if #687 merged as it stands.
+1. **The correction, on #687's own branch before it merges.** Gmail's reader keeps [0148](../decisions/0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md). The prepared-edit decision takes a fresh number from `node scripts/task.mjs next-id`, and its filename, heading, citations and linked amendments follow. CC-565's row and its 0.24.0 release stay on that branch and are not copied here.
+2. **The check, in this task's PR.** It reads the decision filenames of the tree the merge would produce, so a number taken on `main` after the branch started is seen too. It runs where CI checks the PR format.
+
+**When.** Both parts are finished before #687 merges.
+**Acceptance:**
+- A test with two filenames sharing a numeric prefix fails and names both paths. Distinct numbers pass.
+- A test covers a branch that is valid alone and collides only once merged with `main`.
+- On #687's corrected head the check passes, every renamed link resolves and no citation of the Gmail decision has moved. The reviewer passes that head again.
+- `npm run test:scripts`, `npm run lint:comments`, the leak and PR format checks pass.
+
+### CC-581 · Recovery keeps your later edits and stops when it can't read (AR-12, AR-13) · `done` (#728)
+**Release:** 0.21.0
+**Changelog:** After an interrupted write, recovery undoes only what that write left, keeps anything you changed since, and stops with a clear message when it can't read the state.
+**Output:** Contract first in `spec/cli/recover.md`, then `src/lib/journal.ts` and its callers. Today a journal entry with no recorded hash counts as the operation's own, so a later edit to that file can be undone. A file that can't be read counts as missing, and a failed Git lookup counts as no commit.
+- **Ownership.** Recovery restores only when it can prove the interrupted operation owns the current state of every path it names. All paths are verified before the first one is restored. Later edits, recreated files and older journals without proof are kept, and the message says what needs review.
+- **Three answers.** Each read of the journal, Git history and files gives present, absent or unknown. Unknown stops recovery before any change and keeps the journal. Read-only commands that are safe keep working.
+
+**Timing.** See CC-579 on 0118 §1.
+**Acceptance:**
+- Tests show a later edit, a recreated file, an edited log file and a journal with no hash are all kept, with no path restored when one of several is unproven.
+- Tests deny access to the journal folder, fail the Git lookup after a commit and fail one file read. Each ends with zero restores, zero cleanup and the journal intact.
+- Tests show a confirmed absence and a recognized commit are handled correctly.
+- Unchanged files are recovered, and a second call does nothing.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-582 · A rollback is verified before it is reported (AR-14) · `done` (#732)
+**Release:** 0.21.0
+**Changelog:** When a write fails, the brain says whether your files were put back, names any that weren't and holds conflicting writes until that is settled.
+**Output:** After CC-581, on its contract. `commitJournaled` ignores a failed recovery and still says the write was rolled back. One verified result covers workspace, journal, extraction, workflow and pack writes. It carries the original error and the outcome of the restoration as separate facts. When restoration is incomplete or unknown, the recovery evidence stays, the unresolved paths are named and conflicting writes are refused until it is resolved. Contract in `spec/cli/recover.md` and the sections of the commands that report it.
+**Timing.** See CC-579 on 0118 §1.
+**Acceptance:**
+- For each of the five kinds of write, a test forces a write failure and then a failed restore. The report matches the files left on disk and keeps the first error.
+- For each kind, a test where restoration succeeds reports that and leaves no evidence behind.
+- A resumed operation finishes without repeating completed work.
+- A conflicting write during an uncertain outcome is refused with its reason.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-583 · A context pack's commit holds only the files that were checked (AR-06) · `done` (#739)
+**Release:** 0.21.0
+**Changelog:** Making a context pack commits only the files it checked for private content, and asks before replacing one you edited.
+**Output:** The author chose that the CLI owns the commit. Contract first in `spec/cli/pack.md`, whose line that the command doesn't commit is replaced, then the code. Today the query skill adds the whole `packs/` folder, so an unrelated file there can be committed unscanned.
+- The commit holds exactly the destination's generated files, with the bytes the private-content scan passed. A file that changed after the scan stops the command, which scans again before any commit.
+- A target with manual edits is not replaced without the user's answer. The contract says how an edit is recognized and how the answer is given.
+- Push and backup follow the existing settings, and the result reports making the pack and backing it up separately.
+- The skill keeps the intent, the explanation and the upload steps. Its `git add` and `git commit` lines go in CC-527's fork release, which ships in the same candidate.
+
+**When.** After CC-582, whose result it reports.
+**Acceptance:**
+- For both destinations, tests cover an unrelated file in `packs/`, unrelated staged changes, a manually edited target and a change after the scan. Each inspects the commit and the staging area, and unrelated staged work stays staged.
+- Reminder mode never pushes. A failed backup is reported as such beside a pack that was made.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `done` (#726)
+**Release:** 0.21.0
+**Changelog:** In Claude Code, a labelled email whose protected reader can't start is left for your next session and named, and the rest of your mail still comes in.
+**Output:** [0148](../decisions/0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md) §1 keeps mail bodies out of a Claude Code session, while the reader's skill text tells the session to read the text itself when the reader can't start. A technical failure must never widen access. Contract first in `spec/capture-and-review.md` §16, with no change to 0148.
+- **Claude Code** defers the affected thread, continues with the others, names what is outstanding and tries it again at the next eligible session without a duplicate.
+- **Codex** keeps the direct reads 0148 §4 allows.
+- **Both** check each message against the currently eligible labelled ids before opening it.
+
+The rule for other inputs read without a reader is unchanged. The skill text goes in CC-527's fork release.
+**On the candidate (0118 §2):** the live run is on 0.21.0's candidate, once CC-527 has vendored the skill text, and 0.21.0 isn't released while one of these fails: in Claude Code `--scenarios r-pull-reader-out,r-pull-label-removed,r-pull-retry`, and once in Codex `--agents codex --plan once --scenarios r-pull-label-removed,r-pull-retry`, since Codex has no reader. The short check runs Claude Code only, so the Codex run is a command of its own.
+
+**Acceptance:**
+- Scenarios (`since` 0.21.0) on the synthetic Gmail cover a reader that can't start, a label removed between listing and reading, a partial success and the retry.
+- Each scenario's judge is tested both ways in `tests/e2e-connected.test.mjs`: it passes a good session and fails each bad one. 0144 §3's short check is otherwise unchanged.
+- The judge fails a session that returns a message body in Claude Code, and a session that opens an id that wasn't eligible in either agent: "r-pull-reader-out passes when the mail waits…", "r-pull-label-removed passes in both agents…" and "r-pull-retry starts after a pull…".
+- The retry creates no second source. Reports and logs hold ids and reasons, never a body.
+- The leak and PR format checks pass.
+
+### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `done` (#735)
+**Release:** 0.21.0
+**Changelog:** `brain upgrade` changes nothing when it can't tell the state of your Git repository, and still works in a folder that has none.
+**Output:** CC-539 made a failed read a failure. This task proves it on the packed CLI before the finding closes. Write one package-level check per case, run it on the 0.21.0 candidate and fix any failure left within this scope. An unknown Git state stops the upgrade before any change. A verified folder without Git keeps today's behavior.
+**Acceptance:**
+- On macOS and Windows the checks cover a linked worktree, unreadable repository metadata, Git not installed, a damaged HEAD, unreadable settings and a real folder without Git.
+- Every refusal leaves each file and the staging area byte for byte as they were, and names what could not be read.
+- A linked worktree and a folder without Git upgrade as documented.
+- AR-07 closes only with the candidate's package named beside its result.
+- `npm test`, `npm run test:package`, the leak and PR format checks pass.
+
+### CC-586 · The documents say what the product does (AR-08) · `done` (#734)
+**Release:** 0.21.0
+**Changelog:** The guides and the setup contract now agree with the product on template versions, app switches and what a question writes down.
+**Output:** Documents only, with one authoritative place per rule and a reference elsewhere where practical. No behavior changes.
+- **Template version.** `spec/setup.md` refers to the current template definition in `notion/TEMPLATE.md`, and each space's installed version is read from that space.
+- **App switches.** `docs/roadmap.md` capability 9.4 says no app uses the switches, which is no longer true. Correct it and refer to the connected-source rules in `spec/capture-and-review.md` for app permissions.
+- **Questions.** Say in one place that an ordinary answer changes no knowledge, that the home brain records query statistics and that a linked repository skips that log.
+
+The how-to skill's copy of any changed guide line goes with CC-527.
+**Acceptance:**
+- The PR has a table from each rule to its authoritative place and the references to it.
+- Existing or new tests show a current and an older template version read correctly, a Gmail pull refused with the switch off, and a query logged in the home brain and not from a linked repository.
+- Relative links resolve. The leak and PR format checks pass.
+
+### CC-587 · Each connector has a test that only it could fail (AR-18) · `done` (#729)
+**Release:** 0.21.0
+**Changelog:** development only: every app the brain can pull from has tests for its own edge cases beside the rules all of them share.
+**Output:** Reuse the fixtures and fake connectors of the end-to-end run. Open with a table of supported combinations by connector, agent and execution mode, where an unverified one such as Slack in Codex is named as unverified. Then fill the gaps in two sets.
+- **Per connector.** Gmail's labelled messages, Drive's moved files and revisions, a Sheets row set back to an earlier value, Slack and Teams channel and reply boundaries, and Google Calendar's exceptions to a repeated event.
+- **Shared, written once and run for each.** Scope, exclusions, origin, duplicates, an interrupted import, revoked access and instructions inside the content.
+
+The same standard applies to a later connector. No unsupported integration is promised here.
+CC-588 hands this table to the release owner.
+**Acceptance:**
+- Each connector has at least one named test that fails when its own rule is broken and passes on every other connector's data.
+- Each shared rule runs against every supported connector, and a missing cell in the table has its reason.
+- No live service, new connection or new token is used (0118).
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-588 · The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) · `done` (#737)
+**Release:** 0.21.0
+**Changelog:** development only: the release hands over corrected descriptions of the setup, scheduling and connector journeys.
+**Output:** No product behavior changes and only this row changes in the repository. The PR body holds the corrections, in the product's own terms, for the release owner to apply to the journey documentation kept outside this repository.
+- **Setup and scheduling on macOS and on Windows (AR-09).** The default stable installation is separate from candidate testing, and the installed version is verified. The Codex warning comes before a schedule is chosen, Claude Code is offered where it is installed, an informed choice of Codex is respected, existing schedules stay and setup can finish with no schedule. The warning stays until unattended Codex is validated.
+- **Triggers and order (AR-16).** Each step is user-triggered, event-triggered, scheduled, a system response or always-on. Acceptance tests are apart from operating steps. The user's own actions are marking a capture Ready, reading the weekly review and reopening the agent after an upgrade. The scheduled run separates the system's call from the CLI's choice of slot and shows eligible publication before the ledger closes. Deciding a change shows a stale rejection as an alternative before any change. A pull separates recording a pull from repeating it as a check.
+- **Connectors (AR-18).** CC-587's table of supported and unverified combinations.
+
+**When.** After CC-584, CC-586 and CC-587, before the first candidate.
+**Acceptance:**
+- The PR body states each correction with the contract section or test that supports it, on macOS and on Windows.
+- The reviewer walks one success route and one failure route of each journey named above against the contracts.
+- At the release handoff the owner confirms each item is applied and its diagram matches, or reports it as outstanding. The PR names no private document or path.
+- `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-603 · brain upgrade and brain link check that a failed write was put back (#733) · `done` (#738)
+**Release:** 0.21.0
+**Changelog:** When `brain upgrade`, `brain link` or `brain skills` fails halfway, it says whether your files were put back, names any that weren't and tells you the next step.
+**Output:** `brain upgrade` and `brain link` put files back with their own code after a failed write and ignored a step that failed ([#733](https://github.com/superuser-pal/ultimate-brain/issues/733)). Both, and `brain skills own`, `looked` and `product`, which write the same way, now give CC-582's checked result ([0158](../decisions/0158-recovery-undoes-only-what-it-can-prove.md) §2 and §4). Contract first in `spec/cli/recover.md` §5.24.1, `spec/cli/upgrade.md` §5.15, `spec/cli/link.md` §5.12 and `spec/cli/skills.md` §5.52. One mechanism: no second journal, command or setting.
+- **Where the evidence is.** In a brain, the journal `brain recover` reads, and only when a file isn't back. In a linked folder there is none: the answer names the paths and the one command that finishes the work.
+- **Whose file it is.** A file that isn't what the write left, or that appeared or changed before it was written, is named and never overwritten.
+- **After a failed upgrade,** `brain recover` runs whatever the pin says and with a `brain.json` that isn't valid JSON, and `brain upgrade` then starts again.
+- **The steps after the files.** The log's line, the index and the commit go through the same check. A commit that was made stands.
+
+**Timing.** The author agreed on 2026-12-16 that it ships in 0.21.0 and not as a patch of 0.20.0; 0158 §5 names it beside CC-581 and CC-582.
+**When.** After CC-582 and CC-456, on whose code it builds.
+**Acceptance:**
+- For `brain upgrade`, `brain link` and a linked project inside an upgrade, a test forces a write failure whose restore succeeds and one whose restore fails. The report matches the files left on disk and keeps the first error.
+- The same for `brain skills own` and `product`, a folder that `own` had moved included.
+- After an upgrade that isn't all back, the next command is refused with its reason, `brain recover` puts the files back, uncommitted text included, and the next upgrade finishes. A linked folder holds no journal, and the command the message names finishes the work, retired skills included.
+- A file edited between the write and the failure survives in both commands and is named.
+- A refused commit whose index can't be set back names what is still staged, and the command it gives clears it. A commit that was made although Git reported a failure is kept.
+- The new tests fail on the code before this task.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-602 · A Drive file set back to an earlier text is a new version · `done` (#731)
+**Release:** 0.21.0
+**Changelog:** A Google Drive file set back to an earlier text now comes in as a new version, so your brain no longer keeps the value in between as the latest.
+**Output:** Found by CC-587: a file pulled at EUR 45, then at EUR 60, then set back to EUR 45 kept EUR 60 as its newest version. [0161](../decisions/0161-a-changed-drive-file-is-compared-with-the-version-it-replaces.md) amends [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §2: a pulled Drive file that replaces an earlier version is compared only with that version, and its first pull still with every source. The contract, one condition in `src/lib/note-new.ts`, and CC-587's Drive case on the new behaviour.
+**Acceptance:**
+- A Drive file pulled at 45, 60 and 45 ends with 45 as its newest version, which a note can cite. Pulling it again with nothing changed adds nothing.
+- Two copies of one file still come in once. A Sheet's row and a file dropped by hand keep their behaviour.
+- A test and 0161 say what happens in a brain where an earlier release skipped such a change.
+- `npm test`, the leak and PR format checks pass on macOS and Windows.
+
+### CC-599 · The scheduled sign-in says what to paste and checks it before it says Saved (#720) · `done` (#730)
+**Release:** 0.21.0
+**Changelog:** `brain schedule token set` says what to paste before it asks, and refuses what isn't a Claude Code sign-in token, keeping the sign-in you had.
+**Output:** Points 1 and 2 of #720, as the author agreed on 2026-12-16; the rest is CC-600. Contract first in `spec/cli/schedule.md` §5.21.8 and `spec/cli.md` §3.10, with [0160](../decisions/0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md) amending 0137 §1, then `src/lib/secure-store.ts` and `src/commands/schedule.ts`.
+- **What to paste.** Before the system's own prompt the command says in plain words to paste the token `claude setup-token` printed, what shows while pasting, that macOS asks twice and calls it a password, and that it is not the computer's password. Windows has the same, in its own prompt's words.
+- **Checked before "Saved".** What is clearly no sign-in token is refused: empty, with spaces, too short, an API key. A new prefix passes. The value refused never becomes the one in use, and an earlier sign-in stays.
+- **Never shown.** The value is in no output, log, error, command line or test output, and the CLI doesn't hold it while it is typed.
+- No network call and no trial sign-in: that is CC-600.
+**Acceptance:**
+- A test on each system shows the text comes before the system's prompt and names the token, what shows while pasting and that it isn't the computer's password; on macOS also that it is asked twice and called a password.
+- Tests refuse an empty value, one with spaces, a short password, a password with accents and an API key. Each says it isn't a sign-in token, leaves an earlier sign-in and `brain.json` as they were, and never says it is saved.
+- Tests accept a token of today's shape and one with another prefix.
+- Tests show a failed prompt, an unreadable value and a write the store doesn't confirm are each reported as not saved, and the last as not known.
+- Tests show the value in no argument, output or error, and the item being checked deleted after each end.
+- The Windows check runs the same list in PowerShell in the Windows CI job.
+- `npm run typecheck`, `npm run lint:comments`, the leak and PR format checks pass.
+
+### CC-578 · What you exclude later leaves a waiting proposal, and a task never loses its meeting (#629, #657) · `done` (#722)
+**Release:** 0.21.0
+**Changelog:** What you exclude from the brain also leaves the proposals that were already waiting for you, and a task made before its meeting is in Notion waits for that link instead of losing it.
+**Goal:** two findings. [#629](https://github.com/superuser-pal/ultimate-brain/issues/629): a value or a title you excluded after a proposal was written still shows in that proposal. [#657](https://github.com/superuser-pal/ultimate-brain/issues/657): `sync tasks --meeting` sends an empty relation for a meeting with no page, and nothing links the task later.
+**Output:** contract first, then code, with the tests of each finding written first on the synthetic fixture. (1) `spec/eligibility.md` §9.4 and the commands that cite it: a proposal is read as the exclusion records leave it at that moment, by one module every reader goes through; what is shown instead; and that the proposal stays a question, whose yes still applies. (2) `spec/cli/sync-tasks.md`: a meeting with no page goes to `pending_relations`, as a project or a source does, with `meeting` and with `meeting_url` mapped.
+**Acceptance:**
+- From the moment the exclusion is recorded, the excluded value and the excluded extract's title are in none of: `proposal list`, `proposal list --waiting`, what `proposal new` returns, Show the change, the weekly row's lines, the weekly plan, selection and report, and `apply`'s messages; a plain `before`, a contested one, and one inside a `review_notes` are each tested, on a proposal written before the exclusion and after the cleanup too. The proposal's file keeps its name, which `apply`'s `changed` and the link target in the report's own file give as a path.
+- The proposal stays waiting, names that something was excluded, and a yes to it applies the new value; a proposal that rests on excluded content is held, as before.
+- With no exclusion in the brain, every output is what it was.
+- A proposal that names a note with `reach: local` (0157) still keeps its weekly row off Notion.
+- `sync tasks --meeting` for a meeting with no page lists it in `pending_relations` and sends no Meeting value; the next render, once the page is recorded, sends it. The other relations of a task are checked the same way.
+- The test files touched, `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass; CI's `test` and `test-windows` pass.
+
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10), by explicit roadmap change.** It opens with CC-529, a measured trial of a program that reads and writes Notion, which ends in a decision to amend [0015](../decisions/0015-notion-access-via-mcp.md) or keep it; until then 0015 stands and nothing in the CLI calls Notion. CC-528 then plans the release with the author. Rows moved here keep their text. An adapter in code, publication as one state machine and the build of CC-520's design are rows only after CC-528. Any skill text goes in 0.22.0's own fork release.
@@ -396,6 +647,8 @@ No other behaviour changes, and it is the same on macOS and Windows.
 **Changed by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10).** CC-529 starts beside 0.20.0, not after 0.21.0: it changes only `eval/` and a decision, and CC-487 needs its answer. It never uses the test space while a release's check does. Both outcomes are set down in 0144 §7's table, so CC-528 plans one of two known shapes. New: CC-540, before CC-530 generates the skills' tables and before CC-533's answer moves anything; CC-541; CC-542 and CC-543, the three open faults in how pages are written. **Its check** is the short one (0144 §3).
 
 **What a row may not do.** Make the CLI call Notion before a decision amends 0015; ask for a new connection, a new token or a copy of the template (0118); add a Notion database (0104 §3); leave a macOS and Windows difference unnamed (0104 §7).
+
+**Added by the architecture review (CC-579, 2026-12-16).** CC-589 to CC-592 are agreed for this release, with a paragraph in CC-528, CC-530 and CC-552. CC-589 is required for the release. CC-592 is the build of 0146, so it has its row now and CC-528 confirms its shape once CC-529's decision is in.
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
@@ -415,12 +668,17 @@ No other behaviour changes, and it is the same on macOS and Windows.
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | after CC-529's decision | `todo` |
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | with CC-270 | `todo` |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
+| CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
+| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
+| CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `todo` |
+| CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 
 ### CC-528 · Plan 0.22.0 after its opening scope review (0142 §9) · `todo`
 **Release:** 0.22.0
 **Changelog:** development only: 0.22.0, sync in code and one manifest of the Notion space, is broken into tasks after its scope review.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10):** the two shapes are set there (what the program does, what the agent does, what the person sets up). The review confirms the one the spike's decision chose and gives it its rows; if it is too large for one release, the reads ship in 0.22.0 and the writes in their own, by a decision. `lintBrain` is split only if a row of 0.22.0 needs it.
 **Output:** planning only, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 and 0061, after 0.21.0 is released and CC-529's spike has its result. The review settles with the author: whether 0015 is amended (CC-529's decision) and, if so, the adapter's rows (complete paginated reads and idempotent property writes with a read-back, the token in the secure store, the agent keeping judgement and page bodies); publication as one state machine and the build of CC-520's design; whether `lintBrain` is split by rule; the order of CC-268, CC-270 and CC-404 behind the manifest. It gives each a row, and a fork-release row and a guides row for the release.
+**Architecture review (AR-01, AR-02, AR-03, AR-05, AR-10).** The release placement of these findings is settled. Confirm the order of CC-589 to CC-592 with CC-530 and CC-552, and use CC-592 as the row for the build of CC-520's design instead of a second one. CC-589 stays in the release whatever else shrinks. The release owner's handoff takes the journeys these rows name.
 **Acceptance:** each answer is recorded with the author's words; every line of 0142 §9 is a row or is dropped with its reason; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ### CC-529 · Reading and writing Notion from a program: a spike, measured against today's path, ending in a decision on 0015 (0142 §9) · `todo`
@@ -436,6 +694,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 **Changelog:** development only: the Notion space's databases, properties and who writes each are described in one file, and the tables kept by hand are generated from it.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10), two languages:** each database, property and option has a fixed key, with its English label beside it, and the code reads keys. Español's name map (0106 §5) is then a second label in the same file. The reviewer walks one property given a Spanish label on a synthetic manifest: no code changes, and English output is the same.
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9. One machine-readable file for the databases, their properties, select values and owner (you, the brain, Notion AI), from `docs/notion-space-design.md` and the migrations to date; the sync tables in `src/`, the skills' property tables (through the fork) and the design document's tables are generated from it or tested against it; `brain` reports where a snapshot of a live space differs from the manifest, after a migration. No Notion change and no new database.
+**Architecture review (AR-10).** Each entry holds a stable key, type, allowed values, owner, who may write it and its localized labels. Ids of a real space are bound locally and never enter the file. Past migrations stay versioned as they are, and approval rules and sync algorithms stay out of the manifest. Compare it with independent snapshots, so a wrong declaration can't pass by agreeing with the tables generated from it. Tests also show that a renamed or translated field keeps its identity and owner, that a missing or ambiguous field blocks only the writes that need it, and that the user's own fields survive. Spanish labels are CC-354's.
 **Acceptance:** the manifest equals today's design (a test); a property added to the manifest reaches every generated table in one command; the test that compares a skill's table with the spec's is replaced by the generated one; a snapshot with a missing property is reported by name; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-268 · Incremental pull: read only the Notion rows edited since the last pull · `todo`
@@ -528,7 +787,59 @@ No other behaviour changes, and it is the same on macOS and Windows.
 **Found by:** 0.19.0's end-to-end runs, Codex: `catch-up-unattended` failed on every candidate, since brain-catch-up saves each Notion query reply to a file word for word for `brain sync snapshot` and Codex has no tool that writes an MCP reply to a file without retyping it (CC-470 made it reported until 0.20.0, `blockingSince: { codex: "0.20.0" }`); on rc.4, Codex's last run, `ingest-meetings`, `ingest-clean` and `weekly` also failed 0 of 3. By the author's decision of 2026-12-03, Codex's unattended scenarios were reported, not blocking, for 0.19.0; from 0.20.0 they block.
 **Changed by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §5 (2026-12-10):** part (2), how Codex keeps Notion's replies, waits for CC-529's decision, which answers it too. Part (1), and the fixes of part (3) that don't depend on it, are 0.20.0's. If the decision lets the program fetch the replies, the rest is built with 0.22.0's adapter: the PR that merges the first part then sets this row's Release to 0.22.0 and its Changelog line with it. The scenarios of the Acceptance pass in Codex at 0.23.0's functional test and block it there, not on 0.20.0's candidate.
 **Output:** (1) **The causes,** each named in the PR from rc.4's traces (a trace line per run, no personal data). (2) **The reply saving, designed with the author first:** a CLI that fetches and saves Notion's reply itself makes the brain's program read Notion, which [0015](../decisions/0015-notion-access-via-mcp.md) doesn't allow and 0.20.0's rows may not do; so the PR puts the options to the author (keeping the MCP: a reply the skill can save in parts, or a snapshot the CLI builds from smaller queries; or a CLI fetch, by a decision amending 0015), and the answer is recorded, in a decision when it changes 0015. (3) **The fixes,** in the fork's brain-catch-up, brain-ingest and brain-weekly-review (CC-381's release), or in the CLI by (2), contract first. (4) **Blocking:** nothing to change in the run: `catch-up-unattended`'s `blockingSince: { codex: "0.20.0" }` makes it block from 0.20.0, and the ingest packs and `weekly` carry no `blockingSince`, so they block already; for 0.19.0 their Codex failures were read as reported by the author's decision, not by the runner.
+**Architecture review (AR-02).** A reply counts as read only when every page of it is saved whole. An incomplete one is named and never taken for an empty or finished result. CC-592 reads the same record to settle uncertain writes, and CC-593 runs both in each agent.
 **Acceptance:** each cause is named with its evidence; the author's answer on (2) is recorded, with a decision amending 0015 if the CLI reads Notion; `catch-up-unattended`, `ingest-meetings`, `ingest-clean` and `weekly` pass in Codex on 0.20.0's candidate by 0118 §5's rule and block it, and Claude Code's results on them hold; the fork's checks pass and the snapshot is vendored with its lock; `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `todo`
+**Release:** 0.22.0
+**Changelog:** A scheduled run saves your unsaved changes first, doesn't start when it can't read your brain's state, and checks what it changed even when it fails or runs out of time.
+**Output:** Mandatory for 0.22.0. Contract first in `spec/cli/run-due.md` and `spec/cli/schedule.md`, then `src/commands/run-due.ts` and `src/lib/write-list.ts`. Today the agent is launched even when the baseline can't be read, and a timed-out run skips the check of what it wrote.
+- **Before the launch.** The CLI sets the job's allowed write scope, verifies the repository state, saves existing changes in their own commit as [0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §1 says, and takes a fresh baseline. When any step fails the agent is not launched, and the run reports what was saved.
+- **After every launch.** Actual changes are verified whatever the outcome, a failure and a timeout included. The original outcome and the verification result are recorded side by side.
+- **Unexpected or unverifiable changes** wait for the user's review, block an automatic retry and are never discarded.
+
+**Acceptance:**
+- Tests show zero launches with an unreadable baseline, a safe start from unsaved changes with those changes in their own commit, and a refusal that names the files when they can't be saved safely.
+- Tests show a timeout after a write outside the scope and a failed final check. Both keep the original outcome, ask for review, block the retry and leave the files in place.
+- A run that behaves is recorded as before.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `todo`
+**Release:** 0.22.0
+**Changelog:** development only: a test proves that two scheduled runs finding the same abandoned lock start the agent once, on macOS and Windows.
+**Output:** With CC-589. `run-due` reads an abandoned lock, removes it and creates its own in separate steps, so a second runner may remove its successor's lock. First a deterministic test with two processes, both held until each has seen the same abandoned lock. The implementation changes only if the test confirms the race. In that case ownership changes are serialized, eligibility is checked again after the lock is taken, and uncertain ownership stops the run. The test stays either way.
+**Acceptance:**
+- The test shows one owner, one agent launch for the due slot, no interference by the second runner and no removal of a successor's lock during cleanup.
+- It passes repeatedly on macOS and Windows with no reliance on timing. The PR says whether the race was confirmed and shows the run.
+- If the code changed, tests cover the second check of eligibility and the stop on uncertain ownership.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-591 · One rule says when an Inbox title is empty (AR-05) · `todo`
+**Release:** 0.22.0
+**Changelog:** An Inbox row with only a default title is treated the same when it is marked Ready, taken in and written as a note, whatever spaces its title holds.
+**Output:** `src/lib/ready-inputs.ts` and `src/lib/note-new.ts` each keep their own list of default names and compare differently. One shared classifier serves Ready detection, empty captures and note creation. It normalizes whitespace only to compare, so original titles, meaningful text and attachments are kept. Contract in `spec/capture-and-review.md` §8, with the rule of [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md) unchanged. The default names sit in one list that CC-530's manifest can label and CC-354 can extend with Spanish.
+**Acceptance:**
+- One table of cases runs against all three uses and gives the same answer. It covers ordinary and nonbreaking spaces, each default name, and real titles that contain those words.
+- Two unnamed rows with different files are both kept, and processing either again adds nothing.
+- A title is stored exactly as the user wrote it.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-592 · An uncertain write to Notion is read back before it is sent again (AR-02) · `todo`
+**Release:** 0.22.0
+**Changelog:** When the brain isn't sure a page or task reached Notion, it looks before sending it again, keeps your edits and asks you when it can't tell.
+**Output:** The build of [0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §2 to §4 and [docs/staged-publication.md](../docs/staged-publication.md), contract first. CC-529's decision sets the transport and CC-528 confirms this row's size and order. 0146 §1 is CC-589's.
+- Confirmed effects are recorded apart from attempted ones. A write whose end is unknown is read back before anything is sent again.
+- Edits a person made in between are kept. A renamed task that can't be identified safely is asked about in the session, and nothing is made until the answer.
+- An eligible transient failure gets one retry about an hour later. A run that needs the user, or that CC-589 holds for review, gets none.
+- A session's catch-up follows the same steps.
+
+Complete replies are CC-552's, and both rows share one record of what was read.
+**Acceptance:**
+- Tests on a fake Notion cover a lost acknowledgement, a partial publication, an incomplete page of results and an edit in between, each attended and unattended.
+- None makes a duplicate, overwrites a newer value or reports completion early.
+- Tests cover the single retry, a second failure that waits for the next run and an expired sign-in that gets no retry.
+- Scenarios (`since` 0.22.0) give CC-593 the same cases to run in both agents.
+- The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 
 ## 0.23.0 — The features moved out of 0.20.0, the learning loop and the functional test (decisions 0142, 0144)
@@ -536,6 +847,8 @@ No other behaviour changes, and it is the same on macOS and Windows.
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §10 (2026-12-10), by explicit roadmap change.** These rows were 0.20.0's (CC-475 was 0.21.0's) and ship here with every rule unchanged: reports that say when they are stale, reports about a person or an organisation, "Think it through", the weekly row's new lines and knowledge upkeep (0112 §7 to §9, §11 to §13; 0123 §8); Obsidian as a reading room (0115); the factory starter (0117); where things go and tasks for the brain (0133); the wrap-up offered once (0139 §1). Where a row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read 0.23.0. CC-534 opens the release with its scope review and places the learning loop. The "may not" paragraphs of 0.20.0's section apply to these rows.
 
 **Changed by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 and §7 (2026-12-10).** **The functional test:** 0.23.0's candidate gets the whole end-to-end run in Claude Code and in Codex, on everything since 0.20.0; 0.23.0 is released only when it passes, Codex's unattended scenarios included (CC-487). Before the first candidate, what the short checks left ([the list, #605](https://github.com/superuser-pal/ultimate-brain/issues/605), opened by CC-536) is triaged by CC-534. CC-485 and CC-519 move here for it. **The learning loop has its rows:** CC-544 and CC-545, and a line in CC-378. **The order:** CC-534; then CC-378, CC-380, CC-544 and CC-545; CC-473, then CC-474; CC-498 (with the person and organisation reports and "Think it through" of CC-378 and CC-380); CC-475; CC-415 to CC-417; CC-406 to CC-408. All of it is built; if the release must shrink, it shrinks from the end.
+
+**Added by the architecture review (CC-579, 2026-12-16).** CC-593 to CC-597 join the functional test and its handoff. They stay in the release if the features above shrink.
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
@@ -558,6 +871,12 @@ No other behaviour changes, and it is the same on macOS and Windows.
 | CC-545 | A correction repeated across sessions, offered as a rule | `spec/memory.md`, the fork, `src/` if a record is kept | after CC-534, the author's answer first | `todo` |
 | CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `todo` |
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `todo` |
+| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
+| CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
+| CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
+| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
+| CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
+| CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 
 ### CC-534 · Plan 0.23.0 after its opening scope review (0142 §10) · `todo`
 **Release:** 0.23.0
@@ -565,6 +884,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 and §7 (2026-12-10):** the learning loop has its rows (CC-544, CC-545, a line in CC-378), the evaluation history is CC-536's, and the order of the moved rows is set in this section; the review confirms them. It also triages the list the short checks left: each line becomes a task of 0.23.0 or is closed with its reason, before the first candidate. The reading of 2026-12-10 is repeated beside the functional test, if the author asks for it.
 **Output:** planning only, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §10 and 0061, after 0.22.0 is released. The review reads the moved rows (CC-378, CC-380, CC-406 to CC-408, CC-415 to CC-417, CC-473 to CC-475, CC-498) against what 0.20.0 to 0.22.0 built, and settles with the author: which still ship as written; the fork-release row and the guides row for what CC-381 and CC-382 gave up; U-49 and U-50; and whether these join, each as a row: a usage signal and an expiry for a memory, fact values compared across notes, an evaluation history kept between releases. A feature dropped is dropped by a decision.
 **CC-563 · Functional run.** Schedule CC-564's twelve questions as final answers in fresh sessions in both agents. Compare citations, completeness, clarification, omissions, privacy and cost. For dropped parts try a search per part in the skills fork before changing ranking. Ask for ambiguous dates. Consider a time filter only for repeated misses with known dates. CC-541 covers run history alone.
+**Architecture review (AR-02, AR-15, AR-17, AR-18, AR-19).** The release placement of CC-593 to CC-597 is settled, so the review only puts them in order. They are part of the functional test and its handoff and don't shrink with the features at the end of the list. Confirm CC-595's supported combinations against the vendors' pages of the day, place the scheduled pull CC-461 moved here, and give CC-596's guide lines to this release's guides and fork rows. Decide from the functional test whether unattended Codex is validated (AR-09).
 **Acceptance:** each moved row is confirmed, changed by a decision or dropped by one; each answer is recorded with the author's words; the release has its fork-release row and its comment-sweep row if comments remain (0132); only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ### CC-378 · Contracts for reports, "Think it through", the ingest's three marks and the weekly row's new lines (0112 §7 to §13) · `todo`
@@ -695,6 +1015,90 @@ No other behaviour changes, and it is the same on macOS and Windows.
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.2 and [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md), with CC-485 (same files: build it after CC-485, or in one stack). `scripts/release.mjs` reads the run's `results-<hash>.json`: the package's digest equals the candidate being released; every scenario whose `since` is at or below the version has a verdict for both agents; each verdict is a pass, a result carried from an earlier candidate as 0135 allows, or a reviewed reading under 0083 named on the command line and written into the release commit. Otherwise it stops and names the scenario. `docs/releasing.md` says where the result file is given. A release candidate itself is cut without it.
 **Acceptance:** tests with synthetic result files: all pass (released); one scenario failed; one scenario missing for one agent; a digest of another package; a carried result 0135 allows, and one it doesn't; a reviewed reading named; a release candidate (not checked); `npm run test:scripts`, the leak and PR format checks pass.
 
+### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `todo`
+**Release:** 0.23.0
+**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session and on a schedule, and checks that nothing is lost or made twice.
+**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents. The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
+**Acceptance:**
+- The PR has a table of the sixteen combinations, each with its scenario.
+- On 0.23.0's candidate each combination ends with no duplicate, no overwritten newer value and no false completion, and the attended and unattended results agree.
+- A planted fault makes each scenario fail.
+- The test space returns to its seed. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-594 · Setup is proven from installation to the first answer (AR-15) · `todo`
+**Release:** 0.23.0
+**Changelog:** development only: a test follows a new user from installation to a first saved note and a first answer on macOS and Windows, stopping and resuming on the way.
+**Output:** The `setup-copy` scenario cannot pass because its `judge` returns no checks, and `runOk` requires at least one, so setup has no proof from the end-to-end run. Give it positive checks on state for each step, which are a clean installation of the published package form, configuration, the Notion connection, a first capture and a first answer that finds it. Add an interruption and a resume. `runOk` still rejects an empty result. The steps without Notion run in CI on both systems. In an ordinary functional run the connected steps use the maintained setup and connect path against the kept test space and its existing connection, and need no fresh copy of the template. `--setup-copy` stays for a release that changes setup, as `docs/releasing.md` says, and uses the same checks.
+**Acceptance:**
+- Every step has a check that fails when the step did nothing, and a scenario that returns no checks still fails.
+- The ordinary functional run proves the connected steps without `--setup-copy`, a new template copy or a new connection.
+- Resuming after a stop at each step creates no duplicate note, page or schedule.
+- Declining scheduling or problem reports is respected and not asked again in the same setup.
+- The path runs on macOS and Windows. Any help a person gave is recorded with the step, and a step that wasn't run on one system is named.
+- `npm test`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-595 · Each supported connector works from first pull to recovery in both agents (AR-18) · `todo`
+**Release:** 0.23.0
+**Changelog:** development only: each supported app is tested from the first pull through a change, a removal and a recovery in Claude Code and Codex.
+**Output:** On CC-587's fixtures and table, the functional test runs the whole lifecycle for each supported combination. The steps are a first pull, a second with nothing new, a changed item, an item out of scope or excluded, an interruption with its resume, and access revoked and restored. A scheduled pull from an app is included only where [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md)'s checks pass for that agent and system. CC-534 places the build of that pull.
+**Acceptance:**
+- Every combination in the table ends as passed, failed or unverified with its reason. None is left out.
+- Passed combinations show no duplicate, no lost item, a traceable origin and no instruction followed from the content.
+- No document presents an unverified combination as supported.
+- `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `todo`
+**Release:** 0.23.0
+**Changelog:** The guide explains how to withdraw something from your brain everywhere it went, and how to bring your brain back on another computer without making anything twice.
+**Output:** Guide text and two drills on synthetic brains, built from the commands that exist. A missing step that loses data or leaks text becomes its own task before the release.
+- **Withdrawal.** Stop future reads, exclude the earlier evidence, refresh reports and packs, replace the copies already uploaded to an app and explain what Git history keeps. Changing accepted knowledge needs the user's yes. A forwarded summary can't bring the excluded evidence back.
+- **Recovery.** Restore a clone that lacks the first computer's local run ledger. Scheduling stays off until it is settled which computer owns it and what may already have reached Notion.
+
+Beta use decides whether more of this is automated.
+**When.** After CC-592, finished before 1.0.0.
+**Acceptance:**
+- The withdrawal drill ends with the evidence absent from answers, refreshed reports and new packs, after a forwarded summary of it is taken in. The old uploaded copies and Git history are named as what remains.
+- Accepted knowledge changes only after a recorded yes.
+- The recovery drill starts with no ledger and with a create that timed out on the first computer. It ends with one item in Notion and no scheduled run before the reconciliation.
+- A second person, or a fresh agent session, completes each drill from the guide alone on macOS and Windows, or the missing system is named.
+- `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-597 · Delivered and verified are recorded apart (AR-17) · `todo`
+**Release:** 0.23.0
+**Changelog:** development only: the release handoff says what is delivered and, separately, what evidence shows it works.
+**Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
+- **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
+- **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+
+It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
+**When.** Prepared before the first candidate, completed from the candidate's results.
+**Acceptance:**
+- Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
+- Each verified line links its result and names the package and snapshot it ran on.
+- The release owner confirms the handoff is applied or reports what is outstanding. The PR names no private document or path.
+- `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `todo`
+**Release:** 0.23.0
+**Changelog:** Say "schedule my brain", answer one question in plain words, follow one guided step and see that it works before you leave.
+**Output:** The rest of #720, after CC-599's clearer sign-in. Contract first, then the CLI, the skills and the guide, with the same outcome on macOS and Windows.
+- **One guided command** takes the user through the sign-in from start to end, in place of two commands and a secret copied between them. 0137's rules stay: the token never passes through the agent session.
+- **A test run** starts the agent the way the schedule does, changes nothing and answers in plain words: signed in, tools allowed, Notion reachable, backup reachable. It is offered at the end of every install. A check that couldn't be made says so and never counts as passed.
+- **One question in plain words** offers one recommended setup with its times and what the computer needs (on, and logged in). The full `schedule show` text, the model and the permission rules stay behind "show me the details", and an answer about a time says which job it is for.
+- **The end checklist** names the computer, the sign-in, Notion and the next run's day and time, each done or to do.
+- **The cost** of the chosen model is said for the daily job, and a model per job or a ceiling for the catch-up can be set.
+- **`FOLDER_TRUST`** shows only when the folder's trust is missing or can't be checked.
+- **Offered once by the brain** when none is recorded, at a moment that makes sense, such as after the first catch-ups run by hand or after an upgrade. It doesn't wait for setup to be finished, and a no is remembered. What the setup takes is said before it starts, with the choice of no schedule.
+
+**When.** After CC-534, which settles with the author how the test run reaches the sign-in and the apps, since the program itself calls no service (0015), and whether a model or a ceiling is kept per job.
+**Acceptance:**
+- A scenario in each supported agent goes from "schedule my brain" to the end checklist with one question answered and at most one guided step, and no run id, path or permission rule in what the user reads unless they ask.
+- Tests show the test run writes nothing in the brain, Git or Notion, and names each of: a sign-in refused, a tool not allowed, Notion not reachable, the backup not reachable, and a check that couldn't be made.
+- Tests show `FOLDER_TRUST` absent when the folder is trusted, present when it isn't, and present and worded as not known when it can't be checked.
+- Tests show the model or ceiling of one job leaves the other's alone, and that schedules set before this release keep working unchanged.
+- Tests show the offer comes once, also in a brain whose setup isn't finished, and never again after a no.
+- The token is in no output, log, error, command line or agent session.
+- The Windows CI job passes. `npm test`, the leak and PR format checks pass.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
@@ -713,6 +1117,9 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged | `todo` |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged | author's task |
 | CC-411 | The release-management and language discussion (0116 §8) | this plan, a decision if it changes 0106 §5 or how releases are cut | when the author opens it, before CC-354 | `todo` |
+| CC-598 | A prepared approval is proven before it can apply a change (AR-04) | `spec/`, `src/`, `tests/`, `eval/e2e/` | before enabling the shortcut, starting on #687's branch | `todo` |
+
+**Added by the architecture review (CC-579, 2026-12-16).** CC-598 decides whether the prepared-edit shortcut that CC-565 (#687) implements can be enabled here. CC-354 takes the Spanish part of CC-530 and CC-591.
 
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.24.0
@@ -725,6 +1132,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Added by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10):** the plan also gives rows to (1) Spanish search: a stemmer, synonym groups and the retrieval cases in Spanish, passing at 90%; (2) a time limit for a search, tested on a synthetic brain of 10,000 notes, with a cached parse only if it fails; (3) #554 (recall fakes a note's area to fit the ranker), in the same code. The name map is the second label of CC-530's manifest. While a skill's text is being translated, it isn't otherwise changed.
 **Output:** per 0106 §5, decompose 0.18.0 after its opening grill (0061): contracts for the per-language name map (database, property and select names, Meetings' New, Ready, Done and Skipped among them ([0109](../decisions/0109-meetings-use-the-inbox-s-status-names.md)); the language a space was created in, recorded) and the language setting (the existing setup language setting drives the template link, the skills' texts, the CLI's messages and the guide linked; a space is converted only by a by-hand migration the brain offers and never runs) first; then the CLI's message catalog, the skills' fixed texts in the fork, the guides (the README's Get started, docs/setup.md, the Everyday Guide and How it works), the parity tests, the reviewer's rule that from 0.18.0 on a PR changing a migration or a guide changes both languages, and the author's read of the Spanish before release; the template is U-40. Task rows with Release, Changelog, Output, Acceptance and dependencies, ids from `node scripts/task.mjs next-id`, and a decision if the grill changes 0106 §5. Planning only. When: its opening grill, when the author starts 0.18.0.
 **CC-563 · Spanish checks.** Include one case per CC-564 family with accents, date wording and superseded rules. Measure cold and repeated reads at 10,000 notes on both platforms. Profile if the agreed limit fails. Review memory.md §7 and retrieval.md before proposing caching. Changes in eligibility must apply on the next call.
+**Architecture review (AR-05, AR-10).** The plan gives rows to two compatibility checks. Spanish labels are added to CC-530's manifest with no change of key, owner or write permission, a space whose fields were translated keeps its identities, and a missing or ambiguous label blocks only the writes that need it. Spanish default titles such as "Sin título" are added to CC-591's one list and pass its whole table, with ordinary and nonbreaking spaces, real titles that contain those words, distinct unnamed files and a second processing. English results stay the same.
 **Acceptance:** each rule of 0106 §5 is in exactly one task's Acceptance; the contracts task comes first and U-40 waits for it; English users see nothing change before 0.18.0; only Markdown planning files change; the leak and PR format checks pass.
 
 ### CC-411 · The release-management and language discussion (0116 §8) · `todo`
@@ -736,6 +1144,19 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Moved:** from 0.22.0 to 0.24.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10): 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the moved features, and Español follows them; this row's rules are unchanged. Where the row says 0.22.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0.
 **Output:** planning only, from a session the author opens. Raised by the author on 2026-11-27 and kept for its own discussion: how pre-release versions come out (release candidates, previews, the beta's channel and what testers install) and how English and Spanish are managed while both exist (one package with the language setting, 0116 §10's "ideally the same"; the texts of releases before 0.22.0; the Spanish template's upkeep). Read 0106 §1, §5 to §7, 0110 §11, 0116 §8 and §10, and `docs/releasing.md` first, and put the questions to the author with options and a recommendation. The outcome is recorded in this plan, and in a decision if it changes 0106 §5, 0116 §8 or how releases are cut. Until then 0106 §5's rules stand.
 **Acceptance:** each answer is recorded with the author's words; any change to 0106 §5 or to how releases are cut is in a decision with "Amended by" lines; CC-354's row says what it inherits; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-598 · A prepared approval is proven before it can apply a change (AR-04) · `todo`
+**Release:** 0.24.0
+**Changelog:** development only: tests settle whether an approval given in Notion can be trusted to come from you before it may apply a change.
+**Output:** The gate for enabling the prepared-edit shortcut. #687 (CC-565) already implements receipt intake, the binding to a proposal and replay handling, and holds the decision and its own row, which are not repeated here. This task validates that code and changes it only where a check fails. It can run against #687's branch, so #687 needn't merge first. Until the proof passes, automatic application from a receipt is not exposed to users, and approval in the session stays the path. First establish, on the actual interface and from Notion's current pages, whether the product can tell who approved the before and after values that were shown. A receipt id alone proves no consent.
+- **If it can.** The contract and the code bind a receipt to the approver, the values shown and one exact pending proposal, and check the target again before applying. The shortcut is enabled only once the tests below pass.
+- **If it can't.** The shortcut stays disabled and moves beyond the beta, and approval in the session stays the only path. The outcome is recorded in this row, and the release doesn't wait.
+
+**Acceptance:**
+- The PR states which of the two outcomes holds and the head of the code it was checked on, with the vendor page, the date read and what was tried under the test space's Scratch page.
+- If it can, tests cover another editor, an altered display, a stale proposal, a withdrawn one, a replayed receipt and simultaneous submissions. Each ends with at most one application, exactly one for a valid approval, and no unauthorized change.
+- If it can't, a test shows that a receipt applies nothing while the shortcut is disabled and that approval in the session still works, and the deferral names what would reopen it.
+- `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ## 1.0.0 — Productisation, translation, funnel, the beta and launch (decisions 0061, 0144)
 
@@ -764,6 +1185,7 @@ After the feature cutoff, scope packaging/install/upgrade guidance, consistent N
 **Changelog:** development only: 0.13.0's trust gates are measured once in Claude Code and once in Codex on the final packaged CLI and skills.
 **Output:** on `main` once every other 0.13.0 task is merged: the unit, integration, package, skill and leak checks; a package built from that head with the vendored snapshot; on a brain from CC-185's generator, one complete native Claude Code run and one complete native Codex run of every case as final answers and proposal outcomes, with session traces, 0074 §6's token accounting, a check that no session read a brain file for an answer or a proposal's evidence, and the exact package hash, commit and snapshot recorded; the results committed under `eval/memory-0.12/`. Only the results files and this row change; a needed fix is its own task, after which the affected acceptance and this gate are rerun on the new head.
 **CC-563 · Beta coverage.** Carry accepted regressions through existing scenarios. Preserve CC-206's 80 cases and the existing native run and trust, data-loss and recovery criteria. No additional gate.
+**Architecture review (AR-01 to AR-20).** Before 1.0.0 is cut from this candidate, the PR lists all twenty findings with their task, the package that carries the fix and the evidence that shows it. A deferred one, such as AR-04 if its approver can't be proven, has its reason and what stays in its place. The evidence comes from the tasks CC-580 to CC-598 and their releases. The existing criteria of [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) §2 decide the release, which are the complete native run passed in both agents and no trust, data-loss or recovery issue open. An unproven finding of one of those three kinds counts as open.
 **Acceptance:** both runs pass every critical trust case, give at least 90% of answerable cases a correct, sufficiently complete, cited answer, answer unknown cases honestly and report their token costs; every trace names the package and snapshot it ran on, and that is the head the release is cut from apart from this task's files; no earlier branch result is counted; the leak and PR format checks pass.
 **Added by 0080:** the same two runs also ask the eighty cases of `eval/retrieval-0.13` (CC-203) as final answers through CC-200's harness as CC-206 extends it, and report spec/retrieval.md §6.2's gates: 18 of 20 facts, 16 of 17 prose-only facts and 18 of 20 paraphrases on the first search, the 50 originals kept, at least 36 of 40 answerable answers correct and cited, 20 of 20 unresolved subjects asked about, 20 of 20 unknowns honest, and the latency and output-token ratios against the matched baseline with the machine they were measured on. Still one complete run per agent, not three.
 **Moved by [0082](../decisions/0082-native-smoke-run-per-release-full-native-acceptance-before-1-0.md) (2026-11-11):** from 0.13.0 to 1.0.0 (its `**Release:**` was 0.13.0; the rest of the row is as recorded). It runs once the beta testers are live and the core has no critical revision left, when the user says so, on the packaged release current then, not on 0.13.0; read "0.13.0" above as that release and "every other 0.13.0 task" as the core work merged by then. Its findings become fix tasks, after which the affected cases and this gate are rerun, and 1.0.0 is cut from a package that met them. When it runs, the opening line of `eval/memory-0.12/native/README.md` is pointed at 0082. Until then each release gates on 0082 §1's native smoke run (docs/releasing.md).

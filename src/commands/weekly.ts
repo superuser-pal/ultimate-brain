@@ -15,16 +15,21 @@ import { compareCodePoints, scanNotes } from "../lib/notes.ts";
 import { reportLinks } from "../lib/report-body.ts";
 import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { loadSchemas } from "../lib/schemas.ts";
+import { namedNotes, shownProposal, withShownProposals } from "../lib/proposal-read.ts";
 import { contextFor, publishableNote, requireSuppressions, titleWithheld } from "../lib/suppressions.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
 import { appendLog } from "../lib/log.ts";
 import { collectAttention } from "../lib/brain-attention.ts";
+import { keyLayerLine } from "../lib/key-layer-checks.ts";
+import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { runProblemLine, withRunSlot } from "../lib/run-slot.ts";
+import { localNotes } from "../lib/reach.ts";
 import { reflectionNotes } from "../lib/reflect.ts";
 import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/weekly-corrections.ts";
+import { refusalsSince } from "../lib/skill-refusals.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
-import { buildRow, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
+import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
 import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
@@ -77,7 +82,8 @@ export const weeklyPlanCommand: Command = {
     const titles = await titleChanges(brain!.root, titlesSince(state, now), scanned.notes);
     const loaded = requireSuppressions(brain!.root);
     const cleanup = await findTidyItems(brain!.root, scanned.notes, loaded, now, localDate(now), isoWeek(localDate(now)));
-    const data = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup, agreed });
+    const planned = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup, agreed });
+    const data: PlanData = { ...planned, skill_refusals: await refusalsSince(brain!.root, planned.window.from) };
     const shown = data.findings.filter((finding) => finding.repetition.show).length;
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
     if (!data.quiet) {
@@ -116,7 +122,7 @@ export const weeklySelectCommand: Command = {
     const plan = raw.plan ?? await readHandoff<PlanData>(files.plan, "plan", raw.input_hash!, "plan", "run brain weekly plan again");
     const input: SelectInput = { plan, judged: raw.judged };
     const { notes } = await scanNotes(brain!.root);
-    const byId = new Map(notes.map((note) => [note.id, note]));
+    const byId = new Map(withShownProposals(notes, contextFor(notes, requireSuppressions(brain!.root))).map((note) => [note.id, note]));
     assertNoProblems(selectProblems(input, byId));
     const data = computeSelection(input, byId, readState(brain!.root));
     await saveHandoff(files.selection, data);
@@ -150,11 +156,14 @@ export const weeklyRecordCommand: Command = {
     const byPath = new Map(workspace.notes.map((note) => [note.path, note]));
     const settings = isRecord(brain!.config.settings) ? brain!.config.settings : {};
     assertNoProblems(recordProblems(input, now, current, byId, settings.publish === "auto"));
+    const local = localNotes(workspace.notes);
+    assertNoProblems(localProblems(input, byId, local));
 
     const proposals = new Map(input.proposals.map((entry) => [entry.key, entry.proposal]));
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
-    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, workspace.notes);
+    const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
+    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context));
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;
@@ -172,7 +181,7 @@ export const weeklyRecordCommand: Command = {
       ...(environment.hostname === undefined ? {} : { host: environment.hostname }),
     });
     const unmatched = nameUnmatched(workspace, input.plan);
-    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched);
+    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched, keyLayerLine(await keyLayerSummary(brain!, now, { toCarry: true })));
     assertNoProblems(rendered.problems);
     if (rendered.words > MAX_WORDS) throw new BrainError("WEEKLY_TOO_LONG", `Your week is ${rendered.words} words, over ${MAX_WORDS} (the header, the to-dos and link targets not counted): shorten In short, Highlights and Focus first`);
 

@@ -349,7 +349,7 @@ function withheldViewForm(view: Note): AnswerNote {
 export type AnswerNote = Note & { readonly titleWithheld?: true };
 
 const CONTENT_FREE = new Set([
-  "id", "type", "created", "updated", "lifecycle", "assessment", "date", "valid_from", "valid_until", "lineage_cleared", "area", "projects", "sources",
+  "id", "type", "created", "updated", "reach", "lifecycle", "assessment", "date", "valid_from", "valid_until", "lineage_cleared", "area", "projects", "sources",
   "relations", "facts", "timeline", "notion", "last_synced", "notion_fields",
   "domain", "org", "goal", "client", "people", "attendees", "source", "decisions", "questions", "tasks", "passage", "decided_in", "deciders", "workflow",
   "kind", "raised_in", "dropped", "task", "origin", "promoted_from", "scope", "areas", "stacks", "confidence", "stance",
@@ -411,9 +411,9 @@ function withheldNotePaths(notes: readonly Note[], context: Context): Set<string
   return paths;
 }
 
-const BODY_LINK = /(!?)\[((?:\\.|[^\]\\])*)\]\(\s*(?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
+export const BODY_LINK = /(!?)\[((?:\\.|[^\]\\])*)\]\(\s*(?:<([^>\n]*)>|([^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
 const LINK_DEFINITION = /^ {0,3}\[(?:\\.|[^\]\\])+\]:[ \t]*(?:<([^>\n]*)>|(\S+))(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/gm;
-const ANGLE_TARGET = /<([^>\s:]+\.md(?:[?#][^>\s]*)?)>/gi;
+export const ANGLE_TARGET = /<([^>\s:]+\.md(?:[?#][^>\s]*)?)>/gi;
 
 export function withoutWithheldLinks<T extends Note>(note: T, context: Context): T {
   const withheld = context.withheldPaths?.();

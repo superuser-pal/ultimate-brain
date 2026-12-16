@@ -2,11 +2,13 @@ import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 
 import { heldOnlyAsContested } from "./contested.ts";
+import { loggedTitle, shownEntries, valueShown } from "./proposal-read.ts";
 import { contentLines, sectionLine, withSectionLines } from "./from-the-brain.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import type { NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type NotionWrite } from "./notion-change.ts";
+import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
 import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
@@ -662,10 +664,7 @@ function applyNotionCorrection(workspace: Workspace, p: Record<string, unknown>,
   const correctable = KNOWLEDGE_TYPES.has(note.type) && (factKey !== undefined ? known?.has("facts") === true : ["title", "summary", "why", "domain", "area", "goal", "client", "org", "people"].includes(field) && known?.has(field) === true);
   if (!correctable) throw new ItemFailure("FIELD_NOT_CORRECTABLE", `${field} cannot be corrected on a ${note.type}`);
   const current = brainFieldValue(note, field);
-  if (!isDeepStrictEqual(current, p.before)) {
-    const shown = (value: unknown) => (value === undefined ? "absent" : JSON.stringify(value));
-    return `${field} is ${shown(current)}, the correction expected ${shown(p.before)}`;
-  }
+  if (!isDeepStrictEqual(current, p.before)) return staleValue(workspace, field, current, p.before, "the correction");
   const value = V === undefined ? p.after : V;
   const document = workspace.edit(note);
   const a = document.attributes;
@@ -738,17 +737,18 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
   const a = document.attributes;
   const field = String(p.field);
 
-  const contested = (kind === "update_fact" || kind === "contradiction") && Array.isArray(p.before)
-    ? heldOnlyAsContested(target, field, contextFor(workspace.notes, requireSuppressions(workspace.root)))
-    : undefined;
-  if ((kind === "update_fact" || kind === "contradiction") && Array.isArray(p.before)) {
-    if (!isDeepStrictEqual(contested?.entries, p.before)) return `the contested entries of facts.${field} changed after the proposal was written`;
-  } else if (kind === "update_fact" || kind === "contradiction") {
-    const current = record(a.facts)[field];
-    if (!isDeepStrictEqual(current, p.before)) {
-      const shown = (value: unknown) => (value === undefined ? "absent" : JSON.stringify(value));
-      return `facts.${field} is ${shown(current)}, proposal expected ${shown(p.before)}`;
-    }
+  const ofFact = kind === "update_fact" || kind === "contradiction";
+  const context = ofFact ? contextFor(workspace.notes, requireSuppressions(workspace.root)) : undefined;
+  const contested = ofFact && Array.isArray(p.before) ? heldOnlyAsContested(target, field, context!) : undefined;
+  const current = ofFact ? record(a.facts)[field] : undefined;
+  if (ofFact && Array.isArray(p.before)) {
+    const asked = shownEntries(target, field, p.before, context!);
+    if (current !== undefined || !isDeepStrictEqual(contested?.entries ?? [], asked)) return `the contested entries of facts.${field} changed after the proposal was written`;
+    if (kind === "contradiction" && asked.length === 0) return `you excluded what facts.${field} held, so there is nothing left to contradict`;
+  } else if (ofFact && !isDeepStrictEqual(current, p.before)) {
+    const removed = current === undefined && !valueShown(target, field, p.before, context!);
+    if (!removed) return staleValue(workspace, `facts.${field}`, current, p.before, "proposal");
+    if (kind === "contradiction") return `you excluded what facts.${field} held, so there is nothing left to contradict`;
   }
   if (kind === "update_body" && bodyHash(target.body) !== p.before_hash) return `${target.id}'s body changed after the proposal was written`;
   if (kind === "replace_line") {
@@ -767,9 +767,9 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
       if (bodyHash(target.body) !== p.before_hash) return `${target.id}'s body changed after the proposal was written`;
       const count = target.body.split("\n").filter((line) => line === p.line_before).length;
       if (count !== 1) return `${target.id}'s body holds the line to fix ${count} times, not once`;
-    } else if (!isDeepStrictEqual(a[field], p.before)) return `${field} is ${a[field] === undefined ? "absent" : JSON.stringify(a[field])}, proposal expected ${p.before === undefined ? "absent" : JSON.stringify(p.before)}`;
+    } else if (!isDeepStrictEqual(a[field], p.before)) return staleValue(workspace, field, a[field], p.before, "proposal");
   }
-  if (kind === "set_field" && a[field] !== p.before) return `${field} is ${a[field] === undefined ? "absent" : JSON.stringify(a[field])}, proposal expected ${p.before === undefined ? "absent" : JSON.stringify(p.before)}`;
+  if (kind === "set_field" && a[field] !== p.before) return staleValue(workspace, field, a[field], p.before, "proposal");
   if (kind === "set_field" && field === "area") { const problem = projectsProblem(workspace, target); if (problem !== undefined) return problem; }
 
   switch (kind) {
@@ -814,7 +814,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     case "supersede": {
       const older = existing(workspace, String(p.supersedes));
       const olderDocument = workspace.edit(older);
-      supersedePair(a, target.id, olderDocument.attributes, older.id);
+      supersedePair(a, target.id, olderDocument.attributes, older.id, localNotes(workspace.notes).has(older.id));
       olderDocument.attributes.updated = today;
       workspace.save(older.path, olderDocument);
       break;
@@ -999,7 +999,8 @@ function resolveContradiction(a: Record<string, unknown>, field: string, value: 
   a.facts = { ...record(a.facts), [field]: value };
 }
 
-function supersedePair(newer: Record<string, unknown>, newerId: string, older: Record<string, unknown>, olderId: string): void {
+function supersedePair(newer: Record<string, unknown>, newerId: string, older: Record<string, unknown>, olderId: string, staysLocal: boolean): void {
+  if (staysLocal) newer.reach ??= "local";
   newer.relations = unionRelations(list(newer.relations), [{ type: "supersedes", target: olderId }]);
   older.relations = unionRelations(list(older.relations), [{ type: "superseded_by", target: newerId }]);
   older.lifecycle = "archived";
@@ -1010,6 +1011,7 @@ function supersedePair(newer: Record<string, unknown>, newerId: string, older: R
 }
 
 function merge(workspace: Workspace, x: Note, y: Note, today: string): void {
+  const staysLocal = localNotes(workspace.notes).has(x.id);
   for (const note of workspace.notes) {
     if (note.id === x.id || note.id === y.id || note.type === "source" || note.type === "proposal" || note.type === "view") continue;
     const document = workspace.edit(note);
@@ -1057,7 +1059,7 @@ function merge(workspace: Workspace, x: Note, y: Note, today: string): void {
   const xBody = xDocument.body.replace(/^\n+|\n+$/g, "");
   yDocument.body = `${yBody === "" ? "" : `${yBody}\n\n`}## Merged from ${String(xa.title)}\n${xBody === "" ? "" : `\n${xBody}\n`}`;
 
-  supersedePair(ya, y.id, xa, x.id);
+  supersedePair(ya, y.id, xa, x.id, staysLocal);
   xa.updated = today;
   ya.updated = today;
   workspace.save(x.path, xDocument);
@@ -1157,9 +1159,15 @@ function existing(workspace: Workspace, id: string): Note {
   return note;
 }
 
+function staleValue(workspace: Workspace, field: string, current: unknown, before: unknown, what: string): string {
+  if (requireSuppressions(workspace.root).suppressions.length > 0) return `${field} changed after ${what === "proposal" ? "the proposal" : what} was written`;
+  const shown = (value: unknown) => (value === undefined ? "absent" : JSON.stringify(value));
+  return `${field} is ${shown(current)}, ${what} expected ${shown(before)}`;
+}
+
 function titleOf(workspace: Workspace, id: string): string {
-  const title = workspace.get(id)?.attributes.title;
-  return typeof title === "string" ? title : "";
+  const proposal = workspace.get(id);
+  return proposal === undefined ? "" : loggedTitle(proposal, workspace);
 }
 
 function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string): Record<string, unknown> {

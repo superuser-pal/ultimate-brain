@@ -18,6 +18,9 @@ import { classifyCall } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { parseClaude } from "../eval/memory-0.12/native/lib/trace.mjs";
 import { scrub } from "../eval/memory-0.12/native/lib/world.mjs";
 import { judgeCaseTrace } from "../eval/memory-0.12/native/run.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const REJUDGE = fileURLToPath(new URL("../eval/e2e/rejudge.mjs", import.meta.url));
 const WORLD = "memory-0.12-eval";

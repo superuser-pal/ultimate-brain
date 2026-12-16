@@ -1,5 +1,4 @@
 {
-  "bin/brain.js": 1,
   "eval/acceptance-0.10.0/harness/build-fixture.mjs": 20,
   "eval/acceptance-0.10.0/harness/check-planted.mjs": 17,
   "eval/acceptance-0.10.0/harness/evidence.mjs": 7,
@@ -75,16 +74,5 @@
   "eval/search-0.5/make-brain.mjs": 24,
   "eval/search-0.5/run.mjs": 12,
   "eval/setup-skill-0.14/harness/notion-search.cjs": 1,
-  "eval/setup-skill-0.14/harness/notion-state.cjs": 3,
-  "scripts/blind-brain.mjs": 4,
-  "scripts/common.mjs": 19,
-  "scripts/merge-ready.mjs": 1,
-  "scripts/merge.mjs": 1,
-  "scripts/pr-format.mjs": 3,
-  "scripts/release.mjs": 14,
-  "scripts/skills-integration.mjs": 37,
-  "scripts/skills-pages-check.mjs": 9,
-  "scripts/task.mjs": 21,
-  "scripts/test-package.mjs": 15,
-  "scripts/vendor-skills.mjs": 27
+  "eval/setup-skill-0.14/harness/notion-state.cjs": 3
 }

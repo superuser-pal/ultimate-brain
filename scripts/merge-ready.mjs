@@ -1,6 +1,5 @@
 import { fail, readinessProblems, tryCommand } from "./common.mjs";
 
-// Sets the `merge-ready` commit status on a PR's head (decision 0040). The status is the signal, so a finished check exits 0.
 const pr = process.argv[2];
 if (!/^\d+$/.test(pr ?? "")) fail("Usage: node scripts/merge-ready.mjs <PR>");
 else {

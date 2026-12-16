@@ -1,13 +1,22 @@
-import type { Command } from "../lib/command.ts";
+import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { serializeNewFile } from "../lib/frontmatter.ts";
 import { generateId } from "../lib/ids.ts";
 import { assertNoProblems, isRecord, readJsonInput, unknownKeys, type InputProblem } from "../lib/input.ts";
 import { compareCodePoints } from "../lib/notes.ts";
 import { slugify } from "../lib/paths.ts";
+import { localNotes } from "../lib/reach.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { hasReportShape, REPORT_SECTIONS as SECTIONS, reportLinks } from "../lib/report-body.ts";
+
+function staysLocal(workspace: Workspace, ids: readonly unknown[], body: string): Warning[] {
+  const local = localNotes(workspace.notes);
+  const count = new Set(ids.filter(local.has)).size;
+  if (count === 0 && !local.names(body)) return [];
+  const rests = count === 0 ? "it names a note" : `it rests on ${count} note${count === 1 ? "" : "s"}`;
+  return [{ code: "REPORT_STAYS_LOCAL", message: `This report isn't published to Notion: ${rests} that stay${count > 1 ? "" : "s"} on your computer (reach: local)` }];
+}
 
 export const reportNewCommand: Command = {
   name: "report new",
@@ -63,6 +72,7 @@ export const reportNewCommand: Command = {
         const all = asked.includes(item.asked_in) ? asked : [...asked, item.asked_in];
         a.asked_in = all.length === 1 ? all[0] : all;
       }
+      const warnings = staysLocal(workspace, [...linked, ...(Array.isArray(a.projects) ? a.projects : []), a.area], body);
       a.generated_from = [...linked].sort(compareCodePoints);
       a.generated_at = formatTimestamp(now);
       a.updated = date;
@@ -71,7 +81,7 @@ export const reportNewCommand: Command = {
       const errors = workspace.newErrors();
       if (errors.length > 0) assertNoProblems(errors.map((issue) => ({ pointer: "", message: `${issue.path}: ${issue.rule}: ${issue.message}` })));
       await workspace.commit([{ op: "report-refresh", id: report.id, title: String(a.title) }], now);
-      return { data: { id: report.id, path: report.path, generated_from: a.generated_from }, human: `refreshed ${report.path}\n` };
+      return { data: { id: report.id, path: report.path, generated_from: a.generated_from }, warnings, human: `refreshed ${report.path}\n` };
     }
     const id = generateId("vw", workspace.ids());
     let path = `reports/${date}-${slugify(item.title as string)}.md`;
@@ -86,11 +96,12 @@ export const reportNewCommand: Command = {
       generated_at: formatTimestamp(now),
       created: date, updated: date,
     };
+    const warnings = staysLocal(workspace, [...linked, ...(Array.isArray(item.projects) ? item.projects : []), item.area], body);
     workspace.write(path, serializeNewFile(attributes, body));
     const errors = workspace.newErrors();
     if (errors.length > 0) assertNoProblems(errors.map((issue) => ({ pointer: "", message: `${issue.path}: ${issue.rule}: ${issue.message}` })));
     await workspace.commit([{ op: "report-new", id, title: item.title as string }], now);
-    return { data: { id, path, generated_from: attributes.generated_from }, human: `created ${path}\n` };
+    return { data: { id, path, generated_from: attributes.generated_from }, warnings, human: `created ${path}\n` };
   },
 };
 

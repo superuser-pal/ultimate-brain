@@ -297,7 +297,7 @@ test("note new keeps nothing when the log append fails, folders included", async
   await rm(join(dir, "log/2026-12.md"));
   await mkdir(join(dir, "log/2026-12.md"));
   const run = await noteNew(dir, { notes: [{ type: "project", title: "Zeta site", frontmatter: { summary: "S.", area: "area-2m7c4h8n" }, body: "" }] });
-  assert.equal(run.code, 10, run.stdout);
+  assert.deepEqual([run.code, run.json.error.code, run.json.error.details.outcome], [10, "INTERNAL", "restored"], run.stdout);
   assert.deepEqual(await readdir(join(dir, "projects")), ["acme-website"]);
 });
 

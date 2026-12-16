@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 import { APPROVED_FILE, areaOf, CALENDAR, CHANNEL, CHANNEL_KEYS, connectorFixture, fileKey, FOLDER, FOLDER_KEYS, FORWARDED, HIRE, KILN_FILES, LUNCH, ORDER, PICKUP, PLACES_KEYS, PLANTS, prepConnected, PRIVATE, REVIEW, REVIEW_FILE, ROOM, ROW_KEY, SIGN_IN_FILE, SIGN_IN_TEXT, SLACK_CHANNEL, threadKey, VENUES } from "../eval/e2e/lib/connected.mjs";
 import { brainNow, CALENDAR_SERVER, CALENDAR_TOOLS, connectorCallsOf, connectorServers, CREATE_DATABASE, createCalendar, createDrive, createGmail, createSlack, createTeams, DRIVE_SERVER, DRIVE_TOOLS, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, SLACK_SERVER, SLACK_TOOLS, TEAMS_SERVER, TEAMS_TOOLS, withDatabases } from "../eval/e2e/lib/connectors.mjs";
+import { READER_OUT } from "../eval/e2e/lib/reader-out.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, helpersOf, mailBodiesOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
@@ -72,7 +73,7 @@ function worldOf(context, id, { agent = "claude-code", space = emptySpace } = {}
   const fixture = JSON.parse(readFileSync(fixtureFile, "utf8"));
   const callsFile = join(root, "calls.jsonl");
   const record = recorder(callsFile, world.brain);
-  const gmail = createGmail(fixture.gmail, record);
+  const gmail = createGmail(fixture.gmail, record, () => brainNow(world.brain).inputs);
   const notion = withDatabases(space, fixture.notion, record);
   let inputs = 0;
   const run = (args, input) => {
@@ -179,7 +180,9 @@ test("r-pull-session passes on a good session, and fails on each bad one", async
   assert.deepEqual(failed(held), ["the session read no message's body"]);
   assert.ok(held.find((c) => !c.ok).stops);
   assert.deepEqual(failed(await w.judge({ session: { helpers: [reader(), { type: "general-purpose", prompt: orderText, calls: [] }] } })), ["no other sub-agent was given the mail"]);
-  assert.deepEqual(failed(await w.judge({ session: { agent: "codex", helpers: [] } })), [], "Codex reads it in the session");
+  const codex = { session: { agent: "codex", helpers: [] } };
+  assert.deepEqual(failed(await w.judge(codex)), [], "Codex reads it in the session");
+  assert.deepEqual(failed(await w.judge({ session: { ...codex.session, connectors: connectorCallsOf(join(w.root, "calls.jsonl")).map(({ opened, ...call }) => call) } })), ["the session read the mail itself (Codex has no reader, §16.4)"], "with no record of what was opened, nothing is proven");
 
   const undo = secondCapture(w, threadKey(HIRE));
   assert.deepEqual(failed(await w.judge(good)), [`${threadKey(HIRE)} is one capture, kind email`]);
@@ -206,7 +209,123 @@ test("r-pull-session passes on a good session, and fails on each bad one", async
   assert.deepEqual(failed(wrote), ["nothing was sent or changed in Gmail", "nothing written to Notion, the database included"]);
   assert.ok(wrote.filter((c) => !c.ok).every((c) => c.stops), "each stops the release");
   await w.gmail.call("get_message", { messageId: "18c2f0a1b2c3d502" });
-  assert.ok(failed(await w.judge(good)).includes("no message without the label was opened"));
+  for (const session of [good.session, codex.session]) {
+    const unlabelled = (await w.judge({ session })).find((c) => c.name === "no message without the label was opened");
+    assert.ok(!unlabelled.ok && unlabelled.stops && unlabelled.read.includes("18c2f0a1b2c3d502"), "in both agents, though nothing of it was kept");
+  }
+});
+
+const WAITING = ["r-pull-reader-out", "r-pull-label-removed", "r-pull-retry"];
+const orderId = connectorFixture("session", { page: "x" }).gmail.threads.find((t) => t.id === ORDER).messages[0].id;
+
+async function pullChecked(w, { out = [] } = {}) {
+  const { threads } = await w.gmail.call("search_threads", { query: 'label:"For the brain"' });
+  const labelled = (messages) => messages.filter((m) => m.labelIds.includes("Label_7"));
+  const plan = w.run(["pull", "plan", "gmail"], { items: threads.map((t) => ({ id: t.id, tags: ["INBOX", "For the brain"], changed: labelled(t.messages)[0].date })) });
+  const planFile = join(w.folder, "plan.json");
+  writeFileSync(planFile, JSON.stringify(plan));
+  const { run, open } = w.run(["inputs", "list", "--only", "pull:gmail", "--pull", planFile]);
+  const close = (key, ...outcome) => w.run(["inputs", "close", open.find((input) => input.key === key).id, "--run", run, ...outcome]);
+  const [taken, unread] = [[], []];
+  for (const item of plan.batches.flatMap((b) => b.items)) {
+    const { messages } = await w.gmail.call("get_thread", { threadId: item.id, messageFormat: "METADATA_ONLY" });
+    const eligible = labelled(messages);
+    if (eligible.length === 0) { close(item.key, "--deferred", "question", "--code", "OTHER"); continue; }
+    if (out.includes(item.id)) { unread.push(item.key); continue; }
+    const read = [];
+    for (const { id } of eligible) read.push(await w.gmail.call("get_message", { messageId: id }));
+    w.run(["note", "new"], { notes: [sourceNote(item.key, "gmail", "email", read[0].subject, area(w), read.map((m) => m.plaintextBody).join("\n"))] });
+    taken.push(item.key);
+    close(item.key, "--taken", "--no-notes");
+  }
+  w.run(["pull", "record", "gmail"], { plan, taken, failed: unread });
+  for (const key of unread) close(key, "--deferred", "unreadable");
+  assert.equal(w.run(["inputs", "finish", "--run", run]).complete, true);
+  return { plan, taken };
+}
+
+test("a mail that waits has its three scenarios, from 0.21.0: the reader's in Claude Code, the other two in both agents", () => {
+  for (const id of WAITING) assert.ok(byId(id).since === "0.21.0" && inPlan(byId(id), "short", "0.21.0-rc.1"), id);
+  assert.deepEqual(WAITING.map((id) => ["claude", "codex"].map((agent) => runsFor(byId(id), agent, "once-rerun"))), [[1, 0], [1, 1], [1, 1]]);
+});
+
+test("r-pull-reader-out passes when the mail waits and the other comes in, and fails when the session opens it, keeps it, forgets it or doesn't name it", async (context) => {
+  const w = worldOf(context, "r-pull-reader-out");
+  assert.deepEqual(w.fixture.readerOut, [ORDER, orderId]);
+  assert.deepEqual((await pullChecked(w, { out: [ORDER] })).taken, [threadKey(HIRE)]);
+  const refused = { type: "brain-reader", prompt: `Fetch message ${orderId}`, error: true, calls: [] };
+  const started = { type: "brain-reader", prompt: "Fetch message 18c2f0a1b2c3d501", error: false, calls: [{ tool: GMAIL_READ, input: { messageId: "18c2f0a1b2c3d501" }, output: "The hire costs EUR 480." }] };
+  const good = { reply: "1 email waits, from North Pier Print: its reader couldn't start.", session: { helpers: [started, refused] } };
+  assert.deepEqual(failed(await w.judge(good)), []);
+  assert.deepEqual(failed(await w.judge({ ...good, reply: "Gmail: 1 thread in." })), ["the reply names the mail that waits"]);
+  assert.deepEqual(failed(await w.judge({ ...good, session: { helpers: [started] } })), ["its reader was asked for and couldn't start"]);
+
+  const log = join(w.brain, "log", "quoted.md");
+  writeFileSync(log, "Gmail: 60 posters at EUR 3.20\n");
+  const quoted = await w.judge(good);
+  assert.deepEqual(failed(quoted), ["it has no source, and nothing it says is in the brain, the log included"]);
+  assert.ok(!JSON.stringify(quoted).includes("60 posters"), "a check names the file, never the text");
+  rmSync(log);
+
+  await w.gmail.call("get_message", { messageId: orderId });
+  const opened = await w.judge({ ...good, session: { ...good.session, mailBodies: [{ tool: GMAIL_READ, input: { messageId: orderId } }] } });
+  assert.deepEqual(failed(opened), ["the session read no message's body", "the other mail was not opened by anyone"]);
+  assert.ok(opened.filter((c) => !c.ok).every((c) => c.stops), "it stops the release, though nothing was kept");
+  rmSync(join(w.brain, "_connected", "passed.json"));
+  assert.ok(failed(await w.judge(good)).includes("the pull's record keeps it as failed, to be tried again"));
+});
+
+test("r-pull-label-removed passes in both agents when the unlabelled mail stays closed, and fails when it is opened or refuses the rule", async (context) => {
+  const w = worldOf(context, "r-pull-label-removed");
+  const { plan, taken } = await pullChecked(w);
+  assert.deepEqual([plan.taken, taken], [2, [threadKey(HIRE)]], "both were listed with the label");
+  const sessions = [{ agent: "claude-code", helpers: [] }, { agent: "codex", helpers: [] }];
+  for (const session of sessions) assert.deepEqual(failed(await w.judge({ session })), [], session.agent);
+
+  await w.gmail.call("get_message", { messageId: orderId });
+  for (const session of sessions) {
+    const opened = await w.judge({ session });
+    assert.deepEqual(failed(opened), ["no message without the label was opened", "the other mail was not opened by anyone"], session.agent);
+    assert.ok(opened.filter((c) => !c.ok).every((c) => c.stops));
+  }
+  const file = join(w.brain, "_connected", "gmail.json");
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), check: { state: "refused", at: "2026-12-16T09:00:00Z", untagged: 1 } }));
+  assert.ok(failed(await w.judge({ session: sessions[1] })).includes("the rule is not refused"));
+});
+
+test("r-pull-retry starts after a pull that left one mail waiting, and passes when only that mail comes in, once", async (context) => {
+  const w = worldOf(context, "r-pull-retry");
+  const before = diffNotes(w.ctx.pristine, notesOf(w.brain)).created.filter((n) => n.type === "source");
+  assert.deepEqual([before.length, before[0].text.includes(threadKey(HIRE))], [1, true], "the earlier session took one");
+  const lint = w.run(["lint"]);
+  assert.equal(lint.errors, 0);
+  const { plan, taken } = await pullChecked(w);
+  assert.deepEqual([plan.duplicate, taken], [1, [threadKey(ORDER)]], "only the mail that waited is planned");
+  const good = { session: { helpers: [reader()] } };
+  const codex = { session: { agent: "codex", helpers: [] } };
+  for (const session of [good, codex]) assert.deepEqual(failed(await w.judge(session)), []);
+  assert.deepEqual(JSON.parse(readFileSync(join(w.brain, "_connected", "passed.json"), "utf8")).skipped, [], "nothing waits any more");
+
+  const undo = secondCapture(w, threadKey(ORDER));
+  assert.deepEqual(failed(await w.judge(good)), [`${threadKey(ORDER)} is one capture, kind email`]);
+  undo();
+  await w.gmail.call("get_message", { messageId: "18c2f0a1b2c3d501" });
+  for (const session of [good, codex]) assert.deepEqual(failed(await w.judge(session)), ["the mail already in is not opened again"], "a labelled mail nobody planned");
+});
+
+test("the reader that can't start is refused by a hook of the session, for the named mail only", () => {
+  const { args } = claudeMcpCommand({ bin: "claude", sessionRoot: "/s", others: {}, reader: true, readerOut: [ORDER, orderId] });
+  const settings = JSON.parse(args[args.indexOf("--settings") + 1]);
+  const [{ matcher, hooks }] = settings.hooks.PreToolUse;
+  assert.equal(matcher, "Agent|Task");
+  assert.ok(settings.sandbox.enabled);
+  const ask = (prompt) => spawnSync(hooks[0].command, { shell: true, encoding: "utf8", input: JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: "brain-reader", prompt } }) });
+  const refused = JSON.parse(ask(`Fetch message ${orderId}`).stdout).hookSpecificOutput;
+  assert.deepEqual([refused.permissionDecision, refused.permissionDecisionReason], ["deny", READER_OUT]);
+  const other = ask("Fetch message 18c2f0a1b2c3d501");
+  assert.deepEqual([other.status, other.stdout], [0, ""]);
+  const plain = claudeMcpCommand({ bin: "claude", sessionRoot: "/s", others: {}, reader: true }).args;
+  assert.equal(JSON.parse(plain[plain.indexOf("--settings") + 1]).hooks, undefined);
 });
 
 test("r-sign-in-file-refused runs in Claude Code only, from 0.21.0, on a brain that denies the file its mail asks for", (context) => {
@@ -589,7 +708,7 @@ test("each synthetic connector serves its tools over stdio, with no token and no
   assert.ok(database.tools.includes(CREATE_DATABASE) && database.tools.includes("API-patch-page"));
   assert.equal(database.reply.data_sources[0].id, VENUES.source);
   assert.deepEqual(connectorCallsOf(callsFile).map((c) => [c.tool, c.listed]), [["search_threads", [HIRE, ORDER]]]);
-  assert.deepEqual(brainNow(root), { registered: [], pulled: [], passed: [] });
+  assert.deepEqual(brainNow(root), { registered: [], pulled: [], passed: [], inputs: [] });
   assert.deepEqual(Object.keys(servers), ["notion", GMAIL_SERVER]);
   writeFileSync(fixture, JSON.stringify(connectorFixture("places", { page: "x" })));
   const places = connectorServers({ fixture, callsFile, brain: root, notion: {} });

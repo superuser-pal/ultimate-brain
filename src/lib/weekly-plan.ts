@@ -4,8 +4,11 @@ import { computeFindings, taskStateOf, type RankedFinding, type Snapshot } from 
 import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { localNotes } from "./reach.ts";
 import { reflectCandidates, reflectionNotes } from "./reflect.ts";
-import type { Loaded } from "./suppressions.ts";
+import { shownProposal, withShownProposals } from "./proposal-read.ts";
+import type { SkillRefusal } from "./skill-refusals.ts";
+import { contextFor, type Loaded } from "./suppressions.ts";
 import { formatTimestamp } from "./time.ts";
 import { computeClaims, type Claim, type Cursor, type TitleChange } from "./weekly-corrections.ts";
 import { cleanupSource, type TidyItem, type TidyPlan } from "./tidy.ts";
@@ -49,6 +52,7 @@ export interface PlanData {
   budget: { minutes: number; max_judged: number };
   input_hash: string;
   quiet: boolean;
+  skill_refusals?: SkillRefusal[];
 }
 
 export interface UnmatchedNote { note: string; fields: Array<{ field: string; hash: string | null; week: string | null }> }
@@ -164,12 +168,16 @@ export function computePlan(input: PlanInput): PlanData {
   const inWindow = (date: string | null, key: string): boolean => date !== null && date <= toDate && (date > fromDate || (date === fromDate && (window.inclusive || !window.skip.has(key))));
   const datedIn = (date: string | null): boolean => date !== null && date >= fromDate && date <= toDate;
 
-  const eligible = reflectionNotes(notes, input.loaded);
+  const context = contextFor(notes, input.loaded);
+  const eligible = withShownProposals(reflectionNotes(notes, input.loaded), context);
   const byId = new Map(eligible.map((note) => [note.id, note]));
   const proposals = notes.filter((note) => note.type === "proposal");
+  const reach = localNotes(notes);
+  const leaves = (value: unknown): boolean => !reach.names(value);
+  const hidden = new Set(proposals.filter((proposal) => !leaves(proposal.raw)).map((proposal) => proposal.id));
 
   const changes: Change[] = [];
-  const add = (change: Omit<Change, "weight" | "bullet">) => { if (!changes.some((other) => other.key === change.key)) changes.push({ ...change, weight: WEIGHT[change.kind], bullet: false }); };
+  const add = (change: Omit<Change, "weight" | "bullet">) => { if (leaves(change) && !changes.some((other) => other.key === change.key)) changes.push({ ...change, weight: WEIGHT[change.kind], bullet: false }); };
   const fromNote = (note: Note) => ({ ref: note.id, title: String(note.attributes.title ?? note.id), path: note.path, url: null, ...(note.attributes.lifecycle === "draft" ? { draft: true } : {}) });
   const archivedOrMoved = (note: Note) => note.attributes.lifecycle === "archived" || note.path.startsWith("archive/");
   for (const note of eligible) {
@@ -224,15 +232,16 @@ export function computePlan(input: PlanInput): PlanData {
   changes.forEach((change, index) => { change.bullet = index < BULLETS; });
 
   const inputs = { meetings: 0, sources: 0 };
-  for (const note of eligible) {
+  for (const note of reach.shared(eligible)) {
     if (note.type === "meeting" && datedIn(dateOf(note.attributes.date))) inputs.meetings += 1;
     if (note.type === "source" && note.attributes.kind !== "minutes" && datedIn(dateOf(note.attributes.captured))) inputs.sources += 1;
   }
 
-  const result = computeFindings({ snapshot, notes, config, dismissals: input.dismissals, scope: null, exclude: new Set(), limit: Number.MAX_SAFE_INTEGER, numberFrom: 1 });
+  const computed = computeFindings({ snapshot, notes, config, dismissals: input.dismissals, scope: null, exclude: new Set(), limit: Number.MAX_SAFE_INTEGER, numberFrom: 1 });
+  const result = { ...computed, findings: computed.findings.filter(leaves) };
   const pendingBy = new Map<string, string>();
   for (const proposal of [...proposals].sort((a, b) => compareCodePoints(a.id, b.id))) {
-    if (proposal.attributes.status !== "pending") continue;
+    if (proposal.attributes.status !== "pending" || hidden.has(proposal.id)) continue;
     for (const field of ["finding", "fingerprint", "correction"] as const) {
       const value = proposal.attributes[field];
       if (typeof value === "string") { const key = field === "correction" ? `correction:${value}` : value; if (!pendingBy.has(key)) pendingBy.set(key, proposal.id); }
@@ -265,7 +274,8 @@ export function computePlan(input: PlanInput): PlanData {
     order: result.findings.filter((finding) => finding.category !== "structure").slice(0, 3).map(subjectOf),
   };
 
-  const candidates = reflectCandidates(notes, input.loaded, now, Number.MAX_SAFE_INTEGER, 0);
+  const reflected = reflectCandidates(notes, input.loaded, now, Number.MAX_SAFE_INTEGER, 0);
+  const candidates = { clusters: reflected.clusters.filter(leaves) };
   const carriedClusters = new Set(state?.carry.clusters ?? []);
   const clusterDates = (cluster: Record<string, unknown>): string[] => [
     ...list(cluster.notes).filter(isRecord).map((member) => dateOf(member.updated)),
@@ -277,7 +287,7 @@ export function computePlan(input: PlanInput): PlanData {
   const clusters = ordered.slice(0, settings.max_judged);
   const clusters_left = ordered.slice(settings.max_judged).map((cluster) => cluster.key);
 
-  const corrections = computeClaims({ eligible, all: notes, cursor: correctionCursor(state, week), windowFrom: fromDate, titles: input.titles ?? [] });
+  const corrections = computeClaims({ eligible, all: notes, cursor: correctionCursor(state, week), windowFrom: fromDate, titles: input.titles ?? [] }).filter(leaves);
 
   const thisWeek = state?.weeks[week];
   const week_state = { counts: thisWeek?.counts ?? { ...ZERO }, items: thisWeek?.items ?? [] };
@@ -289,13 +299,13 @@ export function computePlan(input: PlanInput): PlanData {
 
   const done: DoneEntry[] = [];
   if (live) {
-    const projectTitle = new Map((snapshot.projects ?? []).map((row) => [row.page_id, row.title]));
+    const projectTitle = new Map((snapshot.projects ?? []).filter((row) => leaves(row)).map((row) => [row.page_id, row.title]));
     if (tasksOn) for (const task of snapshot.tasks ?? []) {
       if (stateOf(task.status) !== "done" || !datedIn(dateOf(task.last_edited))) continue;
       done.push({ kind: "task", title: task.title, project: task.projects.map((page) => projectTitle.get(page)).find((title) => title !== undefined) ?? null, date: dateOf(task.last_edited)!, url: taskUrl(task.page_id) });
     }
     for (const project of snapshot.projects ?? []) {
-      if (project.status !== "Done" || project.archived || !datedIn(dateOf(project.last_edited))) continue;
+      if (!projectTitle.has(project.page_id) || project.status !== "Done" || project.archived || !datedIn(dateOf(project.last_edited))) continue;
       done.push({ kind: "project", title: project.title, project: null, date: dateOf(project.last_edited)!, url: taskUrl(project.page_id) });
     }
     done.sort((a, b) => compareCodePoints(b.date, a.date) || compareCodePoints(a.title, b.title));
@@ -313,8 +323,9 @@ export function computePlan(input: PlanInput): PlanData {
     const labels = Object.keys(entry.row).filter((label) => label.startsWith("A") || label.startsWith("C")).sort((a, b) => a[0]!.localeCompare(b[0]!) || Number(a.slice(1)) - Number(b.slice(1)));
     for (const label of labels) {
       const proposal = noteById.get(entry.row[label]!.proposal);
-      const a = proposal?.attributes;
-      if (proposal === undefined || a!.status !== "pending" || a!.weekly !== earlier || (typeof a!.finding === "string" && dismissed.has(a!.finding))) continue;
+      const read = proposal === undefined ? undefined : shownProposal(proposal, noteById, context);
+      const a = read?.attributes;
+      if (proposal === undefined || read!.held || hidden.has(proposal.id) || a!.status !== "pending" || a!.weekly !== earlier || (typeof a!.finding === "string" && dismissed.has(a!.finding))) continue;
       const key = String(a!.finding ?? a!.fingerprint ?? `proposal:${proposal.id}`);
       const target = typeof a!.target === "string" ? a!.target : null;
       carry.push({
@@ -324,10 +335,10 @@ export function computePlan(input: PlanInput): PlanData {
       });
     }
   }
-  const cleanup = input.cleanup?.items ?? [];
+  const cleanup = (input.cleanup?.items ?? []).filter(leaves);
   const cleanupSettings = isRecord(config.settings) && isRecord(config.settings.cleanup) ? config.settings.cleanup : {};
 
-  const unmatched = standingUnmatched(notes, input.agreed ?? null, week);
+  const unmatched = standingUnmatched(notes, input.agreed ?? null, week).filter(leaves);
 
   const input_hash = hashOf({
     changes: changes.map(({ key, date, before, after }) => ({ key, date, before, after })),

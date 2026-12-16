@@ -8,10 +8,10 @@ import { BrainError } from "./errors.ts";
 import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { generateId, type IdPrefix } from "./ids.ts";
 import { isRecord, type InputProblem } from "./input.ts";
-import { assertCleanTree, commitWithOp, newOpId, recoverAll, removeJournal, sha, writeJournal, type JournalEntry } from "./journal.ts";
-import { appendLog } from "./log.ts";
+import { assertCleanTree, logEntry, writeJournaled, type JournalEntry } from "./journal.ts";
+import { sha } from "./restoration.ts";
+import { appendLog, type LogEntry } from "./log.ts";
 import { loadSchemas } from "./schemas.ts";
-import { formatTimestamp } from "./time.ts";
 import { isMissing, reasonOf } from "./unreadable.ts";
 
 export const WORKFLOWS_DIR = "_workflows";
@@ -223,26 +223,19 @@ export class Records {
     await assertCleanTree(this.root);
     guard?.();
 
-    const op = newOpId();
-    const logPath = `log/${formatTimestamp(now).slice(0, 7)}.md`;
-    const entries: JournalEntry[] = changes.map(([path, record]) => ({ path, hash: record === null ? null : sha(serialize(record)), new: !this.original.has(path) || this.original.get(path) === null }));
+    const log: LogEntry[] = [{ op: "workflow", id: "-", title: this.id, pairs: [["command", command.replaceAll(" ", "-")]] }];
+    const entries: JournalEntry[] = changes.map(([path, record]) => ({ path, hash: record === null ? null : sha(serialize(record)), new: !this.original.has(path) || this.original.get(path) === null, ...(record === null ? { removed: true as const } : {}) }));
     if (this.brainJson !== null) entries.push({ path: "brain.json", hash: sha(this.brainJson), new: false });
-    entries.push({ path: logPath, hash: null, new: !existsSync(join(this.root, logPath)) });
-    await writeJournal(this.root, { op, written: now.toISOString(), entries });
-    try {
+    entries.push(await logEntry(this.root, now, log));
+    const op = await writeJournaled(this.root, { entries, now, subject: `workflow: ${command} ${this.id}` }, async () => {
       for (const [path, record] of changes) {
         if (record === null) { await unlink(join(this.root, path)); continue; }
         await ensureDirectory(this.root, posix.dirname(path));
         await atomicWriteFile(this.root, path, serialize(record));
       }
       if (this.brainJson !== null) await atomicWriteFile(this.root, "brain.json", this.brainJson);
-      await appendLog(this.root, now, [{ op: "workflow", id: "-", title: this.id, pairs: [["command", command.replaceAll(" ", "-")]] }]);
-      await commitWithOp(this.root, op, entries.map((entry) => entry.path), `workflow: ${command} ${this.id}`);
-    } catch (error) {
-      try { await recoverAll(this.root); } catch {}
-      throw error instanceof BrainError ? error : new BrainError("INTERNAL", `The write failed and was rolled back: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    await removeJournal(this.root, op);
+      await appendLog(this.root, now, log);
+    });
     for (const [path, record] of changes) {
       if (record === null) { this.original.delete(path); this.deleted.delete(path); } else this.original.set(path, JSON.stringify(record));
     }

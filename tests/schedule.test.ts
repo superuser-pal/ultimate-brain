@@ -4,12 +4,13 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } fro
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
 import type { SchedulerProcess } from "../src/lib/command.ts";
 import { labelFor } from "../src/lib/schedule.ts";
-import type { SecureStore, StoreItem } from "../src/lib/secure-store.ts";
+import { credentialManager, keychain, tokenItem, tokenProblem, windowsScripts, type SecureStore, type StoreItem, type StoreProcess } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { brainLabel } from "../src/lib/weekly-state.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
@@ -122,6 +123,7 @@ function memoryStore(options: { available?: boolean; refuse?: boolean; failPromp
       calls.push(`prompt ${key(item)}`);
       if (options.failPrompt === true) throw new Error("The user name or passphrase you entered is not correct.");
       items.set(key(item), "token-value-from-the-terminal");
+      return { problem: null, copyLeft: null };
     },
     async read(item) {
       calls.push(`read ${key(item)}`);
@@ -238,6 +240,42 @@ test("the real launchd path loads the entry through launchctl, and a failed boot
   const removed = await schedule(w, ["remove", "catch-up"], { scheduler: ok.process });
   assert.equal(removed.json.data.removed, true);
   assert.deepEqual(ok.launchctl.at(-1)?.[0], "bootout");
+});
+
+const ON_A_MAC_RUNNER = process.platform === "darwin" && process.env.GITHUB_ACTIONS === "true";
+
+test("launchd itself loads the entry, runs it, takes its replacement and lets it go", { skip: ON_A_MAC_RUNNER ? false : "loads an entry into the real login session, so it runs on GitHub's macOS runner only (decision 0149)" }, async (context) => {
+  const w = await world(context, "darwin", { real: true });
+  const calls = join(w.home, "brain-called");
+  await writeFile(join(w.bin, "brain"), `#!/bin/sh\necho "$@" >> '${calls}'\n`);
+  const target = `gui/${process.getuid!()}/${labelFor(w.dir, "run-due")}`;
+  const launchctl = (...args: string[]) => exec("/bin/launchctl", args);
+  context.after(() => launchctl("bootout", target).catch(() => undefined));
+  const until = async (what: string, holds: () => Promise<boolean>) => {
+    for (let tries = 0; tries < 300; tries += 1) {
+      if (await holds()) return;
+      await delay(200);
+    }
+    assert.fail(`launchd never ${what}`);
+  };
+
+  const installed = await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
+  assert.equal(installed.code, 0, JSON.stringify(installed.json));
+  assert.deepEqual([installed.json.data.loaded, installed.json.warnings.map((warning: any) => warning.code)], [true, ["FOLDER_TRUST"]], JSON.stringify(installed.json.warnings));
+  const loaded = (await launchctl("print", target)).stdout;
+  assert.ok(loaded.includes(installed.json.data.path), loaded);
+  assert.match(loaded, /run interval = 900 seconds/);
+
+  await launchctl("kickstart", target);
+  await until("ran the entry", () => readFile(calls, "utf8").then((text) => text === `run-due --brain ${w.dir}\n`, () => false));
+
+  const replaced = await schedule(w, ["install", "weekly-review"]);
+  assert.deepEqual([replaced.json.data.replaced, replaced.json.data.loaded], [true, true], JSON.stringify(replaced.json.warnings));
+
+  await schedule(w, ["remove", "weekly-review"]);
+  const removed = await schedule(w, ["remove", "catch-up"]);
+  assert.equal(removed.json.data.removed, true);
+  await until("let the entry go", () => launchctl("print", target).then(() => false, () => true));
 });
 
 test("on Windows the task repeats every 15 minutes from the next quarter hour with no duration, never wakes the computer, starts when available, and runs brain.cmd run-due", async (context) => {
@@ -545,4 +583,177 @@ test("token set needs a terminal and a Claude Code schedule; it saves through th
   const codex = await world(context, "darwin", { git: true });
   await schedule(codex, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL]);
   assert.equal((await schedule(codex, ["token", "set"], { secureStore: memory.store, terminal: true })).json.error.code, "USAGE");
+});
+
+const GOOD = `sk-ant-oat01-${"Synthetic_1-".repeat(8)}AA`;
+const EARLIER = `sk-ant-oat01-${"Earlier_2-".repeat(8)}AA`;
+const REFUSED = [
+  ["", "empty"],
+  ["   ", "empty"],
+  [`export CLAUDE_CODE_OAUTH_TOKEN=${GOOD}`, "characters"],
+  [`CLAUDE_CODE_OAUTH_TOKEN=${GOOD}`, "characters"],
+  [`${GOOD.slice(0, 50)} ${GOOD.slice(50)}`, "characters"],
+  ["correct horse battery staple and some more words", "characters"],
+  ["Summer2026", "too-short"],
+  [`sk-ant-api03-${"Synthetic_1-".repeat(8)}AA`, "api-key"],
+  [`sk-ant-admin01-${"Synthetic_1-".repeat(8)}AA`, "api-key"],
+  [`sk-proj-${"Synthetic_1-".repeat(8)}`, "api-key"],
+] as const;
+const NEW_PREFIXES = [`sk-ant-oat02-${"x".repeat(90)}`, `claude_${"y".repeat(60)}`, `${"Zz9".repeat(20)}==`];
+
+type Fault = "prompt" | "read-checked" | "write" | "remove-checked";
+
+function fakeSecurity(pasted: string, faults: readonly Fault[] = []) {
+  const items = new Map<string, string>();
+  const said: string[] = [];
+  const events: string[] = [];
+  const argv: string[] = [];
+  const of = (args: readonly string[]) => `${args[args.indexOf("-s") + 1]}/${args[args.indexOf("-a") + 1]}`;
+  const printed = (value: string) => /^[\x20-\x7e]*$/.test(value) ? value : Buffer.from(value, "utf8").toString("hex");
+  const process: StoreProcess = {
+    say(text) { events.push("say"); said.push(text); },
+    async interactive(file, args) {
+      events.push("prompt");
+      argv.push(file, ...args);
+      assert.equal(args.at(-1), "-w", "security asks for the value itself");
+      if (faults.includes("prompt")) return 1;
+      items.set(of(args), pasted);
+      return 0;
+    },
+    async run(file, args, options) {
+      argv.push(file, ...args);
+      if (args[0] === "-i") {
+        const words = [...options!.input!.matchAll(/"([^"]*)"/g)].map((match) => match[1]!);
+        assert.equal(options!.input!.split("\n").length, 2, "one command");
+        if (faults.includes("write")) return { code: 45, stdout: "", stderr: "refused" };
+        items.set(of(words), words.at(-1)!);
+        return { code: 0, stdout: "", stderr: "" };
+      }
+      const name = of(args);
+      const checked = name.includes(".new/");
+      if (!items.has(name)) return { code: 44, stdout: "", stderr: "not found" };
+      if (args[0] === "delete-generic-password") {
+        if (checked && faults.includes("remove-checked")) return { code: 51, stdout: "", stderr: "User interaction is not allowed." };
+        items.delete(name);
+        return { code: 0, stdout: "", stderr: "" };
+      }
+      if (checked && faults.includes("read-checked")) return { code: 51, stdout: "", stderr: "User interaction is not allowed." };
+      return { code: 0, stdout: args.at(-1) === "-w" ? `${printed(items.get(name)!)}\n` : "", stderr: "" };
+    },
+  };
+  return { store: keychain(process), items, said, events, argv };
+}
+
+async function scheduled(context: TestContext, platform: "darwin" | "win32" = "darwin") {
+  const w = await world(context, platform);
+  const scheduler = platform === "win32" ? { scheduler: fakeScheduler().process } : {};
+  assert.equal((await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL], scheduler)).code, 0);
+  const brain = () => readFile(join(w.dir, "brain.json"), "utf8");
+  const inUse = `eu.ultimate-brain.claude-token/${brainLabel(w.dir)}`;
+  const set = (store: SecureStore) => schedule(w, ["token", "set"], { secureStore: store, terminal: true });
+  return { w, brain, inUse, set, checked: inUse.replace("/", ".new/") };
+}
+
+test("on macOS token set says what to paste before the system asks, and says saved only once the Keychain holds the checked token", async (context) => {
+  const { inUse, set, w } = await scheduled(context);
+  for (const pasted of [GOOD, `  ${GOOD} `, ...NEW_PREFIXES]) {
+    const security = fakeSecurity(pasted);
+    security.items.set(inUse, EARLIER);
+    const saved = await set(security.store);
+    assert.equal(saved.code, 0, saved.json.error?.code);
+    assert.equal(saved.json.data.state, "saved");
+    assert.ok([...security.items].length === 1 && security.items.get(inUse) === pasted.trim(), "the item in use holds the token, and the one being checked is gone");
+    assert.deepEqual(security.events, ["say", "prompt"]);
+    const text = security.said.join("");
+    for (const words of ["the token that claude setup-token printed", "not your computer's password", "twice and calls it a password", "password data for new item", "retype password for new item", "Nothing shows while you paste"]) assert.ok(text.includes(words), words);
+    assert.ok(!security.argv.some((arg) => arg.includes(pasted.trim())), "the value is no argument of a process");
+    assert.ok(!JSON.stringify(saved.json).includes(pasted.trim()), "nor in the output");
+  }
+  assert.equal((await settingOf(w)).token, "claude-token");
+});
+
+test("on macOS what isn't a sign-in token is refused, never shown, and leaves the earlier sign-in and brain.json as they were", async (context) => {
+  const { brain, inUse, set } = await scheduled(context);
+  const before = await brain();
+  const accented = ["contraseña-de-mi-ordenador-y-algo-más-larga", "characters"] as const;
+  for (const [pasted, reason] of [...REFUSED, accented]) {
+    for (const earlier of [EARLIER, null]) {
+      const security = fakeSecurity(pasted);
+      if (earlier !== null) security.items.set(inUse, earlier);
+      const refused = await set(security.store);
+      assert.deepEqual([refused.code, refused.json.error.code, refused.json.error.details], [4, "INPUT_INVALID", { reason }]);
+      assert.match(refused.json.error.message, /^That isn't a Claude Code sign-in token: .*Nothing was saved, and a sign-in you saved before is still the one in use/);
+      assert.ok(security.items.size === (earlier === null ? 0 : 1) && (security.items.get(inUse) ?? null) === earlier, "the earlier sign-in stays and nothing else is left");
+      assert.ok(pasted.trim() === "" || !JSON.stringify([refused.json, security.argv, security.said]).includes(pasted.trim()), "the value is shown nowhere");
+      assert.equal(await brain(), before);
+    }
+  }
+});
+
+test("on macOS a failed prompt, an unreadable value and an unconfirmed write are each reported, and the copy being checked is deleted or named", async (context) => {
+  const { w, brain, inUse, checked, set } = await scheduled(context);
+  const before = await brain();
+  const ended = async (fault: Fault[], message: RegExp) => {
+    const security = fakeSecurity(GOOD, fault);
+    security.items.set(inUse, EARLIER);
+    const failed = await set(security.store);
+    assert.deepEqual([failed.code, failed.json.error.code], [3, "SECRET_STORE_UNAVAILABLE"]);
+    assert.match(failed.json.error.message, message);
+    assert.ok(!JSON.stringify(failed.json).includes(GOOD));
+    assert.ok(security.items.get(inUse) === EARLIER);
+    assert.equal(await brain(), before);
+    return security;
+  };
+  const kept = /^The token wasn't saved: .*A sign-in you saved before is still the one in use$/;
+  assert.equal((await ended(["prompt"], kept)).items.has(checked), false);
+  assert.equal((await ended(["read-checked"], kept)).items.has(checked), false);
+  assert.equal((await ended(["write"], /^The Keychain didn't confirm the new sign-in, so it isn't known which one is in use/)).items.has(checked), false);
+  await ended(["write", "remove-checked"], /isn't known which one is in use.*may still be in the Keychain, as eu\.ultimate-brain\.claude-token\.new/);
+
+  const left = fakeSecurity(GOOD, ["remove-checked"]);
+  const saved = await set(left.store);
+  assert.deepEqual([saved.code, saved.json.warnings.map((warning: any) => warning.code)], [0, ["SIGN_IN_COPY_LEFT"]]);
+  const refused = await schedule(w, ["token", "remove"], { secureStore: left.store });
+  assert.equal(refused.json.error.code, "SECRET_STORE_UNAVAILABLE");
+  const later = fakeSecurity(GOOD);
+  later.items.set(checked, GOOD).set(inUse, GOOD);
+  assert.deepEqual((await schedule(w, ["token", "remove"], { secureStore: later.store })).json.data, { name: "claude-token", removed: true });
+  assert.equal(later.items.size, 0, "token remove deletes a copy a stopped token set left");
+});
+
+test("on Windows token set says what to paste in its own prompt's words, and its script refuses the same values before it writes", async (context) => {
+  const { brain, set, w } = await scheduled(context, "win32");
+  const before = await brain();
+  const events: string[] = [];
+  const said: string[] = [];
+  const windows = (code: number) => credentialManager({ SystemRoot: "C:\\Windows" }, {
+    say(text) { events.push("say"); said.push(text); },
+    async interactive() { events.push("prompt"); return code; },
+    async run() { return { code: 1, stdout: "", stderr: "" }; },
+  });
+  const script = windowsScripts(tokenItem(w.dir)).prompt;
+  const checks = [...script.matchAll(/^if \(\$plain -cmatch '(.*)'\) \{ exit (\d+) \}$/gm)];
+  assert.ok(checks.length > 0 && checks.every((check) => check.index < script.indexOf("[UbCred]::Write(")), "checked before it is written");
+  for (const [pasted, reason] of REFUSED) {
+    const first = checks.find((check) => new RegExp(check[1]!).test(pasted.trim()))!;
+    const refused = await set(windows(Number(first[2])));
+    assert.deepEqual([refused.code, refused.json.error.code, refused.json.error.details], [4, "INPUT_INVALID", { reason }]);
+    assert.equal(await brain(), before);
+  }
+  const failed = await set(windows(1));
+  assert.equal(failed.json.error.code, "SECRET_STORE_UNAVAILABLE");
+  assert.match(failed.json.error.message, /^The token wasn't saved: .*still the one in use$/);
+  assert.equal(await brain(), before);
+  assert.equal((await set(windows(0))).json.data.state, "saved");
+  assert.deepEqual(events.slice(0, 2), ["say", "prompt"]);
+  for (const words of ["the token that claude setup-token printed", "not your computer's password", "once", "Paste the token from claude setup-token", "Only asterisks show while you paste"]) assert.ok(said[0]!.includes(words), words);
+});
+
+test("PowerShell reads the list of refused values as Node does", { skip: process.platform !== "win32" }, async () => {
+  const checks = windowsScripts(tokenItem("C:\\brain")).prompt.split("\n").filter((line) => line.startsWith("if ($plain -cmatch "));
+  for (const value of [...REFUSED.map(([pasted]) => pasted.trim()), "abcdef0123".repeat(6), GOOD, ...NEW_PREFIXES]) {
+    const script = [`$plain = '${value}'`, ...checks, "exit 0"].join("\n");
+    const code = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]).then(() => 0, (error: { code: number }) => error.code);
+    assert.equal(code === 0, tokenProblem(value) === null, `exit ${code}`);
+  }
 });

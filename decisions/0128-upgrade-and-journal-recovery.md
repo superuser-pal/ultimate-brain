@@ -4,6 +4,7 @@
 **Date:** 2026-12-02
 **Release:** 0.20.0
 **Keeps:** [0126](0126-code-carries-no-comments.md); every spec section and decision these rules sit beside
+**Amended by:** [0158](0158-recovery-undoes-only-what-it-can-prove.md) (2026-12-16; 0.21.0): Journal recovery's third rule: the monthly log is listed with the hash of what the write leaves, and recovery undoes only what it can prove
 
 ## Context
 

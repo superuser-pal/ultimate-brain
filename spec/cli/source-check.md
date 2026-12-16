@@ -8,6 +8,8 @@ brain source check --input <file|->
 
 Renders the Notion page of a **checked row**: the changed text of a document, written to the Inbox for the user to check before it goes in (capture-and-review §12.3). Writes nothing; the skill creates the page through the MCP. Like `sync tasks`, it is the deterministic part of a Notion write the skill makes.
 
+An `original` that stays on your computer (`reach: local`, 0.21.0; [eligibility.md](../eligibility.md) §18) is `INPUT_INVALID`: the changed text is checked in the session.
+
 Input:
 
 ```json

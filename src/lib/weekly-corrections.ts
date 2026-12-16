@@ -125,14 +125,14 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
       const older = byId.get(a.supersedes);
       const newer = typeof a.target === "string" ? byId.get(a.target) : undefined;
       if (older?.type !== "decision" || newer === undefined || !isNew(date, older.id)) continue;
-      keep({ claim: older.id, kind: "supersede", note: older.id, title: titleOf(older, older.id), old: [titleOf(older, older.id)], new: titleOf(newer, newer.id), date, source: String(a.source), why: String(a.why) });
+      keep({ claim: older.id, kind: "supersede", note: older.id, title: titleOf(older, older.id), old: [titleOf(older, older.id)], new: titleOf(newer, newer.id), date, source: String(a.source), why: typeof a.why === "string" ? a.why : `${titleOf(newer, newer.id)} replaced ${titleOf(older, older.id)}.` });
     }
     if (a.kind === "add_to_note" && typeof a.fingerprint === "string" && a.fingerprint.startsWith("promotion:") && typeof a.target === "string") {
       const claim = `${a.target}:rule:${proposal.id}`;
       const target = byId.get(a.target);
       const text = isRecord(a.decision) && typeof a.decision.value === "string" ? a.decision.value : String(a.content ?? "");
       if (target === undefined || text.trim() === "" || !isNew(date, claim)) continue;
-      keep({ claim, kind: "rule", note: target.id, title: titleOf(target, target.id), old: [], new: text, date, source: String(a.source), why: String(a.why) });
+      keep({ claim, kind: "rule", note: target.id, title: titleOf(target, target.id), old: [], new: text, date, source: String(a.source), why: typeof a.why === "string" ? a.why : `A rule added to ${titleOf(target, target.id)}.` });
     }
   }
   for (const change of titles) {

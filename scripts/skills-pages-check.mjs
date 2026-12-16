@@ -1,5 +1,3 @@
-// CC-392: are a Skills database's pages the product's skills? Offline: the agent reads the database, this compares
-// (decision 0015). How a release uses it is in docs/releasing.md.
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,7 +12,6 @@ block is its text.`;
 
 const NOTION = join(import.meta.dirname, "..", "notion");
 
-/** The lines of each ```text block. */
 function textBlocks(lines) {
   const blocks = [];
   let block = null;
@@ -28,8 +25,6 @@ function textBlocks(lines) {
   return blocks;
 }
 
-/** The skills of brain-assistant.md's "Skills": name, its Description line, its text block, and whether that block is
- *  always the body (a skill with no block names its source on its Text: line: Write minutes). */
 export function parseSkills(assistant, readSource) {
   const sections = [];
   let inSkills = false;
@@ -54,8 +49,6 @@ export function parseSkills(assistant, readSource) {
   });
 }
 
-/** The lines that count, each with its number in the text: white space collapsed, empty lines and a fence around the
- *  whole text dropped, and a mention as its page's name ("[@Brain Data]" in the product, "Brain Data" in plain_text). */
 function comparable(text) {
   const lines = text.split(/\r?\n/).map((raw, index) => ({
     number: index + 1,
@@ -64,7 +57,6 @@ function comparable(text) {
   return lines.length > 1 && lines[0].text.startsWith("```") && lines.at(-1).text === "```" ? lines.slice(1, -1) : lines;
 }
 
-/** null when the texts are the same, or where they first differ. */
 function firstDifference(product, page) {
   const left = comparable(product);
   const right = comparable(page);
@@ -76,7 +68,6 @@ function firstDifference(product, page) {
   return null;
 }
 
-/** One result per skill, in the product's order, then one per page that is no skill's. */
 export function comparePages(skills, pages) {
   const normal = (name) => name.replace(/\s+/g, " ").trim();
   const left = new Set(pages);
@@ -86,7 +77,6 @@ export function comparePages(skills, pages) {
     left.delete(page);
     const noBody = comparable(page.body).length === 0;
     const textInDescription = firstDifference(skill.text, page.description);
-    // Description holds the text when the body is empty, or when it is the text whatever the body holds.
     if (!skill.inBody && (noBody || textInDescription === null)) {
       const layout = "the text in Description";
       if (textInDescription) return { name: skill.name, status: "differs", layout, where: "Description", ...textInDescription };
@@ -107,7 +97,6 @@ export function comparePages(skills, pages) {
   return results;
 }
 
-/** A line around the first character where it and the other differ. */
 function excerpt(line, other) {
   if (line === undefined) return "(nothing)";
   let at = 0;

@@ -106,6 +106,8 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       brain schedule token set
       ```
 
+      It says what to paste before it asks. It is the token, not your computer's password, even though a Mac calls it a password and asks for it twice. Nothing shows while you paste, or only asterisks on Windows. If what you pasted isn't a sign-in token, it says so, saves nothing and keeps the sign-in you had.
+
       With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
     - **Pause it when you're away.** Say "pause my schedule until 5 January", and "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.
@@ -428,9 +430,11 @@ The brain changes a row of yours only if you allowed it for that database, and t
 
 ### A context pack for ChatGPT or Claude
 
-A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing.
+A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing to the app.
 
-Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder.
+Say "make my context pack for ChatGPT" or "make my context pack for Claude". The files are in `packs/` in your brain folder. Your agent saves the pack's files with it, and nothing else you keep in `packs/`. They are backed up as your backup setting says.
+
+If you changed a pack by hand, your agent asks before it replaces it. To have something in every pack, put it in a note or in your rules.
 
 - **ChatGPT:** in your ChatGPT project, delete the old `chatgpt.md` first, since a new file doesn't replace it. Add `packs/chatgpt.md` to the project's files. Then copy the text of `packs/chatgpt-short.md`, a short form of at most 1,500 characters, into ChatGPT's custom instructions.
 - **Claude:** in your claude.ai project, remove the old `claude.md` or `claude.txt`, then add `packs/claude.md` to its files. If Claude refuses the file, upload a copy named `claude.txt`.

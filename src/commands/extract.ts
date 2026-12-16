@@ -4,7 +4,8 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { buildExtractPlan, chainOf } from "../lib/extract.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
-import { assertCleanTree, commitWithOp, newOpId, recoverAll, removeJournal, sha, writeJournal, type JournalEntry } from "../lib/journal.ts";
+import { assertCleanTree, recoverAll, stagedEntries, writeJournaled } from "../lib/journal.ts";
+import { sha } from "../lib/restoration.ts";
 import { assertNoProblems } from "../lib/input.ts";
 import { checkNoteInput, stageNotes, type NoteInput } from "../lib/note-new.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
@@ -82,25 +83,19 @@ export const sourceExtractCommand: Command = {
     if (args.options["dry-run"] === true) return { data: { ...data, result: "DRY_RUN" }, human: "dry run: nothing written\n" };
 
     await assertCleanTree(brain!.root);
-    const op = newOpId();
-    const entries: JournalEntry[] = workspace.changedPaths.map((path) => ({ path, hash: sha(workspace.stagedContent(path) ?? ""), new: workspace.isNew(path) }));
+    const entries = stagedEntries(workspace);
     if (suppression !== null) entries.push({ path: suppressionPath, hash: sha(suppression), new: !workspace.exists(suppressionPath) });
-    await writeJournal(brain!.root, { op, written: now.toISOString(), entries });
-    try {
-      await workspace.commit();
+    const op = await writeJournaled(brain!.root, { entries, now, subject: `extract: ${title} v${version}`, what: "The extract write" }, async () => {
+      await workspace.commit([], now, { journaled: true });
       if (suppression !== null) { await ensureDirectory(brain!.root, "_suppressions"); await atomicWriteFile(brain!.root, suppressionPath, suppression); }
-      await commitWithOp(brain!.root, op, entries.map((entry) => entry.path), `extract: ${title} v${version}`);
-    } catch (error) {
-      try { await recoverAll(brain!.root); } catch {}
-      throw error instanceof BrainError ? error : new BrainError("INTERNAL", `The extract write failed and was rolled back: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    await removeJournal(brain!.root, op);
+    });
     return { data: { ...data, op }, human: `${created.path}\n` };
   },
 };
 
 export const recoverCommand: Command = {
   name: "recover",
+  allowInvalidBrainConfig: true,
   usage: "brain recover [--json]",
   summary: "Finish or roll back an interrupted multi-file write left by a journal.",
   options: {},

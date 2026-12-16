@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { agentEnvironment, readOutcome, startAgent, windowsCommandLine, type AgentProcess, type AgentResult } from "../src/lib/agent-start.ts";
+import { agentCommand, agentEnvironment, readOutcome, startAgent, windowsCommandLine, type AgentProcess, type AgentResult } from "../src/lib/agent-start.ts";
 import { keychainArgs, noStore, tokenItem, windowsScripts } from "../src/lib/secure-store.ts";
 
 const result = (answer: Partial<AgentResult>): AgentResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, signIn: false, ...answer });
@@ -25,7 +25,7 @@ test("readOutcome reads timeout, sign-in, the exit code, Not run, Run outcome, t
 
 test("startAgent reads each agent's sign-in failure from its own words", async () => {
   const fake = (stdout: string, stderr: string): AgentProcess => ({ run: async () => ({ code: 1, stdout, stderr, timedOut: false }) });
-  const base = { command: ["x"], root: ".", job: "catch-up" as const, slot: "2026-11-21T06:30:00Z", runId: "run-a1b2c3d4", token: null, env: {}, output: { write: () => undefined } };
+  const base = { command: ["x"], root: ".", job: "catch-up" as const, slot: "2026-11-21T06:30:00Z", runId: "run-a1b2c3d4", folder: "files", token: null, env: {}, output: { write: () => undefined } };
   assert.equal((await startAgent({ ...base, agent: "claude", process: fake("", "Not logged in · Please run /login") })).signIn, true);
   assert.equal((await startAgent({ ...base, agent: "claude", process: fake("Login expired", "") })).signIn, true);
   assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses") })).signIn, true);
@@ -37,11 +37,34 @@ test("startAgent reads each agent's sign-in failure from its own words", async (
 
 test("agentEnvironment adds the run's names, and the token only when there is one, over an inherited one", () => {
   const inherited = { PATH: "/bin", CLAUDE_CODE_OAUTH_TOKEN: "inherited" };
-  const without = agentEnvironment({ env: inherited, job: "weekly-review", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", token: null });
-  assert.deepEqual(without, { PATH: "/bin", UB_RUN_JOB: "weekly-review", UB_RUN_SLOT: "2026-11-23T07:00:00Z", UB_RUN_ID: "run-a1b2c3d4" });
-  const withToken = agentEnvironment({ env: inherited, job: "catch-up", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", token: "from-the-store" });
+  const without = agentEnvironment({ env: inherited, job: "weekly-review", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", folder: "/tmp/a run/files", token: null });
+  assert.deepEqual(without, { PATH: "/bin", UB_RUN_FOLDER: "/tmp/a run/files", UB_RUN_JOB: "weekly-review", UB_RUN_SLOT: "2026-11-23T07:00:00Z", UB_RUN_ID: "run-a1b2c3d4" });
+  const withToken = agentEnvironment({ env: inherited, job: "catch-up", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", folder: "/tmp/a run/files", token: "from-the-store" });
   assert.equal(withToken.CLAUDE_CODE_OAUTH_TOKEN, "from-the-store");
   assert.equal(inherited.CLAUDE_CODE_OAUTH_TOKEN, "inherited", "the caller's environment is not changed");
+});
+
+const PLACES = {
+  macOS: { executable: "/Users/jo doe/.local/bin/claude", limits: "/private/var/T/ultimate-brain-run-a1b2c3d4/limits.json", files: "/private/var/T/ultimate-brain-run-a1b2c3d4/files", weekly: "/Users/jo doe/.ultimate-brain/weekly" },
+  Windows: { executable: "C:\\Program Files\\nodejs\\claude.cmd", limits: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\limits.json", files: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files", weekly: "C:\\Users\\jo doe\\.ultimate-brain\\weekly" },
+};
+
+test("agentCommand limits both jobs' Claude Code command on macOS and Windows, spaces kept, and leaves Codex's as it was (0153 §2)", () => {
+  for (const { executable, limits, files, weekly } of Object.values(PLACES)) {
+    const folders = { limits, folders: [files, weekly] };
+    const limited = ["--permission-mode", "dontAsk", "--settings", limits, "--add-dir", files, weekly];
+    assert.deepEqual(agentCommand({ agent: "claude", executable, model: "m", prompt: "catch up unattended", ...folders }), [executable, "-p", "catch up unattended", "--model", "m", ...limited]);
+    assert.deepEqual(agentCommand({ agent: "claude", executable, model: "m", prompt: "weekly review unattended", budget: 3, ...folders }), [executable, "-p", "weekly review unattended", "--model", "m", "--max-budget-usd", "3", ...limited]);
+    for (const prompt of ["catch up unattended", "weekly review unattended"]) {
+      assert.deepEqual(agentCommand({ agent: "codex", executable: "codex", model: "m", prompt, ...folders }), [
+        "codex", "exec", "--model", "m", "--sandbox", "workspace-write", "-c", "approval_policy=never",
+        "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", prompt,
+      ]);
+    }
+  }
+  const { executable, limits, files, weekly } = PLACES.Windows;
+  const line = windowsCommandLine(agentCommand({ agent: "claude", executable, model: "m", prompt: "catch up unattended", limits, folders: [files, weekly] }));
+  assert.equal(line, `""${executable}" "-p" "catch up unattended" "--model" "m" "--permission-mode" "dontAsk" "--settings" "${limits}" "--add-dir" "${files}" "${weekly}""`);
 });
 
 test("windowsCommandLine quotes each part and the whole line for cmd /s /c", () => {

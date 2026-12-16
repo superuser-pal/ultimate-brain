@@ -11,7 +11,7 @@ import { writeCorrections, type PlannedCorrection } from "./notion-corrections.t
 import { compareCodePoints, type Note } from "./notes.ts";
 import { hasReportShape, reportLinks } from "./report-body.ts";
 import type { Outcome, PlanRun, SavePlanRun } from "./sync-pull.ts";
-import { isReport, renderedContent, wordingDocument, type SyncPlan } from "./sync.ts";
+import { isReport, publishedContentHash, wordingDocument, type SyncPlan } from "./sync.ts";
 import { formatDate, formatTimestamp, normalizeTimestamp } from "./time.ts";
 import { writeTrackedTasks, type PlannedTrackedTask } from "./tracked-tasks.ts";
 import { gitBodyOf, textHash, type AcceptedWording } from "./wording.ts";
@@ -326,7 +326,7 @@ function importWording(workspace: Workspace, item: AcceptedWording, entry: Verif
     a.updated = formatDate(now);
     workspace.save(note.path, doc, ["body"]);
     const edited = workspace.get(note.id)!;
-    a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), "@notion_body": item.fingerprint, "@git_body": item.fingerprint, "@content": renderedContent(edited, workspace).hash ?? item.fingerprint };
+    a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), "@notion_body": item.fingerprint, "@git_body": item.fingerprint, "@content": publishedContentHash(edited, workspace) ?? item.fingerprint };
     workspace.save(note.path, doc);
     if (workspace.newErrors().length > 0) throw new Error("INVALID_RESULT");
     return { result: "applied", changed: workspace.changedSince(checkpoint), log: [{ op: "sync-wording", id: note.id, title: String(a.title ?? note.id) }] };
