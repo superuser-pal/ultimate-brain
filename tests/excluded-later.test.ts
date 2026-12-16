@@ -328,3 +328,21 @@ test("brain status shows the last log line without a title the exclusion withhol
   await writeFile(join(dir, "_suppressions", "damaged.json"), "{");
   assert.equal(await last(), '- 2026-12-10T08:00:00Z ingest - "" created=4', "a record that can't be read can't clear the title");
 });
+
+test("the problem report and the whole of brain status hold no text of a proposal, excluded or live (cli §5.2, §5.43)", async (context) => {
+  const { dir, exclude } = await world(context, [FIRST, SECRET]);
+  const [own] = await propose(dir, quote);
+  await exclude();
+  await mkdir(join(dir, "log"), { recursive: true });
+  await writeFile(join(dir, "log", "2026-12.md"), `- 2026-12-10T08:00:00Z apply ${own!.id} "${quote.title}" result=applied\n`);
+  const report = await brain(["problem-report", "--agent", "claude", "--brain", dir, "--now", NOW, "--json"]);
+  assert.equal(report.code, 0, report.stdout);
+  assert.match(report.json.data.text, /apply result=applied/);
+  assert.doesNotMatch(report.stdout, /95[ ,.]?000|Launch extract|14500|quote_total/i);
+  const status = await brain(["status", "--brain", dir, "--now", NOW, "--json"]);
+  assert.equal(status.code, 0, status.stdout);
+  assert.doesNotMatch(status.stdout, HIDDEN);
+  const { last_log, ...rest } = status.json.data;
+  assert.match(last_log, /title withheld/);
+  assert.doesNotMatch(JSON.stringify(rest), /14500|quote_total|title withheld/);
+});
