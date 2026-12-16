@@ -1199,7 +1199,7 @@ A release for a person who pays for Claude or ChatGPT and has never opened a ter
 | CC-615 | The README and the GitHub page, for someone who has never opened a terminal | `README.md`, its Spanish version, `docs/setup.md`, images | after CC-607 and CC-620 to CC-622; the demo is U-57 | `todo` |
 | CC-616 | One skills release for 0.25.0 | the fork, `.agents/skills/` | after CC-610 to CC-614, CC-619 and U-56 | `todo` |
 | CC-617 | The whole journey, run on clean computers before the beta | `eval/`, `docs/releasing.md`, results | on 0.25.0's candidate, last | `todo` |
-| CC-618 | Plan the product's new name, Sentina, in 0.25.0 | this plan, decision 0164 | now | `in progress` |
+| CC-618 | Plan the product's new name, Sentina, in 0.25.0 | this plan, decision 0164 | now | `done` (#743) |
 | CC-619 | The new name: the list of what changes and what stays, and the move between packages tried | `spec/`, a check in `scripts/`, a findings file under `eval/` | at any time; CC-620 to CC-622 wait for it | `todo` |
 | CC-620 | Sentina in the program and the package, and the move from the old one | `package.json`, `src/`, `scripts/`, `.github/`, tests | after CC-619; merges after U-59's written answer and names | `todo` |
 | CC-621 | Sentina in the guides, the privacy text and a new brain's files | `docs/`, `PRIVACY.md`, `spec/`, `templates/`, tests | after CC-619; beside CC-620 | `todo` |
@@ -1284,7 +1284,7 @@ A release for a person who pays for Claude or ChatGPT and has never opened a ter
 ### CC-615 · The README and the GitHub page, for someone who has never opened a terminal · `todo`
 **Release:** 0.25.0
 **Changelog:** The README shows what you get and starts you in three steps, in English and Spanish.
-**Output:** §2: the result in one sentence, the demo, what you need with the time measured on clean computers, "Start here" in three steps with pictures for macOS and Windows, what happens to your data in four lines, then the commands for technical people and how it is built. The text for GitHub's description, topics, homepage and social image, which the author sets (U-58), and the release page's opening. How first answers are counted from the reports people send.
+**Output:** §2, under the name Sentina and opening with its first line (0164 §1), once CC-620 to CC-622 have merged: the result in one sentence, the demo, what you need with the time measured on clean computers, "Start here" in three steps with pictures for macOS and Windows, what happens to your data in four lines, then the commands for technical people and how it is built. The text for GitHub's description, topics, homepage and social image, which the author sets (U-58), and the release page's opening. How first answers are counted from the reports people send.
 **Acceptance:** a person meets no terminal command before "For technical people"; each step matches what CC-607 and CC-611 do, with a test where a text is repeated; pictures hold invented data only; every link works; no time is stated that wasn't measured; English and Spanish say the same. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-616 · One skills release for 0.25.0 · `todo`
@@ -1299,7 +1299,7 @@ A release for a person who pays for Claude or ChatGPT and has never opened a ter
 **Output:** §13's check as a kept procedure: from the README's prompt to the end of setup on a clean macOS and a clean Windows system, in the Claude and the ChatGPT apps, English in one and Spanish in the other on each system and swapped for a later candidate, with a stop and a resume. What only a person can do (two sign-ins, a yes) is listed with who did it. It runs beside the short check with `--setup-copy`, and `docs/releasing.md`'s table gets 0.25.0's row and 1.0.0's new one.
 **Acceptance:** four runs recorded with their times, stops and questions asked; a step that asks for something the README didn't announce is a failure, and so is the old product name on any screen of the product; a failure in §2 to §10 stops the release and one in §11 or §12 is the author's call; the results hold no real name; U-31 and U-32 follow on the same candidate. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-618 · Plan the product's new name, Sentina, in 0.25.0 · `in progress`
+### CC-618 · Plan the product's new name, Sentina, in 0.25.0 · `done` (#743)
 **Release:** 0.25.0
 **Changelog:** development only: the product's change of name to Sentina is planned for the version the beta opens on.
 **Output:** planning only, from the author's answers of 2026-12-16: decision 0164, the rows CC-619 to CC-622 and U-59, and the rows of this section that wait for the name. No code, spec or skill changes.
