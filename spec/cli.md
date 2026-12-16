@@ -133,7 +133,7 @@ Failure:
 | 3 | Brain problem: not configured, not found, is the product repo, `brain.json` invalid, unsupported `schema_version` |
 | 4 | Invalid input: unreadable or invalid JSON, schema violation, unknown ID, stale `before` |
 | 5 | Refused: would overwrite a non-empty folder, write outside the allowed root, or clash with an existing brain |
-| 10 | Internal error (a bug). The command restored any files it had replaced (§3.6) |
+| 10 | Internal error (a bug). The command restored any files it had replaced, or says which it could not (§3.6, §5.24.1) |
 
 ### 3.5 Error codes
 
@@ -215,7 +215,7 @@ Failure:
 | `SKILLS_SNAPSHOT_MISSING` | 3 | a pinned skill's `SKILL.md` is missing from a tree; for `link`, a pinned file it copies is missing or differs (§5.28) |
 | `SKILLS_SNAPSHOT_INVALID` | 3 | the package snapshot is invalid or excludes the running CLI (`init`, `upgrade`, `link` on an unpinned brain), or a released snapshot changed content under the same version (`upgrade`) (§5.28) |
 | `SKILLS_DOWNGRADE` | 5 | `upgrade` would lower the pin's version under the same snapshot name (§5.28) |
-| `RECOVERY_NEEDED` | 5 | an interrupted multi-file write left `_journal/<op>.json`, or `_journal/` can't be read: every command except `recover` refuses until `brain recover` ran; from `recover` itself, what stopped it, with `details` `{ op, outcome, paths }` (§5.24, capture-and-review §7.11) |
+| `RECOVERY_NEEDED` | 5 | an interrupted multi-file write left `_journal/<op>.json`, or `_journal/` can't be read: every command except `recover` refuses until `brain recover` ran; from `recover` itself, what stopped it, with `details` `{ op, outcome, paths }`; from a write that failed and couldn't put every file back, the same with `cause`, the first error (§5.24.1; 0.21.0) (§5.24, capture-and-review §7.11) |
 | `DISMISSALS_UNREADABLE` | 5 | `_assistant/dismissals.json` cannot be read or fails its schema: `assistant findings`, `assistant dismiss` and `area read`/`area brief` (§5.40) refuse rather than show skipped findings again or replace the file (`lint` flags it; [assistant.md](assistant.md) §8) |
 | `LOG_UNREADABLE` | 5 | `log find`: `log/` or a month's file exists and can't be read; `details` `{ path }`; no line is shown, so a log that can't be read is never taken for one with no such line (§5.51; 0.20.0) |
 | `WEEKLY_STATE_UNREADABLE` | 5 | `_weekly/state.json` cannot be read or fails its schema: `weekly plan` and `weekly record` refuse rather than show every finding again or replace the file, and from 0.21.0 `area read` and `area brief` rather than leave out the Clean-up line (§5.40) (`lint` flags it; [weekly-review.md](weekly-review.md) §9.5; 0.15.0) |
@@ -255,7 +255,7 @@ Batch commands (`note new`, `proposal new`, `apply`, `sync apply`) also report *
 
 1. **Validate, then write.** A command builds every file it will write in memory and validates it (schema + the lint rules that concern those files) before the first write.
 2. **Atomic files.** Each file is written to a temp file in the same directory and renamed (CX-02 `fs-safe.ts`).
-3. **Atomic batches.** `note new` and `proposal new` write all items or none. `apply` and `sync apply` are atomic **per item** (schema §11.2): an item's writes all land or none do; other items still proceed. If a write fails mid-way, the command restores the files it had already replaced, from in-memory originals, and deletes the files it had created.
+3. **Atomic batches.** `note new` and `proposal new` write all items or none. `apply` and `sync apply` are atomic **per item** (schema §11.2): an item's writes all land or none do; other items still proceed. If a write fails mid-way, the command restores the files it had already replaced, from the bytes each held just before, and deletes the files it had created. From 0.21.0 it reads them back: it says they were put back only when they were, and otherwise names each one, keeps their earlier text in a journal and answers `RECOVERY_NEEDED` (§5.24.1).
 4. **Containment.** Each command has one allowed root (the brain, except `init`, `link`, `init --set-default`, and `inputs move`, whose root is the drop folder). Paths are resolved (symlinks included) before writing; anything outside → `OUTSIDE_ROOT`.
 5. **Format (normative, so golden files and source hashes are stable).**
    - Files are UTF-8 with LF line endings and end with exactly one newline.

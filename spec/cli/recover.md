@@ -6,7 +6,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain recover
 ```
 
-Finishes or rolls back each interrupted journaled write, oldest first. **It undoes only what it can prove the interrupted write left, it checks everything before it changes anything, and it says `restored` only after it has read the result back.** Anything else stays as it is, with the journal, and the answer is `RECOVERY_NEEDED`.
+Finishes or rolls back each interrupted journaled write, oldest first, and puts back what a failed write couldn't (§5.24.1). **It undoes only what it can prove the interrupted write left, it checks everything before it changes anything, and it says `restored` only after it has read the result back.** Anything else stays as it is, with the journal, and the answer is `RECOVERY_NEEDED`.
 
 **The journal.** `_journal/<op>.json` is `{ op, written, entries }`, written before the first file. Each entry is `{ path, hash, new, removed }`:
 
@@ -19,6 +19,8 @@ Finishes or rolls back each interrupted journaled write, oldest first. **It undo
 
 A `null` `hash` without `removed` is from a journal written before 0.21.0. It proves nothing about the file. `path` is relative to the brain, with `/` on every system. `op` is `op-` and 8 hexadecimal digits, and is the file's name.
 
+**A journal of earlier text.** A write with no journal (§3.6) whose files couldn't all be put back leaves `{ op, written, kept }` instead. Each entry of `kept` is `{ path, hash, before }`: the hash of what the write left, and the file's text before it, `null` when there was none. A file that isn't UTF-8 has `before_base64` in place of `before`. The earlier text is there because it may never have been committed. Recovery of it reads no Git, and works in a brain that isn't in one.
+
 **Three answers to every read.** The journal folder, each journal, the Git history, the last commit, the staging area and each file are *there*, *not there* or *unknown*. Only the system's own "no such file", or a Git command that succeeded and listed nothing, means *not there*. Everything else (no permission, a folder or a symbolic link where a file should be, a Git command that failed) is *unknown*, and unknown stops recovery before any change.
 
 **The check, over every path of every journal, before the first change:**
@@ -29,7 +31,9 @@ A `null` `hash` without `removed` is from a journal written before 0.21.0. It pr
 4. Any other path is undone only when the file is exactly what the entry says the write left (the same bytes, or not there for a removal), the last commit has the file when the entry isn't `new` and lacks it when it is, and the staging area holds either the last commit's version or the write's own.
 5. One path that fails step 4 stops everything: no path of any journal is restored.
 
-**The undoing.** A path the last commit has goes back to it in the folder and the staging area (`git restore --source=HEAD --staged --worktree`); a new one is unstaged and removed, with the folders it leaves empty. Paths are literal: a `*` or `[` in a name matches only itself. Then every path is read again. Only when all are as the last commit has them is the journal deleted, last, and the operation reported (`restored`, printed as `RECOVERED <op> (restored)`). An interrupted recovery is run again: what is already back needs nothing. A second call does nothing.
+For a path of `kept`, the check is: it holds its earlier text (nothing to do); it holds exactly what the write left, or isn't there (put back); anything else stops everything, as in step 5. A missing file is put back here because the only copy of its earlier text is in the journal.
+
+**The undoing.** A path the last commit has goes back to it in the folder and the staging area (`git restore --source=HEAD --staged --worktree`); a new one is unstaged and removed, with the folders it leaves empty. Paths are literal: a `*` or `[` in a name matches only itself. A path of `kept` gets its earlier text back, or is removed when it had none. Then every path is read again. Only when all are as they were (as the last commit has them, or with their earlier text) is the journal deleted, last, and the operation reported (`restored`, printed as `RECOVERED <op> (restored)`). An interrupted recovery is run again: what is already back needs nothing. A second call does nothing.
 
 **Result.** `data` = `{ recovered: [{ op, action }] }`, with `action` `committed` or `restored`; an empty list when there is nothing to do.
 
@@ -37,7 +41,7 @@ A `null` `hash` without `removed` is from a journal written before 0.21.0. It pr
 
 | `outcome` | Meaning |
 |---|---|
-| `not-restored` | read, and not as the last commit has it: `paths` names each one |
+| `not-restored` | read, and not as it was before the write: `paths` names each one |
 | `unknown` | something couldn't be read, so nothing is claimed about it: `paths` names what |
 
 | `reason` | The path |
@@ -50,6 +54,23 @@ A `null` `hash` without `removed` is from a journal written before 0.21.0. It pr
 | `not-undone` | is still the write's own after a restore that failed |
 | `unreadable` | couldn't be read |
 
-The message names the paths and the two ways on, and never quotes a file. For `not-restored`: put each named file back as the last commit has it (after copying out what is worth keeping) and run `brain recover` again, or delete the journal to leave every file as it is now. For `unknown`: make it readable and run it again.
+The message names the paths and the two ways on, and never quotes a file. For `not-restored`: put each named file back as the last commit has it (after copying out what is worth keeping) and run `brain recover` again, or delete the journal to leave every file as it is now. For a journal of earlier text the first way is to remove the file, after copying out what is worth keeping, and run `brain recover` again: the earlier text is in the journal, not in the last commit. For `unknown`: make it readable and run it again.
 
 **The other commands.** Every command refuses with `RECOVERY_NEEDED` while a journal waits, and also while `_journal/` is there and can't be read: an interrupted write can't be ruled out. `status-line`, `secrets scan` and `run-due` keep working, as before, and treat the two alike (`recovery needed`, and `not-run` with `recovery-needed`).
+
+#### 5.24.1 When a write fails (0.21.0, 0158 §4)
+
+**What failed and what became of the files are two facts, and the command says both.** It holds for the five kinds of write: a batch of notes (§3.6), a journaled write (`cleanup apply` and `undo`, `factory overview --written`, `sync apply` with review decisions), `source extract`, a workflow write and `pack`. Each puts its files back under the rules above (it undoes only what it wrote, checks every path first, and reads the result back), then reports one of these:
+
+| The files | What the command says | What it leaves |
+|---|---|---|
+| all back, and read to be so | the first error with its own code when it has one (`WRITE_CONFLICT`), otherwise `INTERNAL`: `The write failed and was rolled back: <the first error>`, `details` `{ outcome: "restored", cause }` | nothing |
+| some not back, or unknown | `RECOVERY_NEEDED`: `The write failed: <the first error>.`, then each path and its reason, then what to do | the journal |
+| some not back, or unknown, and the journal couldn't be written | `INTERNAL`, the same words, and that nothing holds other commands back, since no journal does | the files as they are |
+
+`details` of the last two is recovery's own, `{ op, outcome, paths }`, with `cause` `{ code, message }`, the first error. `op` is `null` when no journal was left. **`rolled back` is never said of a file that wasn't read afterwards.**
+
+- **The journal is the evidence, and it holds other writes back.** A journaled write keeps the one it had. A write without one leaves a journal of earlier text, only in this case, so an ordinary write costs nothing more. Every other command then refuses with `RECOVERY_NEEDED` until `brain recover` has put the rest back.
+- **Work that was committed stands.** When the failure came after the commit with the `Op` trailer, recovery finds it: the command ends as if nothing had failed, and nothing is done twice.
+- **Running it again.** After `brain recover` the same command starts from the files as they were. What an earlier item already committed or recorded isn't repeated: `cleanup apply` plans again from the brain, and `sync apply` continues its plan (§5.9).
+- **A command of several items stops.** After a write whose files aren't all back, `cleanup apply` tries no further item (§5.38).
