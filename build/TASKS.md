@@ -160,7 +160,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `done` (#735) |
-| CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
+| CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `done` (#734) |
 | CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
 | CC-599 | The scheduled sign-in says what to paste and checks it before it says Saved (#720) | `spec/cli/schedule.md`, `spec/cli.md`, `decisions/`, `src/lib/secure-store.ts`, `src/commands/schedule.ts`, `tests/`, `docs/setup.md` | any time | `done` (#730) |
@@ -535,7 +535,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - AR-07 closes only with the candidate's package named beside its result.
 - `npm test`, `npm run test:package`, the leak and PR format checks pass.
 
-### CC-586 · The documents say what the product does (AR-08) · `todo`
+### CC-586 · The documents say what the product does (AR-08) · `done` (#734)
 **Release:** 0.21.0
 **Changelog:** The guides and the setup contract now agree with the product on template versions, app switches and what a question writes down.
 **Output:** Documents only, with one authoritative place per rule and a reference elsewhere where practical. No behavior changes.
