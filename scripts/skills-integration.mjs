@@ -1,12 +1,3 @@
-// The skills-integration check (spec/skills-delivery.md §11, decision 0059, CC-106). It compares the product's tested skill snapshot
-// with the fork's releases and main head, keeps the classified changes in one issue labelled `skills-integration`, and reports
-// `unknown` whenever it cannot tell. Run with `node --experimental-strip-types`: it reuses the CLI's snapshot validation.
-//
-//   node --experimental-strip-types scripts/skills-integration.mjs [--dry-run] [--json] [--repo <owner/name>] [--root <dir>] [--release <version>]
-//
-// --dry-run reads but writes no issue (task.mjs start, release.mjs --dry-run). --release adds the release gate of §11.3. Exit 1 when the
-// status is unknown or, with --release, when the gate refuses. Tests point UB_GITHUB_API at a mock server; the token comes from GH_TOKEN,
-// GITHUB_TOKEN or `gh auth token`, and is never printed.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -27,11 +18,9 @@ const PRODUCT_LINK = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/(issues|pull)\/(
 const COMMIT_LINK = /^https:\/\/github\.com\/[^/]+\/[^/]+\/commit\/[0-9a-f]{40}$/;
 const STRENGTH = { none: 0, compatible: 1, coordinated: 2 };
 
-/** A failure that makes the status `unknown` (§11.3); its message is the reported error. */
 class Unknown extends Error {}
 
 let validator;
-/** The block's schema with the snapshot schema it references. */
 function validateBlock(value) {
   if (validator === undefined) {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -43,7 +32,6 @@ function validateBlock(value) {
   return `${error?.instancePath || "/"} ${error?.message ?? "invalid"}`;
 }
 
-/** The last block in an issue body: its JSON, or undefined when the body has none. Throws Unknown when it doesn't parse or validate. */
 export function parseBlock(body, number) {
   const blocks = [...(body ?? "").replace(/\r\n?/g, "\n").matchAll(BLOCK)];
   if (blocks.length === 0) return undefined;
@@ -54,7 +42,6 @@ export function parseBlock(body, number) {
   return value;
 }
 
-/** The body with its last block replaced (text above kept), or the text plus a new block. */
 export function withBlock(body, block) {
   const text = `<!-- skills-integration\n${JSON.stringify(block, null, 2)}\n-->`;
   const normalised = (body ?? "").replace(/\r\n?/g, "\n");
@@ -64,7 +51,6 @@ export function withBlock(body, block) {
   return `${normalised.slice(0, last.index)}${text}${normalised.slice(last.index + last[0].length)}`;
 }
 
-/** §10.4: the `Brain impact:` value of a PR body, or `undeclared`; and its `Product:` links. */
 export function declaration(body) {
   const lines = [];
   let fence = null;
@@ -86,7 +72,6 @@ export function declaration(body) {
   return { impact: value ?? "undeclared", links };
 }
 
-/** The package snapshot as the tested revision (§11.1); throws Unknown when it is not a valid snapshot. */
 export function testedRevision(root) {
   const check = validateSnapshot(join(root, ".agents", "skills"));
   if (check.reason !== null) throw new Unknown(`package snapshot invalid (${check.reason})`);
@@ -94,11 +79,6 @@ export function testedRevision(root) {
   return { manifest: check.manifest, tested: { name, version, ...(source.commit === undefined ? {} : { commit: source.commit }), integrity } };
 }
 
-/**
- * The release gate's snapshot rules (§11.3, §9.8): the problems that stop the package snapshot from shipping `version`. The range applies to
- * every snapshot; then the online check of the vendored release (§9.3), which refuses a phase A manifest on its name; then a prerelease
- * snapshot can't ship in a release without a prerelease part. `request` is a client of the shape `github()` returns.
- */
 export async function releaseSnapshotProblems(root, version, { fork, request }) {
   const check = validateSnapshot(join(root, ".agents", "skills"));
   if (check.reason !== null) return [`the package snapshot is invalid (${check.reason})`];
@@ -111,7 +91,6 @@ export async function releaseSnapshotProblems(root, version, { fork, request }) 
   return problems;
 }
 
-/** A small GitHub REST client over fetch; without a token it asks anonymously (the fork is public, §9.2). */
 export function github({ api = process.env.UB_GITHUB_API ?? "https://api.github.com", token, timeoutMs = 15000 }) {
   return async function request(path, { method = "GET", body, allow404 = false } = {}) {
     let response;
@@ -132,13 +111,8 @@ export function github({ api = process.env.UB_GITHUB_API ?? "https://api.github.
   };
 }
 
-/** Today's time in the schema's format. */
 const stamp = (date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
-/**
- * Runs the check (§11.2, §11.3). Returns `{ status, error?, block, issue, written }`; `block` is null when no issue holds one and the
- * check failed before computing one.
- */
 export async function runCheck({ root, repo, request, write = true, now = new Date() }) {
   const at = stamp(now);
   let open = [];
@@ -159,10 +133,9 @@ export async function runCheck({ root, repo, request, write = true, now = new Da
   } catch (error) {
     if (!(error instanceof Unknown)) throw error;
     const failed = { at, status: "unknown", error: error.message };
-    // Two open issues: change nothing. One: record the failure in it and keep the rest of its block.
     if (open.length === 1 && prior !== undefined && write && error.message !== "two integration issues") {
       const kept = { ...prior, last_check: failed };
-      try { await request(`/repos/${repo}/issues/${open[0].number}`, { method: "PATCH", body: { body: withBlock(open[0].body, kept) } }); } catch { /* the failure is already reported */ }
+      try { await request(`/repos/${repo}/issues/${open[0].number}`, { method: "PATCH", body: { body: withBlock(open[0].body, kept) } }); } catch {}
       return { status: "unknown", error: error.message, block: kept, issue: open[0].number, written: true };
     }
     return { status: "unknown", error: error.message, block: prior === undefined ? null : { ...prior, last_check: failed }, issue: open[0]?.number ?? null, written: false };
@@ -177,7 +150,6 @@ export async function runCheck({ root, repo, request, write = true, now = new Da
   }
 }
 
-/** Opens, updates or closes the one issue; returns its number, or null when none is needed. */
 async function save({ repo, request, open, block }) {
   const title = `Skills integration: ${block.changes.length} open change(s)`;
   if (open !== undefined) {
@@ -191,7 +163,6 @@ async function save({ repo, request, open, block }) {
   return created.number;
 }
 
-/** The new block from the prior one and the fork's state (§11.2). */
 async function compute({ root, repo, request, tested, prior, at }) {
   const owner = repo.split("/")[0];
   const fork = `/repos/${owner}/${FORK_NAME}`;
@@ -205,7 +176,6 @@ async function compute({ root, repo, request, tested, prior, at }) {
   }
   releases.sort((a, b) => comparePrecedence(a.version, b.version));
 
-  // `a` at or before `b`: equal, or an ancestor (the compare API says `b` is ahead of `a`).
   const ancestry = new Map();
   const atOrBefore = async (a, b) => {
     if (a === b) return true;
@@ -214,7 +184,6 @@ async function compute({ root, repo, request, tested, prior, at }) {
     return ancestry.get(key);
   };
 
-  // Segments after `assessed`: one per release, then the commits after the latest release.
   const segments = [];
   let previous = assessed?.commit;
   for (const release of releases) {
@@ -240,16 +209,13 @@ async function compute({ root, repo, request, tested, prior, at }) {
       if (extended.links !== undefined) entry.links = [...extended.links];
       if (extended.note !== undefined) entry.note = extended.note;
     }
-    // Same commits keep their classification; any new commit needs a new one (§11.2: seeing a change never dismisses it).
     entry.classification = exact?.classification ?? "unclassified";
     if (entry.productLinks.length > 0) entry.links = [...new Set([...(entry.links ?? []), ...entry.productLinks])];
     delete entry.productLinks;
     changes.push(entry);
   }
-  // A classified change these segments no longer cover stays visible as it was.
   for (const change of after) if (!used.has(change) && ["ready", "brain-work"].includes(change.classification)) changes.push(change);
 
-  // Errors are recomputed on every run: a dead link, and the vendored schema.
   const resolved = new Map();
   const resolve = async (link) => {
     if (COMMIT_LINK.test(link)) return { exists: true, done: true };
@@ -284,7 +250,6 @@ async function compute({ root, repo, request, tested, prior, at }) {
     if (target.classification === "unclassified" && target.links !== undefined) target.classification = "brain-work";
   }
 
-  // Pruning (§11.2): no-action once assessed passes it; ready once tested includes it; brain-work also needs its linked work done.
   const kept = [];
   for (const change of changes) {
     const included = tested.commit !== undefined && await atOrBefore(change.to, tested.commit);
@@ -300,9 +265,7 @@ async function compute({ root, repo, request, tested, prior, at }) {
   return block;
 }
 
-/** The impact of a segment's merged PRs and the `Product:` links of its coordinated ones. */
 async function impactOf(request, fork, segment) {
-  // The compare API pages its commits; a segment read only in part would miss PRs, so it is unknown instead.
   const commits = [];
   for (let page = 1; ; page += 1) {
     const compared = await request(`${fork}/compare/${segment.from}...${segment.to}?per_page=100&page=${page}`);
@@ -313,7 +276,7 @@ async function impactOf(request, fork, segment) {
   }
   const pulls = new Map();
   for (const commit of commits) {
-    if ((commit.parents ?? []).length < 2) continue; // the fork merges PRs with merge commits only (§10.3)
+    if ((commit.parents ?? []).length < 2) continue;
     for (const pull of await request(`${fork}/commits/${commit.sha}/pulls`)) if (pull.merged_at != null) pulls.set(pull.number, pull);
   }
   if (pulls.size === 0) return { impact: "undeclared", productLinks: [] };
@@ -332,23 +295,17 @@ function sameJson(a, b) {
   try { return JSON.stringify(JSON.parse(a)) === JSON.stringify(JSON.parse(b)); } catch { return false; }
 }
 
-/** A change's keys in the schema's order. */
 function order(change) {
   const keys = ["kind", "release", "from", "to", "impact", "classification", "links", "note", "error"];
   return Object.fromEntries(keys.filter((key) => change[key] !== undefined).map((key) => [key, change[key]]));
 }
 
-/** The counts the start-of-work line and the release gate use. */
 export function summary(result) {
   if (result.status !== "ok") return `skills integration: status unknown (${result.error})`;
   const changes = result.block.changes;
   return `skills integration: ${changes.length} open, ${changes.filter((change) => change.classification === "unclassified").length} unclassified`;
 }
 
-/**
- * §11.3's release rules, from a check result and the package snapshot: `{ problems, warnings }`. Only a change that may be incompatible blocks
- * while unclassified (0059); an unclassified `compatible` or `none` change is a warning.
- */
 export function releaseRules(result, snapshotProblems = []) {
   const problems = [...snapshotProblems];
   const warnings = [];
@@ -369,7 +326,6 @@ function option(args, name) {
   return index === -1 ? undefined : args[index + 1];
 }
 
-/** `owner/name` from GITHUB_REPOSITORY or the origin remote. */
 export function productRepo(root) {
   if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
   try {
@@ -378,7 +334,6 @@ export function productRepo(root) {
   } catch { return undefined; }
 }
 
-/** §11.4's product credential: GH_TOKEN, else GITHUB_TOKEN, else `gh auth token`; undefined when there is none. */
 export function credential() {
   if (process.env.GH_TOKEN) return process.env.GH_TOKEN;
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;

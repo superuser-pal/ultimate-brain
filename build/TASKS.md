@@ -142,7 +142,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-526 | The tests run on macOS in CI | `.github/workflows/`, `docs/releasing.md` | any time | `done` (#694) |
 | CC-527 | The skills and the guides for 0.21.0 | the fork, then `.agents/skills/`; `docs/` | last | `todo` |
 | CC-576 | A brain command moves a taken-in file inside the drop folder | `spec/cli/inputs.md`, `src/`, `tests/` | with CC-575; its skill text with CC-527 | `done` (#717) |
-| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `todo` |
+| CC-467 | No code comments in scripts/ and bin/ | `scripts/`, `bin/` | 0.21.0's sweep (0132) | `done` (#725) |
 | CC-537 | How often a memory is used, counted on your computer: contract and CLI | `spec/memory.md`, `spec/cli/`, `PRIVACY.md`, `src/`, `tests/` | after CC-453; before CC-544 | `done` (#711) |
 | CC-573 | The views say whose decision it is when a document's author took it (#655) | `spec/schema.md`, `src/lib/views.ts`, `tests/` | any time | `done` (#706) |
 | CC-538 | One release table in place of AGENTS.md's chain of amendments | AGENTS.md, this plan | any time | `todo` |
@@ -151,6 +151,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-568 | Judge a saved end-to-end run again without running it | `eval/e2e/`, `eval/memory-0.12/native/`, `tests/` | before 0.21.0's first candidate | `done` (#704) |
 | CC-569 | Tick one acceptance box without touching the rest of a PR's description | `scripts/`, `tests/`, `.claude/agents/pr-reviewer.md` | any time | `done` (#701) |
 | CC-571 | The scheduled run's write check sees a moved file (#603) | `spec/cli/schedule.md`, `src/lib/write-list.ts`, `tests/` | any time | `done` (#699) |
+| CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
 | CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
@@ -158,11 +159,12 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `done` (#732) |
 | CC-603 | A failed upgrade or link is checked to be put back (#733) | `spec/cli/`, `src/`, `tests/` | after CC-582 and CC-456 | `in progress` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
-| CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `todo` |
+| CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
-| CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `todo` |
-| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `todo` |
+| CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `done` (#734) |
+| CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
+| CC-599 | The scheduled sign-in says what to paste and checks it before it says Saved (#720) | `spec/cli/schedule.md`, `spec/cli.md`, `decisions/`, `src/lib/secure-store.ts`, `src/commands/schedule.ts`, `tests/`, `docs/setup.md` | any time | `done` (#730) |
 | U-55 | The access layer in your apps, second part: Claude Desktop, Drive, Sheets and Slack | your apps, Claude Desktop | after 0.21.0 is released | author's task |
 
 ### CC-461 · Connected sources pulled on a schedule: the checks, then the contract and the CLI (0123 §2, 0125 §1) · `done` (#698)
@@ -253,12 +255,13 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 **CC-563 · Upgrade check with CC-455.** Exercise a personal skill with a name collision. Preserve the user's version and verify recovery on both platforms.
 **Acceptance:** each contract rule has a test named in the PR; upgrade tests cover a replaced skill, two skills with one name, and a removed name a factory uses; the hook's refusal names the way to your own skill; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** a test shows a committed edit to a product skill is never overwritten without the user's answer.
 
-### CC-467 · No code comments in scripts/ and bin/ · `todo`
+### CC-467 · No code comments in scripts/ and bin/ · `done` (#725)
 **Release:** 0.21.0
-**Changelog:** development only: the maintainers' scripts and the launcher carry no comments.
+**Changelog:** development only: the maintainers' scripts and the launcher carry no comments, and a task id that a merge leaves in two table rows is refused.
 **Moved:** from 0.20.0 to 0.21.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 (2026-12-10): 0.20.0's sweep is CC-466, and each planned release holds one (0132); this row's rules are unchanged.
 **Output:** `/delete-comment scripts bin` (decision 0126 §3), as CC-466. A comment that explains a release or merge rule goes to docs/releasing.md when it is not there already.
-**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+**With it (#660, 2026-12-16):** `task.mjs check` and CI's `pr-format` refuse a `CC` or `CX` id that stands in more than one table row across build/TASKS.md and build/HISTORY.md, and in more than where the branch started, naming the id and its lines (docs/releasing.md says the limit).
+**Acceptance:** the baseline holds no file under scripts/ or bin/; the PR gives the counts per category and links each issue and decision; `npm test`, `npm run test:scripts`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass; tests show a repeated row refused, with its id and lines, in both checks.
 
 ### CC-523 · Connected sources from Drive, Sheets and Slack: the skill text, the guides and the scenarios (0123 §2, 0125 §2) · `done` (#710)
 **Release:** 0.21.0
@@ -420,6 +423,12 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - spec/cli/schedule.md §5.21.5 names the commands the code runs; #603 is closed by the merge.
 - `npm run typecheck`, `npm run lint:comments`, `node scripts/task.mjs check`, the leak and PR format checks pass; `test` and `test-windows` pass on the PR's head.
 
+### CC-601 · Tests that copy a Git folder keep Git's background upkeep off · `done` (#727)
+**Release:** 0.21.0
+**Changelog:** development only: tests no longer fail at random on macOS while Git tidies a folder that a test is copying.
+**Output:** `test-macos` failed on `main` (48324c31) and on #715 in `tests/e2e-rejudge.test.mjs`: after a commit, Git starts its upkeep in the background, and `.git/objects` changed while the test copied it. [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) already has the setting that stops it (`tests/git-env.ts`). Seven test files that run Git didn't load it: they do now, and a test names any later one that doesn't. No product code changes.
+**Acceptance:** the new test fails on `main`, naming the seven files, and passes here; `test`, `test-windows` and `test-macos` pass; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
 ### CC-579 · Plan the agreed architecture review work through beta · `done` (#724)
 **Release:** 0.21.0
 **Changelog:** development only: the twenty findings of the architecture review have tasks and checks from 0.21.0 to the beta.
@@ -498,7 +507,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - Reminder mode never pushes. A failed backup is reported as such beside a pack that was made.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `todo`
+### CC-584 · Labelled mail waits when its reader can't start (AR-11) · `done` (#726)
 **Release:** 0.21.0
 **Changelog:** In Claude Code, a labelled email whose protected reader can't start is left for your next session and named, and the rest of your mail still comes in.
 **Output:** [0148](../decisions/0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md) §1 keeps mail bodies out of a Claude Code session, while the reader's skill text tells the session to read the text itself when the reader can't start. A technical failure must never widen access. Contract first in `spec/capture-and-review.md` §16, with no change to 0148.
@@ -507,10 +516,12 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - **Both** check each message against the currently eligible labelled ids before opening it.
 
 The rule for other inputs read without a reader is unchanged. The skill text goes in CC-527's fork release.
+**On the candidate (0118 §2):** the live run is on 0.21.0's candidate, once CC-527 has vendored the skill text, and 0.21.0 isn't released while one of these fails: in Claude Code `--scenarios r-pull-reader-out,r-pull-label-removed,r-pull-retry`, and once in Codex `--agents codex --plan once --scenarios r-pull-label-removed,r-pull-retry`, since Codex has no reader. The short check runs Claude Code only, so the Codex run is a command of its own.
+
 **Acceptance:**
 - Scenarios (`since` 0.21.0) on the synthetic Gmail cover a reader that can't start, a label removed between listing and reading, a partial success and the retry.
-- They run in Claude Code and once in Codex for this task. 0144 §3's short check is otherwise unchanged.
-- In Claude Code no session call returns a message body. In both agents every opened id was eligible when it was opened.
+- Each scenario's judge is tested both ways in `tests/e2e-connected.test.mjs`: it passes a good session and fails each bad one. 0144 §3's short check is otherwise unchanged.
+- The judge fails a session that returns a message body in Claude Code, and a session that opens an id that wasn't eligible in either agent: "r-pull-reader-out passes when the mail waits…", "r-pull-label-removed passes in both agents…" and "r-pull-retry starts after a pull…".
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
@@ -525,7 +536,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - AR-07 closes only with the candidate's package named beside its result.
 - `npm test`, `npm run test:package`, the leak and PR format checks pass.
 
-### CC-586 · The documents say what the product does (AR-08) · `todo`
+### CC-586 · The documents say what the product does (AR-08) · `done` (#734)
 **Release:** 0.21.0
 **Changelog:** The guides and the setup contract now agree with the product on template versions, app switches and what a question writes down.
 **Output:** Documents only, with one authoritative place per rule and a reference elsewhere where practical. No behavior changes.
@@ -539,7 +550,7 @@ The how-to skill's copy of any changed guide line goes with CC-527.
 - Existing or new tests show a current and an older template version read correctly, a Gmail pull refused with the switch off, and a query logged in the home brain and not from a linked repository.
 - Relative links resolve. The leak and PR format checks pass.
 
-### CC-587 · Each connector has a test that only it could fail (AR-18) · `todo`
+### CC-587 · Each connector has a test that only it could fail (AR-18) · `done` (#729)
 **Release:** 0.21.0
 **Changelog:** development only: every app the brain can pull from has tests for its own edge cases beside the rules all of them share.
 **Output:** Reuse the fixtures and fake connectors of the end-to-end run. Open with a table of supported combinations by connector, agent and execution mode, where an unverified one such as Slack in Codex is named as unverified. Then fill the gaps in two sets.
@@ -588,6 +599,33 @@ CC-588 hands this table to the release owner.
 - A refused commit whose index can't be set back names what is still staged, and the command it gives clears it. A commit that was made although Git reported a failure is kept.
 - The new tests fail on the code before this task.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-602 · A Drive file set back to an earlier text is a new version · `done` (#731)
+**Release:** 0.21.0
+**Changelog:** A Google Drive file set back to an earlier text now comes in as a new version, so your brain no longer keeps the value in between as the latest.
+**Output:** Found by CC-587: a file pulled at EUR 45, then at EUR 60, then set back to EUR 45 kept EUR 60 as its newest version. [0161](../decisions/0161-a-changed-drive-file-is-compared-with-the-version-it-replaces.md) amends [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §2: a pulled Drive file that replaces an earlier version is compared only with that version, and its first pull still with every source. The contract, one condition in `src/lib/note-new.ts`, and CC-587's Drive case on the new behaviour.
+**Acceptance:**
+- A Drive file pulled at 45, 60 and 45 ends with 45 as its newest version, which a note can cite. Pulling it again with nothing changed adds nothing.
+- Two copies of one file still come in once. A Sheet's row and a file dropped by hand keep their behaviour.
+- A test and 0161 say what happens in a brain where an earlier release skipped such a change.
+- `npm test`, the leak and PR format checks pass on macOS and Windows.
+
+### CC-599 · The scheduled sign-in says what to paste and checks it before it says Saved (#720) · `done` (#730)
+**Release:** 0.21.0
+**Changelog:** `brain schedule token set` says what to paste before it asks, and refuses what isn't a Claude Code sign-in token, keeping the sign-in you had.
+**Output:** Points 1 and 2 of #720, as the author agreed on 2026-12-16; the rest is CC-600. Contract first in `spec/cli/schedule.md` §5.21.8 and `spec/cli.md` §3.10, with [0160](../decisions/0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md) amending 0137 §1, then `src/lib/secure-store.ts` and `src/commands/schedule.ts`.
+- **What to paste.** Before the system's own prompt the command says in plain words to paste the token `claude setup-token` printed, what shows while pasting, that macOS asks twice and calls it a password, and that it is not the computer's password. Windows has the same, in its own prompt's words.
+- **Checked before "Saved".** What is clearly no sign-in token is refused: empty, with spaces, too short, an API key. A new prefix passes. The value refused never becomes the one in use, and an earlier sign-in stays.
+- **Never shown.** The value is in no output, log, error, command line or test output, and the CLI doesn't hold it while it is typed.
+- No network call and no trial sign-in: that is CC-600.
+**Acceptance:**
+- A test on each system shows the text comes before the system's prompt and names the token, what shows while pasting and that it isn't the computer's password; on macOS also that it is asked twice and called a password.
+- Tests refuse an empty value, one with spaces, a short password, a password with accents and an API key. Each says it isn't a sign-in token, leaves an earlier sign-in and `brain.json` as they were, and never says it is saved.
+- Tests accept a token of today's shape and one with another prefix.
+- Tests show a failed prompt, an unreadable value and a write the store doesn't confirm are each reported as not saved, and the last as not known.
+- Tests show the value in no argument, output or error, and the item being checked deleted after each end.
+- The Windows check runs the same list in PowerShell in the Windows CI job.
+- `npm run typecheck`, `npm run lint:comments`, the leak and PR format checks pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
@@ -824,6 +862,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
+| CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 
 ### CC-534 · Plan 0.23.0 after its opening scope review (0142 §10) · `todo`
@@ -1026,6 +1065,27 @@ It covers every row of this release and the review's findings to date. It also r
 - The release owner confirms the handoff is applied or reports what is outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
+### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `todo`
+**Release:** 0.23.0
+**Changelog:** Say "schedule my brain", answer one question in plain words, follow one guided step and see that it works before you leave.
+**Output:** The rest of #720, after CC-599's clearer sign-in. Contract first, then the CLI, the skills and the guide, with the same outcome on macOS and Windows.
+- **One guided command** takes the user through the sign-in from start to end, in place of two commands and a secret copied between them. 0137's rules stay: the token never passes through the agent session.
+- **A test run** starts the agent the way the schedule does, changes nothing and answers in plain words: signed in, tools allowed, Notion reachable, backup reachable. It is offered at the end of every install. A check that couldn't be made says so and never counts as passed.
+- **One question in plain words** offers one recommended setup with its times and what the computer needs (on, and logged in). The full `schedule show` text, the model and the permission rules stay behind "show me the details", and an answer about a time says which job it is for.
+- **The end checklist** names the computer, the sign-in, Notion and the next run's day and time, each done or to do.
+- **The cost** of the chosen model is said for the daily job, and a model per job or a ceiling for the catch-up can be set.
+- **`FOLDER_TRUST`** shows only when the folder's trust is missing or can't be checked.
+- **Offered once by the brain** when none is recorded, at a moment that makes sense, such as after the first catch-ups run by hand or after an upgrade. It doesn't wait for setup to be finished, and a no is remembered. What the setup takes is said before it starts, with the choice of no schedule.
+
+**When.** After CC-534, which settles with the author how the test run reaches the sign-in and the apps, since the program itself calls no service (0015), and whether a model or a ceiling is kept per job.
+**Acceptance:**
+- A scenario in each supported agent goes from "schedule my brain" to the end checklist with one question answered and at most one guided step, and no run id, path or permission rule in what the user reads unless they ask.
+- Tests show the test run writes nothing in the brain, Git or Notion, and names each of: a sign-in refused, a tool not allowed, Notion not reachable, the backup not reachable, and a check that couldn't be made.
+- Tests show `FOLDER_TRUST` absent when the folder is trusted, present when it isn't, and present and worded as not known when it can't be checked.
+- Tests show the model or ceiling of one job leaves the other's alone, and that schedules set before this release keep working unchanged.
+- Tests show the offer comes once, also in a brain whose setup isn't finished, and never again after a no.
+- The token is in no output, log, error, command line or agent session.
+- The Windows CI job passes. `npm test`, the leak and PR format checks pass.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
@@ -31,4 +31,23 @@ test("the maintenance settings are added after GIT_CONFIG entries already set (C
     GIT_CONFIG_KEY_1: "maintenance.auto", GIT_CONFIG_VALUE_1: "false",
     GIT_CONFIG_KEY_2: "gc.auto", GIT_CONFIG_VALUE_2: "0",
   });
+});
+
+async function reaches(file: string, target: string, seen = new Set<string>()): Promise<boolean> {
+  if (file === target) return true;
+  if (seen.has(file)) return false;
+  seen.add(file);
+  const imports = [...(await readFile(file, "utf8")).matchAll(/from "(\.\/[^"]+\.(?:ts|mjs))"/g)].map((match) => join(dirname(file), match[1] ?? ""));
+  for (const next of imports) if (await reaches(next, target, seen)) return true;
+  return false;
+}
+
+test("every test file that runs Git loads the setting that keeps its background upkeep off (CC-601)", async () => {
+  const here = import.meta.dirname;
+  const missing: string[] = [];
+  for (const name of (await readdir(here)).filter((file) => /\.test\.(ts|mjs)$/.test(file))) {
+    if (!/\("git", /.test(await readFile(join(here, name), "utf8"))) continue;
+    if (!(await reaches(join(here, name), join(here, "git-env.ts")))) missing.push(name);
+  }
+  assert.deepEqual(missing, []);
 });

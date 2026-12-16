@@ -19,7 +19,7 @@ import {
   type Agent, type AnyEntry, type Day, type Job, type RunDueEntry, type ScheduleObject, type Slot,
 } from "../lib/schedule.ts";
 import { pausesOf } from "../lib/schedule-status.ts";
-import { TOKEN_NAME, systemStore, tokenItem, type SecureStore } from "../lib/secure-store.ts";
+import { SignInUnconfirmed, TOKEN_NAME, copyLeftMessage, systemStore, tokenItem, type PromptResult, type SecureStore, type TokenProblem } from "../lib/secure-store.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { LOOKBACK_DAYS, pauseNow, type Pause } from "../lib/slots.ts";
 import { formatTimestamp } from "../lib/time.ts";
@@ -320,6 +320,13 @@ export const scheduleDismissCommand: Command = {
   },
 };
 
+const WHY_NOT_A_TOKEN: Record<TokenProblem, string> = {
+  empty: "nothing was pasted",
+  characters: "it has spaces or characters a token never has",
+  "api-key": "it is an API key, which is something else",
+  "too-short": "it is too short. Your computer's password isn't what is asked for",
+};
+
 export const scheduleTokenSetCommand: Command = {
   name: "schedule token set",
   usage: "brain schedule token set",
@@ -335,15 +342,20 @@ export const scheduleTokenSetCommand: Command = {
     if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): scheduled runs use your agent's own sign-in");
     const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
     if (!terminal) throw new BrainError("NOT_A_TERMINAL", "Run brain schedule token set in a terminal of your own, not through an agent: you paste the token there, and it never passes through the session");
+    let pasted: PromptResult;
     try {
-      await store.prompt(tokenItem(root));
+      pasted = await store.prompt(tokenItem(root));
     } catch (error) {
-      throw new BrainError("SECRET_STORE_UNAVAILABLE", `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft);
+    if (pasted.problem !== null) {
+      throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
     }
     const next = orderObject({ ...object, token: TOKEN_NAME });
     validate(context.brain!.config, next);
     await writeConfig(root, withSchedule(context.brain!.config, next));
-    return { data: { name: TOKEN_NAME, state: "saved", setting: next }, human: "Saved. Scheduled Claude Code runs on this computer now sign in with it.\n" };
+    return { data: { name: TOKEN_NAME, state: "saved", setting: next }, warnings: copyLeft === null ? [] : [{ code: "SIGN_IN_COPY_LEFT", message: copyLeft }], human: "Saved. Scheduled Claude Code runs on this computer now sign in with it.\n" };
   },
 };
 
