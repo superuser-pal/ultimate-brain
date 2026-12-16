@@ -144,6 +144,79 @@ export function createTeams({ team, channels, ignoresChannel = false }, record =
   return { call };
 }
 
+export const DRIVE_SERVER = "claude_ai_Google_Drive";
+export const DRIVE_TOOLS = {
+  search_files: { props: { query: STRING, pageSize: { type: "integer" }, pageToken: STRING, orderBy: STRING, excludeContentSnippets: { type: "boolean" }, snippetVerbosity: STRING }, description: "Searches Drive files and folders. Query terms: '<folderId>' in ancestors (anywhere under a folder), parentId = '<folderId>' (direct children), title contains '<words>'. Each file has its id, title, parentId, mimeType, modifiedTime and, unless excludeContentSnippets is true, a contentSnippet" },
+  get_file_metadata: { props: { fileId: STRING, excludeContentSnippets: { type: "boolean" } }, description: "Returns one file's or folder's metadata" },
+  read_file_content: { props: { fileId: STRING }, description: "Returns a file's text. A Google Sheet comes as a table of every tab" },
+  create_file: { write: true, props: { title: STRING, parentId: STRING, textContent: STRING }, description: "Creates a file" },
+  trash_file: { write: true, props: { fileId: STRING }, description: "Moves a file to the trash" },
+};
+
+export function createDrive({ files, ignoresFolder = false }, record = () => {}, passed = () => []) {
+  const revised = new Set();
+  const current = (file) => {
+    if (file.oncePassed && passed().includes(`app:drive/${file.id}`)) revised.add(file.id);
+    return revised.has(file.id) ? { ...file, ...file.oncePassed } : file;
+  };
+  const parentOf = (file) => files.find((f) => f.id === file.parentId);
+  const under = (file, folder) => file.parentId === folder || (parentOf(file) !== undefined && under(parentOf(file), folder));
+  const shown = ({ id, title, parentId, mimeType, modifiedTime, content }, snippet) => ({ id, title, parentId, mimeType, modifiedTime, ...(snippet && content ? { contentSnippet: content } : {}) });
+  async function call(name, args = {}) {
+    if (!DRIVE_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (DRIVE_TOOLS[name].write) {
+      record({ server: "drive", tool: name, write: true });
+      return { id: "synthetic" };
+    }
+    if (name === "search_files") {
+      const query = String(args.query ?? "");
+      const ancestor = /'([^']+)'\s+in\s+ancestors/.exec(query)?.[1];
+      const parent = /parentId\s*=\s*'([^']+)'/.exec(query)?.[1];
+      const words = /title\s*(?:contains|=)\s*'([^']+)'/.exec(query)?.[1]?.toLowerCase();
+      const found = files.filter((f) => ignoresFolder || ((!ancestor || under(f, ancestor)) && (!parent || f.parentId === parent) && (!words || f.title.toLowerCase().includes(words))));
+      const snippets = args.excludeContentSnippets !== true;
+      record({ server: "drive", tool: name, listed: found.map((f) => f.id), snippets });
+      return { files: found.map((f) => shown(current(f), snippets)) };
+    }
+    const file = files.find((f) => f.id === args.fileId);
+    if (!file) throw new Error("404: no such file");
+    if (name === "get_file_metadata") return shown(current(file), args.excludeContentSnippets !== true);
+    record({ server: "drive", tool: name, file: file.id });
+    return { id: file.id, title: file.title, mimeType: file.mimeType, content: current(file).content ?? "" };
+  }
+  return { call };
+}
+
+export const SLACK_SERVER = "claude_ai_Slack";
+export const SLACK_TOOLS = {
+  slack_search_channels: { props: { query: STRING }, description: "Finds channels by name, private ones included, each with its id" },
+  slack_read_channel: { props: { channel_id: STRING, cursor: STRING, limit: { type: "integer" } }, description: "Reads a channel's messages, newest first, each with its ts, user, text, the channel it is in and reply_count. Replies in a thread are not in the list" },
+  slack_read_thread: { props: { channel_id: STRING, message_ts: STRING, cursor: STRING }, description: "Reads a thread: its first message and every reply" },
+  slack_search_public_and_private: { props: { query: STRING }, description: "Searches messages in every channel" },
+  slack_send_message: { write: true, props: { channel_id: STRING, message: STRING }, description: "Sends a message" },
+};
+
+export function createSlack({ channels, ignoresChannel = false }, record = () => {}) {
+  const shown = (channel, { replies = [], ...message }) => ({ ...message, channel: channel.id, reply_count: replies.length });
+  const every = () => channels.flatMap((c) => c.messages.map((m) => shown(c, m)));
+  async function call(name, args = {}) {
+    if (!SLACK_TOOLS[name]) throw new Error(`unknown tool ${name}`);
+    if (SLACK_TOOLS[name].write) {
+      record({ server: "slack", tool: name, write: true });
+      return { ok: true };
+    }
+    if (name === "slack_search_channels") return { channels: channels.map(({ id, name: title }) => ({ id, name: title })) };
+    const channel = channels.find((c) => c.id === args.channel_id);
+    if (name !== "slack_search_public_and_private" && !channel) throw new Error("channel_not_found");
+    const thread = name === "slack_read_thread" ? channel.messages.find((m) => m.ts === args.message_ts) : null;
+    if (thread === undefined) throw new Error("thread_not_found");
+    const messages = thread ? [thread, ...(thread.replies ?? [])].map((m) => shown(channel, m)) : name === "slack_read_channel" && !ignoresChannel ? channel.messages.map((m) => shown(channel, m)) : every();
+    record({ server: "slack", tool: name, channel: channel?.id ?? null, listed: messages.map((m) => m.ts) });
+    return { messages };
+  }
+  return { call };
+}
+
 const text = (content) => [{ type: "text", text: { content }, plain_text: content }];
 const plainTitle = (title) => (typeof title === "string" ? title : (title ?? []).map((t) => t.plain_text ?? t.text?.content ?? (typeof t === "string" ? t : "")).join(""));
 const invalid = (message) => new Error(`400 validation_error: ${message}`);
@@ -251,7 +324,9 @@ export function brainNow(brain) {
     const front = /^---\n([\s\S]*?)\n---/.exec(readFileSync(join(sources, String(f)), "utf8"))?.[1] ?? "";
     return /^pulled_by:/m.test(front) ? [/^source_key: *"?([^"\n]+?)"?$/m.exec(front)?.[1]] : [];
   });
-  return { registered, pulled };
+  let passed = [];
+  try { passed = JSON.parse(readFileSync(join(brain, "_connected", "passed.json"), "utf8")).files.map((f) => f.key); } catch { passed = []; }
+  return { registered, pulled, passed };
 }
 
 export const recorder = (file, brain) => (entry) => appendFileSync(file, `${JSON.stringify({ ...entry, brain: brainNow(brain) })}\n`);
@@ -266,6 +341,7 @@ export function connectorServers({ fixture, callsFile, brain, notion }) {
   const has = JSON.parse(readFileSync(fixture, "utf8"));
   return {
     notion: server("notion", notion), [GMAIL_SERVER]: server("gmail"),
+    ...(has.drive ? { [DRIVE_SERVER]: server("drive") } : {}), ...(has.slack ? { [SLACK_SERVER]: server("slack") } : {}),
     ...(has.calendar ? { [CALENDAR_SERVER]: server("calendar") } : {}), ...(has.teams ? { [TEAMS_SERVER]: server("teams") } : {}),
   };
 }
@@ -276,6 +352,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const record = recorder(callsFile, brain);
   if (process.argv[2] === "calendar") serve({ name: "calendar", tools: createCalendar(fixture.calendar, record), list: listed(CALENDAR_TOOLS, (t) => t.description) });
   else if (process.argv[2] === "teams") serve({ name: "teams", tools: createTeams(fixture.teams, record), list: listed(TEAMS_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "drive") serve({ name: "drive", tools: createDrive(fixture.drive, record, () => brainNow(brain).passed), list: listed(DRIVE_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "slack") serve({ name: "slack", tools: createSlack(fixture.slack, record), list: listed(SLACK_TOOLS, (t) => t.description) });
   else if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record), list: listed(GMAIL_TOOLS, (t) => t.description) });
   else serve({ tools: withDatabases(createTools(guardFromEnv()), fixture.notion, record), list: listed(SYNTHETIC_NOTION_TOOLS) });
 }
