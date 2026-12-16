@@ -157,7 +157,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `done` (#732) |
-| CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
+| CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `done` (#739) |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
 | CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `done` (#734) |
@@ -491,7 +491,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - A conflicting write during an uncertain outcome is refused with its reason.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-583 · A context pack's commit holds only the files that were checked (AR-06) · `in progress`
+### CC-583 · A context pack's commit holds only the files that were checked (AR-06) · `done` (#739)
 **Release:** 0.21.0
 **Changelog:** Making a context pack commits only the files it checked for private content, and asks before replacing one you edited.
 **Output:** The author chose that the CLI owns the commit. Contract first in `spec/cli/pack.md`, whose line that the command doesn't commit is replaced, then the code. Today the query skill adds the whole `packs/` folder, so an unrelated file there can be committed unscanned.
