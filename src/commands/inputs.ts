@@ -5,7 +5,7 @@ import { isRecord, readJsonInput } from "../lib/input.ts";
 import { countsOf, failedPlaces, failuresOf, isComplete } from "../lib/inputs-counts.ts";
 import { Effects } from "../lib/inputs-effects.ts";
 import { BLOCKERS, QUESTIONS, readLedgers, REASONS, requireOpenLedger, STEPS, updateLedger, writeLedgers, type Ledger } from "../lib/inputs-ledger.ts";
-import { moveTakenIn } from "../lib/inputs-move.ts";
+import { moveFromQueue } from "../lib/inputs-move.ts";
 import { listPlaces, pageKey, readPullPlan } from "../lib/inputs-places.ts";
 import { closedInputs, closeInputs, goingNow, listInputs, maxInputs, openInputs, reopenLostEffects, restOf, type Wanted } from "../lib/inputs.ts";
 import { compareCodePoints } from "../lib/notes.ts";
@@ -172,9 +172,9 @@ const inputsFinish: Command = {
 
 const inputsMove: Command = {
   name: "inputs move",
-  usage: "brain inputs move <file> [--json]",
-  summary: "Move one file the brain took in from the drop folder's queue to its processed/ folder.",
-  options: {},
+  usage: "brain inputs move <file> [--skipped] [--json]",
+  summary: "Move one file of the drop folder to its processed/ folder once the brain took it in, or to skipped/ after the user's no.",
+  options: { skipped: "boolean" },
   maxPositionals: 1,
   needsBrain: true,
   async run({ args, brain, environment }) {
@@ -184,7 +184,7 @@ const inputsMove: Command = {
     const home = environment.homeDirectory;
     const { ledgers } = await readLedgers(root);
     const effects = new Effects(await Workspace.open(brain!));
-    const data = await moveTakenIn(file, { root, folder: await dropFolder(root, home), home, ledgers, effects });
+    const data = await moveFromQueue(file, { root, folder: await dropFolder(root, home), home, skipped: args.options.skipped === true, job: (environment.env ?? process.env).UB_RUN_JOB ?? "", ledgers, effects });
     return { data, human: data.moved ? `${file} moved to ${data.to}\n` : `Nothing to move: ${data.to} is already there\n` };
   },
 };

@@ -39,7 +39,7 @@ async function ok(world: World, args: string[], input?: unknown): Promise<Json> 
   return reply.data;
 }
 
-const move = (world: World, file: string) => ok(world, ["inputs", "move", file]);
+const move = (world: World, file: string, ...options: string[]) => ok(world, ["inputs", "move", file, ...options]);
 
 async function newWorld(context: TestContext, options: { line?: boolean } = {}): Promise<World> {
   const dir = await fixtureCopy(context);
@@ -65,9 +65,9 @@ async function filesUnder(folder: string, prefix = ""): Promise<string[]> {
   return found.sort();
 }
 
-async function assertRefused(world: World, file: string, code: string): Promise<Json> {
+async function assertRefused(world: World, file: string, code: string, ...options: string[]): Promise<Json> {
   const before = await filesUnder(world.home).then((files) => files.filter((name) => !name.startsWith("input.json")));
-  const reply = await cli(world, ["inputs", "move", file]);
+  const reply = await cli(world, ["inputs", "move", file, ...options]);
   assert.equal(reply.ok, false, JSON.stringify(reply));
   assert.equal(reply.error.code, code, JSON.stringify(reply));
   assert.deepEqual((await filesUnder(world.home)).filter((name) => !name.startsWith("input.json")), before, `${file}: every file stays where it was`);
@@ -120,12 +120,12 @@ test("only a file of the queue moves: not one outside, in another subfolder, a f
   const world = await newWorld(context);
   await writeSource(world, "one");
   const outside = join(world.home, "Documents");
-  for (const folder of [outside, join(world.drop, "claude-desktop"), join(world.drop, "skipped"), join(world.drop, "folder"), join(world.home, "drop-2")]) {
+  for (const folder of [outside, join(world.drop, "archive"), join(world.drop, "skipped"), join(world.drop, "folder"), join(world.home, "drop-2")]) {
     await mkdir(folder);
     await writeFile(join(folder, "plan.md"), "one");
   }
   await symlink(outside, join(world.drop, "linked"), "junction");
-  for (const path of [join(outside, "plan.md"), "../Documents/plan.md", "~/Documents/plan.md", join(world.home, "drop-2", "plan.md"), "linked/plan.md", "linked", "claude-desktop/plan.md", "skipped/plan.md", "folder/plan.md", "nowhere/plan.md", ".", "..", world.drop, join(world.dir, "AGENTS.md")]) await assertRefused(world, path, "OUTSIDE_ROOT");
+  for (const path of [join(outside, "plan.md"), "../Documents/plan.md", "~/Documents/plan.md", join(world.home, "drop-2", "plan.md"), "linked/plan.md", "linked", "archive/plan.md", "skipped/plan.md", "folder/plan.md", "nowhere/plan.md", ".", "..", world.drop, join(world.dir, "AGENTS.md")]) await assertRefused(world, path, "OUTSIDE_ROOT");
   await assertRefused(world, "folder", "INPUT_INVALID");
   if (await symlink(join(outside, "plan.md"), join(world.drop, "plan.md")).then(() => true, () => false)) await assertRefused(world, "plan.md", "OUTSIDE_ROOT");
 });
@@ -234,6 +234,78 @@ test("two moves at the same moment keep both files, and a move the system refuse
   await assert.rejects(renameOntoClaim(from, claimed, async () => { throw Object.assign(new Error("held"), { code: "EXDEV" }); }));
   assert.equal(await readFile(from, "utf8"), "held");
   assert.equal((await readdir(join(world.drop, "processed"))).includes("held.pdf"), false);
+});
+
+const CAPTURE = "capture-0123456789abcdef.md";
+
+async function newCapture(context: TestContext, text: string): Promise<World> {
+  const world = await newWorld(context);
+  await mkdir(join(world.drop, "claude-desktop"));
+  await writeFile(join(world.drop, "claude-desktop", CAPTURE), text);
+  return world;
+}
+
+test("a capture from Claude Desktop is closed by the same command, taken in or skipped, and keeps its name", async (context) => {
+  const taken = await newCapture(context, "launch moved");
+  const file = `claude-desktop/${CAPTURE}`;
+  await assertRefused(taken, file, "INPUT_NOT_SETTLED");
+  const { run, open } = await ok(taken, ["inputs", "list", "--file", join(taken.drop, "claude-desktop", CAPTURE)]);
+  await writeSource(taken, "launch moved");
+  await ok(taken, ["inputs", "close", open[0].id, "--run", run, "--taken", "--no-notes"]);
+  assert.deepEqual(await move(taken, file), { moved: true, to: `processed/${CAPTURE}` });
+  assert.deepEqual(await move(taken, file), { moved: false, to: `processed/${CAPTURE}` });
+  assert.deepEqual(await filesUnder(taken.drop), [`processed/${CAPTURE}=launch moved`]);
+
+  const skipped = await newCapture(context, "never mind");
+  assert.deepEqual(await move(skipped, file, "--skipped"), { moved: true, to: `skipped/${CAPTURE}` });
+  assert.deepEqual(await move(skipped, file, "--skipped"), { moved: false, to: `skipped/${CAPTURE}` });
+  assert.deepEqual(await filesUnder(skipped.drop), [`skipped/${CAPTURE}=never mind`]);
+});
+
+test("a capture never takes another name: a taken one leaves it waiting, and only what a stopped move left is let through", async (context) => {
+  const world = await newCapture(context, "launch moved");
+  const file = `claude-desktop/${CAPTURE}`;
+  const place = join(world.drop, "skipped", CAPTURE);
+  await mkdir(join(world.drop, "skipped"));
+  await writeFile(place, "an earlier one");
+  await assertRefused(world, file, "DESTINATION_TAKEN", "--skipped");
+  await writeFile(place, "");
+  await assertRefused(world, file, "DESTINATION_TAKEN", "--skipped");
+  const before = new Date(Date.now() - 120_000);
+  await utimes(place, before, before);
+  assert.deepEqual(await move(world, file, "--skipped"), { moved: true, to: `skipped/${CAPTURE}` });
+  assert.deepEqual(await filesUnder(world.drop), [`skipped/${CAPTURE}=launch moved`]);
+});
+
+test("two commands on one capture at the same moment never lose it", async (context) => {
+  const world = await newCapture(context, "launch moved");
+  await Promise.all([1, 2, 3].map(() => cli(world, ["inputs", "move", `claude-desktop/${CAPTURE}`, "--skipped"])));
+  assert.deepEqual(await filesUnder(world.drop), [`skipped/${CAPTURE}=launch moved`]);
+});
+
+test("--skipped moves a file nobody took in, both of one name kept, with the same refusals", async (context) => {
+  const world = await newWorld(context);
+  for (const to of ["photos.zip", "photos-2.zip"]) {
+    await writeFile(join(world.drop, "photos.zip"), to);
+    assert.deepEqual(await move(world, "photos.zip", "--skipped"), { moved: true, to: `skipped/${to}` });
+  }
+  await mkdir(join(world.drop, "processed"));
+  await writeFile(join(world.drop, "processed", "done.pdf"), "done");
+  await assertRefused(world, "processed/done.pdf", "OUTSIDE_ROOT", "--skipped");
+  await assertRefused(world, join(world.dir, "AGENTS.md"), "OUTSIDE_ROOT", "--skipped");
+  await assertRefused(world, "meetings", "INPUT_INVALID", "--skipped");
+});
+
+test("a scheduled job moves no capture and skips no file, also one the brain has", async (context) => {
+  const world = await newCapture(context, "known");
+  await writeSource(world, "known");
+  await writeFile(join(world.drop, "invoice.pdf"), "known");
+  world.env = { UB_RUN_JOB: "catch-up" };
+  const error = await assertRefused(world, `claude-desktop/${CAPTURE}`, "NOT_IN_A_JOB");
+  assert.deepEqual(error.details, { command: "inputs move", job: "catch-up" });
+  await assertRefused(world, `claude-desktop/${CAPTURE}`, "NOT_IN_A_JOB", "--skipped");
+  await assertRefused(world, "invoice.pdf", "NOT_IN_A_JOB", "--skipped");
+  assert.equal((await move(world, "invoice.pdf")).moved, true);
 });
 
 test("brain inputs move takes one file", async (context) => {
