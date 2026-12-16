@@ -295,19 +295,20 @@ async function stands(root: string, op: string, what: string, error: unknown): P
   return own.action === "committed";
 }
 
-export interface FileWrite { path: string; content: string; isNew: boolean }
-export interface WriteOptions { log?: readonly LogEntry[]; now?: Date; remove?: readonly string[]; journaled?: boolean }
+export interface FileWrite { path: string; content: string; isNew: boolean; replaces?: Buffer }
+export interface WriteOptions { log?: readonly LogEntry[]; now?: Date; remove?: readonly string[]; journaled?: boolean; commit?: () => Promise<void> }
 
-export async function writeAllOrNone(root: string, files: readonly FileWrite[], { log = [], now = new Date(), remove = [], journaled = false }: WriteOptions = {}): Promise<void> {
+export async function writeAllOrNone(root: string, files: readonly FileWrite[], { log = [], now = new Date(), remove = [], journaled = false, commit }: WriteOptions = {}): Promise<void> {
   const kept: Kept[] = [];
   const folders: string[] = [];
   const before = (path: string) => bytesIfAny(join(root, path));
   try {
-    for (const { path, content, isNew } of files) {
+    for (const { path, content, isNew, replaces } of files) {
       const folder = posix.dirname(path);
       folders.push(...missingFolders(root, folder));
       await ensureDirectory(root, folder);
       const entry: Kept = { path, hash: sha(content), before: isNew ? null : await before(path) };
+      if (replaces !== undefined && entry.before?.equals(replaces) !== true) throw new BrainError("BRAIN_CHANGED", `${path} changed after it was checked, so it was not replaced: run the command again`, { path });
       if (isNew) {
         kept.push(entry);
         await atomicCreateFile(root, path, content).catch((error: unknown) => { if (error instanceof BrainError && error.code === "WRITE_CONFLICT") kept.pop(); throw error; });
@@ -327,6 +328,7 @@ export async function writeAllOrNone(root: string, files: readonly FileWrite[], 
       kept.push({ path, hash: sha((await logAfter(root, now, log)).content), before: earlier });
       await appendLog(root, now, log);
     }
+    await commit?.();
   } catch (error) {
     if (journaled) throw error;
     const restoration = await putBack(root, kept);

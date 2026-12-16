@@ -5,7 +5,6 @@ import { wholeKeyLayer } from "./answers.ts";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
-import { writeAllOrNone } from "./journal.ts";
 import type { KeyArea, KeyLayer, KeyNote, KeyPerson, KeyProject, KeyRule } from "./key-layer.ts";
 import { scanText, type PrivateTerms, type ScanKind } from "./private-scan.ts";
 import { estimateTokens, memoryLine, type PackMemory } from "./recall.ts";
@@ -177,9 +176,6 @@ export function unsafeItems(forms: readonly BuiltForm[], terms: PrivateTerms): U
   return [...found.values()];
 }
 
-export const writePack = (root: string, forms: readonly BuiltForm[]): Promise<void> =>
-  writeAllOrNone(root, forms.map(({ path, text }) => ({ path, content: text, isNew: false })));
-
 export interface PackStatus { destination: Destination; made: string | null; old: boolean | null }
 
 export async function packsOf(brain: Brain, now: Date): Promise<PackStatus[]> {
@@ -206,7 +202,7 @@ async function contentUnlessRefused(brain: Brain): Promise<PackContent | null> {
   }
 }
 
-const undated = (text: string): string => text.replace(/\r\n/g, "\n").replace(DATED_OPENING, "$1");
+export const undated = (text: string): string => text.replace(/\r\n/g, "\n").replace(DATED_OPENING, "$1");
 
 function madeOn(text: string): string | null {
   const [, , day, month, year] = DATED_OPENING.exec(text) ?? [];

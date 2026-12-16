@@ -150,10 +150,10 @@ export async function gitOperation(root: string, unmerged: boolean): Promise<str
   return unmerged ? "conflicts" : null;
 }
 
-export function gitOperationMessage(operation: string): string {
+export function gitOperationMessage(operation: string, command = "brain upgrade"): string {
   return operation === "conflicts"
-    ? "Git has unresolved conflicts. Finish it or abort it, then run brain upgrade again."
-    : `Git is in the middle of a ${operation}. Finish it or abort it, then run brain upgrade again.`;
+    ? `Git has unresolved conflicts. Finish it or abort it, then run ${command} again.`
+    : `Git is in the middle of a ${operation}. Finish it or abort it, then run ${command} again.`;
 }
 
 async function gitPath(root: string, name: string): Promise<string> {
@@ -193,8 +193,12 @@ export async function restoreIndex(root: string, context: GitContext, paths: rea
   await git(root, ["update-index", "-z", "--index-info"], { input: lines });
 }
 
-export async function commitOnly(root: string, paths: readonly string[], message: string): Promise<void> {
+export async function stageOnly(root: string, paths: readonly string[]): Promise<void> {
   await git(root, ["add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
+}
+
+export async function commitOnly(root: string, paths: readonly string[], message: string): Promise<void> {
+  await stageOnly(root, paths);
   await git(root, ["commit", "--only", "--quiet", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul"], { input: nul(paths), literal: true });
 }
 
