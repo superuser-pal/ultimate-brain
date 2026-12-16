@@ -204,12 +204,13 @@ export function stageNotes(
     if (item.type === "source") {
       const hash = `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
       const sourceKey = attributes.source_key;
+      const pulledVersion = attributes.pulled_by !== undefined && attributes.replaces !== undefined;
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
       const knownByKey = hasNoTextOfItsOwn(item) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
       const duplicate = workspace.notes.find((note) => {
         if (attributes.extract === true || note.type !== "source") return false;
-        const sameText = note.attributes.content_hash === hash && (!knownByKey || note.id === attributes.replaces);
+        const sameText = note.attributes.content_hash === hash && (note.id === attributes.replaces || !(knownByKey || pulledVersion));
         return sameText || (duplicateByKey && note.attributes.source_key === sourceKey);
       });
       if (duplicate !== undefined) {

@@ -8,6 +8,8 @@ How a change reaches a brain (decision 0038). npm is the only channel: the packa
 - **The one exception:** a fix for a trust, data-loss or recovery fault in a released version ships as a patch as soon as it is ready, once the end-to-end run's trust scenarios pass on it ([a patch](#a-patch-for-a-trust-data-loss-or-recovery-fault)). Any other fix, a beta tester's finding included, waits for the next planned release.
 - **Every release is cut in [the order below](#each-release):** the freeze, a candidate, [its check](#which-check-a-release-gets), the release, then the template and the author's space.
 - **A task belongs to a release** through its `**Release:** x.y.z` line in build/TASKS.md, and, from 0.4.0 on, a `**Changelog:**` line below it: the sentence `release.mjs` puts in the CHANGELOG (decision 0039). PRs don't edit `CHANGELOG.md`. It is set to `done` (#N) right after its PR opens, before the review (decision [0143](../decisions/0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) §2); the reviewer's `Review (<agent>): pass at <sha>` names the PR's head commit.
+- **One table row per task** (#660). `node scripts/task.mjs check`, which the pre-push hook runs, and CI's `pr-format` refuse a PR whose head has a `CC` or `CX` id in more than one table row across build/TASKS.md and build/HISTORY.md, naming the id and each row's file and line. A merge of `main` can leave two rows with contradicting statuses and no conflict. **Its limit:** the head is compared with where it started (the merge base with `origin/main` in `task.mjs check`, the PR's base commit in `pr-format`), and only an id with more rows than there is refused. A repeat that is already there passes, such as CC-186's two rows in HISTORY.md, so the history stays verbatim; one that reached `main` some other way isn't reported again. `U` ids aren't checked: they stand in their release's table and in "Your tasks". A task moved to another release keeps one row, in the table of its new release.
+- **One decision per number** (CC-580). `node scripts/task.mjs check`, which the pre-push hook runs, and CI's `pr-format` refuse a branch that gives a decision a number another decision has, naming both files. They compare the filenames of the tree the merge into `main` would produce, so a number taken on `main` after the branch started counts, and a decision renamed or deleted on either side doesn't. `pr-format` asks GitHub for `main` as it is at that moment; `task.mjs check` uses no network and reads `origin/main` as last fetched. A decision is a file directly in `decisions/` named `NNNN-….md`: `_template.md` and anything else there is left out. **Its limits:** a number two decisions already share on `main` is not the branch's fault and passes, unless the branch adds a file with it; and `pr-format` runs at a push, so two open PRs with the same number both pass until one is merged and the other is pushed again.
 - **Merge on the GitHub PR page** once CI and `merge-ready` are green (decision 0040). `merge-ready` shows the format, the ticked boxes, CI's `test`, `test-windows` and `test-macos` passed on the head commit (decisions 0124, 0149: every run of each ends `success`; a skipped one is no pass; it is recomputed when the `CI` workflow completes; CI runs once per push to a PR, 0143 §1), the task's `done` (#N) and a reviewer's pass for the head commit: on a `claude/` PR `Review (Claude reviewer): …` or `Review (Codex): …` (decision 0063; only a comment or review by the repo owner's account counts: every agent posts through it today, an operational assumption, so who wrote a verdict is a convention, not something the check can see). A ruleset on `main` requires it (decision 0073, [below](#the-ruleset-on-main)), so the Merge button stays disabled while it is red. To not wait for it, turn on **Enable auto-merge** on the PR: GitHub merges once `merge-ready` is green (0143 §6). Only you turn it on, never an agent, and it needs **Allow auto-merge** ticked once in **Settings → General → Pull Requests**. `node scripts/merge.mjs <PR>` does the same checks from the terminal and is optional. `main-guard` fails only on a commit that reached `main` from no PR.
 - **When no reviewer can run** (neither the `pr-reviewer` sub-agent nor Codex), post a comment on the PR, `Merged without review: <reason>`, then tick "Merge without waiting for requirements to be met (bypass rules)" and merge. Use the bypass only for a missing reviewer: when `merge-ready` is red for any other reason, the PR is fixed first.
 - **Release from the main checkout only** (`~/GitHub/ultimate-brain`, always on a clean `main`). Tasks are built in their own worktrees (`../ub-<ID>`).
@@ -99,7 +101,7 @@ node scripts/release.mjs 0.19.0-rc.1
 
 It publishes the candidate on npm's `next` tag, never `latest`, so no brain on `latest` gets it. `release.mjs` refuses a candidate on the same checks as a release ([step 5](#step-5)), but for rules 4 and 6, which count only the rows of the exact version: a candidate doesn't need every row `done`.
 
-**3. The run**, on that candidate (decision 0118 §4, §5; [the runner](../eval/e2e/README.md)). Four parts, in this order:
+**3. The run**, on that candidate (decision 0118 §4, §5; [the runner](../eval/e2e/README.md)). Five parts, in this order:
 
 *a. The release's migration on the test space, through the guard.* The releasing agent applies the release's Notion migration, the newest file in the candidate's `notion/migrations/`, to the one test space, as the migration says for a space with no brain: each agent step with its read-back, and its last step's Template version line. It asks no yes for these writes (0118 §6 step 3, §9). Every call goes through [the guard](../eval/guard/README.md), never through the agent's own Notion MCP:
 
@@ -169,6 +171,14 @@ The whole run takes about 1.8 hours of wall time. Add `--setup-copy` only when t
 *Reading it.* Exit 0 means every scenario passed in both agents: go to step 5. Exit 1 means at least one failed: step 4. The results are `results-<hash>.md` and `.json` in `--out`, one per package hash: every scenario with its verdict per agent, every run's checks, each failure with the state it read, and what is reported. The no-file-read and isolation checks (spec/eligibility.md §12) run on every agent session and are part of each scenario's verdict. **Reported, never a gate:** memory-0.12's scorer, with CC-413's `LEADS_ABSENT` rule and the CC-223 denial cue; `--memory-native`, the native harness on the same package; and a scenario on a package older than the version it blocks from (`blockingSince`): `memory-before-nothing` blocks from 0.19.0, and on an older package it is listed only. Keep the run folder: nothing of it is committed, and [the history file](#the-history) is written from it.
 
 `release.mjs` doesn't read the results file, so never run step 5 before the run has passed on the candidate. A check of the results file by `release.mjs` is a follow-up, not built.
+
+*e. The package itself,* from 0.21.0 on, on macOS and on Windows, with the same command, from a checkout of the candidate's tag:
+
+```sh
+node scripts/test-package.mjs 0.21.0-rc.1
+```
+
+It is `npm run test:package`, which CI runs on every PR, on the candidate npm serves in place of a new pack. Among its checks, `brain upgrade` refuses and changes no byte when Git can't be read (its repository, its index, its `HEAD`, its settings, or Git isn't installed), and works in a linked worktree and in a folder without Git. It prints a line per case; a case the computer can't have is a `Not checked here` line with its reason. Exit 0 is a pass; a failure stops the release. Its last line names the package, the platform and the package's hash: put that line, from each platform, in the PR that closes the release ([below](#the-history)).
 
 <a id="step-4"></a>
 
@@ -341,6 +351,36 @@ The brain skills are written in the ultimate-brain-skills fork (`brain/<name>/`)
 - **The version rule** (§9.4): the vendored snapshot is compatible with `package.json`'s version at every commit. When a release's range starts above it, set `package.json` to the release it lands in (`npm version <x.y.z> --no-git-tag-version`) in the vendoring commit; `main` then carries that unpublished version until it is released.
 - **Unreleased skill text** in a product branch: `vendor-skills.mjs --local <fork checkout> [--commit <ref>]` builds the fork's committed `brain/` as `0.0.0-local`. It passes `npm test` but never the online check, so it can't reach `main`.
 - **An edited copy** fails the check with its reason; restore with `git checkout -- .agents/skills` and `git clean -fdx .agents/skills`, or vendor a release.
+
+## What the scripts rely on
+
+The reasons behind `scripts/` and the launcher that their code alone doesn't show (moved out of its comments, decision 0126). The skills scripts' reasons are in [spec/skills-delivery.md](../spec/skills-delivery.md) §9 and §11.
+
+**Reading GitHub and Git** (`scripts/common.mjs`)
+
+- `contentAt` asks the contents API for a file's raw form, because its JSON form leaves out the content of a file over 1 MB, and build/HISTORY.md can be larger. It doesn't trim the text. For the same reason a command's output may be 64 MB: Node's default of 1 MB is too small.
+- `optionalContentAt` reads a missing build/HISTORY.md as empty, because older commits don't have the file.
+- `ciWorkflowState` reads only the newest `push` run of the `CI` workflow on branch `main`. Other runs attach to the same commit without saying anything about it: `merge-ready` runs on comments, and a run for a tag or another branch has no `main-guard` job.
+- `release.mjs` waits for CI only when nothing else already refuses the release. A failed read of the runs is tried again like a pending run, since it is usually a passing `gh` error.
+- `merge.mjs` asks again every 2 seconds, for up to 20, while GitHub says `UNKNOWN`: GitHub computes mergeability only once someone asks for it.
+- `merge-ready.mjs` exits 0 once it has set the status, red or green: the status is the signal, not the job. It exits 1 only when it can't read the PR or set the status.
+- `pr-format.mjs` refuses a new task id that another open PR gives to another title. The same id with the same title is no clash: a PR stacked on this one, or below it, carries the same row.
+
+**Worktrees** (`scripts/task.mjs`)
+
+- `clean` takes a branch as merged when `origin/main` reaches its tip outside its first-parent line. PRs merge with a merge commit, so a tip on that line is a started branch with no commits of its own, and it stays.
+- A merged branch is deleted with `git branch -D`, after its merge into `origin/main` is proven: `-d` checks the local `main`, which lags until the next pull. Ignored files in the worktree, such as `node_modules`, go with it.
+- `start --resume` looks only at unmerged branches of the task: a merged one is history, so its name can be used again.
+- `start` reads the skills-integration check's JSON and not its exit code, which is 1 for an unknown status. It never stops the start.
+
+**The package**
+
+- `bin/brain.js` is a committed launcher that imports `dist/cli.js`. npm checks the `bin` paths before `prepack` builds `dist/`, and drops a command whose file isn't there. `npm run test:package` deletes `dist/` before it packs, so it fails if that comes back.
+- `scripts/blind-brain.mjs` copies the skills, the brain's AGENTS.md and both sub-agents into its brain: they are product files, so `brain lint` expects them in every brain.
+
+**Comparing skill pages** (`scripts/skills-pages-check.mjs`): white space, empty lines and a code fence around the whole text don't count. A page is read as holding its text in Description when its body is empty, or when Description is the text whatever the body holds; the leftover body is then what differs.
+
+**Running them in tests:** `UB_ROOT` points a script at a temporary repository and `UB_GITHUB_API` at a mock server; `UB_CI_POLL_MS`, `UB_CI_POLLS` and `UB_MERGEABLE_POLL_MS` shorten the waits.
 
 ## Then, in each brain
 

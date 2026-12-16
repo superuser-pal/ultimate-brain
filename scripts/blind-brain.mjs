@@ -2,8 +2,6 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeF
 import { join, resolve } from "node:path";
 import { command, fail, ROOT } from "./common.mjs";
 
-// Build a brain for a skill's blind run (CC-41): a copy of a test fixture with this repo's skills,
-// no Notion ids in brain.json, and one commit. A dev script; not in the npm package.
 const [fixture, target] = process.argv.slice(2);
 const fixtures = resolve(ROOT, "tests/fixtures");
 if (fixture === undefined || target === undefined || process.argv.length > 4) {
@@ -15,12 +13,10 @@ if (fixture === undefined || target === undefined || process.argv.length > 4) {
 } else {
   const dir = resolve(target);
   cpSync(join(fixtures, fixture), dir, { recursive: true });
-  // The shipped skills, AGENTS.md and the sub-agent, as `brain init` installs them.
   for (const skills of [".agents/skills", ".claude/skills"]) {
     rmSync(join(dir, skills), { recursive: true, force: true });
     cpSync(join(ROOT, ".agents/skills"), join(dir, skills), { recursive: true });
   }
-  // All are product files, so `brain lint` wants them in every brain.
   for (const file of ["AGENTS.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md"]) cpSync(join(ROOT, "templates/brain", file), join(dir, file));
 
   const configPath = join(dir, "brain.json");

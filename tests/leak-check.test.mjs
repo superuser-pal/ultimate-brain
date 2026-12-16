@@ -7,6 +7,9 @@ import test from "node:test";
 
 import { SECRET_RULES } from "../src/lib/secret-rules.ts";
 import { FAKE, NEAR_MISSES } from "./secret-fixtures.ts";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const source = resolve(import.meta.dirname, "..");
 

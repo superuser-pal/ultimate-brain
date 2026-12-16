@@ -1,14 +1,3 @@
-// Vendoring the fork's released brain skills (spec/skills-delivery.md §9.2, §9.3, decisions 0059 and 0069, CC-105). The skills are written
-// in the ultimate-brain-skills fork; this repo's `.agents/skills/` holds one released snapshot of them, written only by this script and
-// never edited. Run with `node --experimental-strip-types`: it reuses the CLI's snapshot validator and range functions.
-//
-//   node --experimental-strip-types scripts/vendor-skills.mjs <version> [--repo <owner/name>]
-//   node --experimental-strip-types scripts/vendor-skills.mjs --local <fork checkout> [--commit <ref>]
-//   node --experimental-strip-types scripts/vendor-skills.mjs --check [--online] [--repo <owner/name>]
-//
-// Exit 0 on success, 1 on a refusal or a failed check (the reason on stderr), 2 on a usage error. Tests point UB_ROOT at a temporary
-// product checkout and UB_GITHUB_API at a mock server; the token comes from GH_TOKEN, GITHUB_TOKEN or `gh auth token`, else none (the
-// fork is public), and is never printed.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +14,6 @@ const LOCAL_VERSION = "0.0.0-local";
 const NOTES = { Integrity: /^Integrity: (sha256-[0-9a-f]{64})$/, "Tarball-SHA256": /^Tarball-SHA256: ([0-9a-f]{64})$/, CLI: /^CLI: (.+)$/ };
 const USAGE = "Usage: node --experimental-strip-types scripts/vendor-skills.mjs <version> [--repo <owner/name>] | --local <fork checkout> [--commit <ref>] | --check [--online] [--repo <owner/name>]";
 
-/** A refusal: its message is the reason printed on stderr. */
 class Refusal extends Error {}
 
 const isFile = (path) => { try { return lstatSync(path).isFile(); } catch { return false; } };
@@ -36,20 +24,17 @@ function packageVersion(root) {
   try { return JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version; } catch { return undefined; }
 }
 
-/** `<owner>/ultimate-brain-skills`, from the product repo `--repo`, else GITHUB_REPOSITORY, else the origin remote (§9.2, §11.3). */
 export function forkOf(root, repo) {
   const product = repo || productRepo(root);
   return /^[^/\s]+\/[^/\s]+$/.test(product ?? "") ? `${product.split("/")[0]}/${FORK_NAME}` : undefined;
 }
 
-/** The commit a tag names: its ref, then the tag object when the tag is annotated (§9.2 step 2). */
 async function tagCommit(request, fork, tag) {
   const ref = await request(`/repos/${fork}/git/ref/tags/${tag}`);
   if (ref?.object?.type !== "tag") return ref?.object?.sha;
   return (await request(`/repos/${fork}/git/tags/${ref.object.sha}`))?.object?.sha;
 }
 
-/** The values of the notes lines of §10.2; a key whose line is missing or appears twice maps to undefined. */
 function notesLines(body) {
   const lines = (body ?? "").replace(/\r\n?/g, "\n").split("\n");
   const values = {};
@@ -60,10 +45,6 @@ function notesLines(body) {
   return values;
 }
 
-/**
- * §9.3's check of `<root>/.agents/skills`: `null` when it passes, else the reason. Offline it reads only the repo; `online` also compares it
- * with its fork release through `request` (a client of the shape skills-integration.mjs's `github()` returns). Never throws for a failed check.
- */
 export async function checkVendored({ root, fork, online = false, request }) {
   const folder = join(root, ".agents", "skills");
   const check = validateSnapshot(folder);
@@ -92,10 +73,8 @@ export async function checkVendored({ root, fork, online = false, request }) {
   }
 }
 
-/** §9.3's message for a failed check. */
 export const checkMessage = (reason) => `.agents/skills is not a released ultimate-brain-skills snapshot (${reason}). Skills are written in the fork; restore with git checkout -- .agents/skills and git clean -fdx .agents/skills, or vendor a release: node scripts/vendor-skills.mjs <version>`;
 
-/** A JSON request that turns a network or API failure into the refusal `status unknown (<error>)`. */
 function guarded(request) {
   return async (path, options) => {
     try { return await request(path, options); } catch (error) { throw new Refusal(`status unknown (${error.message})`); }
@@ -108,7 +87,6 @@ async function fetchOrUnknown(url, options) {
   }
 }
 
-/** §9.2 step 3: the asset's bytes. A 200 answer is the tarball; a redirect's Location is a signed URL, fetched without the token. */
 async function download({ api, token, fork, id }) {
   const headers = { accept: "application/octet-stream", "x-github-api-version": "2022-11-28", ...(token === undefined ? {} : { authorization: `Bearer ${token}` }) };
   let response = await fetchOrUnknown(`${api}/repos/${fork}/releases/assets/${id}`, { headers, redirect: "manual" });
@@ -125,7 +103,6 @@ function tar(args) {
   }
 }
 
-/** §9.2 step 4: lists, checks and unpacks the tarball into a new temporary folder; nothing outside it is written. */
 function unpack(bytes, work) {
   const file = join(work, "release.tar.gz");
   writeFileSync(file, bytes);
@@ -135,7 +112,6 @@ function unpack(bytes, work) {
   if (names.length !== verbose.length) throw new Refusal("member path: unreadable listing");
   for (let index = 0; index < names.length; index += 1) {
     const listed = names[index].startsWith("./") ? names[index].slice(2) : names[index];
-    // A folder member ends with `/`; that marks its type and is not an empty segment.
     const path = listed.endsWith("/") ? listed.slice(0, -1) : listed;
     if (path === "" || path === ".") continue;
     if (path.startsWith("/") || path.split("/").some((part) => part === "" || part === "..")) throw new Refusal(`member path: ${listed}`);
@@ -156,7 +132,6 @@ function unpack(bytes, work) {
   return out;
 }
 
-/** §9.2 step 5 on the unpacked folder; `expected` holds what a release adds to the local checks (validity, name, version). */
 function checkSnapshot(folder, expected) {
   const check = validateSnapshot(folder);
   if (check.reason !== null) throw new Refusal(`snapshot: ${check.reason}`);
@@ -173,7 +148,6 @@ function checkSnapshot(folder, expected) {
   return manifest;
 }
 
-/** §9.2 step 6, with §9.4's advice: the release the snapshot lands in is its range's lower bound without its prerelease part. */
 function checkProductVersion(root, manifest, label) {
   const version = packageVersion(root);
   if (parseVersion(version ?? "") !== undefined && satisfies(version, manifest.cli)) return;
@@ -182,7 +156,6 @@ function checkProductVersion(root, manifest, label) {
   throw new Refusal(`${label} needs ultimate-brain ${manifest.cli}; package.json is ${version ?? "unreadable"}. Set package.json to the release this lands in (npm version ${landing} --no-git-tag-version), then run again`);
 }
 
-/** §9.2 steps 7 and 8: clears an interrupted run's leftovers, swaps the folder in, and returns the report line. */
 function write(root, folder, manifest) {
   const agents = join(root, ".agents");
   const target = join(agents, "skills");
@@ -225,7 +198,6 @@ function report(manifest, previous) {
   return `vendored ${manifest.name} ${manifest.version} (${manifest.integrity}), was ${was}; added: ${list(added)}; changed: ${list(changed)}; retired: ${list(retired)}`;
 }
 
-/** `<version>`: §9.2 steps 1 to 8 for the fork release `brain-v<version>`. Returns the report line; throws a Refusal. */
 export async function vendorRelease({ root, version, fork, api, token }) {
   if (fork === undefined) throw new Refusal("cannot tell the product repository: pass --repo <owner/name>");
   const request = guarded(github({ api, token }));
@@ -252,7 +224,6 @@ export async function vendorRelease({ root, version, fork, api, token }) {
   }
 }
 
-/** `--local`: the fork checkout's build of `ref` as `0.0.0-local`, then steps 5 to 8 (§9.2). */
 export function vendorLocal({ root, checkout, ref = "HEAD", fork }) {
   const work = mkdtempSync(join(tmpdir(), "vendor-skills-local-"));
   try {
@@ -309,7 +280,6 @@ async function main(args) {
     const fork = online ? forkOf(root, parsed.repo) : undefined;
     const reason = await checkVendored({ root, fork, online, request: online ? github({ api, token: credential() }) : undefined });
     if (reason === null) {
-      // On stderr, so `npm pack --json`, whose prepack runs this check, keeps a clean stdout.
       const { manifest } = validateSnapshot(join(root, ".agents", "skills"));
       process.stderr.write(`vendored skills OK: ${manifest.name} ${manifest.version}\n`);
       return;

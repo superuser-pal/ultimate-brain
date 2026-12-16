@@ -9,7 +9,7 @@ import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
 import { worldAt } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { DROPPED, OFFERED, prepScheduled, scheduledPrompt } from "../eval/e2e/lib/scheduled.mjs";
-import { runAgentSession } from "../eval/e2e/lib/session.mjs";
+import { claudeMcpCommand, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { agentsFor } from "../eval/e2e/lib/verdict.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
@@ -129,4 +129,19 @@ test("the scheduled scenarios offer the contract's list and run only in Claude C
     assert.deepEqual(agentsFor(byId(id), ["codex"]), []);
   }
   assert.deepEqual(agentsFor(byId("weekly"), ["claude", "codex"]), ["claude", "codex"]);
+});
+
+test("the run limits and the reader's rules stay apart: a labelled-mail session keeps its reader, and a scheduled run gets no connector or reader hook", POSIX, async (t) => {
+  const { session, world } = await scheduledRun(t, "weekly-review");
+  const { isolation } = JSON.parse(readFileSync(join(world.home, "..", "scheduled.json"), "utf8"));
+  assert.deepEqual(isolation.slice(isolation.indexOf("--allowedTools") + 1), [...OFFERED, "mcp__notion"]);
+  assert.deepEqual(Object.keys(JSON.parse(isolation[isolation.indexOf("--mcp-config") + 1]).mcpServers), ["notion"]);
+  assert.equal(isolation.includes("--settings"), false, "run-due's limits are the only settings given");
+  assert.equal(session.scheduled.command.filter((arg) => arg === "--settings").length, 1);
+  const reader = claudeMcpCommand({ bin: "claude", sessionRoot: "/s", others: {}, reader: true, readerOut: ["thread", "message"] }).args;
+  assert.ok(reader.includes("Agent(brain-reader)"));
+  const settings = JSON.parse(reader[reader.indexOf("--settings") + 1]);
+  assert.ok(settings.hooks.PreToolUse.length > 0);
+  assert.equal(settings.permissions?.blockWritesOutsideWorkingDirectories, undefined);
+  assert.equal(reader.includes("--add-dir"), false);
 });

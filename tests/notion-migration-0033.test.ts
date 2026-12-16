@@ -150,7 +150,12 @@ test("B1 rewrites only the old gray line, in place, from the texts migrations 00
   assert.match(b1, /`PATCH \/v1\/blocks\/\{id\}`/);
   assert.match(b1, /Never through the MCP's update-a-block tool/);
   assert.match(b1, /a page with two such paragraphs; a paragraph that starts with those first words but goes on in words of yours/);
-  assert.match(b1, /its id and its colour kept/);
+  assert.match(b1, /its id, its colour and its text's style kept/);
+  assert.ok(b1.includes('"text": { "content": "<the current line>" }, "annotations": <the annotations it read> } ], "color": "<the colour it read>"'), "the text's style is sent back");
+  assert.match(b1, /a paragraph whose `rich_text` items don't all have the same annotations/);
+  assert.match(b1.slice(b1.indexOf("**Read back**")), /the text's `annotations` \(italic, bold, colour and the rest\) are the ones read before the change/);
+  assert.match(b1, /\*\*Your space ran B1 before this correction/);
+  assert.match(between(await read(MIGRATION), "\nPart B:", "\nPart C"), /kept its id, its colour and its text's annotations/);
   assert.match(b1, /the agent shows the count of pages it will change/);
 });
 
@@ -158,6 +163,7 @@ test("the agent notes are in the README, and 0033 points at them", async () => {
   const readme = await read("notion/migrations/README.md");
   const notes = between(readme, "## Notes for the agent (every migration)", "## Migrations");
   assert.match(notes, /API-update-a-block can't rename a heading: it nests the body under a "type" field, and Notion answers 400 \("body\.heading_2 should be defined"\)/);
+  assert.ok(notes.includes('"annotations": <the annotations it read>'), "a rewritten text keeps its style");
   assert.match(notes, /direct `PATCH \/v1\/blocks\/\{id\}`/);
   assert.match(notes, /"archived" defaults to true, so a call through it that leaves out `archived: false` moves the block to the trash/);
   assert.match(notes, /pick the one under the top page that holds Brain Data, as \[\.\.\/brain-assistant\.md\]\(\.\.\/brain-assistant\.md\)'s Setup step 2 does/);

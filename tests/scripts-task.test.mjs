@@ -267,6 +267,77 @@ test("task check and the pre-push hook stop a task branch whose rows are wrong (
   assert.equal(hook("0000000000000000000000000000000000000000").status, 0);
 });
 
+test("task check refuses a task id a merge of main leaves in two table rows, naming it and its lines, and passes a repeat that was already there (#660)", (t) => {
+  const heading = (id) => `### ${id} · Task ${id} · \`todo\`\n**Release:** 1.2.0\n**Changelog:** Text\n`;
+  const cell = (id, status = "`todo`") => `| ${id} | Task | ${status} |\n`;
+  const table = "| Task | What | Status |\n|---|---|---|\n";
+  const tasks = (rows) => `## 1.2.0\n\n${table}${rows}\n${heading("CC-1")}\n${heading("CC-2")}`;
+  const { parent, root, path } = taskRepository(tasks(cell("CC-1") + cell("CC-2") + cell("U-1")));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const write = (rows, history) => {
+    writeFileSync(join(root, "build/TASKS.md"), tasks(rows));
+    writeFileSync(join(root, "build/HISTORY.md"), history);
+    command(root, ["add", "."]);
+    command(root, ["commit", "-q", "-m", "rows"]);
+  };
+  const settled = `${table}${cell("CC-9")}\n${table}${cell("CC-9")}`;
+  write(cell("CC-1") + cell("CC-2") + cell("U-1"), settled);
+  command(root, ["push", "-q", "origin", "main"]);
+  command(root, ["checkout", "-q", "-b", "claude/CC-2-two"]);
+  const check = () => run("task.mjs", ["check"], { root, env: { PATH: path } });
+
+  write(cell("CC-1") + cell("CC-2", "`done` (#2)") + cell("U-1") + cell("U-1"), settled);
+  assert.equal(check().stdout, "CC-2: task rows are valid\n");
+
+  write(cell("CC-1") + cell("CC-2") + cell("CC-2", "`done` (#2)") + cell("CC-1"), settled);
+  const twice = check();
+  assert.equal(twice.status, 1);
+  assert.equal(twice.stderr, "PR has more than one table row for CC-1 (build/TASKS.md:5, build/TASKS.md:8); CC-2 (build/TASKS.md:6, build/TASKS.md:7): keep one row per task\n");
+
+  write(cell("CC-1") + cell("CC-2"), `${settled}${cell("CC-1")}`);
+  assert.match(check().stderr, /CC-1 \(build\/TASKS\.md:5, build\/HISTORY\.md:8\): keep/);
+
+  write(cell("CC-1") + cell("CC-2"), `${settled}${cell("CC-9")}`);
+  assert.match(check().stderr, /CC-9 \(build\/HISTORY\.md:3, build\/HISTORY\.md:7, build\/HISTORY\.md:8\): keep/);
+
+  write(cell("CC-2"), `${settled}${cell("CC-1", "`done` (#1)")}`);
+  assert.equal(check().status, 0);
+});
+
+test("task check and the pre-push hook refuse a branch, valid alone, whose decision number is taken on the fetched main (CC-580)", (t) => {
+  const { parent, root, path } = taskRepository("### CC-1 · One · `in progress`\n**Release:** 1.2.0\n**Changelog:** One\n");
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  mkdirSync(join(root, "decisions"));
+  const env = { PATH: path };
+  const decide = (name) => {
+    writeFileSync(join(root, "decisions", name), `# ${name}\n`);
+    command(root, ["add", "decisions"]);
+    command(root, ["commit", "-q", "-m", name]);
+    return command(root, ["rev-parse", "HEAD"]).trim();
+  };
+  decide("0001-one.md");
+  command(root, ["push", "-q", "origin", "main"]);
+  command(root, ["checkout", "-q", "-b", "claude/CC-1-one"]);
+  const head = decide("0002-on-branch-é.md");
+  const check = () => run("task.mjs", ["check"], { root, env });
+  assert.equal(check().stdout, "CC-1: task rows are valid\n");
+
+  command(root, ["checkout", "-q", "main"]);
+  decide("0002-on-main.md");
+  command(root, ["push", "-q", "origin", "main"]);
+  command(root, ["checkout", "-q", "claude/CC-1-one"]);
+  const refused = check();
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stderr, "PR merged into main has more than one decision numbered 0002 (decisions/0002-on-branch-é.md, decisions/0002-on-main.md): take a free number (node scripts/task.mjs next-id)\n");
+  const hook = spawnSync("sh", [join(source, ".githooks/pre-push")], { input: `refs/heads/x ${head} refs/heads/claude/CC-1-one 0\n`, encoding: "utf8", cwd: root, env: { ...process.env, ...offline, UB_ROOT: root, ...env } });
+  assert.equal(hook.status, 1);
+  assert.match(hook.stderr, /0002-on-main\.md/);
+
+  command(root, ["mv", "decisions/0002-on-branch-é.md", "decisions/0003-on-branch.md"]);
+  command(root, ["commit", "-q", "-m", "renumber"]);
+  assert.equal(check().status, 0);
+});
+
 test("task set takes a row from in progress, or an older row from review, to done with its PR, in the heading and the plan table (decision 0143)", (t) => {
   const tasks = (heading, cell) => `## 1.2.0\n\n| Task | What | Status |\n|---|---|---|\n| CC-1 | One | ${cell} |\n| CC-2 | Two | \`in progress\` |\n\n### CC-1 · Run \`brain init\` · ${heading}\n**Release:** 1.2.0\n**Changelog:** One\n\n### CC-2 · Two · \`in progress\`\n**Release:** 1.2.0\n`;
   const root = temporaryRoot();
