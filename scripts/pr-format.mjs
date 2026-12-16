@@ -1,4 +1,4 @@
-import { contentAt, fail, optionalContentAt, repeatedTableRowProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { contentAt, fail, optionalContentAt, repeatedTableRowProblem, sharedDecisionNumberProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
 const pr = process.argv[2] ?? process.env.GITHUB_REF_NAME;
 if (!/^\d+$/.test(pr ?? "")) fail("PR number is required");
@@ -29,13 +29,26 @@ else {
         const files = (tasks, history) => [{ path: "build/TASKS.md", text: tasks.stdout }, { path: "build/HISTORY.md", text: history.stdout }];
         const rows = taskRowProblem(match[2], baseTasks, headTasks) ?? repeatedTableRowProblem(files(base, baseHistory), files(head, headHistory));
         const clash = rows === undefined ? plannedElsewhere(repo.stdout, pr, headTasks.filter((entry) => !baseTasks.some((baseTask) => baseTask.id === entry.id))) : undefined;
+        const numbers = rows === undefined ? decisionNumbersOnceMerged(repo.stdout, details.headRefOid) : undefined;
         if (rows !== undefined) fail(rows);
         else if (missingLines.length > 0) fail(`PR loses CHANGELOG.md line(s): ${missingLines.join(", ")}`);
         else if (clash !== undefined) fail(clash);
+        else if (numbers !== undefined) fail(numbers);
         else process.stdout.write(`PR #${pr} format is valid\n`);
       }
     }
   }
+}
+
+function decisionNumbersOnceMerged(repo, head) {
+  const compared = tryCommand("gh", ["api", `repos/${repo}/compare/main...${head}`, "--jq", "[.merge_base_commit.sha, .base_commit.sha] | @tsv"]);
+  if (!compared.ok) return `Cannot compare the PR with main: ${compared.message}`;
+  const [start, main] = compared.stdout.split("\t");
+  const listed = [start, main, head].map((sha) => tryCommand("gh", ["api", `repos/${repo}/git/trees/${sha}?recursive=1`, "--jq", 'if .truncated then error("GitHub cut the file list short") else .tree[].path | select(startswith("decisions/")) end']));
+  const unlisted = listed.find(({ ok }) => !ok);
+  if (unlisted !== undefined) return `Cannot list decisions/: ${unlisted.message}`;
+  const [startPaths, mainPaths, headPaths] = listed.map(({ stdout }) => stdout.split("\n"));
+  return sharedDecisionNumberProblem({ start: startPaths, main: mainPaths, head: headPaths });
 }
 
 function plannedElsewhere(repo, pr, added) {
