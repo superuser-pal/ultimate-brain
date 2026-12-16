@@ -856,6 +856,21 @@ Outlook mail, Excel with OneDrive and Outlook calendar are not pulled: no vendor
 - **Codex** lists Gmail, Google Drive (Drive, Docs, Sheets and Slides) and Slack plugins, and says some plugins aren't available when you sign in to Codex with an API key ([Codex plugins](https://learn.chatgpt.com/docs/plugins.md)).
 - **Claude Code** loads claude.ai's connectors only under a claude.ai subscription sign-in, not with an API key and not while `CLAUDE_CODE_OAUTH_TOKEN` holds a `claude setup-token` token ([Claude Code MCP](https://code.claude.com/docs/en/mcp); its connectors section, read 2026-12-15).
 
+**What is supported, by connector, agent and mode (0.21.0).** The only list of it; the same on macOS and Windows. *Supported*: the vendor's pages say this agent reaches the app, and the product is tested on a made-up connector, never on a live account. *Unverified*: nobody has confirmed that the agent reaches it, so it is never presented as supported. *No*: not offered.
+
+| Connector | Claude Code, in a session | Codex, in a session | Unattended, either agent |
+|---|---|---|---|
+| Gmail | supported | supported | no: waits for 0.23.0 |
+| Google Drive | supported | supported | no: waits for 0.23.0 |
+| Google Sheets, its rows | supported | supported | no: waits for 0.23.0 |
+| Slack | supported | **unverified**: OpenAI lists a plugin, and Slack says its server isn't available there yet | no: waits for 0.23.0 |
+| Teams | supported, with a work or school account | supported, with a work or school account | no: waits for 0.23.0 |
+| Google Calendar | supported | supported | no: waits for 0.23.0 |
+| A Notion database of yours | supported | supported | supported: the marked rows, at the scheduled catch-up (§14.9.5) |
+| Outlook mail, Excel with OneDrive, Outlook calendar | no: no documented filter (0151 §1) | no | no |
+
+A connector added later gets its row here, its own test and every shared test before it is called supported (`tests/connectors.test.mjs`, [eval/e2e/README.md](../eval/e2e/README.md)). How each is reached:
+
 **By agent and by system:**
 
 | | Claude Code | Codex |
