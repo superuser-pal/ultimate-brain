@@ -450,7 +450,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - The timing question on 0118 §1 is visible to the release owner.
 - Only `build/TASKS.md` and `docs/roadmap.md` change. `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-580 · Each decision number is used once (AR-20) · `todo`
+### CC-580 · Each decision number is used once (AR-20) · `in progress`
 **Release:** 0.21.0
 **Changelog:** development only: a pull request that gives two decisions the same number fails its checks, with both files named.
 **Output:** Two accepted decisions would share 0148 if #687 merged as it stands.
