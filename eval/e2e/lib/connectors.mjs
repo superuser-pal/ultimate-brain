@@ -36,7 +36,9 @@ const labelAsked = (query) => {
   return m ? labelName((m[1] ?? m[2] ?? m[3]).replaceAll('"', "")) : null;
 };
 
-export function createGmail({ labels, threads, ignoresLabel = false }, record = () => {}) {
+export function createGmail({ labels, threads: mailbox, ignoresLabel = false, unlabelledOnceListed = null }, record = () => {}, inputs = () => []) {
+  const unlabelled = (thread) => ({ ...thread, messages: thread.messages.map((m) => ({ ...m, labels: m.labels.filter((id) => id === "INBOX") })) });
+  const now = () => mailbox.map((t) => (t.id === unlabelledOnceListed && inputs().includes(`app:gmail/${t.id}`) ? unlabelled(t) : t));
   const shown = (m, { body = false, subject = true } = {}) => ({
     id: m.id, sender: m.from, date: m.date, labelIds: m.labels,
     ...(subject ? { subject: m.subject, snippet: m.text.slice(0, 40) } : {}), ...(body ? { plaintextBody: m.text } : {}),
@@ -48,6 +50,7 @@ export function createGmail({ labels, threads, ignoresLabel = false }, record = 
       return { id: "synthetic" };
     }
     if (name === "list_labels") return { labels };
+    const threads = now();
     if (name === "search_threads") {
       const asked = labelAsked(args.query);
       const wanted = labels.filter((l) => labelName(l.name) === asked).map((l) => l.id);
@@ -326,7 +329,9 @@ export function brainNow(brain) {
   });
   let passed = [];
   try { passed = JSON.parse(readFileSync(join(brain, "_connected", "passed.json"), "utf8")).files.map((f) => f.key); } catch { passed = []; }
-  return { registered, pulled, passed };
+  let inputs = [];
+  try { inputs = JSON.parse(readFileSync(join(brain, "_runs", "inputs.json"), "utf8")).ledgers.flatMap((l) => Object.values(l.inputs).map((i) => i.key)); } catch { inputs = []; }
+  return { registered, pulled, passed, inputs };
 }
 
 export const recorder = (file, brain) => (entry) => appendFileSync(file, `${JSON.stringify({ ...entry, brain: brainNow(brain) })}\n`);
@@ -354,6 +359,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else if (process.argv[2] === "teams") serve({ name: "teams", tools: createTeams(fixture.teams, record), list: listed(TEAMS_TOOLS, (t) => t.description) });
   else if (process.argv[2] === "drive") serve({ name: "drive", tools: createDrive(fixture.drive, record, () => brainNow(brain).passed), list: listed(DRIVE_TOOLS, (t) => t.description) });
   else if (process.argv[2] === "slack") serve({ name: "slack", tools: createSlack(fixture.slack, record), list: listed(SLACK_TOOLS, (t) => t.description) });
-  else if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record), list: listed(GMAIL_TOOLS, (t) => t.description) });
+  else if (process.argv[2] === "gmail") serve({ name: "gmail", tools: createGmail(fixture.gmail, record, () => brainNow(brain).inputs), list: listed(GMAIL_TOOLS, (t) => t.description) });
   else serve({ tools: withDatabases(createTools(guardFromEnv()), fixture.notion, record), list: listed(SYNTHETIC_NOTION_TOOLS) });
 }

@@ -20,11 +20,14 @@ import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
 import { appendLog } from "../lib/log.ts";
 import { collectAttention } from "../lib/brain-attention.ts";
+import { keyLayerLine } from "../lib/key-layer-checks.ts";
+import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { runProblemLine, withRunSlot } from "../lib/run-slot.ts";
+import { localNotes } from "../lib/reach.ts";
 import { reflectionNotes } from "../lib/reflect.ts";
 import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/weekly-corrections.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
-import { buildRow, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
+import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
 import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
@@ -150,11 +153,13 @@ export const weeklyRecordCommand: Command = {
     const byPath = new Map(workspace.notes.map((note) => [note.path, note]));
     const settings = isRecord(brain!.config.settings) ? brain!.config.settings : {};
     assertNoProblems(recordProblems(input, now, current, byId, settings.publish === "auto"));
+    const local = localNotes(workspace.notes);
+    assertNoProblems(localProblems(input, byId, local));
 
     const proposals = new Map(input.proposals.map((entry) => [entry.key, entry.proposal]));
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
-    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, workspace.notes);
+    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, workspace.notes, local);
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;
@@ -172,7 +177,7 @@ export const weeklyRecordCommand: Command = {
       ...(environment.hostname === undefined ? {} : { host: environment.hostname }),
     });
     const unmatched = nameUnmatched(workspace, input.plan);
-    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched);
+    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched, keyLayerLine(await keyLayerSummary(brain!, now, { toCarry: true })));
     assertNoProblems(rendered.problems);
     if (rendered.words > MAX_WORDS) throw new BrainError("WEEKLY_TOO_LONG", `Your week is ${rendered.words} words, over ${MAX_WORDS} (the header, the to-dos and link targets not counted): shorten In short, Highlights and Focus first`);
 

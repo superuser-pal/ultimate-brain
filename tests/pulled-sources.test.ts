@@ -201,6 +201,32 @@ test("a file's copy is still one source, pulled or dropped", async (context) => 
   }
 });
 
+test("a Drive file set back to an earlier text, or changed to another file's, is its own new version, and the same text adds nothing (0161)", async (context) => {
+  const w = await world(context);
+  const drive = (id: string, replaces?: string) => ({ source_key: `app:drive/${id}`, kind: "document", pulled_by: "drive", file_name: `${id}.md`, converter: "verbatim", ...(replaces === undefined ? {} : { replaces }) });
+  const take = async (text: string, replaces?: string, id = "f1") => w.ok(w.source(drive(id, replaces), text));
+  const first = (await take("EUR 45\n")).created[0].id;
+  const second = (await take("EUR 60\n", first)).created[0].id;
+  const third = (await take("EUR 45\n", second)).created[0].id;
+  const again = await take("EUR 45\n", third);
+  assert.deepEqual([again.created, again.skipped.map((entry: any) => entry.existing)], [[], [third]]);
+  assert.match((await w.ok(w.run("source", "diff", third))).diff, /^- EUR 60\n\+ EUR 45$/m);
+  const note = await w.ok(w.notes({ type: "reference", title: "Hire prices", frontmatter: { summary: "What the hall costs", origin: "learned", sources: [third] }, body: "The hall costs EUR 45.\n" }));
+  assert.equal((await w.run("lint")).json.data.issues.filter((issue: any) => issue.path === note.created[0].path && issue.severity === "error").length, 0, "the newest version is what a note cites");
+
+  const other = (await take("EUR 90\n", undefined, "f2")).created[0].id;
+  assert.equal((await take("EUR 45\n", other, "f2")).created.length, 1);
+  assert.equal((await take("EUR 45\n", undefined, "f3")).skipped[0].reason, "DUPLICATE_SOURCE", "a file's first pull is still compared with every source");
+});
+
+test("a file dropped by hand keeps its rule: an older text dropped again as a version adds nothing (0161)", async (context) => {
+  const w = await world(context);
+  const dropped = (letter: string, replaces?: string) => ({ source_key: `file:sha256:${letter.repeat(64)}`, kind: "document", file_name: "prices.md", converter: "verbatim", ...(replaces === undefined ? {} : { replaces }) });
+  const first = (await w.ok(w.source(dropped("a"), "EUR 45\n"))).created[0].id;
+  const second = (await w.ok(w.source(dropped("b", first), "EUR 60\n"))).created[0].id;
+  assert.equal((await w.ok(w.source(dropped("a", second), "EUR 45\n"))).skipped[0].existing, first);
+});
+
 test("the log line of a pulled source has no title; a pasted one keeps its own", async (context) => {
   const w = await world(context);
   const pulled = await w.ok(w.source(mail("a1"), "Hello\n", "Private subject"));

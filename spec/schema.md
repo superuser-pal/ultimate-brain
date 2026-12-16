@@ -7,7 +7,7 @@
 
 This is the contract for every file in a user's brain repo. The CLI (`src/`) validates against it, and the skills write to it. When this document and the JSON Schemas disagree, the JSON Schemas win and this document is fixed.
 
-Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 0023, 0032, 0041–0043, 0045, 0048–0050, 0064, 0072, 0098, 0100, 0101, 0112, 0123, 0125, 0134.
+Decisions referenced: 0001–0005, 0008–0011, 0013, 0017, 0018, 0020, 0021, 0023, 0032, 0041–0043, 0045, 0048–0050, 0064, 0072, 0098, 0100, 0101, 0112, 0123, 0125, 0134, 0157.
 
 ---
 
@@ -87,7 +87,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _runs/push.json             the last push a command saw fail on this computer (JSON, not a note; gitignored, never in Git; cli.md §5.2, §5.15; 0.20.0)
 ├── _runs/sync.json       this computer's newest Notion pull and the plans applied from it (JSON, not a note; gitignored, never in Git; cli.md §5.14; 0.20.0)
 ├── _runs/inputs.json     the run ledger: what this computer's runs had to take in, and how each input ended, by id (JSON, not a note; gitignored, never in Git; cli.md §5.50; 0.20.0)
-├── _runs/memory-deliveries.json   how often this computer's commands delivered each memory: ids, counts and dates (JSON, not a note; gitignored, never in Git; memory.md §9; 0.21.0)
+├── _runs/memory-deliveries.json   how often this computer's commands and its local server delivered each memory: ids, counts and dates (JSON, not a note; gitignored, never in Git; memory.md §9; 0.21.0)
 ├── _runs/skill-refusals.jsonl   the edits to product skills the commit hook refused on this computer, by skill (not a note; gitignored, never in Git; cli.md §5.52.2; 0.21.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
 └── .claude/agents/brain-reader.md   the sub-agent that reads source text, with reading tools only (product-owned; capture-and-review §16; 0.20.0)
@@ -110,6 +110,7 @@ Each type must live in its folder (lint error otherwise). A `view` lives inside 
 | `title` | string | ✔ | brain (you on Notion creation) | ≤120 chars |
 | `created` | date | ✔ | system | |
 | `updated` | date | ✔ | system | last content change |
+| `reach` | enum `local` | | you | 0.21.0, [0157](../decisions/0157-one-field-keeps-a-note-on-your-computer.md). Optional on every type here; a proposal has none. `local`: the note stays off Notion, the local server's answers and the context packs, and the agent in a brain session still reads it. Absent: as before 0.21.0. Any other value is a schema error, and until it is fixed the note is treated as `local`. Written by the agent at your word, or by you in the file; never proposed. It may be added to a source too: it isn't part of the snapshot. What it covers and what each surface does: [eligibility.md](eligibility.md) §18. It isn't a memory's reach (`scope`, §4 memory), which says which folders a memory is for |
 
 ### 3.2 Knowledge fields (all types except `source`, `view`, `proposal`)
 
@@ -298,7 +299,7 @@ Immutable snapshot of input. **Its body and the fields above `summary` in the ta
 
 **Kinds (0032):** `minutes` is a meeting (Notion or a minutes file); `document` a converted file or a web page fetched by URL (0036); `email` and `chat` pasted threads; `note` text the user wrote or pasted; `capture` an Inbox row the user created: its `source_key` must be `notion:<row page id>` (the JSON Schema enforces it), and its `notion`, once recorded, is that same id; `task` (0.16.0, 0100 §2) a task page kept as a document: its `source_key` is `notion:<task page id>`, its body the page body as Markdown, word for word, `area` and `projects` the task's; it has no `notion` and no Inbox row (cli.md §5.14.4), never `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`. `row` (0.20.0, capture-and-review §14.9.3) a marked row of a connected database of yours in source mode: its `source_key` is `notion:<row page id>` or `app:sheets/<spreadsheet id>/<row key>`, its body the mapped roles as `<Role>: <value>` lines, it has `pulled_by` and no Inbox row, and never `notion`, `digest`, `only_keep`, `attached_to`, `extract` or `checked_from`. **A pulled item** (0.20.0, capture-and-review §14) is a source with `pulled_by`: an `app:` key, or a `row`. A pulled `email`'s body is what its reader found in the labelled messages, not the mail (capture-and-review §16.2, decision 0148). **A checked row** (0.16.0, 0098 §4) is a `document`, `email`, `chat` or `note` source with `checked_from`: its key is `notion:<row page id>` and its `notion` that same id, as a capture's, and its body the row's text as read when it was taken in (capture-and-review §12.5). The JSON Schemas follow with CC-309: `note.schema.json` gains the kind `task`, `checked_from`, `changes` and a reference's `question`, and `proposal.schema.json` gains `section`. The body is the text verbatim, as the ingest skill defines it per kind; for a file, the converter's output.
 
-**Versions (0045).** Fixing an input and setting it back to Ready (a meeting or an Inbox row) makes the next ingest read it again. It writes a **new** source with `replaces` = the version it read before. The earlier version stays as it was (sources are immutable, 0032). A new version of a document (v2 of a requirements file) is linked the same way when the user or the ingest says so; its `only_keep`, when the user gave none, is the earlier version's, and it proposes the changed lines to each brain-owned Document of the earlier version (0049). `brain source diff` (cli.md §5.19) gives the lines that changed, and the ingest proposes only what changed. A pulled message or row whose text goes back to an earlier version's is a new version too (0.21.0, 0150 §2; cli.md §5.5). A meeting's `source` keeps naming the first version; the latest is found by following `replaces` forward. A capture read again keeps its Inbox row: the row's Brain ID moves to the new source, and the replaced one keeps its `notion` (the same page). So does a checked row read again (0098). A task page kept again after it changed is a new `task` source with `replaces` too; it has no row (0100, capture-and-review §13.5).
+**Versions (0045).** Fixing an input and setting it back to Ready (a meeting or an Inbox row) makes the next ingest read it again. It writes a **new** source with `replaces` = the version it read before. The earlier version stays as it was (sources are immutable, 0032). A new version of a document (v2 of a requirements file) is linked the same way when the user or the ingest says so; its `only_keep`, when the user gave none, is the earlier version's, and it proposes the changed lines to each brain-owned Document of the earlier version (0049). `brain source diff` (cli.md §5.19) gives the lines that changed, and the ingest proposes only what changed. A pulled message, row or Drive file whose text goes back to an earlier version's is a new version too (0.21.0, 0150 §2, 0161; cli.md §5.5). A meeting's `source` keeps naming the first version; the latest is found by following `replaces` forward. A capture read again keeps its Inbox row: the row's Brain ID moves to the new source, and the replaced one keeps its `notion` (the same page). So does a checked row read again (0098). A task page kept again after it changed is a new `task` source with `replaces` too; it has no row (0100, capture-and-review §13.5).
 
 **Linked repos and attachments (0042):** a file from a linked repo is a `file:` source keyed by the hash of its bytes at `commit`, with `kind: document`; its `file_name` is the last segment of `repo_path`. A file attached in Notion is a `file:` source with `attached_to`; it has no Inbox row of its own (cli.md §5.14.4). `digest`, `notion_text` and `notion_parts` are refused on a `minutes` or `capture` source and on one with `attached_to`, which have no brain-written Inbox body. An attached file is still read whole into its own source, and Keep as document on its row makes a Document from that file's text, not from the capture's (0049).
 
@@ -354,6 +355,7 @@ Generated; never evidence (lint error if any note's `sources` cites a view).
 | Field | Type | Req |
 |---|---|---|
 | `view_kind` | `brief`·`decision_log`·`area_brief`·`area_read` (0.19.0)·`report`·`weekly_review` | ✔ |
+| `read_from` | list of IDs | `area_read` only (0.21.0): the notes whose changes the read was written from, sorted (§16.3.1) |
 | `project` | ID | ✔ for `brief` and `decision_log`; absent otherwise |
 | `area` | ID | ✔ for `area_brief` and `area_read`; optional for `report`; absent otherwise |
 | `as_of`, `by`, `inputs` | timestamp; `weekly`·`session`; `sha256:<64 hex>` | ✔ for `area_read` (§16.3.1); absent otherwise |
@@ -963,6 +965,8 @@ Rule codes, output format and the folders scanned are in [cli.md](cli.md) §5.10
 
 Views are rebuilt by `brain views` for every project and every area (CX-07, 0041); reports (§16.4) are not rebuilt. Inputs are canonical notes only, in the form the exclusion rule leaves them (cli.md §5.9). All links are relative to the view file. Dates render as stored. Every item line links to the note it came from (headings and `- None` lines have no link), except a note in the awaiting-cleanup form (cli.md §5.13): wherever a line would show `[<title>](<path>)` for it, it shows `<type> <id>, title withheld: awaiting cleanup`, with no link, and the note is not added to `generated_from`; it sorts as an empty title. The view's frontmatter `title` is `<project title> — brief`, `<project title> — decision log` or `<area title> — brief`; the body has no heading of its own. Its layout is: one blank line, the generated block, one blank line, the user block. Inside the generated block, sections are separated by one blank line.
 
+**A note that stays on your computer** (`reach`, 0.21.0; [eligibility.md](eligibility.md) §18) makes no line, adds to no count and isn't named in a view of a project or area that is published; a fact whose value is such a person has no line. The views of a project or area that itself stays on your computer show everything.
+
 **Idempotence:** if the new generated block and `generated_from` equal the current ones, the file is not rewritten (so `generated_at` only changes when content changes). `generated_from` is the project's id plus the id of every note that produced an item line and of every source a line names (§16.1, "Whose it is"), sorted.
 
 ### 16.1 `brief.md` (`view_kind: brief`)
@@ -982,7 +986,7 @@ The generated block contains these sections in this order; a section with no ite
 - **Section 4:** in place of `accepted`: `- 2026-12-05 — [Use Stripe](<path>) (from Vendor report)`. `provisional` and `contested` follow it, since they say something the document doesn't: `(from Vendor report, contested)`.
 - **Section 5:** in the question's label: `(from Vendor report)`, and on a risk `(risk, from Vendor report)`.
 - **`<document>`** is the `title` of the source it was taken from: the note's `sources` of kind `document`. A source has no author field, so no author is named. The title is on one line, as plain text with its brackets escaped; one over 50 characters is cut at the last word that fits, with `…`.
-- **With no clear title** it is `someone else's document`: when no source of the note is a `document`, when its document sources have different titles (two versions with one title are one document), or when the exclusion rule leaves the source or its title out.
+- **With no clear title** it is `someone else's document`: when no source of the note is a `document`, when its document sources have different titles (two versions with one title are one document), when the exclusion rule leaves the source or its title out, or when a published view would name a source that stays on your computer (`reach`, §16).
 - The source is not linked. When its title is shown, its id is in `generated_from`, so the view is withheld if you exclude that source later (cli.md §5.13.1).
 
 6. `## Recent meetings` — meetings whose `projects` contains the project; sorted by `date` descending, then id; at most 5: `- <date> — [<title>](<path>)`.
@@ -1018,7 +1022,7 @@ One per area, rebuilt with the project views; `<area slug>` is the slug of the a
 
 The brain's read of one area: the first part of the area's brief, written by the model once a week by the weekly review run and on request in a session (weekly-review.md §16), never by a catch-up and never by `brain views`. One file per area, replaced whole; Git keeps the earlier ones. `brain area brief` (cli.md §5.40) is its only writer. It is a view: never evidence, never ingested, searched, recalled or cited, and it changes no knowledge (0121 §4).
 
-**Frontmatter:** `type: view`, `view_kind: area_read`, `title` `<area title> — read`, `area`, `as_of` (the run's time, UTC), `by` (`weekly` or `session`), `inputs` (the hash of what the read rests on, cli.md §5.40 `area read`), `generated_from` (the area's id plus every note the read's lines name, sorted), `generated_at`.
+**Frontmatter:** `type: view`, `view_kind: area_read`, `title` `<area title> — read`, `area`, `as_of` (the run's time, UTC), `by` (`weekly` or `session`), `inputs` (the hash of what the read rests on, cli.md §5.40 `area read`), `generated_from` (the area's id plus every note the read's lines name, sorted), `read_from` (0.21.0: the ids of the `changes` the read was written from, sorted), `generated_at`.
 
 **Body (normative;** `{…}` filled in; a line with nothing to show is left out, except Highlights and Recommendation):
 

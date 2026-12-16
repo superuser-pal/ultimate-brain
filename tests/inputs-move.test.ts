@@ -74,6 +74,18 @@ async function assertRefused(world: World, file: string, code: string, ...option
   return reply.error;
 }
 
+test("a file whose source stays on this computer leaves the queue like any other (eligibility.md §18)", async (context) => {
+  const world = await newWorld(context);
+  const id = await writeSource(world, "kept here");
+  const path = (await readdir(join(world.dir, "sources"), { recursive: true })).find((name) => name.endsWith(`.md`) && name.includes("a-document"))!;
+  const file = join(world.dir, "sources", path);
+  const text = await readFile(file, "utf8");
+  assert.ok(text.includes(`id: ${id}\n`));
+  await writeFile(file, text.replace(`id: ${id}\n`, `id: ${id}\nreach: local\n`));
+  await writeFile(join(world.drop, "plan.txt"), "kept here");
+  assert.deepEqual(await move(world, "plan.txt"), { moved: true, to: "processed/plan.txt" });
+});
+
 test("a taken-in file moves to processed/ whole, by its name, its full path or ~, and the brain's files don't change", async (context) => {
   const world = await newWorld(context);
   for (const text of ["one", "two", "three"]) await writeSource(world, text);

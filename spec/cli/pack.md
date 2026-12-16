@@ -53,6 +53,7 @@ The key layer is what matters day to day ([design principle 8](../../docs/design
 - **A new item rises by the user's agreement only** (0116 §4): a draft is never in, and a person comes in when an agreed change puts them on an active project.
 - **What someone else's document says stays out** (0.20.0, CC-550, #649; [0112](../../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10, [capture-and-review.md](../capture-and-review.md) §15.3): a decision with a `stance` (`fact` or `conclusion`, schema §4) and a question with `stance` `recommendation` are out, as a draft is. The pack's line says neither whose it is nor where it came from, so in an app's project it would read as yours. The filters, order and limits apply to the rest: a decision left out frees its place for the next one.
 - **An excluded note is out,** whatever the table says: eligibility.md §2, and §6 rule 3 for one excluded in part.
+- **A note that stays on your computer is out** (`reach: local`, 0.21.0; eligibility.md §18), and isn't counted as left out.
 - **Out by their kind:** sources, meetings, Documents, reports and every view, the area's read and a brief's user block included. The pack is built from the notes a brief is built from, never from the brief.
 - **Tasks are not in a pack:** they live in Notion, which the CLI doesn't read. What is next is a project's end date, its key facts and its open questions.
 

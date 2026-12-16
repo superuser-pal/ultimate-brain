@@ -1,6 +1,5 @@
 import { checkRunsAt, checksPassed, command, fail, readinessProblems, REVIEW_OVERRIDE_NOTE, sleep, tryCommand } from "./common.mjs";
 
-// GitHub computes mergeability lazily: ask again every 2 s for up to 20 s while it says UNKNOWN. Tests shorten the interval.
 const POLL_MS = Number(process.env.UB_MERGEABLE_POLL_MS ?? 2000);
 const POLLS = 10;
 

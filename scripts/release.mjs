@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { releaseProblems as commentProblems } from "./comments.mjs";
 import { ciWorkflowState, command, donePrNumbers, fail, isPrerelease, ROOT, sleep, taskEntries, tryCommand } from "./common.mjs";
 
-// A CI run that is queued, running or not yet created for HEAD is waited for: every 20 s, up to 10 minutes. Tests shorten both.
 const CI_POLL_MS = Number(process.env.UB_CI_POLL_MS ?? 20000);
 const CI_POLLS = Number(process.env.UB_CI_POLLS ?? 30);
 
@@ -21,19 +20,16 @@ else {
   if (tryCommand("git", ["branch", "--show-current"]).stdout !== "main") failures.push("must run on main");
   if (command("git", ["status", "--porcelain"]) !== "") failures.push("working tree is not clean");
   if (command("git", ["rev-parse", "HEAD"]) !== command("git", ["rev-parse", "origin/main"])) failures.push("HEAD is not level with origin/main");
-  // The vendoring PR may already have set package.json to the release it lands in (spec/skills-delivery.md §9.4).
   const held = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")).version;
   if (comparePrecedence(version, held) < 0 && !(isPrerelease(version) && !isPrerelease(held) && version.split("-")[0] === held)) {
     failures.push(`package.json is already ${held}; release ${held} or later`);
   }
   const entries = taskEntries();
   const tasks = entries.filter((entry) => entry.release === version && entry.status !== "dropped");
-  // A prerelease ships the work of its release: 0.4.0-rc.1 counts the rows of 0.4.0 (#250: 0.10.1 was published with none).
   const base = version.split("-")[0];
   if (!entries.some((entry) => entry.status !== "dropped" && (entry.release === version || entry.release === base))) {
     failures.push(`no task has **Release:** ${version}; merge its PR first`);
   }
-  // Work of a later release already on main would ship in this one (F-0001); a release with a dated CHANGELOG section is out, and a development-only row ships nothing.
   const ahead = laterWork(entries, base);
   if (ahead.length > 0 && partialReason === undefined) {
     const lowest = ahead.map((entry) => entry.release).sort(comparePrecedence)[0];
@@ -54,7 +50,6 @@ else {
     return runs.ok ? ciWorkflowState(runs.stdout) : "unreadable";
   };
   let ci = ciState();
-  // Waiting only makes sense when nothing else already refuses the release. A failed read is retried like a pending run (a transient gh error).
   const waiting = () => ci === "pending" || ci === "missing" || (ci === "unreadable" && repo.ok);
   for (let poll = 0; poll < CI_POLLS && failures.length === 0 && waiting(); poll++) {
     if (poll === 0) process.stderr.write("Waiting for CI on HEAD…\n");
@@ -66,7 +61,6 @@ else {
     const result = tryCommand(program, args, { stdio: "inherit" });
     if (!result.ok) failures.push(`${program} ${args.join(" ")} failed`);
   }
-  // The skills gate runs after npm test, whose pretest checks the vendored snapshot offline; the gate adds the online check (spec/skills-delivery.md §9.8, §11.3).
   const skills = gatesSkills(version) ? skillsGate(version, repo.ok && repo.stdout !== "" ? repo.stdout : undefined, dryRun) : { problems: [] };
   failures.push(...skills.problems);
   if (failures.length > 0) fail(`Release refused: ${failures.join("; ")}`);
@@ -98,7 +92,6 @@ else {
   }
 }
 
-/** `<version> [--dry-run] [--allow-partial "<reason>" | --allow-partial=<reason>]`, in any order; `usage` when anything else is given or a reason is blank. */
 function parseArguments(args) {
   const parsed = { version: undefined, dryRun: false, partialReason: undefined, usage: false };
   for (let index = 0; index < args.length; index += 1) {
@@ -116,7 +109,6 @@ function parseArguments(args) {
   return parsed;
 }
 
-/** `done` tasks of a release above `base` that CHANGELOG.md has no dated section for, leaving out `development only` rows. */
 function laterWork(entries, base) {
   const changelogPath = resolve(ROOT, "CHANGELOG.md");
   const changelog = existsSync(changelogPath) ? readFileSync(changelogPath, "utf8") : "";
@@ -127,7 +119,6 @@ function laterWork(entries, base) {
 
 function described(entry) { return `${entry.id} (${entry.release})`; }
 
-/** SemVer 2.0.0 precedence of two `x.y.z[-pre]` versions, as src/lib/skills-range.ts orders them: negative when `left` is lower. */
 function comparePrecedence(left, right) {
   const parse = (value) => { const [core, pre] = value.split(/-(.*)/s); return { core: core.split(".").map(Number), pre: pre === undefined ? [] : pre.split(".") }; };
   const [a, b] = [parse(left), parse(right)];
@@ -144,8 +135,6 @@ function comparePrecedence(left, right) {
   return a.pre.length - b.pre.length;
 }
 
-/** npm must be logged in as an owner of the package, so a publish can't fail after the commit and tag (0.8.0 did: E404 from another account). */
-/** A version that is already tagged here or on origin, or already on npm, can't be released again: the commit would be made and the tag would fail. */
 function existingRelease(version) {
   const problems = [];
   if (tryCommand("git", ["tag", "-l", `v${version}`]).stdout) problems.push(`tag v${version} already exists here`);
@@ -160,22 +149,16 @@ function npmProblems() {
   const user = tryCommand("npm", ["whoami"]);
   if (!user.ok || user.stdout === "") return [`npm is not logged in (npm whoami: ${user.ok ? "no user" : user.message.split("\n")[0]}); run npm login`];
   const owners = tryCommand("npm", ["owner", "ls", name]);
-  // A package that was never published has no owners yet.
   if (!owners.ok) return /E404|404 Not Found/.test(owners.message) ? [] : [`cannot read the npm owners of ${name}: ${owners.message.split("\n")[0]}`];
   const names = owners.stdout.split("\n").map((line) => line.split(" ")[0]);
   return names.includes(user.stdout) ? [] : [`npm user ${user.stdout} is not an owner of ${name} (owners: ${names.filter(Boolean).join(", ")}); npm logout, then npm login as an owner`];
 }
 
-/** From 0.9.0 on a release checks skill updates and records its tested skills (spec/skills-delivery.md §11); earlier ones have no package snapshot. */
 function gatesSkills(version) {
   const [major, minor] = version.split(".").map(Number);
   return major > 0 || minor >= 9;
 }
 
-/**
- * Runs the skills-integration check with the release rules (§11.3, §9.8), printing its warnings: `{ problems, line }`, where `line` is the CHANGELOG's
- * `Skills:` line (§11.1): the vendored snapshot's name and version. (A phase A manifest, which the gate now refuses, carried the released version.)
- */
 function skillsGate(version, repo, dryRun) {
   const script = fileURLToPath(new URL("./skills-integration.mjs", import.meta.url));
   const args = ["--no-warnings", "--experimental-strip-types", script, "--json", "--root", ROOT, "--release", version, ...(repo === undefined ? [] : ["--repo", repo]), ...(dryRun ? ["--dry-run"] : [])];
