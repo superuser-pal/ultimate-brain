@@ -30,11 +30,12 @@ They keep the layer compact. Each is computed from the brain's files alone, on a
 |---|---|---|---|
 | `project-ended` | the project's end date (`notion_fields.dates.end`) is before today | `<title> ended on <D Mon> and is still active.` | its Status or its date, in Notion |
 | `project-idle` | `project_stalled` fires on it, computed with no Notion read ([assistant.md](../assistant.md) §3.3: 21 days) and not `project-ended` | `Nothing done or mentioned in <title> for <n> days.` | its Status, in Notion |
-| `brief-old` | an Area's or project's note was last changed 60 or more days before the newest reviewed decision or meeting that belongs to it | `<title> has newer decisions than its summary.` | the summary: a proposal, decided in the session |
-| `person-quiet` | no meeting, decision or source of the last 60 days names them (`attendees`, `people` or `deciders`) | `No meeting or note with <title> for <n> days.` | the people of the project: a proposal |
+| `brief-old` | an Area's or project's note was last changed (`updated`) 60 or more days before the newest reviewed decision or meeting that belongs to it, as §5.48.1 says what belongs to an Area or a project | `<title> has newer decisions than its summary.` | the summary: a proposal, decided in the session |
+| `person-quiet` | the newest meeting, decision or source that names them (`attendees`, `people` or `deciders`) is 60 or more days old; with none, their own note is (`created`) | `No meeting or note with <title> for <n> days.` | the people of the project: a proposal |
 | `memory-old` | the memory's `updated` is 180 or more days ago | `You approved "<text>" on <D Mon YYYY>: still true?` | yes keeps it, with today's `updated`; otherwise §6.2 of memory.md |
 
 - An item can have several. They are listed in the table's order, then by title, then id.
+- **An excluded note counts for nothing:** the dates come from the notes the eligibility rule lets through, so a check never hints at one it keeps out. A finding the user dismissed in the assistant still shows here: this list is asked for, and says what is.
 - **A check only says.** It writes no proposal, dismisses nothing and changes nothing. The weekly report doesn't list them one by one: its line counts them, and "show my key layer" names them.
 - **A rule nobody applies is not checked.** A session and a run read every rule of "My rules" whole and nothing records which one they applied, so the program can't tell. The rules are shown so the user can judge.
 
