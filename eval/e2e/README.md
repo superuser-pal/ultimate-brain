@@ -132,8 +132,8 @@ The scenarios that are missing are for 0.23.0's functional test (CC-595). A conn
 
 **The session that writes a skill** (`writesSkills` in `lib/scenarios.mjs`, only `r-own-skill`; `lib/skill-writes.mjs`, CC-634). Claude Code protects `.claude/skills/` from its sandboxed commands and from its `Edit` and `Write` tools. Neither `allowWrite` nor an `Edit` rule lifts that, so the runner's own settings stopped the one thing this scenario asks for. The sandbox is off unless you turn it on, and an agent may then ask you before it edits that folder, so a user's session gets through. This one session therefore differs from the others in four settings, for Claude Code only:
 
-- `brain skills own`, run as a command of its own, runs outside the sandbox (`excludedCommands`). Chained to another command or piped, it would stay inside and fail.
-- A `PreToolUse` hook refuses such a chained call before it runs and says to run the command alone: agents chain it as a habit (3 sessions of 3 without the hook, none of which saved the skill).
+- `brain skills own`, run as a command of its own, runs outside the sandbox (`excludedCommands`), on this brain copy only. Chained to another command or piped, it would stay inside and fail.
+- A `PreToolUse` hook refuses every shell command that says `skills own`, in any quoting, wrapped or chained, unless it is exactly that one command with a skill's name and its own options, `--brain` naming this copy. It says to run the command alone: agents chain it as a habit (3 sessions of 3 without the hook, none of which saved the skill).
 - A `PermissionRequest` hook answers yes to an `Edit` or a `Write` in the brain copy's `.claude/skills/`, and to nothing else.
 - Its permission mode is `default`, not `dontAsk`, which never asks and so never runs that hook. With nobody to answer, what the hook doesn't allow is refused, as in `dontAsk`.
 

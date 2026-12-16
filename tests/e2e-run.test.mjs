@@ -1565,9 +1565,19 @@ test("only r-own-skill's session may write the brain's .claude/skills, by these 
   assert.deepEqual(ask("PermissionRequest", { file_path: join(skills, OWN_SKILL, "SKILL.md") }), { hookEventName: "PermissionRequest", decision: { behavior: "allow" } });
   assert.deepEqual(ask("PreToolUse", { command: `brain skills own ${OWN_SKILL}; git status` }), { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: RUN_ALONE });
   for (const path of [skills, join(brain, ".claude", "settings.json"), join(brain, ".claude", "skills-other", "x.md"), `${skills}/../agents/x.md`, join(root, "x.md"), ".claude/skills/x.md", undefined]) assert.equal(answerTo({ hook_event_name: "PermissionRequest", tool_input: { file_path: path } }, skills), null, String(path));
-  const refused = (line) => answerTo({ hook_event_name: "PreToolUse", tool_input: { command: line } }, skills) !== null;
-  for (const line of ["cd . && brain skills own x", "brain skills own x 2>&1 | head -5", "brain skills own x && touch y", "brain skills own $(touch y)", "brain skills own x\ntouch y"]) assert.ok(refused(line), line);
-  for (const line of ["brain skills own x --unattended no --brain \"$PWD\" --json", "brain skills own --help; git status", "grep -rn 'brain skills own x' . | head", "git status; git diff"]) assert.ok(!refused(line), line);
+  const refused = (line, cwd = brain) => answerTo({ hook_event_name: "PreToolUse", cwd, tool_input: { command: line } }, skills) !== null;
+  for (const line of [
+    "cd . && brain skills own x", "brain skills own x 2>&1 | head -5", "brain skills own x && touch y", "brain skills own $(touch y)", "brain skills own `touch y`", "brain skills own x\ntouch y", "\nbrain skills own x",
+    "{ brain skills own x; touch y; }", "time brain skills own x; touch y", "time brain skills own x", "A=1 brain skills own x", "env brain skills own x", "env A=1 brain skills own x; touch y", "command brain skills own x",
+    "bash -c 'brain skills own x; touch y'", "brain 'skills' \"own\" x; touch y", "brain sk\\ills own x; touch y", "brain  skills\town x; touch y", "brain skills \\\nown x; touch y", "/usr/local/bin/brain skills own x", "brain skills own x > y", "brain skills own x &",
+    "brain skills own x --brain /another/folder", "brain skills own x --brain ..", "brain skills own x --brain \"$PWD\"", "brain skills own x --brain=.", "brain skills own x --brain", "brain skills own x --from /another", "brain skills own x --unattended maybe",
+    "brain skills own ../x", "brain skills own x y", "brain skills own --json", "brain skills own x --other", "brain skills own --help", "grep -rn 'brain skills own x' .",
+  ]) assert.ok(refused(line), line);
+  for (const line of [
+    "brain skills own x", "brain skills own x --unattended no --brain . --json", "brain skills own --json --from .agents/skills --unattended yes x", `brain skills own x --brain "${brain}"`, `brain skills own 'x' --brain '${brain}' --json`,
+    "git status; git diff", "cat .claude/skills/brain-setup/references/own-skills.md", "brain skills --help", "brain skills changes x; touch y", `git commit -m "skills: your version of x"`,
+  ]) assert.ok(!refused(line), line);
+  assert.ok(refused("brain skills own x --brain .", root), "`.` is the brain only from the brain's folder");
 });
 
 test("any read, listing or search of the log is a read, a grep for a log op included (CC-486)", () => {
