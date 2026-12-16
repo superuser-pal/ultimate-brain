@@ -149,7 +149,7 @@ function notionPlace({ config, snapshot, notionFailed }: PlacesRequest): ListedP
   return place("notion", "listed", inputs.rows.map((row) => readyInput(row, snapshot.bound.read_from)));
 }
 
-async function hashFile(path: string): Promise<string> {
+export async function hashFile(path: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest("hex");
