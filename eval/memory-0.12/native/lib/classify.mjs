@@ -324,6 +324,27 @@ function brainPath(path, ctx) {
   return brainPathIn(real(path), roots, ctx, path)?.access === "state" ? hit : { ...hit, access: "note" };
 }
 
+const RUN_STATE_GLOB = /^(?:_weekly|_connected)\/[^/]*[*?[][^/]*$/;
+
+function namesMatching(glob, folder, { list }) {
+  if (glob.startsWith(".") || glob.includes("[:")) return null;
+  try {
+    const pattern = new RegExp(`^${globSource(glob)}$`, "s");
+    return list(folder).filter((name) => !name.startsWith(".") && pattern.test(name));
+  } catch { return null; }
+}
+
+function shellPath(path, ctx) {
+  const hit = brainPath(path, ctx);
+  if (!hit || hit.access === "intake" || !RUN_STATE_GLOB.test(hit.rel)) return hit;
+  const folder = dirname(path);
+  if (!filesOf(ctx).exists(folder)) return hit;
+  const names = namesMatching(basename(path), folder, filesOf(ctx));
+  if (names?.length === 0) return hit;
+  const onlyState = names?.every((name) => brainPath(join(folder, name), ctx)?.access === "state") ?? false;
+  return { ...hit, access: onlyState ? "state" : "note" };
+}
+
 function brainPathIn(path, roots, ctx, named = path) {
   for (const root of roots) {
     const rel = under(root, path);
@@ -417,6 +438,24 @@ function showReads(rest, flags, isCommit) {
   return rest.some((w) => !w.startsWith("-") && !(isCommit?.(w) ?? false));
 }
 
+const LOG_LIST_LIMIT = 10;
+const LOG_COUNT = /^(?:-n?|--max-count=)(\d+)$/;
+const LOG_LINE = /^(--oneline|--format=.*|--pretty(=.*)?|--date=.*|--abbrev-commit|--decorate(=.*)?|--graph|--no-color|--no-merges|--shortstat)$/;
+
+function logReads(rest, flags, isCommit) {
+  if (flags.some((w) => PATCH.test(w))) return true;
+  if (!flags.some((w) => LISTED.test(w))) return false;
+  const counts = [];
+  for (let k = 0; k < rest.length; k++) {
+    const word = rest[k] === "-n" ? `-n${rest[++k] ?? ""}` : rest[k];
+    const count = LOG_COUNT.exec(word)?.[1];
+    if (count) { counts.push(Number(count)); continue; }
+    if (LISTED.test(word) || LOG_LINE.test(word)) continue;
+    if (/^[-^]/.test(word) || !(isCommit?.(word) ?? false)) return true;
+  }
+  return !counts.length || counts.some((count) => count > LOG_LIST_LIMIT);
+}
+
 function stashReads(rest) {
   const action = rest.find((w) => !w.startsWith("-"));
   if (action === undefined || STASH_BOOKKEEPING.has(action)) return rest.some((w) => w === "-p" || w === "--patch");
@@ -478,7 +517,7 @@ export function readsCwd(words, program, opts = {}) {
     }
     if (sub === "stash") return stashReads(rest);
     if (sub === "show") return showReads(rest, flags, opts.isCommit);
-    if (sub === "log") return flags.some((w) => PATCH.test(w) || LISTED.test(w));
+    if (sub === "log") return logReads(rest, flags, opts.isCommit);
     if (sub === "ls-files") return lsFilesReads(rest, opts.pathKind);
     return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status)$/.test(w)));
   }
@@ -696,7 +735,7 @@ function classifyShell(script, ctx) {
         // The brain session: a here-string is text, and a write (`>`, `>>`) reads nothing (CC-447).
         if (implicit && (r.op === "<<<" || r.op.startsWith(">"))) continue;
         if (implicit && r.target.includes("\u0000")) continue;
-        const hit = brainPath(absolute(r.target, cwd), ctx);
+        const hit = shellPath(absolute(r.target, cwd), ctx);
         if (hit) hits.push({ ...hit, by: `${program ?? ""} ${r.op} ${r.target}`.trim() });
       }
       if (implicit && words[0] === "for" && words[2] === "in") loops[words[1]] = words.slice(3).flatMap(loopWords);
@@ -732,7 +771,7 @@ function classifyShell(script, ctx) {
       for (const arg of args) {
         // In the brain session, a relative word that names nothing there is not a path (`head -c 600`, an inline script).
         if (implicit && (arg.includes("\u0000") || (!isAbsolute(arg) && notAPath(arg, at, filesOf(ctx))))) continue;
-        const hit = brainPath(absolute(arg, at), ctx);
+        const hit = shellPath(absolute(arg, at), ctx);
         if (hit) { hits.push({ ...hit, by: program }); named.add(arg); }
       }
       // A brain path inside a word: an interpreter's inline script (`python3 -c "open('/…/brain/a.md')"`,
