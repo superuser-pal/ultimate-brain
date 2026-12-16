@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import { test } from "node:test";
 
 import { findCandidates, findMemories, keyLayer, listReach, openingPack, readInFull, type AnswerCaller } from "../src/lib/answers.ts";
@@ -13,6 +13,12 @@ import { configure, withDatabases } from "./weekly-world.ts";
 
 const BROKEN_PATH = "knowledge/decisions/2026-12-01-salary-is-zebra95k.md";
 const BROKEN_NOTE = "---\nid: dec-brkn0001\ntype: decision\ntitle: Salary is ZEBRA95k: from May\nlifecycle: reviewed\n---\nThe zebra95k salary starts in May.\n";
+
+async function filesOf(dir: string): Promise<Map<string, string>> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  const paths = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)).filter((path) => !relative(dir, path).split(sep).includes(".git")).sort();
+  return new Map(await Promise.all(paths.map(async (path) => [relative(dir, path).split(sep).join("/"), await readFile(path, "utf8")] as const)));
+}
 
 async function bothOutputs(args: readonly string[], home?: string): Promise<{ normal: string; json: string; warnings: unknown[] }> {
   const normal = await brain(args, home);
@@ -212,4 +218,27 @@ test("recall --list says when an Area or a memory it can't read may be missing, 
     assert.doesNotMatch(output.normal + output.json, /zebra|salary|brkn0001/i, path);
     await rm(join(dir, path));
   }
+});
+
+test("a question changes no knowledge: the home brain gains one log line of counts, and a linked repository writes nothing (log.md §5.11)", async (context) => {
+  const { dir, repo } = await answersWorld(context);
+  const before = await filesOf(dir);
+  const repoBefore = await filesOf(repo);
+
+  for (const where of [["--brain", dir, "--repo", repo], ["--brain", dir]]) {
+    for (const args of [["query", "--candidates", "vendor database"], ["query", "--read", INPUT], ["recall", "--pack"]]) await brain([...args, ...where, "--json"]);
+  }
+  assert.deepEqual(await filesOf(dir), before, "reading for an answer writes nothing in the brain");
+  assert.deepEqual(await filesOf(repo), repoBefore, "nor in the linked repository");
+
+  const logged = await brain(["log", "query", "-", "notes_read=3", "seconds=41", "--brain", dir, "--now", "2027-01-02T03:04:05Z", "--json"]);
+  assert.equal(logged.code, 0, logged.stdout);
+  assert.equal(logged.json.data.line, '- 2027-01-02T03:04:05Z query - "" notes_read=3 seconds=41');
+  const after = await filesOf(dir);
+  assert.deepEqual([...after.keys()].filter((path) => after.get(path) !== before.get(path)), [logged.json.data.path], "only the log changed");
+
+  const skill = await readFile(join(import.meta.dirname, "../.agents/skills/brain-query/SKILL.md"), "utf8");
+  const step = skill.split("\n").find((line) => line.includes("`brain log query -"))!;
+  assert.match(step, /from the brain repo only/);
+  assert.match(step, /In a linked repo, skip this step/);
 });
