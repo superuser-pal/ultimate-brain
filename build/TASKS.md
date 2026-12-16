@@ -154,13 +154,13 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
-| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
+| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `done` (#736) |
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `done` (#732) |
 | CC-603 | A failed upgrade or link is checked to be put back (#733) | `spec/cli/`, `src/`, `tests/` | after CC-582 and CC-456 | `in progress` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
 | CC-584 | Labelled mail waits when its reader can't start (AR-11) | `spec/capture-and-review.md`, `eval/e2e/`, the fork | before CC-527 | `done` (#726) |
-| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `todo` |
+| CC-585 | The upgrade's Git safeguards proven on the package (AR-07) | `tests/`, `scripts/`, `src/` if a fault is left | after CC-539, result on the candidate | `done` (#735) |
 | CC-586 | The documents say what the product does (AR-08) | `spec/`, `docs/`, `tests/` | before CC-527 | `done` (#734) |
 | CC-587 | Each connector has a test only it could fail (AR-18) | `eval/e2e/`, `tests/` | after CC-462 and CC-523 | `done` (#729) |
 | CC-588 | The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) | this plan, the PR body | after CC-584, CC-586 and CC-587 | `todo` |
@@ -451,7 +451,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - The timing question on 0118 §1 is visible to the release owner.
 - Only `build/TASKS.md` and `docs/roadmap.md` change. `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-580 · Each decision number is used once (AR-20) · `todo`
+### CC-580 · Each decision number is used once (AR-20) · `done` (#736)
 **Release:** 0.21.0
 **Changelog:** development only: a pull request that gives two decisions the same number fails its checks, with both files named.
 **Output:** Two accepted decisions would share 0148 if #687 merged as it stands.
@@ -525,7 +525,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
-### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `todo`
+### CC-585 · The upgrade's Git safeguards are proven on the package (AR-07) · `done` (#735)
 **Release:** 0.21.0
 **Changelog:** `brain upgrade` changes nothing when it can't tell the state of your Git repository, and still works in a folder that has none.
 **Output:** CC-539 made a failed read a failure. This task proves it on the packed CLI before the finding closes. Write one package-level check per case, run it on the 0.21.0 candidate and fix any failure left within this scope. An unknown Git state stops the upgrade before any change. A verified folder without Git keeps today's behavior.

@@ -77,6 +77,19 @@ export function repeatedTableRowProblem(baseFiles, headFiles) {
   return `PR has more than one table row for ${repeated.map(([id, lines]) => `${id} (${lines.join(", ")})`).join("; ")}: keep one row per task`;
 }
 
+export function sharedDecisionNumberProblem({ start, main, head }) {
+  const [inStart, inMain, inHead] = [start, main, head].map((paths) => new Set(paths));
+  const merged = [...new Set([...main, ...head])].filter((path) => !inStart.has(path) || (inMain.has(path) && inHead.has(path)));
+  const byNumber = new Map();
+  for (const path of merged.sort()) {
+    const number = /^decisions\/(\d{4})-[^/]*\.md$/.exec(path)?.[1];
+    if (number !== undefined) byNumber.set(number, [...(byNumber.get(number) ?? []), path]);
+  }
+  const shared = [...byNumber].filter(([, paths]) => paths.length > 1 && paths.some((path) => !inMain.has(path)));
+  if (shared.length === 0) return undefined;
+  return `PR merged into main has more than one decision numbered ${shared.map(([number, paths]) => `${number} (${paths.join(", ")})`).join("; ")}: take a free number (node scripts/task.mjs next-id)`;
+}
+
 export function slug(value) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
