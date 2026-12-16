@@ -4,7 +4,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 
 A program on the user's computer through which Claude Desktop reads the brain and adds to it. It speaks the Model Context Protocol (MCP) over standard input and output, and Claude Desktop starts it. It is no `brain` command and no other app is registered with it: Claude Code and Codex keep the CLI and the skills (0125 Q7). There is no server reachable from the internet (0123 §4).
 
-**The rule sits inside the server** (0142 §8). It reads only through the answer module ([eligibility.md](../eligibility.md) §3), writes only a capture (§5.54.6), and calls no other part of the CLI that reads or writes a note. It opens no network connection and starts no process. What Claude Desktop reads, it sends to its model; that is what the `claude-desktop` switch lets through (§5.44).
+**The rule sits inside the server** (0142 §8). It reads only through the answer module ([eligibility.md](../eligibility.md) §3), writes only a capture (§5.54.6) and the count of the memories it delivered (§5.54.1 step 8), and calls no other part of the CLI that reads or writes a note. It opens no network connection and starts no process. What Claude Desktop reads, it sends to its model; that is what the `claude-desktop` switch lets through (§5.44).
 
 #### 5.54.1 On every call
 
@@ -17,12 +17,13 @@ In this order, on every call of every tool, Capture included. The first check th
 5. **The version** (§5.54.7).
 6. The read, or the capture.
 7. **The private-content scan** on the answer (§5.54.5).
+8. **The count** of the memories in the answer, once per call ([memory.md](../memory.md) §9): only what is sent. Nothing that happens in it changes the answer.
 
 Nothing is kept between calls: no note, no answer, no permission. So a switch turned off, a note excluded or a memory archived counts from the next call.
 
 **The caller** is the brain itself ([memory.md](../memory.md) §2.1): no project, Area or stacks, so only `general` memories reach it, and no tool takes a project as its caller. A project named in a question only helps the search.
 
-**What it leaves behind:** nothing in the brain. On standard error, one line per call: the time, the tool, `ok` or the error code, and the milliseconds; never a question, a title, an id or a path. Standard output carries protocol messages only ([stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio): "The server MUST NOT write anything to its `stdout` that is not a valid MCP message", read 2026-12-15).
+**What it leaves behind:** nothing in the brain, with one exception: the count of step 8, in `_runs/memory-deliveries.json`, on this computer only. On standard error, one line per call: the time, the tool, `ok` or the error code, and the milliseconds; never a question, a title, an id or a path. Standard output carries protocol messages only ([stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio): "The server MUST NOT write anything to its `stdout` that is not a valid MCP message", read 2026-12-15).
 
 #### 5.54.2 The tools
 
@@ -161,8 +162,8 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 - **A capture that was saved is never reported as an error.** When `near` can't be worked out, it is left out and `near_error` holds the code.
 
 **In the next session.** `brain status` counts what waits (`captures`, §5.2) and warns with the key `captures-waiting`. The session shows each capture: its title, when it was saved, that it came from Claude Desktop, and its text, whole up to 300 words and then its start. Then it asks which to take in. Reading the file is initial intake (eligibility.md §10).
-- **Yes:** the session takes it in as any file the user names (`inputs list --file`, §5.50), with its own ingest, preview and yes, and moves it to `processed/`. The source's `kind` is `chat`, and its text begins `Captured in Claude Desktop on <D Mon YYYY>.`, so where it came from stays with it.
-- **No:** the file is moved to `skipped/`. Nothing enters the brain.
+- **Yes:** the session takes it in as any file the user names (`inputs list --file`, §5.50), with its own ingest, preview and yes, and then runs `brain inputs move` (§5.50.8), which moves it to `processed/`. The source's `kind` is `chat`, and its text begins `Captured in Claude Desktop on <D Mon YYYY>.`, so where it came from stays with it.
+- **No:** the session runs `brain inputs move <file> --skipped`, which moves it to `skipped/`. Nothing enters the brain.
 - **Later:** it stays and is shown again.
 
 **No scheduled run takes one in, moves one or asks about one:** a run's inputs are the files at the drop folder's top level, and it reads transcripts from `meetings/` (§6.1). Every other subfolder, this one included, is never an input (§5.50.2). It lands underneath and rises into the key layer only as any other source does (0116 §4).
@@ -211,6 +212,4 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.9 Where later work hooks in
 
-Places only; each is settled in its own task.
 - **The `reach` field** ([0157](../../decisions/0157-one-field-keeps-a-note-on-your-computer.md)) is in the answer module, applied after eligibility.md §2 and before any term is counted. `read_note` on such a note answers `NOTE_WITHHELD`, `not_eligible` (§5.54.8). The whole rule: [eligibility.md](../eligibility.md) §18.
-- **The count of a memory's use (CC-537)** has its place in the answer module, which knows which memories a call returned and for which caller. Only the server knows whether the scan then let the answer out: the point after §5.54.1's step 7 can tell the module. Its file would be the one exception to "nothing in the brain" above, and CC-537 writes it there.

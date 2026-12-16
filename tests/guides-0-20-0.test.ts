@@ -44,10 +44,20 @@ test("the README and the setup guide name no later source as present", async () 
   for (const path of ["README.md", "docs/setup.md"]) {
     const text = await read(path);
     assert.doesNotMatch(text, /Outlook|Microsoft Teams|Google Calendar/, path);
-    for (const line of text.split("\n").filter((line) => /Google Drive|Google Sheets|Slack|Claude Desktop/.test(line))) {
+    for (const line of text.split("\n").filter((line) => /Claude Desktop/.test(line))) {
       assert.match(line, /come?s? in 0\.21\.0/, `${path}: ${line}`);
     }
   }
+});
+
+test("the README and the setup guide give the Drive folder and the Slack channel as 0.21.0's, by the same words", async () => {
+  const [readme, setup] = await Promise.all(["README.md", "docs/setup.md"].map(read)) as [string, string];
+  for (const trigger of ["bring in my Drive folder For the brain", "pull my Drive folder", "bring in my Slack channel for-the-brain", "pull my Slack channel"]) {
+    assert.ok(readme.includes(trigger) && setup.includes(trigger), trigger);
+  }
+  for (const line of readme.split("\n").filter((line) => /Google Drive|Slack channel/.test(line))) assert.match(line, /from 0\.21\.0/, line);
+  for (const title of ["### Files in a Google Drive folder", "### Messages you forward to a Slack channel"]) assert.match(setup.slice(setup.indexOf(title)), /^### .+\n\nFrom 0\.21\.0\./, title);
+  assert.doesNotMatch(`${readme}${setup}`, /save[sd]? (?:a )?(?:Slack )?(?:items|messages) in Slack/i);
 });
 
 test("going back before 0.20.0 removes the schedule first, then goes back, then installs it again", async () => {

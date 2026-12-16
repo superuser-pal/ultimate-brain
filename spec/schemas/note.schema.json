@@ -290,7 +290,7 @@
         },
         {
           "description": "An item pulled from a connected app (0.20.0, decision 0123 §2; capture-and-review §14.2).",
-          "pattern": "^app:(gmail/[0-9A-Za-z_-]+|drive/[0-9A-Za-z_-]+|slack/[0-9A-Z]+/[0-9]+\\.[0-9]+|sheets/[A-Za-z0-9_-]{20,}/[0-9a-f]{16})$"
+          "pattern": "^app:(gmail/[0-9A-Za-z_-]+|drive/[0-9A-Za-z_-]+|slack/[0-9A-Z]+/[0-9]+\\.[0-9]+|teams/[0-9A-Za-z:._@=-]+/[0-9]+|calendar/[0-9A-Za-z_-]+|sheets/[A-Za-z0-9_-]{20,}/[0-9a-f]{16})$"
         },
         {
           "pattern": "^notion-edit$"
@@ -1261,7 +1261,7 @@
         "pulled_by": {
           "description": "0.20.0 (decision 0123 §2; capture-and-review §14): the switch the item was pulled under.",
           "type": "string",
-          "pattern": "^(gmail|drive|slack|database:[a-z0-9][a-z0-9-]*)$"
+          "pattern": "^(gmail|drive|slack|teams|calendar|database:[a-z0-9][a-z0-9-]*)$"
         },
         "keys_removed": {
           "description": "0.20.0 (capture-and-review §14.7): how many keys or tokens note new took out of the body before it was written.",
@@ -1693,6 +1693,14 @@
         {
           "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:slack/" } } },
           "then": { "properties": { "kind": { "const": "chat" }, "pulled_by": { "const": "slack" } } }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:teams/" } } },
+          "then": { "properties": { "kind": { "const": "chat" }, "pulled_by": { "const": "teams" } } }
+        },
+        {
+          "if": { "required": ["source_key"], "properties": { "source_key": { "pattern": "^app:calendar/" } } },
+          "then": { "properties": { "kind": { "const": "note" }, "pulled_by": { "const": "calendar" } } }
         },
         {
           "description": "A marked row of a connected database (0.20.0, capture-and-review §14.9.3): a notion: or app:sheets/ key, pulled under its database's switch, no Inbox row and nothing a converted input carries.",

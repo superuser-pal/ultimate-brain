@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": "evt7k2m9q4x",
+      "tags": [
+        "brain@group.calendar.example"
+      ],
+      "changed": "2026-12-04T10:00:00Z"
+    },
+    {
+      "id": "evt3b5n8r1t",
+      "tags": [
+        "brain@group.calendar.example"
+      ],
+      "changed": "2026-12-05T10:00:00Z"
+    }
+  ]
+}

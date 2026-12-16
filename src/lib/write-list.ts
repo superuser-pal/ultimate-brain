@@ -52,24 +52,12 @@ async function contentHash(root: string, path: string): Promise<string> {
   }
 }
 
-export function porcelainPaths(output: string): string[] {
-  const parts = output.split("\0");
-  const paths: string[] = [];
-  for (let index = 0; index < parts.length; index += 1) {
-    const entry = parts[index]!;
-    if (entry.length < 4) continue;
-    paths.push(entry.slice(3));
-    if (entry[0] === "R" || entry[0] === "C") {
-      const from = parts[index + 1];
-      if (from !== undefined && from !== "") paths.push(from);
-      index += 1;
-    }
-  }
-  return paths;
+function porcelainPaths(output: string): string[] {
+  return output.split("\0").filter((entry) => entry.length >= 4).map((entry) => entry.slice(3));
 }
 
 async function dirtyPaths(root: string): Promise<string[] | null> {
-  const output = await git(root, ["status", "--porcelain", "-z", "--untracked-files=all"]);
+  const output = await git(root, ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
   return output === null ? null : porcelainPaths(output).filter((path) => !path.startsWith(RUNS_IGNORE));
 }
 
@@ -89,7 +77,7 @@ export async function changedSince(root: string, baseline: Baseline): Promise<st
   if (now === null || dirty === null) return null;
   const head = now.commit;
   if (head !== null && head !== baseline.head) {
-    const range = baseline.head === null ? ["diff-tree", "--root", "-r", "--name-only", "-z", "--no-commit-id", head] : ["diff", "--name-only", "-z", `${baseline.head}..${head}`];
+    const range = baseline.head === null ? ["ls-tree", "-r", "--full-tree", "--name-only", "-z", head] : ["diff", "--name-only", "--no-renames", "-z", `${baseline.head}..${head}`];
     const committed = await git(root, range);
     if (committed === null) return null;
     for (const path of committed.split("\0")) if (path !== "") changed.add(path);

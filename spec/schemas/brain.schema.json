@@ -151,7 +151,7 @@
         "switches": {
           "description": "What reaches outside the computer, each off until switched on (decision 0123 §3, spec/schema.md §12, cli.md §5.44): a switch's name to on or off; absent: off. Written only by brain switch on and off.",
           "type": "object",
-          "propertyNames": { "pattern": "^(gmail|drive|slack|claude-desktop|database:[a-z0-9][a-z0-9-]*)$" },
+          "propertyNames": { "pattern": "^(gmail|drive|slack|teams|calendar|claude-desktop|database:[a-z0-9][a-z0-9-]*)$" },
           "additionalProperties": { "enum": ["on", "off"] }
         },
         "status_line": {
@@ -162,6 +162,11 @@
             "show": { "enum": ["on", "off"], "default": "off" },
             "replaced": { "description": "Any JSON value, put back by brain status-line off." }
           }
+        },
+        "sign_in_rules": {
+          "description": "The deny rules brain init and brain upgrade have given the brain's .claude/settings.json (decision 0153 §1, cli.md §5.15 step 4a): a rule listed here and gone from that file was removed by the user, and is never put back. Absent: none given yet.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
         },
         "style": {
           "description": "How the agent talks to the user, in its own words (decision 0081, spec/schema.md §12, cli.md §5.3.1). A set dial overrides the preset's value. Absent or {}: Standard.",

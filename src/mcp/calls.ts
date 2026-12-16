@@ -1,6 +1,6 @@
 import { isAbsolute } from "node:path";
 
-import { guardAnswers } from "../lib/answers.ts";
+import { countDeliveries, guardAnswers, type DeliveredItem } from "../lib/answers.ts";
 import { openBrain, type Brain } from "../lib/brain.ts";
 import { BrainError } from "../lib/errors.ts";
 import { requireSwitch } from "../lib/switches.ts";
@@ -23,5 +23,14 @@ export async function callTool(tool: Tool, given: unknown, brainFolder: string):
   const brain = await openBrain({ brainFlag: brainFolder, env: {} });
   requireSwitch(brain.config, "claude-desktop");
   guardAnswers(brain);
-  return JOBS[tool.name](brain, args, scanFor(brain));
+  const reply = await JOBS[tool.name](brain, args, scanFor(brain));
+  await countDeliveries(brain, "searches", sentNotes(reply), new Date());
+  return reply;
+}
+
+interface SentNote { note_id?: string; title?: string; summary?: string; text?: string; matches?: readonly string[] }
+
+function sentNotes(reply: Reply): DeliveredItem[] {
+  const notes = (Array.isArray(reply.notes) ? reply.notes : [reply]) as SentNote[];
+  return notes.flatMap(({ note_id: id, title, summary, text, matches }) => (id === undefined ? [] : [{ id, title, summary, text, snippets: matches }]));
 }
