@@ -46,6 +46,11 @@ test("reference brain (linked): sync render --changed has nothing to send, on th
   }
 });
 
+test("reference brain (linked): the proposal its weekly rows name waits for you, held by no exclusion", () => {
+  const { waiting, held } = brainCli(brain, today, ["proposal", "list", "--waiting"]).data;
+  assert.deepEqual([waiting.map((p) => p.title), held], [["Lena Fischer: start date"], []]);
+});
+
 test("reference brain (linked): every row the brain publishes to has its baseline, written by sync record", () => {
   const held = records.rows.filter((r) => r.brain_id && !["Tasks", "Key Results"].includes(r.database));
   assert.equal(expected.link.recorded, held.length);
