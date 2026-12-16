@@ -151,6 +151,8 @@ Failure:
 | `UNKNOWN_ID` | 4 | an input refers to an ID that does not exist |
 | `ID_IN_USE` | 4 | an input supplies an ID that already exists |
 | `BEFORE_MISMATCH` | 4 | `proposal new` got a `before` that differs from the note's current value |
+| `GIT_UNREADABLE` | 5 | `upgrade`, and a `repo` or `factory` command on a linked repo: Git is there and a read of it fails, such as a damaged repository, a folder Git doesn't trust, or Git itself missing where the folder has a `.git`; `details` `{ path, reason }`, `reason` the first line of Git's error. Never read as no Git, no commit yet, nothing ignored or a missing folder; nothing is written (§5.15, §5.29; 0.21.0) |
+| `PATH_UNREADABLE` | 5 | a linked repo's or a Factory's folder, or a linked repo's `brain-kit.json`, exists and can't be read (no permission, an I/O error); `details` `{ path, reason }`. Never read as missing (§5.29, §5.39; 0.21.0) |
 | `TARGET_NOT_EMPTY` | 5 | `init` target is non-empty and `--force` not given |
 | `ALREADY_A_BRAIN` | 5 | `init` target already has `brain.json` |
 | `OUTSIDE_ROOT` | 5 | a write would land outside its allowed root |
@@ -181,6 +183,7 @@ Failure:
 | `FACTORY_EXISTS` | 4 | `factory add`: the folder is a linked repo, or a Factory that isn't archived has it, or the name is another entry's (§5.39; 0.18.0) |
 | `POINTER_EXISTS` | 4 | `workflow new` in a folder whose pointer names an open workflow (§3.1) |
 | `WORKFLOW_NOT_FOUND` | 4 | a `workflow` command names no workflow in the brain (§12) |
+| `WORKFLOW_UNREADABLE` | 5 | a record under `_workflows/` exists and can't be read, or isn't a JSON record: every command that looks a workflow up or loads its records refuses, so an open workflow is never taken for none; `details` `{ path, reason }`; nothing is written (`lint` flags it, `workflow-record`; connected-workflows.md §12; 0.21.0) |
 | `WORKFLOW_ENDED` | 4 | a `workflow` command other than `find` and `show` on an ended workflow (§12) |
 | `BRAIN_BUSY` | 5 | Git's index stayed locked for 10 seconds; run the command again (connected-workflows.md §10.1) |
 | `RETIRED` | 2 | a command retired in this version (`source full-text`, 0049; `proposal revise`, 0096); the message names what replaces it |
@@ -212,7 +215,7 @@ Failure:
 | `RECOVERY_NEEDED` | 5 | an interrupted multi-file write left `_journal/<op>.json`: every command except `recover` refuses until `brain recover` ran (capture-and-review §7.11) |
 | `DISMISSALS_UNREADABLE` | 5 | `_assistant/dismissals.json` cannot be read or fails its schema: `assistant findings`, `assistant dismiss` and `area read`/`area brief` (§5.40) refuse rather than show skipped findings again or replace the file (`lint` flags it; [assistant.md](assistant.md) §8) |
 | `LOG_UNREADABLE` | 5 | `log find`: `log/` or a month's file exists and can't be read; `details` `{ path }`; no line is shown, so a log that can't be read is never taken for one with no such line (§5.51; 0.20.0) |
-| `WEEKLY_STATE_UNREADABLE` | 5 | `_weekly/state.json` cannot be read or fails its schema: `weekly plan` and `weekly record` refuse rather than show every finding again or replace the file (`lint` flags it; [weekly-review.md](weekly-review.md) §9.5; 0.15.0) |
+| `WEEKLY_STATE_UNREADABLE` | 5 | `_weekly/state.json` cannot be read or fails its schema: `weekly plan` and `weekly record` refuse rather than show every finding again or replace the file, and from 0.21.0 `area read` and `area brief` rather than leave out the Clean-up line (§5.40) (`lint` flags it; [weekly-review.md](weekly-review.md) §9.5; 0.15.0) |
 | `WEEKLY_TOO_LONG` | 4 | `weekly record`: the report's body is over 450 words, the header and link targets not counted; nothing is written, and the skill shortens its own prose ([weekly-review.md](weekly-review.md) §3.4; 0.15.0) |
 | `SUPPRESSIONS_UNREADABLE` | 5 | a `_suppressions/` record cannot be read or is malformed: `query`, `views`, `source extract` and `source cleanup-plan` refuse rather than treat the brain as unrestricted, and never replace the damaged file (`status` reports it, `lint` flags it; capture-and-review §5.3) |
 | `DIRTY_TREE` | 5 | `source extract`, and from 0.17.0 `cleanup apply` and `cleanup undo`, and from 0.18.0 `factory overview` with `--written`, found the brain not a Git work tree, or with uncommitted changes and no journal |
@@ -293,7 +296,7 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 **The Factory lines (0.18.0, §5.39).** `factory-add`, `factory-set` and `factory-archive` log `<op> - "<name>" factory=<fac id>`; `factory overview --written` logs `factory-overview - "<name>" factory=<fac id> by=<session|catch-up>` when it records a new text. `repo add`, `repo unlink` and `modules on factories` log their own lines only.
 
 **The connected-source lines (0.20.0, capture-and-review §14).** Counts and codes only: never an item's text, subject, sender, file name or a value (#550 default 18).
-- `pull record` (§5.46.3) logs `pull - rule=<gmail|drive|slack|database:<name>> listed=<n> taken=<n> duplicate=<n> passed=<n> left_out=<n> repeated=<n> unread="<kind>:<n>,…" left=<n> failed=<n> refused=no`, `unread` left out when nothing was unread; `duplicate` counts what was already in, unchanged items found on reading included, `passed` the files passed over in this pull or before it, and `left_out` what a never line dropped, in this pull or before it; a refused rule logs `pull - rule=<rule> listed=<n> untagged=<n> refused=yes`.
+- `pull record` (§5.46.3) logs `pull - rule=<gmail|drive|slack|teams|calendar|database:<name>> listed=<n> taken=<n> duplicate=<n> passed=<n> left_out=<n> repeated=<n> unread="<kind>:<n>,…" left=<n> failed=<n> refused=no`, `unread` left out when nothing was unread; `duplicate` counts what was already in, unchanged items found on reading included, `passed` the files passed over in this pull or before it, and `left_out` what a never line dropped, in this pull or before it; a refused rule logs `pull - rule=<rule> listed=<n> untagged=<n> refused=yes`.
 - `pull rule` logs `pull-rule - rule=<app> action=<created|changed|removed>`.
 - The `note-new` line of a source with `pulled_by` has an empty title (`note-new <id> ""`): the title is often the item's subject or file name (capture-and-review §14.5).
 - The skill logs a write to a row of your database (capture-and-review §14.9.6) with `brain log row-write - database=<name> role=<role> outcome=<written|changed|declined|failed>`: `changed` when the value moved since you saw it and the write was asked again, `declined` when you said no.
@@ -346,7 +349,7 @@ Global config schema: `{"brain": string}`, no other keys.
 
 ### 4.1 Writing commands, and the brain you are in (0.20.0, decision [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.2)
 
-Every command is in exactly one of two lists. A **writing command** can change a file, the schedule's entry or the secure store, in the brain or outside it. A **reading command** changes nothing. A command is listed by its name, whatever its options: `index --check` and `note new --dry-run` are writing commands. The lists are kept once in the code, in `src/lib/command-lists.ts`, and every rule about writing commands uses them; a new command is added there and here, and a test fails while it is in neither.
+Every command is in exactly one of two lists. A **writing command** can change a file, the schedule's entry or the secure store, in the brain or outside it. A **reading command** changes nothing, with one exception: `query` and `recall` count the memories they deliver in `_runs/memory-deliveries.json`, on this computer only (memory.md §9, 0.21.0). A command is listed by its name, whatever its options: `index --check` and `note new --dry-run` are writing commands. The lists are kept once in the code, in `src/lib/command-lists.ts`, and every rule about writing commands uses them; a new command is added there and here, and a test fails while it is in neither.
 
 - **Writing:** `init`, `config set`, `config unset`, `index`, `log`, `note new`, `proposal new`, `proposal backlog`, `proposal settle`, `source cleanup-propose`, `source extract`, `recover`, `report new`, `report fix`, `repo add`, `repo record`, `repo kit write`, `repo refresh`, `repo unlink`, `repo new`, `question drop`, `apply`, `mine`, `assistant dismiss`, `sync snapshot`, `sync apply`, `sync record`, `views`, `link`, `upgrade`, `modules on`, `modules off`, `schedule install`, `schedule remove`, `schedule pause`, `schedule resume`, `schedule dismiss`, `schedule token set`, `schedule token remove`, `run-due`, `ack`, `status-line on`, `status-line off`, `weekly plan`, `weekly select`, `weekly record`, `weekly corrections done`, `cleanup apply`, `cleanup undo`, `cleanup ticks`, `workflow new`, `workflow set`, `workflow resolve`, `workflow item put`, `workflow item claim`, `workflow artifact put`, `workflow op state`, `workflow reconcile`, `workflow summary`, `workflow adopt apply`, `factory add`, `factory set`, `factory archive`, `factory overview`, `area brief`, `switch on`, `switch off`, `secrets allow`, `database add`, `database connect`, `database known`, `database ignore`, `pull rule`, `pull record`, `pack`, `inputs list`, `inputs close`, `inputs finish`.
 - **Reading:** `status`, `config get`, `id new`, `lint`, `log find`, `proposal list`, `proposal revise`, `source full-text`, `source diff`, `source extract-plan`, `source cleanup-plan`, `source check`, `minutes check`, `minutes row`, `repo changes`, `repo kit check`, `repo show`, `repo health`, `repo tasks`, `assistant findings`, `sync tracked`, `sync wording`, `sync properties`, `sync plan`, `sync render`, `sync tasks`, `query`, `reflect`, `recall`, `modules`, `schedule list`, `schedule show`, `status-line`, `problem-report`, `weekly corrections list`, `cleanup plan`, `workflow find`, `workflow show`, `workflow render`, `workflow adopt preview`, `workflow publish-history`, `factory list`, `factory read`, `area read`, `switch`, `switch check`, `secrets scan`, `database list`, `database show`, `pull plan`.
@@ -428,6 +431,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.14.11 | `brain sync wording` | [sync-wording.md](cli/sync-wording.md) |
 | 5.14.12 | `brain sync properties` | [sync-properties.md](cli/sync-properties.md) |
 | 5.15 | `brain upgrade` | [upgrade.md](cli/upgrade.md) |
+| 5.15.1 | What needs your answer first | [upgrade.md](cli/upgrade.md) |
 | 5.16 | `brain repo` | [repo.md](cli/repo.md) |
 | 5.17 | `brain source full-text` | [source-full-text.md](cli/source-full-text.md) |
 | 5.18 | `brain report new` and `brain report fix` | [report.md](cli/report.md) |
@@ -490,6 +494,10 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.50.6 | What a scheduled run's ledger does to its outcome | [inputs.md](cli/inputs.md) |
 | 5.50.7 | What stays with the skill, and the limits | [inputs.md](cli/inputs.md) |
 | 5.51 | `brain log find` | [log-find.md](cli/log-find.md) |
+| 5.52 | `brain skills` | [skills.md](cli/skills.md) |
+| 5.52.1 | What the agent does with them | [skills.md](cli/skills.md) |
+| 5.52.2 | `skills check`: the commit hook's second check | [skills.md](cli/skills.md) |
+| 5.53 | `brain migration`: the record of a Notion migration | [migration.md](cli/migration.md) |
 
 ## 6. Standard sequences (for skills)
 
@@ -592,7 +600,7 @@ A request that asks no question runs as attended: a re-read, a `document_request
 | A Ready Weekly row (0.17.0, weekly-review.md §15.4) | read for its ticks, not an input and not counted in the budget: each plain tick **applied** after the stale check (`decided_by: tick`), a stale item **closed** and named under Check, an unticked item **declined**, a ticked `U` item **undone**; an item with text on its Your note line **waits** for an attended catch-up and is named under Needs you; a ticked `notion_change` or `new_task` applied only with `settings.publish: auto`, else it **waits** and is named. With `publish: auto` the row is published after, `Done` when nothing in it waits |
 | A Weekly row still New | nothing: not read for ticks (weekly-review.md §15.4) |
 | A marked row of a connected Notion database in source mode, its switch on (0.20.0, 0134 §5, §6; capture-and-review §14.9.4, §14.9.5) | listed with its mapped properties only, checked by `pull plan` (`database:<name>`), and **ingested** as an input: a source of kind `row`, its notes `draft`, its parts waiting, as for a Ready row; at most 3 tasks without a question (`sync tasks` without `--asked`), the rest waiting as the source's question; nothing written back, the mark left ticked; `pull record` logs it. Each row counts in the budget, after the Ready meetings and rows. A rule refused or a mapping out of date (`validation_error`): nothing read, named under Needs you. Its switch off (`SWITCH_OFF`, §5.44): nothing read and nothing named, since what you turned off is never a warning (§5.2) |
-| An unmarked row, a reference-mode database, a Google Sheet, Gmail, Drive and Slack | nothing: not read (0125 §1; the unattended pull from an app is CC-461's, 0.21.0) |
+| An unmarked row, a reference-mode database, a Google Sheet, Gmail, Drive, Slack, Teams and Google Calendar | nothing: not read (0125 §1; the unattended pull from an app waits for 0.23.0, 0150 §1) |
 | A database of yours met for the first time, or one not in the registry | nothing: never offered unattended (0133 §5); the weekly review names it (capture-and-review §14.9.7) |
 
 0051 also lists "an Edit with a value" as applied. Since 0.16.0 every decision is given in the session (capture-and-review §7.6), so nothing of that kind reaches an unattended run: an `edit` with a `value` is passed to `brain apply` only in chat, by an attended run.

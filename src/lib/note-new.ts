@@ -10,7 +10,7 @@ import { newNotePath, slugify } from "./paths.ts";
 import { citedTextFindings, QUOTE_RULE } from "./quote-check.ts";
 import { databasesOf } from "./databases.ts";
 import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
-import { requireSwitch } from "./switches.ts";
+import { requireSwitch, switchLabel } from "./switches.ts";
 import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -206,9 +206,12 @@ export function stageNotes(
       const sourceKey = attributes.source_key;
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
-      const duplicate = workspace.notes.find((note) =>
-        attributes.extract !== true && note.type === "source" && (note.attributes.content_hash === hash || (duplicateByKey && note.attributes.source_key === sourceKey)),
-      );
+      const knownByKey = hasNoTextOfItsOwn(item) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
+      const duplicate = workspace.notes.find((note) => {
+        if (attributes.extract === true || note.type !== "source") return false;
+        const sameText = note.attributes.content_hash === hash && (!knownByKey || note.id === attributes.replaces);
+        return sameText || (duplicateByKey && note.attributes.source_key === sourceKey);
+      });
       if (duplicate !== undefined) {
         result.skipped.push({ input_index: index, reason: "DUPLICATE_SOURCE", existing: duplicate.id });
         return;
@@ -247,16 +250,22 @@ export function stageNotes(
 export const DEFAULT_CAPTURE_NAMES = ["Untitled", "Untitled capture", "New page"];
 const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
 
+const EMPTY_BLOCK_LINE = /^[^\S\n]*<empty-block\s*\/>[^\S\n]*$/gm;
+
 function visibleText(text: string): string {
-  return text.replace(/\p{Cf}/gu, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
+  return text.replace(/\p{Cf}/gu, "").replace(EMPTY_BLOCK_LINE, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
 }
 
 const NO_TEXT = new Set(["", ...DEFAULT_CAPTURE_NAMES.map(visibleText)]);
 
+function hasNoTextOfItsOwn(item: NoteInput): boolean {
+  return item.type === "source" && item.frontmatter.kind === "capture" && item.frontmatter.extract !== true && NO_TEXT.has(visibleText(item.body));
+}
+
 function emptyCaptureProblems(items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   return items.flatMap((item, index) => {
-    const { kind, extract, file_name: fileName } = item.frontmatter;
-    if (item.type !== "source" || kind !== "capture" || extract === true || !NO_TEXT.has(visibleText(item.body))) return [];
+    if (!hasNoTextOfItsOwn(item)) return [];
+    const fileName = item.frontmatter.file_name;
     const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
     const hasFileInBatch = item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id);
     return namesFile || hasFileInBatch ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
@@ -299,7 +308,11 @@ function pulledProblems(workspace: Workspace, items: readonly NoteInput[], point
     const row = kind === "row";
     const database = databases.find((entry) => `database:${entry.name}` === pulledBy);
     if (keysRemoved !== undefined) at("keys_removed", "is set by the CLI");
-    if (app === "slack" && replaces !== undefined) at("replaces", "goes on no Slack message: a message is never a version");
+    if ((app === "slack" || app === "teams") && replaces !== undefined) at("replaces", `goes on no ${switchLabel(app)} message: a message is never a version`);
+    if (pulledBy !== undefined && app !== "drive" && typeof replaces === "string") {
+      const replaced = workspace.get(replaces)?.attributes.source_key ?? items.slice(0, index).find((candidate) => candidate.id === replaces)?.frontmatter.source_key;
+      if (replaced !== undefined && replaced !== key) at("replaces", "must be an earlier version of the same item: a source with the same source_key");
+    }
     if (row && !key.startsWith("notion:") && app !== "sheets") at("source_key", "a database row is keyed notion:<row page id> or app:sheets/<spreadsheet id>/<row key>");
     if (row) for (const field of ROW_REFUSED) if (item.frontmatter[field] !== undefined) at(field, "is not allowed on a database row: it has no Inbox row, and its body is the mapped values");
     if (pulledBy === undefined) {

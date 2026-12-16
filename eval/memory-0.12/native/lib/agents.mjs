@@ -11,9 +11,9 @@ import { sandboxEnv } from "./world.mjs";
 
 /** The absolute path of an agent's binary on the harness's own PATH. */
 export function which(name) {
-  const r = spawnSync("/usr/bin/which", [name], { encoding: "utf8" });
+  const r = process.platform === "win32" ? spawnSync("where.exe", [`${name}.exe`], { encoding: "utf8" }) : spawnSync("/usr/bin/which", [name], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`${name} is not on PATH`);
-  return r.stdout.trim();
+  return r.stdout.trim().split(/\r?\n/)[0];
 }
 
 export function versionOf(bin) {
@@ -78,7 +78,7 @@ export function runSession({ command, cwd, env, prompt, traceFile, errFile, time
     const started = Date.now();
     const child = spawn(command.bin, command.args, { cwd, env, stdio: ["pipe", out, err], detached: true });
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; try { process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } }, timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; try { if (process.platform === "win32") child.kill("SIGKILL"); else process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ } }, timeoutMs);
     child.stdin.on("error", () => {});
     child.stdin.end(prompt);
     child.on("close", (exit, signal) => {
