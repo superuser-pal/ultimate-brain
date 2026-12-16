@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { command, fail, ROOT, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { command, fail, repeatedTableRowProblem, ROOT, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
 const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
 const [action, ...args] = process.argv.slice(2);
@@ -41,11 +41,16 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   const [commit, branch] = positional.length === 2 ? positional : ["HEAD", tryCommand("git", ["branch", "--show-current"]).stdout ?? ""];
   const match = /^(claude|codex)\/((?:CC|CX)-\d+)-/.exec(branch);
   const base = tryCommand("git", ["merge-base", commit, "origin/main"]);
-  const rows = (ref) => taskEntries(["build/TASKS.md", "build/HISTORY.md"].map((file) => tryCommand("git", ["show", `${ref}:${file}`])).map((shown) => (shown.ok ? shown.stdout : "")).join("\n"));
+  const filesAt = (ref) => ["build/TASKS.md", "build/HISTORY.md"].map((path) => {
+    const shown = tryCommand("git", ["show", `${ref}:${path}`]);
+    return { path, text: shown.ok ? shown.stdout : "" };
+  });
+  const entriesOf = (files) => taskEntries(files.map(({ text }) => text).join("\n"));
   if (match === null) fail("Branch must match (claude|codex)/(CC|CX)-N-…");
   else if (!base.ok) fail(`Cannot find where ${commit} left origin/main: ${base.message}`);
   else {
-    const problem = taskRowProblem(match[2], rows(base.stdout), rows(commit));
+    const [before, after] = [filesAt(base.stdout), filesAt(commit)];
+    const problem = taskRowProblem(match[2], entriesOf(before), entriesOf(after)) ?? repeatedTableRowProblem(before, after);
     if (problem !== undefined) fail(problem);
     else process.stdout.write(`${match[2]}: task rows are valid\n`);
   }

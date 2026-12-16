@@ -59,6 +59,24 @@ export function taskRowProblem(id, base, head) {
   return task.changelog.trim() === "" ? `PR task ${id} has an empty **Changelog:** line` : undefined;
 }
 
+function tableRowLines(files) {
+  const lines = new Map();
+  for (const { path, text } of files) {
+    text.split("\n").forEach((line, index) => {
+      const id = /^\|\s*((?:CC|CX)-\d+)\s*\|/.exec(line)?.[1];
+      if (id !== undefined) lines.set(id, [...(lines.get(id) ?? []), `${path}:${index + 1}`]);
+    });
+  }
+  return lines;
+}
+
+export function repeatedTableRowProblem(baseFiles, headFiles) {
+  const before = tableRowLines(baseFiles);
+  const repeated = [...tableRowLines(headFiles)].filter(([id, lines]) => lines.length > Math.max(1, before.get(id)?.length ?? 0));
+  if (repeated.length === 0) return undefined;
+  return `PR has more than one table row for ${repeated.map(([id, lines]) => `${id} (${lines.join(", ")})`).join("; ")}: keep one row per task`;
+}
+
 export function slug(value) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }

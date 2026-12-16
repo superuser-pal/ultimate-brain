@@ -1,4 +1,4 @@
-import { contentAt, fail, optionalContentAt, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { contentAt, fail, optionalContentAt, repeatedTableRowProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
 const pr = process.argv[2] ?? process.env.GITHUB_REF_NAME;
 if (!/^\d+$/.test(pr ?? "")) fail("PR number is required");
@@ -26,7 +26,8 @@ else {
         const headTasks = taskEntries(`${head.stdout}\n${headHistory.stdout}`);
         const headLines = changelogIds(headLog.stdout);
         const missingLines = [...changelogIds(baseLog.stdout)].filter((id) => !headLines.has(id));
-        const rows = taskRowProblem(match[2], baseTasks, headTasks);
+        const files = (tasks, history) => [{ path: "build/TASKS.md", text: tasks.stdout }, { path: "build/HISTORY.md", text: history.stdout }];
+        const rows = taskRowProblem(match[2], baseTasks, headTasks) ?? repeatedTableRowProblem(files(base, baseHistory), files(head, headHistory));
         const clash = rows === undefined ? plannedElsewhere(repo.stdout, pr, headTasks.filter((entry) => !baseTasks.some((baseTask) => baseTask.id === entry.id))) : undefined;
         if (rows !== undefined) fail(rows);
         else if (missingLines.length > 0) fail(`PR loses CHANGELOG.md line(s): ${missingLines.join(", ")}`);
