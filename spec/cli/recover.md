@@ -21,6 +21,8 @@ A `null` `hash` without `removed` is from a journal written before 0.21.0. It pr
 
 **A journal of earlier text.** A write with no journal (§3.6) whose files couldn't all be put back leaves `{ op, written, kept }` instead. Each entry of `kept` is `{ path, hash, before }`: the hash of what the write left, and the file's text before it, `null` when there was none. A file that isn't UTF-8 has `before_base64` in place of `before`. The earlier text is there because it may never have been committed. Recovery of it reads no Git, and works in a brain that isn't in one.
 
+**Git ignores the journal folder.** Each write of a journal puts a `.gitignore` holding `*` in `_journal/` first, and it goes when the folder goes. So the user's own `git add -A` before `brain recover` never commits earlier text, in a new brain or an older one, with no upgrade. No command looks for a journal through Git. One that was committed before 0.21.0 still recovers; its removal then shows as a change to commit.
+
 **Three answers to every read.** The journal folder, each journal, the Git history, the last commit, the staging area and each file are *there*, *not there* or *unknown*. Only the system's own "no such file", or a Git command that succeeded and listed nothing, means *not there*. Everything else (no permission, a folder or a symbolic link where a file should be, a Git command that failed) is *unknown*, and unknown stops recovery before any change.
 
 **The check, over every path of every journal, before the first change:**
@@ -33,7 +35,7 @@ A `null` `hash` without `removed` is from a journal written before 0.21.0. It pr
 
 For a path of `kept`, the check is: it holds its earlier text (nothing to do); it holds exactly what the write left, or isn't there (put back); anything else stops everything, as in step 5. A missing file is put back here because the only copy of its earlier text is in the journal.
 
-**The undoing.** A path the last commit has goes back to it in the folder and the staging area (`git restore --source=HEAD --staged --worktree`); a new one is unstaged and removed, with the folders it leaves empty. Paths are literal: a `*` or `[` in a name matches only itself. A path of `kept` gets its earlier text back, or is removed when it had none. Then every path is read again. Only when all are as they were (as the last commit has them, or with their earlier text) is the journal deleted, last, and the operation reported (`restored`, printed as `RECOVERED <op> (restored)`). An interrupted recovery is run again: what is already back needs nothing. A second call does nothing.
+**The undoing.** A path the last commit has goes back to it in the folder and the staging area (`git restore --source=HEAD --staged --worktree`); a new one is unstaged and removed, with the folders it leaves empty. Paths are literal: a `*` or `[` in a name matches only itself. A path of `kept` gets its earlier text back, or is removed when it had none. Each file is checked again to be inside the brain just before it is removed or written. Then every path is read again. Only when all are as they were (as the last commit has them, or with their earlier text) is the journal deleted, last, and the operation reported (`restored`, printed as `RECOVERED <op> (restored)`). An interrupted recovery is run again: what is already back needs nothing. A second call does nothing.
 
 **Result.** `data` = `{ recovered: [{ op, action }] }`, with `action` `committed` or `restored`; an empty list when there is nothing to do.
 
