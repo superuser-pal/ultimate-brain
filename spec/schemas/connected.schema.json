@@ -12,9 +12,9 @@
       "required": ["app", "take", "tag", "tag_name", "area", "when", "check", "updated"],
       "additionalProperties": false,
       "properties": {
-        "app": { "enum": ["gmail", "drive", "slack"] },
+        "app": { "enum": ["gmail", "drive", "slack", "teams", "calendar"] },
         "take": { "description": "What to take, in your words.", "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" },
-        "tag": { "description": "What the connector filters on: the Gmail label's display name, the Drive folder's id, saved for Slack.", "type": "string", "minLength": 1 },
+        "tag": { "description": "What the connector filters on: the Gmail label's display name, the Drive folder's id, saved for Slack, the Teams channel's or chat's id, the calendar's id (decision 0151).", "type": "string", "minLength": 1 },
         "tag_name": { "description": "The tag as you see it.", "type": "string", "minLength": 1 },
         "area": { "$ref": "#/$defs/areaId" },
         "areas": {
@@ -42,6 +42,7 @@
       },
       "allOf": [
         { "if": { "properties": { "app": { "const": "slack" } } }, "then": { "properties": { "tag": { "const": "saved" } } } },
+        { "if": { "properties": { "app": { "const": "teams" } } }, "then": { "properties": { "tag": { "pattern": "^[0-9A-Za-z:._@=-]+$" } } } },
         { "if": { "properties": { "app": { "not": { "const": "drive" } } } }, "then": { "not": { "required": ["areas"] } } }
       ]
     },
@@ -75,7 +76,7 @@
             "required": ["rule", "digest", "why"],
             "additionalProperties": false,
             "properties": {
-              "rule": { "type": "string", "pattern": "^(gmail|drive|slack|database:[a-z0-9][a-z0-9-]*)$" },
+              "rule": { "type": "string", "pattern": "^(gmail|drive|slack|teams|calendar|database:[a-z0-9][a-z0-9-]*)$" },
               "digest": { "description": "The item's digest, or its never digest with why never (cli.md §5.46.2): it names nothing.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
               "why": { "enum": ["never", "same", "failed"] }
             }
