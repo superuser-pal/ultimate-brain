@@ -407,8 +407,9 @@ test("the checks run in the contract's order: arguments, brain, switch, interrup
   assert.equal((await refused(dir, "list_current_work", { zebra: 1 })).code, "INPUT_INVALID");
 });
 
-test("no tool writes anything in the brain, and only Capture writes outside it: one file (CC-563)", async (context) => {
+test("no tool writes anything in the brain but the count of the memories it sent, and only Capture writes outside it: one file (CC-563, memory.md §9)", async (context) => {
   const { dir, drop } = await desktopWorld(context);
+  await writeFile(join(dir, ".gitignore"), "_runs/\n");
   const before = await everythingIn(dir);
   for (const name of READS) await ask(dir, name, SOMETHING[name]);
   await refused(dir, "read_note", { note_id: MEMORY.draft });
@@ -416,6 +417,9 @@ test("no tool writes anything in the brain, and only Capture writes outside it: 
   await ask(dir, "capture", SOMETHING.capture);
   assert.deepEqual(await everythingIn(dir), before);
   assert.equal(Object.keys(await everythingIn(drop)).length, 1);
+  await ask(dir, "read_note", { note_id: MEMORY.general });
+  const after = await everythingIn(dir);
+  assert.deepEqual(Object.keys(after).filter((path) => after[path] !== before[path]), [join(dir, "_runs", "memory-deliveries.json")]);
 });
 
 test("the brain is the folder chosen in the extension: BRAIN_DIR is never read", async (context) => {

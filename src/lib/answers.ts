@@ -20,7 +20,7 @@ import { installedProduct } from "./skills.ts";
 import { styleLines } from "./style.ts";
 import { answerNote, contextFor, nothingRestricted, requireSuppressions, viewDependencies, withheldView, type Loaded, type WithheldView } from "./suppressions.ts";
 
-export { countDeliveries } from "./memory-deliveries.ts";
+export { countDeliveries, type DeliveredItem } from "./memory-deliveries.ts";
 
 export const RULES_BLOCK_LINE = "The brain's own rules, in AGENTS.md between its rules markers; an upgrade changes them, you don't.";
 
