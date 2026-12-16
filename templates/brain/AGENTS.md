@@ -80,7 +80,7 @@ They shape your own words; text a command returns that a skill shows exactly as 
 6. **Decision gate.** A decision note is for a choice that is hard to reverse, surprising without context, or a real trade-off. Anything smaller becomes a dated line in the project, through a proposal.
 7. **Dated, not "current".** Write facts as timeless, dated ("as of 2026-12-03"), or as pointers ("status: see Notion"). Volatile status (task state, project status, priority) lives in Notion.
 8. **Cite canonical notes.** `index.md` and the views are navigation; cite the note or source they point to.
-9. **Answering is read-only.** Answering the user's questions from the brain writes nothing; save an answer to the brain only when the user asks. A report the user asks for is stored as a dated view in `reports/` and published, never as knowledge: it is never ingested or cited as a source (decision 0043).
+9. **Answering changes no knowledge.** It adds only brain-query's log line, in this repo; save an answer to the brain only when the user asks. A report the user asks for is stored as a dated view in `reports/` and published, never as knowledge: it is never ingested or cited as a source (decision 0043).
 10. **Unattended runs add and queue; they never decide.** With no user present, an agent adds `draft` notes and pending proposals, and applies only decisions you already gave in a session. Your Notion edits to the brain's own values (a Name, a Summary, a Role, a Key Fact) are not applied either: each waits as a question for your next session, because the brain can't tell your edit from one made by Notion AI or an automation. Everything that waits is asked when you are there.
 
 ## Reading notes

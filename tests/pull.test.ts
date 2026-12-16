@@ -567,6 +567,22 @@ test("Drive: a copy of a file still adds nothing", async (context) => {
   assert.deepEqual((await drive("file002")).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
 });
 
+test("Drive: a set-back text an earlier release skipped comes in once the file changes again, or at once when that pull wasn't recorded (0161)", async (context) => {
+  const w = await world(context);
+  await w.connected("drive");
+  const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T09:00:00Z`;
+  const version = async (text: string, day: number, replaces?: string) => (await w.ok(w.source({ source_key: "app:drive/file001", kind: "document", pulled_by: "drive", file_name: "f1.txt", converter: "verbatim", captured: at(day), ...(replaces === undefined ? {} : { replaces }) }, text))).created[0].id;
+  const newest = await version("EUR 60\n", 3, await version("EUR 45\n", 1));
+  const plan = async (day: number) => w.ok(w.plan("drive", { items: [file(1, { changed: at(day) })] }));
+  const setBack = await plan(4);
+  assert.deepEqual(planned(setBack).map((item: any) => item.replaces), [newest], "skipped and not recorded: offered again");
+  await w.ok(w.record("drive", { plan: setBack, same: keys(setBack) }));
+  assert.deepEqual([(await plan(4)).duplicate, (await plan(4)).taken], [1, 0], "recorded as same: not offered while the file is as it was");
+  const touched = await plan(5);
+  assert.deepEqual(planned(touched).map((item: any) => item.replaces), [newest]);
+  assert.match(await version("EUR 45\n", 6, planned(touched)[0].replaces), /^src-/);
+});
+
 test("a pull stopped halfway with one unreadable item: each item is accounted for once, and none waits behind the bad one", async (context) => {
   const w = await world(context);
   await w.connected("gmail");
