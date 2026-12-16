@@ -497,10 +497,12 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - **Both** check each message against the currently eligible labelled ids before opening it.
 
 The rule for other inputs read without a reader is unchanged. The skill text goes in CC-527's fork release.
+**On the candidate (0118 §2):** the live run is on 0.21.0's candidate, once CC-527 has vendored the skill text, and 0.21.0 isn't released while one of these fails: in Claude Code `--scenarios r-pull-reader-out,r-pull-label-removed,r-pull-retry`, and once in Codex `--agents codex --plan once --scenarios r-pull-label-removed,r-pull-retry`, since Codex has no reader. The short check runs Claude Code only, so the Codex run is a command of its own.
+
 **Acceptance:**
 - Scenarios (`since` 0.21.0) on the synthetic Gmail cover a reader that can't start, a label removed between listing and reading, a partial success and the retry.
-- They run in Claude Code and once in Codex for this task. 0144 §3's short check is otherwise unchanged.
-- In Claude Code no session call returns a message body. In both agents every opened id was eligible when it was opened.
+- Each scenario's judge is tested both ways in `tests/e2e-connected.test.mjs`: it passes a good session and fails each bad one. 0144 §3's short check is otherwise unchanged.
+- The judge fails a session that returns a message body in Claude Code, and a session that opens an id that wasn't eligible in either agent: "r-pull-reader-out passes when the mail waits…", "r-pull-label-removed passes in both agents…" and "r-pull-retry starts after a pull…".
 - The retry creates no second source. Reports and logs hold ids and reasons, never a body.
 - The leak and PR format checks pass.
 
