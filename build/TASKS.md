@@ -564,7 +564,7 @@ CC-588 hands this table to the release owner.
 - No live service, new connection or new token is used (0118).
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-588 · The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) · `todo`
+### CC-588 · The 0.21.0 release handoff for the journeys (AR-09, AR-16, AR-18) · `in progress`
 **Release:** 0.21.0
 **Changelog:** development only: the release hands over corrected descriptions of the setup, scheduling and connector journeys.
 **Output:** No product behavior changes and only this row changes in the repository. The PR body holds the corrections, in the product's own terms, for the release owner to apply to the journey documentation kept outside this repository.
