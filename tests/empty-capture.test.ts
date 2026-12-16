@@ -129,6 +129,27 @@ test("an unnamed capture read again is a version only when its text changed from
   assert.equal((await read(2, "Untitled\n", named)).created.length, 1, "a name taken off again is a version");
 });
 
+test("two rows with one name and different files are two sources, each with its file, in one batch or several", async (context) => {
+  const dir = await fixtureCopy(context);
+  const file = (parent: string, name: string) => ({ ...attachment(parent, name), body: `The text of ${name}.\n` });
+  const batch = await ok(noteNew(dir,
+    capture(1, "Invoice\n", {}, "src-4c8n2k7q"), file("src-4c8n2k7q", "january.pdf"),
+    capture(2, "Invoice\n", {}, "src-5d9p3m8r"), file("src-5d9p3m8r", "february.pdf")));
+  assert.deepEqual([batch.created.length, batch.skipped], [4, []]);
+  const third = (await ok(noteNew(dir, capture(3, "Invoice\n", { file_name: "march.pdf" })))).created[0].id;
+  assert.equal((await ok(noteNew(dir, file(third, "march.pdf")))).created.length, 1);
+  assert.deepEqual((await ok(noteNew(dir, capture(3, "Invoice\n", { file_name: "march.pdf" })))).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: third }], "the same row read twice is taken once");
+});
+
+test("a named row with a file whose text was edited is the same row, and a version when it replaces the first", async (context) => {
+  const dir = await fixtureCopy(context);
+  const read = (body: string, replaces?: string) => ok(noteNew(dir, capture(1, body, { file_name: "january.pdf", ...(replaces === undefined ? {} : { replaces }) })));
+  const first = (await read("Invoice\n")).created[0].id;
+  assert.deepEqual((await read("Invoice for January\n")).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+  assert.deepEqual((await read("Invoice\n", first)).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+  assert.equal((await read("Invoice for January\n", first)).created.length, 1);
+});
+
 test("two captures with one text of their own are still one source, and so is one file on two unnamed rows", async (context) => {
   const dir = await fixtureCopy(context);
   const first = (await ok(noteNew(dir, capture(1, "Call Rosa\n")))).created[0].id;

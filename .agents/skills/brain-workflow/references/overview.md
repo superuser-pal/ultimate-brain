@@ -23,7 +23,8 @@ spec/connected-workflows.md §9.1, spec/cli.md §5.39. Each Factory page opens w
 5. **Record it,** only after the write succeeded, or with `unchanged`: the same command, the same input, with `--now <as_of> --written <sha256>`. It commits `brain.json` and the log itself, and never pushes.
    - It needs a clean brain (`DIRTY_TREE`): commit the run's own writes before it.
    - `STALE_RECORD`: the folder or the tasks moved meanwhile. Go back to step 1, once; a second one is reported, and the next run writes it.
-   - `BRAIN_BUSY` or `RECOVERY_NEEDED`: report it; nothing is recorded, and the next run writes it.
+   - `BRAIN_BUSY`: report it; nothing is recorded, and the next run writes it.
+   - `RECOVERY_NEEDED`: nothing is recorded. Say that an interrupted write waits in the brain, and that `brain recover` settles it or says which choice is the user's. The next run after that writes this one.
 6. **The first overview of a linked repo** removes that repo's old rollup: the toggle heading with the exact name `Repo tasks · <name>` and its children, on its Project's page when the repo has exactly one, else on its Area's page. The yes to turning Factories on covers it. Nothing else on that page is touched.
 
 A failed Notion write records nothing: the next session or catch-up writes it again. A session that ends without closing needs nothing: the next catch-up refreshes the overview from the folder and the records, and sets no status and releases no claim.

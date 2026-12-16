@@ -230,13 +230,16 @@ Say these to your agent in your brain folder. Each one is explained in [docs/set
 | Bring in mail you labelled in Gmail | "bring in my emails labelled For the brain" once, then "pull my tagged mail" |
 | Bring in the files of a Google Drive folder (from 0.21.0) | "bring in my Drive folder For the brain" once, then "pull my Drive folder" |
 | Bring in messages you forward to a Slack channel (from 0.21.0) | "bring in my Slack channel for-the-brain" once, then "pull my Slack channel" |
+| Bring in a Teams channel or chat (from 0.21.0) | "bring in my Teams channel Acme / Delivery" once, then "pull my Teams channel" |
+| Bring in the events of a Google Calendar (from 0.21.0) | "bring in my Google Calendar For the brain" once, then "pull my calendar" |
+| Use your brain from Claude Desktop (from 0.21.0) | "switch on Claude Desktop", once [the extension](docs/setup.md#your-brain-in-claude-desktop) is in; then "show my captures" |
+| Keep a note off Notion and Claude Desktop (from 0.21.0) | "keep this one on my computer" |
+| Change how a skill works, for your brain only (from 0.21.0) | "change how catch-up works"; after an upgrade, "show what changed in brain-catch-up" |
 | Let it read a Notion database of yours | "connect my Reading list database" |
 | Take your context to another app | "make my context pack for ChatGPT", or "for Claude" |
 | Fix or finish the backup | "fix my backup", "save my changes" |
 | Answer for a change it didn't see you agree to | "that change is mine" |
 | Report a fault in Ultimate Brain | "report this problem" |
-
-An extension for Claude Desktop comes in 0.21.0.
 
 Why each step is there, every setting, and what to do when something fails: [docs/setup.md](docs/setup.md).
 

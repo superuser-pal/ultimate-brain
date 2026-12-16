@@ -207,7 +207,7 @@ export function stageNotes(
       const pulledVersion = attributes.pulled_by !== undefined && attributes.replaces !== undefined;
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
-      const knownByKey = hasNoTextOfItsOwn(item) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
+      const knownByKey = hasNoTextOfItsOwn(item) || captureHoldsFile(item, items) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
       const duplicate = workspace.notes.find((note) => {
         if (attributes.extract === true || note.type !== "source") return false;
         const sameText = note.attributes.content_hash === hash && (note.id === attributes.replaces || !(knownByKey || pulledVersion));
@@ -263,13 +263,17 @@ function hasNoTextOfItsOwn(item: NoteInput): boolean {
   return item.type === "source" && item.frontmatter.kind === "capture" && item.frontmatter.extract !== true && NO_TEXT.has(visibleText(item.body));
 }
 
+function captureHoldsFile(item: NoteInput, items: readonly NoteInput[]): boolean {
+  if (item.type !== "source" || item.frontmatter.kind !== "capture") return false;
+  const fileName = item.frontmatter.file_name;
+  const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
+  return namesFile || (item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id));
+}
+
 function emptyCaptureProblems(items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   return items.flatMap((item, index) => {
     if (!hasNoTextOfItsOwn(item)) return [];
-    const fileName = item.frontmatter.file_name;
-    const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
-    const hasFileInBatch = item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id);
-    return namesFile || hasFileInBatch ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
+    return captureHoldsFile(item, items) ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
   });
 }
 

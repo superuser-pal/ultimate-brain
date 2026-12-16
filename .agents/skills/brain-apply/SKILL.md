@@ -1,6 +1,6 @@
 ---
 name: brain-apply
-description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
+description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "keep this one on my computer", "don't put this in Notion", "share this note again", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
 ---
 
 # Decide in the session
@@ -9,7 +9,7 @@ Proposals are changes the brain wants to make to what it holds (decision 0003). 
 
 Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
 
-**Working files.** Make your own temporary folder with `mktemp -d`, outside the brain, and keep every `--input` file in it, never under a fixed name such as `/tmp/ub-apply`: another session would overwrite it. Inside a catch-up, use the catch-up's folder.
+**Working files.** Keep every `--input` file in `brain status`'s `run_folder`, else in your own from `mktemp -d`, outside the brain, never under a fixed name such as `/tmp/ub-apply`, which another session would overwrite. Inside a catch-up, use the catch-up's folder.
 
 **Off its working branch:** when `brain status` (run it first) has the warning `BRAIN_OFF_WORKING_BRANCH`, say its message in one line and offer "fix my backup" before writing anything (brain-setup references/backup.md, "Off the working branch, at the start of a run"). Never create a branch, a worktree or a pull request in the brain (decision 0086). A catch-up has already checked it.
 
@@ -58,6 +58,8 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | a reflection theme's `review_notes` (`fingerprint`) | the draft Document it holds: accept, reject or later |
 | an `add_to_note` with `section: from_the_brain` | `From the brain, add to the end of <Document>?`, each line of its `content` lettered with the note it cites, then `All, all except …, none, or later?` (brain-ingest references/task-document.md). All: `approve`. All except: `reject` it and write one new `add_to_note` with the lines kept, approved in the same `apply`. None: `reject` |
 | any other pending proposal (an `add_link` or `add_to_note` of its own, a fact with no `before` written before 0.16.0) | what it adds |
+
+**An item with `withheld`** holds something the user excluded after it was proposed. Ask it as usual, with the words the list gives in its place (`a value you excluded`, `a line you excluded`), and say that they excluded what it would replace. A yes applies the new one. Don't look the old one up, and don't say "withheld" to the user.
 
 A **grouped link item** ("People on Pilot rollout: + Ana Ruiz, + Lee Chen") is one letter, decided whole. Never offer to turn down one link of a group. When the user names one ("not Lee"), say the item goes in or out whole, and ask: accept it, or turn it down (and say which link to add on its own).
 
@@ -126,7 +128,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
 
 1. **Read the results** of each item:
    - **`applied`:** done. **`awaiting_notion`:** an approved `notion_change`; carry out its write ("Notion writes"). Without Notion reachable, leave it: the proposal stays `approved` and the next run carries it out.
-   - **`closed`:** a rejection, `STALE_PROPOSAL` (the note changed since: tell the user its current value) or `SOURCE_EXCLUDED` (it rested on content the user excluded: say so without its wording).
+   - **`closed`:** a rejection, `STALE_PROPOSAL` (the note changed since: tell the user its current value as `brain query --read` returns it; when the user excluded it, say so and never the value) or `SOURCE_EXCLUDED` (it rested on content the user excluded: say so without its wording).
    - **`review_notes`** results list `notes` (`reviewed`, `archived`, `kept_draft`, `unchanged`), `changes` (`applied`, `dropped`, `deferred`, `rejected`) and `deferred` (the new pending proposal holding what was left for later). Name the `kept_draft`, `unchanged`, dropped and deferred items once, under Check.
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
 2. **Rebuild:** `brain index`, `brain views`, `brain lint`. If lint reports an error in a file this run changed, stop and report; don't commit.
@@ -138,7 +140,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
    Needs you: 3 decisions still wait
    Next: say "more", or "what needs my decision" later
    ```
-   Below them, only when there is something: **Fixes** (each correction you read, repeated back: "2: budget set to 90000 EUR") and **Check** (stale items with the current value, deferred items, failures). Never ids, paths or commands. Then the backup line (brain-setup references/backup.md, "The report's last line").
+   Below them, only when there is something: **Fixes** (each correction you read, repeated back: "2: budget set to 90000 EUR") and **Check** (stale items with the current value unless the user excluded it, deferred items, failures). Never ids, paths or commands. Then the backup line (brain-setup references/backup.md, "The report's last line").
 
 ## Notion writes
 
@@ -150,10 +152,10 @@ For each item `{ proposal, database, page_id, property, payload, expect, value }
 3. **A failed write** settles nothing and isn't retried in this run: the proposal stays `approved`, the next run carries it out, and the report names it under Needs you.
 4. **Settle:** `brain proposal settle --input` with `{ "settled": [ { "proposal": "<prp id>", "result": "applied" | "stale" } ] }`, then commit the `changed` paths (`apply: <n> Notion changes`).
 
-**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md).
+**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md). **"Keep this one on my computer":** [references/local-note.md](references/local-note.md).
 
 ## Don'ts
 
 - **Don't decide for the user.**
-- **Don't edit notes or proposal files directly** (`sed`, a text editor, a script; U-18). A proposal that is wrong is rejected or fixed, and `brain apply` writes the result.
+- **Don't edit notes or proposal files directly** (`sed`, a text editor, a script; U-18). A proposal that is wrong is rejected or fixed, and `brain apply` writes the result. The one exception is the line of local-note.md.
 - **Don't send the user to Notion to decide.**

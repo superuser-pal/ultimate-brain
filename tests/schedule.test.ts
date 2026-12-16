@@ -373,6 +373,7 @@ test("codex: no FOLDER_TRUST, NO_SPEND_CEILING with a weekly review, --max-budge
   const outside = await world(context, "darwin");
   const before = await readFile(join(outside.dir, "brain.json"), "utf8");
   assert.equal((await schedule(outside, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL])).json.error.code, "BRAIN_NOT_GIT");
+  assert.equal(await settingOf(outside), undefined, "nothing written");
   assert.equal(await readFile(join(outside.dir, "brain.json"), "utf8"), before);
 });
 

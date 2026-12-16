@@ -86,6 +86,6 @@ Then install as the reference's step 4 says: `brain schedule install <job> --at 
 
 - **Done** (one slot or both installed): log `step=schedule result=done`, commit.
 - **Both declined:** log `step=schedule result=declined`, commit. Never asked again; "schedule my brain" turns it on later.
-- **An install fails:** say why in one line (the reference's "What `install` answers"), log `step=schedule result=failed reason=<code>` (`AGENT_NOT_FOUND`, `BRAIN_NOT_GIT`, or `schedule-not-loaded` for `SCHEDULE_NOT_LOADED`), and offer to try again or decline. The slots stay written in `brain.json`, so "schedule my brain" installs them once the cause is fixed.
+- **An install fails:** say why in one line (the reference's "What `install` answers"), log `step=schedule result=failed reason=<code>` (`AGENT_NOT_FOUND`, `BRAIN_NOT_GIT`, or `schedule-not-loaded` for `SCHEDULE_NOT_LOADED`), and offer to try again or decline. With `SCHEDULE_NOT_LOADED` the slots stay written in `brain.json`, so "schedule my brain" installs them once the cause is fixed. With `AGENT_NOT_FOUND`, `BRAIN_NOT_GIT`, `BRAIN_CLI_NOT_FOUND` or `SKILL_MISSING` that install wrote nothing: say that the times weren't saved, and ask them again once the cause is fixed.
 
 Then go on to the setup report (report.md).

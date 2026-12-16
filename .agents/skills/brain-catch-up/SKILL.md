@@ -27,7 +27,7 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 | brain-workflow references/overview.md | step 4.1.7 | *(Factories)* a Factory's overview changed (step 1.7) |
 | brain-query "Report mode" | step 1.8, Run step 6 | the plan has reports work, or there is an Ask row |
 | brain-ingest references/ledger.md | step 1.15, Run steps 2–3 | an input waits |
-| brain-ingest references/pull.md | step 1.14 | a connected Notion database is switched on, or (attended) Gmail is |
+| brain-ingest references/pull.md | step 1.14 | a connected Notion database is switched on, or (attended) an app is |
 | brain-ingest references/reader.md, steps 4–8, references/extraction.md and cli-inputs.md, the writing reference | Run steps 2–3 | an input is taken in |
 | brain-ingest references/parts.md, steps 9–11 | Run step 3 | an input is written |
 | brain-apply steps 2–4 | Run step 1, step 4.7 | a correction or finished task was written, or decisions wait |
@@ -39,7 +39,7 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 
 Keep text out of the session that nothing needs: never print an input's text (a transcript, a file) to look at it when the command that takes it returns what the run uses (`brain source extract` returns the extract's passages), and when you need a few fields of a long `--json` reply, filter it (`jq`, or a short `python3 -c`).
 
-**Working files.** Make your own temporary folder with `mktemp -d` and keep the saved Notion replies, `snapshot.json`, `plan.json` and the conversions in it, never one with a fixed name, which another session would overwrite.
+**Working files.** Keep the saved Notion replies, `snapshot.json`, `plan.json` and the conversions in the **run's folder**: `brain status`'s `run_folder`, else your own from `mktemp -d`, never one with a fixed name.
 
 Run every CLI command as `brain <command> --brain <brain> --json`. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
 
@@ -53,7 +53,7 @@ This step changes no knowledge: no note, proposal, `brain.json`, commit, Notion 
 3b. **Meetings without minutes** *(Notion)*. The New meetings with a transcript and no minutes in the format, and those whose text may be a transcript: brain-ingest references/minutes.md §1, as [references/read-only-pass.md](references/read-only-pass.md), "Step 1.3b", says. They aren't inputs: writing their minutes takes nothing in.
 4. **Inbox.** The rows with Brain Status **Ready**, and only those (decision 0048): never a New or Done row, and you never set a row to Ready. Read [references/read-only-pass.md](references/read-only-pass.md), "Step 1.4", for checked rows, selected captures, re-reads, Only keep and Document asked, and repeats.
    **Ask rows** *(Reports)* are requests for a report, never ingested; **attachments** on the rows taken in and the Ready meetings are listed, all selected: [references/read-only-pass.md](references/read-only-pass.md), "Step 1.4".
-5. **Drop folder.** The queue and its question (sources.md, "The drop folder", steps 1–2: whether to keep each file as a document, and whether one is a new version), without moving anything. A meeting file (in `meetings/`, a `.vtt` or `.srt` file, or one the user marks "meeting") becomes a Meetings row in Run step 1c, and its minutes join step 3b's question (brain-ingest references/minutes.md §5).
+5. **Drop folder.** The queue and its question (sources.md, "The drop folder", steps 1–2: whether to keep each file as a document, and whether one is a new version), without moving anything. A meeting file (in `meetings/`, a `.vtt` or `.srt` file, or one the user marks "meeting") becomes a Meetings row in Run step 1c, and its minutes join step 3b's question (brain-ingest references/minutes.md §5). Attended, also the captures that wait: [references/read-only-pass.md](references/read-only-pass.md), "Step 1.5".
 6. **Documents asked for** *(Documents)*: the `document_requests` items, the Ready rows with Document asked and the drop-folder files the user may keep, and *(Tasks)* the `task_documents` items, as [references/read-only-pass.md](references/read-only-pass.md), "Step 1.6", says. None of these asks a question.
 7. **Linked repos.** For each entry of `repos` in `brain status`: `brain repo changes <name>`, as [references/read-only-pass.md](references/read-only-pass.md), "Step 1.7", says.
    **Their task rollups** (Factories off): for each found repo whose `kit` has `tasks.mode` `tracked-in-repo`, build its rollup now; *(Factories)* instead, `brain factory read` for each Factory that isn't archived: [references/read-only-pass.md](references/read-only-pass.md), "Step 1.7". Neither writes or asks anything.
@@ -63,7 +63,7 @@ This step changes no knowledge: no note, proposal, `brain.json`, commit, Notion 
 11. **The decisions waiting.** `brain proposal list --waiting`: count them for the batch's opening line ([references/read-only-pass.md](references/read-only-pass.md), "Step 1.11"); they are asked after the run (step 4.7), not in the batch.
 12. **Your identities.** If `brain.json` has no `owner.person`, add the identities question (brain-connect-notion, step 6).
 13. **Your ticks** *(Notion)*. Each Inbox row of Kind **Weekly** with Brain Status **Ready**: its to-dos and Your note lines, as [references/weekly-ticks.md](references/weekly-ticks.md), "Step 1.13", says. Look up each item before you offer it: `brain proposal list` gives the row's proposals (their `weekly` is its week) with their `status`. `applied` and `closed` are settled by an earlier run: never offered as still to apply. It is a request, not an input: never ingested, not in the budget. A Weekly row still New is not read.
-14. **What the user marked elsewhere:** the marked rows of each connected Notion database and, attended, the labelled mail: [references/read-only-pass.md](references/read-only-pass.md), "Step 1.14".
+14. **What the user marked elsewhere:** the marked rows of each connected Notion database and, attended, what they tagged in an app: [references/read-only-pass.md](references/read-only-pass.md), "Step 1.14".
 15. **The run's inputs,** last: `brain inputs list` gives the run's id (`run`) and every input it has to account for: [references/read-only-pass.md](references/read-only-pass.md), "Step 1.15". Work from its `open` list, not from your own reading.
 
 The pass is done when every input that is waiting has been found and each of its blockers is written down as a question or a default.
@@ -100,7 +100,7 @@ Every note, Document, report and question this run writes follows [the writing r
 5. **Documents** *(Documents)*, for the inputs already in the brain (step 1.6): [references/run-steps.md](references/run-steps.md), "Run step 5". Nothing is taken in until the user checks a checked row.
 6. **Reports** *(Reports)*, with brain-query "Report mode": each What to fix, each refresh due and each Ask row the user didn't decline, as [references/run-steps.md](references/run-steps.md), "Run step 6", says. **Skip every report whose text waits in Notion** (`wording_waiting`, `wording_held`, `accepted_wording`, `wording_blocked`).
 
-For each input, publishing waits for step 4 below. **Skipped, not asked:** an input whose ingest fails, or that the user stopped in its parts, is left as it is (the meeting or the row stays Ready, the file in the queue), closed in the ledger with its reason, and goes on the report's Needs you line. The one hard stop: a lint error in a file this run wrote. Stop the run there, commit nothing more, and report.
+For each input, publishing waits for step 4 below. **Skipped:** an input whose ingest fails, or that the user stopped, is left as it is (the meeting or the row stays Ready, the file in the queue), closed in the ledger with its reason, and goes on the report's Needs you line. The one hard stop: a lint error in a file this run wrote. Stop the run there, commit nothing more, and report.
 
 ## 4. Publish, push, report
 

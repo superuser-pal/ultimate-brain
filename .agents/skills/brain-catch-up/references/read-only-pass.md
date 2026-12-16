@@ -34,6 +34,10 @@ Detail for the catch-up's steps 1 and 2. Read only the sections of the steps tha
    **Ask rows** *(Reports)* (Kind = Ask, Brain Status New or Ready) are requests for a report, not captures: never ingest one; note its question (the Name) and its Project or Area for the report ("Run", step 6).
    **Attachments** on the rows taken in and the Ready meetings: list each file (sources.md, "Attachments"), all selected by default. On a row with Document asked ticked, each file becomes a Document (step 1.6).
 
+## Step 1.5: Captures from Claude Desktop
+
+5. **Attended only.** When `captures.waiting` in `brain status` is above 0, read them and show them in the batch, with the question of brain-ingest references/desktop.md step 2 (default: later). Each yes is an input of its own: in Run step 3, after the run's other inputs, with desktop.md step 3. A no moves the file there too. `null` goes under Check: "Couldn't read your captures from Claude Desktop". An unattended run neither reads, moves nor names one.
+
 ## Step 1.6: Documents asked for
 
 6. **Documents asked for** *(Documents)*. From `plan.json`, each `document_requests` item (a row already taken in whose Document asked box is ticked), plus the Ready rows of step 4 with Document asked ticked and the drop-folder files the user may keep. An item with `existing` is already done: the run only clears its box. An item, row or file with **Only keep** filled writes a **checked row** of its part for the user to check, and takes nothing in (brain-ingest references/checked.md). *(Tasks)* Each `task_documents` item is a task to keep as a document (brain-ingest references/task-document.md). None of these asks a question; name them in the batch's opening line ("I'll also keep 2 documents and 1 task, and write 1 changed version for you to check"). Promote to document is asked in the session (brain-ingest, "Promote to document"), never read from Notion.
@@ -63,7 +67,7 @@ Detail for the catch-up's steps 1 and 2. Read only the sections of the steps tha
 ## Step 1.14: What the user marked elsewhere
 
 14. **Connected Notion databases** (decision 0134), attended or not. For each database of `brain.json` in source mode: `brain switch check database:<name>`, list its marked rows through the Notion MCP with their mapped properties only, and `brain pull plan`, as brain-ingest references/pull.md says. Each planned row is an input: its `body` goes to `note new` as given. Nothing is written back and the mark stays ticked. A database whose switch is off is neither read nor named. A refused rule or an outdated mapping reads nothing and goes under Needs you. Each plan is recorded once in the run, after its last row or at once when it is refused, never in this pass: `brain pull record database:<name>`, then commit the paths it wrote, `brain.json` included (pull.md).
-**Labelled mail** (Gmail), attended only: the same file says how. An unattended run reads no mail and offers no connection.
+**What the user tagged in an app** (Gmail, Drive, Slack, Teams, Google Calendar), attended only: for each app whose rule in `_connected/<app>.json` says `"when": "catch-up"` and whose switch is on, the same file says how. An app that isn't connected in this session is named once under Check, and the rest goes on. An unattended run opens no app and offers no connection.
 
 ## Step 1.15: The run's inputs
 

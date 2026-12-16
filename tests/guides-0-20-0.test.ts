@@ -40,14 +40,30 @@ test("each feature of 0.20.0 is in the README, the setup guide and the skills' g
   }
 });
 
-test("the README and the setup guide name no later source as present", async () => {
+test("the README and the setup guide name Outlook and Excel only as what isn't read", async () => {
   for (const path of ["README.md", "docs/setup.md"]) {
-    const text = await read(path);
-    assert.doesNotMatch(text, /Outlook|Microsoft Teams|Google Calendar/, path);
-    for (const line of text.split("\n").filter((line) => /Claude Desktop/.test(line))) {
-      assert.match(line, /come?s? in 0\.21\.0/, `${path}: ${line}`);
-    }
+    for (const line of (await read(path)).split("\n").filter((line) => /Outlook|Excel/.test(line))) assert.match(line, /aren't read/, `${path}: ${line}`);
   }
+});
+
+test("each feature of 0.21.0 is in the README, the setup guide and the skills' guides by the same words", async () => {
+  const skills = (await Promise.all(FORK_GUIDES.map(read))).join("\n").toLowerCase();
+  const readme = (await read("README.md")).toLowerCase();
+  const setup = (await read("docs/setup.md")).toLowerCase();
+  for (const trigger of ["pull my Teams channel", "bring in my Google Calendar For the brain", "pull my calendar", "switch on Claude Desktop", "show my captures", "keep this one on my computer", "change how catch-up works", "show what changed in brain-catch-up"].map((words) => words.toLowerCase())) {
+    assert.ok(readme.includes(trigger), `README: ${trigger}`);
+    assert.ok(setup.includes(trigger), `docs/setup.md: ${trigger}`);
+    assert.ok(skills.includes(trigger), `the skills' guides: ${trigger}`);
+  }
+});
+
+test("the setup guide says what isn't proven or undone: the extension by hand on Windows, a page already in Notion, a name in another note", async () => {
+  const setup = await read("docs/setup.md");
+  const part = (title: string) => setup.slice(setup.indexOf(title)).split(/\n### /)[0]!;
+  assert.match(part("### Your brain in Claude Desktop"), /On Windows, nobody has installed it by hand yet\./);
+  const local = part("### A note that stays on your computer");
+  assert.match(local, /A page already in Notion stays there until you delete it yourself\./);
+  assert.match(local, /Another note can still name its subject in its own words\./);
 });
 
 test("the README and the setup guide give the Drive folder and the Slack channel as 0.21.0's, by the same words", async () => {
