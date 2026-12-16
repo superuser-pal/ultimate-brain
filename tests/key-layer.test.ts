@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
+import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { keyLayerLine } from "../src/lib/key-layer-checks.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { answersWorld, EXCLUDED_LINE, EXCLUDED_WORD, INPUT, put } from "./answers-world.ts";
@@ -124,6 +125,43 @@ test("memory-old fires 180 days after the memory was last confirmed", async (con
   await memory(dir, "mem-kkkkkkk2", "2026-09-03");
   assert.deepEqual(await checksOf(dir, "mem-kkkkkkk1"), [{ check: "memory-old", id: "mem-kkkkkkk1", text: `You approved "I answer email before ten" on 2 Sep 2026: still true?` }]);
   assert.deepEqual(await checksOf(dir, "mem-kkkkkkk2"), []);
+});
+
+test("\"still true\" is an update_fact on confirmed: the check goes quiet for 180 days, and no word of the memory changes (memory.md §6.4)", async (context) => {
+  const { dir } = await answersWorld(context);
+  const id = "mem-kkkkkkk1";
+  await memory(dir, id, "2026-09-02");
+  const path = join(dir, `memories/2026/09/${id}.md`);
+  const read = async () => parseFrontmatter(await readFile(path, "utf8"));
+  const recalled = async (now: string) => (await cli(dir, ["recall", "--list"], now)).json.data.memories.find((entry: any) => entry.id === id);
+  const before = { file: await read(), recalled: await recalled(`${TODAY}T10:00:00Z`) };
+  const input = async (value: unknown) => { const file = join(dirname(dir), "input.json"); await writeFile(file, JSON.stringify(value)); return file; };
+  const confirm = async (date: string) => {
+    const now = `${date}T10:00:00Z`;
+    const session = `agent:brain-query/${date.replaceAll("-", "")}T095500Z`;
+    const proposal = { kind: "update_fact", title: `Still true: ${id}`, why: "said it is still true", source: session, passages: [session], target: id, field: "confirmed", after: date };
+    const made = await cli(dir, ["proposal", "new", "--input", await input({ proposals: [proposal] })], now);
+    assert.equal(made.code, 0, JSON.stringify(made.json));
+    const applied = await cli(dir, ["apply", "--input", await input({ decisions: [{ proposal: made.json.data.created[0].id, action: "approve", decided_at: now, decided_by: "chat" }] })], now);
+    assert.equal(applied.json.data.summary.applied, 1, JSON.stringify(applied.json));
+  };
+  const firesOn = async (date: string) => (await cli(dir, ["recall", "--key-layer"], `${date}T10:00:00Z`)).json.data.checks.filter((entry: any) => entry.id === id).map((entry: any) => entry.text);
+
+  assert.equal((await firesOn(TODAY)).length, 1);
+  await confirm(TODAY);
+  assert.deepEqual(await firesOn(TODAY), []);
+  assert.deepEqual(await firesOn("2027-08-27"), [], "179 days later");
+  assert.deepEqual(await firesOn("2027-08-28"), [`You approved "I answer email before ten" on 1 Mar 2027: still true?`]);
+  await confirm("2027-08-28");
+  assert.deepEqual(await firesOn("2027-08-28"), []);
+
+  const file = await read();
+  const { facts, timeline, updated, ...kept } = file.attributes;
+  const { updated: _, ...were } = before.file.attributes;
+  assert.deepEqual([kept, file.body], [were, before.file.body], "only the confirmation and its date are new");
+  assert.deepEqual([facts, updated], [{ confirmed: "2027-08-28" }, "2027-08-28"]);
+  assert.deepEqual((timeline as any[]).map(({ value, assessment }) => [value, assessment]), [[TODAY, "superseded"], ["2027-08-28", "accepted"]]);
+  assert.deepEqual(await recalled("2027-08-28T10:00:00Z"), { ...before.recalled, updated: "2027-08-28" });
 });
 
 test("the checks come in the table's order, then by title, then by id, and one item can have several", async (context) => {

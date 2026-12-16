@@ -32,7 +32,7 @@ They keep the layer compact. Each is computed from the brain's files alone, on a
 | `project-idle` | `project_stalled` fires on it, computed with no Notion read ([assistant.md](../assistant.md) §3.3: 21 days) and not `project-ended` | `Nothing done or mentioned in <title> for <n> days.` | its Status, in Notion |
 | `brief-old` | an Area's or project's note was last changed (`updated`) 60 or more days before the newest reviewed decision or meeting that belongs to it, as §5.48.1 says what belongs to an Area or a project | `<title> has newer decisions than its summary.` | the summary: a proposal, decided in the session |
 | `person-quiet` | the newest meeting, decision or source that names them (`attendees`, `people` or `deciders`) is 60 or more days old; with none, their own note is (`created`) | `No meeting or note with <title> for <n> days.` | the people of the project: a proposal |
-| `memory-old` | the memory's `updated` is 180 or more days ago | `You approved "<text>" on <D Mon YYYY>: still true?` | yes keeps it, with today's `updated`; otherwise §6.2 of memory.md |
+| `memory-old` | the memory's `updated` is 180 or more days ago | `You approved "<text>" on <D Mon YYYY>: still true?` | "still true" confirms it, so its `updated` is today's: [memory.md](../memory.md) §6.4; otherwise memory.md §6.2 |
 
 - An item can have several. They are listed in the table's order, then by title, then id.
 - **An excluded note counts for nothing:** the dates come from the notes the eligibility rule lets through, so a check never hints at one it keeps out. A finding the user dismissed in the assistant still shows here: this list is asked for, and says what is.
