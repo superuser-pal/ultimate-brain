@@ -37,6 +37,7 @@ function checkedRule(app: PullApp, input: unknown, before: SourceRule | undefine
   const rule = { ...given, app, check, updated: formatTimestamp(now) } as unknown as SourceRule;
   const validate = loadSchemas().connected("rule");
   if (problems.length === 0 && app !== "drive" && given.areas !== undefined) problems.push({ pointer: "/areas", message: "goes only with drive" });
+  if (problems.length === 0 && app === "slack" && given.tag === "saved") problems.push({ pointer: "/tag", message: "must be a channel's id: saved items are no longer Slack's tag" });
   if (problems.length === 0 && !validate(rule)) problems.push(...schemaProblems(validate.errors));
   if (problems.length === 0) {
     rule.areas?.forEach((entry, index, areas) => {

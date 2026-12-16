@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "id": "1PriceList000000000000000000000002",
+      "tags": [
+        "1RoOtFoLdErIdAbCdEfGhIjKlMn"
+      ],
+      "changed": "2026-11-20T09:00:00.000Z",
+      "mime": "application/vnd.google-apps.spreadsheet",
+      "path": "Price list"
+    },
+    {
+      "id": "1Elsewhere000000000000000000000004",
+      "tags": [
+        "1OtHeRfOlDeRiDaBcDeFgHiJkLmN"
+      ],
+      "changed": "2026-11-22T09:00:00.000Z",
+      "mime": "application/vnd.google-apps.spreadsheet",
+      "path": "Elsewhere"
+    }
+  ]
+}
