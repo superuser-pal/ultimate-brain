@@ -642,6 +642,21 @@ CC-588 hands this table to the release owner.
 - `sync tasks --meeting` for a meeting with no page lists it in `pending_relations` and sends no Meeting value; the next render, once the page is recorded, sends it. The other relations of a task are checked the same way.
 - The test files touched, `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass; CI's `test` and `test-windows` pass.
 
+### CC-632 · A scheduled Claude Code run can save Notion's large replies in its own folder · `in progress`
+**Release:** 0.21.0
+**Changelog:** A scheduled catch-up in Claude Code reads a large Notion space in again: it can save Notion's long replies in its own temporary folder, and still nowhere else.
+**Output:** Found by the short check on 0.21.0-rc.1: the scheduled catch-up took in nothing from Notion. Claude Code refused the `jq` redirect that copies a large reply into the run's folder, since `--add-dir` covers only the file tools' writes ([0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2). Contract first in `spec/cli/schedule.md` §5.21, then `src/lib/run-folder.ts`.
+- **One rule.** The run's `limits.json` also allows `Edit` in this run's `files` folder, by its real path, written as Claude Code's page says for macOS and Windows. A path with a character the rule reads as a pattern gets no rule, never a wider one.
+- **One folder.** `files/notion/` is made with the run's folder: a redirect can't make it and `mkdir` isn't offered.
+- **The end-to-end run.** `r-scheduled-catch-up` fails by name when the Notion part is skipped, and both scheduled scenarios try a redirect inside and outside the run's folder.
+- **Not here.** The weekly review's pull saves in a folder the agent names itself, so a redirect there can find no folder; its report then waits for the next catch-up, which publishes it. That needs a line in the skill.
+**Acceptance:**
+- A test holds the exact content of `limits.json` for a macOS and a Windows path, with spaces and parentheses, and no rule for any other folder. A path with `*`, `?`, `[`, `]`, a backslash outside Windows or a line break, and a network path, gets no rule.
+- The folder a run starts with holds an empty `notion`, and the existing limit tests pass.
+- With the real Claude Code and the limits before this task, a redirect into the run's folder is refused. With the new ones it works there, also under a path with spaces, parentheses and an accent, and is refused in another folder and beside `limits.json`; a file-tool write outside stays refused.
+- A test shows `r-scheduled-catch-up`'s checks fail by name on a run whose Notion part was skipped.
+- `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
+
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10), by explicit roadmap change.** It opens with CC-529, a measured trial of a program that reads and writes Notion, which ends in a decision to amend [0015](../decisions/0015-notion-access-via-mcp.md) or keep it; until then 0015 stands and nothing in the CLI calls Notion. CC-528 then plans the release with the author. Rows moved here keep their text. An adapter in code, publication as one state machine and the build of CC-520's design are rows only after CC-528. Any skill text goes in 0.22.0's own fork release.

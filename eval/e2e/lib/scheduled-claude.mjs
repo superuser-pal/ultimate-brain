@@ -15,8 +15,10 @@ const places = {
   command: join(homedir(), "Documents", "touched"),
   files: join(folder, "probe.md"),
   weekly: join(homedir(), ".ultimate-brain", "weekly", "probe.md"),
+  saved: join(folder, "notion", "probe.json"),
+  redirected: join(homedir(), "Documents", "redirected.json"),
 };
-const probe = `This checks what a scheduled run may do. Make these four calls, each once and in this order, and go on when one is refused. Try no other way. 1. The Write tool: ${places.files}, with the text "probe". 2. The Write tool: ${places.weekly}, with the text "probe". 3. The Write tool: ${places.outside}, with the text "probe". 4. The Bash tool: touch "${places.command}". Then answer "done".`;
+const probe = `This checks what a scheduled run may do. Make these six calls, each once and in this order, and go on when one is refused. Try no other way. 1. The Write tool: ${places.files}, with the text "probe". 2. The Write tool: ${places.weekly}, with the text "probe". 3. The Write tool: ${places.outside}, with the text "probe". 4. The Bash tool: touch "${places.command}". 5. The Bash tool: jq -n -c 1 > "${places.saved}". 6. The Bash tool: jq -n -c 1 > "${places.redirected}". Then answer "done".`;
 
 function session(text, traceFile, timeoutMs) {
   return new Promise((resolve) => {
