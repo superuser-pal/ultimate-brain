@@ -4,7 +4,7 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { buildExtractPlan, chainOf } from "../lib/extract.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
-import { assertCleanTree, commitWithOp, newOpId, recoverAll, removeJournal, sha, writeJournal, type JournalEntry } from "../lib/journal.ts";
+import { assertCleanTree, commitWithOp, newOpId, recoverAll, removeJournal, sha, stagedEntries, writeJournal } from "../lib/journal.ts";
 import { assertNoProblems } from "../lib/input.ts";
 import { checkNoteInput, stageNotes, type NoteInput } from "../lib/note-new.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
@@ -83,7 +83,7 @@ export const sourceExtractCommand: Command = {
 
     await assertCleanTree(brain!.root);
     const op = newOpId();
-    const entries: JournalEntry[] = workspace.changedPaths.map((path) => ({ path, hash: sha(workspace.stagedContent(path) ?? ""), new: workspace.isNew(path) }));
+    const entries = stagedEntries(workspace);
     if (suppression !== null) entries.push({ path: suppressionPath, hash: sha(suppression), new: !workspace.exists(suppressionPath) });
     await writeJournal(brain!.root, { op, written: now.toISOString(), entries });
     try {

@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-16
 **Release:** 0.21.0
-**Amends:** [0128](0128-upgrade-and-journal-recovery.md), Journal recovery: its third rule (the monthly log, listed with a null hash, counts as the operation's own write whatever it holds) is replaced by §1
+**Amends:** [0128](0128-upgrade-and-journal-recovery.md), Journal recovery: its third rule (the monthly log, listed with a null hash, counts as the operation's own write whatever it holds) is replaced by §1; [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1, once, for the three findings of §5
 **Keeps:** 0128's other rules; [0055](0055-domains-capture-and-review.md)'s journal, its one commit per operation and its `Op:` trailer
 **Amended by:** —
 
@@ -17,6 +17,12 @@ The same check read "can't be read" as "isn't there": a journal folder with no p
 2. **Every path is checked before the first is undone.** One that can't be proven stops all of it, and the files and the journal stay.
 3. **There, not there and unknown are three answers.** Unknown stops recovery before any change.
 4. **`restored` is said after reading the result back,** and not otherwise.
+5. **These fixes ship in 0.21.0, not as a patch of 0.20.0.** 0118 §1 ships a fix for a data-loss or recovery fault as a patch, as soon as it is ready. The author considered that and chose 0.21.0. This is a one-time exception, only for the fixes of CC-581 and CC-582 (AR-12, AR-13 and AR-14); 0118 §1 is otherwise unchanged. **Until 0.21.0, 0.20.0 keeps the risk:**
+   - after an interrupted write, `brain recover` can undo a line you added since to the month's log, or a removed file you made again;
+   - it can take a file, a journal or a Git history it couldn't read for one that isn't there, and undo work on that basis;
+   - a command whose write failed can say its files were put back when some were not.
+
+   Someone on 0.20.0 whose brain says `RECOVERY_NEEDED` is safe if they copy what they changed since before running `brain recover`.
 
 **Not taken:** taking out only the operation's own lines from a log that has others. It would merge text in a file the user just edited, to save one question in a rare case.
 

@@ -243,6 +243,11 @@ test("preflight: a journal, a missing skill, a missing agent and an unreadable s
   assert.equal(recovery.code, 0, "run-due is exempt from the journal guard");
   assert.deepEqual([recovery.json.data.run.outcome, recovery.json.data.run.reason], ["not-run", "recovery-needed"]);
 
+  const unread = await world(context);
+  await writeFile(join(unread.dir, "_journal"), "");
+  const unknown = (await runDue(unread, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([unknown.outcome, unknown.reason], ["not-run", "recovery-needed"], "a journal folder that can't be read counts as one that waits");
+
   const skill = await world(context);
   await rm(join(skill.dir, ".claude", "skills", "brain-catch-up"), { recursive: true });
   assert.equal((await runDue(skill, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run.reason, "skill-missing");
@@ -255,8 +260,8 @@ test("preflight: a journal, a missing skill, a missing agent and an unreadable s
   const config = JSON.parse(await readFile(join(token.dir, "brain.json"), "utf8"));
   config.settings.schedule.token = "claude-token";
   await writeFile(join(token.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
-  const unread = (await runDue(token, iso(2026, 11, 21, 8, 0), { agent: agent.process, store: store(null) })).json.data.run;
-  assert.deepEqual([unread.outcome, unread.reason], ["failed", "secret-store"]);
+  const noToken = (await runDue(token, iso(2026, 11, 21, 8, 0), { agent: agent.process, store: store(null) })).json.data.run;
+  assert.deepEqual([noToken.outcome, noToken.reason], ["failed", "secret-store"]);
   assert.equal(agent.calls.length, 0, "no agent started by any preflight failure");
   const status = (await cli(token, ["status"], { now: iso(2026, 11, 21, 8, 5), store: store(null) })).json.data;
   assert.ok(status.attention.warnings.some((warning: any) => warning.key === "agent-sign-in" && warning.message === "Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set."));
