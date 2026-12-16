@@ -65,6 +65,8 @@ export const READING_COMMANDS: readonly string[] = [
   "pull plan",
 ];
 
+export const ANSWER_COMMANDS: readonly string[] = ["query", "reflect", "recall"];
+
 export const GOVERNING_COMMANDS: readonly string[] = [
   "init",
   "config set", "config unset",

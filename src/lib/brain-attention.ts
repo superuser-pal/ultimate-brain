@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { attentionOf, fingerprinted, prerequisitesOf, type Attention, type AttentionInput, type AttentionWarning } from "./attention.ts";
 import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
+import { waitingCaptures } from "./captures.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
 import { packsOf } from "./pack.ts";
@@ -83,6 +84,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     repos,
     tasksStatusNote: context.tasksStatusNote ?? null,
     packs: await packsOf({ root, config }, now),
+    captures: await waitingCaptures(root, home),
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
   };

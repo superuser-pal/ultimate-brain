@@ -166,6 +166,16 @@ test("PR format accepts a task row moved from TASKS.md to HISTORY.md and rejects
   assert.match(network.stderr, /Cannot read build\/HISTORY\.md: connection reset/);
 });
 
+test("PR format refuses a task id in more than one table row across TASKS.md and HISTORY.md (#660)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const tasks = "| CC-2 | Two | `todo` |\n\n### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n";
+  const history = "| CC-2 | Two | `done` (#2) |\n\n### CC-2 · Two · `done` (#2)\n**Release:** 0.4.0\n**Changelog:** Two\n";
+  const result = run("pr-format.mjs", ["1"], { root, env: { PATH: historyFormatPath(root, tasks, history) } });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "PR has more than one table row for CC-2 (build/TASKS.md:1, build/HISTORY.md:1): keep one row per task\n");
+});
+
 test("PR format reads a HISTORY.md over 1 MB in the contents API's raw form (CC-419)", (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));

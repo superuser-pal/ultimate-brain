@@ -42,6 +42,7 @@ export interface AttentionInput {
   repos: ReadonlyArray<{ name: string; path: string; found: boolean }>;
   tasksStatusNote: string | null;
   packs: readonly PackStatus[];
+  captures: readonly string[] | null;
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
 }
@@ -160,6 +161,8 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (input.backlog) add("backlog", "Backlog growing: run more often or raise the budget.");
   if (input.tasksStatusNote !== null) add("tasks-status", input.tasksStatusNote);
   for (const pack of input.packs) if (pack.old === true) add(`pack-old:${pack.destination}`, packOldMessage(pack), [pack.destination, pack.made ?? ""]);
+  const waiting = input.captures?.length ?? 0;
+  if (waiting > 0) add("captures-waiting", `${waiting} capture${waiting === 1 ? "" : "s"} from Claude Desktop ${waiting === 1 ? "waits" : "wait"} for you: say "show my captures".`, [...input.captures!]);
   return out;
 }
 
