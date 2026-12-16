@@ -197,7 +197,7 @@ The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-acce
 | **0.20.0 Trusted runs** | The merged work ships. The program checks a scheduled run's result, inputs, plan and publication. Quotes, numbers and dates are checked against their source. Context packs for Claude and ChatGPT. Labelled mail from Gmail | A3, A4, B3, B5, C1, C3, C4, C5, X1, X2, X4 |
 | **0.21.0 The gateway** | A local server so Claude Desktop can read the brain and add captures. Your own skills kept through upgrades. Drive and Sheets as sources, from a folder you name; Slack, Teams and Google Calendar, from a channel, chat or calendar you name ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md), [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)). Scheduled pulls wait for 0.23.0 ([0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §1). A field that says where a note may go. A count of how often each memory is used | A5, B1, B3, C2, C3, C4, X3 |
 | **0.22.0 Sync in code** | A measured trial decides whether the program itself reads and writes Notion. One description of the Notion space. Only changed rows are read. "What did the last run change?" | A4, B4, C1, C2, C4, C5, X1 |
-| **0.23.0 Learning and the moved features** | Unused memories proposed for retirement; repeated corrections offered as rules. Reports that say when they are stale, and reports on people and organisations. "Think it through". Where things go, and tasks for the brain. The wrap-up, the factory starter, Obsidian as a reader. The one full functional test | A3, A5, B1, B4, B5, C4 |
+| **0.23.0 Learning and the moved features** | Unused memories proposed for retirement; repeated corrections offered as rules. Reports that say when they are stale, and reports on people and organisations. "Think it through". Where things go, and tasks for the brain. The wrap-up, the factory starter, Obsidian as a reader. Scheduled pulls from your apps, if their checks pass. The one full functional test | A3, A5, B1, B4, B5, C4 |
 | **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes | A2, B1 |
 | **1.0.0 The beta** | No new features. It is released when the complete native run passes in both agents and no trust, data-loss or recovery issue is open. Testers use 1.0.0 itself | B5 |
 
@@ -226,7 +226,7 @@ On 2026-12-16 the author agreed a release for each of the review's twenty findin
 | 0.24.0 | Spanish field names and default titles work like the English ones. Approving a prepared change in Notion ships only if the product can prove you approved it. Otherwise it moves beyond the beta and you approve in the session | AR-04, AR-05, AR-10 | CC-354, CC-598 |
 | 1.0.0 | The evidence for all twenty is reviewed, deferrals included | All | CC-186 |
 
-The recovery fixes (AR-12, AR-13, AR-14) are placed in 0.21.0. Their timing against the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1 is flagged for the release owner.
+The recovery fixes (AR-12, AR-13, AR-14) ship in 0.21.0, not as a patch of 0.20.0: the author settled it in [0158](../decisions/0158-recovery-undoes-only-what-it-can-prove.md), as a one-time exception to the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1.
 
 ## After 1.0.0
 
