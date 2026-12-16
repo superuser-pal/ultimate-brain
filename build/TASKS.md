@@ -886,7 +886,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 
-### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `in progress`
+### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
 **Changelog:** development only: what a finished task taught you, offered at catch-up, joins 0.23.0.
 **Output:** planning only, from the author's idea of 2026-12-16: decision [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md), its "Amended by" lines in 0100 and 0142, CC-624's row, and 0.23.0's line in `AGENTS.md`, this file and `docs/roadmap.md`.
