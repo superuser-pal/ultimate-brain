@@ -19,9 +19,16 @@ export interface StoreItem {
 export type Presence = "saved" | "missing" | "unavailable";
 export type Removal = true | false | "refused";
 
+export type TokenProblem = "empty" | "characters" | "api-key" | "too-short";
+
+export interface PromptResult {
+  problem: TokenProblem | null;
+  copyLeft: string | null;
+}
+
 export interface SecureStore {
   readonly available: boolean;
-  prompt(item: StoreItem): Promise<void>;
+  prompt(item: StoreItem): Promise<PromptResult>;
   read(item: StoreItem): Promise<string | null>;
   presence(item: StoreItem): Promise<Presence>;
   remove(item: StoreItem): Promise<{ removed: Removal; message: string }>;
@@ -52,12 +59,30 @@ export function noStore(): SecureStore {
 
 interface Ran { code: number; stdout: string; stderr: string }
 
-function run(file: string, args: readonly string[], env?: NodeJS.ProcessEnv): Promise<Ran> {
+export interface StoreProcess {
+  say(text: string): void;
+  interactive(file: string, args: readonly string[]): Promise<number>;
+  run(file: string, args: readonly string[], options?: { input?: string }): Promise<Ran>;
+}
+
+const SYSTEM_PROCESS: StoreProcess = { say: (text) => { process.stderr.write(text); }, interactive, run };
+const STILL_IN_USE = "A sign-in you saved before is still the one in use";
+
+export class SignInUnconfirmed extends Error {}
+
+export const copyLeftMessage = (item: string): string =>
+  `A copy of what you pasted may still be in the Keychain, as ${item}: the next brain schedule token set or brain schedule token remove deletes it`;
+
+function run(file: string, args: readonly string[], options: { input?: string } = {}): Promise<Ran> {
   return new Promise((resolve) => {
-    execFile(file, [...args], { encoding: "utf8", windowsHide: true, maxBuffer: 1 << 20, ...(env === undefined ? {} : { env }) }, (error, stdout, stderr) => {
+    const child = execFile(file, [...args], { encoding: "utf8", windowsHide: true, maxBuffer: 1 << 20 }, (error, stdout, stderr) => {
       const code = error === null ? 0 : typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === "number" ? (error as unknown as { code: number }).code : 1;
       resolve({ code, stdout: String(stdout), stderr: String(stderr) });
     });
+    if (options.input !== undefined) {
+      child.stdin?.on("error", () => undefined);
+      child.stdin?.end(options.input);
+    }
   });
 }
 
@@ -79,28 +104,81 @@ export function keychainArgs(item: StoreItem): { prompt: string[]; read: string[
   };
 }
 
-function keychain(): SecureStore {
+export function checkedItem(item: StoreItem): StoreItem {
+  return { ...item, service: `${item.service}.new`, label: `${item.label} (being checked)` };
+}
+
+const WHAT_TO_PASTE = "Paste the token that claude setup-token printed: all of it, on one line. It is not your computer's password.\n";
+const WINDOWS_PROMPT = "Paste the token from claude setup-token";
+
+export const PASTE_GUIDE = {
+  darwin: `${WHAT_TO_PASTE}macOS asks for it twice and calls it a password: first "password data for new item", then "retype password for new item".\nNothing shows while you paste. Paste it and press Enter, then paste it again and press Enter.\n`,
+  win32: `${WHAT_TO_PASTE}Windows asks for it once: "${WINDOWS_PROMPT}".\nOnly asterisks show while you paste. Paste it and press Enter.\n`,
+} as const;
+
+const NOT_A_TOKEN: readonly { problem: TokenProblem; pattern: string }[] = [
+  { problem: "empty", pattern: "^$" },
+  { problem: "characters", pattern: "[^A-Za-z0-9._~+/=-]|=[^=]" },
+  { problem: "api-key", pattern: "^sk-(ant-(api|admin)|(?!ant-))" },
+  { problem: "too-short", pattern: "^.{1,39}$" },
+  { problem: "characters", pattern: "^[0-9a-fA-F]+$" },
+];
+const FIRST_PROBLEM_EXIT = 20;
+
+export function tokenProblem(value: string): TokenProblem | null {
+  return NOT_A_TOKEN.find(({ pattern }) => new RegExp(pattern).test(value))?.problem ?? null;
+}
+
+export function keychain(system: StoreProcess = SYSTEM_PROCESS): SecureStore {
+  const read = async (item: StoreItem): Promise<string | null> => {
+    const result = await system.run(SECURITY, keychainArgs(item).read);
+    return result.code === 0 ? result.stdout.replace(/\r?\n$/, "") : null;
+  };
+  const remove = async (item: StoreItem): Promise<{ removed: Removal; message: string }> => {
+    const result = await system.run(SECURITY, keychainArgs(item).remove);
+    if (result.code === 0) return { removed: true, message: "" };
+    if (result.code === NOT_FOUND) return { removed: false, message: "" };
+    return { removed: "refused", message: result.stderr.trim() || `security delete-generic-password ended with ${result.code}` };
+  };
+  const checkAndSave = async (item: StoreItem): Promise<TokenProblem | null> => {
+    const checked = checkedItem(item);
+    const code = await system.interactive(SECURITY, keychainArgs(checked).prompt);
+    if (code !== 0) throw new Error(`the two pastes were different, or the Keychain refused it (security ended with ${code}). ${STILL_IN_USE}`);
+    const pasted = await read(checked);
+    if (pasted === null) throw new Error(`the Keychain didn't give back what was pasted, so it couldn't be checked. ${STILL_IN_USE}`);
+    const value = pasted.trim();
+    const problem = tokenProblem(value);
+    if (problem !== null) return problem;
+    await system.run(SECURITY, ["-i"], { input: `${keychainArgs(item).prompt.map((arg) => `"${arg}"`).join(" ")} "${value}"\n` });
+    if (await read(item) !== value) throw new SignInUnconfirmed("The Keychain didn't confirm the new sign-in, so it isn't known which one is in use. Run brain schedule token set again");
+    return null;
+  };
   return {
     available: true,
     async prompt(item) {
-      const code = await interactive(SECURITY, keychainArgs(item).prompt);
-      if (code !== 0) throw new Error(`security add-generic-password ended with ${code}`);
+      system.say(PASTE_GUIDE.darwin);
+      const checked = checkedItem(item);
+      const copyLeft = async () => (await remove(checked)).removed === "refused" ? checked.service : null;
+      let problem: TokenProblem | null;
+      try {
+        problem = await checkAndSave(item);
+      } catch (error) {
+        const left = await copyLeft();
+        if (left !== null && error instanceof Error) error.message += `. ${copyLeftMessage(left)}`;
+        throw error;
+      }
+      return { problem, copyLeft: await copyLeft() };
     },
     async read(item) {
-      const result = await run(SECURITY, keychainArgs(item).read);
-      if (result.code !== 0) return null;
-      const value = result.stdout.replace(/\r?\n$/, "");
-      return value === "" ? null : value;
+      return (await read(item)) || null;
     },
     async presence(item) {
-      const result = await run(SECURITY, keychainArgs(item).presence);
+      const result = await system.run(SECURITY, keychainArgs(item).presence);
       return result.code === 0 ? "saved" : "missing";
     },
     async remove(item) {
-      const result = await run(SECURITY, keychainArgs(item).remove);
-      if (result.code === 0) return { removed: true, message: "" };
-      if (result.code === NOT_FOUND) return { removed: false, message: "" };
-      return { removed: "refused", message: result.stderr.trim() || `security delete-generic-password ended with ${result.code}` };
+      const copy = await remove(checkedItem(item));
+      return copy.removed === "refused" ? copy : remove(item);
     },
   };
 }
@@ -157,11 +235,12 @@ export function windowsScripts(item: StoreItem): { prompt: string; read: string;
     prompt: [
       "$ErrorActionPreference = 'Stop'",
       CRED_TYPE,
-      "$secure = Read-Host -AsSecureString -Prompt 'Paste the token from claude setup-token'",
+      `$secure = Read-Host -AsSecureString -Prompt ${psQuote(WINDOWS_PROMPT)}`,
       "$pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)",
       "try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }",
-      "if ([string]::IsNullOrWhiteSpace($plain)) { throw 'No token was pasted' }",
-      `[UbCred]::Write(${psQuote(item.target)}, ${psQuote(item.label)}, ${psQuote(item.account)}, $plain.Trim())`,
+      "$plain = ([string]$plain).Trim()",
+      ...NOT_A_TOKEN.map(({ pattern }, index) => `if ($plain -cmatch ${psQuote(pattern)}) { exit ${FIRST_PROBLEM_EXIT + index} }`),
+      `[UbCred]::Write(${psQuote(item.target)}, ${psQuote(item.label)}, ${psQuote(item.account)}, $plain)`,
       "$plain = $null",
     ].join("\n"),
     read: [
@@ -180,26 +259,29 @@ export function windowsScripts(item: StoreItem): { prompt: string; read: string;
   };
 }
 
-function credentialManager(env: NodeJS.ProcessEnv): SecureStore {
-  const system = env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows";
-  const powershell = join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+export function credentialManager(env: NodeJS.ProcessEnv, system: StoreProcess = SYSTEM_PROCESS): SecureStore {
+  const windows = env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows";
+  const powershell = join(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const encoded = (script: string) => Buffer.from(script, "utf16le").toString("base64");
   return {
     available: true,
     async prompt(item) {
-      const code = await interactive(powershell, ["-NoProfile", "-EncodedCommand", encoded(windowsScripts(item).prompt)]);
-      if (code !== 0) throw new Error(`PowerShell ended with ${code}`);
+      system.say(PASTE_GUIDE.win32);
+      const code = await system.interactive(powershell, ["-NoProfile", "-EncodedCommand", encoded(windowsScripts(item).prompt)]);
+      const problem = NOT_A_TOKEN[code - FIRST_PROBLEM_EXIT]?.problem ?? null;
+      if (code !== 0 && problem === null) throw new Error(`the Credential Manager didn't save it (PowerShell ended with ${code}). ${STILL_IN_USE}`);
+      return { problem, copyLeft: null };
     },
     async read(item) {
-      const result = await run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).read)]);
+      const result = await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).read)]);
       return result.code === 0 && result.stdout !== "" ? result.stdout : null;
     },
     async presence(item) {
-      const result = await run(join(system, "System32", "cmdkey.exe"), windowsScripts(item).presence);
+      const result = await system.run(join(windows, "System32", "cmdkey.exe"), windowsScripts(item).presence);
       return result.code === 0 && result.stdout.includes(item.target) ? "saved" : "missing";
     },
     async remove(item) {
-      const result = await run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).remove)]);
+      const result = await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).remove)]);
       if (result.code === 0 && result.stdout.trim() === "deleted") return { removed: true, message: "" };
       if (result.code === 0 && result.stdout.trim() === "none") return { removed: false, message: "" };
       return { removed: "refused", message: result.stderr.trim() || `PowerShell ended with ${result.code}` };
