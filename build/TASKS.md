@@ -670,7 +670,7 @@ CC-588 hands this table to the release owner.
 - On the short check's saved traces, `r-pull-session` has no read; `r-pull-channel` has none once the seam lists the one rule file its trace shows, and keeps its recorded read without it. The two refused pulls are still flagged for `git diff` alone, and no other session's verdict changes.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
 
-### CC-634 · The own-skill scenario can write the skill it is asked to change · `in progress`
+### CC-634 · The own-skill scenario can write the skill it is asked to change · `done` (#750)
 **Release:** 0.21.0
 **Changelog:** The setup guide says to run `brain upgrade` and `brain skills own` in your own terminal if you turned on Claude Code's sandbox, which protects your brain's `.claude/skills/` folder.
 **Output:** Found by the short check on 0.21.0-rc.1: `r-own-skill` failed on the runner's own sandbox. Claude Code keeps `.claude/skills/` from sandboxed commands and from its file tools, whatever `allowWrite` or an `Edit` rule says, so `brain skills own` was refused and rolled back. Contract first in `eval/e2e/README.md`, then `eval/e2e/lib/skill-writes.mjs`.
