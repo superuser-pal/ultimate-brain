@@ -2,11 +2,12 @@ import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import type { Command } from "../lib/command.ts";
+import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { worstBackup } from "../lib/backup.ts";
 import { branchCheck } from "../lib/branch.ts";
 import { buildIndex } from "../lib/index-builder.ts";
+import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { lintBrain } from "../lib/lint.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
@@ -27,6 +28,8 @@ import { readAgentsMarkdown } from "../lib/structure.ts";
 
 const NOTE_TYPES = ["domain", "area", "project", "person", "org", "meeting", "decision", "question", "source", "view", "goal", "memory", "reference"];
 const PROPOSAL_STATUSES = ["pending", "approved", "edited", "rejected", "applied", "closed"];
+
+const CAPTURES_UNREADABLE: Warning = { code: "CAPTURES_UNREADABLE", message: "The folder of your captures from Claude Desktop can't be read, so how many wait isn't known." };
 
 export const statusCommand: Command = {
   name: "status",
@@ -109,11 +112,14 @@ export const statusCommand: Command = {
       suppressions,
       last_log: lastLog,
       skills,
+      version_check: input.version.check,
       product: { path: installedProduct().root },
       weekly_snapshot: weeklySnapshotPath(brain!.root, environment.homeDirectory ?? homedir()),
       setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
       branch,
       packs: input.packs,
+      key_layer: await keyLayerSummary(brain!, now),
+      captures: { waiting: input.captures?.length ?? null },
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
     };
@@ -121,7 +127,7 @@ export const statusCommand: Command = {
     const shown = attention.warnings.slice(0, 3).map((item) => item.message);
     const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
     const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
-    return { data, warnings: warning === null ? [] : [warning], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
+    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
   },
 };
 

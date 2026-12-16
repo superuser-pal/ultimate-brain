@@ -43,6 +43,10 @@
     },
     "updated": {
       "$ref": "#/$defs/date"
+    },
+    "reach": {
+      "description": "local: the note stays off Notion, the local server and the context packs (spec/eligibility.md §18).",
+      "enum": ["local"]
     }
   },
   "allOf": [
@@ -1872,6 +1876,11 @@
             "$ref": "#/$defs/id"
           }
         },
+        "read_from": {
+          "description": "area_read: the ids of the changes the read was written from, sorted (spec/schema.md §16.3.1, 0.21.0).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" }
+        },
         "generated_at": {
           "$ref": "#/$defs/timestamp"
         },
@@ -2037,14 +2046,14 @@
           }
         },
         {
-          "description": "The brain's read of an area (spec/schema.md §16.3.1, 0.19.0) has its area, as_of, by and inputs, and none of a project view's or a report's fields; no other view has as_of, by or inputs.",
+          "description": "The brain's read of an area (spec/schema.md §16.3.1, 0.19.0) has its area, as_of, by and inputs, and none of a project view's or a report's fields; no other view has as_of, by, inputs or read_from.",
           "if": { "properties": { "view_kind": { "const": "area_read" } } },
           "then": {
             "required": ["area", "as_of", "by", "inputs"],
             "not": { "anyOf": [ { "required": ["project"] }, { "required": ["projects"] }, { "required": ["question"] }, { "required": ["asked_in"] }, { "required": ["fixes"] }, { "required": ["notion"] }, { "required": ["last_synced"] }, { "required": ["notion_published"] } ] }
           },
           "else": {
-            "not": { "anyOf": [ { "required": ["as_of"] }, { "required": ["by"] }, { "required": ["inputs"] } ] }
+            "not": { "anyOf": [ { "required": ["as_of"] }, { "required": ["by"] }, { "required": ["inputs"] }, { "required": ["read_from"] } ] }
           }
         },
         {

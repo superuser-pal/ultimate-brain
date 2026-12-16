@@ -15,7 +15,7 @@ export const START = "<!-- ultimate-brain:start -->";
 export const END = "<!-- ultimate-brain:end -->";
 const STACK = KEBAB;
 
-export interface LinkSource { source: "brain" | "package"; manifest: Manifest; folder: string; skills: SnapshotSkill[] }
+export interface LinkSource { source: "brain" | "package"; manifest: Manifest; folder: string; skills: SnapshotSkill[]; folders?: ReadonlyMap<string, string> }
 
 export interface PlannedFile {
   path: string;
@@ -269,7 +269,7 @@ async function planSkills(root: string, source: LinkSource, retired: readonly st
         const path = `${folder}/${file.path}`;
         await assertPlainPath(root, path);
         keep.add(path);
-        planned.push({ path, before: await readOptional(root, path), after: (await readFile(join(source.folder, skill.name, file.path))).toString("utf8") });
+        planned.push({ path, before: await readOptional(root, path), after: (await readFile(join(source.folders?.get(skill.name) ?? join(source.folder, skill.name), file.path))).toString("utf8") });
       }
       for (const path of await listFiles(root, folder)) {
         await assertPlainPath(root, path);

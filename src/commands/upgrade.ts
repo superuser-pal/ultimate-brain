@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat, readdir, readFile, rmdir, unlink } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { lstat, readFile, rmdir, unlink } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 import { AGREED_PATH, agreedUnreadable, baselineNotes, entryAfterWrite, isKnowledge, readAgreed, serializeAgreed } from "../lib/agreed.ts";
@@ -10,6 +10,8 @@ import type { Command, Warning } from "../lib/command.ts";
 import { planConceptConversion } from "../lib/concept-upgrade.ts";
 import { IDENTITY_COMMANDS } from "./init.ts";
 import { BrainError, type ErrorCode } from "../lib/errors.ts";
+import { ownNames } from "../lib/own-skills.ts";
+import { comparableLock } from "../lib/own-skills-write.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
 import { appendLog } from "../lib/log.ts";
 import { isRecord } from "../lib/input.ts";
@@ -31,6 +33,8 @@ import {
   hasIdentity, headBytes, headCommit, ignoredPaths, indexEntries, leftAsTheyWere, readStatus, restoreIndex, type Footprint, type GitContext, type StatusRead,
   type UncommittedReport,
 } from "../lib/upgrade-git.ts";
+import { listFiles, pruneEmpty, readOptionalBuffer, writeChanges, type Change, type Written } from "../lib/tree-files.ts";
+import { needsError, needsLines, uncheckedWarning, upgradeNeeds, yourVersionLines, yourVersions, type Needs } from "../lib/upgrade-needs.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
 import { clearFailedPush, recordFailedPush } from "../lib/backup.ts";
@@ -40,11 +44,8 @@ const exec = promisify(execFile);
 const START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
 const END = /^<!-- ultimate-brain:rules:end -->$/gm;
 
-type Action = "created" | "updated" | "removed" | "skipped";
 const WEEKLY_IGNORE = "_weekly/attempt.json";
 const LF_ATTRIBUTE = "* text=auto eol=lf";
-interface Change { path: string; action: Action; content?: string | Buffer }
-interface Written { path: string; before: Buffer | null; after: Buffer | null }
 
 const IDENTITY_MESSAGE = [
   "Git doesn't know your name and email yet, and the upgrade commits its changes with them. Run these two lines, with your own name and email:",
@@ -60,9 +61,9 @@ export function setUpgradeHooksForTests(next: typeof hooks): void {
 
 export const upgradeCommand: Command = {
   name: "upgrade",
-  usage: "brain upgrade [--dry-run] [--json]",
+  usage: "brain upgrade [--dry-run] [--anyway] [--json]",
   summary: "Update the brain's product-owned AGENTS.md block and skills to the installed version.",
-  options: { "dry-run": "boolean" },
+  options: { "dry-run": "boolean", anyway: "boolean" },
   maxPositionals: 0,
   needsBrain: true,
   allowInvalidBrainConfig: true,
@@ -234,6 +235,8 @@ export const upgradeCommand: Command = {
     const prune = new Map<string, boolean>();
     let lock: Lock | undefined;
     let previousCli: string | null = null;
+    let own = new Set<string>();
+    let needs: Needs = { items: [], owners: new Map(), warnings: [] };
     const problem = packageProblem(pkg);
     if (problem !== null) refusal = snapshotInvalid(problem, product.version);
     else {
@@ -252,9 +255,19 @@ export const upgradeCommand: Command = {
         }
       }
       if (refusal === undefined) {
+        own = ownNames(root);
+        const compared = old ?? await comparableLock(root);
+        needs = await upgradeNeeds({ root, config: brain!.config, old: compared, pinned: old !== undefined, manifest, folder: pkg.folder, templates: join(product.root, "templates/brain"), running: product.version, home: environment.homeDirectory });
+        warnings.push(...needs.warnings);
+        const asked = args.options.anyway === true ? needs.items.filter((item) => item.kind !== "surface") : needs.items;
+        if (asked.length > 0) {
+          if (!dryRun) throw needsError({ ...needs, items: asked });
+          wouldRefuse ??= "UPGRADE_NEEDS_YOU";
+        }
         const names = new Set(manifest.skills.map((skill) => skill.name));
         for (const tree of TREES) {
           for (const skill of manifest.skills) {
+            if (own.has(skill.name)) continue;
             const folder = `${tree}/${skill.name}`;
             await assertPlainPath(root, folder, "folder");
             prune.set(folder, false);
@@ -274,7 +287,7 @@ export const upgradeCommand: Command = {
             }
           }
           for (const skill of old?.snapshot.skills ?? []) {
-            if (names.has(skill.name)) continue;
+            if (names.has(skill.name) || own.has(skill.name)) continue;
             const folder = `${tree}/${skill.name}`;
             await assertPlainPath(root, folder, "folder");
             if (!(await exists(join(root, folder)))) continue;
@@ -285,11 +298,17 @@ export const upgradeCommand: Command = {
             }
           }
         }
-        retired.push(...(old?.snapshot.skills ?? []).map((skill) => skill.name).filter((name) => !names.has(name)).sort());
-        const write = old === undefined || old.snapshot.name !== manifest.name || old.snapshot.version !== manifest.version;
-        lock = { format: 1, installed_by: write ? product.version : old!.installed_by, snapshot: manifest };
+        retired.push(...(old?.snapshot.skills ?? []).map((skill) => skill.name).filter((name) => !names.has(name) && !own.has(name)).sort());
+        if (compared === null) {
+          const replaced = changes.filter(({ path, action }) => (action === "updated" || action === "removed") && TREES.some((tree) => path.startsWith(`${tree}/`)));
+          warnings.push(...uncheckedWarning([...new Set(replaced.map(({ path }) => path.split("/").slice(0, 3).join("/")))]));
+        }
+        const newer = old === undefined || comparePrecedence(product.version, old.installed_by) > 0;
+        const installedBy = newer ? product.version : old.installed_by;
+        const write = newer || old.snapshot.name !== manifest.name || old.snapshot.version !== manifest.version;
+        lock = { format: 1, installed_by: installedBy, snapshot: manifest };
         if (write) {
-          changes.push({ path: LOCK, action: previous.kind === "absent" ? "created" : "updated", content: serializeLock(product.version, manifest) });
+          changes.push({ path: LOCK, action: previous.kind === "absent" ? "created" : "updated", content: serializeLock(installedBy, manifest) });
           previousCli = old !== undefined ? old.installed_by : await lastUpgradeCli(root, context, product.version);
         } else unchanged += 1;
       }
@@ -328,7 +347,9 @@ export const upgradeCommand: Command = {
         if (affects.length > 0) inputs.set(path, affects);
       }
       const ignorable = [...footprint.files].filter(([, action]) => action !== "removed").map(([path]) => path);
-      uncommitted = compareUncommitted(status.entries, footprint, inputs, await ignoredPaths(root, ignorable), context.ignoreCase);
+      const asked = needs.items.filter((item) => item.kind !== "surface").flatMap((item) => item.paths);
+      const entries = status.entries.filter(({ path }) => !asked.some((other) => path === other || path.startsWith(`${other}/`)));
+      uncommitted = compareUncommitted(entries, footprint, inputs, await ignoredPaths(root, ignorable), context.ignoreCase);
       if (uncommitted.conflicts.length > 0) {
         const lines = conflictLines(uncommitted);
         if (!dryRun) {
@@ -415,25 +436,29 @@ export const upgradeCommand: Command = {
     let definitionsDiffer = false;
     if (!dryRun) {
       await writeProjects(projects, manifest!);
-      const differs = await skillsDiffer(root, manifest!.skills);
+      const differs = await skillsDiffer(root, manifest!.skills.filter((skill) => !own.has(skill.name)));
       if (differs !== null) {
         definitionsDiffer = true;
         warnings.push({ code: "DEFINITIONS_DIFFER", message: `${differs}; run brain upgrade again.` });
       }
     }
     const reports = projects.map((project) => project.report);
+    const yours = yourVersions(root, manifest!);
+    const wouldAsk = wouldRefuse === "UPGRADE_NEEDS_YOU";
     warnings.push(...projectWarnings(reports));
     return {
       warnings,
       exitCode: definitionsDiffer || reports.some((report) => report.state === "unfinished") || wouldRefuse !== null ? 1 : 0,
       data: { dry_run: dryRun, dirty: dryRun ? status !== null && status.entries.length > 0 : undefined, version, files: changes.map(({ path, action }) => ({ path, action })), unchanged, converted: concepts.converted,
-        skills: { from, to: { name: manifest!.name, version: manifest!.version }, retired, previous_cli: previousCli, competing },
+        skills: { from, to: { name: manifest!.name, version: manifest!.version }, retired, previous_cli: previousCli, competing, yours }, needs_you: needs.items,
         lint: { errors: lint.filter((x) => x.severity === "error").length, warnings: lint.filter((x) => x.severity === "warning").length }, notion_migrations: migrations, commit, pushed, secret_scan: secretScan,
         uncommitted, would_refuse: dryRun ? wouldRefuse : undefined,
         projects: reports, next: nextLines(reports) },
       human: [
         `${written.length} files ${dryRun ? "would change" : "changed"}, ${unchanged} unchanged`,
-        ...(wouldRefuse !== null ? [`The upgrade would stop before writing: ${refusalText(wouldRefuse, operation, uncommitted, agreedRefusal)}`] : []),
+        ...(wouldRefuse !== null ? [`The upgrade would stop before writing: ${wouldAsk ? needsError(needs).human : refusalText(wouldRefuse, operation, uncommitted, agreedRefusal)}`] : []),
+        ...(wouldAsk || needs.items.length === 0 ? [] : needsLines(needs)),
+        ...yourVersionLines(yours),
         ...(wouldRefuse === null && uncommitted !== null && uncommitted.unrelated.length > 0 ? [leftAsTheyWere(uncommitted.unrelated.length)] : []),
         ...(hookLine(secretScan) === null ? [] : [hookLine(secretScan)!]),
         `${notionMigrationsLine(product.root, migrations)}\n${projectsHuman(reports)}`,
@@ -442,57 +467,10 @@ export const upgradeCommand: Command = {
   },
 };
 
-async function writeChanges(root: string, written: readonly Change[]): Promise<Written[]> {
-  const done: Array<{ change: Change; before: Buffer | null }> = [];
-  try {
-    for (const change of written) {
-      const before = change.action === "created" ? null : await readOptionalBuffer(join(root, change.path));
-      if (change.action === "removed") await unlink(join(root, change.path));
-      else {
-        await ensureDirectory(root, dirname(change.path));
-        await atomicWriteFile(root, change.path, change.content!);
-      }
-      done.push({ change, before });
-    }
-    return done.map(({ change, before }) => ({ path: change.path, before, after: change.action === "removed" ? null : Buffer.from(change.content!) }));
-  } catch (error) {
-    for (const { change, before } of done.reverse()) {
-      if (before === null) await unlink(join(root, change.path)).catch(() => undefined);
-      else {
-        await ensureDirectory(root, dirname(change.path)).catch(() => undefined);
-        await atomicWriteFile(root, change.path, before).catch(() => undefined);
-      }
-    }
-    throw error;
-  }
-}
-
-async function pruneEmpty(folder: string, self: boolean): Promise<void> {
-  let entries;
-  try { entries = await readdir(folder, { withFileTypes: true }); } catch { return; }
-  for (const entry of entries) if (entry.isDirectory()) await pruneEmpty(join(folder, entry.name), true);
-  if (self) await rmdir(folder).catch(() => undefined);
-}
-
 function rulesBlock(text: string): string | undefined {
   const starts = [...text.matchAll(START)]; const ends = [...text.matchAll(END)];
   if (starts.length !== 1 || ends.length !== 1 || ends[0]!.index! < starts[0]!.index!) return undefined;
   return text.slice(starts[0]!.index!, ends[0]!.index! + ends[0]![0].length);
-}
-
-async function listFiles(folder: string): Promise<string[]> {
-  const files: string[] = [];
-  async function visit(current: string): Promise<void> {
-    let entries;
-    try { entries = await readdir(current, { withFileTypes: true }); } catch { return; }
-    for (const entry of entries) {
-      const path = join(current, entry.name);
-      if (entry.isDirectory()) await visit(path);
-      else files.push(relative(folder, path).split(sep).join("/"));
-    }
-  }
-  await visit(folder);
-  return files;
 }
 
 async function parses(path: string): Promise<boolean> {
@@ -506,15 +484,6 @@ async function exists(path: string): Promise<boolean> {
 async function readOptional(path: string): Promise<string | null> {
   const buffer = await readOptionalBuffer(path);
   return buffer === null ? null : buffer.toString("utf8");
-}
-
-async function readOptionalBuffer(path: string): Promise<Buffer | null> {
-  try {
-    if (!(await lstat(path)).isFile()) return null;
-    return await readFile(path);
-  } catch {
-    return null;
-  }
 }
 
 async function undoWrites(root: string, done: readonly Written[], folders: readonly string[]): Promise<string[]> {

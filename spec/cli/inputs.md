@@ -41,7 +41,7 @@ The program, not the agent, lists what a run has to take in, and each input is c
 | `notion` | the snapshot's `inputs` (§5.14.10) | `meeting`: a Ready meeting | `notion:<page id>` | its Date, else its created time |
 | | | `row`: a Ready Inbox row, a checked row included, with its attachments | `notion:<page id>` | its created time |
 | | | `request`: a Ready row with Document asked ticked, Only keep filled and no source in the brain, whose part waits for your check (capture-and-review §12.3). It is accounted for and never counted | `notion:<page id>` | its created time |
-| `drop-folder` | the folder of the `Drop folder:` line, found as `status` finds it (setup.md §4) | `file`: each file at its top level that isn't hidden and isn't a transcript file (capture-and-review §3.4.3) | `file:sha256:<hash of its bytes>` | its modified time |
+| `drop-folder` | the folder of the `Drop folder:` line, found as `status` finds it (setup.md §4) | `file`: each file at its top level that isn't hidden and isn't a transcript file (capture-and-review §3.4.3). A file in a subfolder is never an input of this place, `meetings/`, `processed/`, `skipped/` and `claude-desktop/` (§5.54.6) included | `file:sha256:<hash of its bytes>` | its modified time |
 | `repo:<name>` | `repo changes` (§5.16) of each entry of `repos` | `repo-file`: each file of `files` | `file:sha256:<sha256>` | `committed_at` |
 | `pull:<rule>` | the `data` of `pull plan` (§5.46.2), given with `--pull` | `pulled`: each item of its batches | the item's `key` | its `changed`, else the listing's time |
 | `named` | `--file`, attended only | `file`: a file you named, wherever it is | as a drop-folder file | its modified time |
@@ -197,4 +197,4 @@ Moves **one file** of the drop folder to the folder's `processed/`, once the bra
 
 **Run again.** A file that isn't in the queue, with one of its name in the place it would go to, gives `moved: false` and changes nothing. So does a path in that place itself. It says only that the name is there: after a move to `invoice-2.pdf`, a second run names `invoice.pdf`.
 
-`data` = `{ "moved": true, "to": "processed/invoice-2.pdf" }`, `to` relative to the drop folder, with forward slashes. Nothing is logged, and the ledger isn't written.
+`data` = `{ "moved": true, "to": "processed/invoice-2.pdf" }`, `to` relative to the drop folder, with forward slashes. Nothing is logged, and the ledger isn't written. A source or a note with `reach: local` (eligibility.md §18) counts as taken in like any other: the move stays on this computer.

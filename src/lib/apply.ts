@@ -7,6 +7,7 @@ import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./in
 import type { NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type NotionWrite } from "./notion-change.ts";
+import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
 import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
@@ -814,7 +815,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     case "supersede": {
       const older = existing(workspace, String(p.supersedes));
       const olderDocument = workspace.edit(older);
-      supersedePair(a, target.id, olderDocument.attributes, older.id);
+      supersedePair(a, target.id, olderDocument.attributes, older.id, localNotes(workspace.notes).has(older.id));
       olderDocument.attributes.updated = today;
       workspace.save(older.path, olderDocument);
       break;
@@ -999,7 +1000,8 @@ function resolveContradiction(a: Record<string, unknown>, field: string, value: 
   a.facts = { ...record(a.facts), [field]: value };
 }
 
-function supersedePair(newer: Record<string, unknown>, newerId: string, older: Record<string, unknown>, olderId: string): void {
+function supersedePair(newer: Record<string, unknown>, newerId: string, older: Record<string, unknown>, olderId: string, staysLocal: boolean): void {
+  if (staysLocal) newer.reach ??= "local";
   newer.relations = unionRelations(list(newer.relations), [{ type: "supersedes", target: olderId }]);
   older.relations = unionRelations(list(older.relations), [{ type: "superseded_by", target: newerId }]);
   older.lifecycle = "archived";
@@ -1010,6 +1012,7 @@ function supersedePair(newer: Record<string, unknown>, newerId: string, older: R
 }
 
 function merge(workspace: Workspace, x: Note, y: Note, today: string): void {
+  const staysLocal = localNotes(workspace.notes).has(x.id);
   for (const note of workspace.notes) {
     if (note.id === x.id || note.id === y.id || note.type === "source" || note.type === "proposal" || note.type === "view") continue;
     const document = workspace.edit(note);
@@ -1057,7 +1060,7 @@ function merge(workspace: Workspace, x: Note, y: Note, today: string): void {
   const xBody = xDocument.body.replace(/^\n+|\n+$/g, "");
   yDocument.body = `${yBody === "" ? "" : `${yBody}\n\n`}## Merged from ${String(xa.title)}\n${xBody === "" ? "" : `\n${xBody}\n`}`;
 
-  supersedePair(ya, y.id, xa, x.id);
+  supersedePair(ya, y.id, xa, x.id, staysLocal);
   xa.updated = today;
   ya.updated = today;
   workspace.save(x.path, xDocument);

@@ -525,7 +525,7 @@ test("a brain connected before 0.14.0, with no setup line, is finished: no setup
   assert.equal(data.setup.checks.databases, true);
   assert.equal(data.setup.checks.owner_person, true);
   assert.equal(data.setup.checks.language, false);
-  assert.equal(human.split("\n")[0], "Owner: Alex Example");
+  assert.equal(human.split("\n")[0], data.attention.warnings[0].message, "a warning comes first, not the setup line");
 
   await logSetup(target, "2026-12-10T09:00:00Z", ["step=started", "result=done"]);
   const started = await status(target, tmpdir(), true);

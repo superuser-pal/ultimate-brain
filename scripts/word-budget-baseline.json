@@ -1,5 +1,5 @@
 {
-  "block": 2510,
+  "block": 2525,
   "operations": [
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
@@ -34,7 +34,7 @@
     {
       "operation": "pull Notion edits and new rows, republish notes",
       "skill": "brain-sync",
-      "words": 3256
+      "words": 3255
     },
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",

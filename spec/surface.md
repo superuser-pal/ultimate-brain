@@ -1,6 +1,6 @@
 # The surface your own skills and Factories rely on (contract, decision 0123 §6)
 
-**Status:** contract for 0.21.0, written in CC-455; CC-456 builds it.
+**Status:** contract for 0.21.0, written in CC-455 and built in CC-456.
 
 Your own skills ([skills-delivery.md](skills-delivery.md) §13) and your Factories call the brain by names: a command, a field of its answer, a field of a note, a property in Notion. This file lists the names they may use, and §2 lists every change to one. A listed name is removed, renamed or given another meaning only with a line in §2, in the same PR. A name that isn't listed can change in any release without one.
 
@@ -81,16 +81,16 @@ An example, in a release that doesn't exist: `| 9.9.0 | field | proposal list --
 
 `brain upgrade`, dry run included, reads your skills and Factories for the old names of §2 before it writes anything. What it does with a find is cli.md §5.15.1.
 
-**The lines that apply** are those whose release is later than the brain's recorded version (cli.md §5.15.1) and no later than the running one; with no recorded version, every line up to the running one. With none, nothing is read.
+**The lines that apply** are those whose release is later than the brain's recorded version (cli.md §5.15.1) and no later than the running one; with no recorded version, every line up to the running one. A candidate counts as its release when it runs (0.22.0-rc.1 reads 0.22.0's lines). With none, nothing is read.
 
 **What is read,** as text, files up to 1 MB that are UTF-8:
-- each skill of yours: every file of every folder in the two trees that isn't a product skill as pinned; your version of a product skill included;
+- each skill of yours: every file of every folder in the two trees that isn't a product skill as pinned; your version of a product skill, and an edited one, included;
 - each Factory that isn't archived, at its folder on this computer: the files Git tracks there, leaving out what its kit's `never_read` matches, the linked skills and the managed block of `AGENTS.md` and `CLAUDE.md`. In a folder without Git: `AGENTS.md`, `CLAUDE.md`, `TASKS.md` and the two skill trees. A folder that isn't here is named as not checked.
 
 **A name is found** when the file has, in any place:
 - `command`: `brain <old name>`, as whole words;
 - `option`: the option as a whole word, and `brain <its command>`;
-- `field`: the last part of the old name as a whole word, and `brain <its command>`;
+- `field`: the last part of the old name as a whole word, and `brain <its command>`, whose options may stand anywhere in the file;
 - `frontmatter`: the old name as a whole word, and `brain query`, `brain note new` or `brain proposal new`;
 - `property`: the old name, exactly, and the database's name.
 
@@ -100,7 +100,7 @@ Each find is `{ "where": "<your skill's name, or the Factory's>", "path", "line"
 
 ## 4. The test
 
-A test holds the names and this file together, and fails when one changes alone (CC-456):
+A test holds the names and this file together, and fails when one changes alone (`tests/surface.test.ts`):
 1. **The code's lists equal this file's** (`src/lib/surface.ts` with §1 and §2), as `command-lists.ts` equals cli.md §4.1. The package ships no spec, so the code's copy is what the upgrade reads.
 2. **Real output has every listed field.** Each command of §1.2 runs on a synthetic brain that is a Git repository and has an entry in every list, and each field of its row is in what it printed. A list in the code can't vouch for itself.
 3. **The frontmatter fields are in `note.schema.json`,** under the type named.

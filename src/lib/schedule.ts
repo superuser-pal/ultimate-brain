@@ -5,9 +5,9 @@ import { isRecord } from "./input.ts";
 import { brainLabel } from "./weekly-state.ts";
 
 export const JOBS = {
-  "catch-up": { prompt: "catch up unattended", skill: "brain-catch-up", key: "catch_up", fallback: { at: ["07:30"], days: null } },
-  "weekly-review": { prompt: "weekly review unattended", skill: "brain-weekly-review", key: "weekly_review", fallback: { at: ["08:00"], days: ["mon"] } },
-} as const satisfies Record<string, { prompt: string; skill: string; key: string; fallback: { at: readonly string[]; days: readonly string[] | null } }>;
+  "catch-up": { prompt: "catch up unattended", skill: "brain-catch-up", uses: ["brain-catch-up", "brain-ingest", "brain-sync", "brain-apply", "brain-query"], key: "catch_up", fallback: { at: ["07:30"], days: null } },
+  "weekly-review": { prompt: "weekly review unattended", skill: "brain-weekly-review", uses: ["brain-weekly-review", "brain-sync", "brain-reflect", "brain-query", "ultimate-assistant"], key: "weekly_review", fallback: { at: ["08:00"], days: ["mon"] } },
+} as const satisfies Record<string, { prompt: string; skill: string; uses: readonly string[]; key: string; fallback: { at: readonly string[]; days: readonly string[] | null } }>;
 export type Job = keyof typeof JOBS;
 export const JOB_NAMES = Object.keys(JOBS) as Job[];
 

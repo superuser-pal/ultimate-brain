@@ -4,7 +4,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 
 A program on the user's computer through which Claude Desktop reads the brain and adds to it. It speaks the Model Context Protocol (MCP) over standard input and output, and Claude Desktop starts it. It is no `brain` command and no other app is registered with it: Claude Code and Codex keep the CLI and the skills (0125 Q7). There is no server reachable from the internet (0123 §4).
 
-**The rule sits inside the server** (0142 §8). It reads only through the answer module ([eligibility.md](../eligibility.md) §3), writes only a capture (§5.54.6), and calls no other part of the CLI that reads or writes a note. It opens no network connection and starts no process. What Claude Desktop reads, it sends to its model; that is what the `claude-desktop` switch lets through (§5.44).
+**The rule sits inside the server** (0142 §8). It reads only through the answer module ([eligibility.md](../eligibility.md) §3), writes only a capture (§5.54.6) and the count of the memories it delivered (§5.54.1 step 8), and calls no other part of the CLI that reads or writes a note. It opens no network connection and starts no process. What Claude Desktop reads, it sends to its model; that is what the `claude-desktop` switch lets through (§5.44).
 
 #### 5.54.1 On every call
 
@@ -17,12 +17,13 @@ In this order, on every call of every tool, Capture included. The first check th
 5. **The version** (§5.54.7).
 6. The read, or the capture.
 7. **The private-content scan** on the answer (§5.54.5).
+8. **The count** of the memories in the answer, once per call ([memory.md](../memory.md) §9): only what is sent. Nothing that happens in it changes the answer.
 
 Nothing is kept between calls: no note, no answer, no permission. So a switch turned off, a note excluded or a memory archived counts from the next call.
 
 **The caller** is the brain itself ([memory.md](../memory.md) §2.1): no project, Area or stacks, so only `general` memories reach it, and no tool takes a project as its caller. A project named in a question only helps the search.
 
-**What it leaves behind:** nothing in the brain. On standard error, one line per call: the time, the tool, `ok` or the error code, and the milliseconds; never a question, a title, an id or a path. Standard output carries protocol messages only ([stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio): "The server MUST NOT write anything to its `stdout` that is not a valid MCP message", read 2026-12-15).
+**What it leaves behind:** nothing in the brain, with one exception: the count of step 8, in `_runs/memory-deliveries.json`, on this computer only. On standard error, one line per call: the time, the tool, `ok` or the error code, and the milliseconds; never a question, a title, an id or a path. Standard output carries protocol messages only ([stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio): "The server MUST NOT write anything to its `stdout` that is not a valid MCP message", read 2026-12-15).
 
 #### 5.54.2 The tools
 
@@ -37,6 +38,8 @@ Each tool has one job. None takes an argument that chooses between jobs, and wha
 | `capture` | save something for the user to look at later | `title`, `text`, `capture_key` | (§5.54.6) |
 
 **No tool assembles cited passages for a question in one call** (0152 §6, the author's choice on CC-564's comparison): the app searches, then reads the notes it uses.
+
+**The arguments' bounds:** `question` is 1 to 1,000 characters, `note_id` has the form of a note id (schema §3), `continue_from` is at most 8,000 characters, and §5.54.6 gives Capture's. `search_brain` takes one of `question` and `continue_from`, never both: the second holds the question it continues.
 
 **`historical` is the explicit read of the past** (eligibility.md §5), `false` unless the app gives it. It is the same job on the same id: with it, `read_note` also returns a memory that was replaced, under that section's conditions, labelled. It changes nothing for any other id, and a search never takes it.
 
@@ -95,7 +98,7 @@ One JSON object, as the tool's structured result with its declared output schema
 
 **The text of a note** is changed as a pack's is (§5.48.2, rules 1, 2 and 4: a link to a brain file becomes its text, a bare path to one becomes `a note`, a web link stays). A passage mark stays: the id in it is a source `read_note` can read.
 
-**`supersedes` and `superseded_by` name an id also when the brain withholds that note,** as `query --read` does: an id says nothing of what the note holds, and reading it answers `NOTE_WITHHELD`. Left out, a withheld predecessor would look like no predecessor.
+**`supersedes` and `superseded_by` name an id also when the brain withholds that note,** as `query --read` does: an id says nothing of what the note holds, and reading it answers `NOTE_WITHHELD`. Left out, a withheld predecessor would look like no predecessor. The one exception is a note that stays on your computer: its id is left out ([eligibility.md](../eligibility.md) §18.3).
 
 **Nothing found is a result:** `{ "notes": [], "nothing_found": true }`, from `search_brain` when nothing matches and from `list_current_work` when nothing is current. When files couldn't be read it is `{ "notes": [], "unread": 2 }`, with no `nothing_found`: the brain can't say there is nothing.
 
@@ -140,7 +143,8 @@ Acme agreed to move the launch to 14 January, if legal signs by the 8th.
 ```
 
 - `title` is 1 to 200 characters, on one line. `text` is 1 to 50,000 characters. `capture_key` is 8 to 64 characters of `A`–`Z`, `a`–`z`, `0`–`9` and `-`.
-- **The name** is `capture-<the first 16 hex digits of the SHA-256 of capture_key>.md`. The file is written to a hidden temporary file beside it, then put in place in one step that fails if the name exists. A stopped write leaves no file under that name.
+- **The name** is `capture-<the first 16 hex digits of the SHA-256 of capture_key>.md`. The file is written whole to a hidden temporary file beside it, then given its name by a **hard link** (`link`), which fails when the name exists; the temporary file is then removed. A plain rename isn't used: it replaces an existing file on macOS and on Windows. On a file system with no hard links (some cloud and USB drives), a hidden claim file is first made with an **exclusive create**, so one writer at a time has the name; it looks that the name is free and then renames. Either way a stopped write leaves no file under that name, and what a stopped write left hidden is removed by the next capture of the same key.
+- **A drop folder inside the brain** is refused as `DROP_FOLDER_NOT_SET`: the server writes nothing in the brain.
 
 **One capture, also when the answer was lost.** The key says which capture it is, so a retry after a reconnect or a restart is recognised. The words alone never are: two captures with the same words are two captures.
 
@@ -153,20 +157,20 @@ Acme agreed to move the launch to 14 January, if legal signs by the 8th.
 
 A key counts as used when its file is in `claude-desktop/`, or in the drop folder's `processed/` or `skipped/`, where the session moves it.
 
-**The reply:** `{ "saved": true, "already_saved": false, "waits_for": "your next session in the brain", "near": [ { "note_id", "title" } ] }`.
+**The reply:** `{ "saved": true, "already_saved": false, "waits_for": "your next session in the brain", "near": [ { "note_id", "title" } ] }`. `waits_for` is left out when the session already moved it, to `processed/` or `skipped/`.
 - **`near`** is at most **3** existing notes, the first that `search_brain` would give for the title and the first 100 words of the text, so a likely duplicate is seen at once. A note the rule withholds is not there, and neither is one in the awaiting-cleanup form, one the scan stops, or a memory. The instruction to the app is that they are close, not that they are the same.
 - **A capture that was saved is never reported as an error.** When `near` can't be worked out, it is left out and `near_error` holds the code.
 
 **In the next session.** `brain status` counts what waits (`captures`, §5.2) and warns with the key `captures-waiting`. The session shows each capture: its title, when it was saved, that it came from Claude Desktop, and its text, whole up to 300 words and then its start. Then it asks which to take in. Reading the file is initial intake (eligibility.md §10).
-- **Yes:** the session takes it in as any file the user names (`inputs list --file`, §5.50), with its own ingest, preview and yes, and moves it to `processed/`. The source's `kind` is `chat`, and its text begins `Captured in Claude Desktop on <D Mon YYYY>.`, so where it came from stays with it.
-- **No:** the file is moved to `skipped/`. Nothing enters the brain.
+- **Yes:** the session takes it in as any file the user names (`inputs list --file`, §5.50), with its own ingest, preview and yes, and then runs `brain inputs move` (§5.50.8), which moves it to `processed/`. The source's `kind` is `chat`, and its text begins `Captured in Claude Desktop on <D Mon YYYY>.`, so where it came from stays with it.
+- **No:** the session runs `brain inputs move <file> --skipped`, which moves it to `skipped/`. Nothing enters the brain.
 - **Later:** it stays and is shown again.
 
-**No scheduled run takes one in, moves one or asks about one:** a run lists the drop folder's top level and `meetings/`, never this subfolder (§5.50.2, §6.1). It lands underneath and rises into the key layer only as any other source does (0116 §4).
+**No scheduled run takes one in, moves one or asks about one:** a run's inputs are the files at the drop folder's top level, and it reads transcripts from `meetings/` (§6.1). Every other subfolder, this one included, is never an input (§5.50.2). It lands underneath and rises into the key layer only as any other source does (0116 §4).
 
 #### 5.54.7 The extension, and the version
 
-- **The file** is `ultimate-brain-<version>.mcpb`, built from the same commit as the npm package of that version and attached to that version's GitHub release. It holds the server, the CLI modules it uses as built JavaScript, the schemas, the package's `package.json` and their dependencies, in the package's folder layout. It never runs `brain`, and works with none installed. The npm package gains no dependency from it.
+- **The file** is `ultimate-brain-<version>.mcpb`, built from the same commit as the npm package of that version and attached to that version's GitHub release. It holds the server, the CLI modules it uses as built JavaScript, the schemas, the package's `package.json` and licence, and their dependencies, in the package's folder layout. `node scripts/build-extension.mjs` writes it, the same bytes for the same commit. It never runs `brain`, and works with none installed. The npm package gains no dependency from it.
 - **Its manifest:** `server.type` `node`; `compatibility.platforms` `darwin` and `win32`; one setting, `brain`, of type `directory`, required, titled `Your brain folder`; `tools` equal to §5.54.2's list, and no `tools_generated`. A `directory` setting is the app's own folder picker ([MANIFEST.md](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-15).
 - **Installing it,** the same on macOS and Windows: Settings, Desktop app, Manage beside Extensions, Install Extension…, choose the file, pick the brain folder ([local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), read 2026-12-15: "Claude Desktop includes a built-in Node.js environment, so Node.js installation isn't required"). Then the user's yes in the agent session turns the switch on. Until then every tool answers `SWITCH_OFF`.
 - **A newer extension is installed by hand:** "For privately distributed extensions, users will need to install updated .mcpb files manually" (same page).
@@ -184,7 +188,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.8 Errors
 
-**A refusal is an error, never an empty result** (0140 §1). It is a tool result with `isError: true`, so the model reads it, and its content is `{ "code", "message", "try" }`: one sentence saying why, and one saying what to try instead. Only a tool that doesn't exist or a malformed message is a protocol error, as the protocol says.
+**A refusal is an error, never an empty result** (0140 §1). It is a tool result with `isError: true`, so the model reads it, and its content is `{ "code", "message", "try" }`: one sentence saying why, and one saying what to try instead. `NOTE_WITHHELD` also carries its `reason`, and `ANSWER_NOT_SAFE` the `kinds` and, for one note, its `note_id`. Only a tool that doesn't exist or a malformed message is a protocol error, as the protocol says.
 
 | Code | When | `try` |
 |---|---|---|
@@ -195,11 +199,11 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 | `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING` | §5.54.7 | the message's fix |
 | `SUPPRESSIONS_UNREADABLE` | what is excluded can't be read, so nothing is answered | `Open a brain session and run brain lint.` |
 | `UNKNOWN_ID` | no note that can be read has this id; with files that couldn't be read, the message says that it may be one of them, and how many | `search_brain` |
-| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app; `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
+| `NOTE_WITHHELD` | the note is there and the rule keeps it from an app, or it is of a kind the registry doesn't offer the server ([retrieval.md](../retrieval.md) §10); `reason` is `restricted` or `not_eligible` (§5.13.1), and `not_eligible` for a view and for a note that stays on your computer (eligibility.md §18) too. No title, kind or cause | `Ask in a brain session.` For an id that starts `mem-`, read without `historical`, before it: `If the question is about the past, call read_note again with historical set to true.` It is given for every such id, so it doesn't say whether the memory was replaced |
 | `NOT_CURRENT` | `get_current_state` for a note that isn't an Area or project of the key layer | `read_note` with the same id |
 | `ANSWER_NOT_SAFE` | the scan stopped the answer (§5.54.5) | another part of the note, or a brain session |
 | `ANSWER_CHANGED` | what the call continues changed (§5.54.4) | the same call without `continue_from` |
-| `DROP_FOLDER_NOT_SET` | Capture: no `Drop folder:` line, or its folder isn't there | `Say "set my drop folder" in a brain session. Nothing was saved.` |
+| `DROP_FOLDER_NOT_SET` | Capture: no `Drop folder:` line, its folder isn't there, or it is inside the brain | `Say "set my drop folder" in a brain session. Nothing was saved.` |
 | `CAPTURE_KEY_USED` | Capture: §5.54.6 | a new `capture_key`. Nothing was saved |
 | `CAPTURE_NOT_SAVED` | Capture: the file couldn't be written | the same call again, with the same key |
 | `INTERNAL` | anything else, with a fixed message | ask again, then "report this problem" in a brain session |
@@ -208,6 +212,4 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 #### 5.54.9 Where later work hooks in
 
-Places only; each is settled in its own task.
-- **A `reach` field (CC-524)** belongs in the answer module, as one more condition of eligibility.md §2 applied before any term is counted. The server then needs no change: a note it keeps out is out of the search, the state and `near` already, and what `read_note` answers for its id is CC-524's to say.
-- **The count of a memory's use (CC-537)** has its place in the answer module, which knows which memories a call returned and for which caller. Only the server knows whether the scan then let the answer out: the point after §5.54.1's step 7 can tell the module. Its file would be the one exception to "nothing in the brain" above, and CC-537 writes it there.
+- **The `reach` field** ([0157](../../decisions/0157-one-field-keeps-a-note-on-your-computer.md)) is in the answer module, applied after eligibility.md §2 and before any term is counted. `read_note` on such a note answers `NOTE_WITHHELD`, `not_eligible` (§5.54.8). The whole rule: [eligibility.md](../eligibility.md) §18.

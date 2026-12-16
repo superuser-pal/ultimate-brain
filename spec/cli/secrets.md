@@ -65,7 +65,14 @@ if [ -n "$pass" ] && ! git config --local --unset-all brain.secretScan; then pas
 if command -v brain >/dev/null 2>&1; then
   brain secrets scan --brain .
   code=$?
-  if [ "$code" -eq 0 ]; then exit 0; fi
+  if [ "$code" -eq 0 ]; then
+    edited=$(brain skills check --brain . 2>&1 >/dev/null)
+    if [ "$?" -eq 5 ]; then
+      printf '%s\n' "$edited" >&2
+      exit 1
+    fi
+    exit 0
+  fi
   if [ "$code" -eq 5 ]; then exit 1; fi
   cause="brain secrets scan failed with exit $code"
   fix="run npm install -g ultimate-brain, then brain upgrade"
@@ -88,6 +95,7 @@ exit 1
 ```
 
 - **It stops a commit for a finding, and when the scan can't run** (decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.1, which replaces 0123 §3's warning). Exit 0 lets the commit through and exit 5 stops it with the finding (§5.45.2). Anything else is a scan that couldn't run: no `brain` on `PATH`, an older CLI without the command, a broken install. The commit is then stopped with one message that names the cause and the two ways on: fix it, or pass this one commit. Git runs hooks from the top of the working tree, so `--brain .` is the brain.
+- **Its second check** (0.21.0, §5.52.2): once the scan passed, `brain skills check` stops a commit that edits a product skill. Only its exit 5 stops; a CLI without the command, or any other fault of it, lets the commit through and says nothing.
 - **The pass: one commit, by name, recorded.** `git config brain.secretScan pass-once`, run in the brain's folder, works in every shell and needs no `brain`. The hook reads the value from the clone's own configuration only and removes it at the next commit it runs for, whatever that commit's outcome, so it never covers a second one; a value it can't remove passes nothing. It counts only when the scan couldn't run: a scan that runs decides alone, and a finding is still stopped. Each commit passed adds one line to `ultimate-brain-scan-passes.log` in the clone's Git folder (`git rev-parse --git-common-dir`), `<UTC timestamp> after=<short id of HEAD, the commit before it, or none> cause="<cause>"`, never text of the commit; a pass that can't be recorded isn't given. An agent sets it only when the user asks for it for that commit, and an unattended run never does.
 - **An app that commits with no `brain` on `PATH`** (a Git client or an editor opened from the Dock or the Start menu) shows the hook's message where it shows Git's errors; nothing is committed, and the files stay as they are, staged. The user commits from a terminal where `brain --version` works, or adds `brain`'s folder to the app's `PATH`, or sets the pass and presses Commit again. A scheduled run has `brain`'s folder on its `PATH` (§5.21.1). A brain command whose own commit is stopped puts its files back, as for a finding (§5.45.2), and its error holds the whole message (`UPGRADE_NOT_COMMITTED` too, §5.15).
 - **Going back to a CLI older than 0.20.0** leaves this hook calling a command that CLI lacks, so it would stop every commit: the rollback deletes it (skills-delivery §8).

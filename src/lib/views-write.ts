@@ -4,6 +4,7 @@ import { generateId } from "./ids.ts";
 import { typeIsOn } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
+import { localNotes, NONE } from "./reach.ts";
 import { eligibleNotes, contextFor, publishableNote, publishedTitle, requireSuppressions, type Loaded } from "./suppressions.ts";
 import { areaBriefPath, deriveView, generatedBlockRange, projectViewPath, type ViewKind } from "./views.ts";
 import type { Workspace } from "./workspace.ts";
@@ -20,7 +21,9 @@ export function viewTargets(projects: Note[], areas: Note[]): ViewTarget[] {
 
 export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Date, check: boolean, loaded?: Loaded): StagedViews {
   const state = loaded ?? requireSuppressions(workspace.root);
-  const notes = eligibleNotes(workspace.notes, state);
+  const eligible = eligibleNotes(workspace.notes, state);
+  const local = localNotes(workspace.notes);
+  const shared = local.shared(eligible).map(local.strip);
   const context = contextFor(workspace.notes, state);
   const written: string[] = [];
   const created: string[] = [];
@@ -31,8 +34,9 @@ export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Dat
   for (const { owner: project, kind, path } of targets) {
     {
       const existing = workspace.notes.find((note) => note.path === path);
-      const owner = publishableNote(project, context);
-      const derived = deriveView(owner, kind, notes, { documents: typeIsOn(workspace.config, "reference") });
+      const stays = local.has(project.id);
+      const owner = (stays ? NONE : local).strip(publishableNote(project, context));
+      const derived = deriveView(owner, kind, stays ? eligible : shared, { documents: typeIsOn(workspace.config, "reference") });
       if (existing === undefined && workspace.exists(path)) {
         errors.push({ path, reason: "MARKERS_INVALID" });
         continue;
