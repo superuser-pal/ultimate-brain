@@ -468,6 +468,82 @@ test("the write list: a repository with no commit yet is read, and a folder that
   assert.equal(await outsideWriteList(dir, list, { ...baseline!, head: "1".repeat(40) }), null, "a baseline commit Git can't find");
 });
 
+interface WrittenCase {
+  name: string;
+  setup?: (dir: string) => Promise<unknown>;
+  during: (dir: string) => Promise<unknown>;
+  outside: string[];
+}
+
+async function checkWritten(context: TestContext, cases: readonly WrittenCase[], firstCommit: boolean) {
+  const list = JOB_TABLE["catch-up"].writeList;
+  const found: Record<string, string[] | null> = {};
+  for (const { name, setup, during } of cases) {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), "write-list-")));
+    context.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    await git(dir, "init", "-q");
+    for (const folder of ["inbox", "knowledge"]) {
+      await mkdir(join(dir, folder));
+      await writeFile(join(dir, folder, "kept.md"), `${folder} stays\n`);
+    }
+    await writeFile(join(dir, "inbox", "x.md"), "one\ntwo\nthree\nfour\n");
+    if (firstCommit) await commitAll(dir, "start");
+    await setup?.(dir);
+    const baseline = await takeBaseline(dir);
+    assert.notEqual(baseline, null, name);
+    await during(dir);
+    found[name] = await outsideWriteList(dir, list, baseline);
+  }
+  assert.deepEqual(found, Object.fromEntries(cases.map(({ name, outside }) => [name, outside])));
+}
+
+async function commitAll(dir: string, message: string) {
+  await git(dir, "add", "-A");
+  await git(dir, "commit", "-q", "-m", message);
+}
+
+const X = join("inbox", "x.md");
+const MOVED = join("knowledge", "x.md");
+const copyX = async (dir: string) => writeFile(join(dir, MOVED), await readFile(join(dir, X)));
+
+test("the write list: a file a commit moves from outside the list to inside it is reported at its old path", async (context) => {
+  await checkWritten(context, [
+    { name: "moved", during: async (dir) => { await git(dir, "mv", X, MOVED); await commitAll(dir, "move"); }, outside: ["inbox/x.md"] },
+    { name: "moved and edited", during: async (dir) => { await git(dir, "mv", X, MOVED); await writeFile(join(dir, MOVED), "one\ntwo\nthree\nfour\nfive\n"); await commitAll(dir, "move"); }, outside: ["inbox/x.md"] },
+    { name: "moved out of the list", during: async (dir) => { await git(dir, "mv", join("knowledge", "kept.md"), join("inbox", "taken.md")); await commitAll(dir, "move"); }, outside: ["inbox/taken.md"] },
+    { name: "moved inside the list", during: async (dir) => { await git(dir, "mv", join("knowledge", "kept.md"), MOVED); await commitAll(dir, "move"); }, outside: [] },
+    { name: "copied, copies detected", setup: (dir) => git(dir, "config", "diff.renames", "copies"), during: async (dir) => { await copyX(dir); await commitAll(dir, "copy"); }, outside: [] },
+    { name: "copied and edited, copies detected", setup: (dir) => git(dir, "config", "diff.renames", "copies"), during: async (dir) => { await copyX(dir); await writeFile(join(dir, X), "one\ntwo\nthree\nfour\nfive\n"); await commitAll(dir, "copy"); }, outside: ["inbox/x.md"] },
+    { name: "deleted", during: async (dir) => { await rm(join(dir, X)); await commitAll(dir, "delete"); }, outside: ["inbox/x.md"] },
+  ], true);
+});
+
+test("the write list: a file moved, copied or deleted and not committed is reported at its whole old path", async (context) => {
+  await checkWritten(context, [
+    { name: "moved, staged", during: (dir) => git(dir, "mv", X, MOVED), outside: ["inbox/x.md"] },
+    { name: "moved, not staged", during: async (dir) => { await copyX(dir); await rm(join(dir, X)); }, outside: ["inbox/x.md"] },
+    { name: "moved, only the new path marked to add", during: async (dir) => { await copyX(dir); await rm(join(dir, X)); await git(dir, "add", "-N", MOVED); }, outside: ["inbox/x.md"] },
+    {
+      name: "moved from a folder whose name ends like an allowed one, only the new path marked to add",
+      setup: async (dir) => { await mkdir(join(dir, "my-knowledge")); await git(dir, "mv", X, join("my-knowledge", "x.md")); await commitAll(dir, "my folder"); },
+      during: async (dir) => { await writeFile(join(dir, MOVED), await readFile(join(dir, "my-knowledge", "x.md"))); await rm(join(dir, "my-knowledge", "x.md")); await git(dir, "add", "-N", MOVED); },
+      outside: ["my-knowledge/x.md"],
+    },
+    { name: "copied, copies detected", setup: (dir) => git(dir, "config", "status.renames", "copies"), during: async (dir) => { await copyX(dir); await git(dir, "add", "-A"); }, outside: [] },
+    { name: "deleted, staged", during: (dir) => git(dir, "rm", "-q", X), outside: ["inbox/x.md"] },
+    { name: "deleted, not staged", during: (dir) => rm(join(dir, X)), outside: ["inbox/x.md"] },
+    { name: "moved before the run and left alone", setup: (dir) => git(dir, "mv", X, MOVED), during: async () => undefined, outside: [] },
+  ], true);
+});
+
+test("the write list: with no commit before the run, every commit of the run is read", async (context) => {
+  const outsideFile = (dir: string) => writeFile(join(dir, "outside.txt"), "outside\n");
+  await checkWritten(context, [
+    { name: "moved, then committed", during: async (dir) => { await copyX(dir); await rm(join(dir, X)); await commitAll(dir, "first"); }, outside: ["inbox/kept.md", "inbox/x.md"] },
+    { name: "written in the first of two commits", during: async (dir) => { await outsideFile(dir); await commitAll(dir, "first"); await writeFile(join(dir, MOVED), "note\n"); await commitAll(dir, "second"); }, outside: ["inbox/kept.md", "inbox/x.md", "outside.txt"] },
+  ], false);
+});
+
 test("the run ledger: a catch-up that says complete is failed when it left an input out, couldn't list a place, or listed nothing", async (context) => {
   const open: Ledger["inputs"] = { "inp-3f9a1c7e5b20": { key: "notion:c5000000-0000-4000-8000-000000000001", kind: "row", place: "notion", at: SLOT_21, before: null, outcome: null } };
   const unreachable: Ledger["places"] = { notion: { state: "failed", reason: "unreachable" } };

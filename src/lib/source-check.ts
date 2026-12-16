@@ -2,6 +2,7 @@ import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { CHANGE_LINE, CHECKABLE_KINDS } from "./note-new.ts";
+import { localNotes } from "./reach.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface CheckedRow {
@@ -35,6 +36,8 @@ export function renderCheckedRow(workspace: Workspace, input: unknown): CheckedR
   const original = workspace.get(String(value.original));
   if (original === undefined) throw new BrainError("UNKNOWN_ID", `/original: no note with id ${String(value.original)}`, [{ pointer: "/original", message: "does not exist" }]);
   const invalid = (key: string, message: string): never => { throw new BrainError("INPUT_INVALID", `/${key} ${message}`, [{ pointer: `/${key}`, message }]); };
+  const local = localNotes(workspace.notes);
+  if (local.has(original.id)) invalid("original", `${original.id} stays on your computer (reach: local): check the changed text in the session`);
   const kind = original.attributes.kind;
   if (original.type !== "source") invalid("original", `${original.id} is a ${original.type}, not a source`);
   if (typeof kind !== "string" || !CHECKABLE_KINDS.has(kind)) invalid("original", `${original.id} is a ${String(kind ?? "minutes")} source: only a document, email, chat or note is checked as a row (capture-and-review §12.1, §12.9)`);
@@ -53,8 +56,9 @@ export function renderCheckedRow(workspace: Workspace, input: unknown): CheckedR
   }
   if (file !== null && original.attributes.file_name !== file) invalid("file", `must be ${String(original.attributes.file_name ?? "absent")}, the original's file name`);
 
-  const area = typeof original.attributes.area === "string" ? [original.attributes.area] : [];
-  const projects = Array.isArray(original.attributes.projects) ? original.attributes.projects : [];
+  const leaves = (id: unknown): boolean => !local.has(id);
+  const area = (typeof original.attributes.area === "string" ? [original.attributes.area] : []).filter(leaves);
+  const projects = (Array.isArray(original.attributes.projects) ? original.attributes.projects : []).filter(leaves);
   const changes = value.changes as string[];
   return {
     database: "inbox",

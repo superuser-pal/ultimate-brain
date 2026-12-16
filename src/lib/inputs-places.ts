@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { access, readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
+import { PULL_APPS } from "./connected.ts";
 import type { CurrentSnapshot } from "./current-snapshot.ts";
 import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "./input.ts";
@@ -81,7 +82,7 @@ function placesOf({ config, unattended, only, files, pulls }: PlacesRequest): st
   const scheduled = scheduledPulls(config);
   const given = pulls.map((plan) => plan.place);
   const fixed = ["notion", "drop-folder", ...repos];
-  const allPulls = ["pull:gmail", "pull:drive", "pull:slack", ...sourceDatabases(config).map(databasePlace)];
+  const allPulls = [...PULL_APPS.map((app) => `pull:${app}`), ...sourceDatabases(config).map(databasePlace)];
   const order = [...fixed, ...allPulls, "named"];
   const usage = (message: string): never => { throw new BrainError("USAGE", message); };
   for (const place of given) if (!allPulls.includes(place)) usage(`--pull gives a plan of ${place}, which this brain doesn't have as a source`);
@@ -148,7 +149,7 @@ function notionPlace({ config, snapshot, notionFailed }: PlacesRequest): ListedP
   return place("notion", "listed", inputs.rows.map((row) => readyInput(row, snapshot.bound.read_from)));
 }
 
-async function hashFile(path: string): Promise<string> {
+export async function hashFile(path: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest("hex");

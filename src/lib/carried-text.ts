@@ -32,6 +32,11 @@ function inOwnFolder(path: string): boolean {
 }
 
 export function carriedText(root: string, paths: readonly string[], keptOut: readonly string[], names: readonly string[] = []): CarriedText {
+  const lines = carriedLines(root, paths, keptOut, names);
+  return (text, fromPath) => lines(oneLine(text).replace(new RegExp(`\\s*(?:${PASSAGE_REF.source})`, "g"), ""), fromPath);
+}
+
+export function carriedLines(root: string, paths: readonly string[], keptOut: readonly string[], names: readonly string[] = []): CarriedText {
   const splitNames = splitNamesPattern(names);
   const known = new Set([...paths, ...keptOut].map(folded));
   const hidden = new Set(keptOut.map(folded));
@@ -51,8 +56,7 @@ export function carriedText(root: string, paths: readonly string[], keptOut: rea
     return (isAbsolute(path) || FROM_HERE.test(path) ? places : [posix.normalize(path)]).some(inOwnFolder);
   };
 
-  return (text, fromPath) => oneLine(text)
-    .replace(new RegExp(`\\s*(?:${PASSAGE_REF.source})`, "g"), "")
+  return (text, fromPath) => text
     .replace(LINK, (link: string, label: string, inside: string) => {
       const target = inside.trim().replace(LINK_TITLE, "").replace(/^<(.*)>$/, "$1");
       if (!isFileOfBrain(target, fromPath)) return link;

@@ -63,11 +63,12 @@ Both modes run the same steps and write the same things. The one difference is t
 
 **Since 0.17.0** the body has two parts, **Your week** and **Clean-up**, which replace 0.15.0's three sections (What changed, Task analysis, What needs your decision): What changed becomes In short and Highlights; Task analysis becomes Done this week and Focus first; What needs your decision becomes Actions, Waiting for you and Clean-up (0110, "What changes in each amended decision", 0075). A report written before 0.17.0 keeps its three sections: it is history, and a same-week rerun after the upgrade writes the two parts.
 
-The body is the two-line header of §3.1, then exactly these two `##` sections, in this order, with nothing between the header and the first. Within them, the parts below come in this order, each a bold line; a part with nothing is left out unless it says otherwise. Links are relative to the report file. A line that rests on a `draft` note ends ` *(not reviewed)*`, as in every report.
+The body is the header of §3.1, then exactly these two `##` sections, in this order, with nothing between the header and the first. Within them, the parts below come in this order, each a bold line; a part with nothing is left out unless it says otherwise. Links are relative to the report file. A line that rests on a `draft` note ends ` *(not reviewed)*`, as in every report.
 
 ```markdown
 Week of 9 Nov 2026 · changes since Mon 2 Nov 08:04 · Notion read live
 Covered: 14 changes from 6 meetings and 3 sources. 2 more items wait from earlier weeks.
+Key layer: 6 Areas, 11 projects, 9 people, 4 rules, 18 memories; 2 ended projects still in it: say "show my key layer".
 
 ## Your week
 **In short:** Harbor's launch moved to March and Quarry's budget grew to 18k; Conference talk proposal has no next step.
@@ -105,11 +106,12 @@ Covered: 14 changes from 6 meetings and 3 sources. 2 more items wait from earlie
 - [ ] C4 · Add to Acme website: "Every release needs legal's sign-off (Acme sync, 3 Nov 2026)." · recommended: yes · [Show the change](../_proposals/2026-11-09-acme-website-legal-sign-off.md)
 ```
 
-### 3.1 The header (two lines, or three with a run problem)
+### 3.1 The header (three lines, or four with a run problem; two or three before 0.21.0)
 Rendered by `brain weekly record` from `plan`'s and `select`'s data, never by the skill.
 - Line 1: `Week of <D Mon YYYY of the Monday> · changes since <D a Mon HH:MM local of window.from>` (on a first run, `· first review, last 7 days`), then `· Notion read live` or `· Notion unreachable: brain only`.
 - Line 2: the coverage statement (§4.3), then, when any apply, `<n> more items wait from earlier weeks.` (the queued remainder, §5.3) and `Partial: <what was left> (§10).`
 - Line 3 (0.20.0, 0112 §3; built with CC-379), only when the brain has a scheduled run problem as `record` runs: `Scheduled runs: <part>; <part>.`, one part per key of `brain status`'s `attention.warnings` (cli.md §5.2) among `agent-sign-in`, `run-problem:<job>` and `run-missed:<job>`, in that order, at most 3 parts, then `; and <k> more` (#550 contract default 3). A part is the key's message with its first letter in lower case and its full stop dropped (`the weekly review didn't run on Mon 30 Nov at 08:00: say "weekly review" to run it now, or "skip it"`; `scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set`). The run writing the report is `running` and is no part. A paused slot is no part: the pause is the user's choice (cli.md §5.2, off by your choice).
+- The last line (0.21.0, 0125 §7): `Key layer: <n> Areas, <n> projects, <n> people, <n> rules, <n> memories`, then, when a check of cli.md §5.55.2 fires, `; <part>, <part>: say "show my key layer"`, then a full stop. The parts are counts, in this order: `<n> ended projects still in it`, `<n> idle projects`, `<n> old summaries`, `<n> people not seen lately`, `<n> memories to confirm` (one: `1 ended project still in it`, `1 idle project`, `1 old summary`, `1 person not seen lately`, `1 memory to confirm`). It names no note. When the key layer can't be read, the line is `Key layer: couldn't be read.`
 
 ### 3.2 `## Your week` (0110 §2)
 - **In short:** one or two sentences on the week, written by the skill from Highlights and Done this week, citing nothing new. Always present; a week with nothing new says so (`Nothing new in your notes this week.`).
@@ -141,7 +143,7 @@ A related page is named by its title: the title of the note whose `notion` is th
 
 **Labels.** `A<n>`, `C<n>` and `U<n>` number each part from 1 in this week's row and are how a catch-up maps a tick to its item (§15.4): the CLI keeps each label's proposal in `_weekly/state.json` (§9.5). A rerun in the same week keeps the label of an item still offered and numbers new items after the highest label used this week, so a tick never moves to another item. Actions have a **Your note:** line too, so the words of a new task can be changed before the tick is applied (§15.4).
 
-**Shape check** (`record`, `INPUT_INVALID`): the header has two lines, or three when §3.1's line 3 applies; there are exactly the two `##` sections, in order, with their parts in order; the caps hold (6 Highlights, 6 Done lines, 5 Actions, 3 Focus lines, 10 doubtful items); every label is unique; every link resolves (a relative link to a note or a proposal file, or a Notion page URL for a task); and **Your week** is at most 450 words, counting neither the header, the to-dos' text nor link targets. Over 450 words, `record` refuses (`WEEKLY_TOO_LONG`), and the skill shortens its own prose (In short, Highlights, Focus first), never an item. Clean-up has no word cap: each of its lines is at most 200 characters, link targets not counted.
+**Shape check** (`record`, `INPUT_INVALID`): the header has three lines, or four when §3.1's line 3 applies (one fewer before 0.21.0); there are exactly the two `##` sections, in order, with their parts in order; the caps hold (6 Highlights, 6 Done lines, 5 Actions, 3 Focus lines, 10 doubtful items); every label is unique; every link resolves (a relative link to a note or a proposal file, or a Notion page URL for a task); and **Your week** is at most 450 words, counting neither the header, the to-dos' text nor link targets. Over 450 words, `record` refuses (`WEEKLY_TOO_LONG`), and the skill shortens its own prose (In short, Highlights, Focus first), never an item. Clean-up has no word cap: each of its lines is at most 200 characters, link targets not counted.
 
 ## 4. The change window and coverage
 
@@ -153,6 +155,8 @@ A related page is named by its title: the title of the note whose `notion` is th
 - What changed is never cut by the budget: it is deterministic, and every change in the window is covered, as a bullet or by count (§4.3). `covered_to` is therefore always `window.to` of a report that was written. A partial run omits **judgments** only (clusters and correction targets, §10), and those are carried forward explicitly, so nothing omitted is silently marked as handled (0075 §1).
 
 ### 4.2 What counts as a change (deterministic, `weekly plan`)
+
+A note with `reach: local` counts as no change (0.21.0; [eligibility.md](eligibility.md) §18).
 Each candidate has a `kind`, a `ref` (a note id or a Notion task page id), a `date`, and a `weight` used for ordering:
 
 | Kind (label) | A change in the window | Weight |

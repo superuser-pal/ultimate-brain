@@ -95,8 +95,7 @@ export function checksPassed(tsv) {
     && runs.every(({ status, conclusion }) => status === "completed" && ["success", "skipped", "neutral"].includes(conclusion));
 }
 
-/** The CI jobs `merge-ready` waits for on a PR's head commit (decision 0124). */
-export const REQUIRED_CI_JOBS = ["test", "test-windows"];
+export const REQUIRED_CI_JOBS = ["test", "test-windows", "test-macos"];
 
 export function ciJobsProblem(tsv, sha) {
   const runs = checkRuns(tsv);
@@ -179,7 +178,7 @@ export function sleep(ms) {
 
 /**
  * What must hold before a PR is merged, besides mergeability, which GitHub shows itself (decision 0040): the branch and title format, a base of `main`,
- * every box ticked, CI's `test` and `test-windows` passed on the head commit (decision 0124), the task `done` with this PR's number, and a reviewer's
+ * every box ticked, CI's required jobs passed on the head commit (decision 0149), the task `done` with this PR's number, and a reviewer's
  * pass naming the head. `skipPass` drops the last one (`merge.mjs --reviewed-by-user`). Returns the problems, empty when ready.
  */
 export function readinessProblems(repo, pr, details, { skipPass = false } = {}) {

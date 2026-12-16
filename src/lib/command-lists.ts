@@ -32,7 +32,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "database add", "database connect", "database known", "database ignore",
   "pull rule", "pull record",
   "pack",
-  "inputs list", "inputs close", "inputs finish",
+  "inputs list", "inputs close", "inputs finish", "inputs move",
   "skills own", "skills looked", "skills product", "skills check",
   "migration record",
 ];
@@ -68,6 +68,8 @@ export const READING_COMMANDS: readonly string[] = [
   "skills changes",
   "migration show",
 ];
+
+export const ANSWER_COMMANDS: readonly string[] = ["query", "reflect", "recall"];
 
 export const GOVERNING_COMMANDS: readonly string[] = [
   "init",

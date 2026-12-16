@@ -301,3 +301,130 @@ test("upgrade stages only its files and log", async (context) => {
   const { root, target } = await freshBrain(context); await gitBrain(target); await writeFile(join(target, "AGENTS.md"), "user rules\n"); await writeFile(join(target, "unrelated.txt"), "keep\n"); await rm(join(target, ".agents/skills/brain-query/SKILL.md")); await git(target, ["add", "."]); await git(target, ["commit", "-m", "drift and user files"]);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root); const show = await git(target, ["show", "--name-only", "--format=", run.json.data.commit]); assert.ok(!show.includes("AGENTS.md") && !show.includes("unrelated.txt"));
 });
+
+const SETTINGS_PATH = ".claude/settings.json";
+const SIGN_IN_RULES = ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.netrc)", "Read(~/.npmrc)", "Read(~/.claude/.credentials.json)", "Read(~/.codex/auth.json)", "Read(//**/.env)"];
+
+async function brainBeforeSignInRules(context: TestContext, settings: string | null) {
+  const { root, target } = await freshBrain(context);
+  const configPath = join(target, "brain.json");
+  const settingsPath = join(target, SETTINGS_PATH);
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  delete config.settings.sign_in_rules;
+  await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+  if (settings === null) await rm(settingsPath);
+  else await writeFile(settingsPath, settings);
+  return {
+    root, target, configPath, settingsPath,
+    upgrade: async (...more: string[]) => (await brain(["upgrade", "--brain", target, "--now", NOW, "--json", ...more], root)).json,
+    settings: async () => JSON.parse(await readFile(settingsPath, "utf8")),
+    given: async () => JSON.parse(await readFile(configPath, "utf8")).settings.sign_in_rules,
+  };
+}
+
+test("the shipped settings deny exactly the files 0153 §1 lists, and nothing else is set", async () => {
+  assert.deepEqual(JSON.parse(await readFile(join(import.meta.dirname, "..", "templates/brain", SETTINGS_PATH), "utf8")), { permissions: { deny: SIGN_IN_RULES } });
+  const spec = await readFile(join(import.meta.dirname, "..", "spec/capture-and-review.md"), "utf8");
+  assert.deepEqual([...spec.matchAll(/^\| `(Read\([^`]+\))` \|/gm)].map((match) => match[1]), SIGN_IN_RULES, "the contract's table");
+});
+
+test("upgrade writes the sign-in rules in a brain with no settings file, records them, and a second upgrade changes nothing", async (context) => {
+  const old = await brainBeforeSignInRules(context, null);
+  const dry = await old.upgrade("--dry-run");
+  assert.deepEqual(dry.data.files, [{ path: SETTINGS_PATH, action: "created" }, { path: "brain.json", action: "updated" }]);
+  assert.equal(existsSync(old.settingsPath), false);
+  const run = await old.upgrade();
+  assert.deepEqual(run.data.files, dry.data.files);
+  assert.deepEqual(await old.settings(), { permissions: { deny: SIGN_IN_RULES } });
+  assert.deepEqual(await old.given(), SIGN_IN_RULES);
+  assert.equal(run.data.lint.errors, 0);
+  assert.deepEqual((await old.upgrade()).data.files, []);
+});
+
+test("upgrade adds the sign-in rules after the user's own, keeps every other key in its order, and repeats none", async (context) => {
+  const mine = {
+    statusLine: { type: "command", command: "brain status-line" },
+    permissions: { allow: ["Bash(brain query *)"], deny: ["Read(./private/**)", "Read(~/.netrc)"], ask: ["Bash(git push *)"] },
+    enabledPlugins: { "ultimate-brain@ultimate-brain": true, "other@market": true },
+    hooks: {},
+  };
+  const old = await brainBeforeSignInRules(context, JSON.stringify(mine));
+  const run = await old.upgrade();
+  assert.deepEqual(run.data.files, [{ path: SETTINGS_PATH, action: "updated" }, { path: "brain.json", action: "updated" }]);
+  const after = await old.settings();
+  assert.deepEqual(Object.keys(after), Object.keys(mine));
+  assert.deepEqual(after, { ...mine, enabledPlugins: { "other@market": true }, permissions: { ...mine.permissions, deny: ["Read(./private/**)", "Read(~/.netrc)", ...SIGN_IN_RULES.filter((rule) => rule !== "Read(~/.netrc)")] } });
+  assert.deepEqual(await old.given(), SIGN_IN_RULES, "a rule the file already had counts as given");
+  assert.deepEqual((await old.upgrade()).data.files, []);
+});
+
+test("upgrade never puts back a sign-in rule the user removed, edited, or deleted with the file, in a new brain or an upgraded one", async (context) => {
+  for (const upgradedFirst of [false, true]) {
+    const old = upgradedFirst ? await brainBeforeSignInRules(context, "{}\n") : null;
+    if (old !== null) await old.upgrade();
+    const { root, target } = old ?? await freshBrain(context);
+    const path = join(target, SETTINGS_PATH);
+    const upgrade = async () => (await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root)).json.data.files;
+    const changed = `${JSON.stringify({ permissions: { deny: ["Read(~/.ssh/id_*)", ...SIGN_IN_RULES.slice(1, -1)] } }, null, 2)}\n`;
+    await writeFile(path, changed);
+    assert.deepEqual(await upgrade(), []);
+    assert.equal(await readFile(path, "utf8"), changed);
+    await rm(path);
+    assert.deepEqual(await upgrade(), []);
+    assert.equal(existsSync(path), false);
+  }
+});
+
+test("a rule a later release ships is added once, beside the ones the user kept", async (context) => {
+  const old = await brainBeforeSignInRules(context, `${JSON.stringify({ permissions: { deny: ["Read(~/.aws/**)"] } })}\n`);
+  const config = JSON.parse(await readFile(old.configPath, "utf8"));
+  config.settings.sign_in_rules = SIGN_IN_RULES.slice(0, -1);
+  await writeFile(old.configPath, `${JSON.stringify(config, null, 2)}\n`);
+  await old.upgrade();
+  assert.deepEqual((await old.settings()).permissions.deny, ["Read(~/.aws/**)", "Read(//**/.env)"]);
+  assert.deepEqual(await old.given(), SIGN_IN_RULES);
+});
+
+test("upgrade leaves a settings file it can't add to as it is, says so, and adds the sign-in rules once it is fixed", async (context) => {
+  for (const [text, problem] of [["{bad\n", /is not valid JSON/], ["[1]\n", /is not a JSON object/], ['{"permissions":[]}\n', /permissions that is not an object/], ['{"permissions":{"deny":"Read"}}\n', /deny that is not a list/]] as const) {
+    const old = await brainBeforeSignInRules(context, text);
+    const run = await old.upgrade();
+    assert.deepEqual(run.data.files, [{ path: SETTINGS_PATH, action: "skipped" }], text);
+    const warning = run.warnings.find((one: { code: string }) => one.code === "SETTINGS_UNPARSEABLE");
+    assert.match(warning.message, problem);
+    assert.match(warning.message, /sign-in files are not in it: fix the file, then run brain upgrade again/);
+    assert.equal(await readFile(old.settingsPath, "utf8"), text);
+    assert.equal(await old.given(), undefined);
+    await writeFile(old.settingsPath, "{}\n");
+    await old.upgrade();
+    assert.deepEqual((await old.settings()).permissions.deny, SIGN_IN_RULES);
+  }
+});
+
+test("with a brain.json that can't keep the record, upgrade adds no sign-in rule", async (context) => {
+  const old = await brainBeforeSignInRules(context, "{}\n");
+  await writeFile(old.configPath, "{bad\n");
+  const run = await old.upgrade();
+  assert.ok(run.data.files.every((file: { path: string }) => file.path !== SETTINGS_PATH), JSON.stringify(run.data.files));
+  assert.equal(await readFile(old.settingsPath, "utf8"), "{}\n");
+});
+
+test("the settings file and its record are one commit, and an uncommitted edit of the file stops the upgrade", async (context) => {
+  const old = await brainBeforeSignInRules(context, '{ "other": true }\n');
+  const savedPath = process.env.PATH;
+  context.after(() => { process.env.PATH = savedPath; });
+  process.env.PATH = (await brainOnPath(old.root)).PATH;
+  await gitBrain(old.target);
+  await writeFile(old.settingsPath, '{ "other": false }\n');
+  const blocked = await old.upgrade();
+  assert.equal(blocked.error.code, "BRAIN_DIRTY");
+  assert.deepEqual(blocked.error.details.conflicts.map((conflict: { path: string }) => conflict.path), [SETTINGS_PATH]);
+  await git(old.target, ["commit", "-qam", "mine"]);
+  await old.upgrade();
+  assert.deepEqual((await git(old.target, ["show", "--name-only", "--format=", "HEAD"])).trim().split("\n"), [SETTINGS_PATH, "brain.json", "log/2026-12.md"]);
+  await git(old.target, ["revert", "--no-edit", "HEAD"]);
+  assert.deepEqual(await old.settings(), { other: false });
+  const again = await old.upgrade();
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.deepEqual(await old.settings(), { other: false, permissions: { deny: SIGN_IN_RULES } });
+});

@@ -135,6 +135,7 @@ test("the fingerprint holds the host only for a computer's warning, and attentio
     repos: [],
     tasksStatusNote: null,
     packs: [],
+    captures: [],
     modules: { orgs: false, documents: true },
     prerequisites: null,
   };

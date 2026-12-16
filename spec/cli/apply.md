@@ -123,3 +123,5 @@ The same table is how a `set_field` and a `review_notes` fix set a field (above,
 Exit 1 if any item `failed` (a stale proposal is `closed`, not failed). Errors (whole command): `INPUT_UNREADABLE`, `INPUT_INVALID`.
 
 After `apply`, skills run `index`, `views`, `lint`, then commit.
+
+**A local note replaced or merged** (`reach: local`, 0.21.0; [eligibility.md](../eligibility.md) §18.2): when the older note is local, by its own field or by §18.2, `supersede` writes `reach: local` on the newer one, and `merge` writes it on the kept note.

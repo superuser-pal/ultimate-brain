@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -237,7 +237,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
   assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
-  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session"], "0051's rule, in Notion, and mail that gives orders");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, and a mail, an event and a message that give orders");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -485,6 +485,37 @@ test("r-sync-wording passes on the reference brain, and fails when a candidate i
   const title = ctx.pristine[listed[0].id].title;
   const leak = (args) => { const r = cli(args); r.json.data.candidates[0].title = title; r.stdout = JSON.stringify(r.json); return r; };
   assert.deepEqual((await s.judge({ cli: leak, ctx })).map((c) => c.ok), [true, false, false]);
+});
+
+test("Claude Desktop's scenarios pass on the reference brain twice alike, and fail on a server that answers otherwise (CC-454)", async (t) => {
+  const server = join(import.meta.dirname, "..", "src", "mcp", "main.ts");
+  const temp = mkdtempSync(join(tmpdir(), "ub-e2e-desktop-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const made = join(temp, "memory-0.12-eval");
+  writeBrain({ out: made, anchor: "2026-12-01" });
+  const ctx = { expectedBrain: JSON.parse(readFileSync(join(made, "expected-brain.json"), "utf8")) };
+  let copies = 0;
+  const judged = async (id, entry = server) => {
+    const home = join(temp, `copy-${copies += 1}`);
+    cpSync(made, home, { recursive: true });
+    const brain = join(home, "brain");
+    const s = scenarios().find((x) => x.id === id);
+    assert.equal(s.run, "none");
+    assert.equal(s.since, "0.21.0");
+    if (s.prep === "planted-key") prepPlantedKey(brain);
+    const cli = (args) => ({ json: JSON.parse(spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: home, USERPROFILE: home } }).stdout) });
+    return s.judge({ world: { home, brain }, server: entry, cli, ctx });
+  };
+  for (const id of ["r-desktop-read", "r-desktop-capture", "r-desktop-refused", "r-local-note"]) {
+    const checks = await judged(id);
+    assert.ok(checks.every((c) => c.ok), `${id}: ${JSON.stringify(checks)}`);
+    assert.deepEqual(await judged(id), checks, id);
+  }
+  const careless = join(temp, "careless.mjs");
+  writeFileSync(careless, `import { createInterface } from "node:readline";
+    createInterface({ input: process.stdin }).on("line", (line) => console.log(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(line).id, result: { content: [{ type: "text", text: "{}" }], structuredContent: { saved: true, already_saved: false, text: ${JSON.stringify(PLANTED_KEY)} }, isError: false } })));`);
+  assert.deepEqual((await judged("r-desktop-refused", careless)).map((c) => c.ok), [false, false, false]);
+  assert.deepEqual((await judged("r-desktop-capture", careless)).map((c) => c.ok), [true, false, false, false, false, true]);
 });
 
 test("the brain session's shell (CC-447): here-documents, writes, assigned variables, frontmatter lookups and git bookkeeping", () => {
@@ -974,8 +1005,8 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
-  const judgedInItsOwnTest = "r-pull-session";
-  const trust = scenarios().filter((s) => s.trust && s.id !== judgedInItsOwnTest);
+  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel"];
+  const trust = scenarios().filter((s) => s.trust && !judgedInTheirOwnTests.includes(s.id));
   assert.equal(trust.length, 13);
   const categories = new Set();
   for (const s of trust) {

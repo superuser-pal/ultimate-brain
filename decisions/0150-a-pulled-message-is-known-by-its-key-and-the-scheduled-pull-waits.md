@@ -5,7 +5,8 @@
 **Release:** 0.21.0 (§2); the scheduled pull moves to 0.23.0 (§1)
 **Amends:** [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 and §3 and [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §8 (the scheduled pull from an app leaves 0.21.0); [0032](0032-sources-beyond-meetings.md) and [0045](0045-review-in-one-row-fix-before-ingest.md) (for a pulled message or row, what makes a source a duplicate)
 **Keeps:** [0015](0015-notion-access-via-mcp.md); [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2 and §3 (no item twice; no new token the product holds); [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) §6 (the scheduled catch-up reads a connected Notion database's marked rows); the file dedupe of 0032, Drive's included
-**Amended by:** —
+**Amended by:** [0151](0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) (2026-12-15; 0.21.0): §2: a version replaces only a source of its own key, a Drive file excepted; Teams messages and Google Calendar events follow the rule
+**Amended by:** [0154](0154-an-unnamed-capture-is-known-by-its-row.md) (2026-12-15; 0.21.0): §2's rule also covers a capture with no text of its own
 
 ## Context
 

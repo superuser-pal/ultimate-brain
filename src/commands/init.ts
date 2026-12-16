@@ -6,6 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AGREED_PATH, baselineNotes, serializeAgreed } from "../lib/agreed.ts";
+import { AGENT_SETTINGS, shippedSignInRules, withGivenSignInRules } from "../lib/agent-settings.ts";
 import type { Command, Warning } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
@@ -66,6 +67,7 @@ export const initCommand: Command = {
     const created: string[] = [];
     const skipped: string[] = [];
     const template = await listTemplateFiles();
+    const rulesGiven = await exists(join(root, AGENT_SETTINGS)) ? [] : shippedSignInRules(await readFile(join(TEMPLATE_ROOT, AGENT_SETTINGS), "utf8"));
 
     for (const file of template) {
       if (await exists(join(root, file.relative))) {
@@ -73,7 +75,7 @@ export const initCommand: Command = {
         continue;
       }
       let content = await readFile(file.source, "utf8");
-      if (file.relative === "brain.json") content = initialConfig(content, owner);
+      if (file.relative === "brain.json") content = initialConfig(content, owner, rulesGiven);
       await ensureDirectory(root, dirname(file.relative));
       await atomicWriteFile(root, file.relative, content);
       created.push(file.relative);
@@ -183,7 +185,7 @@ async function listTemplateFiles(): Promise<TemplateFile[]> {
   return files.sort((left, right) => comparePath(left.relative, right.relative));
 }
 
-function initialConfig(template: string, owner: string): string {
+function initialConfig(template: string, owner: string, rulesGiven: readonly string[]): string {
   let config: unknown;
   try {
     config = JSON.parse(template);
@@ -193,7 +195,7 @@ function initialConfig(template: string, owner: string): string {
   if (!isRecord(config) || !isRecord(config.owner)) throw new BrainError("INTERNAL", "Brain template has no owner configuration");
   config.schema_version = 1;
   config.owner.name = owner;
-  return `${JSON.stringify(config, null, 2)}\n`;
+  return `${JSON.stringify(rulesGiven.length === 0 ? config : withGivenSignInRules(config, rulesGiven), null, 2)}\n`;
 }
 
 async function defaultOwner(): Promise<string> {
