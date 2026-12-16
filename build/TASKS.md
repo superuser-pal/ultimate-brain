@@ -1293,7 +1293,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 ### CC-565 · Save a prepared context edit once from its Inbox receipts · `done` (#687)
 **Release:** 0.24.0
 **Changelog:** Save a prepared project fact correction once when its Inbox receipt arrives.
-**Output:** A locally bound proposal, receipt intake through sync, and replay checks under decision 0148.
+**Output:** A locally bound proposal, receipt intake through sync, and replay checks under decision 0159.
 **Acceptance:** Two receipts of one edit apply one proposal. A later pull and restart preserve its terminal state. Unknown receipts and changed facts cannot overwrite knowledge.
 
 ## 1.0.0 — Productisation, translation, funnel, the beta and launch (decisions 0061, 0144)

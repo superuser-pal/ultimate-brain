@@ -1,4 +1,4 @@
-# 0148 — Prepared project fact receipts in 0.24.0
+# 0159 — Prepared project fact receipts in 0.24.0
 
 **Status:** Accepted
 **Release:** 0.24.0
