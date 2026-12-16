@@ -522,7 +522,7 @@ The rule for other inputs read without a reader is unchanged. The skill text goe
 - AR-07 closes only with the candidate's package named beside its result.
 - `npm test`, `npm run test:package`, the leak and PR format checks pass.
 
-### CC-586 · The documents say what the product does (AR-08) · `todo`
+### CC-586 · The documents say what the product does (AR-08) · `in progress`
 **Release:** 0.21.0
 **Changelog:** The guides and the setup contract now agree with the product on template versions, app switches and what a question writes down.
 **Output:** Documents only, with one authoritative place per rule and a reference elsewhere where practical. No behavior changes.
