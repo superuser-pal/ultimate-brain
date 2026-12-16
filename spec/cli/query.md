@@ -73,7 +73,7 @@ None of the withheld parts adds a term to step 3's score or a snippet. A note wh
 
 #### 5.13.1 `brain query --read`
 
-Returns each named note in full, as retrieval may use it. It is how a skill reads a note for an answer: a file opened directly shows statements the user excluded, memories nobody approved and memories meant for another project, which this command leaves out (decision 0055; memory.md §2). Read-only.
+Returns each named note in full, as retrieval may use it. It is how a skill reads a note for an answer: a file opened directly shows statements the user excluded, memories nobody approved and memories meant for another project, which this command leaves out (decision 0055; memory.md §2). Read-only, apart from the count below.
 
 `--read` takes 1 to 20 distinct note ids separated by commas (a repeated id is read once and counts once; an empty id or more than 20 distinct ids is `USAGE`: `--read takes 1 to 20 note ids separated by commas`). `--limit` and `--types` are `USAGE` with it (`--<name> doesn't go with --read`), and `--historical` is `USAGE` with `--candidates` (`--historical doesn't go with --candidates`). `--repo` names the caller, as for `--candidates`.
 
@@ -126,3 +126,5 @@ The causes are checked in that order and the first that holds is given. A withhe
 Withholding a view withholds nothing else: a note it rests on that is eligible on its own is returned by its own read (eligibility.md §8 rule 5). A view is navigation and never evidence (schema §4): an answer cites the notes, and a skill that finds a view withheld searches with `--candidates` instead. After upgrading, a brain with an aliased, wholly restricted note gets one `index-stale` lint warning until `brain index` runs.
 
 A withheld note is not an error: the exit code is 0. The skill never opens the file of a withheld note. Errors: `USAGE`; `SUPPRESSIONS_UNREADABLE` (exit 5) when a file of `_suppressions/` cannot be read, as for `--candidates`.
+
+**The count (0.21.0).** Both modes count each memory they deliver as a search, once per call, in a file that stays on this computer ([memory.md](../memory.md) §9). The count changes no output, warning or exit code.
