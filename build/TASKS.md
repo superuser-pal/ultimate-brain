@@ -154,7 +154,7 @@ Moved from 0.20.0 by 0123 §10's cut line, recorded in [0125](../decisions/0125-
 | CC-601 | Tests that copy a Git folder keep Git's background upkeep off | `tests/` | now | `done` (#727) |
 | CC-539 | A failed read is reported as a failure (#553) | `src/`, `tests/`, `spec/cli/` where a code is new | after CC-505 | `done` (#696) |
 | CC-579 | Plan the agreed architecture review work through beta | this plan, docs/roadmap.md | now | `done` (#724) |
-| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `todo` |
+| CC-580 | Each decision number is used once (AR-20) | `scripts/`, `tests/`, the correction on #687's branch | first, before #687 merges | `done` (#736) |
 | CC-581 | Recovery keeps later edits and stops when it can't read (AR-12, AR-13) | `spec/cli/recover.md`, `src/lib/journal.ts`, `tests/` | now, see CC-579 on timing | `done` (#728) |
 | CC-582 | A rollback is verified before it is reported (AR-14) | `spec/cli/`, `src/`, `tests/` | after CC-581 | `todo` |
 | CC-583 | A pack's commit holds only checked files (AR-06) | `spec/cli/pack.md`, `src/`, `tests/`, the fork | after CC-582, skill text with CC-527 | `todo` |
@@ -450,7 +450,7 @@ No other behaviour changes, and it is the same on macOS and Windows.
 - The timing question on 0118 §1 is visible to the release owner.
 - Only `build/TASKS.md` and `docs/roadmap.md` change. `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-580 · Each decision number is used once (AR-20) · `in progress`
+### CC-580 · Each decision number is used once (AR-20) · `done` (#736)
 **Release:** 0.21.0
 **Changelog:** development only: a pull request that gives two decisions the same number fails its checks, with both files named.
 **Output:** Two accepted decisions would share 0148 if #687 merged as it stands.
