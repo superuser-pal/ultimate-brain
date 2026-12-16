@@ -161,8 +161,8 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 - **A capture that was saved is never reported as an error.** When `near` can't be worked out, it is left out and `near_error` holds the code.
 
 **In the next session.** `brain status` counts what waits (`captures`, §5.2) and warns with the key `captures-waiting`. The session shows each capture: its title, when it was saved, that it came from Claude Desktop, and its text, whole up to 300 words and then its start. Then it asks which to take in. Reading the file is initial intake (eligibility.md §10).
-- **Yes:** the session takes it in as any file the user names (`inputs list --file`, §5.50), with its own ingest, preview and yes, and moves it to `processed/`. The source's `kind` is `chat`, and its text begins `Captured in Claude Desktop on <D Mon YYYY>.`, so where it came from stays with it.
-- **No:** the file is moved to `skipped/`. Nothing enters the brain.
+- **Yes:** the session takes it in as any file the user names (`inputs list --file`, §5.50), with its own ingest, preview and yes, and then runs `brain inputs move` (§5.50.8), which moves it to `processed/`. The source's `kind` is `chat`, and its text begins `Captured in Claude Desktop on <D Mon YYYY>.`, so where it came from stays with it.
+- **No:** the session runs `brain inputs move <file> --skipped`, which moves it to `skipped/`. Nothing enters the brain.
 - **Later:** it stays and is shown again.
 
 **No scheduled run takes one in, moves one or asks about one:** a run's inputs are the files at the drop folder's top level, and it reads transcripts from `meetings/` (§6.1). Every other subfolder, this one included, is never an input (§5.50.2). It lands underneath and rises into the key layer only as any other source does (0116 §4).
