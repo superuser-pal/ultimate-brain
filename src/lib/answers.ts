@@ -4,14 +4,15 @@ import { join } from "node:path";
 
 import type { Brain } from "./brain.ts";
 import { carriedNote, type CarriedNote, type Carriers } from "./carried-note.ts";
-import { carriedLines, carriedText, namesIn } from "./carried-text.ts";
+import { carriedLines, carriedText, namesIn, type CarriedText } from "./carried-text.ts";
 import type { Warning } from "./command.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
-import { selectKeyLayer, type KeyLayer } from "./key-layer.ts";
+import { checkLayer, type LayerCheck } from "./key-layer-checks.ts";
+import { keyRules, selectKeyLayer, type KeyLayer, type KeyRule } from "./key-layer.ts";
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
-import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type RecallCaller, type Search, type TrackList } from "./recall.ts";
+import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type PackMemory, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
 import { checkOf } from "./searchable.ts";
 import { guardPin } from "./skills-pin.ts";
@@ -36,6 +37,8 @@ export interface Reach {
   memories: ListedMemory[];
   track: TrackList[];
 }
+
+export interface WholeKeyLayer { rules: KeyRule[]; memories: PackMemory[]; layer: KeyLayer }
 
 export async function findCandidates(brain: Brain, caller: AnswerCaller, args: { question: string; types: ReadonlySet<QueryType>; limit: number; toCarry?: boolean }): Promise<Answer<Candidates>> {
   const opened = await openWithRule(brain, caller, false);
@@ -108,12 +111,42 @@ export async function listReach(brain: Brain, caller: AnswerCaller, args: { toCa
 
 export async function keyLayer(brain: Brain, caller: AnswerCaller): Promise<Answer<KeyLayer>> {
   const opened = await openBrainFor(brain, caller);
-  const { notes, loaded, warnings, unread } = opened;
-  const exclusions = contextFor(notes, loaded);
-  return { data: selectKeyLayer(notes, (note) => nothingRestricted(note, exclusions), brain.config, carriersFrom(brain, opened).line), warnings, unread: unread.length };
+  return { data: layerOf(brain, opened, carriersFrom(brain, opened).line), warnings: opened.warnings, unread: opened.unread.length };
 }
 
-function carriersFrom(brain: Brain, { notes, loaded, identity, leftOut }: Awaited<ReturnType<typeof openBrainFor>>): Carriers {
+export async function wholeKeyLayer(brain: Brain, caller: AnswerCaller): Promise<Answer<WholeKeyLayer>> {
+  const opened = await openBrainFor(brain, caller);
+  return { data: await wholeLayerOf(brain, opened), warnings: opened.warnings, unread: opened.unread.length };
+}
+
+export async function checkedKeyLayer(brain: Brain, today: string): Promise<Answer<WholeKeyLayer & { checks: LayerCheck[] }>> {
+  const opened = await openBrainFor(brain, "the brain itself");
+  const whole = await wholeLayerOf(brain, opened);
+  const exclusions = contextFor(opened.notes, opened.loaded);
+  const eligible = opened.notes.filter((note) => nothingRestricted(note, exclusions));
+  const checks = checkLayer({ ...whole.layer, memories: whole.memories }, eligible, brain.config, today);
+  return { data: { ...whole, checks }, warnings: opened.warnings, unread: opened.unread.length };
+}
+
+type Opened = Awaited<ReturnType<typeof openBrainFor>>;
+
+function layerOf(brain: Brain, { notes, loaded }: Opened, carried: CarriedText): KeyLayer {
+  const exclusions = contextFor(notes, loaded);
+  return selectKeyLayer(notes, (note) => nothingRestricted(note, exclusions), brain.config, carried);
+}
+
+async function wholeLayerOf(brain: Brain, opened: Opened): Promise<WholeKeyLayer> {
+  const carried = carriersFrom(brain, opened).line;
+  const { notes, loaded, identity } = opened;
+  const pack = buildPack({ notes, loaded, caller: identity, work: { work: [], unread: null }, budget: Infinity, carried });
+  return {
+    rules: keyRules((await readMyRules(brain.root)).map((rule) => carried(rule, "AGENTS.md"))),
+    memories: pack.memories.filter((memory) => memory.scope === "general"),
+    layer: layerOf(brain, opened, carried),
+  };
+}
+
+function carriersFrom(brain: Brain, { notes, loaded, identity, leftOut }: Opened): Carriers {
   const { eligible } = ruleFor(brain.root, notes, loaded, identity, false);
   const exclusions = contextFor(notes, loaded);
   const keptOut = notes.filter((note) => eligible(note) === null || !nothingRestricted(note, exclusions)).map((note) => note.path);

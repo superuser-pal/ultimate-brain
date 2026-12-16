@@ -213,7 +213,7 @@ function documentsSection(notes: readonly Note[], belongs: (note: Note) => boole
   return ["## Documents", ...lines];
 }
 
-export function belongsToProject(note: Note, project: Note): boolean {
+export function belongsToProject(note: Note, project: { id: string }): boolean {
   return list(note.attributes.projects).includes(project.id);
 }
 
