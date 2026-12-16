@@ -642,7 +642,7 @@ CC-588 hands this table to the release owner.
 - `sync tasks --meeting` for a meeting with no page lists it in `pending_relations` and sends no Meeting value; the next render, once the page is recorded, sends it. The other relations of a task are checked the same way.
 - The test files touched, `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass; CI's `test` and `test-windows` pass.
 
-### CC-632 · A scheduled Claude Code run can save Notion's large replies in its own folder · `in progress`
+### CC-632 · A scheduled Claude Code run can save Notion's large replies in its own folder · `done` (#748)
 **Release:** 0.21.0
 **Changelog:** A scheduled catch-up in Claude Code reads a large Notion space in again: it can save Notion's long replies in its own temporary folder, and still nowhere else.
 **Output:** Found by the short check on 0.21.0-rc.1: the scheduled catch-up took in nothing from Notion. Claude Code refused the `jq` redirect that copies a large reply into the run's folder, since `--add-dir` covers only the file tools' writes ([0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2). Contract first in `spec/cli/schedule.md` §5.21, then `src/lib/run-folder.ts`.
