@@ -150,7 +150,7 @@ Failure:
 | `SCHEMA_VERSION_UNSUPPORTED` | 3 | `brain.json` `schema_version` ≠ 1 |
 | `UNRELEASED_BUILD` | 3 | `upgrade` run from a source checkout of the CLI, not a published package (0038) |
 | `INPUT_UNREADABLE` | 4 | input file missing or not JSON |
-| `INPUT_INVALID` | 4 | input fails its shape or the note/proposal schema; `details` lists `{pointer, message}` (JSON Pointer into the input) |
+| `INPUT_INVALID` | 4 | input fails its shape or the note/proposal schema; `details` lists `{pointer, message}` (JSON Pointer into the input). Also `schedule token set` when what was pasted isn't a sign-in token: `details` `{ reason }`, never the value (§5.21.8; 0.21.0) |
 | `UNKNOWN_ID` | 4 | an input refers to an ID that does not exist |
 | `ID_IN_USE` | 4 | an input supplies an ID that already exists |
 | `BEFORE_MISMATCH` | 4 | `proposal new` got a `before` that differs from the note's current value |
@@ -227,7 +227,7 @@ Failure:
 | `NOT_ACKNOWLEDGEABLE` | 4 | `ack` on a warning that is never silenced: trust, data loss, recovery, a failed or missed run, the agent's sign-in (§5.2, §5.41; 0.20.0) |
 | `UNKNOWN_WARNING` | 4 | `ack` on a key that is no current warning of `status`'s `attention` (§5.41; 0.20.0) |
 | `NOT_A_TERMINAL` | 2 | `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
-| `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
+| `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or whose store didn't save or confirm the token (§5.21.8), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
 | `PACK_NOT_SAFE` | 5 | `pack`: the private-content scan found something private in the pack; `details` names the note or rule and the kind, never the value; no file is written (§5.48; 0.20.0) |
 | `NOTE_WITHHELD` | 4 | the local server: the eligibility rule keeps the note from an app; `reason` `restricted` or `not_eligible`, and nothing else of the note (§5.54.8; 0.21.0) |
@@ -326,8 +326,8 @@ The rule for every secret the product holds: a token, a key or a password the CL
 - **Only in the computer's secure store.** The macOS Keychain, through `/usr/bin/security`; on Windows, the Credential Manager, a generic credential kept on this computer (`CRED_PERSIST_LOCAL_MACHINE`). Never in a file, in the brain, in `brain.json`, in a scheduler entry, in a log, in `_runs/`, on a command line or in any output. On a system with neither store the feature that needs the secret isn't offered, and the command that would save one fails with `SECRET_STORE_UNAVAILABLE`.
 - **One item per secret, per brain, per computer,** named after the secret and the brain's `<folder>-<hash>` (§5.21): on macOS service `eu.ultimate-brain.<secret>` and account `<folder>-<hash>`; on Windows target `eu.ultimate-brain/<secret>/<folder>-<hash>`. Each computer holds its own item; another computer's is saved there.
 - **The brain holds the name only,** in the setting of the feature that uses it (schema §12), so every computer knows a secret is expected, and none holds its value.
-- **Typed only by the user,** in a terminal of their own: the command that saves it refuses without a terminal (`NOT_A_TERMINAL`), and the store's own prompt reads the value, so neither the CLI's arguments nor the agent session ever hold it. An agent sees a name and a state (saved, missing), never the value.
-- **Read only by the one command that uses it,** at the moment it is used, and passed only in the environment of the one process that needs it; dropped from memory once that process has started. Nothing else reads it: `status` checks that the item exists, without its value.
+- **Typed only by the user,** in a terminal of their own: the command that saves it refuses without a terminal (`NOT_A_TERMINAL`), and the store's own prompt reads the value, so neither the CLI's arguments nor the agent session ever hold it. From 0.21.0 the same command checks the value before it replaces the one in use ([0160](../decisions/0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md)), and puts it on no command line and in no output. An agent sees a name and a state (saved, missing), never the value.
+- **Read only by the one command that uses it,** at the moment it is used, and passed only in the environment of the one process that needs it; dropped from memory once that process has started. Nothing else reads it, besides the check of the command that saves it: `status` checks that the item exists, without its value.
 - **A store that can't be read never falls back** to a file, to a value in the environment or to another sign-in: the use fails with a keyed problem (§5.2), which the next good use withdraws.
 - **Replaced** by saving again; **removed** by the feature's remove command, which also removes the name from the brain's settings, and on one computer by `brain schedule remove --here` for the brain's items there. When the store refuses the delete, the feature's remove command fails with `SECRET_STORE_UNAVAILABLE` and changes nothing; `schedule remove --here` still removes the entries and reports the item as `refused` (§5.21).
 

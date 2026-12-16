@@ -11,6 +11,9 @@ import { placeholderPage } from "../eval/reference-brain/ids.mjs";
 import { atLastSync, bodyOf, brainCli, compare, planCounts, planOf, syncedAt, writtenAt } from "../eval/reference-brain/link.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { prepareReferenceBrain } from "../eval/e2e/run.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const A = "2026-12-01";

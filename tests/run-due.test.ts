@@ -79,7 +79,7 @@ async function cli(w: World, args: string[], extra: Extra = {}) {
 function store(value: string | null = null): SecureStore {
   return {
     available: true,
-    async prompt() {},
+    async prompt() { return { problem: null, copyLeft: null }; },
     async read() { return value; },
     async presence() { return value === null ? "missing" : "saved"; },
     async remove() { return { removed: false, message: "" }; },
