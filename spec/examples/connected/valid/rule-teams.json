@@ -1,0 +1,12 @@
+{
+  "app": "teams",
+  "take": "What the delivery channel agrees",
+  "tag": "19:a1b2c3d4@thread.tacv2",
+  "tag_name": "Acme / Delivery",
+  "area": "area-2m7c4h8n",
+  "when": "catch-up",
+  "check": {
+    "state": "new"
+  },
+  "updated": "2026-12-15T09:10:00Z"
+}

@@ -4,6 +4,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } fro
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
@@ -238,6 +239,42 @@ test("the real launchd path loads the entry through launchctl, and a failed boot
   const removed = await schedule(w, ["remove", "catch-up"], { scheduler: ok.process });
   assert.equal(removed.json.data.removed, true);
   assert.deepEqual(ok.launchctl.at(-1)?.[0], "bootout");
+});
+
+const ON_A_MAC_RUNNER = process.platform === "darwin" && process.env.GITHUB_ACTIONS === "true";
+
+test("launchd itself loads the entry, runs it, takes its replacement and lets it go", { skip: ON_A_MAC_RUNNER ? false : "loads an entry into the real login session, so it runs on GitHub's macOS runner only (decision 0149)" }, async (context) => {
+  const w = await world(context, "darwin", { real: true });
+  const calls = join(w.home, "brain-called");
+  await writeFile(join(w.bin, "brain"), `#!/bin/sh\necho "$@" >> '${calls}'\n`);
+  const target = `gui/${process.getuid!()}/${labelFor(w.dir, "run-due")}`;
+  const launchctl = (...args: string[]) => exec("/bin/launchctl", args);
+  context.after(() => launchctl("bootout", target).catch(() => undefined));
+  const until = async (what: string, holds: () => Promise<boolean>) => {
+    for (let tries = 0; tries < 300; tries += 1) {
+      if (await holds()) return;
+      await delay(200);
+    }
+    assert.fail(`launchd never ${what}`);
+  };
+
+  const installed = await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
+  assert.equal(installed.code, 0, JSON.stringify(installed.json));
+  assert.deepEqual([installed.json.data.loaded, installed.json.warnings.map((warning: any) => warning.code)], [true, ["FOLDER_TRUST"]], JSON.stringify(installed.json.warnings));
+  const loaded = (await launchctl("print", target)).stdout;
+  assert.ok(loaded.includes(installed.json.data.path), loaded);
+  assert.match(loaded, /run interval = 900 seconds/);
+
+  await launchctl("kickstart", target);
+  await until("ran the entry", () => readFile(calls, "utf8").then((text) => text === `run-due --brain ${w.dir}\n`, () => false));
+
+  const replaced = await schedule(w, ["install", "weekly-review"]);
+  assert.deepEqual([replaced.json.data.replaced, replaced.json.data.loaded], [true, true], JSON.stringify(replaced.json.warnings));
+
+  await schedule(w, ["remove", "weekly-review"]);
+  const removed = await schedule(w, ["remove", "catch-up"]);
+  assert.equal(removed.json.data.removed, true);
+  await until("let the entry go", () => launchctl("print", target).then(() => false, () => true));
 });
 
 test("on Windows the task repeats every 15 minutes from the next quarter hour with no duration, never wakes the computer, starts when available, and runs brain.cmd run-due", async (context) => {

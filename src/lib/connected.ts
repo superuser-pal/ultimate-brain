@@ -9,7 +9,7 @@ import { loadSchemas } from "./schemas.ts";
 
 export const CONNECTED_FOLDER = "_connected";
 export const PASSED_PATH = `${CONNECTED_FOLDER}/passed.json`;
-export const PULL_APPS = ["gmail", "drive", "slack"] as const;
+export const PULL_APPS = ["gmail", "drive", "slack", "teams", "calendar"] as const;
 
 export type PullApp = (typeof PULL_APPS)[number];
 

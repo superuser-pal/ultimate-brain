@@ -13,7 +13,7 @@ import { fitLine, LINE_CHARS } from "../src/commands/status-line.ts";
 import type { InputSource } from "../src/lib/command.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { committedFixture } from "./fixture-templates.ts";
-import { fixtureCopy, testPackageRoot } from "./helpers.ts";
+import { brain, fixtureCopy, initCopy, testPackageRoot } from "./helpers.ts";
 
 const NOW = "2026-11-21T10:00:00Z";
 
@@ -199,4 +199,23 @@ test("status-line on refuses a settings file that isn't a JSON object or is a li
   const linked = await cli(home, ["status-line", "on", "--agent", "claude", "--brain", dir]);
   assert.equal(linked.json.error.code, "OUTSIDE_ROOT");
   assert.equal(await readFile(target, "utf8"), "{}\n");
+});
+
+test("the status line turned on and off keeps the rules that deny reading sign-in files, and upgrade keeps the status line", async (context) => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), "brain-status-line-rules-")));
+  context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const dir = join(home, "brain");
+  assert.equal((await initCopy(dir, { now: "2026-12-07T09:30:00Z" })).code, 0);
+  const settings = join(dir, ".claude", "settings.json");
+  const shipped = await readFile(settings, "utf8");
+  const given = JSON.parse(await readFile(join(dir, "brain.json"), "utf8")).settings.sign_in_rules;
+  await cli(home, ["status-line", "on", "--agent", "claude", "--brain", dir]);
+  const on = await readFile(settings, "utf8");
+  assert.deepEqual(JSON.parse(on), { ...JSON.parse(shipped), statusLine: { type: "command", command: "brain status-line" } });
+  const upgraded = await brain(["upgrade", "--brain", dir, "--json"], home);
+  assert.deepEqual(upgraded.json.data.files, []);
+  assert.equal(await readFile(settings, "utf8"), on);
+  await cli(home, ["status-line", "off", "--brain", dir]);
+  assert.equal(await readFile(settings, "utf8"), shipped);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, "brain.json"), "utf8")).settings.sign_in_rules, given);
 });

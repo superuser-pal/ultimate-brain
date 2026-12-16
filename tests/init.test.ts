@@ -256,3 +256,25 @@ test("upgrade gives an older brain the LF line in .gitattributes once, first, so
   const again = await brain(["upgrade", "--brain", dir, "--json"]);
   assert.equal(again.json.data.files.some((entry: any) => entry.path === ".gitattributes"), false);
 });
+
+test("init writes the settings that deny reading sign-in files and records their rules; --force leaves the user's file alone and records none", async (context) => {
+  const root = await scratch(context);
+  const shipped = await readFile(join(import.meta.dirname, "..", "templates/brain/.claude/settings.json"), "utf8");
+  const rules = JSON.parse(shipped).permissions.deny;
+  const fresh = join(root, "fresh");
+  const init = await brain(["init", fresh, "--owner", "Owner", "--no-git", "--json"], root);
+  assert.ok(init.json.data.created.includes(".claude/settings.json"));
+  assert.equal(await readFile(join(fresh, ".claude/settings.json"), "utf8"), shipped);
+  assert.deepEqual(JSON.parse(await readFile(join(fresh, "brain.json"), "utf8")).settings.sign_in_rules, rules);
+  assert.equal((await brain(["config", "get", "settings.publish", "--brain", fresh, "--json"], root)).code, 0, "brain.json keeps to its schema");
+
+  const existing = join(root, "existing");
+  await mkdir(join(existing, ".claude"), { recursive: true });
+  await writeFile(join(existing, ".claude/settings.json"), '{ "other": true }\n');
+  const forced = await brain(["init", existing, "--force", "--owner", "Owner", "--no-git", "--json"], root);
+  assert.ok(forced.json.data.skipped.includes(".claude/settings.json"));
+  assert.equal(await readFile(join(existing, ".claude/settings.json"), "utf8"), '{ "other": true }\n');
+  assert.equal("sign_in_rules" in JSON.parse(await readFile(join(existing, "brain.json"), "utf8")).settings, false);
+  await brain(["upgrade", "--brain", existing, "--json"], root);
+  assert.deepEqual(JSON.parse(await readFile(join(existing, ".claude/settings.json"), "utf8")), { other: true, permissions: { deny: rules } });
+});

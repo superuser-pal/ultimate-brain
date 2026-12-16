@@ -3,7 +3,7 @@ import { isRecord } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { activeOrUnsynced, live } from "./structure.ts";
 import { NOTE_ID } from "./suppressions.ts";
-import { belongsToProject, currentDecisions, formatFactKey, RECENT_DECISIONS, unansweredQuestions } from "./views.ts";
+import { belongsToProject, currentDecisions, formatFactKey, RECENT_DECISIONS, someoneElses, unansweredQuestions } from "./views.ts";
 
 export interface KeyNote { id: string; path: string; title: string }
 export interface KeyDecision extends KeyNote { date: string; assessment: string }
@@ -96,8 +96,7 @@ export function factsOf(note: Note, byId: ReadonlyMap<string, Note>): Array<{ ke
 }
 
 const reviewed = (note: Note): boolean => note.attributes.lifecycle === "reviewed";
-const SOMEONE_ELSES = new Map([["decision", ["fact", "conclusion"]], ["question", ["recommendation"]]]);
-const yoursAndReviewed = (note: Note): boolean => reviewed(note) && !(SOMEONE_ELSES.get(note.type) ?? []).includes(String(note.attributes.stance));
+const yoursAndReviewed = (note: Note): boolean => reviewed(note) && !someoneElses(note);
 const title = (note: Note): string => String(note.attributes.title ?? "");
 const byTitle = (left: Note, right: Note): number => compareCodePoints(title(left), title(right)) || compareCodePoints(left.id, right.id);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
