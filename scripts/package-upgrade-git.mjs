@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -42,9 +42,10 @@ export async function checkUpgradeGit(installed, folder) {
   await mkdir(home, { recursive: true });
   await mkdir(empty);
   await writeFile(join(home, ".gitconfig"), "[user]\n\tname = Test\n\temail = test@brain.example\n[init]\n\tdefaultBranch = main\n");
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)));
-  const env = { ...inherited, HOME: home, USERPROFILE: home };
-  const withoutGit = { ...Object.fromEntries(Object.entries(env).filter(([name]) => !/^path$/i.test(name))), PATH: empty };
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(GIT_.*|PATH)$/i.test(name)));
+  const packedPrograms = join(installed, "..", ".bin");
+  const env = { ...inherited, HOME: home, USERPROFILE: home, PATH: `${packedPrograms}${delimiter}${process.env.PATH}` };
+  const withoutGit = { ...env, PATH: empty };
   const git = async (cwd, ...args) => (await run("git", args, { cwd, env })).stdout;
   const brain = async (environment, ...args) => {
     const { code = 0, stdout } = await run(process.execPath, [join(installed, "bin", "brain.js"), ...args, "--json"], { cwd: folder, env: environment }).catch((error) => error);
