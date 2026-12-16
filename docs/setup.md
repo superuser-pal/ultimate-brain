@@ -106,6 +106,8 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       brain schedule token set
       ```
 
+      It says what to paste before it asks. It is the token, not your computer's password, even though a Mac calls it a password and asks for it twice. Nothing shows while you paste, or only asterisks on Windows. If what you pasted isn't a sign-in token, it says so, saves nothing and keeps the sign-in you had.
+
       With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
     - **Pause it when you're away.** Say "pause my schedule until 5 January", and "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.

@@ -3,18 +3,21 @@ import { basename, join, resolve } from "node:path";
 
 import { bm25Scores } from "./bm25.ts";
 import { readMarker } from "./brain-marker.ts";
+import type { CarriedText } from "./carried-text.ts";
 import { isCjkTerm, withCjkNgrams } from "./cjk.ts";
 import { BrainError } from "./errors.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { SEARCHABLE_KINDS } from "./searchable.ts";
 import { citeLabel, titleWithheld, type WithheldView } from "./suppressions.ts";
 
-export const QUERY_TYPES = [
-  "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "source", "view", "memory",
-] as const;
+type SearchedKind = Extract<typeof SEARCHABLE_KINDS[number], { query: "by-default" | "when-named" }>;
+export type QueryType = SearchedKind["kind"];
 
-export type QueryType = typeof QUERY_TYPES[number];
+const SEARCHED = SEARCHABLE_KINDS.filter((entry): entry is SearchedKind => entry.query !== "never");
+export const QUERY_TYPES: readonly QueryType[] = SEARCHED.map(({ kind }) => kind);
+const DEFAULT_TYPES: ReadonlySet<QueryType> = new Set(SEARCHED.filter(({ query }) => query === "by-default").map(({ kind }) => kind));
+export const SERVER_TYPES: ReadonlySet<QueryType> = new Set(SEARCHED.filter(({ server }) => server).map(({ kind }) => kind));
 
-const DEFAULT_TYPES = new Set<QueryType>(QUERY_TYPES.filter((type) => !["view", "memory"].includes(type)));
 export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does", "for", "from", "has", "have", "how", "in", "is", "it", "of", "on", "or", "that", "the", "this", "to", "was", "we", "what", "when", "where", "which", "who", "why", "will", "with",
   "al", "como", "con", "de", "del", "el", "en", "es", "la", "las", "lo", "los", "para", "por", "que", "se", "su", "un", "una", "y",
@@ -29,6 +32,7 @@ export interface QueryContext {
 export interface QuerySnippet {
   line: number;
   text: string;
+  whole?: string;
 }
 
 export interface QueryCandidate {
@@ -350,6 +354,7 @@ export function searchCandidates(
   types: ReadonlySet<string>,
   context: QueryContext,
   eligible: (note: Note) => Note | null,
+  snippetsFor: { first: number; carry?: CarriedText } = { first: 50 },
 ): { candidates: QueryCandidate[]; unresolved: Unresolved | null } {
   const searched = notes
     .filter((note) => types.has(note.type))
@@ -392,7 +397,7 @@ export function searchCandidates(
   const ordered = belowSuperseders(ranked);
   const candidates = ordered.map((candidate, rank) => {
     const note = byId.get(candidate.id)!;
-    const shown = rank < 50 ? { ...candidate, snippets: searchSnippets(note, terms, groups, norm) } : candidate;
+    const shown = rank < snippetsFor.first ? { ...candidate, snippets: searchSnippets(note, terms, groups, norm, snippetsFor.carry) } : candidate;
     const confidence = note.type === "memory" ? note.attributes.confidence : undefined;
     return typeof confidence === "string" && CONFIDENCE.has(confidence) ? { ...shown, confidence } : shown;
   });
@@ -445,7 +450,12 @@ function unresolvedSubjects(searched: readonly Note[], byId: ReadonlyMap<string,
   return { subjects, more: found.length - subjects.length };
 }
 
-function searchSnippets(note: Note, terms: readonly string[], groups: readonly (readonly string[])[], norm: (term: string) => string): QuerySnippet[] {
+function searchSnippets(note: Note, terms: readonly string[], groups: readonly (readonly string[])[], norm: (term: string) => string, carry?: CarriedText): QuerySnippet[] {
+  const given = (text: string, cut: (text: string) => string): Omit<QuerySnippet, "line"> => {
+    if (carry === undefined) return { text: cut(text) };
+    const whole = carry(text, note.path);
+    return { text: cut(whole), whole };
+  };
   const lineTerms = (text: string) => queryTerms(text).map(norm);
   const hitWords = (words: readonly string[]) => terms.some((term) => matches(words, term));
   const offset = note.raw.slice(0, note.raw.length - note.body.length).split(/\r?\n/).length;
@@ -460,7 +470,7 @@ function searchSnippets(note: Note, terms: readonly string[], groups: readonly (
       if (typeof value === "object" && value !== null) continue;
       if (!hitWords(lineTerms(`${name} ${String(value)}`))) continue;
       const at = raw.findIndex((line, index) => index > factsAt && index < blockEnd && new RegExp(`^\\s+${name.replace(/[^\w]/g, "\\$&")}:`).test(line));
-      facts.push({ line: (at === -1 ? factsAt : at) + 1, text: `facts.${name}: ${String(value)}`.slice(0, 200) });
+      facts.push({ line: (at === -1 ? factsAt : at) + 1, ...given(`facts.${name}: ${String(value)}`, (fact) => fact.slice(0, 200)) });
     }
   }
   const lines = note.body.split(/\r?\n/).flatMap((text, index) => {
@@ -470,7 +480,7 @@ function searchSnippets(note: Note, terms: readonly string[], groups: readonly (
   }).sort((a, b) => b.items - a.items || a.index - b.index);
   const factCount = Math.min(facts.length, lines.length > 0 ? 2 : 3);
   const body = lines.slice(0, 3 - factCount).sort((a, b) => a.index - b.index);
-  return [...facts.slice(0, factCount), ...body.map(({ index, text }) => ({ line: offset + index, text: around(text.trim(), terms, norm) }))];
+  return [...facts.slice(0, factCount), ...body.map(({ index, text }) => ({ line: offset + index, ...given(text.trim(), (line) => around(line, terms, norm)) }))];
 }
 
 function around(text: string, terms: readonly string[], norm: (term: string) => string): string {
