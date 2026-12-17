@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
+import { disableGitAutoMaintenance } from "./git-env.ts";
 import { WORLD_DIR } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { ADOPT, adoptionOf, APPLY, DUPLICATE, HOWTO, LINK, SKILL_SCENARIOS } from "../eval/e2e/lib/skills.mjs";
@@ -18,6 +19,8 @@ const ROOT = join(import.meta.dirname, "..");
 const CLI = join(ROOT, "src", "cli.ts");
 const NEW = ["r-apply-decision", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose", "r-repo-link", "r-adopt-notion-tasks"];
 const GIT = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@e2e.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@e2e.example", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+disableGitAutoMaintenance();
+Object.assign(process.env, { GIT_AUTHOR_NAME: GIT.GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL: GIT.GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME: GIT.GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL: GIT.GIT_COMMITTER_EMAIL });
 const { files } = makeBrain({ anchor: "2026-12-01" });
 const records = Object.fromEntries(build("2026-12-01").records.rows.map((r) => [r.key, r]));
 const map = Object.fromEntries(Object.keys(records).map((key) => [key, { page: placeholderPage(key) }]));
