@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
 import { worldAt } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { DROPPED, dropChecks, limitChecks, OFFERED, prepScheduled, scheduledPrompt } from "../eval/e2e/lib/scheduled.mjs";
+import { DROPPED, dropChecks, leaveYourChange, limitChecks, OFFERED, prepScheduled, scheduledPrompt, YOURS } from "../eval/e2e/lib/scheduled.mjs";
 import { claudeMcpCommand, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { agentsFor } from "../eval/e2e/lib/verdict.mjs";
@@ -86,6 +86,7 @@ async function scheduledRun(t, job, mode = "limited") {
   cpSync(join(ROOT, "templates", "brain", "gitignore"), join(world.brain, ".gitignore"));
   const git = (...args) => spawnSync("git", ["-C", world.brain, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" });
   git("init", "-q");
+  for (const [key, value] of [["user.name", "t"], ["user.email", "t@example.invalid"], ["commit.gpgsign", "false"]]) git("config", key, value);
   writeFileSync(join(runDir, "bin", "brain"), `#!/bin/sh\nexec "${process.execPath}" --experimental-strip-types --no-warnings "${join(ROOT, "src", "cli.ts")}" "$@"\n`);
   const claude = join(runDir, "bin", "real-claude");
   writeFileSync(join(runDir, "bin", "stand-in.mjs"), STAND_IN);
@@ -95,6 +96,7 @@ async function scheduledRun(t, job, mode = "limited") {
   prepScheduled({ job, brain: world.brain, home: world.home, now: new Date() });
   git("add", "-A");
   git("commit", "-q", "-m", "start");
+  if (job === "catch-up") leaveYourChange(world.brain);
   const pristine = notesOf(world.brain);
   const { session } = await runAgentSession({
     runDir, agent: "claude", login: { claude: join(runDir, "login") }, bins: { claude }, dir, world, cwd: world.brain, prompt: scheduledPrompt(job), timeoutMs: 60_000,
@@ -130,6 +132,9 @@ test("the scheduled catch-up: the drop-folder file comes first, and it moves wit
   assert.ok(failed.some((line) => line.startsWith("run-due started the job and it finished: ran, not-run (stand-in)")), "a run that did nothing doesn't pass");
   assert.deepEqual(session.scheduled.replies, ["0001.API-query-data-source.json"]);
   assert.equal(failed.some((line) => line.startsWith("each Notion reply is saved by the product")), false, failed.join("; "));
+  assert.equal(failed.some((line) => /^(your uncommitted change is saved|what the run changed is checked)/.test(line)), false, failed.join("; "));
+  assert.equal(session.scheduled.due.run.saved.count, 1);
+  assert.equal(readFileSync(join(world.brain, YOURS.file), "utf8"), YOURS.text);
 });
 
 test("a run whose limits do nothing fails both refusals", POSIX, async (t) => {

@@ -15,6 +15,7 @@ import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
+import { FAKE } from "./secret-fixtures.ts";
 
 const exec = promisify(execFile);
 const CLAUDE_MODEL = "claude-sonnet-5-5";
@@ -47,6 +48,7 @@ async function world(context: TestContext, options: { agent?: "claude" | "codex"
     await chmod(join(bin, name), 0o755);
   }
   await git(dir, "init", "-q");
+  for (const [key, value] of [["user.name", "Test"], ["user.email", "test@example.invalid"], ["commit.gpgsign", "false"]]) await git(dir, "config", key!, value!);
   await git(dir, "add", "-A");
   await git(dir, "commit", "-q", "-m", "start");
   const w = { dir, home, bin, env: { PATH: bin, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents") } as NodeJS.ProcessEnv };
@@ -112,6 +114,9 @@ function fakeAgent(answer: Partial<{ code: number | null; stdout: string; stderr
   };
   return { process, calls };
 }
+
+const subjects = async (dir: string) => (await git(dir, "log", "--format=%s")).stdout.trim().split("\n");
+const committedIn = async (dir: string, commit: string) => (await git(dir, "show", "--name-only", "--format=", commit)).stdout.trim().split("\n").sort();
 
 const runDue = (w: World, now: string, extra: Omit<Extra, "now"> = {}) => cli(w, ["run-due"], { ...extra, now });
 const runLogOf = async (w: World, job = "catch-up") => JSON.parse(await readFile(join(w.dir, "_runs", `${job}.json`), "utf8"));
@@ -582,7 +587,7 @@ test("dismiss skips the missed slots so far, and a slot= line in Git counts a sl
   assert.equal(agent.calls.length, 0);
 });
 
-test("the write list: a run that writes outside its job's list is failed with the paths; inside it stays complete", async (context) => {
+test("the write list: a run that writes outside its job's list keeps its outcome, with the check and the paths beside it; inside it passes", async (context) => {
   const outside = await world(context);
   const ran = await runDue(outside, iso(2026, 11, 21, 8, 0), {
     agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async (spawn) => {
@@ -593,9 +598,9 @@ test("the write list: a run that writes outside its job's list is failed with th
       await writeFile(join(spawn.cwd, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
     }).process,
   });
-  assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.reason, ran.json.data.run.paths], ["failed", "wrote-outside", ["brain.json", "secret-plan.txt"]]);
+  assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.reason, ran.json.data.run.check, ran.json.data.run.paths], ["complete", undefined, "outside", ["brain.json", "secret-plan.txt"]]);
   const status = (await cli(outside, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
-  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.includes("changed files it may not: brain.json, secret-plan.txt")));
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.includes("changed files it may not: brain.json, secret-plan.txt; keep or undo them in a session, and the next run waits until you do")));
 
   const inside = await world(context);
   await writeFile(join(inside.dir, "notes-of-mine.txt"), "uncommitted before the run\n");
@@ -607,7 +612,7 @@ test("the write list: a run that writes outside its job's list is failed with th
       await writeFile(join(spawn.cwd, "log", "2026-11.md"), `${await readFile(join(spawn.cwd, "log", "2026-11.md"), "utf8").catch(() => "")}- 2026-11-21T07:59:00Z catch-up - "" mode=unattended\n`);
     }).process,
   });
-  assert.deepEqual([kept.json.data.run.outcome, kept.json.data.run.reason], ["complete", undefined], "the user's uncommitted work isn't the run's");
+  assert.deepEqual([kept.json.data.run.outcome, kept.json.data.run.reason, kept.json.data.run.check, kept.json.data.run.saved?.count], ["complete", undefined, "passed", 1], "the user's uncommitted work was saved first, so it isn't the run's");
 });
 
 test("the catch-up's write list holds no pull from another app, and the connected Notion databases' marked rows read and queued", async (context) => {
@@ -632,14 +637,14 @@ test("the catch-up's write list holds no pull from another app, and the connecte
         await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
       }).process,
     });
-    return [ran.json.data.run.outcome, ran.json.data.run.paths];
+    return [ran.json.data.run.check, ran.json.data.run.paths];
   };
-  assert.deepEqual(await change((config) => { config.databases[0].check = { state: "passed", at: "2026-11-21T07:00:00Z" }; }), ["complete", undefined]);
-  assert.deepEqual(await change((config) => { config.databases[0].write = "yes"; }), ["failed", ["brain.json"]]);
-  assert.deepEqual(await change((config) => { config.settings.switches = { gmail: "on" }; }), ["failed", ["brain.json"]]);
+  assert.deepEqual(await change((config) => { config.databases[0].check = { state: "passed", at: "2026-11-21T07:00:00Z" }; }), ["passed", undefined]);
+  assert.deepEqual(await change((config) => { config.databases[0].write = "yes"; }), ["outside", ["brain.json"]]);
+  assert.deepEqual(await change((config) => { config.settings.switches = { gmail: "on" }; }), ["outside", ["brain.json"]]);
 });
 
-test("the write list: a file edited before the run and restored, edited again or deleted during it is reported; one left alone isn't", async (context) => {
+test("the write list: a file edited before the run is saved first, and one the run restores, edits again or deletes is reported; one left alone isn't", async (context) => {
   const w = await world(context);
   const names = ["again.txt", "alone.txt", "gone.txt", "restored.txt"];
   for (const name of names) await writeFile(join(w.dir, name), "committed\n");
@@ -655,35 +660,203 @@ test("the write list: a file edited before the run and restored, edited again or
       await rm(join(spawn.cwd, "untracked.txt"));
     }).process,
   });
-  const { stdout } = await git(w.dir, "status", "--porcelain");
-  assert.equal(stdout.includes("restored.txt"), false, "Git no longer lists the restored file");
-  assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.reason, ran.json.data.run.paths], ["failed", "wrote-outside", ["again.txt", "gone.txt", "restored.txt", "untracked.txt"]]);
+  assert.deepEqual(await committedIn(w.dir, ran.json.data.run.saved.commit), [...names, "untracked.txt"]);
+  assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.check, ran.json.data.run.paths], ["complete", "outside", ["again.txt", "gone.txt", "restored.txt", "untracked.txt"]]);
+  assert.equal(ran.json.data.run.saved.count, 5);
 });
 
-test("the write list: a git status that fails, before or after the run, is a failed check and a run problem", async (context) => {
-  const breakIndex = (dir: string) => writeFile(join(dir, ".git", "index"), "not an index, so git status fails");
-  const repairIndex = async (dir: string) => {
-    await rm(join(dir, ".git", "index"));
-    await git(dir, "reset", "-q");
-  };
-  for (const when of ["before", "after"] as const) {
-    for (const code of [0, 2]) {
-      const w = await world(context);
-      if (when === "before") await breakIndex(w.dir);
-      await assert.doesNotReject(git(w.dir, "rev-parse", "HEAD"));
-      const agent = fakeAgent({ code, stdout: "Run outcome: complete. Done." }, (spawn) => (when === "before" ? repairIndex(spawn.cwd) : breakIndex(spawn.cwd)));
-      const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
-      assert.equal(ran.code, 0, JSON.stringify(ran.json));
-      assert.equal(agent.calls.length, 1);
-      const { id, ...run } = ran.json.data.run;
-      const at = iso(2026, 11, 21, 8, 0);
-      assert.deepEqual(run, { slot: SLOT_21, started: at, ended: at, outcome: "failed", reason: "git-unreadable" }, `${when}, exit ${code}`);
-      if (when === "after") await repairIndex(w.dir);
-      const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
-      const problem = status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up");
-      assert.match(problem.message, /couldn't be checked for what it changed, because Git couldn't be read; check the brain in a session\.$/);
-    }
+const breakIndex = (dir: string) => writeFile(join(dir, ".git", "index"), "not an index, so git status fails");
+const repairIndex = async (dir: string) => {
+  await rm(join(dir, ".git", "index"));
+  await git(dir, "reset", "-q");
+};
+
+test("before the launch: a git status that fails means no launch, and nothing saved or changed (CC-589)", async (context) => {
+  const w = await world(context);
+  await writeFile(join(w.dir, "notes-of-mine.txt"), "uncommitted before the run\n");
+  const head = (await git(w.dir, "rev-parse", "HEAD")).stdout;
+  await breakIndex(w.dir);
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.equal(ran.code, 0, JSON.stringify(ran.json));
+  assert.equal(agent.calls.length, 0, "zero launches with an unreadable baseline");
+  const { id, ...run } = ran.json.data.run;
+  const at = iso(2026, 11, 21, 8, 0);
+  assert.deepEqual(run, { slot: SLOT_21, started: at, ended: at, outcome: "not-run", reason: "state-unreadable" });
+  assert.equal((await git(w.dir, "rev-parse", "HEAD")).stdout, head, "nothing committed");
+  assert.equal(await readFile(join(w.dir, "notes-of-mine.txt"), "utf8"), "uncommitted before the run\n");
+  await assert.rejects(readFile(join(w.dir, "_runs", "check.json")), "no pending check without a launch");
+  await repairIndex(w.dir);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+  const problem = status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up");
+  assert.match(problem.message, /didn't start: it couldn't read the brain's state; check the brain in a session\.$/);
+});
+
+test("after the launch: a check that can't read Git keeps the outcome, holds the next runs and is made by the first one that can read it (CC-589)", async (context) => {
+  for (const code of [0, 2]) {
+    const w = await world(context);
+    const agent = fakeAgent({ code, stdout: "Run outcome: complete. Done." }, async ({ cwd }) => {
+      await writeFile(join(cwd, "plan.txt"), "the run's\n");
+      await breakIndex(cwd);
+    });
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+    assert.equal(ran.code, 0, JSON.stringify(ran.json));
+    const { id, ...run } = ran.json.data.run;
+    const at = iso(2026, 11, 21, 8, 0);
+    assert.deepEqual(run, { slot: SLOT_21, started: at, ended: at, ...(code === 0 ? { outcome: "complete", nothing: false, says: "Done." } : { outcome: "failed", reason: "exit", exit: 2 }), check: "unknown" }, `exit ${code}`);
+    const pending = JSON.parse(await readFile(join(w.dir, "_runs", "check.json"), "utf8"));
+    assert.deepEqual([pending.state, pending.run, pending.job], ["pending", id, "catch-up"]);
+
+    const held = fakeAgent({ stdout: "Run outcome: complete. Done." });
+    const next = (await runDue(w, iso(2026, 11, 22, 8, 0), { agent: held.process })).json.data.run;
+    assert.deepEqual([next.outcome, next.reason, held.calls.length], ["not-run", "state-unreadable", 0], "no retry and no next run while the check can't be made");
+    assert.equal(await readFile(join(w.dir, "plan.txt"), "utf8"), "the run's\n", "the file stays where the run left it");
+
+    await repairIndex(w.dir);
+    const status = (await cli(w, ["status"], { now: iso(2026, 11, 22, 8, 5) })).json.data;
+    assert.match(status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up").message, /didn't start: it couldn't read the brain's state/);
+    const later = (await runDue(w, iso(2026, 11, 23, 8, 0), { agent: held.process })).json.data.run;
+    assert.deepEqual([later.outcome, later.reason, held.calls.length], ["not-run", "review-needed", 0]);
+    assert.deepEqual(later.paths, ["plan.txt"]);
+    const first = (await runLogOf(w)).runs.find((entry: any) => entry.id === id);
+    assert.deepEqual([first.outcome, first.check, first.paths], [code === 0 ? "complete" : "failed", "outside", ["plan.txt"]], "checked late, beside its own outcome");
   }
+});
+
+test("before the launch: your unsaved changes are saved in a commit of their own, and the run starts from a clean tree (CC-589, 0146 §1)", async (context) => {
+  const w = await world(context);
+  await writeFile(join(w.dir, "knowledge", "mine.md"), "---\ntitle: Mine\n---\nWritten last night.\n");
+  await writeFile(join(w.dir, "loose.txt"), "a file of mine\n");
+  const seen: string[] = [];
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." }, async ({ cwd }) => {
+    seen.push((await git(cwd, "status", "--porcelain")).stdout);
+  });
+  const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.equal(agent.calls.length, 1);
+  assert.deepEqual(seen, [""], "the agent starts on a clean tree");
+  const run = ran.json.data.run;
+  assert.deepEqual([run.outcome, run.check, run.saved.count], ["complete", "passed", 2]);
+  assert.deepEqual((await subjects(w.dir)).slice(0, 2), ["Your changes, saved before the catch-up", "schedule"]);
+  assert.equal(run.saved.commit, (await git(w.dir, "rev-parse", "HEAD")).stdout.trim());
+  assert.deepEqual(await committedIn(w.dir, run.saved.commit), ["knowledge/mine.md", "loose.txt"], "only your changes, in their own commit");
+
+  const weekly = await world(context, { job: "weekly-review" });
+  await writeFile(join(weekly.dir, "loose.txt"), "a file of mine\n");
+  await runDue(weekly, iso(2026, 11, 23, 8, 10), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }).process });
+  assert.equal((await subjects(weekly.dir))[0], "Your changes, saved before the weekly review");
+});
+
+test("before the launch: changes that can't be saved safely are named, nothing is committed or launched, and the index is as it was (CC-589, 0146 §1)", async (context) => {
+  const cases: Array<[string, (dir: string) => Promise<unknown>, string, string[]]> = [
+    ["a key in the text", async (dir) => { await writeFile(join(dir, "knowledge", "ana.md"), `---\ntitle: Ana\n---\nAna sent ${FAKE["github-token"]}.\n`); await writeFile(join(dir, "fine.txt"), "fine\n"); }, "secret", ["knowledge/ana.md"]],
+    ["a broken note", async (dir) => { await writeFile(join(dir, "knowledge", "broken.md"), "---\ntitle: [unclosed\n"); await writeFile(join(dir, "fine.txt"), "fine\n"); }, "broken", ["knowledge/broken.md"]],
+    ["a half-finished merge", async (dir) => {
+      await writeFile(join(dir, "shared.txt"), "base\n");
+      await commitAll(dir, "base");
+      await git(dir, "checkout", "-q", "-b", "other");
+      await writeFile(join(dir, "shared.txt"), "theirs\n");
+      await commitAll(dir, "theirs");
+      await git(dir, "checkout", "-q", "-");
+      await writeFile(join(dir, "shared.txt"), "ours\n");
+      await commitAll(dir, "ours");
+      await git(dir, "merge", "-q", "other").catch(() => undefined);
+    }, "merge", ["shared.txt"]],
+  ];
+  for (const [name, setup, why, paths] of cases) {
+    const w = await world(context);
+    await git(w.dir, "add", "-A");
+    await setup(w.dir);
+    await git(w.dir, "add", "-N", ".").catch(() => undefined);
+    const head = (await git(w.dir, "rev-parse", "HEAD")).stdout;
+    const index = (await git(w.dir, "ls-files", "-s")).stdout;
+    const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+    const run = ran.json.data.run;
+    assert.deepEqual([run.outcome, run.reason, run.why, run.paths, agent.calls.length], ["not-run", "not-saved", why, paths, 0], name);
+    assert.equal((await git(w.dir, "rev-parse", "HEAD")).stdout, head, `${name}: nothing committed`);
+    assert.equal((await git(w.dir, "ls-files", "-s")).stdout, index, `${name}: the index is as it was`);
+    const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+    const problem = status.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up");
+    assert.ok(problem.message.includes(`your changes couldn't be saved safely, because `) && problem.message.includes(paths.join(", ")), problem.message);
+  }
+
+  const branch = await world(context);
+  await writeFile(join(branch.dir, "loose.txt"), "mine\n");
+  await git(branch.dir, "checkout", "-q", "--detach");
+  const head = (await git(branch.dir, "rev-parse", "HEAD")).stdout;
+  const off = (await runDue(branch, iso(2026, 11, 21, 8, 0), { agent: fakeAgent().process })).json.data.run;
+  assert.deepEqual([off.outcome, off.reason, off.saved], ["not-run", "off-working-branch", undefined]);
+  assert.equal((await git(branch.dir, "rev-parse", "HEAD")).stdout, head, "nothing saved off the working branch");
+});
+
+test("after the launch: a timeout after a write outside the scope keeps its outcome, asks for review, holds the next runs and leaves the files (CC-589)", async (context) => {
+  for (const ending of ["keep", "undo"] as const) {
+    const w = await world(context);
+    const agent = fakeAgent({ code: null, timedOut: true }, async ({ cwd }) => {
+      await writeFile(join(cwd, "plan.txt"), "the run's plan\n");
+      await writeFile(join(cwd, "knowledge", "fine.md"), "---\ntitle: Fine\n---\n");
+    });
+    const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+    const run = ran.json.data.run;
+    assert.deepEqual([run.outcome, run.reason, run.check, run.paths], ["failed", "timeout", "outside", ["plan.txt"]]);
+    const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+    assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.endsWith("ran out of time, and changed files it may not: plan.txt; keep or undo them in a session, and the next run waits until you do.")));
+    const review = JSON.parse(await readFile(join(w.dir, "_runs", "check.json"), "utf8"));
+    assert.deepEqual([review.state, review.run, review.paths], ["review", run.id, ["plan.txt"]]);
+
+    const next = fakeAgent({ stdout: "Run outcome: complete. Done." });
+    const head = (await git(w.dir, "rev-parse", "HEAD")).stdout;
+    const held = (await runDue(w, iso(2026, 11, 22, 8, 0), { agent: next.process })).json.data.run;
+    assert.deepEqual([held.outcome, held.reason, held.paths, held.review, next.calls.length], ["not-run", "review-needed", ["plan.txt"], run.id, 0]);
+    assert.equal((await git(w.dir, "rev-parse", "HEAD")).stdout, head, "not saved as yours");
+    assert.equal(await readFile(join(w.dir, "plan.txt"), "utf8"), "the run's plan\n", "never discarded");
+    assert.equal(await readFile(join(w.dir, "knowledge", "fine.md"), "utf8"), "---\ntitle: Fine\n---\n");
+    const words = (await cli(w, ["status"], { now: iso(2026, 11, 22, 8, 5) })).json.data.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up").message;
+    assert.match(words, /didn't start: files a run changed and may not still wait for you: plan\.txt; keep or undo them in a session\.$/);
+
+    if (ending === "keep") await commitAll(w.dir, "I checked the plan");
+    else await rm(join(w.dir, "plan.txt"));
+    const goes = (await runDue(w, iso(2026, 11, 23, 8, 0), { agent: next.process })).json.data.run;
+    assert.deepEqual([goes.outcome, goes.check, next.calls.length], ["complete", "passed", 1], `${ending}: the review ends and the run goes on`);
+    await assert.rejects(readFile(join(w.dir, "_runs", "check.json")));
+  }
+});
+
+test("the line says your changes were saved first, and a check that didn't pass (CC-589)", async (context) => {
+  const line = async (w: World, now: string, agent: AgentProcess) => {
+    const out: string[] = [];
+    await runCli(["run-due", "--brain", w.dir, "--now", now], {
+      io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } },
+      env: w.env, homeDirectory: w.home, hostname: HOST, agentProcess: agent, secureStore: store(),
+    });
+    return out.join("");
+  };
+  const w = await world(context);
+  await writeFile(join(w.dir, "loose.txt"), "mine\n");
+  assert.equal(await line(w, iso(2026, 11, 21, 8, 0), fakeAgent({ stdout: "Run outcome: complete. Done." }, ({ cwd }) => writeFile(join(cwd, "plan.txt"), "x")).process),
+    `Ran the catch-up for ${SLOT_21}: complete. Saved your changes first. It changed files it may not: plan.txt.\n`);
+  const unknown = await world(context);
+  assert.equal(await line(unknown, iso(2026, 11, 21, 8, 0), fakeAgent({ code: null, timedOut: true }, ({ cwd }) => breakIndex(cwd)).process),
+    `Ran the catch-up for ${SLOT_21}: failed (timeout). What it changed couldn't be checked.\n`);
+});
+
+test("after the launch: a run that died is checked by the next run, against its own baseline (CC-589)", async (context) => {
+  const w = await world(context);
+  const atDeath: Record<string, string> = {};
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done." }, async ({ cwd }) => {
+    await writeFile(join(cwd, "plan.txt"), "left by a run that died\n");
+    for (const name of ["check.json", "catch-up.json"]) atDeath[name] = await readFile(join(cwd, "_runs", name), "utf8");
+  });
+  await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  for (const [name, text] of Object.entries(atDeath)) await writeFile(join(w.dir, "_runs", name), text);
+  await writeFile(join(w.dir, "_runs", "lock"), JSON.stringify({ job: "catch-up", slot: SLOT_21, pid: process.pid, host: "another-host", started: iso(2026, 11, 21, 8, 0) }));
+  const died = (await runLogOf(w)).runs.at(-1);
+  assert.deepEqual([died.outcome, JSON.parse(atDeath["check.json"]!).state], ["running", "pending"]);
+  const next = fakeAgent({ stdout: "Run outcome: complete. Done." });
+  const ran = (await runDue(w, iso(2026, 11, 22, 8, 0), { agent: next.process })).json.data.run;
+  assert.deepEqual([ran.outcome, ran.reason, ran.paths, next.calls.length], ["not-run", "review-needed", ["plan.txt"], 0]);
+  const checked = (await runLogOf(w)).runs.find((entry: any) => entry.id === died.id);
+  assert.deepEqual([checked.outcome, checked.reason, checked.check, checked.paths], ["failed", "died", "outside", ["plan.txt"]]);
 });
 
 test("the write list: a repository with no commit yet is read, and a folder that is no repository is not", async (context) => {
@@ -818,7 +991,7 @@ test("the run ledger: another failure keeps its reason, and a waiting run its qu
   }
   const outside = await world(context);
   const wrote = (await runDue(outside, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, ({ cwd }) => writeFile(join(cwd, "plan.txt"), "x"), none).process })).json.data.run;
-  assert.equal(wrote.reason, "wrote-outside");
+  assert.deepEqual([wrote.outcome, wrote.reason, wrote.check, wrote.open], ["complete", undefined, "outside", undefined], "a check that didn't pass leaves the ledger unread");
 });
 
 test("codex gets every variable of the run's environment, and the weekly review's Claude Code budget comes from settings.weekly.max_usd", async (context) => {
