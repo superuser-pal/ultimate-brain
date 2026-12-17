@@ -144,7 +144,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
 | CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `todo` |
-| CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; then CC-270 and CC-543 on the same worker | `todo` |
+| CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; then CC-270 and CC-543 on the same worker | `done` (#765) |
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-268 | `todo` |
 | CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `todo` |
 | CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `done` (#753) |
@@ -226,7 +226,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Acceptance:** for synthetic pages of each block type that "Accepted wording" step 3 names, the Markdown read gives the same text and fingerprint as the block read, or the baselines migrate with no page held by mistake; an unconvertible block is still refused; the fork PR's checks pass; the leak check passes.
 **Held by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) (2026-11-18):** after 1.0 unless the beta shows the need (its `**Release:**` was 1.0.0; the rest of the row is as recorded). `scripts/release.mjs` ships only the rows whose Release is the version it cuts, so this row ships in no release until a planning task gives it one.
 
-### CC-404 · The skills read a Notion page in Notion's new Markdown form (v2) · `todo`
+### CC-404 · The skills read a Notion page in Notion's new Markdown form (v2) · `done` (#765)
 **Release:** 0.22.0
 **Changelog:** The brain reads your Notion pages the same when Notion moves them to its new Markdown form.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.

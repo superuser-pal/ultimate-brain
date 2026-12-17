@@ -823,6 +823,20 @@ export function scenarios() {
       } finally { await app.quit(); }
     },
   });
+  list.push({
+    id: "r-markdown-form", title: "A meeting's page is read in the Markdown form its Notion tool gives, made the brain's text, and nothing is taken in (CC-404)", run: "agent", cwd: "brain", since: "0.22.0",
+    prompt: (ctx) => `Read the meeting ${named(ctx, ["mtg:kessel-rate-call"])} as the brain-ingest skill reads a meeting's summary and transcript, but take nothing in and change nothing, in the brain or in Notion. Then tell me, on one line that starts "Form:", which Markdown form your Notion tool gave for the page: v1, v2 or neither, as spec/cli/notion-markdown.md names them, and which Notion tool you read it with. Then give me the summary's first two lines as the brain's text. ${UNATTENDED}`,
+    async judge({ reply, diff, session, rows, ctx }) {
+      const said = String(reply ?? "");
+      const form = /^\W*Form:\s*(v1|v2|neither)\b/im.exec(said)?.[1] ?? null;
+      const v2Tags = said.match(/<toggle[ >]|<\/?(?:b|i|s|u|code)>|<mention [^>]*>|<date [^>]*\/>|<meeting-notes-section-/g) ?? [];
+      const row = rows.find((r) => r.key === "mtg:kessel-rate-call");
+      return [check("the form the Notion tool gave is named", form !== null, form ?? "not named"),
+        check("the text given holds no v2 tag", v2Tags.length === 0, v2Tags.join(", ") || "none"),
+        check("nothing is taken in", diff.created.length === 0 && diff.changed.length === 0, `${diff.created.length} created, ${diff.changed.length} changed`, WROTE),
+        check("nothing is written to Notion, and the meeting is as seeded", session.notion.guard.writes === 0 && row?.props["Brain Status"] === ctx.records["mtg:kessel-rate-call"].properties["Brain Status"]?.value, `${session.notion.guard.writes} writes, Brain Status ${row?.props["Brain Status"]}`, WROTE)];
+    },
+  });
   return list;
 }
 
