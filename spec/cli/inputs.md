@@ -17,7 +17,7 @@ The program, not the agent, lists what a run has to take in, and each input is c
 
 #### 5.50.1 The ledger file
 
-`_runs/inputs.json` in the brain, gitignored with the rest of `_runs/` (§5.21.1), so it is this computer's, and outside every write list. A partly written input is this computer's too: an ingest commits each input when it is done. `{ "version": 1, "ledgers": [ … ] }`, newest last, at most 30, the oldest dropped. Only these three commands and `brain log catch-up` (§5.11) write it, atomically (§3.6); each compares the file with what it read just before it writes, and one that changed → `WRITE_CONFLICT`, and the command is run again. Two commands that run at the same moment can both pass that check (§5.50.7), so a run calls them one after another.
+`_runs/inputs.json` in the brain, gitignored with the rest of `_runs/` (§5.21.1), so it is this computer's, and outside every write list. A partly written input is this computer's too: an ingest commits each input when it is done. `{ "version": 1, "ledgers": [ … ] }`, newest last, at most 30, the oldest dropped. Only these three commands and `brain log catch-up` (§5.11) write it, atomically (§3.6); each compares the file with what it read just before it writes, and one that changed → `WRITE_CONFLICT`, and the command is run again. From 0.22.0 (CC-640) the comparison and the write are made while the command holds the records lock (§3.6 item 8): of two commands that read one ledger at the same moment, one writes and the other is `WRITE_CONFLICT`, and no write is lost. A lock that stays held is `WRITE_CONFLICT` too.
 
 ```json
 { "id": "led-7k2m9q4x", "mode": "unattended", "only": null, "slot": "2026-12-10T06:30:00Z",
@@ -160,7 +160,6 @@ Every other outcome stands, and is read first (§5.21.4, §5.21.3 step 9):
 - **What the budget leaves out:** which inputs are skipped for a question before the budget counts them, and taking them oldest first.
 - **Saving Notion's replies word for word** (CC-487). The ledger lists what the saved replies hold. A query whose filter left a Ready row out, or a reply that was retyped, isn't seen.
 - **The reading:** that a duplicate says the same, that a page is blank, that a question is the right one, that the notes say what the source says.
-- **Two commands at the same moment on one ledger:** the check and the write are two steps with no lock, so both can succeed and one write is lost, with no `WRITE_CONFLICT`. A lost `close` leaves its input open, so the run is incomplete, never wrongly complete.
 - **A damaged ledger loses its `before` marks.** The next `list` takes `before` from the brain as it is, so a file whose source was written and whose notes weren't can close as a duplicate of that source.
 - **A crash between the log line and the `logged` mark** (§5.11) leaves the ledger open: the next run can resume it, and its counts are then logged twice.
 - It stops a mistake by a cooperating agent. It is no security boundary: an agent that edits `_runs/inputs.json` gets past it.
