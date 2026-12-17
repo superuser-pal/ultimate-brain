@@ -3,14 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openBrain } from "../src/lib/brain.ts";
-import { baselineOf, bindPlan, bindTransition, expectedDatabases, readPull } from "../src/lib/sync-pull.ts";
+import { baselineOf, bindPlan, expectedDatabases, readPull } from "../src/lib/sync-pull.ts";
 import { brainLabel } from "../src/lib/weekly-state.ts";
 import { Workspace } from "../src/lib/workspace.ts";
 import { brain as cli, type CliRun } from "./helpers.ts";
 
 type Json = Record<string, any>;
 
-const TRANSITION = ["decisions", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched"];
 const EMPTY_REPLY = JSON.stringify({ object: "list", results: [], has_more: false, next_cursor: null });
 
 const UNDATED_RENDER = "2027-06-01T09:00:00Z";
@@ -63,14 +62,13 @@ export async function pull(dir: string, asOf: string, rows: readonly unknown[], 
 
 async function bindByHand(dir: string, plan: Json, now: string, folder: string): Promise<Json> {
   const brain = await openBrain({ brainFlag: dir, env: {} });
-  if (TRANSITION.some((key) => Array.isArray(plan[key]) && plan[key].length > 0)) return bindTransition(brain.root, plan, { review_transition: true, questions_transition: false });
   await pull(dir, now, [], join(folder, "snapshot.json"));
   const pulled = await readPull(brain.root);
   if (pulled.state !== "read") return plan;
   const compared = [...new Set((Array.isArray(plan.updates) ? plan.updates : []).map((item: Json) => String(item.id)))].sort();
   return bindPlan(plan, {
     brain: brainLabel(brain.root), snapshot: pulled.pull.snapshot.digest, read_from: pulled.pull.snapshot.read_from, compared,
-    baseline: baselineOf(await Workspace.open(brain), compared, pulled.pull.plans), options: { review_transition: false, questions_transition: false },
+    baseline: baselineOf(await Workspace.open(brain), compared, pulled.pull.plans), options: {},
   });
 }
 
@@ -99,8 +97,7 @@ async function recordASecondEarlier(args: readonly string[], run: (args: readonl
 
 export const brain: typeof cli = async (args, ...rest) => {
   const dir = optionOf(args, "--brain");
-  const transition = args.includes("--review-transition") || args.includes("--questions-transition");
-  if (args[0] !== "sync" || dir === undefined || transition || !["plan", "apply", "render", "record"].includes(args[1] ?? "")) return cli(args, ...rest);
+  if (args[0] !== "sync" || dir === undefined || !["plan", "apply", "render", "record"].includes(args[1] ?? "")) return cli(args, ...rest);
   if (args[1] === "record") return recordASecondEarlier(args, (moved) => cli(moved, ...rest));
   return inFolder(async (folder) => {
     const now = optionOf(args, "--now") ?? UNDATED_RENDER;
@@ -113,7 +110,7 @@ export const brain: typeof cli = async (args, ...rest) => {
     }
     const option = args[1] === "apply" ? "--input" : "--plan";
     const given = await readJson(optionOf(args, option));
-    if (isObject(given) && given.binding === undefined && given.question_status === undefined) {
+    if (isObject(given) && given.binding === undefined) {
       await writeFile(own, JSON.stringify(await bindByHand(dir, given, now, folder)));
       return cli(withOption(args, option, own), ...rest);
     }

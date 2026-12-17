@@ -124,7 +124,7 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 | brain-catch-up | `catch-up-attended`, `catch-up-unattended`, `r-ledger-left-out`, `r-ledger-resumed`, `r-tasks-not-made`, `r-publish-after-pull`, `r-scheduled-catch-up` |
 | brain-connect-notion | `connect`, `r-database-made`, `r-database-not-made` |
 | brain-howto | `r-howto-why` |
-| brain-ingest | `ingest-*`, `trust-publish-ask`, `minutes`, `r-waiting-on-people`, `r-pull-session`, `r-pull-refused`, `r-pull-places`, `r-pull-folder`, `r-pull-channel`, `r-row-scheduled` |
+| brain-ingest | `ingest-*`, `trust-publish-ask`, `minutes`, `r-waiting-on-people`, `r-pull-session`, `r-pull-refused`, `r-pull-places`, `r-pull-folder`, `r-pull-channel`, `r-row-scheduled`, `r-markdown-form` |
 | brain-notion-change | `r-notion-check`: the check. A change is made in the product repo, and the releasing agent runs each migration on the test space before the run |
 | brain-query | `question-*`, `trust-*`, `memory-before-nothing`, `report`, `r-context-pack`, `r-context-pack-refused` |
 | brain-reflect | `r-tidy-later` |

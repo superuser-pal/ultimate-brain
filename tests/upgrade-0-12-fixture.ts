@@ -186,6 +186,17 @@ function note(id: string, type: string, title: string, extra: string): string {
   return `---\nid: ${id}\ntype: ${type}\ntitle: ${title}\nsummary: A synthetic ${type} for the upgrade fixture.\nlifecycle: reviewed\n${extra}sources: []\ncreated: 2026-11-01\nupdated: 2026-11-01\n---\n\nA synthetic ${type}.\n`;
 }
 
+export async function asMigration0027Leaves(install: OldInstallation): Promise<void> {
+  const path = join(install.brain, "brain.json");
+  const config = JSON.parse(await readFile(path, "utf8"));
+  for (const key of ["review", "decisions", "questions"]) delete config.notion?.databases?.[key];
+  for (const key of ["review_sections", "review_format"]) delete config.notion?.[key];
+  await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+  const env = sandboxEnv(install.home);
+  await exec("git", ["add", "brain.json"], { cwd: install.brain, env });
+  await exec("git", ["commit", "-qm", "config: Review, Decisions and Questions retired (migration 0027)"], { cwd: install.brain, env });
+}
+
 export function blockOf(text: string): string | undefined {
   const start = text.indexOf(`${START}\n`);
   const end = text.indexOf(`\n${END}`);
