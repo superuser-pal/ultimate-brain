@@ -4,7 +4,7 @@ import { Socket } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { bindTransition } from "../src/lib/sync-pull.ts";
+import { bindPlan } from "../src/lib/sync-pull.ts";
 import { planHolds } from "../src/lib/sync.ts";
 import { scanNotes } from "../src/lib/notes.ts";
 import { emptyReplies } from "./pull-fixture.ts";
@@ -59,13 +59,15 @@ test("a publication needs the plan of the newest pull, at most 3 hours old", asy
   assert.deepEqual(await b.refused(render(second.path), at(11)), ["PULL_REQUIRED", "NO_RECORD"]);
 });
 
-test("a transition plan publishes nothing; a plan with no binding, edited or another brain's is PLAN_INVALID, with --preview too", async (context) => {
+test("a transition plan of 0.16.0 to 0.21.x is PLAN_INVALID, TRANSITION_PLAN; a plan with no binding, edited or another brain's is PLAN_INVALID, with --preview too", async (context) => {
   const b = await bench(context);
   const { plan } = await b.planned([]);
   const { binding, ...old } = plan;
   for (const options of [{ review_transition: true, questions_transition: false }, { review_transition: false, questions_transition: true }]) {
-    const transition = await b.file(bindTransition(b.root, options.questions_transition ? { as_of: NOW, question_status: [], conflicts: [], ignored: [] } : old, options));
-    assert.deepEqual(await b.refused(["sync", "render", "--changed", "--plan", transition]), ["PULL_REQUIRED", "OTHER_SNAPSHOT"]);
+    const lists = options.questions_transition ? { question_status: [] } : { review_pending: [], review_decisions: [], review_held: [], review_revisions: [], review_row_revisions: [], review_untouched: [] };
+    const transition = await b.file(bindPlan({ ...old, ...lists }, { brain: binding.brain, snapshot: null, read_from: null, compared: [], baseline: null, options }));
+    assert.deepEqual(await b.refused(["sync", "render", "--changed", "--plan", transition]), ["PLAN_INVALID", "TRANSITION_PLAN"]);
+    assert.deepEqual(await b.refused(["sync", "apply", "--input", transition]), ["PLAN_INVALID", "TRANSITION_PLAN"]);
   }
   for (const flags of [[], ["--preview"]]) {
     assert.deepEqual(await b.refused(["sync", "render", "--changed", "--plan", await b.file(old), ...flags]), ["PLAN_INVALID", "NO_BINDING"]);
@@ -285,7 +287,7 @@ test("a plan names its brain, snapshot and the notes it compared; planning again
   const { plan, snapshot } = await b.planned([mariaRow(), projectRow()]);
   const read = JSON.parse(await readFile(snapshot, "utf8"));
   const { id, baseline, ...rest } = plan.binding;
-  assert.deepEqual(rest, { version: 1, brain: read.brain, snapshot: read.digest, read_from: NOW, compared: [MARIA, PROJECT], options: { review_transition: false, questions_transition: false } });
+  assert.deepEqual(rest, { version: 1, brain: read.brain, snapshot: read.digest, read_from: NOW, compared: [MARIA, PROJECT], options: {} });
   assert.match(`${id} ${baseline}`, /^sha256:[0-9a-f]{64} sha256:[0-9a-f]{64}$/);
   assert.deepEqual(await b.ok(["sync", "plan", "--input", snapshot]), plan);
   await b.edit(MARIA_PATH, (a) => { a.tags = ["pilot"]; });
@@ -293,22 +295,14 @@ test("a plan names its brain, snapshot and the notes it compared; planning again
   assert.notEqual(changed.binding.baseline, baseline);
 });
 
-test("a transition plan takes an unrecorded snapshot of its one database, is bound to the brain only, and applies no other item", async (context) => {
+test("a plan of a pull made by 0.20.0 to 0.21.x, with its two options false and its review lists empty, applies as before (CC-347)", async (context) => {
   const b = await bench(context);
-  const snapshot = (database: string) => b.file({ as_of: NOW, rows: [{ database, page_id: GLOBEX_PAGE, last_edited: EDITED, properties: { "Brain ID": "" } }] });
-  for (const [flag, database, name] of [["--review-transition", "review", "review_transition"], ["--questions-transition", "questions", "questions_transition"]] as const) {
-    assert.equal((await b.refused(["sync", "plan", flag, "--input", await snapshot("people")]))[0], "INPUT_INVALID");
-    assert.equal((await b.refused(["sync", "plan", flag, "--input", await b.file({ as_of: NOW, rows: [{ database: "tasks", page_id: GLOBEX_PAGE, last_edited: EDITED, properties: {}, status_group: null }] })]))[0], "INPUT_INVALID");
-    const plan = await b.ok(["sync", "plan", flag, "--input", await snapshot(database)]);
-    const { id: _id, brain: _brain, ...binding } = plan.binding;
-    assert.deepEqual(binding, { version: 1, snapshot: null, read_from: null, compared: [], baseline: null, options: { review_transition: false, questions_transition: false, [name]: true } });
-    await b.ok(["sync", "apply", "--input", await b.file(plan)]);
-    await assert.rejects(b.record(), "no plan is recorded for it");
-    assert.equal((await b.refused(["sync", "apply", "--input", await b.file({ ...plan, updates: [{ id: MARIA, lifecycle: "archived" }] })]))[0], "INPUT_INVALID");
-    const { binding: _binding, ...old } = plan;
-    assert.deepEqual(await b.refused(["sync", "apply", "--input", await b.file(old)]), ["PLAN_INVALID", "NO_BINDING"]);
-    assert.deepEqual(await b.refused(["sync", "apply", "--input", await b.file({ ...plan, binding: { ...plan.binding, brain: "other-00000000" } })]), ["PLAN_INVALID", "OTHER_BRAIN"]);
-  }
+  const { plan } = await b.planned([mariaRow({ Email: "new@acme.example" })]);
+  const { binding: { version: _version, id: _id, ...binding }, ...rest } = plan;
+  const earlier = bindPlan({ ...rest, review_pending: [], review_decisions: [], review_held: [], review_revisions: [], review_row_revisions: [], review_untouched: [] }, { ...binding, options: { review_transition: false, questions_transition: false } });
+  const applied = await b.ok(["sync", "apply", "--input", await b.file(earlier)]);
+  assert.deepEqual(applied.updates.map((item: { id: string; result: string }) => [item.id, item.result]), [[MARIA, "applied"]]);
+  assert.equal("review_results" in applied, false);
 });
 
 test("sync record needs no pull, marks published_at by its own clock, and a dry run or a record with nothing published marks nothing", async (context) => {

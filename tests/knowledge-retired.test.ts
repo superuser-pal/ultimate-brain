@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { approveNote, fixtureCopy } from "./helpers.ts";
+import { approveNote, brain as cli, fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-12T09:00:00Z";
@@ -17,6 +17,7 @@ const FIXTURE_QUESTION = "que-8n3v5x1d";
 const FIXTURE_QUESTION_PATH = "knowledge/questions/who-owns-the-acme-mobile-app.md";
 const TASK_PAGE = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
 const MEETING_PAGE = "5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f";
+const OLD_DATABASES = { decisions: "a1000000-0000-4000-8000-000000000008", questions: "a1000000-0000-4000-8000-000000000009", review: "a1000000-0000-4000-8000-00000000000a" };
 
 async function run(dir: string, args: string[], input?: unknown) {
   const extra: string[] = [];
@@ -33,6 +34,22 @@ async function editJson(dir: string, edit: (config: Record<string, any>) => void
   const config = JSON.parse(await readFile(path, "utf8"));
   edit(config);
   await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+}
+
+async function direct(dir: string, args: string[], input?: unknown) {
+  const file = join(dir, "..", `input-${Math.random().toString(36).slice(2)}.json`);
+  if (input !== undefined) await writeFile(file, JSON.stringify(input));
+  return cli([...args, ...(input === undefined ? [] : ["--input", file]), "--brain", dir, "--now", NOW, "--json"]);
+}
+
+async function everyFile(dir: string): Promise<Record<string, string>> {
+  const files: Record<string, string> = {};
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = relative(dir, join(entry.parentPath, entry.name));
+    files[path] = (await readFile(join(dir, path))).toString("base64");
+  }
+  return files;
 }
 
 async function edit(dir: string, path: string, change: (text: string) => string): Promise<void> {
@@ -178,79 +195,43 @@ test("0099: sync plan ignores Decisions and Questions rows as RETIRED_DATABASE a
   assert.equal(await readFile(join(dir, FIXTURE_QUESTION_PATH), "utf8"), before);
 });
 
-test("0099: the read-back records a question set Answered in Notion; one set Dropped is dropped and archived; a second run is ALREADY_CLOSED", async (context) => {
-  const dir = await ingested(context);
-  const rows = [
-    { database: "questions", page_id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b", last_edited: "2026-12-10T10:00:00Z", properties: { Status: "Answered", "Brain ID": FIXTURE_QUESTION } },
-    { database: "questions", page_id: "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e", last_edited: "2026-12-11T16:30:00Z", properties: { Status: "Dropped", "Brain ID": QUESTION } },
-    { database: "questions", page_id: "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f", last_edited: "2026-12-11T16:30:00Z", properties: { Status: "Open", "Brain ID": RISK } },
-    { database: "questions", page_id: "8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a", last_edited: "2026-12-11T16:30:00Z", properties: { Status: "Answered", "Brain ID": "" } },
-    { database: "questions", page_id: "9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b", last_edited: "2026-12-11T16:30:00Z", properties: { Status: "Answered", "Brain ID": "que-00000000" } },
-    { database: "questions", page_id: "af0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b", last_edited: "2026-12-11T16:30:00Z", properties: { Status: "Answered", "Brain ID": DECISION } },
-  ];
-  const plan = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows });
-  assert.equal(plan.code, 0, plan.stdout);
-  assert.deepEqual(Object.keys(plan.json.data).sort(), ["as_of", "binding", "conflicts", "ignored", "question_status"]);
-  assert.deepEqual(plan.json.data.question_status, [
-    { note: FIXTURE_QUESTION, page_id: rows[0]!.page_id, status: "answered", at: "2026-12-10" },
-    { note: QUESTION, page_id: rows[1]!.page_id, status: "dropped", at: "2026-12-11" },
-  ]);
-  assert.deepEqual(plan.json.data.conflicts.map((item: { code: string }) => item.code), ["UNKNOWN_BRAIN_ID"]);
-  assert.deepEqual(plan.json.data.ignored.map((item: { reason: string }) => item.reason), ["NOT_CREATED_IN_NOTION", "NOT_A_QUESTION"]);
-
-  const applied = await run(dir, ["sync", "apply"], plan.json.data);
-  assert.equal(applied.code, 0, applied.stdout);
-  assert.deepEqual(applied.json.data.question_status.map((item: { note: string; result: string }) => [item.note, item.result]), [[FIXTURE_QUESTION, "applied"], [QUESTION, "applied"]]);
-  const answered = await readFile(join(dir, FIXTURE_QUESTION_PATH), "utf8");
-  assert.match(answered, /^answer: Marked Answered in Notion on 2026-12-10; the answer was not recorded\.$/m);
-  assert.match(answered, /^updated: 2026-12-12$/m);
-  assert.match(answered, /^  status: Open$/m, "notion_fields.status stays as history");
-  const dropped = await readFile(join(dir, QUESTION_PATH), "utf8");
-  assert.match(dropped, /^dropped: 2026-12-11$/m);
-  assert.match(dropped, /^lifecycle: archived$/m);
-  const log = await readFile(join(dir, "log", "2026-12.md"), "utf8");
-  assert.match(log, /sync-question que-8n3v5x1d "Who owns the Acme mobile app\?" status=answered/);
-  assert.match(log, /sync-question que-wtnyy4r6 "Who writes the Acme blog copy after launch\?" status=dropped/);
-  const lint = await run(dir, ["lint"]);
-  assert.equal(lint.json.data.errors, 0, JSON.stringify(lint.json.data.issues));
-
-  const second = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows });
-  assert.deepEqual(second.json.data.question_status, []);
-  const again = await run(dir, ["sync", "apply"], plan.json.data);
-  assert.equal(again.code, 0, again.stdout);
-  assert.deepEqual(again.json.data.question_status.map((item: { result: string; reason: string }) => [item.result, item.reason]), [["skipped", "ALREADY_CLOSED"], ["skipped", "ALREADY_CLOSED"]]);
-});
-
-test("0099: --questions-transition reads Questions rows only, and refuses with QUESTIONS_RETIRED once brain.json has no questions key", async (context) => {
+test("0099: brain upgrade on a 0.15 brain.json with Knowledge on leaves no Knowledge key; it reports no Review or Knowledge database (CC-347)", async (context) => {
   const dir = await fixtureCopy(context);
-  const wrong = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows: [{ database: "projects", page_id: "p1", last_edited: NOW, properties: {} }] });
-  assert.equal(wrong.json.error.code, "INPUT_INVALID");
-  await editJson(dir, (config) => { delete config.notion.databases.decisions; delete config.notion.databases.questions; });
-  const retired = await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows: [] });
-  assert.equal(retired.code, 4);
-  assert.equal(retired.json.error.code, "QUESTIONS_RETIRED");
-});
-
-test("0099: brain upgrade on a 0.15 brain.json with Knowledge on leaves no Knowledge key and names the migration; 0096: it reports the Review database while brain.json has it", async (context) => {
-  const dir = await fixtureCopy(context);
-  await editJson(dir, (config) => { config.modules = { domains: false, knowledge: true, orgs: true, documents: true, reports: true, tasks: true, planning: false }; });
+  await editJson(dir, (config) => { config.modules = { domains: false, knowledge: true, orgs: true, documents: true, reports: true, tasks: true, planning: false }; config.notion.databases.decisions = OLD_DATABASES.decisions; });
   const upgraded = await run(dir, ["upgrade"]);
-  assert.ok(upgraded.json !== undefined, upgraded.stdout);
+  assert.equal(upgraded.code, 0, upgraded.stdout);
   const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
   assert.deepEqual(config.modules, { domains: false, orgs: true, documents: true, reports: true, tasks: true, planning: false });
-  assert.equal(typeof config.notion.databases.questions, "string", "the migration reads Questions once, so upgrade keeps the key");
-  assert.equal(upgraded.json.data.notion_migrations.knowledge_databases, true);
+  assert.equal(config.notion.databases.decisions, OLD_DATABASES.decisions, "nothing reads it, and the migration removes it");
+  assert.deepEqual(Object.keys(upgraded.json.data.notion_migrations).sort(), ["newer", "template_version"]);
   const human = await brain(["upgrade", "--dry-run", "--brain", dir, "--now", NOW]);
-  assert.match(human.stdout, /Notion: your space still has the Decisions and Questions databases\. Ask your agent to apply the 0\.16\.0 Notion migration \([^)]*notion[\\/]migrations[\\/]0027-one-place-to-decide\.md\): it reads back the Status you set on questions, then archives both databases\./);
-  await editJson(dir, (next) => { delete next.modules; delete next.notion.databases.decisions; delete next.notion.databases.questions; });
-  const second = await run(dir, ["upgrade"]);
-  assert.equal(second.json.data.notion_migrations.knowledge_databases, false);
-  assert.equal("knowledge" in JSON.parse(await readFile(join(dir, "brain.json"), "utf8")).modules, false);
+  assert.doesNotMatch(human.stdout, /still has the/);
+});
 
-  await editJson(dir, (next) => { next.notion.databases.review = "00000000-0000-4000-8000-0000000000aa"; });
-  assert.equal((await run(dir, ["upgrade", "--dry-run"])).json.data.notion_migrations.review_database, true);
-  await editJson(dir, (next) => { delete next.notion.databases.review; });
-  assert.equal((await run(dir, ["upgrade", "--dry-run"])).json.data.notion_migrations.review_database, false);
+test("CC-347: a brain that still has its Review or Questions database is refused by upgrade and sync plan, MIGRATION_0027_FIRST, and nothing changes", async (context) => {
+  const snapshot = { as_of: NOW, rows: [] };
+  for (const keys of [["review"], ["questions"], ["review", "questions"]] as const) {
+    const dir = await fixtureCopy(context);
+    await editJson(dir, (config) => { for (const key of keys) config.notion.databases[key] = OLD_DATABASES[key]; });
+    const before = await everyFile(dir);
+    for (const args of [["upgrade"], ["upgrade", "--dry-run"], ["sync", "plan"]]) {
+      const refused = await direct(dir, args, args[0] === "sync" ? snapshot : undefined);
+      assert.equal(refused.code, 5, refused.stdout);
+      assert.equal(refused.json.error.code, "MIGRATION_0027_FIRST", `${keys.join("+")} ${args.join(" ")}`);
+      assert.deepEqual(refused.json.error.details, { keys: keys.map((key) => `notion.databases.${key}`) });
+      assert.match(refused.json.error.message, /Install the latest 0\.16\.x \(npm install -g ultimate-brain@0\.16\), ask your agent to apply migration 0027 with it, then install this version again and run brain upgrade\./);
+    }
+    assert.deepEqual(await everyFile(dir), before, "nothing in the brain changed");
+  }
+});
+
+test("CC-347: --review-transition and --questions-transition are unknown options of sync plan", async (context) => {
+  const dir = await fixtureCopy(context);
+  for (const flag of ["--review-transition", "--questions-transition"]) {
+    const refused = await direct(dir, ["sync", "plan", flag], { as_of: NOW, rows: [] });
+    assert.equal(refused.code, 2, refused.stdout);
+    assert.equal(refused.json.error.code, "USAGE");
+  }
 });
 
 test("0099: brain modules no longer lists Knowledge and refuses to switch it; status reports neither database", async (context) => {
@@ -263,9 +244,10 @@ test("0099: brain modules no longer lists Knowledge and refuses to switch it; st
     assert.equal(refused.json.error.code, "USAGE");
     assert.match(refused.json.error.message, /decisions and questions now show on project and area pages/);
   }
+  await editJson(dir, (config) => { Object.assign(config.notion.databases, OLD_DATABASES); });
   const status = await run(dir, ["status"]);
   assert.equal(status.code, 0, status.stdout);
-  for (const key of ["decisions", "questions"]) {
+  for (const key of ["decisions", "questions", "review"]) {
     assert.ok(!status.json.data.notion.configured.includes(key) && !status.json.data.notion.missing.includes(key), key);
   }
   assert.equal("knowledge" in status.json.data.modules, false);
@@ -298,8 +280,9 @@ test("0099: an Inbox row takes Project and Area from a decision its source produ
   assert.doesNotMatch(String(page.body), /5d6e7f8a9b0c4d1e8f2a3b4c5d6e7f8a/);
 });
 
-test("0099: brain config unset removes the two keys for the migration's step 4, and a rerun is success that writes nothing (cli §5.3, §5.14.9)", async (context) => {
+test("0099: brain config unset removes the two keys for the migration's step 4, and a rerun is success that writes nothing (cli §5.3)", async (context) => {
   const dir = await fixtureCopy(context);
+  await editJson(dir, (next) => { Object.assign(next.notion.databases, { decisions: OLD_DATABASES.decisions, questions: OLD_DATABASES.questions }); });
   const config = join(dir, "brain.json");
   const before = JSON.parse(await readFile(config, "utf8"));
   for (const key of ["decisions", "questions"]) {
@@ -318,7 +301,6 @@ test("0099: brain config unset removes the two keys for the migration's step 4, 
     assert.deepEqual(again.json.data, { path, previous: null });
   }
   assert.equal(await readFile(config, "utf8"), after);
-  assert.equal((await run(dir, ["sync", "plan", "--questions-transition"], { as_of: NOW, rows: [] })).json.error.code, "QUESTIONS_RETIRED");
 
   assert.equal((await run(dir, ["config", "unset", "schema_version"])).json.error.code, "INPUT_INVALID");
   assert.equal((await run(dir, ["config", "unset", "notion..databases"])).json.error.code, "USAGE");

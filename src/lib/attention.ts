@@ -54,7 +54,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
   "weekly-review": { name: "weekly review", say: "weekly review" },
 };
 
-const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*)$/;
+const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*|run-review:.*)$/;
 const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*)$/;
 const FACTS_ONLY = /^backup-ahead$/;
 
@@ -78,10 +78,11 @@ const NOT_SAVED: Record<string, string> = {
   secret: "the secret scan found a key or token",
   broken: "a note or brain.json in them can't be read",
   commit: "Git refused the commit",
+  hook: "the brain's secret scan hook couldn't run: the brain command isn't on its PATH",
 };
 
 const CHECK_WORDS = {
-  outside: (paths: readonly string[]) => `changed files it may not: ${paths.join(", ")}; keep or undo them in a session, and the next run waits until you do`,
+  outside: (paths: readonly string[]) => `changed files it may not: ${paths.join(", ")}; check them in a session, then undo them or say "skip it"`,
   unknown: "couldn't be checked for what it changed, because Git couldn't be read; the next run checks it first",
 };
 
@@ -105,7 +106,7 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     if (reason === "skill-not-allowed") words = `didn't run: your version of ${last.skill ?? "its skill"} isn't allowed in scheduled runs yet; say "let my ${last.skill ?? "skill"} run on schedule"`;
     if (reason === "skill-duplicate") words = `didn't run: two skills are named ${last.skill ?? "alike"}; say "check my skills"`;
     if (reason === "not-saved") words = `didn't start: your changes couldn't be saved safely, because ${NOT_SAVED[last.why ?? "commit"] ?? `Git is in the middle of a ${last.why}`}: ${(last.paths ?? []).join(", ")}; save or fix them in a session`;
-    if (reason === "review-needed") words = `didn't start: files a run changed and may not still wait for you: ${(last.paths ?? []).join(", ")}; keep or undo them in a session`;
+    if (reason === "review-needed") words = `didn't start: files a run changed and may not still wait for you: ${(last.paths ?? []).join(", ")}; check them in a session, then undo them, commit them or say "skip it"`;
     if (words === undefined) words = last.outcome === "not-run" ? "didn't run" : "stopped with an error";
     return { words: checked === null ? words : `${words}, and ${checked}`, when: last.slot };
   }
@@ -159,6 +160,11 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   for (const job of JOB_NAMES) {
     const problem = problemWords(job, input);
     if (problem !== null) add(`run-problem:${job}`, `The ${JOB_WORDS[job].name} at ${whenOf(problem.when)} ${problem.words}.`, [problem.when]);
+  }
+  for (const review of input.schedule.reviews ?? []) {
+    const last = block.jobs[review.job].last;
+    if (last !== null && last.where === "here" && (last.slot === review.slot || last.reason === "review-needed")) continue;
+    add(`run-review:${review.job}`, `The ${JOB_WORDS[review.job].name} at ${whenOf(review.slot)} changed files it may not: ${review.paths.slice(0, 10).join(", ")}; check them in a session, then undo them or say "skip it".`, [review.run]);
   }
   for (const job of JOB_NAMES) {
     const missed = block.jobs[job].missed;
