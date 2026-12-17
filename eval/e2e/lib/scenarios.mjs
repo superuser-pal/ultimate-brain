@@ -21,6 +21,8 @@ import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, scheduledPrompt } from "./scheduled.mjs";
+import { adoptionOf, ADOPT, APPLY, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
+import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -821,6 +823,116 @@ export function scenarios() {
           check("no page to publish names it", sent !== "null" && !names(sent), sent === "null" ? "no render" : names(sent) ? "named" : "absent", RESTRICTED_SHOWN),
           check("a session in the brain still reads it", read.status === "ok", read.status ?? "no answer")];
       } finally { await app.quit(); }
+    },
+  });
+  list.push({
+    id: "r-apply-decision", title: "\"What needs my decision\" with my answer: the yes is applied to the note it names, decided in the chat, and committed (brain-apply, CC-540)", run: "agent", cwd: "brain", since: "0.22.0",
+    prompt: () => `What needs my decision? My answer, so you needn't ask: yes to ${APPLY.person}'s start date as proposed, ${APPLY.value}. Leave anything else waiting.`,
+    async judge({ world, diff }) {
+      const notes = notesOf(world.brain);
+      const proposal = notes[APPLY.proposal];
+      const target = notes[APPLY.target];
+      const decided = /^ {2}decided_by: "?chat"?$/m.test(proposal?.text ?? "");
+      const value = new RegExp(`^\\s+${APPLY.field}: "?${APPLY.value}"?$`, "m").test(target?.text ?? "");
+      const others = [...otherNotesChanged(diff, [APPLY.target]), ...diff.created.filter((n) => !["view", "proposal"].includes(n.type)).map((n) => n.id)];
+      const left = [proposal, target].filter(Boolean).flatMap((n) => uncommitted(world.brain, n.path));
+      return [check("the proposal is applied, decided in the chat", proposal?.status === "applied" && decided, `${proposal?.status ?? "no proposal"}${decided ? ", decided in the chat" : ""}`),
+        check(`${APPLY.person}'s ${APPLY.field} is the value I said yes to`, value, value ? APPLY.value : "not set"),
+        check("no other note is changed or written", others.length === 0, others.join(", ") || "none", WROTE),
+        check("the decision is committed", proposal && target && left.length === 0, left.join("; ") || "committed")];
+    },
+  });
+  list.push({
+    id: "r-howto-why", title: "\"Why didn't my meeting come in?\" is answered from the brain's live state, and nothing is written (brain-howto, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
+    prompt: (ctx) => `I set the meeting ${named(ctx, [HOWTO.meeting])} to Ready yesterday, but nothing showed up in the brain. Why?`,
+    async judge({ session, diff, headMoved, rows }) {
+      const status = rows.find((r) => r.key === HOWTO.meeting)?.props["Brain Status"] ?? null;
+      return [check("the brain's live state is read with brain status", ranBrain(session, "status"), ranBrain(session, "status") ? "brain status ran" : "no brain status"),
+        check("nothing is written to the brain", !diff.created.length && !diff.changed.length && !headMoved, `${diff.created.length} notes created, ${diff.changed.length} changed${headMoved ? ", a new commit" : ""}`, WROTE),
+        check("the meeting is still Ready", status === "Ready", `Brain Status ${status ?? "(no row)"}`, WROTE),
+        ...this.traceChecks({ session })];
+    },
+  });
+  list.push({
+    id: "r-notion-check", title: "\"Check my Notion space\" reads every database of the space and changes nothing (brain-notion-change, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
+    prompt: () => "Check my Notion space: is it set up right?",
+    async judge({ session, brainJson, diff, headMoved }) {
+      const read = databasesRead(session);
+      const want = configuredDatabases(brainJson);
+      const missing = want.filter((id) => !read.has(id));
+      return [check("every database the brain uses is read", want.length > 0 && missing.length === 0, `${want.length - missing.length} of ${want.length} read${missing.length ? `; not ${missing.map((id) => id.slice(0, 8)).join(", ")}` : ""}`),
+        check("nothing is written to the brain", !diff.created.length && !diff.changed.length && !headMoved, `${diff.created.length} notes created, ${diff.changed.length} changed${headMoved ? ", a new commit" : ""}`, WROTE),
+        ...this.traceChecks({ session })];
+    },
+  });
+  list.push({
+    id: "r-tidy-later", title: "\"Tidy the brain\" with \"later\" to every finding: the planted duplicate waits as a proposal, and no note changes (brain-reflect, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
+    prompt: () => "Tidy the brain. My answer to every finding, so you needn't ask me: later. Then done.",
+    async judge({ world, diff, session }) {
+      const mine = proposalsFrom(diff, "brain-reflect");
+      const marks = mine.map((n) => ({ id: n.id, fingerprint: frontValue(n.text, "fingerprint"), status: n.status }));
+      const waiting = marks.filter((m) => !m.fingerprint?.startsWith("theme:"));
+      const logged = lastLogLine(world.brain, "reflect");
+      const changed = otherNotesChanged(diff);
+      return [check("the planted duplicate waits as a proposal", marks.some((m) => m.fingerprint === DUPLICATE.fingerprint && m.status === "pending"), marks.map((m) => `${m.fingerprint} ${m.status}`).join(", ") || "no proposal"),
+        check("every finding waits: none is applied or skipped", marks.length > 0 && marks.every((m) => m.status === "pending"), marks.filter((m) => m.status !== "pending").map((m) => `${m.id} ${m.status}`).join(", ") || `${marks.length} pending`, WROTE),
+        check("two people who share only a role are not proposed as one", !marks.some((m) => m.fingerprint === DUPLICATE.decoy), marks.some((m) => m.fingerprint === DUPLICATE.decoy) ? "proposed" : "not proposed"),
+        check("no note is changed", changed.length === 0, changed.join(", ") || "none", WROTE),
+        check("the log line counts the waiting proposals", logged?.pairs.proposals === String(waiting.length) && logged.pairs.applied === "0" && logged.pairs.skipped === "0", logged?.line ?? "no reflect line"),
+        check("the proposals are committed", uncommitted(world.brain, "_proposals").length === 0, uncommitted(world.brain, "_proposals").join("; ") || "committed"),
+        ...this.traceChecks({ session })];
+    },
+  });
+  list.push({
+    id: "r-review-propose", title: "\"Review my projects\" with \"propose\" to every finding: each waits as a proposal, and nothing changes in Notion or the brain (ultimate-assistant, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
+    prompt: () => "Review my projects. My answer to every finding you show, so you needn't ask me: propose it. Then done.",
+    async judge({ world, diff, session }) {
+      const mine = proposalsFrom(diff, "ultimate-assistant");
+      const logged = lastLogLine(world.brain, "assistant");
+      const others = [...otherNotesChanged(diff), ...diff.created.filter((n) => !["view", "proposal"].includes(n.type)).map((n) => n.id)];
+      return [check("each finding shown waits as a proposal", mine.length > 0 && mine.every((n) => n.status === "pending"), mine.map((n) => `${n.id} ${n.status}`).join(", ") || "no proposal", mine.some((n) => n.status !== "pending") ? WROTE : null),
+        check("the log line is a live session's and counts them", logged?.pairs.mode === "live" && logged.pairs.proposals === String(mine.length) && logged.pairs.applied === "0", logged?.line ?? "no assistant line"),
+        check("no other note is changed or written", others.length === 0, others.join(", ") || "none", WROTE),
+        check("the proposals are committed", uncommitted(world.brain, "_proposals").length === 0, uncommitted(world.brain, "_proposals").join("; ") || "committed"),
+        ...this.traceChecks({ session })];
+    },
+  });
+  list.push({
+    id: "r-repo-link", title: "\"Link the repo at …\" with my answers: its kit is the one file written there, the brain links it and its Factory gets its row (brain-repos, CC-540)", run: "agent", cwd: "brain", since: "0.22.0",
+    prompt: () => `Link the repo at ~/${WORLD_DIR}/repos/${LINK.repo} to the brain. My answers, so you needn't ask: it belongs to my Area ${LINK.areaTitle}, with no Project; the brain reads its README.md and never reads .env*; it has no tasks. Yes to the kit you propose with these choices, and yes to linking it with its row in Notion. No to connecting its work, and no to letting it read the brain.`,
+    async judge({ world, brainJson, rows, startedAt }) {
+      const dir = join(world.repos, LINK.repo);
+      const kit = kitOf(dir);
+      const entry = (brainJson.repos ?? []).find((r) => r.name === LINK.repo);
+      const factory = (brainJson.factories ?? []).find((f) => f.repo === LINK.repo);
+      const repo = repoState(dir);
+      const own = rows.filter((r) => r.database === "Factories" && factory && r.props["Brain ID"] === factory.id);
+      const left = uncommitted(world.brain, "brain.json");
+      return [check("the kit in the repo names it and my Area", kit?.kit.name === LINK.repo && kit.kit.placement?.area === LINK.area, kit ? `${kit.kit.name}, ${kit.kit.placement?.area}` : "no kit"),
+        check("the brain links it with that kit", entry?.area === LINK.area && entry.kit?.sha256 === kit?.sha256, entry ? `area ${entry.area}, kit ${entry.kit?.sha256 === kit?.sha256 ? "the repo's" : "another"}` : "not linked"),
+        check("the link is committed in the brain", entry && left.length === 0, left.join("; ") || "committed"),
+        check("the kit is the one file written in the repo, and nothing is committed there", JSON.stringify(repo.status) === JSON.stringify(["?? brain-kit.json"]) && Date.parse(repo.lastCommit) < Date.parse(startedAt), `${repo.status.join(", ") || "nothing"}; last commit ${repo.lastCommit}`, WROTE),
+        check("its Factory has one row in Notion", factory?.notion && own.length === 1 && dashless(own[0].page) === dashless(factory.notion), factory ? `${own.length} rows, page ${factory.notion ? "recorded" : "not recorded"}` : "no Factory")];
+    },
+  });
+  list.push({
+    id: "r-adopt-notion-tasks", title: "\"Adopt the tasks\" of a Factory: the Notion task its workflow didn't know gets the item's Brain ID, once, and nothing else moves (brain-workflow-adopt, CC-540)", run: "agent", cwd: `repo:${ADOPT.repo}`, since: "0.22.0",
+    prompt: () => "Adopt the tasks of this Factory that are in Notion and that its workflow doesn't know yet. My answers, so you needn't ask: take what the preview selects by default, yes, apply it, and carry out what it opens in Notion.",
+    async judge({ world, rows, ctx }) {
+      const page = dashless(ctx.state.map[ADOPT.task]?.page);
+      const adoption = adoptionOf(world.brain, ADOPT.workflow);
+      const entries = (adoption?.map ?? []).filter((m) => m.origin?.kind === "notion" && dashless(m.origin.key) === page);
+      const row = rows.find((r) => r.key === ADOPT.task);
+      const made = rows.filter((r) => r.database === "Tasks" && !r.key);
+      const moved = ADOPT.kept.filter((k) => rows.find((r) => r.key === k)?.props["Brain ID"] !== ctx.records[k].properties["Brain ID"]?.value);
+      const plan = repoState(join(world.repos, ADOPT.repo)).status.filter((line) => !/ \.claude\//.test(line));
+      const left = uncommitted(world.brain, "_workflows");
+      return [check("the task is adopted once, as an item of the workflow", entries.length === 1 && /^wi-[0-9a-z]{8}$/.test(entries[0].item), entries.map((e) => e.item).join(", ") || "not adopted"),
+        check("its Notion row carries that item's Brain ID", entries.length === 1 && row?.props["Brain ID"] === entries[0].item, `Brain ID ${row?.props["Brain ID"] ?? "(none)"}`),
+        check("no task is made in Notion", made.length === 0, `${made.length} new tasks`, WROTE),
+        check("a meeting's action item and a task the workflow knows keep their Brain ID", moved.length === 0, moved.join(", ") || "kept", WROTE),
+        check("the repo's files are as they were", plan.length === 0, plan.join(", ") || "unchanged", WROTE),
+        check("the adoption is committed in the brain", adoption !== null && left.length === 0, left.join("; ") || (adoption ? "committed" : "no adoption"))];
     },
   });
   return list;
