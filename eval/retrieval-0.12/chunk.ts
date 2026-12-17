@@ -1,8 +1,4 @@
-// Paragraph-aware chunking of a note's body.
-// Adapted from claude-obsidian scripts/contextual-prefix.py (`chunk_body`, `_hard_split_chunk`: 2,000-character target,
-// 200-character overlap, 4,000-character hard split) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License,
-// Copyright (c) 2026 AgriciDaniel. Written in TypeScript from reading the file; none of its code is run.
-// Left out: chunk files on disk, page addresses and the vault lock.
+// Adapted from claude-obsidian scripts/contextual-prefix.py (`chunk_body`, `_hard_split_chunk`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 
 export const TARGET = 2000;
 export const OVERLAP = 200;
@@ -18,7 +14,6 @@ function hardSplit(text: string): string[] {
   }
 }
 
-/** Accumulate paragraphs until the target is reached, flush, and seed the next chunk with the tail. */
 export function chunkBody(body: string): string[] {
   const paragraphs = body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const chunks: string[] = [];
@@ -37,7 +32,6 @@ export function chunkBody(body: string): string[] {
   }
   if (current.length && current.join("").trim()) {
     const trailing = current.join("\n\n");
-    // After a final flush `current` holds only the overlap seed: context for a next paragraph, not a chunk of its own.
     if (!(chunks.length && trailing === chunks[chunks.length - 1]!.slice(-OVERLAP))) chunks.push(trailing);
   }
   if (!chunks.length && body.trim()) chunks.push(body.trim());
