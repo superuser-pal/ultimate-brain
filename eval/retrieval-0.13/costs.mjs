@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-// Paired latency and output-token costs of the first search, baseline against candidate (CC-203; spec/retrieval.md §7).
-// Usage: node eval/retrieval-0.13/costs.mjs <out-dir> --baseline <checkout> --candidate <checkout> [--reps 5] [--json]
-// <checkout> is a folder with this repo's `src/` (a worktree of the matched baseline, and one of the candidate).
-// The 130 questions are the 80 cases (on <out-dir>/brain, from their caller folders) and the 50 originals (on
-// <out-dir>/original, from a folder with no `.brain`).
-//   - Search latency: one cold `node <checkout>/src/cli.ts query --candidates … --json` process per question and side.
-//   - In-process ranking time: each side's own `searchCandidates` (from CC-205; `rankCandidates` before) over notes it has already scanned (file reading not counted);
-//   the warm-up pass checks that it returns the CLI's first ten.
-//   Both are paired and interleaved: one discarded warm-up pass, then --reps passes, the two sides alternating and their
-//   order swapped every pass and every question; a question's time is the median of its passes; the statistics are the
-//   median and the 95th percentile (nearest rank) over the questions; the gate is candidate / baseline <= 1.25 for each.
-//   - Output tokens: the `--json` stdout, counted with gpt-tokenizer 4.1.0, o200k_base (eval/retrieval-0.12's pinned,
-//   measurement-only package: `npm ci --prefix eval/retrieval-0.12 --ignore-scripts`). Bytes are printed beside them.
-//   - Full filtered reads (reported, not gated): `query --read` of the first evidence set of each answerable case.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -54,15 +40,12 @@ const questions = [
   ...originals.map((q, i) => ({ label: `orig-${String(i + 1).padStart(2, "0")}`, q: q.q, brain: join(out, "original"), caller: scratch })),
 ];
 
-// ---- one cold CLI run ----
 function cliRun(side, q) {
   const started = process.hrtime.bigint();
   const stdout = execFileSync("node", [join(resolve(sides[side]), "src/cli.ts"), "query", "--candidates", q.q, "--repo", q.caller, "--json"], { env: { ...process.env, BRAIN_DIR: q.brain }, encoding: "utf8" });
   return { ms: Number(process.hrtime.bigint() - started) / 1e6, stdout };
 }
 
-// ---- in-process ranking, each side with its own modules, its eligible notes built as src/commands/query.ts builds them ----
-// (answerNote for a note, withheldView for a view; the default types search no memory, so a memory is never shown).
 async function rankerFor(side) {
   const root = resolve(sides[side]);
   const load = (path) => import(pathToFileURL(join(root, "src/lib", path)).href);
@@ -86,7 +69,6 @@ async function rankerFor(side) {
   return (q) => {
     const { notes, eligibleOf } = prepared.get(q.brain);
     const started = process.hrtime.bigint();
-    // What the side's command calls: searchCandidates (with the unresolved signal) from CC-205 on, rankCandidates before.
     const args = [notes, query.queryTerms(q.q), query.queryTypes(undefined), contexts.get(q.caller), eligibleOf];
     const ranked = (typeof query.searchCandidates === "function" ? query.searchCandidates(...args).candidates : query.rankCandidates(...args)).slice(0, 10);
     return { ms: Number(process.hrtime.bigint() - started) / 1e6, ids: ranked.map((c) => c.id) };
@@ -105,7 +87,6 @@ for (let pass = -1; pass < reps; pass++) {
       const run = cliRun(side, q);
       const ranked = rankers[side](q);
       if (pass < 0) {
-        // The in-process ranking must rank what the CLI returns, or its time measures something else.
         const cliIds = JSON.parse(run.stdout).data.candidates.map((c) => c.id).join(",");
         if (ranked.ids.join(",") !== cliIds) { console.error(`${side}, ${q.label}: the in-process ranking differs from the CLI's`); process.exit(2); }
         firstOutput[side][i] = run.stdout;

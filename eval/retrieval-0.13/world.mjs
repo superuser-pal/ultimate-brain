@@ -1,8 +1,3 @@
-// The retrieval layer of the 0.13.0 English retrieval evaluation (CC-203, decision 0080, spec/retrieval.md §5).
-// It is added to eval/search-0.5's original brain, unchanged. Every name, company and figure is made up.
-// Keys (`prj:harlow-shop`) become ids in make-brain.mjs; a meeting `mtg:<x>` always has its minutes source `src:<x>`, which
-// holds the full minutes text, so either is evidence for what the minutes say.
-
 export const AREAS = [
   { key: "area:retainer", title: "Retainer clients", summary: "Shops and clinics on a monthly retainer." },
   { key: "area:public", title: "Housing and logistics clients", summary: "A housing association, a carrier and a club." },
@@ -18,7 +13,6 @@ export const ORGS = [
   { key: "org:velde", title: "Velde Cycling Club", area: "area:public", summary: "An amateur cycling club with road and gravel sections.", body: "Velde Cycling Club organises weekly rides and a junior section." },
 ];
 
-// Studio staff have no org; client contacts have their org.
 export const PEOPLE = [
   { key: "per:ines", title: "Ines Holloway", role: "project manager", projects: ["prj:harlow-shop", "prj:orrin-planner", "prj:velde-site"], learned: "src:harlow-shop-kickoff", body: "Project manager at the studio. Runs the Harlow web shop, the Orrin route planner and the Velde members site." },
   { key: "per:callum", title: "Callum Frey", role: "project manager", projects: ["prj:harlow-site", "prj:bw-repairs", "prj:tamsin-shop", "prj:tamsin-events"], learned: "src:harlow-site-kickoff", body: "Project manager at the studio. Ran the Harlow website; runs the Brightwater repairs app and both Tamsin Books projects." },
@@ -33,7 +27,6 @@ export const PEOPLE = [
   { key: "per:lena", title: "Lena Marsh", org: "org:tamsin", role: "owner", projects: ["prj:tamsin-shop", "prj:tamsin-events"], learned: "src:tamsin-shop-kickoff", body: "Owner of Tamsin Books." },
 ];
 
-// A timeline entry: [field, value, from, source meeting key, assessment, until?]. `facts` are the accepted current values.
 export const PROJECTS = [
   {
     key: "prj:harlow-site", title: "Harlow website", slug: "harlow-website", area: "area:retainer", org: "org:harlow", people: ["per:callum"],
@@ -138,7 +131,6 @@ export const PROJECTS = [
   },
 ];
 
-// Meetings: each line of `minutes` is one paragraph of the minutes source and one line of the meeting note's summary.
 export const MEETINGS = [
   {
     key: "harlow-site-kickoff", title: "Harlow website kickoff", date: "2025-06-02", project: "prj:harlow-site", attendees: ["per:callum"],
@@ -339,7 +331,6 @@ export const DECISIONS = [
   { key: "dec:velde-app-dropped", title: "Drop the Velde members mobile app", meeting: "velde-kickoff", decision: "The club called off the separate mobile app.", context: "The members site works well on phones, and an app would have doubled the cost." },
 ];
 
-// The folders a question is asked from (spec/retrieval.md §3). `scratch` has no `.brain`.
 export const CALLERS = [
   { name: "scratch" },
   { name: "retail-area", area: "area:retainer" },

@@ -6,6 +6,7 @@ import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
 import { WRITING_COMMANDS } from "../src/lib/command-lists.ts";
+import { DEFAULT_TITLES, isNoText } from "../src/lib/default-title.ts";
 import { countsOf, leftOutWords } from "../src/lib/inputs-counts.ts";
 import { inputId, readLedgers, updateLedger, writeLedgers, writeWhenFree, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { markLogged } from "../src/lib/inputs-log.ts";
@@ -675,6 +676,33 @@ test("two unnamed rows with one file each: both files are kept under their own r
   for (const [index, page] of [row(1), row(2)].entries()) {
     const again = await ok(world, ["note", "new"], at("06:34"), { notes: [capture(page, "other.pdf")] });
     assert.deepEqual([again.created, again.skipped], [[], [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: taken[index] }]]);
+  }
+});
+
+const TITLE_CASES: readonly (readonly [string, boolean])[] = [
+  ["", true], ["   ", true], ["\u00a0", true], ["\u200b", true],
+  ...DEFAULT_TITLES.flatMap((name) => [
+    [name, true], [name.toUpperCase(), true], [` ${name}\t`, true], [`\u00a0${name}\u00a0`, true], [`\ufeff${name}\u200b`, true],
+    [name.replaceAll(" ", "\u00a0"), true], [name.replaceAll(" ", "  "), true], [name.replaceAll(" ", " \u00a0\u3000"), true],
+  ] as const),
+  ["Untitled song", false], ["New pages", false], ["Untitled capture for Rosa", false], ["The new page of the plan", false], ["Untitled\u00a02", false], ["Ask Carmen about the invoices", false],
+];
+
+test("one rule says when a title is no text, for a Ready row, an empty capture and a note, and the title is kept as written", async (context) => {
+  const world = await newWorld(context);
+  const listed = await list(world, at("06:30"), TITLE_CASES.map(([name], index) => inboxRow(row(index + 1), { name })));
+  const capture = (index: number, name: string, extra: Json = {}) => ({ type: "source", title: name === "" ? "Capture" : name, file_date: DAY, frontmatter: { source_key: keyOf(row(index + 1)), kind: "capture", ...extra }, body: `${name}\n` });
+  for (const [index, [name, noText]] of TITLE_CASES.entries()) {
+    const label = JSON.stringify(name);
+    assert.equal(isNoText(name), noText, label);
+    const closed = await cli(world, ["inputs", "close", idOf(row(index + 1)), "--run", listed.run, "--empty"], at("06:31"));
+    assert.equal(closed.json.ok ? "empty" : closed.json.error.code, noText ? "empty" : "INPUT_NOT_SETTLED", `Ready: ${label}`);
+    const empty = await cli(world, ["note", "new", "--dry-run"], at("06:31"), { notes: [capture(index, name)] });
+    assert.equal(empty.json.ok === false && /^EMPTY_CAPTURE: /.test(empty.json.error.details[0].message), noText, `empty capture: ${label}`);
+    const written = (await ok(world, ["note", "new"], at("06:31"), { notes: [capture(index, name, { file_name: `file-${index}.pdf` })] })).created[0];
+    const text = await readFile(join(world.dir, written.path), "utf8");
+    assert.ok(text.endsWith(`\n${name}\n`), `note: ${label}`);
+    assert.equal(written.title, name === "" ? "Capture" : name, `note title: ${label}`);
   }
 });
 
