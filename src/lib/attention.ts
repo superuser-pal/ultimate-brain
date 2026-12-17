@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 
 import type { BackupFacts, BackupKey } from "./backup.ts";
+import { briefWarnings, type BriefNotWritten } from "./brief-failure.ts";
 import { isRecord } from "./input.ts";
 import { leftOutWords } from "./inputs-counts.ts";
 import type { ParsedLogLine } from "./log.ts";
@@ -45,6 +46,7 @@ export interface AttentionInput {
   tasksStatusNote: string | null;
   packs: readonly PackStatus[];
   captures: readonly string[] | null;
+  briefs?: readonly BriefNotWritten[];
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
 }
@@ -173,6 +175,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   for (const pack of input.packs) if (pack.old === true) add(`pack-old:${pack.destination}`, packOldMessage(pack), [pack.destination, pack.made ?? ""]);
   const waiting = input.captures?.length ?? 0;
   if (waiting > 0) add("captures-waiting", `${waiting} capture${waiting === 1 ? "" : "s"} from Claude Desktop ${waiting === 1 ? "waits" : "wait"} for you: say "show my captures".`, [...input.captures!]);
+  for (const brief of briefWarnings(input.briefs ?? [])) add(brief.key, brief.message, brief.facts);
   return out;
 }
 
