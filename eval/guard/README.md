@@ -30,6 +30,8 @@ NOTION_TOKEN=… node eval/guard/guard.mjs GET /pages/<id>
 NOTION_TOKEN=… node eval/guard/guard.mjs PATCH /pages/<id> --body change.json
 ```
 
+`--notion-version <date>` sends that API version in place of the guard's own (`2026-03-11`), to check a call as a connection on another version sends it: the local Notion MCP sends `2025-09-03`.
+
 A refused call prints `refused: <why>` and exits 3.
 
 ## Tests
