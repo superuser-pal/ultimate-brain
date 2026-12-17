@@ -5,7 +5,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { DEFAULT_CAPTURE_NAMES } from "../src/lib/note-new.ts";
+import { DEFAULT_TITLES } from "../src/lib/default-title.ts";
 import { fixtureCopy, type CliRun } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
@@ -51,8 +51,8 @@ async function files(dir: string): Promise<string[]> {
 test("a capture whose text is only a default name is refused, in any case and between any spaces", async (context) => {
   const dir = await fixtureCopy(context);
   const before = await files(dir);
-  assert.deepEqual(DEFAULT_CAPTURE_NAMES, ["Untitled", "Untitled capture", "New page"]);
-  const bodies = DEFAULT_CAPTURE_NAMES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`, `${name}\u0085`]);
+  assert.deepEqual(DEFAULT_TITLES, ["Untitled", "Untitled capture", "New page"]);
+  const bodies = DEFAULT_TITLES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`, `${name}\u0085`]);
   refusedAsEmpty(await noteNew(dir, ...bodies.map((body, index) => capture(index, body))), bodies.map((_, index) => index));
   assert.deepEqual(await files(dir), before);
 });
