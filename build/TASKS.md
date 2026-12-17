@@ -724,7 +724,7 @@ CC-588 hands this table to the release owner.
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | with CC-270 | `todo` |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `done` (#764) |
-| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
+| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `done` (#766) |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `todo` |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
@@ -877,7 +877,7 @@ CC-588 hands this table to the release owner.
 - A run that behaves is recorded as before.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `in progress`
+### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `done` (#766)
 **Release:** 0.22.0
 **Changelog:** Two scheduled runs that find the same abandoned lock start the agent once, and neither removes the lock of the run that goes on, on macOS and Windows.
 **Output:** With CC-589. `run-due` reads an abandoned lock, removes it and creates its own in separate steps, so a second runner may remove its successor's lock. First a deterministic test with two processes, both held until each has seen the same abandoned lock. The implementation changes only if the test confirms the race. In that case ownership changes are serialized, eligibility is checked again after the lock is taken, and uncertain ownership stops the run. The test stays either way.
