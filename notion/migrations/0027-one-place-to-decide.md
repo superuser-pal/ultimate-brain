@@ -14,6 +14,8 @@
 
 **Nothing is deleted.** An archived database keeps every row and page: it moves to **Archive** (on System), out of Brain Data, so Brain Assistant and the brain no longer read it. The relations to it and the views of it are removed; what they showed stays in your brain, in Git. The template's copy is the exception: it has no brain and nothing to keep, so the template deletes its Review database instead of archiving it, and its copy has no Decisions or Questions database.
 
+**Which CLI runs it (from 0.22.0, CC-347).** Its plan and apply steps (A1 and B1: `brain sync plan` with the Review or the Questions read, then `brain sync apply`) need a 0.16.x CLI: 0.22.0 removed those two reads. A brain that still has `notion.databases.review` or `notion.databases.questions` in `brain.json` is refused by `brain upgrade` and `brain sync plan` of 0.22.0 and later with `MIGRATION_0027_FIRST`. Install the latest 0.16.x (`npm install -g ultimate-brain@0.16`), run this migration with it, then install the newer version again and run `brain upgrade`. The steps below are written for that 0.16.x CLI.
+
 Run this migration after `brain upgrade` has put 0.16.0 in place, in an attended session (never from a schedule), in the order below: part A, then part B, then part C, then the last steps. Part A's, part B's and part C's brain steps run only in a space connected to a brain; **the template's copy** (no brain) skips them and does the Notion steps alone, except that the template deletes the Review database, with its Example Review row, instead of archiving it; the template's copy has no Decisions or Questions database and none of their Example rows.
 
 Who does each step:

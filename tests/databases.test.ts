@@ -345,3 +345,132 @@ test("the registry's commands open no connection, and no file of src/ imports a 
   assert.ok(files.length > 100);
   for (const file of files) assert.doesNotMatch(await readFile(join(root, file), "utf8"), network, file);
 });
+
+const PERSONAL = "area-7k2m9q4x";
+const PERSONAL_PAGE = "2b3c4d5e-6f70-4a8b-9c0d-1e2f3a4b5c6d";
+const ROW_ID = "5e6f7081-92a3-4b4c-8d5e-6f708192a3b4";
+
+async function personalArea(dir: string, notion = `notion: ${PERSONAL_PAGE}\n`): Promise<void> {
+  await writeFile(join(dir, "areas/personal.md"), `---\nid: ${PERSONAL}\ntype: area\ntitle: Personal\nsummary: Home and family.\nlifecycle: reviewed\ncreated: 2026-09-15\nupdated: 2026-09-15\n${notion}---\n\nHome and family.\n`);
+}
+
+async function connectedClients(w: World): Promise<void> {
+  await personalArea(w.dir);
+  await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID);
+  await w.connect("clients", "source", { map: CLIENTS_MAP, never: ["x"] });
+  await w.edit((config) => { config.databases[0].check = { state: "passed", at: "2026-12-06T09:00:00Z" }; });
+  assert.equal((await w.run("switch", "on", "database:clients")).json.ok, true);
+}
+
+test("change moves a connected database to another Area: Your structure and the next pull's captures take it, and its mapping, tag check and switch stay", async (context) => {
+  const w = await world(context);
+  await connectedClients(w);
+  const before = (await w.config()).databases[0];
+  const changed = await w.run("database", "change", "clients", "--area", PERSONAL);
+  assert.deepEqual(changed.json.data, { name: "clients", action: "changed", state: "source" });
+  const after = await w.config();
+  assert.deepEqual(after.databases, [{ ...before, area: PERSONAL }]);
+  assert.equal(after.settings.switches["database:clients"], "on");
+  assert.equal((await w.run("database", "change", "clients", "--area", PERSONAL)).json.data.action, "unchanged");
+
+  assert.equal((await w.run("index")).json.ok, true);
+  const agents = await readFile(join(w.dir, "AGENTS.md"), "utf8");
+  assert.ok(agents.includes(`- Clients (clients) — notion ${CLIENTS_ID} · under Personal — ${PERSONAL} ·`), agents);
+
+  const file = join(w.dir, "..", "listing.json");
+  await writeFile(file, JSON.stringify({ items: [{ id: ROW_ID, tags: ["checked"], values: { title: "Acme" } }] }));
+  const plan = await w.run("pull", "plan", "database:clients", "--input", file);
+  assert.equal(plan.json.ok, true, plan.stdout);
+  assert.deepEqual(plan.json.data.batches.map((batch: any) => batch.area), [PERSONAL]);
+});
+
+test("change sets the title, purpose and write setting, --write no becomes yes and back, and --project takes the place of an Area", async (context) => {
+  const w = await world(context);
+  await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID, "--offered");
+  const base = { name: "clients", title: "Clients", app: "notion", id: CLIENTS_ID, area: AREA, purpose: "Our clients: stage and owner", write: "no", state: "known", offered: "2026-12-07" };
+  assert.equal((await w.run("database", "change", "clients", "--write", "yes")).json.data.action, "changed");
+  assert.deepEqual((await w.config()).databases, [{ ...base, write: "yes" }]);
+  assert.equal((await w.run("database", "change", "clients", "--write", "no")).json.data.action, "changed");
+  assert.deepEqual((await w.config()).databases, [base]);
+
+  await w.run("database", "change", "clients", "--title", "  Customers ", "--purpose", "Who pays us", "--project", PROJECT);
+  const { area: _area, ...rest } = base;
+  assert.deepEqual((await w.config()).databases, [{ ...rest, title: "Customers", project: PROJECT, purpose: "Who pays us" }]);
+  assert.deepEqual(Object.keys((await w.config()).databases[0]), ["name", "title", "app", "id", "project", "purpose", "write", "state", "offered"]);
+});
+
+test("change refuses an Area that doesn't exist, a bad value, both places, no option, a name no entry has and an ignored entry, and writes nothing", async (context) => {
+  const w = await world(context);
+  await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID);
+  await w.run("database", "ignore", "old-crm", "--app", "notion", "--id", "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e", "--title", "Old CRM");
+  const before = await readFile(join(w.dir, "brain.json"), "utf8");
+  const change = (...args: string[]) => w.run("database", "change", ...args);
+
+  refused(await change("clients", "--area", "area-0000aaaa"), "UNKNOWN_ID");
+  refused(await change("clients", "--area", PROJECT), "UNKNOWN_ID");
+  refused(await change("clients", "--project", AREA), "UNKNOWN_ID");
+  refused(await change("clients", "--title", "Customers", "--area", "area-0000aaaa"), "UNKNOWN_ID");
+  refused(await change("clients", "--area", AREA, "--project", PROJECT), "USAGE", /not both/);
+  refused(await change("clients"), "USAGE", /say what to change/);
+  refused(await change("clients", "--write", "maybe"), "USAGE", /--write is no or yes/);
+  refused(await change("clients", "--purpose", "x".repeat(201)), "USAGE", /1 to 200/);
+  refused(await change("clients", "--title", " "), "USAGE", /--title must not be empty/);
+  refused(await change("clients", "--id", CLIENTS_ID), "USAGE");
+  refused(await change("other", "--write", "yes"), "DATABASE_NOT_FOUND");
+  refused(await change("old-crm", "--write", "yes"), "USAGE", /is ignored: .*brain database add old-crm/);
+  assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before);
+});
+
+test("change of a database about to be made returns its new parent page, and refuses a place with no Notion page", async (context) => {
+  const w = await world(context);
+  await w.run("database", "add", "clients", ...CLIENTS);
+  await personalArea(w.dir, "");
+  const before = await readFile(join(w.dir, "brain.json"), "utf8");
+  refused(await w.run("database", "change", "clients", "--area", PERSONAL), "PARENT_NOT_PUBLISHED");
+  assert.equal(await readFile(join(w.dir, "brain.json"), "utf8"), before);
+  await personalArea(w.dir);
+  const moved = await w.run("database", "change", "clients", "--area", PERSONAL);
+  assert.deepEqual(moved.json.data, { name: "clients", action: "changed", state: "known", parent: { type: "area", id: PERSONAL, notion: PERSONAL_PAGE } });
+  assert.deepEqual((await w.run("database", "change", "clients", "--purpose", "Who pays us")).json.data, { name: "clients", action: "changed", state: "known" });
+});
+
+test("remove takes an entry with no id off the list, and refuses a name no entry has", async (context) => {
+  const w = await world(context);
+  await w.run("database", "add", "books", ...BOOKS);
+  await w.run("database", "add", "clients", ...CLIENTS);
+  refused(await w.run("database", "remove", "other"), "DATABASE_NOT_FOUND");
+  refused(await w.run("database", "remove"), "USAGE");
+  const removed = await w.run("database", "remove", "clients");
+  assert.deepEqual(removed.json.data, { name: "clients", action: "removed", state: null });
+  assert.deepEqual((await w.config()).databases.map((entry: any) => entry.name), ["books"]);
+  refused(await w.run("database", "remove", "clients"), "DATABASE_NOT_FOUND");
+  assert.equal((await w.run("database", "add", "clients", ...CLIENTS, "--id", CLIENTS_ID)).json.data.action, "added", "a removed database may be registered again");
+});
+
+test("remove takes a connected entry and its switch off the list and leaves its captures, sources and notes as they were; lint passes", async (context) => {
+  const w = await world(context);
+  await connectedClients(w);
+  await w.run("switch", "on", "gmail");
+  const file = join(w.dir, "..", "notes.json");
+  await writeFile(file, JSON.stringify({ notes: [{ type: "source", title: "Acme", frontmatter: { source_key: `notion:${ROW_ID}`, kind: "row", pulled_by: "database:clients" }, body: "Stage: won\n" }] }));
+  const created = await w.run("note", "new", "--input", file);
+  assert.equal(created.json.ok, true, created.stdout);
+  const errors = async () => (await w.run("lint")).json.data.issues.filter((issue: any) => issue.severity === "error");
+  const errorsBefore = await errors();
+  const files = async () => Promise.all((await readdir(w.dir, { recursive: true })).filter((path) => !path.startsWith(".git") && path !== "brain.json").sort().map(async (path) => [path, await readFile(join(w.dir, path), "utf8").catch(() => null)]));
+  const before = await files();
+  const config = await w.config();
+
+  const removed = await w.run("database", "remove", "clients");
+  assert.deepEqual(removed.json.data, { name: "clients", action: "removed", state: null });
+  const after = await w.config();
+  assert.deepEqual(after.databases, []);
+  assert.deepEqual(after.settings.switches, { gmail: "on" });
+  const { databases: _d, settings: _s, ...rest } = config;
+  const { databases: _a, settings: _t, ...restAfter } = after;
+  assert.deepEqual(restAfter, rest);
+  assert.deepEqual(await files(), before);
+  assert.deepEqual(await errors(), errorsBefore);
+  assert.deepEqual(errorsBefore, []);
+  assert.ok(!(await w.run("lint")).json.data.issues.some((issue: any) => issue.rule === "database-registry"));
+});
