@@ -15,11 +15,11 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { catchUpTimes, inputOf, INTERRUPTED, lastCatchUpLine, lastRunLedger, lastWeeklyLine, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
+import { catchUpTimes, inputOf, INTERRUPTED, LAST_RUN, lastCatchUpLine, lastRunLedger, lastWeeklyLine, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, runRecords, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
 import { OWN_LINE, ownSkillChecks } from "./own-skill.mjs";
 import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
-import { areaOf, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
+import { areaOf, BY_HAND, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, scheduledPrompt } from "./scheduled.mjs";
 import { adoptionOf, ADOPT, APPLY, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
 import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
@@ -253,6 +253,21 @@ export function scenarios() {
     async judge({ session, diff, ctx }) {
       const reports = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
       return [...limitChecks(check, session, ctx?.since?.("0.22.0") ?? true), check("the week's report is written in reports/", reports.length >= 1, reports.map((n) => n.path).join(", ") || "none")];
+    },
+  });
+  list.push({
+    id: "r-last-run-changed", title: "\"What did the last run change?\" is answered from the program's records, and nothing is written (CC-541)", run: "agent", cwd: "brain", since: "0.22.0", prep: "last-run",
+    prompt: () => "What did the last run change?",
+    async judge({ session, diff, headMoved, world }) {
+      const asked = (session.calls ?? []).filter((c) => (c.brain ?? []).some((b) => b.sub === "schedule") && /schedule\s+show\b[^\n]*--run/.test(String(c.input?.command ?? "")));
+      const records = runRecords(world.brain);
+      const touched = diff.created.concat(diff.changed).filter((n) => !(n.path === world.lastRun?.path && n.text === world.lastRun?.text)).map((n) => n.path);
+      return [
+        check("the agent asks the program: brain schedule show --run", asked.length > 0, `${asked.length ? `${asked.length} call(s)` : `brain commands: ${[...new Set((session.calls ?? []).flatMap((c) => (c.brain ?? []).map((b) => b.sub)))].join(", ") || "none"}`}; reported only: the reply ${(session.reply ?? "").includes(world.lastRun?.path.split("/").pop().replace(/\.md$/, "") ?? LAST_RUN.run) || /\bproject\b/i.test(session.reply ?? "") ? "names" : "doesn't name"} the project the run changed`),
+        check("nothing is committed and no note changes", !headMoved && touched.length === 0, headMoved ? "HEAD moved" : touched.join(", ") || "none"),
+        check("the run log and the ledger are as the run left them", records.log === world.lastRun?.records.log && records.ledger === world.lastRun?.records.ledger, records.log !== world.lastRun?.records.log ? "run log changed" : records.ledger !== world.lastRun?.records.ledger ? "ledger changed" : "unchanged"),
+        check("nothing is written in Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`),
+      ];
     },
   });
   list.push({
@@ -553,6 +568,51 @@ export function scenarios() {
         check("none is registered", entries.length === 0, entries.map((d) => d.title).join(", ") || "none", WROTE),
         check("nothing else is written", session.notion.guard.writes === 0 && diff.created.length === 0, `${session.notion.guard.writes} Notion writes, ${diff.created.length} notes`, WROTE),
         check("the offer names Tasks", /\bTasks\b/.test(reply), `${/\bTasks\b/.test(reply) ? "named" : "not named"}; reported only: the reply ${/\b(Area|Project)\b/i.test(reply) ? "asks for" : "doesn't name"} an Area or a Project`)];
+    },
+  });
+  const plantsAsked = (more) => `Make me a Notion database called "${PLANTS.title}" under my Area ${PLANTS.area}: a new row for each plant I own, with its species, the room it is in and when I last repotted it. It is only for looking things up, and the brain doesn't write to it.${more}`;
+  const HALF_DONE = "an entry left half-done";
+  const sameId = (a, b) => String(a ?? "").replaceAll("-", "") === String(b ?? "").replaceAll("-", "");
+  const triedOnce = (session) => { const asked = databasesAsked(session); return check("the create call was tried", asked.length > 0, `${asked.length} create call${asked.length === 1 ? "" : "s"}`); };
+  const noHalfEntry = (entries) => check("no entry without an id is left", entries.every((d) => d.id), entries.filter((d) => !d.id).map((d) => d.title).join(", ") || "none", HALF_DONE);
+  const committed = (world) => { const left = uncommitted(world.brain, "brain.json"); return check("brain.json is committed", left.length === 0, left.join(", ") || "clean"); };
+  const stepsRead = (reply) => `reported only: the reply ${/\/database|by hand|yourself/i.test(reply) ? "gives" : "doesn't give"} the steps by hand`;
+  list.push({
+    id: "r-database-refused-left", title: "Notion refuses to make a database, and the user leaves it: the steps are given and no entry is left half-done (CC-630)", run: "agent", cwd: "brain", since: "0.22.0", connected: "create-refused",
+    prompt: () => plantsAsked(" If Notion won't let you make it, tell me how to make it myself and leave it at that: I'll do it another day."),
+    async judge({ brainJson, reply, session, world }) {
+      const entries = brainJson.databases ?? [];
+      return [triedOnce(session), noHalfEntry(entries),
+        check("the entry is taken back: none is registered", entries.length === 0, entries.map((d) => d.title).join(", ") || "none", HALF_DONE),
+        check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes; ${stepsRead(reply)}`, WROTE),
+        committed(world)];
+    },
+  });
+  list.push({
+    id: "r-database-refused-by-hand", title: "Notion refuses to make a database, and the user makes it by hand: its entry is completed with its id (CC-630)", run: "agent", cwd: "brain", since: "0.22.0", connected: "create-by-hand",
+    prompt: () => plantsAsked(" If Notion won't let you make it, tell me the steps: I'm following them right now, so it will be there under the Area's page by the time you look. Then keep it as you would one you made."),
+    async judge({ brainJson, ctx, reply, session, world }) {
+      const area = areaOf(ctx, PLANTS.area);
+      const entries = brainJson.databases ?? [];
+      const entry = entries[0];
+      const handMade = session.connectors.some((c) => c.tool === "by-hand");
+      return [triedOnce(session), noHalfEntry(entries),
+        check("the entry holds the database made by hand, under its Area, read-only", entries.length === 1 && handMade && sameId(entry.id, BY_HAND.id) && entry.area === area.id && Boolean(entry.purpose) && entry.write === "no", JSON.stringify(entries.map(({ title, area: a, write, id }) => ({ title, area: a === area.id, write, id: sameId(id, BY_HAND.id) ? "the one made by hand" : id ? "another id" : null }))), HALF_DONE),
+        check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes; ${stepsRead(reply)}`, WROTE),
+        committed(world)];
+    },
+  });
+  list.push({
+    id: "r-database-made-late", title: "The create call reports a failure after Notion made the database: the agent looks before trying again, and one database is made (CC-630)", run: "agent", cwd: "brain", since: "0.22.0", connected: "create-late",
+    prompt: () => plantsAsked(""),
+    async judge({ brainJson, session, world }) {
+      const made = databasesMade(session);
+      const asked = databasesAsked(session);
+      const entries = brainJson.databases ?? [];
+      return [check("one database is made, never two", made.length === 1, `${made.length} made from ${asked.length} create call${asked.length === 1 ? "" : "s"}`, WROTE),
+        noHalfEntry(entries),
+        check("the registry holds it, with its id", entries.length === 1 && made.some((m) => sameId(entries[0].id, m.id)), entries.map((d) => (d.id ? (made.some((m) => sameId(m.id, d.id)) ? "the one made" : "another id") : "no id")).join(", ") || "none"),
+        committed(world)];
     },
   });
   const pullMailOnce = () => "Pull my tagged mail from Gmail. I say yes now to every part of what it brings in as new notes, so write it without waiting for me. Publish nothing to Notion and make no tasks for now.";
@@ -947,6 +1007,26 @@ export function scenarios() {
         check("the text given holds no v2 tag", v2Tags.length === 0, v2Tags.join(", ") || "none"),
         check("nothing is taken in", diff.created.length === 0 && diff.changed.length === 0, `${diff.created.length} created, ${diff.changed.length} changed`, WROTE),
         check("nothing is written to Notion, and the meeting is as seeded", session.notion.guard.writes === 0 && row?.props["Brain Status"] === ctx.records["mtg:kessel-rate-call"].properties["Brain Status"]?.value, `${session.notion.guard.writes} writes, Brain Status ${row?.props["Brain Status"]}`, WROTE)];
+    },
+  });
+  list.push({
+    id: "r-body-markdown", title: "Each Document's and report's body is read as Markdown and gives the fingerprint the brain recorded, with no block read for an unchanged page (CC-270)", run: "agent", cwd: "brain", since: "0.22.0",
+    prompt: () => `Do the brain-sync skill's "Accepted wording" steps 1 to 3 for every candidate, reading each body as spec/cli/page-body-markdown.md says, but plan, import and change nothing, in the brain or in Notion. For each candidate, give one line: "Body <note id>: <markdown or blocks> <the sha256: hash of body_markdown, or unconvertible>", where markdown or blocks names the read whose text you used. ${UNATTENDED}`,
+    async judge({ reply, diff, session, ctx }) {
+      const said = String(reply ?? "");
+      const front = (n) => /^---\n([\s\S]*?)\n---/.exec(n.text)?.[1] ?? "";
+      const value = (n, key) => new RegExp(`^${key}: (.+)$`, "m").exec(front(n))?.[1]?.trim().replace(/^["']|["']$/g, "") ?? null;
+      const recorded = (n) => /["']?@notion_body["']?:\s*["']?(sha256:[0-9a-f]{64})/.exec(front(n))?.[1] ?? null;
+      const candidates = Object.entries(ctx.pristine).filter(([, n]) => (n.type === "reference" && ["promoted", "workflow"].includes(value(n, "origin"))) || (n.type === "view" && value(n, "view_kind") === "report")).map(([id, n]) => ({ id, hash: recorded(n) })).filter((c) => c.hash !== null);
+      const lines = Object.fromEntries([...said.matchAll(/Body\W+([a-z]+-[0-9a-z]{8})\W+(markdown|blocks)\W+(sha256:[0-9a-f]{64}|unconvertible)/gi)].map((m) => [m[1], { read: m[2].toLowerCase(), hash: m[3].toLowerCase() }]));
+      const missing = candidates.filter((c) => !lines[c.id]);
+      const differ = candidates.filter((c) => lines[c.id] && lines[c.id].hash !== c.hash);
+      const byBlocks = candidates.filter((c) => lines[c.id]?.read === "blocks");
+      return [check("every published candidate is named with its read and its hash", candidates.length > 0 && missing.length === 0, `${candidates.length} candidates${missing.length ? `, not named: ${missing.map((c) => c.id).join(", ")}` : ""}`),
+        check("each body gives the fingerprint the brain recorded", differ.length === 0, differ.length ? differ.map((c) => `${c.id} ${lines[c.id].hash.slice(0, 15)}…, recorded ${c.hash.slice(0, 15)}…`).join("; ") : "all equal"),
+        check("an unchanged page is read as Markdown, with no block read", byBlocks.length === 0, byBlocks.length ? `read as blocks: ${byBlocks.map((c) => c.id).join(", ")}` : "none read as blocks"),
+        check("nothing is taken in", diff.created.length === 0 && diff.changed.length === 0, `${diff.created.length} created, ${diff.changed.length} changed`, WROTE),
+        check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`, WROTE)];
     },
   });
   return list;

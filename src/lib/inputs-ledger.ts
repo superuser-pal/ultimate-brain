@@ -144,7 +144,16 @@ export async function readLedgers(root: string): Promise<LedgerFile> {
   }
 }
 
-const HELD_OPEN = new Set(["EPERM", "EACCES", "EBUSY"]);
+export function ledgerFileReadable(raw: string | null): boolean {
+  if (raw === null) return true;
+  try {
+    return isLedgerFile(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
+const HELD_OPEN =new Set(["EPERM", "EACCES", "EBUSY"]);
 const WAITS_MS = [20, 60, 180];
 const conflict = () => new BrainError("WRITE_CONFLICT", "The run ledger changed while this command ran: run the command again");
 

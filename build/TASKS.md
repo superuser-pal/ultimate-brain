@@ -141,19 +141,19 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 |---|---|---|---|---|
 | CC-529 | A program that reads and writes Notion: the spike and the decision on 0015 | `eval/`, a decision | now, with the test space to itself (it didn't start beside 0.20.0) | `todo` |
 | CC-528 | Plan 0.22.0 after its scope review | this plan | now for the rows that don't wait for CC-529; a second PR after its decision | `done` (#760) |
-| CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
+| CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `done` (#772) |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
-| CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `todo` |
+| CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `done` (#768) |
 | CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; then CC-270 and CC-543 on the same worker | `done` (#765) |
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-268 | `todo` |
 | CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `done` (#758) |
 | CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `done` (#753) |
-| CC-533 | Where the product's skills live: a decision | a decision | after CC-540 | `todo` |
+| CC-533 | Where the product's skills live: a decision | a decision | after CC-540 | `done` (#771) |
 | CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `done` (#763) |
 | CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `done` (#754) |
-| CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `todo` |
+| CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `done` (#762) |
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | part 1 after the spike's runs; part 2 after CC-529's decision | `todo` |
-| CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `todo` |
+| CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `done` (#769) |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
@@ -161,7 +161,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
-| CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `todo` |
+| CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `done` (#767) |
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
 | CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `todo` |
 | CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
@@ -201,7 +201,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **From [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16):** Notion says its local connection is no longer maintained and points to the hosted one. The decision says what the product does about it: which connection setup recommends, what a person connected with a token should do, and what an unattended run uses. This is settled from Notion's documents and what the trial shows, with no new connection.
 **Acceptance:** the result table is in the PR with the runs' files; both paths ran on the same seeded state (the reset before each); the decision records the author's answer and has its "Amended by" lines; no product code calls Notion; the leak and PR format checks pass.
 
-### CC-530 · One manifest of the Notion space, and the tables made from it (0142 §9) · `todo`
+### CC-530 · One manifest of the Notion space, and the tables made from it (0142 §9) · `done` (#772)
 **Release:** 0.22.0
 **Changelog:** development only: the Notion space's databases, properties and who writes each are described in one file, and the tables kept by hand are generated from it.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10), two languages:** each database, property and option has a fixed key, with its English label beside it, and the code reads keys. Español's name map (0106 §5) is then a second label in the same file. The reviewer walks one property given a Spanish label on a synthetic manifest: no code changes, and English output is the same.
@@ -219,7 +219,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Acceptance:** tests: a row not sent is unchanged in the plan; a row edited after the cut-off is planned as now; a missing cut-off asks for a full read; a fork PR for brain-sync and brain-catch-up; `npm test`, `npm run typecheck`, `npm run test:scripts`, `npm run test:package` and the leak check pass.
 **Held by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) (2026-11-18):** after 1.0 unless the beta shows the need (its `**Release:**` was 1.0.0; the rest of the row is as recorded). `scripts/release.mjs` ships only the rows whose Release is the version it cuts, so this row ships in no release until a planning task gives it one.
 
-### CC-270 · Page bodies are read as Markdown, not as blocks · `todo`
+### CC-270 · Page bodies are read as Markdown, not as blocks · `done` (#768)
 **Release:** 0.22.0
 **Changelog:** a sync reads a Document's or report's Notion text as Markdown, a fraction of the size of its blocks.
 **Moved:** from after 1.0 (0106 §9) to 0.22.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10): page bodies read as Markdown are part of sync in code, with CC-404; this row's rules are unchanged. The Held line below is history.
@@ -248,12 +248,14 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9, after CC-499 (which counts the block and each skill's main file). It doesn't wait for the author's answer on CC-500, which moved to 0.23.0 (0162). The end-to-end runner records, per scenario and agent, the skill and reference files read and their words; one baseline file holds the totals and only goes down; each rule that 0.20.0 moved into the program (CC-510, CC-511, CC-513) gets its cut to one line written ready in the PR (file, old text, new text) for 0.22.0's one fork release, which a later row makes (as CC-527 did in 0.21.0); this task doesn't touch the fork or `.agents/skills`. Text a migration still needs stays until its condition holds.
 **Acceptance:** the PR prints the table (scenario, agent, files, words); the check fails on a fixture one file over; the cuts for CC-510, CC-511 and CC-513 are written ready in the PR body; they go into 0.22.0's fork release, and when it is vendored the baseline is lowered with `update`, checked by that fork release's row; no scenario that passed fails; the leak and PR format checks pass.
 
-### CC-533 · Where the product's skills live: a decision (0142 §9) · `todo`
+### CC-533 · Where the product's skills live: a decision (0142 §9) · `done` (#771)
 **Release:** 0.22.0
 **Changelog:** development only: whether the brain's skills stay in their own repository or move into this one is decided, with the count of releases each way.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10):** the same decision answers whether the brain's rules and skills can also reach an agent as an Agent Plugin without a second source of truth, from the vendors' pages of the day, each with the date read.
 **Output:** planning only, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9. The skills are written in the fork and vendored here as a hashed snapshot (skills-delivery §9); in 33 days the fork had 33 releases. The row puts to the author, with a worked example of one change each way: keep the fork; move `brain/` into this repository and publish the standalone copy from it; or keep the fork and release it only with a product release. It records the answer in a decision; a change to skills-delivery is its own row.
 **The author's answer (2026-12-17, CC-528's scope review):** settled in this row, not at the scope review: "after CC-540 has merged, with three real changes from the fork's log costed out each way."
+**The costing (2026-12-17):** in [0168](../decisions/0168-where-the-product-s-skills-live.md): CC-562, CC-561 and CC-527 costed each way; (b), one repository, recommended.
+**The author's answer (2026-12-17):** "Option (b): move brain/ into this repository and publish the standalone copy from it at each product release. The move is a 0.23.0 row, placed before 0.23.0's skills row. 0.22.0's fork release, CC-638, still goes through the fork as planned. On the Agent Plugin: the skills could reach an agent as a plugin with no second copy, but the rules can't, so it is not wanted before 1.0.0." Recorded in 0168 §4, Accepted; the move is CC-642; the Agent Plugin gets no row.
 **Acceptance:** the options are costed on three real changes from the fork's log (files touched, PRs, releases); the author's answer is recorded; the decision has its "Amended by" lines; only Markdown changes; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ### CC-347 · Delete the Review and Questions transition code now that 0027 retired their databases · `done` (#753)
@@ -277,7 +279,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. It opens with a table: each skill of the vendored snapshot, and the scenario that runs it. On 2026-12-10 the list named none for `brain-reflect`, `brain-repos`, `brain-notion-change`, `brain-workflow-adopt` and `brain-howto`. Each skill without one gets one scenario of its main use, read from state and not from a reply's words (0118 §5), on the reference brain and, where it needs Notion, the one test space through the guard. `since` is 0.22.0, so the short check runs them in Claude Code and the functional test in both agents. It is merged before CC-530 generates the skills' tables and before any move CC-533 decides, so those changes are checked against it.
 **Acceptance:** the table has no empty line, or says why a skill can't have a scenario; each new scenario fails on a planted fault and passes without it; no copy of the template, new connection or new token (0118); the seed's other expectations are unchanged; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-541 · "What did the last run change?" (0144 §7) · `todo`
+### CC-541 · "What did the last run change?" (0144 §7) · `done` (#762)
 **Release:** 0.22.0
 **Changelog:** Ask "what did the last run change?" and the brain lists the notes and pages it wrote, the questions it left and what it didn't get to.
 **Output:** contract first, then code, per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7, from what 0.20.0 records: the run ledger (CC-513), the run log and the run's commits. One read-only command, for the last run or one you name: the notes changed, the Notion pages written, the questions raised, the inputs left with their reason, and how to undo what can be undone. It adds no record of its own. A withheld note is shown by its type and id (eligibility.md §6). The skill text that answers the question goes in 0.22.0's fork release.
@@ -289,10 +291,11 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** from `dogfood` issues #574 and #579. (1) **#574's three questions first,** on the test space's Scratch page through the guard: which Notion connections can write inside a toggle; what sync records when the write fails; what the retry costs on every catch-up. Then the fix, contract first where sync's record changes: the Brief is written once, or the failure is a keyed problem in `brain status` with its fix and is not tried again until something changes. (2) **#579:** every skill that updates or moves blocks carries the three warnings already in `notion/migrations/README.md` (the update tool's body shape, its `archived` default, two databases of one name), or stops using that tool. If CC-529's decision lets the program write properties, part 2 covers only the writes left to the agent.
 **Acceptance:** the three answers are in the PR with the calls made; a test or a scenario shows a Brief that can't be written is named once and not retried; the skills that call the block tools are listed, each with its line; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-543 · A PDF's full text reads as a document in Notion (#575) · `todo`
+### CC-543 · A PDF's full text reads as a document in Notion (#575) · `done` (#769)
 **Release:** 0.22.0
 **Changelog:** The full text of a PDF kept as a Document reads as paragraphs and tables in Notion, without page markers.
 **Output:** from `dogfood` issue #575, contract first. The page markers are found (the extraction or the write), and whether a citation or a passage id reads them: if one does, they stay in the brain and out of the page. Lines broken by the PDF's layout are joined into paragraphs; a table is written as a table or named as not kept; lines a scan garbled are left out or flagged. With CC-270 and CC-404, which change how page bodies are read and written. The original stays in the brain, and its text is not rewritten.
+**The author's answers (2026-12-17):** a line a scan garbled is left out of the Notion page, which ends with one line saying how many and that the brain keeps them; a Document converted from a PDF by MarkItDown opens with one line saying that it doesn't keep the PDF's tables.
 **Acceptance:** synthetic PDFs (a long text, a table over several columns, a scan) give the expected page body; no marker shows; a citation made before the change still finds its passage; a Document already published changes only when it is refreshed; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-552 · Codex's unattended runs pass: Notion replies saved word for word, the ingest packs and the weekly finished: the rest of CC-487 · `todo`
@@ -384,7 +387,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** contract first, per [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §2. `spec/cli/database.md` gains a way to change a registered entry's Area or Project, title, purpose and write setting, and one to remove an entry, with or without an id. Then `src/`, its tests, and the fork's line in brain-connect-notion's `references/databases.md`. The contract settles the names of the commands; what a change does to a connected entry's mapping and tag check (default: nothing, they stay); and what removing does to its switch (default: it goes with the entry) and to its one offer (default: a removed database may be offered again, an ignored one may not). Notion is never touched.
 **Acceptance:** tests: a changed Area is in "Your structure" after `brain index` and is the default of the next pull's captures; `--write no` becomes `yes` and back; an Area that doesn't exist is refused and nothing is written; an entry with no id is removed; removing a connected entry leaves its captures, sources and notes as they were, and `brain lint` passes; a name no entry has is refused; the Windows CI job passes; `npm test`, `npm run typecheck`, the leak and PR format checks pass.
 
-### CC-630 · Creating a database is shown on Notion, and a failure leaves nothing half-done (0167 §2) · `todo`
+### CC-630 · Creating a database is shown on Notion, and a failure leaves nothing half-done (0167 §2) · `done` (#767)
 **Release:** 0.22.0
 **Changelog:** When your agent can't make a database in Notion, it says so, tells you how to make it, and leaves nothing half-done.
 **Output:** first the fact: in the test space, under its Scratch page and through its guard, what the local connection's create tool does under a page, and from Notion's documents, what the hosted one does. Then `spec/capture-and-review.md` §14.9.2 and the fork's `references/databases.md`: the agent uses the tool its connection has; with none, or when it fails, it gives the steps to make the database by hand and records the id afterwards, or removes the entry (CC-629) when the user stops. After an unclear failure it looks for the database before it tries again, so that none is made twice. The notes that say what the local connection can't do (`notion/migrations/README.md`, `docs/notion-space-design.md`, `docs/releasing.md`) are brought in line with what is found.
@@ -464,11 +467,14 @@ One lock serves these records, and CC-590's if CC-590 changes its lock. It behav
 
 **Added by [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md) (the author, 2026-12-16), by explicit roadmap change:** what a finished task taught you is offered at catch-up (CC-624).
 
+**Added by [0168](../decisions/0168-where-the-product-s-skills-live.md) (the author, 2026-12-17):** the brain's skills move into this repository (CC-642), after CC-534 and before any row here changes a skill; from then those rows edit `brain/` where they say "the fork".
+
 **Added by the architecture review (CC-579, 2026-12-16).** CC-593 to CC-597 join the functional test and its handoff. They stay in the release if the features above shrink.
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
 | CC-534 | Plan 0.23.0 after its scope review | this plan | first, after 0.22.0 is released | `todo` |
+| CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `todo` |
 | CC-378 | Contracts for reports, "Think it through" and the weekly row's new lines, less the quote check | `spec/` | after CC-534 | `todo` |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
 | CC-406 | Obsidian's checks, then its contract | `spec/setup.md`, `spec/schema.md`, the `brain.json` schema | after CC-534 | `todo` |
@@ -511,6 +517,12 @@ One lock serves these records, and CC-590's if CC-590 changes its lock. It behav
 **CC-563 · Functional run.** Schedule CC-564's twelve questions as final answers in fresh sessions in both agents. Compare citations, completeness, clarification, omissions, privacy and cost. For dropped parts try a search per part in the skills fork before changing ranking. Ask for ambiguous dates. Consider a time filter only for repeated misses with known dates. CC-541 covers run history alone.
 **Architecture review (AR-02, AR-15, AR-17, AR-18, AR-19).** The release placement of CC-593 to CC-597 is settled, so the review only puts them in order. They are part of the functional test and its handoff and don't shrink with the features at the end of the list. Confirm CC-595's supported combinations against the vendors' pages of the day, place the scheduled pull CC-461 moved here, and give CC-596's guide lines to this release's guides and fork rows. Decide from the functional test whether unattended Codex is validated (AR-09).
 **Acceptance:** each moved row is confirmed, changed by a decision or dropped by one; each answer is recorded with the author's words; the release has its fork-release row and its comment-sweep row if comments remain (0132); only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-642 · The brain's skills move into this repository, and the release publishes the standalone copy (0168) · `todo`
+**Release:** 0.23.0
+**Changelog:** development only: the brain's skills are written in this repository's `brain/`, and each product release publishes the standalone copy to the public skills repository; nothing changes in a brain.
+**Output:** per [0168](../decisions/0168-where-the-product-s-skills-live.md) §4, contract first, then code, in separate commits. **Contract:** `spec/skills-delivery.md` §9 and §10 say where skills are written (`brain/<name>/` here), how the snapshot is built from it, and how the fork receives the copy; §9.5's fork PR, tag and vendoring steps go, and a skill change is one product PR. **Move:** the fork's `brain/` and `snapshot.config.json` at the commit of the last vendored release, with the checks that guard them (the skills style check, the leak check's coverage, the impact declaration where it still applies), byte for byte, so the first snapshot built here has the vendored release's integrity. **Retire:** `scripts/vendor-skills.mjs`, its tests and the vendored snapshot's never-edited check, replaced by a check that `.agents/skills/` is the build of `brain/`. **Release:** `release.mjs` builds the snapshot from `brain/` and publishes it as a `brain-v` release of the public repository, with its `Integrity:`, `Tarball-SHA256:` and `CLI:` lines, and writes its `brain/` there; a brain's pin keeps the name `ultimate-brain-skills` and its hash. The fork keeps the upstream general skills and its upstream sync. `AGENTS.md`'s Layout and Conventions lines, `docs/releasing.md` and the reviewer's fork-diff rule follow. 0.22.0's fork release, CC-638, is not changed by this row.
+**Acceptance:** the contract is merged before the code; the first snapshot built from `brain/` has the same integrity as the last vendored release; a skill edit fails no check that a vendored snapshot used to need, and an edit of `.agents/skills/` by hand still fails; `release.mjs` on a candidate publishes the `brain-v` release and a brain upgraded with it keeps its pin's name; no other 0.23.0 row edits a skill before this merges; macOS and Windows build the same snapshot bytes; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ### CC-378 · Contracts for reports, "Think it through", the ingest's three marks and the weekly row's new lines (0112 §7 to §13) · `todo`
 **Release:** 0.23.0

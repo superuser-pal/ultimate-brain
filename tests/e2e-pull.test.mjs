@@ -116,6 +116,8 @@ test("the skill's conversion of a Markdown read: blocks, lists, toggles, dates, 
   assert.equal(convertMarkdown("").body_markdown, "");
   assert.deepEqual(convertMarkdown("<table>\n<tr><td>a</td></tr>\n</table>"), { body_markdown: null, unconvertible: true, pending_revision: false, pending_refresh: false });
   assert.equal(convertMarkdown("At <mention-date start=\"2026-11-14\" startTime=\"10:30\" timeZone=\"Europe/Madrid\"/>").unconvertible, true, "a named zone is never worked out from memory");
+  assert.equal(convertMarkdown("1. Plan \\[s1\\] {color=\"blue\"}\n2. Ship\n```js\nconst a = [1];\nlet b = 2;\n```\n<callout icon=\"💡\">\n\tCheck <span underline=\"true\">it</span><br>now\n</callout>").body_markdown, "1. Plan [s1]\n1. Ship\n\n```js\nconst a = [1];\nlet b = 2;\n```\n\n> 💡 Check it\nnow\n", "as spec/cli/page-body-markdown.md converts a v1 reply");
+  for (const blockRead of ["## Notes {toggle=\"true\"}\n\tInside", "<callout icon=\"💡\">\n\tTwo\n\tlines\n</callout>", "#### Four"]) assert.equal(convertMarkdown(blockRead).unconvertible, true, blockRead);
 });
 
 test("sync-pull sets aside only the goals' Progress the space computes", () => {
