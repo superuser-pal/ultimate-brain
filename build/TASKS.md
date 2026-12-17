@@ -715,7 +715,7 @@ CC-588 hands this table to the release owner.
 | CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; with CC-270 | `todo` |
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-528 | `todo` |
 | CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `todo` |
-| CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `todo` |
+| CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `done` (#753) |
 | CC-533 | Where the product's skills live: a decision | a decision | any time | `todo` |
 | CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `todo` |
 | CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `todo` |
@@ -802,7 +802,7 @@ CC-588 hands this table to the release owner.
 **Output:** planning only, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9. The skills are written in the fork and vendored here as a hashed snapshot (skills-delivery §9); in 33 days the fork had 33 releases. The row puts to the author, with a worked example of one change each way: keep the fork; move `brain/` into this repository and publish the standalone copy from it; or keep the fork and release it only with a product release. It records the answer in a decision; a change to skills-delivery is its own row.
 **Acceptance:** the options are costed on three real changes from the fork's log (files touched, PRs, releases); the author's answer is recorded; the decision has its "Amended by" lines; only Markdown changes; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-347 · Delete the Review and Questions transition code now that 0027 retired their databases · `in progress`
+### CC-347 · Delete the Review and Questions transition code now that 0027 retired their databases · `done` (#753)
 **Release:** 0.22.0
 **Changelog:** `brain sync plan` no longer has `--review-transition` or `--questions-transition`; a brain that still has its Review or Questions database (migration 0027 not run) is told to run 0027 with 0.16.x before upgrading further.
 **Moved:** from 1.0.0 to 0.22.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10): the transition code is removed in the release that works on sync; this row's rules are unchanged.
