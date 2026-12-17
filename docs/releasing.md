@@ -110,7 +110,7 @@ NOTION_TOKEN=… node eval/guard/guard.mjs GET /pages/<id>
 NOTION_TOKEN=… node eval/guard/guard.mjs PATCH /data_sources/<id> --body change.json
 ```
 
-A refused call prints `refused: <why>` and is never sent; `calls.log` in `~/.ub-test-space` lists every call. The by-hand steps (buttons, views, page layouts, page templates) are left: the API can't make them, the run reads none of them, and the author meets them in their own space (step 6). A step for the template's copy only, such as its Example rows, is left too: the seed has its own rows. When the release has no migration, skip to *b*.
+A refused call prints `refused: <why>` and is never sent; `calls.log` in `~/.ub-test-space` lists every call. A step that makes a database is sent as `POST /databases` with its page as parent, through the guard like any create, and never through the local Notion MCP's `API-create-a-data-source`, which takes only a database as parent ([notion-space-design.md](notion-space-design.md) §3.20, "What the API can build"). The by-hand steps (buttons, views, page layouts, page templates) are left: the API can't make them, the run reads none of them, and the author meets them in their own space (step 6). A step for the template's copy only, such as its Example rows, is left too: the seed has its own rows. When the release has no migration, skip to *b*.
 
 *b. The reset.* With the space at the seed's template version, the reset writes every row of the seed:
 

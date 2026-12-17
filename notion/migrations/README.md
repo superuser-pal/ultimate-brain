@@ -17,7 +17,7 @@ Run them in number order, once each. The `brain-notion-change` skill writes them
 <a prompt that changes only this, and says to keep everything else>
 
 ## By hand
-<steps Notion AI can't do reliably, e.g. adding a select option>. Creating a database is one of them with the local Notion MCP, which has no tool for it: a migration gives the user a Notion AI prompt for it and runs it before the agent steps that need the new database. The agent creates it instead with the hosted Notion MCP's tool, or through the REST API with an integration token (0014 shows how)
+<steps Notion AI can't do reliably, e.g. adding a select option>. Creating a database is one of them with the local Notion MCP: its only create tool, `API-create-a-data-source`, sends `POST /v1/data_sources` with a page as parent, and Notion's reference gives that call only a database parent (it adds a data source to a database that exists; the test-space check of CC-630 says what Notion answers). A migration gives the user a Notion AI prompt for it and runs it before the agent steps that need the new database. The agent creates it instead with the hosted Notion MCP's tool, or through the REST API with an integration token (0014 shows how)
 
 ## Undo
 <for each step above, what puts it back and who does it, or that it can't be undone; from 0.21.0>
