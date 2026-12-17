@@ -863,7 +863,7 @@ CC-588 hands this table to the release owner.
 - A test holds a scheduled weekly review's `limits.json` with the same hook and its prompt naming the run's folder as its pull folder, and the hook command writes the weekly's reply there.
 - At 0.22.0's short check, `r-scheduled-catch-up` passes in Claude Code: the drop-folder file is taken in and moved to `processed/`, and what was taken in has its Inbox row.
 
-### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `todo`
+### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `in progress`
 **Release:** 0.22.0
 **Changelog:** A scheduled run saves your unsaved changes first, doesn't start when it can't read your brain's state, and checks what it changed even when it fails or runs out of time.
 **Output:** Mandatory for 0.22.0. Contract first in `spec/cli/run-due.md` and `spec/cli/schedule.md`, then `src/commands/run-due.ts` and `src/lib/write-list.ts`. Today the agent is launched even when the baseline can't be read, and a timed-out run skips the check of what it wrote.
