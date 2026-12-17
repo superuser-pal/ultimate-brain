@@ -21,6 +21,9 @@ import { chosenScenarios, parseArgs } from "../eval/e2e/run.mjs";
 import { readRows } from "../eval/e2e/lib/space.mjs";
 import { replyLine } from "../eval/e2e/lib/notion-mcp.mjs";
 import { collect, trialTable } from "../eval/notion-trial/report.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const A = "2026-12-01";

@@ -67,6 +67,7 @@ export const READING_COMMANDS: readonly string[] = [
   "pull plan",
   "skills changes",
   "migration show",
+  "notion check",
 ];
 
 export const ANSWER_COMMANDS: readonly string[] = ["query", "reflect", "recall"];

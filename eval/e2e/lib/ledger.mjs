@@ -101,3 +101,30 @@ export function catchUpTimes(brain, since) {
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}\.md$/.test(f)).sort() : [];
   return files.flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n")).map((l) => /^- (\S+Z) catch-up /.exec(l)?.[1]).filter((t) => t && t >= since);
 }
+
+export const LAST_RUN = { run: "run-e2e00002", ledger: "led-e2e00003", line: "A line the last run wrote." };
+
+export function prepLastRun({ brain, ctx, commit, now }) {
+  const stamp = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const start = Math.ceil(now.getTime() / 1000) * 1000 + 1000;
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(0, start - Date.now()));
+  const project = readdirSync(join(brain, "projects"), { recursive: true }).map(String).filter((path) => path.endsWith(".md") && /^type: project$/m.test(readFileSync(join(brain, "projects", path), "utf8"))).sort()[0];
+  if (project === undefined) throw new Error("the reference brain has no project for the last run to change");
+  const file = join(brain, "projects", project);
+  writeFileSync(file, `${readFileSync(file, "utf8").trimEnd()}\n\n${LAST_RUN.line}\n`);
+  const sha = commit("catch-up: the last run's one change");
+  const end = Date.now() + 1000;
+  const slot = stamp(start - 60_000);
+  const key = rowKey(ctx, LEFT_OUT_ROW);
+  const input = { key, kind: "row", place: "notion", at: stamp(start), before: null, outcome: "deferred", reason: "budget" };
+  const ledger = { id: LAST_RUN.ledger, mode: "unattended", only: null, slot, attempts: [stamp(start)], touched: stamp(end), snapshot: null, places: { notion: { state: "listed" } }, inputs: { [`inp-${createHash("sha256").update(key).digest("hex").slice(0, 12)}`]: input }, steps_failed: [], finished: stamp(end), logged: true, counts: { inputs: 0, left: 1, skipped: 0, open: 0, failed: 0 } };
+  mkdirSync(join(brain, "_runs"), { recursive: true });
+  writeFileSync(join(brain, "_runs", "inputs.json"), `${JSON.stringify({ version: 1, ledgers: [ledger] }, null, 2)}\n`);
+  writeFileSync(join(brain, "_runs", "catch-up.json"), `${JSON.stringify({ version: 1, job: "catch-up", bound: null, dismissed_to: null, runs: [{ id: LAST_RUN.run, slot, started: stamp(start), ended: stamp(end), outcome: "complete", nothing: false, says: "One note changed, one row left for the next run." }] }, null, 2)}\n`);
+  return { sha, path: `projects/${project.split("\\").join("/")}`, text: readFileSync(file, "utf8") };
+}
+
+export function runRecords(brain) {
+  const read = (name) => { try { return readFileSync(join(brain, "_runs", name), "utf8"); } catch { return null; } };
+  return { log: read("catch-up.json"), ledger: read("inputs.json") };
+}

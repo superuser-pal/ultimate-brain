@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { createGuard, loadSpace, Refused, repeatable, RETRIES, TIMEOUT_MS } from "../eval/guard/guard.mjs";
 
 const id = (n) => n.toString(16).padStart(32, "0");
@@ -282,4 +283,15 @@ test("a removal retried after it reached Notion takes an archived reply as done;
     await assert.rejects(v.guard.call(method, method === "DELETE" ? `/blocks/${ROOT}` : `/pages/${ROOT}`, body), /400/, why);
     assert.match(v.marked().at(-1), /^FAILED /, why);
   }
+});
+
+test("the guard sends the API version it is given, and its command refuses one that isn't a date", async () => {
+  const headers = [];
+  const guard = createGuard({ root: ROOT, token: "t", base: "https://notion.test/v1", pause: 0, version: "2025-09-03", fetchImpl: async (url, init) => { headers.push(init.headers["Notion-Version"]); return { ok: true, status: 200, json: async () => ({ object: "page", id: ROOT, parent: { type: "workspace", workspace: true } }), headers: new Map() }; } });
+  await guard.call("GET", `/pages/${ROOT}`);
+  assert.deepEqual([...new Set(headers)], ["2025-09-03"]);
+  const cli = join(import.meta.dirname, "..", "eval", "guard", "guard.mjs");
+  const r = spawnSync(process.execPath, [cli, "GET", `/pages/${ROOT}`, "--notion-version", "latest"], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: "" } });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /--notion-version <date>/);
 });
