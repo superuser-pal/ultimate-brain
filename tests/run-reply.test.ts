@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -55,11 +55,10 @@ const hookArgs = (limits: ReturnType<typeof limitsFor>) => limits.hooks!.PostToo
 
 test("limits.json carries the reply hook in exec form, the same on macOS and Windows, beside the save rule (CC-636)", () => {
   const cases = [
-    { files: "/private/var/folders/x/T/ultimate-brain-run-a1b2c3d4/files", node: "/usr/local/bin/node", script: "/usr/local/lib/node_modules/ultimate-brain/bin/brain.js", rule: "Edit(//private/var/folders/x/T/ultimate-brain-run-a1b2c3d4/files/**)", replies: "/private/var/folders/x/T/ultimate-brain-run-a1b2c3d4/files/notion/replies" },
-    { files: "C:\\Users\\jo doe (work)\\AppData\\Local\\Temp\\ultimate-brain-run-a1b2c3d4\\files", node: "C:\\Program Files\\nodejs\\node.exe", script: "C:\\Users\\jo doe (work)\\AppData\\Roaming\\npm\\node_modules\\ultimate-brain\\bin\\brain.js", rule: "Edit(//c/Users/jo doe (work)/AppData/Local/Temp/ultimate-brain-run-a1b2c3d4/files/**)", replies: null },
+    { files: "/private/var/folders/x/T/ultimate-brain-run-a1b2c3d4/files", node: "/usr/local/bin/node", script: "/usr/local/lib/node_modules/ultimate-brain/bin/brain.js", rule: "Edit(//private/var/folders/x/T/ultimate-brain-run-a1b2c3d4/files/**)", into: "/private/var/folders/x/T/ultimate-brain-run-a1b2c3d4/files/notion/replies" },
+    { files: "C:\\Users\\jo doe (work)\\AppData\\Local\\Temp\\ultimate-brain-run-a1b2c3d4\\files", node: "C:\\Program Files\\nodejs\\node.exe", script: "C:\\Users\\jo doe (work)\\AppData\\Roaming\\npm\\node_modules\\ultimate-brain\\bin\\brain.js", rule: "Edit(//c/Users/jo doe (work)/AppData/Local/Temp/ultimate-brain-run-a1b2c3d4/files/**)", into: "C:\\Users\\jo doe (work)\\AppData\\Local\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion\\replies" },
   ];
-  for (const { files, node, script, rule, replies } of cases) {
-    const into = replies ?? join(files, "notion", "replies");
+  for (const { files, node, script, rule, into } of cases) {
     assert.deepEqual(limitsFor(files, { node, script }), {
       permissions: { blockWritesOutsideWorkingDirectories: true, allow: [rule] },
       hooks: { PostToolUse: [{ matcher: "mcp__notion__.*", hooks: [{ type: "command", command: node, args: [script, "run-due", "reply", "--into", into], timeout: 120 }] }] },
@@ -98,7 +97,7 @@ test("the prompt names the replies folder, says the replies are there, and lists
   const folder = { files: "/T/ultimate-brain-run-a1b2c3d4/files", replies: "/T/ultimate-brain-run-a1b2c3d4/files/notion/replies", hooked: true };
   const catchUp = runPrompt("catch-up", "catch up unattended", folder);
   assert.ok(catchUp.startsWith("catch up unattended. "), catchUp);
-  for (const part of ["Each Notion reply is saved for you by the product, in /T/ultimate-brain-run-a1b2c3d4/files/notion/replies", "jq -c . <file> > /T/ultimate-brain-run-a1b2c3d4/files/notion/<name>", "Never write a reply with the file tools.", "List the drop folder with brain inputs list, without --only or --file, never with ls."]) {
+  for (const part of ["Each Notion reply is saved for you by the product, in /T/ultimate-brain-run-a1b2c3d4/files/notion/replies", "Copy each to the name brain-sync step 3 gives, in /T/ultimate-brain-run-a1b2c3d4/files/notion, with brain run-due reply --name <name> <file>.", "Never write a reply with the file tools.", "List the drop folder with brain inputs list, without --only or --file, never with ls."]) {
     assert.ok(catchUp.includes(part), part);
   }
   const weekly = runPrompt("weekly-review", "weekly review unattended", folder);
@@ -106,7 +105,10 @@ test("the prompt names the replies folder, says the replies are there, and lists
   assert.ok(weekly.includes("Your pull folder is /T/ultimate-brain-run-a1b2c3d4/files: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot."), weekly);
   assert.ok(!weekly.includes("brain inputs list"));
   for (const prompt of [catchUp, weekly]) assert.ok(!/[\r\n"%]/.test(prompt), "one line, nothing cmd.exe reads specially");
+  assert.ok(!catchUp.includes("jq"), "jq isn't on every Windows computer");
   assert.equal(runPrompt("catch-up", "catch up unattended", { ...folder, hooked: false }), "catch up unattended");
+  const windows = runPrompt("catch-up", "catch up unattended", { files: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files", replies: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion\\replies", hooked: true });
+  assert.ok(windows.includes("in C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion, with brain run-due reply --name"), windows);
 });
 
 test("the hook command saves each reply word for word, in call order, under its own name, and says where (CC-636)", async (context) => {
@@ -115,7 +117,7 @@ test("the hook command saves each reply word for word, in call order, under its 
   assert.equal(first.code, 0, first.stderr);
   const path = join(replies, "0001.API-query-data-source.json");
   assert.equal(await readFile(path, "utf8"), REPLY);
-  assert.deepEqual(JSON.parse(first.stdout), { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `The product saved this reply as ${path}. Copy it to its name with jq -c . ${path} > ${join(files, "notion")}/<name>; don't write it with the file tools.` } });
+  assert.deepEqual(JSON.parse(first.stdout), { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `The product saved this reply as ${path}. Copy it to its name in ${join(files, "notion")} with brain run-due reply --name <name> ${path}; don't write it with the file tools.` } });
   const second = await reply(replies, hookInput({ tool_name: "mcp__notion__API retrieve/../page", tool_response: [{ type: "text", text: "Page not shared" }] }));
   assert.equal(second.code, 0, second.stderr);
   assert.equal(await readFile(join(replies, "0002.API-retrieve----page.txt"), "utf8"), "Page not shared");
@@ -182,4 +184,43 @@ test("as the process the hook starts, the command reads the hook's input on stdi
   assert.equal(refused.code, 2);
   assert.match(refused.stderr, /This Notion reply was not saved/);
   assert.deepEqual(await readdir(replies), ["0001.API-query-data-source.json"]);
+});
+
+async function named(args: readonly string[]) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await runCli(["run-due", "reply", ...args], { io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: (value) => err.push(String(value)) } } });
+  return { code, stdout: out.join(""), stderr: err.join("") };
+}
+
+test("a saved reply is copied to the name brain sync snapshot reads, byte for byte and with its read time, never over a file and never from outside a run's replies (CC-636)", async (context) => {
+  const { root, files, replies } = await runFolder(context);
+  const notion = join(files, "notion");
+  const saved = join(replies, "0001.API-query-data-source.json");
+  await writeFile(saved, REPLY);
+  const readAt = new Date("2026-12-17T07:31:05Z");
+  await utimes(saved, readAt, readAt);
+  const copied = await named(["--name", "areas.1.json", saved]);
+  assert.equal(copied.code, 0, copied.stderr);
+  assert.equal(copied.stdout, `${join(notion, "areas.1.json")}\n`);
+  assert.equal(await readFile(join(notion, "areas.1.json"), "utf8"), REPLY);
+  assert.equal((await stat(join(notion, "areas.1.json"))).mtime.getTime(), readAt.getTime(), "the copy keeps the time of the read");
+  assert.equal((await named(["--name", "inbox.ready.1.json", saved])).code, 0);
+  await writeFile(join(root, "0002.x.json"), "{}");
+  const refusals: Array<[string[], RegExp]> = [
+    [["--name", "areas.1.json", saved], /is there already/],
+    [["--name", "rows.json", saved], /is no reply name/],
+    [["--name", "../areas.1.json", saved], /is no reply name/],
+    [["--name", "areas.1.json", join(replies, "areas.1.json")], /is no reply the product saved/],
+    [["--name", "areas.2.json", join(root, "0002.x.json")], /is no run's replies folder/],
+    [["--name", "areas.2.json", join(replies, "0009.missing.json")], /can't be read/],
+  ];
+  for (const [args, reason] of refusals) {
+    const run = await named(args);
+    assert.equal(run.code, 2, args.join(" "));
+    assert.match(run.stderr, reason);
+  }
+  assert.equal((await named(["--name", "areas.2.json"])).code, 2);
+  assert.equal((await named(["--name", "areas.2.json", saved, "--into", replies])).code, 2);
+  assert.deepEqual((await readdir(notion)).sort(), ["areas.1.json", "inbox.ready.1.json", "replies"]);
 });
