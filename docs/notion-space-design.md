@@ -529,11 +529,11 @@ No Summary, no Lifecycle, no status of its own. Views leave archived rows out. A
 2. **"What should happen next here?"**: a linked view of Tasks, a board grouped by Status, filtered by **Factory contains This page**; Name, Due and Project on the card; sorted by Due. No Done group older than this month (Last edited time is within the past month, or Status is not Done and not Won't Do).
 3. **"My notes"**.
 
-**What the API can build and what is by hand** (Notion's API reference, version 2026-03-11, and the hosted Notion MCP's tool reference, read on 2026-11-25; CC-399's migration and `notion/modules/factories.md` give the steps). The local Notion MCP server is `@notionhq/notion-mcp-server` 2.6.1; where it has no tool, the agent calls the REST API with that connection's token:
+**What the API can build and what is by hand** (Notion's API reference, version 2026-03-11, and the hosted Notion MCP's tool reference, read on 2026-11-25; CC-399's migration and `notion/modules/factories.md` give the steps). The local Notion MCP server is `@notionhq/notion-mcp-server` 2.6.x, which its README says is "no longer actively maintained or supported" (read on 2026-12-17); where it has no tool, the agent calls the REST API with that connection's token:
 
 | Piece | How | Reference |
 |---|---|---|
-| The database with its first properties | API and the hosted MCP (`notion-create-database`); the local MCP has no tool for it. Or Notion AI's prompt | [Create a database](https://developers.notion.com/reference/create-a-database) |
+| The database with its first properties | API (`POST /v1/databases`, a page parent) and the hosted MCP (`notion-create-database`). Not the local MCP: its `API-create-a-data-source` (2.6.x) sends `POST /v1/data_sources` with a page parent, which Notion refused in the test space on 2026-12-17 (400 `validation_error`, "Use the Create Database API instead"; CC-630). Or Notion AI's prompt. A database of the user's own is made as capture-and-review §14.9.2 says, with the steps by hand when the connection can't | [Create a database](https://developers.notion.com/reference/create-a-database) |
 | Relations (two-way, with the name of the other side), the Domain rollup, Select, Date, Checkbox, Text, descriptions; Tasks · Factory | API and MCP | [Update a data source](https://developers.notion.com/reference/update-a-data-source) |
 | Limit 1 on Area and on Tasks · Factory | By hand: the limit is read-only in the API | [Update data source properties](https://developers.notion.com/reference/update-data-source-properties) |
 | Rollup display Show original | API | [Property object](https://developers.notion.com/reference/property-object) |
