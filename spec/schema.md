@@ -132,7 +132,7 @@ Each type must live in its folder (lint error otherwise). A `view` lives inside 
 | `notion` | string (Notion page id) | | system | set once published |
 | `last_synced` | timestamp | | system | time of the last publish to Notion (written only by `sync record`) |
 | `notion_fields` | map | | system (snapshot of you-owned fields) | §7 |
-| `notion_published` | map | | system | Notion property name → value the brain last published or imported, in the normalized form of [cli.md](cli.md) §5.14.1, plus `@content` (hash of the published page content); on a proposal written before 0.16.0, `@trashed` (when its Review row was moved to Notion's trash, 0045; history, decision 0096). Baseline for the three-way comparison of cli.md §5.14 |
+| `notion_published` | map | | system | Notion property name → value the brain last published or imported, in the normalized form of [cli.md](cli.md) §5.14.1, plus `@content` (hash of the published page content); on an area or a project, `@content_failed` (0.22.0) when its sections couldn't be written: `{ hash, reason, notion_code? }`, cli.md §5.14.6; on a proposal written before 0.16.0, `@trashed` (when its Review row was moved to Notion's trash, 0045; history, decision 0096). Baseline for the three-way comparison of cli.md §5.14 |
 
 ---
 
