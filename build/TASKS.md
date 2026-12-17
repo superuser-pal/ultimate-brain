@@ -151,7 +151,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-533 | Where the product's skills live: a decision | a decision | after CC-540 | `done` (#771) |
 | CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `done` (#763) |
 | CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `done` (#754) |
-| CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `todo` |
+| CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `done` (#762) |
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | part 1 after the spike's runs; part 2 after CC-529's decision | `todo` |
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `done` (#769) |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
@@ -278,7 +278,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. It opens with a table: each skill of the vendored snapshot, and the scenario that runs it. On 2026-12-10 the list named none for `brain-reflect`, `brain-repos`, `brain-notion-change`, `brain-workflow-adopt` and `brain-howto`. Each skill without one gets one scenario of its main use, read from state and not from a reply's words (0118 §5), on the reference brain and, where it needs Notion, the one test space through the guard. `since` is 0.22.0, so the short check runs them in Claude Code and the functional test in both agents. It is merged before CC-530 generates the skills' tables and before any move CC-533 decides, so those changes are checked against it.
 **Acceptance:** the table has no empty line, or says why a skill can't have a scenario; each new scenario fails on a planted fault and passes without it; no copy of the template, new connection or new token (0118); the seed's other expectations are unchanged; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-541 · "What did the last run change?" (0144 §7) · `todo`
+### CC-541 · "What did the last run change?" (0144 §7) · `done` (#762)
 **Release:** 0.22.0
 **Changelog:** Ask "what did the last run change?" and the brain lists the notes and pages it wrote, the questions it left and what it didn't get to.
 **Output:** contract first, then code, per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7, from what 0.20.0 records: the run ledger (CC-513), the run log and the run's commits. One read-only command, for the last run or one you name: the notes changed, the Notion pages written, the questions raised, the inputs left with their reason, and how to undo what can be undone. It adds no record of its own. A withheld note is shown by its type and id (eligibility.md §6). The skill text that answers the question goes in 0.22.0's fork release.

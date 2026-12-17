@@ -19,7 +19,7 @@ import { scoreAgent } from "../memory-0.12/native/results.mjs";
 import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
-import { prepInterruptedRun, prepTasksNotMade } from "./lib/ledger.mjs";
+import { prepInterruptedRun, prepLastRun, prepTasksNotMade, runRecords } from "./lib/ledger.mjs";
 import { pinSkills } from "./lib/own-skill.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
 import { checkLogins } from "./lib/login.mjs";
@@ -515,6 +515,11 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
         prepInterruptedRun({ brain: w.brain, cli: (args) => brainCli(out, w.home, args), ctx, folder: dir, now: new Date() });
         git(w.brain, ["add", "-A"]);
         git(w.brain, ["commit", "-q", "-m", "eval: a catch-up that stopped after two inputs"]);
+      }
+      if (s.prep === "last-run") {
+        const commit = (message) => { git(w.brain, ["add", "-A"]); git(w.brain, ["commit", "-q", "-m", message]); return git(w.brain, ["rev-parse", "HEAD"]); };
+        const made = prepLastRun({ brain: w.brain, ctx, commit, now: new Date() });
+        w.lastRun = { ...made, records: runRecords(w.brain) };
       }
       if (s.prep === "tasks-not-made") {
         prepTasksNotMade({ brain: w.brain, cli: (args) => brainCli(out, w.home, args), ctx, folder: dir, now: new Date() });
