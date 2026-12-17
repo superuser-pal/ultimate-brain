@@ -98,6 +98,7 @@ A view's filters, sorts and shown properties stay in the views guide: the manife
 - the databases a snapshot may carry, in the order a plan is sorted by (`snapshot`);
 - the properties a pull asks for, per database (`pull`, with each property's label in the space's language and its former labels after it): `brain sync properties` (spec/cli/sync-properties.md) and `brain sync snapshot`'s Report rows;
 - the properties `sync plan` compares and their note fields (`compare`), and the Notion-owned fields it keeps (`keep`).
+- the whole manifest, for `brain notion check` (spec/cli/notion-check.md): where a snapshot of a live space differs from it, what each difference holds back, and what in the space is yours (0.22.0, CC-648). Within a page, a tab's key (the part before the dot of its views' keys) is never the key of a view in no tab, so `--remove` names one thing (a test, §6).
 
 **Tested against it** (§6): the design document's database tables, the views guide's views, `src/lib/modules.ts`'s databases of each module, and the skills' table below.
 
