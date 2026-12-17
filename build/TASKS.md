@@ -149,7 +149,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `todo` |
 | CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | after CC-529's decision | `todo` |
-| CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | with CC-270 | `todo` |
+| CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | with CC-270 | `done` (#769) |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
@@ -264,7 +264,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** from `dogfood` issues #574 and #579. (1) **#574's three questions first,** on the test space's Scratch page through the guard: which Notion connections can write inside a toggle; what sync records when the write fails; what the retry costs on every catch-up. Then the fix, contract first where sync's record changes: the Brief is written once, or the failure is a keyed problem in `brain status` with its fix and is not tried again until something changes. (2) **#579:** every skill that updates or moves blocks carries the three warnings already in `notion/migrations/README.md` (the update tool's body shape, its `archived` default, two databases of one name), or stops using that tool. If CC-529's decision lets the program write properties, part 2 covers only the writes left to the agent.
 **Acceptance:** the three answers are in the PR with the calls made; a test or a scenario shows a Brief that can't be written is named once and not retried; the skills that call the block tools are listed, each with its line; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-543 · A PDF's full text reads as a document in Notion (#575) · `in progress`
+### CC-543 · A PDF's full text reads as a document in Notion (#575) · `done` (#769)
 **Release:** 0.22.0
 **Changelog:** The full text of a PDF kept as a Document reads as paragraphs and tables in Notion, without page markers.
 **Output:** from `dogfood` issue #575, contract first. The page markers are found (the extraction or the write), and whether a citation or a passage id reads them: if one does, they stay in the brain and out of the page. Lines broken by the PDF's layout are joined into paragraphs; a table is written as a table or named as not kept; lines a scan garbled are left out or flagged. With CC-270 and CC-404, which change how page bodies are read and written. The original stays in the brain, and its text is not rewritten.
