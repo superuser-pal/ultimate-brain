@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Builds the brains and caller folders of the 0.13.0 English retrieval evaluation (CC-203, decision 0080,
-// spec/retrieval.md §5), and writes cases.json and reference-answers.json with every key resolved to its id.
-// Usage: node eval/retrieval-0.13/make-brain.mjs <out-dir> [--cases <file>] [--answers <file>]
-//   <out-dir>/original     eval/search-0.5's brain, unchanged: the 50 original questions run here
-//   <out-dir>/brain        the same brain plus the retrieval layer of world.mjs: the 80 cases run here
-//   <out-dir>/repos/<name> the caller folders: a `.brain` naming a project or an area (`scratch` has none)
-// Deterministic: the original brain comes from eval/search-0.5/make-brain.mjs (seeded); the layer's ids are hashes of
-// its keys. Fails when eval/search-0.5 would write different questions, or a layer note would replace an original one.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -33,7 +25,6 @@ if (!out || out.startsWith("--")) {
 const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 const brainAt = (dir) => (...a) => execFileSync("node", [cli, ...a], { env: { ...process.env, BRAIN_DIR: dir }, stdio: ["ignore", "ignore", "inherit"] });
 
-// ---- 1. The original brain, unchanged ----
 const original = join(out, "original");
 const brain = join(out, "brain");
 for (const dir of [original, brain, join(out, "repos")]) if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
@@ -49,7 +40,6 @@ if (!readFileSync(questionsAt).equals(committedQuestions)) {
 rmSync(scratchDir, { recursive: true, force: true });
 cpSync(original, brain, { recursive: true });
 
-// ---- 2. The retrieval layer ----
 const walk = (dir) => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)).map((p) => join(name, p)) : [name]));
 const takenIds = new Set(walk(original).filter((p) => p.endsWith(".md")).map((p) => /^id: (\S+)$/m.exec(readFileSync(join(original, p), "utf8"))?.[1]).filter(Boolean));
 const ALPHA = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -125,12 +115,6 @@ for (const d of DECISIONS) {
     decided_in: idOf(meetingKey(m)), area: idOf(project.area), projects: [idOf(project.key)], sources: [idOf(sourceKey(m))], ...dated(m),
   }, `## Decision\n${d.decision}\n\n## Context\n${d.context}\n`);
 }
-// ---- 2b. Companion notes: the original brain's density ----
-// In eval/search-0.5 every project has 8 decisions, 10 meetings, references and open questions that all name it, so the
-// note that answers competes with many notes about the same subject. Each layer project gets the same shape from a seeded
-// stream: 5 decisions, 8 meetings, 4 references and 2 questions, written from neutral topics and filler that hold none of
-// the cases' facts (the audit checks every unknown case against them). Without them each subject's few notes all fit in
-// the first ten, which no real brain's project does.
 function mulberry32(start) {
   let seed = start;
   return () => {
@@ -229,14 +213,12 @@ for (const [path, text] of files) {
 }
 brainAt(brain)("index");
 
-// ---- 3. Caller folders ----
 for (const c of CALLERS) {
   const dir = join(out, "repos", c.name);
   mkdirSync(dir, { recursive: true });
   if (c.project || c.area) writeFileSync(join(dir, ".brain"), `${JSON.stringify({ repo: c.name, ...(c.project ? { project: idOf(c.project) } : {}), ...(c.area ? { area: idOf(c.area) } : {}) }, null, 2)}\n`);
 }
 
-// ---- 4. cases.json and reference-answers.json ----
 const resolveRef = (text) => text.replace(/\{([a-z]+:[a-z0-9-]+)\}/g, (_, key) => `[${idOf(key)}]`);
 const cases = CASES.map((c) => ({
   id: c.id, kind: c.kind, ...(c.subgroup ? { subgroup: c.subgroup } : {}), split: c.split, caller: c.caller, question: c.question,

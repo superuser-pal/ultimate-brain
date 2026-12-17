@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Usage: evidence.mjs <sandbox> --mark | evidence.mjs <sandbox> [--json]
-// The evidence of one blind-run session of docs/acceptance-0.10.0.md (CC-110). `--mark` records where the session starts
-// (the brain's HEAD and the length of notion-sim's call log) in <sandbox>/eval-mark.json; without it, it prints what
-// changed since that mark, which the runner checks against the scenario: the brain's commits and their files, what is
-// left uncommitted, every proposal added or changed (kind, status, finding, decision, settle), the dismissal store, the
-// log lines added, every notion-sim call that writes (create, update, body, toggle, trash) with its properties, the
-// number of reads, and `brain lint`'s counts. Reads only, apart from the mark file.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

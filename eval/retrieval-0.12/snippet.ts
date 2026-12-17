@@ -1,14 +1,9 @@
-// Compact snippets and one result per note.
-// Adapted from claude-obsidian scripts/retrieve.py (`chunk_snippet`: the chunk's raw text, at most 200 characters, then "…";
-// and the dedupe that keeps each page's best-scoring chunk after ranking) at commit 2e545563172f97f02ecaaaab376ceea1246a0583,
-// MIT License, Copyright (c) 2026 AgriciDaniel. Written in TypeScript from reading the file; none of its code is run.
-// Left out: the optional embedding rerank (it needs Ollama and a model).
+// Adapted from claude-obsidian scripts/retrieve.py (`chunk_snippet`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 
 export function snippet(raw: string, max = 200): string {
   return raw.length <= max ? raw : `${raw.slice(0, max).trimEnd()}…`;
 }
 
-/** Keep each note's best chunk, in score order. Chunk keys are `<note id>:<index>`. */
 export function bestPerNote(scored: readonly { key: string; score: number }[]): { id: string; chunk: number; score: number }[] {
   const best = new Map<string, { id: string; chunk: number; score: number }>();
   for (const { key, score } of scored) {

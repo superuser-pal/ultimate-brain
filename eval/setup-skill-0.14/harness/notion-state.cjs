@@ -1,6 +1,3 @@
-// Usage: node notion-state.cjs <sandbox>. Writes <sandbox>/notion/state.json for notion-sim: the user's duplicated
-// space, with the twelve databases of <sandbox>/dbs.txt and their properties, Brain Data, and the System page whose
-// text names the template version (0024). No pages in the databases.
 const fs = require("fs"); const crypto = require("crypto"); const S = process.argv[2];
 const names = { inbox: "Inbox", meetings: "Meetings", projects: "Projects", areas: "Areas", people: "People", review: "Review",
   decisions: "Decisions", questions: "Questions", orgs: "Orgs", documents: "Documents", domains: "Domains", tasks: "Tasks" };

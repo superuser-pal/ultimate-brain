@@ -68,7 +68,7 @@ test("cli.md §4.1 holds the same two lists as the code", async () => {
 test("every writing command inside another brain stops, changes nothing and names both", async (context) => {
   const w = await world(context);
   const before = await bytesOf(w.configured, w.other, w.home);
-  for (const name of WRITING_COMMANDS.filter((command) => command !== "init")) {
+  for (const name of WRITING_COMMANDS.filter((command) => command !== "init" && command !== "run-due reply")) {
     const run = await cli(w, join(w.other, "knowledge"), [...name.split(" "), "--json"]);
     assert.equal(run.code, 5, name);
     assert.equal(run.json.error.code, "WRONG_BRAIN", name);

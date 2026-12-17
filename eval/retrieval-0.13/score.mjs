@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Runs one adapter on the 80 cases and prints the gates (CC-203; spec/retrieval.md §5.5, §6).
-// Usage: node eval/retrieval-0.13/score.mjs <out-dir> [--adapter query-candidates|reference-answers] [--split dev|held|all]
-//                                         [--rows] [--json] [--strict] [--cases <file>]
-// <out-dir> is what make-brain.mjs wrote. The audit runs first; a failed audit stops the run (exit 1).
-// --split dev scores only the development cases, as CC-204 does while choosing changes; the gates count all 20 per kind.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -31,7 +26,6 @@ if (!["retrieval", "answer"].includes(adapter.level)) throw new Error(`adapter $
 const brainDir = join(out, "brain");
 const callerDir = (name) => join(out, "repos", name);
 
-// ---- what the audit reads ----
 const walk = (dir) => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)).map((p) => join(name, p)) : [name]));
 const noteFiles = (root) => walk(root).filter((p) => p.endsWith(".md") && /^(areas|knowledge|projects|sources|goals)\//.test(p));
 const notes = noteFiles(brainDir).map((path) => {
@@ -76,7 +70,6 @@ if (problems.length) {
   process.exit(1);
 }
 
-// ---- run the adapter ----
 const chosen = set.cases.filter((c) => split === "all" || c.split === split);
 const rows = [];
 for (const c of chosen) {
@@ -90,7 +83,6 @@ for (const c of chosen) {
   }
 }
 
-// The prose-only fact gate also runs eval/search-0.5's 10 fact-in-body questions, each once, on the original brain.
 const originalFacts = adapter.level === "retrieval" && split === "all"
   ? JSON.parse(readFileSync(join(product, "eval/search-0.5/questions.json"), "utf8")).filter((q) => q.kind === "fact-in-body").map((q) => {
     const result = adapter.run({ id: q.q, question: q.q }, { brain: join(out, "original"), callerDir: callerDir("scratch"), cli });
@@ -99,7 +91,6 @@ const originalFacts = adapter.level === "retrieval" && split === "all"
   })
   : [];
 
-// ---- report ----
 const tally = (kind, which = rows) => {
   const of = which.filter((r) => r.kind === kind);
   return { n: of.length, pass: of.filter((r) => r.pass).length };

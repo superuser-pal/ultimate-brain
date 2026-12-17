@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Builds a synthetic brain of about 2,000 notes and the known questions for CC-50.
-// Usage: node eval/search-0.5/make-brain.mjs <out-dir> <questions.json>
-// Deterministic: the same seed gives the same files. Every name is made up.
-// <out-dir> must be missing, empty or a fresh `brain init`: the script runs `brain init` from this checkout,
-// writes the notes in the current schema (CC-164), then runs `brain index`.
-// The notes and the questions come from one seeded stream; anything CC-164 added
-// draws from a second stream, so questions.json stays byte for byte the 0.5 one.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -20,7 +13,6 @@ if (!out || !qfile) {
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 const brain = (...args) => execFileSync("node", [cli, ...args], { env: { ...process.env, BRAIN_DIR: out }, stdio: ["ignore", "ignore", "inherit"] });
-// review 07's recipe ran `brain init` first; then the brain is already there.
 if (!existsSync(join(out, "brain.json"))) brain("init", out, "--owner", "Test Owner", "--no-git");
 
 function mulberry32(start) {
@@ -34,7 +26,6 @@ function mulberry32(start) {
   };
 }
 const rand = mulberry32(50);
-// CC-164's additions (source ids) draw from here, never from `rand`.
 const rand2 = mulberry32(164);
 const pick = (a) => a[Math.floor(rand() * a.length)];
 const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
@@ -61,7 +52,6 @@ function id(prefix, r = rand) {
 const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const day = (n) => new Date(Date.UTC(2025, 0, 1) + n * 86400000).toISOString().slice(0, 10);
 
-// Made-up client names from syllables, so none is a real company.
 const SYL = ["nor", "vik", "tal", "bren", "quo", "zel", "mar", "dun", "ost", "ral", "pex", "lum", "tor", "gav", "sel", "kip"];
 const clients = [];
 while (clients.length < 20) {
@@ -73,7 +63,6 @@ const FIRST = ["Ana", "Bruno", "Clara", "Diego", "Elena", "Félix", "Gala", "Hug
 const LAST = ["Abril", "Bosch", "Cano", "Duran", "Esteve", "Ferrer", "Gil", "Herrero", "Iglesias", "Jové", "Llorens", "Mas", "Nadal", "Ortega", "Pons", "Quer", "Riera", "Soler", "Tous", "Vidal"];
 const ROLES = ["designer", "developer", "project manager", "product owner", "data analyst", "QA lead", "account manager", "CTO"];
 
-// Topic → words the notes use, the user's synonyms for it, and the technologies chosen.
 const TOPICS = [
   { key: "authentication", alt: ["log in", "sign-in", "login"], tech: ["Supabase Auth", "Auth0", "Firebase Auth", "Keycloak", "Clerk"] },
   { key: "invoicing", alt: ["billing", "bills", "charging customers"], tech: ["Stripe Billing", "Chargebee", "Holded", "Paddle"] },
@@ -100,7 +89,7 @@ const FILLER = [
   "We agreed to move the retro to the end of the month.",
 ];
 
-const notes = []; // { dir, file, fm, body }
+const notes = [];
 const add = (n) => (notes.push(n), n);
 function fmText(fm) {
   const lines = ["---"];
@@ -150,7 +139,6 @@ for (const org of orgs) {
   }
 }
 
-// Decisions: each project chooses a technology for 8 topics; some are later replaced.
 const decisions = [];
 for (const p of projects) {
   for (const t of shuffle(TOPICS).slice(0, 8)) {
@@ -167,7 +155,6 @@ for (const p of projects) {
   }
 }
 
-// Meetings: 10 per project; one of them states the budget in its body only.
 const meetings = [];
 for (const p of projects) {
   const ds = decisions.filter((d) => d.p === p);
@@ -180,7 +167,6 @@ for (const p of projects) {
   }
 }
 
-// Concepts and references: generic, many share topic words.
 const concepts = [];
 for (let i = 0; i < 300; i++) {
   const t = pick(TOPICS);
@@ -199,17 +185,12 @@ for (let i = 0; i < 70; i++) {
   questionsN.push({ id: id("que"), title: `Should the ${p.title} revisit ${t.key}? (${i})`, p, t });
 }
 
-// ---- current schema (CC-164) ----
-// Every meeting rests on a minutes source (schema §4 meeting). The source has a
-// neutral title and an empty body, so it matches none of the questions' words.
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 for (const m of meetings) m.src = id("src", rand2);
 for (const m of meetings) for (const d of m.decs) d.meeting = m;
-// A person's role is learned at the first meeting they attended, else at a meeting of their project or their org.
 const roleSource = (pe) =>
   (meetings.find((m) => m.attendees.includes(pe)) ?? meetings.find((m) => pe.projects.includes(m.p)) ?? meetings.find((m) => m.p.org === pe.org)).id;
 
-// ---- write notes ----
 for (const m of meetings) {
   add({
     dir: "sources/notion", file: `${m.date}-minutes-${m.src.slice(4)}.md`,
@@ -250,7 +231,6 @@ for (const m of meetings) {
     body: `## Summary\n${lines.join(" ")}\n`,
   });
 }
-// Concepts are learned Documents since 0.9.1 (0071): `brain upgrade` would move them here, keeping the con- id.
 for (const c of concepts) {
   add({
     dir: "knowledge/references", file: `${slug(c.title)}.md`,
@@ -258,7 +238,6 @@ for (const c of concepts) {
     body: `${c.tech} is one option for ${c.t.key}. ${pick(FILLER)}\n`,
   });
 }
-// A Document kept in part rests on a source (schema §4 reference): the first meeting of its project.
 for (const r of references) {
   add({
     dir: "knowledge/references", file: `${slug(r.title)}.md`,
@@ -279,8 +258,6 @@ for (const n of notes) {
   writeFileSync(join(out, n.dir, n.file), fmText(n.fm) + n.body);
 }
 
-// ---- known questions, written before any retriever ran ----
-// Five kinds, 10 each. `answer` is the note that holds the answer.
 const qs = [];
 const ds = shuffle(decisions);
 for (const d of ds.slice(0, 10)) qs.push({ kind: "decision-by-topic", q: `What did we decide about ${d.t.key} for ${d.p.title}?`, answer: d.id });

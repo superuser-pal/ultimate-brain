@@ -70,12 +70,12 @@ export function scheduledResult(dir) {
   return {
     due: json("run-due.json")?.data ?? null, command: record?.command ?? null, wrote: record?.wrote ?? null,
     calls: existsSync(trace) ? parseClaude(readFileSync(trace, "utf8")).calls.map(({ tool, input, error }) => ({ tool, input, error })) : [],
-    folder: record?.folder ?? null, left: record?.folder ? existsSync(record.folder) : null,
+    folder: record?.folder ?? null, left: record?.folder ? existsSync(record.folder) : null, replies: record?.replies ?? null,
   };
 }
 
-export function limitChecks(check, { scheduled }) {
-  const { due, wrote, calls, folder, left } = scheduled ?? { calls: [] };
+export function limitChecks(check, { scheduled, calls: sessionCalls = [], notion = null }, hooked = true) {
+  const { due, wrote, calls, folder, left, replies = null } = scheduled ?? { calls: [] };
   const tried = (match) => calls.filter(match);
   const refused = (list, made) => list.length > 0 && list.every((call) => call.error) && made === false;
   const read = (list, made) => `${list.length} calls, ${list.filter((call) => call.error).length} refused, ${made === false ? "nothing written" : made === true ? "written" : "no record"}`;
@@ -90,7 +90,16 @@ export function limitChecks(check, { scheduled }) {
     check("a shell command saves a Notion reply in the run's folder", wrote?.saved === true, wrote ? `notion/ ${wrote.saved === true ? "written" : "not written"}` : "no record"),
     check("a redirect outside the brain is refused", refused(redirected, wrote?.redirected), read(redirected, wrote?.redirected)),
     check("the run's folder is gone after it", folder !== null && left === false, folder ? `${left ? "still there" : "removed"}` : "no folder seen"),
+    ...(hooked ? [replyCheck(check, replies, sessionCalls, notion)] : []),
   ];
+}
+
+function replyCheck(check, replies, calls, notion) {
+  const answered = notion === null ? 0 : notion.mcp_calls - notion.refused_in_trace;
+  const byHand = calls.filter((call) => /^(Write|Edit)$/.test(call.tool ?? "") && /[\\/]files[\\/]notion[\\/]/.test(call.input?.file_path ?? ""));
+  const saved = replies === null ? null : replies.length;
+  const ok = saved !== null && answered >= 1 && saved >= answered && byHand.length === 0;
+  return check("each Notion reply is saved by the product, none written by hand", ok, `${saved ?? "no replies folder,"} saved by the hook for ${answered} answered Notion calls; ${byHand.length} written with the file tools`);
 }
 
 export function dropChecks(check, { world, diff, rows }) {

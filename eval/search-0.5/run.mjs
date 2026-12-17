@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Runs the known questions against three retrievers and prints recall and timing.
-// Usage: node eval/search-0.5/run.mjs <brain-dir> <questions.json> [gbrain]
-// Prints the commit and command first, then recall@1/5/10 and MRR overall and per
-// question kind, then timing in its own table: everything above "## Timing" is
-// deterministic for `brain` and `bm25` (CC-164).
-//   brain   `brain query --candidates` from this checkout (BRAIN_DIR = <brain-dir>)
-//   bm25    eval/search-0.5/bm25.mjs over the same files
-//   gbrain  `gbrain search` (keyword only), when the third argument is `gbrain`;
-//           GBRAIN_HOME must point at a scratch home where <brain-dir> was imported.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
@@ -26,7 +17,6 @@ const LIMIT = 10;
 const t0 = Date.now();
 const index = build(brain);
 const bm25Build = Date.now() - t0;
-// path (without .md) → id, to read GBrain's slugs back as note ids
 const byPath = new Map(index.docs.map((d) => [d.path.replace(/\.md$/, ""), d.id]));
 
 const retrievers = {
@@ -39,7 +29,6 @@ if (withGbrain === "gbrain") {
     console.error("GBRAIN_HOME must point at the scratch GBrain home");
     process.exit(2);
   }
-  // The parser below reads GBrain's text output, which can change between releases.
   const GBRAIN_VERSION = "0.46.30.0";
   const version = execFileSync("gbrain", ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   if (version !== `gbrain ${GBRAIN_VERSION}`) {
@@ -81,7 +70,6 @@ for (const [name, fn] of Object.entries(retrievers)) {
   totals[name] = t;
 }
 
-// The commit the numbers were produced at, and the command, so anyone can rerun it.
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
 const dirty = git("status", "--porcelain", "--", "src", "eval/search-0.5", ":!eval/search-0.5/results-*.txt") ? " (with uncommitted changes in src/ or eval/search-0.5/)" : "";
