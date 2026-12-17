@@ -22,6 +22,7 @@ import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, scheduledPrompt } from "./scheduled.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
+import { trialScenarios } from "../../notion-trial/scenarios.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -823,6 +824,7 @@ export function scenarios() {
       } finally { await app.quit(); }
     },
   });
+  list.push(...trialScenarios());
   return list;
 }
 

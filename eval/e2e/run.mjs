@@ -55,10 +55,10 @@ export function parseArgs(argv) {
     scenarios: list(opt("--scenarios")), only: list(opt("--only")), jobs: Number(opt("--jobs", "3")), timeout: Number(opt("--timeout", "1200")),
     claudeConfig: opt("--claude-config", process.env.NATIVE_CLAUDE_CONFIG_DIR), codexHome: opt("--codex-home", process.env.NATIVE_CODEX_HOME),
     state: opt("--state", defaultState()), anchor: opt("--anchor"), break: argv.includes("--break"), memoryNative: opt("--memory-native"),
-    setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"),
+    setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"), trial: argv.includes("--trial"),
   };
   const bad = !a.package || !a.out || a.agents.some((x) => !planAgents.includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
-  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]");
+  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space] [--trial]");
   const unknown = a.plan === "short" ? (a.scenarios ?? []).filter((id) => !scenarios().some((s) => s.id === id)) : [];
   if (unknown.length) throw new Error(`no such scenario: ${unknown.join(", ")}`);
   return a;
@@ -334,12 +334,13 @@ async function startAgents({ a, out, say, identity, refuse, checkAgents }) {
   return checked;
 }
 
-function chosenScenarios({ a, version, progress, expected }) {
+export function chosenScenarios({ a, version, progress, expected }) {
   const wanted = progress.all.filter((s) => inPlan(s, a.plan, version, a.scenarios) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
   for (const s of wanted) {
     if (s.since && !newer(version, s.since)) progress.skipped[s.id] = `added in ${s.since}; the package is ${version}`;
     else if (s.agents && !agentsFor(s, a.agents).length) progress.skipped[s.id] = `runs only in ${s.agents.join(", ")}`;
     else if (s.setupCopy && !a.setupCopy) progress.skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
+    else if (s.trial && !a.trial) progress.skipped[s.id] = "runs only in CC-529's trial of a program that reads and writes Notion: --trial";
     else if (s.needs === "waitingOn" && !expected.waiting_on) progress.skipped[s.id] = "the seed has no Waiting On captures yet (expected.json waiting_on)";
   }
   return progress.torun = wanted.filter((s) => !progress.skipped[s.id]);
@@ -359,6 +360,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   // writes no Notion, and the results say so.
   const { root } = loadState(a.state);
   const guard = createGuard({ root, token, log: (line) => appendFileSync(join(out, "notion-calls.log"), `${new Date().toISOString()} ${line}\n`) });
+  const newGuard = (file) => createGuard({ root, token, log: (line) => appendFileSync(file, `${new Date().toISOString()} ${line}\n`) });
   const seedVersion = records.template_version;
   let lastWrite = 0, settle; // the time of the last write the run made in the space; the settle time, read once (settleMs)
   const reset = (why) => {
@@ -447,7 +449,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       if (s.prep === "template-0031") { const f = join(w.brain, "brain.json"); const j = JSON.parse(readFileSync(f, "utf8")); j.notion.template_version = "0031"; writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); }
       if (s.prep === "failed-run") prepFailedRun(w.brain, new Date());
       if (s.prep === "planted-key") prepPlantedKey(w.brain);
-      const cli = (args) => brainCli(out, w.home, args);
+      const cli = (args, input) => brainCli(out, w.home, args, input === undefined ? {} : { input });
       const pull = async () => {
         const folder = join(dir, "pull");
         const r = spawnSync(process.execPath, [RESET, "--pull", folder, "--state", a.state], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: token } });
@@ -456,7 +458,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       };
       let checks;
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson, world: w, server: join(pkg.installed, "dist", "mcp", "main.js") }); } catch (e) { checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }]; }
+      try { checks = await s.judge({ cli, ctx, rows, pull, planCounts, guard, brainJson, world: w, server: join(pkg.installed, "dist", "mcp", "main.js"), dir, newGuard, reset, git: (args) => git(w.brain, args) }); } catch (e) { checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }]; }
       record(s, "none", { round, ok: runOk({ checks }), checks });
       say(`${s.id} round ${round}: ${runOk({ checks }) ? "pass" : "fail"}`);
       if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
@@ -519,6 +521,8 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     if (s.prep === "pinned-skills") pinSkills((args) => brainCli(out, w.home, args));
     if (s.prep === "planted-key") git(w.brain, ["commit", "-q", "-am", prepPlantedKey(w.brain)]);
     if (s.scheduled) git(w.brain, ["commit", "-q", "-am", prepScheduled({ job: s.scheduled, brain: w.brain, home: w.home, now: new Date() })]);
+    const cli = (args, input) => brainCli(out, w.home, args, input === undefined ? {} : { input });
+    if (s.before) { await s.before({ brain: w.brain, cli, guard, ctx, dir, git: (args) => git(w.brain, args) }); lastWrite = Date.now(); }
     let connected = null;
     if (s.connected) {
       const folder = join(out, "connectors", agent, s.id, `run-${n}`);
@@ -546,7 +550,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       lost = lostNotes(pristine, after);
       const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w };
+      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli };
       checks = await s.judge(state);
     } catch (e) {
       checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }];
@@ -556,7 +560,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
     // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard
     // sent no write for left the space as the seed, and the next one starts without a reset.
-    const clean = Boolean(session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length);
+    const clean = Boolean(!s.before && session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length);
     return { run, clean };
   };
   const recordNotion = ({ s, agent, n }, run) => {
