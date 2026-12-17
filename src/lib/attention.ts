@@ -78,6 +78,7 @@ const NOT_SAVED: Record<string, string> = {
   secret: "the secret scan found a key or token",
   broken: "a note or brain.json in them can't be read",
   commit: "Git refused the commit",
+  hook: "the brain's secret scan hook couldn't run: the brain command isn't on its PATH",
 };
 
 const CHECK_WORDS = {

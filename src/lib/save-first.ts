@@ -4,11 +4,11 @@ import { NOTE_FOLDERS } from "./notes.ts";
 import { bytesOf } from "./restoration.ts";
 import { readCheck, removeCheck } from "./run-check.ts";
 import type { Job } from "./schedule.ts";
-import { allowedFingerprints, scanAddedLines, stagedAddedLines } from "./secret-scan.ts";
-import { commitOnly, gitContext, gitOperation, headCommit, indexEntries, readStatus, restoreIndex, stageOnly, type GitContext } from "./upgrade-git.ts";
+import { allowedFingerprints, scanAddedLines, scanStoppedMessage, stagedAddedLines } from "./secret-scan.ts";
+import { commitOnly, GitFailure, gitContext, gitOperation, headCommit, indexEntries, readStatus, restoreIndex, stageOnly, type GitContext } from "./upgrade-git.ts";
 import { MAX_PATHS } from "./write-list.ts";
 
-export type NotSavedWhy = "merge" | "rebase" | "cherry-pick" | "revert" | "bisect" | "conflicts" | "secret" | "broken" | "commit";
+export type NotSavedWhy = "merge" | "rebase" | "cherry-pick" | "revert" | "bisect" | "conflicts" | "secret" | "broken" | "commit" | "hook";
 export type BeforeLaunch =
   | { go: true; saved: { commit: string; count: number } | null }
   | { go: false; reason: "state-unreadable" | "off-working-branch"; saved: null }
@@ -82,10 +82,11 @@ async function commitYourChanges(root: string, job: Job, context: GitContext, pa
   }
   try {
     await commitOnly(root, paths, savedMessage(job));
-  } catch {
+  } catch (error) {
     if ((await headCommit(root)) === context.head) {
       await putBack();
-      return { go: false, reason: "not-saved", why: "commit", paths: first(paths), saved: null };
+      const why = error instanceof GitFailure && scanStoppedMessage(error.stderr) !== null ? "hook" : "commit";
+      return { go: false, reason: "not-saved", why, paths: first(paths), saved: null };
     }
   }
   const commit = await headCommit(root);

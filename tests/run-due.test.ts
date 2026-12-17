@@ -789,6 +789,20 @@ test("before the launch: changes that can't be saved safely are named, nothing i
   assert.equal((await git(branch.dir, "rev-parse", "HEAD")).stdout, head, "nothing saved off the working branch");
 });
 
+test("before the launch: a commit the secret scan hook couldn't check is refused with its cause (CC-589)", async (context) => {
+  const w = await world(context);
+  const hook = join(w.dir, ".git", "hooks", "pre-commit");
+  await mkdir(dirname(hook), { recursive: true });
+  await writeFile(hook, "#!/bin/sh\necho \"The brain's secret scan couldn't run, so it stopped this commit: the brain command isn't on PATH here.\" >&2\nexit 1\n");
+  await chmod(hook, 0o755);
+  await writeFile(join(w.dir, "loose.txt"), "mine\n");
+  const agent = fakeAgent();
+  const run = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.deepEqual([run.outcome, run.reason, run.why, run.paths, agent.calls.length], ["not-run", "not-saved", "hook", ["loose.txt"], 0]);
+  const problem = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up");
+  assert.ok(problem.message.includes("because the brain's secret scan hook couldn't run: the brain command isn't on its PATH: loose.txt"), problem.message);
+});
+
 test("after the launch: a timeout after a write outside the scope keeps its outcome, asks for review, holds the next runs and leaves the files (CC-589)", async (context) => {
   for (const ending of ["keep", "undo"] as const) {
     const w = await world(context);
@@ -1044,6 +1058,7 @@ async function pinned(context: TestContext): Promise<World> {
   for (const [key, value] of [["user.name", "Test"], ["user.email", "test@example.invalid"], ["commit.gpgsign", "false"]]) await git(w.dir, "config", key!, value!);
   const upgrade = await cli(w, ["upgrade"]);
   assert.ok(upgrade.json.data?.commit, JSON.stringify(upgrade.json));
+  await rm(join(w.dir, ".git", "hooks", "pre-commit"), { force: true });
   return w;
 }
 
