@@ -707,7 +707,7 @@ CC-588 hands this table to the release owner.
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
-| CC-529 | A program that reads and writes Notion: the spike and the decision on 0015 | `eval/`, a decision | first, beside the rows that don't wait on it | `todo` |
+| CC-529 | A program that reads and writes Notion: the spike and the decision on 0015 | `eval/`, a decision | first, beside the rows that don't wait on it | `done` (#773) |
 | CC-528 | Plan 0.22.0 after its scope review | this plan | after CC-529's result and 0.21.0's release | `todo` |
 | CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
@@ -740,7 +740,7 @@ CC-588 hands this table to the release owner.
 **Architecture review (AR-01, AR-02, AR-03, AR-05, AR-10).** The release placement of these findings is settled. Confirm the order of CC-589 to CC-592 with CC-530 and CC-552, and use CC-592 as the row for the build of CC-520's design instead of a second one. CC-589 stays in the release whatever else shrinks. The release owner's handoff takes the journeys these rows name.
 **Acceptance:** each answer is recorded with the author's words; every line of 0142 §9 is a row or is dropped with its reason; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-529 · Reading and writing Notion from a program: a spike, measured against today's path, ending in a decision on 0015 (0142 §9) · `in progress`
+### CC-529 · Reading and writing Notion from a program: a spike, measured against today's path, ending in a decision on 0015 (0142 §9) · `done` (#773)
 **Release:** 0.22.0
 **Changelog:** development only: a measured trial of a small program that reads and writes Notion, to decide whether the brain's program should ever do it.
 **Started early by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §5 and §7 (2026-12-10):** 0.20.0 and 0.21.0 shipped without it; it runs in 0.22.0, on `main` as it is, beside the rows that don't wait on its decision, and a short planning PR then adds the rows that follow from it (the author, 2026-12-17). The result also answers CC-487: whether the program may fetch Notion's replies itself, so that a run in Codex keeps them word for word. It is measured in both agents for that reason. The test space is left at the seed, and the spike doesn't run while a release's check uses it.
