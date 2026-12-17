@@ -140,12 +140,12 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
 | CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | with CC-404 | `todo` |
-| CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; with CC-270 | `todo` |
+| CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; with CC-270 | `done` (#765) |
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-528 | `todo` |
-| CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `todo` |
+| CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `done` (#758) |
 | CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `done` (#753) |
 | CC-533 | Where the product's skills live: a decision | a decision | any time | `todo` |
-| CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `todo` |
+| CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `done` (#763) |
 | CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `todo` |
 | CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | after CC-529's decision | `todo` |
@@ -153,7 +153,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `done` (#764) |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `done` (#766) |
-| CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `todo` |
+| CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `done` (#759) |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
@@ -203,7 +203,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Acceptance:** for synthetic pages of each block type that "Accepted wording" step 3 names, the Markdown read gives the same text and fingerprint as the block read, or the baselines migrate with no page held by mistake; an unconvertible block is still refused; the fork PR's checks pass; the leak check passes.
 **Held by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) (2026-11-18):** after 1.0 unless the beta shows the need (its `**Release:**` was 1.0.0; the rest of the row is as recorded). `scripts/release.mjs` ships only the rows whose Release is the version it cuts, so this row ships in no release until a planning task gives it one.
 
-### CC-404 · The skills read a Notion page in Notion's new Markdown form (v2) · `todo`
+### CC-404 · The skills read a Notion page in Notion's new Markdown form (v2) · `done` (#765)
 **Release:** 0.22.0
 **Changelog:** The brain reads your Notion pages the same when Notion moves them to its new Markdown form.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
@@ -218,11 +218,11 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9. `sync plan` names each orphan from the snapshot and the records: a note whose page is gone, a page whose note is gone; each is a question in the session or the weekly row, asked once and remembered; nothing is deleted or re-created without a yes (0003); an unattended run only reports.
 **Acceptance:** tests cover both kinds, a second run (not asked again), an archived page (not an orphan) and a snapshot that is incomplete (no orphan named); a scenario per agent, `since` 0.22.0; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-532 · The instruction files a run reads are measured, with a baseline that only goes down (0142 §9) · `todo`
+### CC-532 · The instruction files a run reads are measured, with a baseline that only goes down (0142 §9) · `done` (#758)
 **Release:** 0.22.0
 **Changelog:** development only: each end-to-end scenario records which instruction files the agent read, and their total may only go down.
-**Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9, after CC-499 (which counts the block and each skill's main file). It doesn't wait for the author's answer on CC-500, which moved to 0.23.0 (0162). The end-to-end runner records, per scenario and agent, the skill and reference files read and their words; one baseline file holds the totals and only goes down; a rule that 0.20.0 moved into the program (CC-510, CC-511, CC-513) is cut from the skills to one line, in the fork, and the baseline falls with it. Text a migration still needs stays until its condition holds.
-**Acceptance:** the PR prints the table (scenario, agent, files, words); the check fails on a fixture one file over; the baseline is lower at the end of the PR's fork release than at its start; no scenario that passed fails; the leak and PR format checks pass.
+**Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9, after CC-499 (which counts the block and each skill's main file). It doesn't wait for the author's answer on CC-500, which moved to 0.23.0 (0162). The end-to-end runner records, per scenario and agent, the skill and reference files read and their words; one baseline file holds the totals and only goes down; each rule that 0.20.0 moved into the program (CC-510, CC-511, CC-513) gets its cut to one line written ready in the PR (file, old text, new text) for 0.22.0's one fork release, which a later row makes (as CC-527 did in 0.21.0); this task doesn't touch the fork or `.agents/skills`. Text a migration still needs stays until its condition holds.
+**Acceptance:** the PR prints the table (scenario, agent, files, words); the check fails on a fixture one file over; the cuts for CC-510, CC-511 and CC-513 are written ready in the PR body; they go into 0.22.0's fork release, and when it is vendored the baseline is lowered with `update`, checked by that fork release's row; no scenario that passed fails; the leak and PR format checks pass.
 
 ### CC-533 · Where the product's skills live: a decision (0142 §9) · `todo`
 **Release:** 0.22.0
@@ -238,12 +238,12 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** contract first, then code. Migration 0027 (0.16.0, decisions 0096 and 0099) read the Review rows and the Questions Status once and retired both databases; the code that reads them is dead weight in every brain that has run it. **The decision for a brain still on 0.15.x:** removal does not wait; a refusal replaces the transition. `brain upgrade` and `sync plan` on a brain whose `brain.json` still holds `notion.databases.review` or `notion.databases.questions` refuse with one new code (e.g. `MIGRATION_0027_FIRST`, exit 4) whose message says to install the latest 0.16.x, run migration 0027 with it, then upgrade; nothing in the brain changes. **Spec:** `spec/cli.md` drops §5.14.8 and §5.14.9, the options from the `sync plan` usage, `review` and `questions` from the snapshot `database` list (a row of either becomes `RETIRED_DATABASE` as Decisions is today), `REVIEW_RETIRED` and `QUESTIONS_RETIRED`, and adds the new code and its upgrade rule in §5.15; `spec/capture-and-review.md` §7.9 and §7.10 point to 0.16.x for the one read; `notion/migrations/0027-one-place-to-decide.md` says its plan and apply steps need a 0.16.x CLI. **Code:** delete `src/lib/review-transition.ts`, `src/lib/review-plan.ts`, `src/lib/review-apply.ts`, `src/lib/review-revision.ts` and `src/lib/questions-transition.ts`; in `src/lib/sync.ts` remove `reviewFormat`, `planReviewRow`/`planReviewRow2`, `applyReviewDecisions`, `recordRevisionRequests` and the `reviewTransition` option of `buildPlan` with the plan and apply fields only they fill (capture-and-review §7.10's "transition only" rows); in `src/commands/sync.ts` remove both options and their checks. **Tests:** delete `tests/review-plan.test.ts`, `tests/review-apply.test.ts`, `tests/review-row-fixture.ts` and `tests/review-transition-format2.test.ts`; remove the `--review-transition` cases of `tests/sync.test.ts`, `tests/decide-in-session.test.ts`, `tests/review-acceptance.test.ts`, `tests/review-row.test.ts` and `tests/assistant-proposals.test.ts`, and the `--questions-transition` cases of `tests/knowledge-retired.test.ts` (deleting a file left with no other case); add tests for the new refusal. The fork's `brain-sync/references/review-transition.md` and its pointers are removed by a fork PR and a vendored release (skills-delivery §9.5), with this task or right after it.
 **Acceptance:** spec first in the PR; `grep -rnE "review-transition|questions-transition|reviewTransition|reviewFormat" src spec tests` finds nothing but the new refusal's text; `sync plan --review-transition` fails with `USAGE` as any unknown option; a synthetic brain with `notion.databases.review` (and one with only `questions`) makes `brain upgrade` and `sync plan` refuse with the new code and leaves the brain unchanged, while a brain without them upgrades as before; plain `sync plan` still ignores a `review`, `decisions` or `questions` row without reading it; proposal files written before 0.16.0 keep their history fields; `npm test`, `npm run typecheck`, `npm run test:scripts`, `npm run test:package` and the leak check pass.
 
-### CC-468 · No code comments in eval/ · `todo`
+### CC-468 · No code comments in eval/ · `done` (#763)
 **Release:** 0.22.0
 **Changelog:** development only: the eval harnesses carry no comments.
 **Moved:** from 0.20.0 to 0.22.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 (2026-12-10): 0.20.0's sweep is CC-466, and each planned release holds one (0132); this row's rules are unchanged.
-**From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10):** first, the harness folders of past releases that no release runs are listed for the author's yes and removed (Git keeps them), so they aren't swept. What CC-186, CC-206 and the end-to-end run use stays.
-**Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR if the folder is too large to review in one; a harness that no release runs any more may be deleted instead, with the author's yes.
+**No harness deleted (the author, 2026-12-17):** every folder under eval/ stays, the harnesses of past releases included, and is swept like the rest; 0144 §7's list of folders to remove for the author's yes is dropped.
+**Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR: the other folders first, then eval/e2e/lib and eval/e2e once 0.22.0's open PRs on them are on `main`. A reason a comment held goes to the folder's README, the spec or a decision; a shortcut to 0.22.0's issue for small findings. Each harness behaves as before: the touched folders' own tests and runs pass.
 **Acceptance:** the baseline holds no file under eval/; each PR gives the counts per category and links each issue and decision; `npm test`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
 ### CC-540 · A scenario for each skill that has none (0144 §7) · `todo`
@@ -316,7 +316,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - If the code changed, tests cover the second check of eligibility and the stop on uncertain ownership.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-591 · One rule says when an Inbox title is empty (AR-05) · `todo`
+### CC-591 · One rule says when an Inbox title is empty (AR-05) · `done` (#759)
 **Release:** 0.22.0
 **Changelog:** An Inbox row with only a default title is treated the same when it is marked Ready, taken in and written as a note, whatever spaces its title holds.
 **Output:** `src/lib/ready-inputs.ts` and `src/lib/note-new.ts` each keep their own list of default names and compare differently. One shared classifier serves Ready detection, empty captures and note creation. It normalizes whitespace only to compare, so original titles, meaningful text and attachments are kept. Contract in `spec/capture-and-review.md` §8, with the rule of [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md) unchanged. The default names sit in one list that CC-530's manifest can label and CC-354 can extend with Spanish.

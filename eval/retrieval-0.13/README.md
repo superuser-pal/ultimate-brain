@@ -14,6 +14,9 @@ Eighty audited cases for decision [0080](../../decisions/0080-english-retrieval-
 | `adapters/reference-answers.mjs` | The hand-written answers: a check that every answer rule can be met, not acceptance |
 | `originals.mjs` | The 50 questions of `eval/search-0.5` on the original brain, compared with `results-cc173.txt` |
 | `costs.mjs` | Paired latency and output tokens, baseline against candidate (§7) |
+| `compare/run.mjs` | CC-204's comparison of the changes C1 to C4 (§4), one variant at a time on the frozen cases: `node eval/retrieval-0.13/compare/run.mjs <retrieval-out> <memory-out> [--variants "C0;C1;C2w,C2v;…"] [--split dev\|all] [--json <file>]`, where `<memory-out>` is `eval/memory-0.12/make-brain.mjs`'s folder. Before any run it checks the vocabulary map's bounds and that C0 (every change off) gives the product's bytes on every question |
+| `compare/checkout.mjs` | The temporary checkout each variant runs in: this repo's tracked files with `query-variant.ts` as `src/lib/query.ts`, `vocabulary.ts` beside it and `query-command.ts` as the command; `UB_RETRIEVAL_VARIANT` (a comma list of C1, C2w, C2v, C3, C3d, C3a, C4) chooses the variant. Never part of the product |
+| `compare/query-variant.ts`, `compare/query-command.ts`, `compare/vocabulary.ts` | `src/lib/query.ts` and the query command as CC-204 measured them (before CC-205), with each change off unless named, and C2v's vocabulary map |
 | `results-provisional.txt` | The provisional baseline at this task's head (below) |
 | `results-cc205.txt` | The 0.13.0 search (CC-205) on the 80 cases, the originals and memory-0.12, with the unresolved signal and the paired costs on the matched baseline |
 

@@ -1,7 +1,3 @@
-// A local BM25 index over a brain's Markdown notes, for CC-50. No dependencies.
-// Fields: title and aliases count 3 times, summary twice, the rest of the
-// frontmatter and the body once (a simple BM25F). Tokens as `brain query`
-// (cli.md §5.13): NFKD, no accents, lowercase, [a-z0-9] runs, length ≥ 2, same stopwords.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
