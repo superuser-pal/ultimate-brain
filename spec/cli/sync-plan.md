@@ -25,7 +25,7 @@ Read-only. Compares each row with the brain and returns a plan. Notes are matche
 - `brain`, `snapshot` and `read_from`: the snapshot's `brain`, `digest` and `read_from`.
 - `compared`: the ids of the notes the rows matched, sorted, those with nothing to do included. `sync apply` never sees the rows, so this is how it knows which notes to hash again.
 - `baseline`: one hash over what the comparison read in the brain: the bytes of each note in `compared` (one that is gone counts as changed) and of each pending `notion_correction` and `tracked_task`, by id, and the `id` of the last plan in the pull record's `plans` (none → `null`).
-- `options`: the options `sync plan` ran with: `{}`, since it has none that change a plan (0.22.0, CC-347). A plan of 0.20.0 to 0.21.x has `review_transition` and `questions_transition` there, `false` in a plan of a pull, and is read as before.
+- `options`: the options `sync plan` ran with: `{}`, since it has none that change a plan (0.22.0, CC-347). A plan of 0.20.0 to 0.21.x has `review_transition` and `questions_transition` there, `false` in a plan of a pull, and is read as before: its `review_pending`, `review_decisions`, `review_held`, `review_revisions`, `review_row_revisions` and `review_untouched` lists, empty in such a plan, are not read.
 
 Planning the same snapshot again is free until the brain publishes: it needs no new Notion read, and gives a new plan with its own `id`.
 
