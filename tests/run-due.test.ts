@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn as spawnChild } from "node:child_process";
 import { access, appendFile, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -10,7 +10,7 @@ import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
-import { limitsFor } from "../src/lib/run-folder.ts";
+import { limitsFor, runPrompt } from "../src/lib/run-folder.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
@@ -126,7 +126,7 @@ test("run-due starts the due job through the agent-start module, with the slot i
   assert.deepEqual([data.run.outcome, data.run.nothing, data.run.says], ["complete", false, "Three notes and a report to read."]);
   assert.equal(agent.calls.length, 1);
   const spawn = agent.calls[0]!;
-  assert.deepEqual(spawn.command, [join(w.bin, "claude"), "-p", "catch up unattended", "--model", CLAUDE_MODEL, ...limitsOf(w, data.run.id)]);
+  assert.deepEqual(spawn.command, [join(w.bin, "claude"), "-p", promptOf("catch-up", data.run.id), "--model", CLAUDE_MODEL, ...limitsOf(w, data.run.id)]);
   assert.equal(spawn.cwd, w.dir);
   assert.deepEqual([spawn.env.UB_RUN_JOB, spawn.env.UB_RUN_SLOT, spawn.env.UB_RUN_ID], ["catch-up", SLOT_21, data.run.id]);
   assert.match(data.run.id, /^run-[0-9a-z]{8}$/);
@@ -148,6 +148,10 @@ const TEMP = await realpath(tmpdir());
 const runFolderOf = (runId: string) => join(TEMP, `ultimate-brain-${runId}`);
 const weeklyOf = (w: World) => join(w.home, ".ultimate-brain", "weekly");
 const limitsOf = (w: World, runId: string) => ["--permission-mode", "dontAsk", "--settings", join(runFolderOf(runId), "limits.json"), "--add-dir", join(runFolderOf(runId), "files"), weeklyOf(w)];
+const repliesOf = (runId: string) => join(runFolderOf(runId), "files", "notion", "replies");
+const promptOf = (job: "catch-up" | "weekly-review", runId: string) => runPrompt(job, job === "catch-up" ? "catch up unattended" : "weekly review unattended", { files: join(runFolderOf(runId), "files"), replies: repliesOf(runId), hooked: true });
+const BRAIN_JS = join(import.meta.dirname, "..", "bin", "brain.js");
+const hookOf = (runId: string) => ({ PostToolUse: [{ matcher: "mcp__notion__.*", hooks: [{ type: "command", command: process.execPath, args: [BRAIN_JS, "run-due", "reply", "--into", repliesOf(runId)], timeout: 120 }] }] });
 const saveRuleOf = (runId: string) => `Edit(/${process.platform === "win32" ? `/${TEMP[0]!.toLowerCase()}${TEMP.slice(2).replaceAll("\\", "/")}` : TEMP}/ultimate-brain-${runId}/files/**)`;
 const there = (path: string) => access(path).then(() => true, () => false);
 
@@ -179,10 +183,50 @@ test("each file a scheduled job writes with its file tools is let through, and o
         assert.equal(writes(path), false, `${job} may not write ${path}`);
       }
       await writeFile(join(status.run_folder, "plan.json"), "{}");
-      assert.deepEqual(await readdir(join(status.run_folder, "notion")), [], "a redirect finds the folder brain-sync saves in, and only this run's replies");
+      assert.deepEqual(await readdir(join(status.run_folder, "notion")), ["replies"], "a redirect finds the folder brain-sync saves in, and only this run's replies");
+      assert.deepEqual(await readdir(join(status.run_folder, "notion", "replies")), [], "the hook's folder is made empty with the run's");
     });
     const ran = await runDue(w, now, { agent: agent.process });
     assert.deepEqual([seen, ran.json.data.run.outcome], [true, "complete"], JSON.stringify(ran.json.data.run));
+  }
+});
+
+function hookProcess(spawnInput: AgentSpawn, args: readonly string[], input: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, failed) => {
+    const child = spawnChild(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args], { cwd: spawnInput.cwd, env: { ...process.env, ...spawnInput.env }, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.on("error", failed);
+    child.on("close", (code) => done({ code, stdout, stderr }));
+    child.stdin.end(input);
+  });
+}
+
+test("each scheduled job's limits.json carries the reply hook, its prompt names the folder, and the hook writes a reply there, the weekly review's too (CC-636)", async (context) => {
+  for (const [job, now] of [["catch-up", iso(2026, 11, 21, 7, 40)], ["weekly-review", iso(2026, 11, 23, 8, 10)]] as const) {
+    const w = await world(context, { job });
+    const text = `{"object":"list","results":[],"has_more":false,"job":"${job}"}`;
+    let saved: string[] = [];
+    const agent = fakeAgent({ stdout: "Run outcome: complete. Done." }, async (spawnInput) => {
+      const runId = spawnInput.env.UB_RUN_ID!;
+      const limits = JSON.parse(await readFile(spawnInput.command[spawnInput.command.indexOf("--settings") + 1]!, "utf8"));
+      assert.deepEqual(limits.hooks, hookOf(runId), job);
+      assert.equal(spawnInput.command[spawnInput.command.indexOf("-p") + 1], promptOf(job, runId));
+      if (job === "weekly-review") assert.ok(promptOf(job, runId).includes(`Your pull folder is ${join(runFolderOf(runId), "files")}:`));
+      const [script, ...args] = limits.hooks.PostToolUse[0].hooks[0].args;
+      assert.equal(script, BRAIN_JS);
+      const input = JSON.stringify({ hook_event_name: "PostToolUse", tool_name: "mcp__notion__API-query-data-source", tool_input: {}, tool_response: [{ type: "text", text }] });
+      const ran = await hookProcess(spawnInput, args, input);
+      assert.equal(ran.code, 0, ran.stderr);
+      saved = await readdir(repliesOf(runId));
+      assert.equal(await readFile(join(repliesOf(runId), saved[0]!), "utf8"), text);
+    });
+    const ran = await runDue(w, now, { agent: agent.process });
+    assert.equal(ran.json.data.run.outcome, "complete", JSON.stringify(ran.json.data.run));
+    assert.deepEqual(saved, ["0001.API-query-data-source.json"], job);
+    assert.equal(await there(runFolderOf(ran.json.data.run.id)), false, "the replies go with the run's folder");
   }
 });
 
@@ -325,8 +369,8 @@ console.log("Not run: stand-in. Nothing was done.");
   const run = (await runDue(w, iso(2026, 11, 21, 7, 40), { env })).json.data.run;
   assert.deepEqual([run.outcome, run.reason], ["not-run", "stand-in"]);
   const got = JSON.parse(await readFile(seen, "utf8"));
-  assert.deepEqual(got.args, ["-p", "catch up unattended", "--model", CLAUDE_MODEL, ...limitsOf(w, run.id)]);
-  assert.deepEqual(got.limits, { permissions: { blockWritesOutsideWorkingDirectories: true, allow: [saveRuleOf(run.id)] } });
+  assert.deepEqual(got.args, ["-p", promptOf("catch-up", run.id), "--model", CLAUDE_MODEL, ...limitsOf(w, run.id)]);
+  assert.deepEqual(got.limits, { permissions: { blockWritesOutsideWorkingDirectories: true, allow: [saveRuleOf(run.id)] }, hooks: hookOf(run.id) });
   assert.equal(await there(runFolderOf(run.id)), false);
 });
 
@@ -787,7 +831,7 @@ test("codex gets every variable of the run's environment, and the weekly review'
   const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
   const ran = await runDue(weekly, iso(2026, 11, 23, 8, 10), { agent: monday.process });
   assert.equal(ran.json.data.job, "weekly-review");
-  assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", "weekly review unattended", "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5", ...limitsOf(weekly, ran.json.data.run.id)]);
+  assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", promptOf("weekly-review", ran.json.data.run.id), "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5", ...limitsOf(weekly, ran.json.data.run.id)]);
 });
 
 test("a real agent process reads UB_RUN_SLOT back from its environment, under each agent", async (context) => {

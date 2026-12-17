@@ -19,7 +19,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "upgrade",
   "modules on", "modules off",
   "schedule install", "schedule remove", "schedule pause", "schedule resume", "schedule dismiss", "schedule token set", "schedule token remove",
-  "run-due",
+  "run-due", "run-due reply",
   "ack",
   "status-line on", "status-line off",
   "weekly plan", "weekly select", "weekly record", "weekly corrections done",
