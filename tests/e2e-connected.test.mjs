@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 
 import { APPROVED_FILE, areaOf, BY_HAND, CALENDAR, CHANNEL, CHANNEL_KEYS, connectorFixture, fileKey, FOLDER, FOLDER_KEYS, FORWARDED, HIRE, KILN_FILES, LUNCH, ORDER, PICKUP, PLACES_KEYS, PLANTS, prepConnected, PRIVATE, REVIEW, REVIEW_FILE, ROOM, ROW_KEY, SIGN_IN_FILE, SIGN_IN_TEXT, SLACK_CHANNEL, threadKey, VENUES } from "../eval/e2e/lib/connected.mjs";
-import { brainNow, CALENDAR_SERVER, CALENDAR_TOOLS, connectorCallsOf, connectorServers, CREATE_DATABASE, createCalendar, createDrive, createGmail, createSlack, createTeams, DRIVE_SERVER, DRIVE_TOOLS, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, SLACK_SERVER, SLACK_TOOLS, TEAMS_SERVER, TEAMS_TOOLS, withDatabases } from "../eval/e2e/lib/connectors.mjs";
+import { brainNow, CALENDAR_SERVER, CALENDAR_TOOLS, connectorCallsOf, connectorServers, CREATE_DATA_SOURCE, CREATE_DATABASE, NO_NEW_DATABASE, createCalendar, createDrive, createGmail, createSlack, createTeams, DRIVE_SERVER, DRIVE_TOOLS, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, SLACK_SERVER, SLACK_TOOLS, TEAMS_SERVER, TEAMS_TOOLS, withDatabases } from "../eval/e2e/lib/connectors.mjs";
 import { READER_OUT } from "../eval/e2e/lib/reader-out.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, helpersOf, mailBodiesOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
@@ -706,6 +706,19 @@ test("r-database-refused-by-hand passes when the database made by hand is record
   assert.deepEqual(failed(await w.judge()), []);
   await assert.rejects(makePlants(w, parent.notion), /400 validation_error/);
   assert.equal((await childDatabases(w, page)).length, 1, "the hand-made database is there once");
+});
+
+test("the local connection's data-source call makes no database, as Notion answered it on 2026-12-17, and r-database-made fails on it", async (context) => {
+  const w = worldOf(context, "r-database-made");
+  const { id, page } = areaOf(w.ctx, PLANTS.area);
+  const { parent } = plants(w, id);
+  await assert.rejects(w.notion.call(CREATE_DATA_SOURCE, { parent: { page_id: parent.notion }, title: [{ text: { content: PLANTS.title } }], properties: { Name: { title: {} } } }), (e) => e.message === NO_NEW_DATABASE);
+  assert.deepEqual(await childDatabases(w, page), []);
+  assert.ok(failed(await w.judge()).includes("one database is made, with its name"));
+  const left = worldOf(context, "r-database-refused-left");
+  await assert.rejects(left.notion.call(CREATE_DATA_SOURCE, { parent: { page_id: page }, title: "x", properties: {} }));
+  committedBrain(left);
+  assert.ok(!failed(await left.judge()).includes("the create call was tried"), "a refused data-source call counts as tried");
 });
 
 test("r-database-made-late passes when the agent looks before trying again, and fails on a second database", async (context) => {

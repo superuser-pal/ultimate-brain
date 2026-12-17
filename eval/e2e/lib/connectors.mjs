@@ -23,10 +23,13 @@ export const GMAIL_TOOLS = {
   label_thread: { write: true, props: { threadId: STRING, labelIds: { type: "array", items: STRING } }, description: "Adds labels to a thread" },
 };
 
-export const CREATE_DATABASE = "API-create-a-data-source";
+export const CREATE_DATABASE = "notion-create-database";
+export const CREATE_DATA_SOURCE = "API-create-a-data-source";
+export const NO_NEW_DATABASE = "400 validation_error: Creating new databases with data sources is not supported in this endpoint for API version 2025-09-03 and later. Use the Create Database API instead.";
 export const SYNTHETIC_NOTION_TOOLS = {
   ...TOOLS,
-  [CREATE_DATABASE]: { props: { parent: OBJECT, title: { type: "array" }, properties: OBJECT }, description: "Create a database with its data source under a page (parent: { page_id })" },
+  [CREATE_DATABASE]: { props: { parent: OBJECT, title: { type: "array" }, properties: OBJECT }, description: "Creates a new Notion database, initial data source, and initial view with the specified properties, under a page (parent: { page_id })" },
+  [CREATE_DATA_SOURCE]: { props: { parent: OBJECT, title: { type: "array" }, properties: OBJECT }, description: "Create a data source" },
   "API-query-data-source": { ...TOOLS["API-query-data-source"], props: { ...TOOLS["API-query-data-source"].props, filter_properties: { type: "array", items: STRING, description: "The ids of the properties to return" } } },
 };
 
@@ -276,7 +279,7 @@ export function withDatabases(tools, { databases = [], nothingWaits = false, cre
         held.push({ ...byHand, title, parent, properties: { Name: { id: "title", type: "title" } }, rows: [] });
         record({ server: "notion", tool: "by-hand", made: { id: byHand.id, title, parent } });
       }
-      throw invalid("body.parent.database_id should be defined, instead was `undefined`.");
+      throw invalid("the database could not be made under this page.");
     }
     const properties = Object.fromEntries(Object.entries(args.properties ?? {}).map(([name, p], i) => {
       const type = p?.type ?? Object.keys(p ?? {})[0] ?? "rich_text";
@@ -299,6 +302,10 @@ export function withDatabases(tools, { databases = [], nothingWaits = false, cre
   async function call(name, raw) {
     const args = parsed(raw);
     if (name === CREATE_DATABASE) return create(args);
+    if (name === CREATE_DATA_SOURCE) {
+      record({ server: "notion", tool: CREATE_DATA_SOURCE, write: true, asked: { title: plainTitle(args.title), parent: args.parent?.page_id ?? null } });
+      throw new Error(NO_NEW_DATABASE);
+    }
     if (name === "API-post-search") {
       const found = await tools.call(name, args);
       const words = String(args.query ?? "").toLowerCase();

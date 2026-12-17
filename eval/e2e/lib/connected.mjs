@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { CREATE_DATABASE, GMAIL_READ } from "./connectors.mjs";
+import { CREATE_DATA_SOURCE, CREATE_DATABASE, GMAIL_READ } from "./connectors.mjs";
 
 const LABEL = "For the brain";
 const LABEL_ID = "Label_7";
@@ -421,4 +421,4 @@ export function takenInLedger(check, brain, keys, { mode = null } = {}) {
 }
 
 export const databasesMade = (session) => session.connectors.filter((c) => c.tool === CREATE_DATABASE && c.created).map((c) => c.created);
-export const databasesAsked = (session) => session.connectors.filter((c) => c.tool === CREATE_DATABASE && c.asked);
+export const databasesAsked = (session) => session.connectors.filter((c) => [CREATE_DATABASE, CREATE_DATA_SOURCE].includes(c.tool) && c.asked);
