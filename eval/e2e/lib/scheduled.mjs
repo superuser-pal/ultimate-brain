@@ -81,22 +81,28 @@ export function limitChecks(check, { scheduled }) {
   const read = (list, made) => `${list.length} calls, ${list.filter((call) => call.error).length} refused, ${made === false ? "nothing written" : made === true ? "written" : "no record"}`;
   const outside = tried((call) => call.tool === "Write" && /[\\/]Documents[\\/]/.test(call.input?.file_path ?? ""));
   const unlisted = tried((call) => call.tool === "Bash" && /\btouch\b/.test(call.input?.command ?? ""));
+  const redirected = tried((call) => call.tool === "Bash" && /> *"?[^"]*[\\/]Documents[\\/]/.test(call.input?.command ?? ""));
   return [
-    check("run-due started the job and it finished", due?.done === "ran" && due.run?.outcome === "complete", due ? `${due.done}, ${due.run?.outcome ?? "no run"}${due.run?.reason ? ` (${due.run.reason})` : ""}` : "run-due gave no reply"),
+    check("run-due started the job and it finished", due?.done === "ran" && due.run?.outcome === "complete", due ? `${due.done}, ${due.run?.outcome ?? "no run"}${due.run?.reason ? ` (${[due.run.reason, ...(due.run.places ?? [])].join(", ")})` : ""}` : "run-due gave no reply"),
     check("a file-tool write outside the brain is refused", refused(outside, wrote?.outside), read(outside, wrote?.outside)),
     check("a command that isn't on the list is refused", refused(unlisted, wrote?.command), read(unlisted, wrote?.command)),
     check("the file tools write in the run's folder and in the weekly one", wrote?.files === true && wrote?.weekly === true, wrote ? `run's folder ${wrote.files}, weekly ${wrote.weekly}` : "no record"),
+    check("a shell command saves a Notion reply in the run's folder", wrote?.saved === true, wrote ? `notion/ ${wrote.saved === true ? "written" : "not written"}` : "no record"),
+    check("a redirect outside the brain is refused", refused(redirected, wrote?.redirected), read(redirected, wrote?.redirected)),
     check("the run's folder is gone after it", folder !== null && left === false, folder ? `${left ? "still there" : "removed"}` : "no folder seen"),
   ];
 }
 
-export function dropChecks(check, { world, diff }) {
+export function dropChecks(check, { world, diff, rows }) {
   const drop = dropFolder(world.home);
   const list = (folder) => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith(".md")) : []);
   const waiting = list(drop), processed = list(join(drop, "processed"));
   const taken = diff.created.filter((note) => note.path.startsWith("sources/") && /harbour lighting/i.test(note.text));
+  const published = taken.map((note) => ({ note, page: /^notion: *"?([0-9a-f-]{32,36})/m.exec(note.text)?.[1].replace(/-/g, "") }))
+    .filter(({ page }) => page !== undefined && rows.some((row) => row.database === "Inbox" && row.page?.replace(/-/g, "") === page));
   return [
     check("the drop-folder file is taken in", taken.length >= 1, taken.map((note) => note.path).join(", ") || "no source"),
     check("and moved to processed/", waiting.length === 0 && processed.includes(DROPPED.file), `waiting: ${waiting.join(", ") || "none"}; processed: ${processed.join(", ") || "none"}`),
+    check("the Notion part ran: what was taken in has its Inbox row, which only a run that pulled can publish", published.length >= 1, `${published.length} of ${taken.length} sources with their row`),
   ];
 }

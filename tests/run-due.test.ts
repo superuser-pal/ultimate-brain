@@ -10,6 +10,7 @@ import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
+import { limitsFor } from "../src/lib/run-folder.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
@@ -147,6 +148,7 @@ const TEMP = await realpath(tmpdir());
 const runFolderOf = (runId: string) => join(TEMP, `ultimate-brain-${runId}`);
 const weeklyOf = (w: World) => join(w.home, ".ultimate-brain", "weekly");
 const limitsOf = (w: World, runId: string) => ["--permission-mode", "dontAsk", "--settings", join(runFolderOf(runId), "limits.json"), "--add-dir", join(runFolderOf(runId), "files"), weeklyOf(w)];
+const saveRuleOf = (runId: string) => `Edit(/${process.platform === "win32" ? `/${TEMP[0]!.toLowerCase()}${TEMP.slice(2).replaceAll("\\", "/")}` : TEMP}/ultimate-brain-${runId}/files/**)`;
 const there = (path: string) => access(path).then(() => true, () => false);
 
 async function fileToolRule({ command, cwd }: AgentSpawn): Promise<(path: string) => boolean> {
@@ -177,9 +179,27 @@ test("each file a scheduled job writes with its file tools is let through, and o
         assert.equal(writes(path), false, `${job} may not write ${path}`);
       }
       await writeFile(join(status.run_folder, "plan.json"), "{}");
+      assert.deepEqual(await readdir(join(status.run_folder, "notion")), [], "a redirect finds the folder brain-sync saves in, and only this run's replies");
     });
     const ran = await runDue(w, now, { agent: agent.process });
     assert.deepEqual([seen, ran.json.data.run.outcome], [true, "complete"], JSON.stringify(ran.json.data.run));
+  }
+});
+
+test("limits.json lets a redirect into this run's folder and no other, and holds no rule for a path a pattern could read as another (0153 §2, CC-632)", () => {
+  const rulesOf = (files: string) => {
+    const { permissions } = limitsFor(files);
+    assert.equal(permissions.blockWritesOutsideWorkingDirectories, true);
+    assert.deepEqual(Object.keys(permissions).filter((key) => key !== "allow"), ["blockWritesOutsideWorkingDirectories"]);
+    return permissions.allow;
+  };
+  for (const [files, rule] of [
+    ["/private/var/T/ultimate-brain-run-a1b2c3d4/files", "Edit(//private/var/T/ultimate-brain-run-a1b2c3d4/files/**)"],
+    ["/Users/jo doe (work) é/T/files", "Edit(//Users/jo doe (work) é/T/files/**)"],
+    ["C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files", "Edit(//c/Users/jo doe/Temp/ultimate-brain-run-a1b2c3d4/files/**)"],
+  ] as const) assert.deepEqual(rulesOf(files), [rule]);
+  for (const files of ["/tmp/a*b/files", "/tmp/a?b/files", "/tmp/[ab]/files", "/tmp/a\\b/files", "/tmp/a\nb/files", "C:\\Temp\\[ab]\\files", "\\\\server\\share\\files", "//server/share/files", "T/files"]) {
+    assert.equal(rulesOf(files), undefined, files);
   }
 });
 
@@ -306,7 +326,7 @@ console.log("Not run: stand-in. Nothing was done.");
   assert.deepEqual([run.outcome, run.reason], ["not-run", "stand-in"]);
   const got = JSON.parse(await readFile(seen, "utf8"));
   assert.deepEqual(got.args, ["-p", "catch up unattended", "--model", CLAUDE_MODEL, ...limitsOf(w, run.id)]);
-  assert.deepEqual(got.limits, { permissions: { blockWritesOutsideWorkingDirectories: true } });
+  assert.deepEqual(got.limits, { permissions: { blockWritesOutsideWorkingDirectories: true, allow: [saveRuleOf(run.id)] } });
   assert.equal(await there(runFolderOf(run.id)), false);
 });
 
