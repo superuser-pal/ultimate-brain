@@ -143,7 +143,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-528 | Plan 0.22.0 after its scope review | this plan | now for the rows that don't wait for CC-529; a second PR after its decision | `done` (#760) |
 | CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
-| CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `todo` |
+| CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `done` (#768) |
 | CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; then CC-270 and CC-543 on the same worker | `done` (#765) |
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-268 | `todo` |
 | CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `done` (#758) |
@@ -218,7 +218,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Acceptance:** tests: a row not sent is unchanged in the plan; a row edited after the cut-off is planned as now; a missing cut-off asks for a full read; a fork PR for brain-sync and brain-catch-up; `npm test`, `npm run typecheck`, `npm run test:scripts`, `npm run test:package` and the leak check pass.
 **Held by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) (2026-11-18):** after 1.0 unless the beta shows the need (its `**Release:**` was 1.0.0; the rest of the row is as recorded). `scripts/release.mjs` ships only the rows whose Release is the version it cuts, so this row ships in no release until a planning task gives it one.
 
-### CC-270 · Page bodies are read as Markdown, not as blocks · `todo`
+### CC-270 · Page bodies are read as Markdown, not as blocks · `done` (#768)
 **Release:** 0.22.0
 **Changelog:** a sync reads a Document's or report's Notion text as Markdown, a fraction of the size of its blocks.
 **Moved:** from after 1.0 (0106 §9) to 0.22.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10): page bodies read as Markdown are part of sync in code, with CC-404; this row's rules are unchanged. The Held line below is history.
