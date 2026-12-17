@@ -150,7 +150,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `done` (#753) |
 | CC-533 | Where the product's skills live: a decision | a decision | after CC-540 | `todo` |
 | CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `done` (#763) |
-| CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `todo` |
+| CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `done` (#754) |
 | CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | part 1 after the spike's runs; part 2 after CC-529's decision | `todo` |
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `todo` |
@@ -270,7 +270,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR: the other folders first, then eval/e2e/lib and eval/e2e once 0.22.0's open PRs on them are on `main`. A reason a comment held goes to the folder's README, the spec or a decision; a shortcut to 0.22.0's issue for small findings. Each harness behaves as before: the touched folders' own tests and runs pass.
 **Acceptance:** the baseline holds no file under eval/; each PR gives the counts per category and links each issue and decision; `npm test`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
-### CC-540 · A scenario for each skill that has none (0144 §7) · `todo`
+### CC-540 · A scenario for each skill that has none (0144 §7) · `done` (#754)
 **Release:** 0.22.0
 **Changelog:** development only: every skill the brain ships has at least one end-to-end scenario.
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. It opens with a table: each skill of the vendored snapshot, and the scenario that runs it. On 2026-12-10 the list named none for `brain-reflect`, `brain-repos`, `brain-notion-change`, `brain-workflow-adopt` and `brain-howto`. Each skill without one gets one scenario of its main use, read from state and not from a reply's words (0118 §5), on the reference brain and, where it needs Notion, the one test space through the guard. `since` is 0.22.0, so the short check runs them in Claude Code and the functional test in both agents. It is merged before CC-530 generates the skills' tables and before any move CC-533 decides, so those changes are checked against it.
