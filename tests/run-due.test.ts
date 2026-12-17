@@ -600,7 +600,7 @@ test("the write list: a run that writes outside its job's list keeps its outcome
   });
   assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.reason, ran.json.data.run.check, ran.json.data.run.paths], ["complete", undefined, "outside", ["brain.json", "secret-plan.txt"]]);
   const status = (await cli(outside, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
-  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.includes("changed files it may not: brain.json, secret-plan.txt; keep or undo them in a session, and the next run waits until you do")));
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.includes("changed files it may not: brain.json, secret-plan.txt; check them in a session, then undo them or say \"skip it\"")));
 
   const inside = await world(context);
   await writeFile(join(inside.dir, "notes-of-mine.txt"), "uncommitted before the run\n");
@@ -814,9 +814,10 @@ test("after the launch: a timeout after a write outside the scope keeps its outc
     const run = ran.json.data.run;
     assert.deepEqual([run.outcome, run.reason, run.check, run.paths], ["failed", "timeout", "outside", ["plan.txt"]]);
     const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
-    assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.endsWith("ran out of time, and changed files it may not: plan.txt; keep or undo them in a session, and the next run waits until you do.")));
-    const review = JSON.parse(await readFile(join(w.dir, "_runs", "check.json"), "utf8"));
-    assert.deepEqual([review.state, review.run, review.paths], ["review", run.id, ["plan.txt"]]);
+    assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-problem:catch-up" && warning.message.endsWith("ran out of time, and changed files it may not: plan.txt; check them in a session, then undo them or say \"skip it\".")));
+    const review = JSON.parse(await readFile(join(w.dir, "_runs", "review.json"), "utf8")).reviews;
+    assert.deepEqual(review.map((entry: any) => [entry.run, entry.slot, entry.paths]), [[run.id, SLOT_21, ["plan.txt"]]]);
+    await assert.rejects(readFile(join(w.dir, "_runs", "check.json")), "the pending check is settled");
 
     const next = fakeAgent({ stdout: "Run outcome: complete. Done." });
     const head = (await git(w.dir, "rev-parse", "HEAD")).stdout;
@@ -826,13 +827,21 @@ test("after the launch: a timeout after a write outside the scope keeps its outc
     assert.equal(await readFile(join(w.dir, "plan.txt"), "utf8"), "the run's plan\n", "never discarded");
     assert.equal(await readFile(join(w.dir, "knowledge", "fine.md"), "utf8"), "---\ntitle: Fine\n---\n");
     const words = (await cli(w, ["status"], { now: iso(2026, 11, 22, 8, 5) })).json.data.attention.warnings.find((warning: any) => warning.key === "run-problem:catch-up").message;
-    assert.match(words, /didn't start: files a run changed and may not still wait for you: plan\.txt; keep or undo them in a session\.$/);
+    assert.match(words, /didn't start: files a run changed and may not still wait for you: plan\.txt; check them in a session, then undo them, commit them or say "skip it"\.$/);
 
     if (ending === "keep") await commitAll(w.dir, "I checked the plan");
     else await rm(join(w.dir, "plan.txt"));
     const goes = (await runDue(w, iso(2026, 11, 23, 8, 0), { agent: next.process })).json.data.run;
-    assert.deepEqual([goes.outcome, goes.check, next.calls.length], ["complete", "passed", 1], `${ending}: the review ends and the run goes on`);
-    await assert.rejects(readFile(join(w.dir, "_runs", "check.json")));
+    assert.deepEqual([goes.outcome, goes.check, next.calls.length], ["complete", "passed", 1], `${ending}: the run goes on`);
+    const after = (await cli(w, ["status"], { now: iso(2026, 11, 23, 8, 5) })).json.data.attention.warnings.filter((warning: any) => warning.key === "run-review:catch-up");
+    if (ending === "undo") {
+      assert.deepEqual(after, [], "an undo ends the review");
+      await assert.rejects(readFile(join(w.dir, "_runs", "review.json")));
+    } else {
+      assert.equal(after.length, 1, "a kept file stays in status until you say skip it");
+      assert.equal((await cli(w, ["schedule", "dismiss", "catch-up"], { now: iso(2026, 11, 23, 8, 6) })).code, 0);
+      assert.deepEqual((await cli(w, ["status"], { now: iso(2026, 11, 23, 8, 7) })).json.data.attention.warnings.filter((warning: any) => warning.key === "run-review:catch-up"), []);
+    }
   }
 });
 
@@ -852,6 +861,36 @@ test("the line says your changes were saved first, and a check that didn't pass 
   const unknown = await world(context);
   assert.equal(await line(unknown, iso(2026, 11, 21, 8, 0), fakeAgent({ code: null, timedOut: true }, ({ cwd }) => breakIndex(cwd)).process),
     `Ran the catch-up for ${SLOT_21}: failed (timeout). What it changed couldn't be checked.\n`);
+});
+
+test("after the launch: a change a run committed outside its list stays in status and the problem report until you undo it or say skip it, while later runs start (CC-589)", async (context) => {
+  for (const ending of ["undo", "dismiss"] as const) {
+    const w = await world(context);
+    const ran = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }, async ({ cwd }) => {
+      await writeFile(join(cwd, "plan.txt"), "the run's plan\n");
+      await commitAll(cwd, "a commit of the run");
+    }).process })).json.data.run;
+    assert.deepEqual([ran.outcome, ran.check, ran.paths], ["complete", "outside", ["plan.txt"]]);
+    const next = fakeAgent({ stdout: "Run outcome: complete. Done." });
+    const later = (await runDue(w, iso(2026, 11, 22, 8, 0), { agent: next.process })).json.data.run;
+    assert.deepEqual([later.outcome, later.check, next.calls.length], ["complete", "passed", 1], "it is in Git, so a later run starts");
+    const review = async (at: string) => (await cli(w, ["status"], { now: at })).json.data.attention.warnings.filter((warning: any) => warning.key === "run-review:catch-up");
+    const shown = await review(iso(2026, 11, 22, 8, 5));
+    assert.equal(shown.length, 1, "still in status after a run that passed");
+    assert.match(shown[0].message, /^The catch-up at .+ changed files it may not: plan\.txt; check them in a session, then undo them or say "skip it"\.$/);
+    const report: string = (await cli(w, ["problem-report", "--agent", "claude"], { now: iso(2026, 11, 22, 8, 5) })).json.data.text;
+    assert.ok(report.split("\n").find((line) => line.startsWith("Warnings: "))!.includes("run-review:catch-up"), report);
+    assert.equal(report.includes("plan.txt"), false);
+    if (ending === "undo") {
+      await rm(join(w.dir, "plan.txt"));
+      await commitAll(w.dir, "undo the run's plan");
+    } else {
+      assert.equal((await cli(w, ["schedule", "dismiss", "catch-up"], { now: iso(2026, 11, 22, 8, 6) })).code, 0);
+    }
+    assert.deepEqual(await review(iso(2026, 11, 22, 8, 7)), [], `${ending} ends it`);
+    await runDue(w, iso(2026, 11, 23, 8, 0), { agent: next.process });
+    await assert.rejects(readFile(join(w.dir, "_runs", "review.json")), "the next run removes the settled review");
+  }
 });
 
 test("after the launch: a run that died is checked by the next run, against its own baseline (CC-589)", async (context) => {

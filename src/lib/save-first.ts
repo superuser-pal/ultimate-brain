@@ -2,7 +2,7 @@ import { branchCheck } from "./branch.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { NOTE_FOLDERS } from "./notes.ts";
 import { bytesOf } from "./restoration.ts";
-import { readCheck, removeCheck } from "./run-check.ts";
+import { keepOpen, openReviews } from "./run-check.ts";
 import type { Job } from "./schedule.ts";
 import { allowedFingerprints, scanAddedLines, scanStoppedMessage, stagedAddedLines } from "./secret-scan.ts";
 import { commitOnly, GitFailure, gitContext, gitOperation, headCommit, indexEntries, readStatus, restoreIndex, stageOnly, type GitContext } from "./upgrade-git.ts";
@@ -38,13 +38,10 @@ async function saveFirst(root: string, job: Job, config: Record<string, unknown>
   const status = await readStatus(root, context);
   const listed = status.entries.map(({ path }) => path);
 
-  const held = await readCheck(root);
-  if (held.found === "unreadable") return unreadable;
-  if (held.found === "file" && held.file.state === "review") {
-    const waiting = held.file.paths.filter((path) => listed.includes(path));
-    if (waiting.length > 0) return { go: false, reason: "review-needed", paths: first(waiting), review: held.file.run, saved: null };
-    await removeCheck(root);
-  }
+  const open = await openReviews(root);
+  const held = open.map(({ review, waiting }) => ({ review, paths: waiting.filter((path) => listed.includes(path)) })).find(({ paths }) => paths.length > 0);
+  if (held !== undefined) return { go: false, reason: "review-needed", paths: first(held.paths), review: held.review.run, saved: null };
+  await keepOpen(root, open);
   if (listed.length === 0) return { go: true, saved: null };
 
   const operation = await gitOperation(root, status.unmerged);

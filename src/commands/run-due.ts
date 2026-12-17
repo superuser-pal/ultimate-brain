@@ -123,7 +123,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: [...log.runs, running] }));
     const ended = await attempt(context, setting, chosen.job, slot, id);
     let outcome = ended.outcome;
-    const checked = ended.baseline === undefined ? null : await checkRun(root, chosen.job, id, ended.baseline);
+    const checked = ended.baseline === undefined ? null : await checkRun(root, chosen.job, id, ended.baseline, slot, formatTimestamp(clock()));
     if (chosen.job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
       const leftOut = await leftOutBy(root, running);
       if (leftOut !== null) outcome = { outcome: "failed", reason: "incomplete", ...leftOut };
@@ -165,7 +165,7 @@ function recordOf(outcome: Ended): Partial<Run> {
 async function attempt(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string): Promise<Attempted> {
   const root = context.brain!.root;
   const unreadable: Ended = { outcome: "not-run", reason: "state-unreadable" };
-  if ((await checkEarlierLaunch(root).catch(() => "unreadable" as const)) === "unreadable") return { outcome: unreadable, saved: null };
+  if ((await checkEarlierLaunch(root, formatTimestamp(context.now)).catch(() => "unreadable" as const)) === "unreadable") return { outcome: unreadable, saved: null };
   const stopped = await preflight(context, setting, job);
   if ("outcome" in stopped) return { outcome: stopped, saved: null };
   const before = await saveYourChanges(root, job, context.brain!.config);
