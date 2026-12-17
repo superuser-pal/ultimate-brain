@@ -8,9 +8,10 @@ import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { assertNoProblems, escapePointer, isRecord, readJsonInput, unknownKeys, type InputProblem } from "../lib/input.ts";
 import { scanNotes, type Note } from "../lib/notes.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
+import { withoutSwitch } from "../lib/switches.ts";
 import { formatDate } from "../lib/time.ts";
 
-type Action = "added" | "id-recorded" | "connected" | "known" | "ignored";
+type Action = "added" | "id-recorded" | "connected" | "known" | "ignored" | "changed";
 type Options = Record<string, string | boolean | undefined>;
 
 const ADD_USAGE = "brain database add <name> --title \"<title>\" --app notion|sheets (--area <id> | --project <id>) --purpose \"<text>\" --write no|yes [--id <id>] [--sheet \"<tab>\"] [--offered] [--json]";
@@ -135,13 +136,12 @@ const databaseAddCommand: Command = {
     if (missing.length > 0) throw new BrainError("USAGE", `a database needs an Area or a Project, what it is for, and whether the brain may write to it: missing ${missing.join(", ")}`);
     const app = appOf(options.app);
     const title = titleOf(options.title);
-    const purpose = String(options.purpose).trim();
-    if (purpose === "" || [...purpose].length > 200) throw new BrainError("USAGE", "--purpose is 1 to 200 characters");
-    if (options.write !== "no" && options.write !== "yes") throw new BrainError("USAGE", "--write is no or yes");
+    const purpose = purposeOf(options.purpose);
+    const write = writeOf(options.write);
     checkSheet(app, options);
     const entry: DatabaseEntry = {
       name, title, app, id: options.id as string | undefined, sheet: options.sheet as string | undefined,
-      area: options.area as string | undefined, project: options.project as string | undefined, purpose, write: options.write,
+      area: options.area as string | undefined, project: options.project as string | undefined, purpose, write,
       state: "known", offered: options.offered === true ? formatDate(context.now) : undefined,
     };
     const filled = unregistered !== undefined && entry.id !== undefined && samePlace([unregistered], entry) !== undefined;
@@ -149,10 +149,76 @@ const databaseAddCommand: Command = {
     refuseTaken(filled ? databases.filter((other) => other !== unregistered) : databases, entry);
     const place = await placeNote(brain, options);
     if (entry.id !== undefined) return save(brain, databases, entry, "added");
-    if (typeof place.attributes.notion !== "string") {
-      throw new BrainError("PARENT_NOT_PUBLISHED", `${place.id} has no Notion page to make the database under: publish it first`);
+    return save(brain, databases, entry, "added", parentOf(place));
+  },
+};
+
+function parentOf(place: Note): Record<string, unknown> {
+  if (typeof place.attributes.notion !== "string") {
+    throw new BrainError("PARENT_NOT_PUBLISHED", `${place.id} has no Notion page to make the database under: publish it first`);
+  }
+  return { type: place.type, id: place.id, notion: place.attributes.notion };
+}
+
+function purposeOf(value: string | boolean | undefined): string {
+  const purpose = String(value).trim();
+  if (purpose === "" || [...purpose].length > 200) throw new BrainError("USAGE", "--purpose is 1 to 200 characters");
+  return purpose;
+}
+
+function writeOf(value: string | boolean | undefined): "no" | "yes" {
+  if (value !== "no" && value !== "yes") throw new BrainError("USAGE", "--write is no or yes");
+  return value;
+}
+
+const databaseChangeCommand: Command = {
+  name: "database change",
+  usage: "brain database change <name> [--area <id> | --project <id>] [--title \"<title>\"] [--purpose \"<text>\"] [--write no|yes] [--json]",
+  summary: "Correct a registered database's Area or Project, title, purpose or write setting. Its mapping, tag check and switch stay. Changes nothing in Notion.",
+  options: { area: "string", project: "string", title: "string", purpose: "string", write: "string" },
+  maxPositionals: 1,
+  needsBrain: true,
+  async run(context) {
+    const name = nameOf(context, "change");
+    const brain = context.brain!;
+    const options = context.args.options as Options;
+    if (["area", "project", "title", "purpose", "write"].every((key) => options[key] === undefined)) {
+      throw new BrainError("USAGE", "say what to change: --area or --project, --title, --purpose or --write");
     }
-    return save(brain, databases, entry, "added", { type: place.type, id: place.id, notion: place.attributes.notion });
+    if (options.area !== undefined && options.project !== undefined) throw new BrainError("USAGE", "a database is under an Area or a Project, not both: give --area or --project");
+    const databases = registry(brain);
+    const before = registered(databases, name);
+    if (before.state === "ignored") throw new BrainError("USAGE", `${name} is ignored: to keep it after all, register it with brain database add ${name}`);
+    const entry: DatabaseEntry = { ...before };
+    if (options.title !== undefined) entry.title = titleOf(options.title);
+    if (options.purpose !== undefined) entry.purpose = purposeOf(options.purpose);
+    if (options.write !== undefined) entry.write = writeOf(options.write);
+    const moved = options.area !== undefined || options.project !== undefined;
+    if (moved) {
+      entry.area = options.area as string | undefined;
+      entry.project = options.project as string | undefined;
+    }
+    const place = moved ? await placeNote(brain, options) : undefined;
+    return save(brain, databases, entry, "changed", place !== undefined && entry.id === undefined ? parentOf(place) : undefined);
+  },
+};
+
+const databaseRemoveCommand: Command = {
+  name: "database remove",
+  usage: "brain database remove <name> [--json]",
+  summary: "Take a database off the list, with its switch. The captures, sources and notes it brought in stay. Changes nothing in Notion.",
+  options: {},
+  maxPositionals: 1,
+  needsBrain: true,
+  async run(context) {
+    const name = nameOf(context, "remove");
+    const brain = context.brain!;
+    const databases = registry(brain);
+    const entry = registered(databases, name);
+    const config = withoutSwitch({ ...brain.config, databases: databases.filter((candidate) => candidate !== entry) }, `database:${name}`);
+    assertConfig(config, "brain.json would be invalid");
+    await atomicWriteFile(brain.root, "brain.json", `${JSON.stringify(config, null, 2)}\n`);
+    return { data: { name, action: "removed", state: null }, human: `${entry.title} (${name}): removed\n` };
   },
 };
 
@@ -290,4 +356,4 @@ const databaseShowCommand: Command = {
   },
 };
 
-export const DATABASE_COMMANDS: readonly Command[] = [databaseAddCommand, databaseConnectCommand, databaseKnownCommand, databaseIgnoreCommand, databaseListCommand, databaseShowCommand];
+export const DATABASE_COMMANDS: readonly Command[] = [databaseAddCommand, databaseConnectCommand, databaseKnownCommand, databaseIgnoreCommand, databaseChangeCommand, databaseRemoveCommand, databaseListCommand, databaseShowCommand];

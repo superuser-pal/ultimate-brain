@@ -1,17 +1,15 @@
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "../lib/input.ts";
-import { applyTransition, buildPlan, pullProperties, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
+import { buildPlan, pullProperties, parseEarlierRender, parsePlan, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, unpublishDrafts } from "../lib/sync.ts";
 import type { RenderItem, RowStates, SyncPlan } from "../lib/sync.ts";
-import { applyBoundPlan, checkWordingArguments, parseVerified } from "../lib/sync-apply.ts";
-import { baselineOf, bindPlan, bindTransition, expectedDatabases, isTransition, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
+import { applyBoundPlan, parseVerified } from "../lib/sync-apply.ts";
+import { baselineOf, bindPlan, expectedDatabases, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
 import { requireCurrentSnapshot } from "../lib/current-snapshot.ts";
 import type { Command, CommandResult } from "../lib/command.ts";
 import { Workspace } from "../lib/workspace.ts";
-import { commitJournaled } from "../lib/journal.ts";
 import { factoriesOf, factoriesOn, factoryById, readFactories } from "../lib/factories.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { BrainError } from "../lib/errors.ts";
 import { lintWarnings } from "../lib/warnings.ts";
-import { applyQuestionStatus, buildQuestionsPlan, splitQuestionStatus } from "../lib/questions-transition.ts";
 import { trackedQuestions } from "../lib/tracked-tasks.ts";
 import { buildSnapshot, type SnapshotInput } from "../lib/sync-snapshot.ts";
 import { wordingCandidates } from "../lib/wording-candidates.ts";
@@ -20,6 +18,7 @@ import { RUNS_IGNORE } from "../lib/run-log.ts";
 import { brainLabel } from "../lib/weekly-state.ts";
 import { compareCodePoints } from "../lib/notes.ts";
 import { ensureIgnored } from "./schedule.ts";
+import { requireMigration0027 } from "../lib/notion-migrations.ts";
 import { readdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -77,33 +76,12 @@ export const syncSnapshotCommand: Command = {
   },
 };
 
-function transitionSnapshot(raw: unknown, database: "review" | "questions"): ReturnType<typeof parseSnapshot> {
-  const databases = isRecord(raw) && Array.isArray(raw.rows) ? raw.rows.map((row) => (isRecord(row) ? row.database : undefined)) : [];
-  const snapshot = parseSnapshot(raw);
-  const name = database === "review" ? "Review" : "Questions";
-  assertNoProblems(databases.flatMap((from, index) => from === database ? [] : [{ pointer: `/rows/${index}/database`, message: `must be ${database}: the transition reads ${name} rows only` }]));
-  return snapshot;
-}
-
 export const syncPlanCommand: Command = {
-  name: "sync plan", usage: "brain sync plan --input <snapshot|-> [--review-transition | --questions-transition] [--json]", summary: "Compare a Notion snapshot with the brain without writing.", options: { input: "string", "review-transition": "boolean", "questions-transition": "boolean" }, maxPositionals: 0, needsBrain: true,
+  name: "sync plan", usage: "brain sync plan --input <snapshot|-> [--json]", summary: "Compare a Notion snapshot with the brain without writing.", options: { input: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain }) {
     const input = args.options.input as string | undefined; if (input === undefined) throw new BrainError("USAGE", "sync plan needs --input");
-    const reviewTransition = args.options["review-transition"] === true;
-    const notion = brain!.config.notion as { databases?: Record<string, unknown> } | undefined;
-    if (args.options["questions-transition"] === true) {
-      if (reviewTransition) throw new BrainError("USAGE", "--review-transition and --questions-transition are separate steps of the 0.16.0 migration: run them one at a time");
-      if (notion?.databases === undefined || !Object.hasOwn(notion.databases, "questions")) throw new BrainError("QUESTIONS_RETIRED", "The Questions database was archived by the 0.16.0 migration, or this space never had one: its rows are not read again. Open questions are in your project and area Briefs.");
-      const snapshot = transitionSnapshot(await readJsonInput(input, "sync plan"), "questions");
-      const plan = bindTransition(brain!.root, buildQuestionsPlan(await Workspace.open(brain!), snapshot), { review_transition: false, questions_transition: true });
-      return { data: plan, human: `${plan.question_status.length} question statuses to record\n` };
-    }
-    if (reviewTransition && (notion?.databases === undefined || !Object.hasOwn(notion.databases, "review"))) throw new BrainError("REVIEW_RETIRED", "The Review database was archived by the 0.16.0 migration: its rows are not read again. Decide proposals in the session.");
-    const raw = await readJsonInput(input, "sync plan");
-    const workspace = await Workspace.open(brain!);
-    const plan = reviewTransition
-      ? bindTransition(brain!.root, buildPlan(workspace, transitionSnapshot(raw, "review"), { reviewTransition }), { review_transition: true, questions_transition: false })
-      : await planOfPull(workspace, raw);
+    requireMigration0027(brain!.config);
+    const plan = await planOfPull(await Workspace.open(brain!), await readJsonInput(input, "sync plan"));
     return { data: plan, human: `${plan.create.length} creates, ${plan.updates.length} updates, ${plan.corrections.length} corrections, ${plan.tracked_tasks.length} finished tracked tasks\n` };
   },
 };
@@ -112,25 +90,14 @@ async function planOfPull(workspace: Workspace, raw: unknown): Promise<SyncPlan 
   const { digest, snapshot, pull, bound, matched } = await requireCurrentSnapshot(workspace, raw);
   const plan = buildPlan(workspace, snapshot);
   const compared = [...new Set([...matched.map((note) => note.id), ...plan.updates.map((item) => String(item.id))])].sort(compareCodePoints);
-  return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: { review_transition: false, questions_transition: false } });
+  return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: {} });
 }
 
-async function readPlan(path: string, command: string, root: string): Promise<{ plan: SyncPlan; binding: Binding; questionStatus: ReturnType<typeof splitQuestionStatus>["questionStatus"] }> {
+async function readPlan(path: string, command: string, root: string): Promise<{ plan: SyncPlan; binding: Binding }> {
   const raw = await readJsonInput(path, command);
-  const split = splitQuestionStatus(structuredClone(raw));
-  assertNoProblems(split.problems);
-  const plan = parsePlan(split.plan);
-  return { plan, binding: requireOwnPlan(raw as Record<string, unknown>, root), questionStatus: split.questionStatus };
+  const plan = parsePlan(structuredClone(raw));
+  return { plan, binding: requireOwnPlan(raw as Record<string, unknown>, root) };
 }
-
-function addQuestionStatus(data: Record<string, unknown>, applied: ReturnType<typeof applyQuestionStatus>): void {
-  data.question_status = applied.results;
-  const summary = data.summary as Record<string, number>;
-  for (const item of applied.results) if (typeof item.result === "string" && Object.hasOwn(summary, item.result)) summary[item.result] += 1;
-  (data.log as unknown[]).push(...applied.log);
-}
-
-const writesReview = (data: Record<string, unknown>): boolean => (data.review_results as Array<{ result: string }>).some((entry) => ["applied", "closed", "deferred"].includes(entry.result)) || (data.revision_results as Array<{ result: string }>).some((entry) => entry.result === "recorded");
 
 export const syncApplyCommand: Command = {
   name: "sync apply", usage: "brain sync apply --input <plan|-> [--verified <file>] [--hold <note id>]… [--record-only] [--skip-conflicted] [--dry-run] [--json]", summary: "Apply a sync plan once, item by item, or resume it.", options: { input: "string", verified: "string", hold: "list", "record-only": "boolean", "skip-conflicted": "boolean", "dry-run": "boolean" }, maxPositionals: 0, needsBrain: true,
@@ -140,23 +107,9 @@ export const syncApplyCommand: Command = {
     const verifiedPath = args.options.verified as string | undefined;
     const recordOnly = args.options["record-only"] === true; const skipConflicted = args.options["skip-conflicted"] === true; const dryRun = args.options["dry-run"] === true;
     const workspace = await Workspace.open(brain!);
-    const { plan, binding, questionStatus } = await readPlan(input, "sync apply", brain!.root);
+    const { plan, binding } = await readPlan(input, "sync apply", brain!.root);
     const verified = verifiedPath === undefined ? [] : parseVerified(await readJsonInput(verifiedPath, "sync apply"));
     const hold = [...new Set((args.options.hold as string[] | undefined) ?? [])];
-    if (isTransition(binding)) {
-      assertNoProblems(transitionProblems(plan));
-      checkWordingArguments(plan, verified, hold, {});
-      const data = applyTransition(workspace, plan, now, recordOnly, skipConflicted);
-      if (questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, questionStatus, now));
-      workspace.refuseUnreadableAgreed();
-      const warnings = lintWarnings(workspace.warnings());
-      const { log, ...output } = data;
-      let op: string | undefined;
-      if (!dryRun && writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, log as [], now, "sync apply: review decisions");
-      else if (!dryRun) await workspace.commit(log as [], now);
-      return applied({ dry_run: dryRun, plan: binding.id, ...(op === undefined ? {} : { op }), ...output }, warnings);
-    }
-    if (questionStatus !== undefined) assertNoProblems([{ pointer: "/question_status", message: "is made by a questions-transition plan only" }]);
     const resumed = requireApplicable(binding, await readPull(brain!.root), { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
     const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!) });
     return applied({ dry_run: dryRun, ...data }, lintWarnings(workspace.warnings(changed)));
