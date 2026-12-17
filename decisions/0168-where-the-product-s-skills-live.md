@@ -1,10 +1,10 @@
 # 0168 — Where the product's skills live
 
-**Status:** Proposed: the author's answer is open (§4)
+**Status:** Accepted (by the author, 2026-12-17)
 **Date:** 2026-12-17
-**Release:** 0.22.0 (the decision); the move it recommends is a row of its own (§2)
-**Amends:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (answers "a decision on where product skills live"); [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (answers whether the rules and skills can reach an agent as an Agent Plugin, §3); if (b) is accepted, [0059](0059-shared-skills-and-connected-workflows.md) ("the fork owns all editable skill source": the brain's skills leave it) and [0069](0069-skills-from-the-fork-in-0-9-2.md)
-**Keeps:** [0104](0104-product-design-principles.md); [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (one release per planned set, main always releasable); [0126](0126-code-carries-no-comments.md); the brain's pin by name and hash (spec/skills-delivery.md §3) under every option; spec/skills-delivery.md as it is until a row changes it
+**Release:** 0.22.0 (the decision); 0.23.0 (the move, CC-642, §4)
+**Amends:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (answers "a decision on where product skills live"); [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (answers whether the rules and skills can reach an agent as an Agent Plugin, §3); [0059](0059-shared-skills-and-connected-workflows.md) ("the fork owns all editable skill source": from CC-642 the brain's skills are written here, and the fork keeps the general skills); [0069](0069-skills-from-the-fork-in-0-9-2.md) (the package takes its skills from the fork: from CC-642 it builds them from its own `brain/`); [0095](0095-the-skills-repo-has-its-own-readme.md) (keeps "`brain/` is the one place operational skills are written" in the fork: from CC-642 the fork's `brain/` is the published copy, written by `release.mjs`)
+**Keeps:** [0104](0104-product-design-principles.md); [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (one release per planned set, main always releasable); [0126](0126-code-carries-no-comments.md); the brain's pin by name and hash (spec/skills-delivery.md §3); the public fork, its upstream general skills and its upstream sync (skills-delivery §10.5); spec/skills-delivery.md as it is until CC-642 changes it; 0.22.0's fork release, CC-638, through the fork as planned
 **Amended by:** —
 
 ## Context
@@ -35,7 +35,7 @@ Over 0.20.0 and 0.21.0, (a) made 11 fork releases (brain-v1.15.0 to 1.15.8, 1.16
 - (b) One branch edits the skill's files and `spec/cli.md` together; its CI is green on the first push; one review; the author merges. The next candidate's `release.mjs` builds the snapshot from `brain/` and publishes it as a `brain-v` release in the public repository.
 - (c) The same two PRs as (a), with no tag. The product PR's scenario can't run the new skill text until the candidate's prep PR vendors it, so between the two merges `main` holds code whose skills lag it, against 0118's "main is always releasable". At the candidate, one tag covers 1.15.6 and 1.15.7, and one PR vendors it.
 
-### 2. The recommendation, for the author's answer
+### 2. The recommendation put to the author
 
 **(b).** Each change becomes one PR, one review and one CI run, with no tag to approve and no vendor commit: 11 releases and 10 vendorings fewer over the last two releases, and no red CI between a fork PR and its product PR. The public repository stays the home of the upstream general skills and receives the standalone `brain-v` copy from `release.mjs`, so a brain keeps its pin by name and hash. The cost is one migration row: move `brain/` and its checks here, retire `scripts/vendor-skills.mjs`, amend 0059 and spec/skills-delivery.md §9 and §10. It is proposed for 0.23.0, before that release's skills row; 0.22.0's fork release (CC-638) still goes through the fork. (c) saves releases but keeps two PRs per change and breaks the releasable-main rule.
 
@@ -47,15 +47,20 @@ Read on 2026-12-17:
 
 **Answer:** the skills can reach an agent as a plugin with no second source of truth, under any of the three options: a manifest beside the one skills folder. The rules can't: neither vendor loads `AGENTS.md` or `CLAUDE.md` from a plugin, so they would be copied into a skill, a second source; they stay in the rules block `brain upgrade` writes. A plugin is also a second delivery channel beside the brain's hashed pin: §5 of skills-delivery would report it as a competing copy, and the renamed skills break references to a skill by its name. So a plugin is possible and not wanted before 1.0.0; no row is made for it.
 
-### 4. The author's answer
+### 4. The author's answer: (b)
 
-Open. The question went to the coordinator on 2026-12-17 with §1 to §3; it ended without an answer. When the author answers (a), (b) or (c), this section records it, the status becomes Accepted, and, for (b), 0059 and 0069 get their "Amended by" lines and the migration row is made with the release the author names.
+The author, 2026-12-17: option (b), "move brain/ into this repository and publish the standalone copy from it at each product release. The move is a 0.23.0 row, placed before 0.23.0's skills row. 0.22.0's fork release, CC-638, still goes through the fork as planned. On the Agent Plugin: the skills could reach an agent as a plugin with no second copy, but the rules can't, so it is not wanted before 1.0.0." The Agent Plugin answer is recorded here and gets no row.
+
+So:
+1. **Until CC-642 merges,** skills are written in the fork and vendored as spec/skills-delivery.md §9.5 says; CC-638 is 0.22.0's fork release.
+2. **CC-642, in 0.23.0,** after CC-534's plan and before any 0.23.0 row changes a skill. It changes skills-delivery §9 and §10 first (contract first), then moves the fork's `brain/` and `snapshot.config.json` here with the checks that guard them (the skills style check, the impact declaration where it still applies), retires `scripts/vendor-skills.mjs` and the vendored snapshot's never-edited check, and makes `release.mjs` build the snapshot from `brain/` and publish the standalone copy as a `brain-v` release of the public repository. A brain's pin keeps its name and hash.
+3. **After CC-642,** a 0.23.0 row that changes a skill edits `brain/` in its own product PR; the rows that name "the fork" or "0.23.0's fork release" read "`brain/`" instead.
 
 ## Consequences
 
-- Until §4 is answered nothing moves: skills are written in the fork and vendored as spec/skills-delivery.md §9.5 says.
-- Under (b), a skill change and the product change it needs are one PR, checked by the scenarios CC-540 added.
-- The count of fork releases per month stays 0142's measure; under (b) it becomes the count of product releases that change a skill.
+- Until CC-642 merges nothing moves: skills are written in the fork and vendored as spec/skills-delivery.md §9.5 says.
+- From CC-642, a skill change and the product change it needs are one PR, checked by the scenarios CC-540 added.
+- The count of fork releases per month stays 0142's measure; from CC-642 it becomes the count of product releases that change a skill.
 
 ## Evidence
 
