@@ -172,7 +172,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `todo` |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `done` (#761) |
 | CC-637 | Close 0.21.0: its section to HISTORY.md, U-60 added, U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.21.0 is released | `done` (#752) |
-| CC-644 | Plan 0.22.0's program rows after CC-529's decision: 0169 accepted | this plan, decisions | after CC-529's decision | `in progress` |
+| CC-644 | Plan 0.22.0's program rows after CC-529's decision: 0169 accepted | this plan, decisions | after CC-529's decision | `done` (#775) |
 | CC-645 | The brain's program reads Notion: every database to its last page | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-647 | `todo` |
 | CC-646 | The brain's program writes Notion's properties, each read first and read back | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-645 and CC-589 | `todo` |
 | CC-647 | Your Notion token in the secure store: the workspace's owner sets it up, anyone else keeps today's path | `spec/cli/`, `spec/setup.md`, `src/`, `tests/`, the fork | after CC-644; the first of the program's rows | `todo` |
@@ -461,7 +461,7 @@ One lock serves these records, and CC-590's if CC-590 changes its lock. It behav
 **Output:** from #718 (the finding of #721, CC-524), placed by CC-528's scope review (2026-12-17). `brain source check` sends a document's changed text to Notion as it was typed, so the id or path of a `reach: local` note typed in that text goes out. Only an id or a path leaves, never the note's text, so it is a row and not a patch (0118 §1). Contract first in `spec/cli/source-check.md`, with `spec/eligibility.md`: the command either refuses with a pointer, as `sync tasks` does, or strips the id or path, as other text fields do; the contract chooses and says why.
 **Acceptance:** tests: a document whose text names a `reach: local` note by id, and one by path, sends neither (refused or stripped, as the contract says); a note of another reach is sent as before; a refusal changes nothing in the brain; the Windows CI job passes; `npm test`, `npm run typecheck`, the leak and PR format checks pass.
 
-### CC-644 · Plan 0.22.0's program rows after CC-529's decision · `in progress`
+### CC-644 · Plan 0.22.0's program rows after CC-529's decision · `done` (#775)
 **Release:** 0.22.0
 **Changelog:** development only: decision 0169 is accepted, so the brain's program reads Notion and writes its properties with your own token, and 0.22.0's rows for it are planned.
 **Carries CC-528's second PR.** CC-528's scope review (#760) planned the rows that don't wait for CC-529 and promised a second, short PR for the program's rows once CC-529's decision was in. CC-528's row is done (#760), so this row carries that PR. CC-529 (#773) proposed [0169](../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md); the author answered Q3 on 2026-12-17, after reading the trial's figures: "Program reads and writes (Recommended) — The program does properties, pulls and publishes, with your token in the secure store. The agent keeps page bodies. Someone who isn't the workspace owner keeps today's agent path. Unattended runs use the program, and page bodies wait for a session. CC-528's second PR adds the adapter rows."
