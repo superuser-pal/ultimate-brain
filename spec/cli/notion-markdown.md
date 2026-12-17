@@ -27,7 +27,7 @@ The skills' text is the fork's (`.agents/skills/` is its snapshot). "Unchanged" 
 
 | Skill file (step) | What it reads or writes | Today | Contract | What changes |
 |---|---|---|---|---|
-| brain-sync references/accepted-wording.md (steps 2, 3, 5, 6, 7) | a Document's or report's body, `body_markdown`; its re-reads and read-back | blocks (step 3's conversion) | §5.14.7 "Blocks to Markdown" | unchanged: a block read; a date mention from a Markdown read already follows §5.14.7, and a `<date … />` of v2 is read by the same table. CC-270 moves this read to Markdown under this section |
+| brain-sync references/accepted-wording.md (steps 2, 3, 5, 6, 7) | a Document's or report's body, `body_markdown`; its re-reads and read-back | blocks (step 3's conversion) | §5.14.7 "Blocks to Markdown" | from 0.22.0 the Markdown read, made the same text and fingerprint as the block read, which stays for what the reply can't give (§5.14.14, CC-270); a v2 reply is first made the v1 text |
 | brain-sync references/accepted-wording.md ("Dates in a page's text") | the date rule every reading uses | Markdown v1 (`<mention-date …/>`), v2's `<date … />` named | §5.14.7 "Date mentions" | the v2 attribute names (`start-time`, `end-time`, `time-zone`) join the table, read as `startTime`, `endTime`, `timeZone` |
 | brain-ingest references/notion.md ("What counts as minutes", the source body's rules 1 to 6) | a meeting's minutes, the user's notes, a thin summary's transcript | the MCP's Markdown (v1, or the hosted form) | capture-and-review §3.4, §4.2 | a v2 reply is first made the v1 text (below), then rules 1 to 6 apply as they are |
 | brain-ingest references/selection.md (§2 step 1) | the summary (its For the brain and Scope toggles kept whole) and the transcript of a meeting or capture | the MCP's Markdown | capture-and-review §3.4, §4.1, §4.2 | as above; the toggles reach `extract-plan` in the v1 form |
@@ -65,6 +65,7 @@ What Git holds was read in v1 (or from blocks), and **what Git holds is never re
 | a page mention | `<mention-page url="URL">Title</mention-page>` | `<mention url="URL">Title</mention>` | both; that both forms carry the same URL is **not established** (below) |
 | a database mention | `<mention-database url="URL">Name</mention-database>` | `<mention url="URL" type="database">Name</mention>` | both; the URL as for a page |
 | a date mention | `<mention-date start="…" end="…" startTime="…" endTime="…" timeZone="…"/>` | `<date start="…" end="…" start-time="…" end-time="…" time-zone="…" />` | both (v1's `endTime` is in CC-402's read of a synthetic page, not in v1's page). **Both are written as the date's text by §5.14.7's table**, so the tag's form never reaches a record |
+| a callout | `<callout icon="E" color="c">`, its lines one tab deeper, `</callout>` | `<callout icon="E" color="c">`, its lines not indented, `</callout>` | both, read again on 2026-12-17 for CC-270 (§5.14.14): v1's page shows the form, v2's spec an example |
 | a to-do | `- [ ] x`, `- [x] x` | the same; with a color, `<todo checked="true\|false" color="c">` | both |
 | a meeting-notes block | `<meeting-notes readOnlyViewMeetingNoteUrl="URL">` holding `<summary>`, `<notes>` and `<transcript>`, each child one tab deeper | `<meeting-notes view-url="URL">` holding `<meeting-notes-section-summary>`, `<meeting-notes-section-notes>` and `<meeting-notes-section-transcript>` | both name the tags; neither shows a whole example, so the line layout of both is **not established** |
 | a transcript left out | not shown | `<meeting-notes-section-transcript>` holding a text that starts `Transcript omitted.` when the read did not set `include_transcript: true` | v2 only; the local MCP's read says the same of its own placeholder |
@@ -73,7 +74,7 @@ What Git holds was read in v1 (or from blocks), and **what Git holds is never re
 - whether a page or database mention carries the same `url` in v1 and v2;
 - a user mention: v1 writes `<mention-user url="URL">Name</mention-user>`, v2 `<mention url="user://ID" />` with no name, so v2 can't give the v1 text;
 - the line layout of a meeting-notes block in either form, and whether v2 puts a title line in it;
-- a callout, a column, a table, a synced block, an embed, a bookmark and an `<unknown …/>` block (v2 writes a block it can't express as `<unknown url="…" alt="…" />`);
+- a column, a table, a synced block, an embed, a bookmark and an `<unknown …/>` block (v2 writes a block it can't express as `<unknown url="…" alt="…" />`);
 - an agent, group or data-source mention.
 
 A reply that holds one of these, where its reading needs the text, is read as in "Neither form" below. A meeting-notes block is the exception that is settled: every reading drops its wrapper tags and their indentation and reads only what its sections hold (capture-and-review §3.4), so its layout changes no text.

@@ -5,6 +5,7 @@ import { assertNoProblems, escapePointer, isRecord, type InputProblem } from "./
 import { compareCodePoints } from "./notes.ts";
 import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
+import { propertyLabels } from "./notion-manifest.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
 export interface SnapshotInput {
@@ -91,7 +92,7 @@ const pick = (properties: Record<string, unknown>, names: readonly string[]): Re
 
 function reportRow(properties: Record<string, unknown>): Record<string, unknown> | undefined {
   const asks = properties["Refresh asked"] === true || properties.Refresh === true || !blank(properties["What to fix"]);
-  return asks ? pick(properties, ["Brain ID", "Refresh asked", "Refresh", "What to fix"]) : undefined;
+  return asks ? pick(properties, ["brain_id", "refresh_asked", "what_to_fix"].flatMap((key) => propertyLabels("documents", key))) : undefined;
 }
 
 function shape(database: string, properties: Record<string, unknown>, config: SnapshotConfig): Record<string, unknown> | undefined {

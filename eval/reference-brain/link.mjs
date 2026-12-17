@@ -102,7 +102,7 @@ export function atLastSync(record, records, page) {
 }
 
 /** The same row as one page of a Notion data source query reply, which `brain sync snapshot` reads (cli.md §5.14.10). */
-function pageObject(record, page, databases, edited) {
+export function pageObject(record, page, databases, edited) {
   const values = normalized(record, page);
   const properties = {};
   for (const [name, p] of Object.entries(DATABASES[record.database].properties)) {

@@ -10,6 +10,10 @@ Renders the Notion page of a **checked row**: the changed text of a document, wr
 
 An `original` that stays on your computer (`reach: local`, 0.21.0; [eligibility.md](../eligibility.md) §18) is `INPUT_INVALID`: the changed text is checked in the session.
 
+**What you typed names a local note** (0.22.0, CC-641). A `title`, `file`, `text` or `changes` line that names a note that stays on your computer, as eligibility §18.6 finds one in a shared note's text (its id, Notion page id or source key, a link or a path to its file, or its file name alone), is `INPUT_INVALID` with that field's pointer (`/text`, `/changes/2`…) and the message `names a note that stays on your computer (reach: local)`: nothing is rendered, and the brain is unchanged. It is the check `sync tasks` makes on an item (§5.14.5), one rule for both. The session takes the name out of the text, in the user's words, or checks the changed text in the session, as for a local `original`.
+
+Refused rather than changed to "a note" (eligibility §18.6), for two reasons. The row is the text the user checks before it goes in, and taking it in reads the body back from the page (below): a text the command changed would become the brain's own copy of the document, with the user's reference lost and nothing to say so. And a refusal sends nothing: the text stays as the user wrote it until the user decides what goes, where a rewrite would send the rest of it at once.
+
 Input:
 
 ```json
