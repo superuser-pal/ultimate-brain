@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The guard: the one way a test script or a test session reaches Notion (CC-425, decision 0118 §2, §4).
 //
-//   NOTION_TOKEN=… node eval/guard/guard.mjs <GET|POST|PATCH|DELETE> <path> [--body <file.json>] [--state <folder>]
+//   NOTION_TOKEN=… node eval/guard/guard.mjs <GET|POST|PATCH|DELETE> <path> [--body <file.json>] [--state <folder>] [--notion-version <date>]
 //
 // It lets a call through only when the page, block, database or data source the call names is inside the one test
 // space, and it proves that by walking the parents up to the space's root page. It refuses a search (a search
@@ -200,11 +200,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (name) => { const i = process.argv.indexOf(name); return i === -1 ? null : process.argv[i + 1]; };
   const [method, path] = process.argv.slice(2);
   const state = arg("--state") || defaultState();
-  if (!/^(GET|POST|PATCH|DELETE)$/.test(method || "") || !path?.startsWith("/")) { console.error("usage: guard.mjs <GET|POST|PATCH|DELETE> <path> [--body <file.json>] [--state <folder>]"); process.exit(2); }
+  const version = arg("--notion-version");
+  if (!/^(GET|POST|PATCH|DELETE)$/.test(method || "") || !path?.startsWith("/") || (version !== null && !/^\d{4}-\d{2}-\d{2}$/.test(version))) { console.error("usage: guard.mjs <GET|POST|PATCH|DELETE> <path> [--body <file.json>] [--state <folder>] [--notion-version <date>]"); process.exit(2); }
   if (!process.env.NOTION_TOKEN) { console.error("NOTION_TOKEN is not set"); process.exit(2); }
   try {
     const { root } = loadSpace(state);
-    const guard = createGuard({ root, token: process.env.NOTION_TOKEN, log: (line) => appendFileSync(join(state, "calls.log"), `${new Date().toISOString()} ${line}\n`) });
+    const guard = createGuard({ root, token: process.env.NOTION_TOKEN, log: (line) => appendFileSync(join(state, "calls.log"), `${new Date().toISOString()} ${line}\n`), ...(version ? { version } : {}) });
     const body = arg("--body") ? JSON.parse(readFileSync(arg("--body"), "utf8")) : undefined;
     console.log(JSON.stringify(await guard.call(method, path, body, "(guard.mjs)"), null, 1));
   } catch (e) {
