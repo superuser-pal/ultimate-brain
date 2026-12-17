@@ -316,7 +316,7 @@ The server for Claude Desktop (cli.md §5.54) is one more reader under §2, with
 | `sync render` | §18.4 |
 | `brain views`, `brain area` | Schema §16: no line, count or name, unless the project or area is local itself |
 | `brain weekly` | No change, finding, cluster, correction, clean-up item, carried item or count names one; `weekly record` refuses a line that links to one and a proposal about one. A correction that touches one isn't checked by the weekly review |
-| `sync tasks`, `source check` | Refused for a local meeting, source, question or original, and for an item that names a local project, area or person. A local project a meeting brings by itself is left out |
+| `sync tasks`, `source check` | Refused for a local meeting, source, question or original, for an item that names a local project, area or person, and for a checked row whose title, file, text or change line names a local note as §18.6 finds it (cli.md §5.35). A local project a meeting brings by itself is left out |
 
 **18.4 Notion.**
 - A local note is never created or updated. `--ids` naming one lists it in `skipped` with reason `LOCAL`.
