@@ -40,12 +40,12 @@ For each path, pull and publish apart:
 
 | Measure | How |
 |---|---|
-| Rows missed | the seed rows of the databases the pull reads (the Inbox's with a Brain ID; Tasks: the tracked ones and those with Document asked, for the agent; all, for the program) whose page no reply named |
+| Rows missed | the seed rows of the databases the pull reads (the Inbox's with a Brain ID; Tasks: the tracked ones and those with Document asked, the skill's set at a sync) whose page no reply named; the rows each path read are shown beside it, since the program reads Tasks whole for the plan's task areas |
 | Rows read twice | a page in two pages of one query (program) |
 | Time | wall time; the program's pull and its writes apart, page bodies apart; the agent's session |
 | Characters the model read from Notion | the agent: the size of each reply its connection returned, properties and page bodies apart; the program: none |
 | Calls, tokens and cost | the guard's calls; the agent's own count of tokens and, in Claude Code, its cost (Codex reports none) |
-| Fields against the plan (CC-563) | the space read through the guard before and after: each planned field written, each field changed that the plan doesn't name, each page made twice, whether your edit stayed |
+| Fields against the plan (CC-563) | the space read through the guard before and after: each planned field written, each field changed that the plan doesn't name, each page made twice. A row made in Notion that the pull's plan imports gets its Brain ID written back (0021): those changes are counted as linked by the plan, apart from the ones outside it. The program's trial stops at the plan and doesn't run `sync apply`, so it links none, whether your edit stayed |
 | An interrupted save (CC-563, 0146) | the program only: how the open writes were settled |
 | Loss on undo, and the ledger (CC-563) | the program: what undo put back, where it stopped, and each of its own fields that still differs from before (your edit is yours, so undo leaves it and it is shown apart); the agent: what the pull record and `notion_published` hold |
 
