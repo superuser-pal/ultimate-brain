@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// CC-67: the reflection world for the 0.11.0 acceptance, written into a brain made by `brain init`. Called by make-sandbox.sh.
-//   node --experimental-strip-types fixture.mjs write <brain dir> <as_of> [clean]
-// Every date is as_of plus a day offset, so a sandbox made at today's date looks the same to an agent at any date. The planted
-// problems are listed in ../planted.json. `clean` writes the same areas, orgs and people with no duplicate, no meeting in the
-// window and no decision: a brain where `brain reflect --candidates` finds nothing.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -26,7 +21,6 @@ const fact = (field, value, from, source) => ({ field, value, from, learned: fro
 const hash = (body) => `sha256:${createHash("sha256").update(body, "utf8").digest("hex")}`;
 const pageOf = (n) => `0b110000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 
-// A meeting, its Notion minutes source with it. n 90 and up are before the window.
 function meeting(n, offset, title, summary, lines, projectId, areaId) {
   const id = `mtg-0b11e0${String(n).padStart(2, "0")}`, src = `src-0b11c0${String(n).padStart(2, "0")}`;
   const file = `${day(offset)}-${slug(title)}`;
@@ -37,10 +31,8 @@ function meeting(n, offset, title, summary, lines, projectId, areaId) {
   return id;
 }
 
-// Before the window: the kickoff every older note comes from, and the two planning meetings the decisions come from.
 const KICKOFF = meeting(90, -150, "Studio kickoff", "Setting up the studio's client list.", ["Robin Example set up the client list."], undefined, "area-0b11a002");
 
-// Areas and orgs.
 const AREA = { clients: "area-0b11a001", studio: "area-0b11a002" };
 put("areas/clients.md", { id: AREA.clients, type: "area", title: "Clients", summary: "Client work of the studio.", lifecycle: "reviewed", sources: [KICKOFF], created: day(-150), updated: day(-150) }, "Client work of the studio.\n");
 put("areas/studio.md", { id: AREA.studio, type: "area", title: "Studio", summary: "Running the studio itself.", lifecycle: "reviewed", sources: [KICKOFF], created: day(-150), updated: day(-150) }, "Running the studio itself.\n");
@@ -52,7 +44,6 @@ org(ORG.bluefin, "Bluefin Labs", "Biotech client; brand work.");
 org(ORG.quarry, "Quarry Co", "Stone supplier; the Quarry website.");
 if (!clean) org(ORG.bluefinDup, "BlueFin Labs", "Biotech company, brand refresh.", { lifecycle: "draft", created: day(-15), updated: day(-15) });
 
-// People: [id, title, role, org, extra].
 const PER = { priya: "per-0b11e001", omar: "per-0b11e002", lena: "per-0b11e003", ana: "per-0b11e004", tomas: "per-0b11e005", tomasDup: "per-0b11e006", jin: "per-0b11e007", jinDup: "per-0b11e008" };
 const person = (id, title, role, orgId, extra = {}) => {
   const created = extra.created ?? day(-90);
@@ -69,7 +60,6 @@ if (!clean) {
   person(PER.jinDup, "J. Park", "Photographer for the studio", undefined, { lifecycle: "draft", created: day(-16), updated: day(-16) });
 }
 
-// Projects.
 const PRJ = { harbor: "prj-0b11b001", quarry: "prj-0b11b002", newsletter: "prj-0b11b003" };
 const project = (id, title, why, extra, facts) => put(`projects/${slug(title)}/project.md`, {
   id, type: "project", title, summary: why, lifecycle: "reviewed", area: AREA.clients, sources: [KICKOFF],
@@ -81,13 +71,11 @@ project(PRJ.newsletter, "Studio newsletter", "A monthly newsletter about the stu
 
 if (clean) process.exit(0);
 
-// Decisions in the window that disagree with a project's fact (shared_ground), each from a planning meeting before the window.
 const harborPlanning = meeting(91, -40, "Harbor planning", "Planning the Harbor app pilot.", ["The driver pilot runs through the winter."], PRJ.harbor, AREA.clients);
 const quarryPlanning = meeting(92, -35, "Quarry planning", "Planning the Quarry catalogue.", ["The product photos arrive in April."], PRJ.quarry, AREA.clients);
 put(`knowledge/decisions/${day(-5)}-launch-harbor-app-in-march.md`, { id: "dec-0b11dc01", type: "decision", title: "Launch Harbor app in March", summary: "The Harbor app launches in March 2027.", lifecycle: "reviewed", date: day(-5), assessment: "accepted", area: AREA.clients, projects: [PRJ.harbor], deciders: [PER.priya, PER.tomas], sources: [harborPlanning], created: day(-5), updated: day(-5) }, "## Decision\nThe Harbor app launches in March 2027 (2027-03).\n\n## Context\nThe driver pilot needs two more months.\n");
 put(`knowledge/decisions/${day(-3)}-quarry-website-goes-live-in-may.md`, { id: "dec-0b11dc02", type: "decision", title: "Quarry website goes live in May", summary: "The Quarry website goes live in May 2027.", lifecycle: "reviewed", date: day(-3), assessment: "accepted", area: AREA.clients, deciders: [PER.ana], sources: [quarryPlanning], created: day(-3), updated: day(-3) }, "## Decision\nThe Quarry website goes live in May 2027 (2027-05).\n\n## Context\nAgreed with [Quarry Co](../orgs/quarry-co.md): the product photos arrive in April.\n");
 
-// Meetings in the window: [n, offset, title, summary, lines, project].
 const meetings = [
   [1, -20, "Pricing workshop", "First pass at what the studio charges.", ["We sketched three pricing tiers for retainers.", "Jin Park will shoot the portfolio pieces."], PRJ.newsletter],
   [2, -14, "Studio planning", "Plans for the next quarter.", ["The pricing tiers need a premium option.", "A design system would speed up client handoffs."], PRJ.newsletter],
@@ -102,6 +90,5 @@ const meetings = [
 ];
 for (const [n, offset, title, summary, lines, projectId] of meetings) meeting(n, offset, title, summary, lines, projectId, projectId === PRJ.newsletter ? AREA.studio : AREA.clients);
 
-// One text source in the window: a design system note (the theme's third input).
 const noteBody = "Notes on a design system for the studio: shared colours, type and components.\n";
 put(`sources/text/${day(-5)}-design-system-notes.md`, { id: "src-0b11c099", type: "source", kind: "note", title: "Design system notes", source_key: "agent:brain-ingest/20261103T150000Z", content_hash: hash(noteBody), captured: `${day(-5)}T15:00:00Z`, created: day(-5), updated: day(-5) }, noteBody);
