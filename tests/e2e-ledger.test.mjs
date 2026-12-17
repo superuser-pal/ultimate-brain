@@ -11,6 +11,9 @@ import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { prepBrainJson, unattendedPrompt } from "../eval/e2e/run.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const ROOT = join(import.meta.dirname, "..");
 const records = Object.fromEntries(build("2026-12-01").records.rows.map((r) => [r.key, r]));
