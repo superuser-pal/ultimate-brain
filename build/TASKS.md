@@ -714,7 +714,7 @@ CC-588 hands this table to the release owner.
 | CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | with CC-404 | `todo` |
 | CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; with CC-270 | `todo` |
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-528 | `todo` |
-| CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `todo` |
+| CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `done` (#758) |
 | CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `todo` |
 | CC-533 | Where the product's skills live: a decision | a decision | any time | `todo` |
 | CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `todo` |
@@ -789,7 +789,7 @@ CC-588 hands this table to the release owner.
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9. `sync plan` names each orphan from the snapshot and the records: a note whose page is gone, a page whose note is gone; each is a question in the session or the weekly row, asked once and remembered; nothing is deleted or re-created without a yes (0003); an unattended run only reports.
 **Acceptance:** tests cover both kinds, a second run (not asked again), an archived page (not an orphan) and a snapshot that is incomplete (no orphan named); a scenario per agent, `since` 0.22.0; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-532 · The instruction files a run reads are measured, with a baseline that only goes down (0142 §9) · `in progress`
+### CC-532 · The instruction files a run reads are measured, with a baseline that only goes down (0142 §9) · `done` (#758)
 **Release:** 0.22.0
 **Changelog:** development only: each end-to-end scenario records which instruction files the agent read, and their total may only go down.
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9, after CC-499 (which counts the block and each skill's main file). It doesn't wait for the author's answer on CC-500, which moved to 0.23.0 (0162). The end-to-end runner records, per scenario and agent, the skill and reference files read and their words; one baseline file holds the totals and only goes down; a rule that 0.20.0 moved into the program (CC-510, CC-511, CC-513) is cut from the skills to one line, in the fork, and the baseline falls with it. Text a migration still needs stays until its condition holds.
