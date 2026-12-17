@@ -54,4 +54,6 @@ A Markdown text matches when its hash is the one compared, in either layout, wit
 
 **Known limit.** The text of a page whose Markdown text doesn't match is read twice (Markdown, then blocks): an unaccepted draft left in Notion costs both reads at each catch-up until it is accepted or undone. A baseline recorded in neither layout (an agent's own reading of §5.14.7 before 0.22.0) reads as a change, as a mix of date forms does: its page is held (row 11) until it is accepted or published again.
 
+**Its live check** is the end-to-end run's scenario `r-body-markdown` (since 0.22.0): on the release's candidate the agent reads every published Document's and report's body by this section and names the read and the hash; each is the one the brain recorded, and an unchanged page needs no block read.
+
 **Not changed.** `sync plan`, `sync apply`, `sync record`, `sync wording`, the snapshot's `wording` object and every hash (§5.14.7, "Four hashes") are as they were: the CLI can't tell which read gave a text. No baseline is migrated: a matching text is found by the comparison above, and a read-back records the next one.
