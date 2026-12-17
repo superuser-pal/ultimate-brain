@@ -879,7 +879,7 @@ CC-588 hands this table to the release owner.
 
 ### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `in progress`
 **Release:** 0.22.0
-**Changelog:** development only: a test proves that two scheduled runs finding the same abandoned lock start the agent once, on macOS and Windows.
+**Changelog:** Two scheduled runs that find the same abandoned lock start the agent once, and neither removes the lock of the run that goes on, on macOS and Windows.
 **Output:** With CC-589. `run-due` reads an abandoned lock, removes it and creates its own in separate steps, so a second runner may remove its successor's lock. First a deterministic test with two processes, both held until each has seen the same abandoned lock. The implementation changes only if the test confirms the race. In that case ownership changes are serialized, eligibility is checked again after the lock is taken, and uncertain ownership stops the run. The test stays either way.
 **Acceptance:**
 - The test shows one owner, one agent launch for the due slot, no interference by the second runner and no removal of a successor's lock during cleanup.
