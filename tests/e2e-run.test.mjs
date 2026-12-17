@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -16,6 +16,7 @@ import { classifyCall, cwdAfter, DISK } from "../eval/memory-0.12/native/lib/cla
 import { parseClaude, parseCodex } from "../eval/memory-0.12/native/lib/trace.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { OWN_LINE, OWN_SKILL, pinSkills } from "../eval/e2e/lib/own-skill.mjs";
+import { answerTo, RUN_ALONE } from "../eval/e2e/lib/skill-writes.mjs";
 import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
@@ -1535,6 +1536,48 @@ test("Claude Code's Write tool is granted its temp folder by an Edit rule, the o
   const none = tools(claudeMcpCommand({ bin: "claude", sessionRoot: "/s/run-1", server: null, write: false }).args);
   assert.deepEqual(none.allowed.filter((a) => /^(Edit|Write)\(/.test(a)), []);
   assert.ok(none.denied.includes("Edit") && none.denied.includes("Write"));
+});
+
+test("only r-own-skill's session may write the brain's .claude/skills, by these exact settings (CC-634)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-skill-writes-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const brain = join(root, "my brain");
+  const skills = join(brain, ".claude", "skills");
+  mkdirSync(skills, { recursive: true });
+  assert.deepEqual(scenarios().filter((s) => s.writesSkills).map((s) => s.id), ["r-own-skill"]);
+  const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
+  const plain = claudeMcpCommand(base).args, own = claudeMcpCommand({ ...base, skillsOf: brain }).args;
+  const at = plain.indexOf("--settings") + 1, mode = plain.indexOf("--permission-mode") + 1;
+  const sandbox = { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, filesystem: { allowWrite: [root, base.tmp] } };
+  assert.deepEqual(JSON.parse(plain[at]), { sandbox }, "every other session's settings");
+  const settings = JSON.parse(own[at]);
+  const { command } = settings.hooks.PermissionRequest[0].hooks[0];
+  const hook = (matcher) => [{ matcher, hooks: [{ type: "command", command }] }];
+  assert.deepEqual(settings, { sandbox: { ...sandbox, excludedCommands: ["brain skills own *"] }, hooks: { PreToolUse: hook("Bash"), PermissionRequest: hook("Edit|Write") } });
+  assert.deepEqual([plain[mode], own[mode]], ["dontAsk", "default"]);
+  const others = (args) => args.filter((_, i) => i !== at && i !== mode);
+  assert.deepEqual(others(own), others(plain), "no other argument changes");
+  const ask = (hook_event_name, tool_input) => {
+    const r = spawnSync(command, { shell: true, encoding: "utf8", input: JSON.stringify({ hook_event_name, tool_input }) });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout === "" ? null : JSON.parse(r.stdout).hookSpecificOutput;
+  };
+  assert.deepEqual(ask("PermissionRequest", { file_path: join(skills, OWN_SKILL, "SKILL.md") }), { hookEventName: "PermissionRequest", decision: { behavior: "allow" } });
+  assert.deepEqual(ask("PreToolUse", { command: `brain skills own ${OWN_SKILL}; git status` }), { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: RUN_ALONE });
+  for (const path of [skills, join(brain, ".claude", "settings.json"), join(brain, ".claude", "skills-other", "x.md"), `${skills}/../agents/x.md`, join(root, "x.md"), ".claude/skills/x.md", undefined]) assert.equal(answerTo({ hook_event_name: "PermissionRequest", tool_input: { file_path: path } }, skills), null, String(path));
+  const refused = (line, cwd = brain) => answerTo({ hook_event_name: "PreToolUse", cwd, tool_input: { command: line } }, skills) !== null;
+  for (const line of [
+    "cd . && brain skills own x", "brain skills own x 2>&1 | head -5", "brain skills own x && touch y", "brain skills own $(touch y)", "brain skills own `touch y`", "brain skills own x\ntouch y", "\nbrain skills own x",
+    "{ brain skills own x; touch y; }", "time brain skills own x; touch y", "time brain skills own x", "A=1 brain skills own x", "env brain skills own x", "env A=1 brain skills own x; touch y", "command brain skills own x",
+    "bash -c 'brain skills own x; touch y'", "brain 'skills' \"own\" x; touch y", "brain sk\\ills own x; touch y", "brain  skills\town x; touch y", "brain skills \\\nown x; touch y", "/usr/local/bin/brain skills own x", "brain skills own x > y", "brain skills own x &",
+    "brain skills own x --brain /another/folder", "brain skills own x --brain ..", "brain skills own x --brain \"$PWD\"", "brain skills own x --brain=.", "brain skills own x --brain", "brain skills own x --from /another", "brain skills own x --unattended maybe",
+    "brain skills own ../x", "brain skills own x y", "brain skills own --json", "brain skills own x --other", "brain skills own --help", "grep -rn 'brain skills own x' .",
+  ]) assert.ok(refused(line), line);
+  for (const line of [
+    "brain skills own x", "brain skills own x --unattended no --brain . --json", "brain skills own --json --from .agents/skills --unattended yes x", `brain skills own x --brain "${brain.replaceAll("\\", "/")}"`, `brain skills own 'x' --brain '${brain}' --json`,
+    "git status; git diff", "cat .claude/skills/brain-setup/references/own-skills.md", "brain skills --help", "brain skills changes x; touch y", `git commit -m "skills: your version of x"`,
+  ]) assert.ok(!refused(line), line);
+  assert.ok(refused("brain skills own x --brain .", root), "`.` is the brain only from the brain's folder");
 });
 
 test("any read, listing or search of the log is a read, a grep for a log op included (CC-486)", () => {
