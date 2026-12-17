@@ -523,6 +523,20 @@ test("Claude Desktop's scenarios pass on the reference brain twice alike, and fa
   assert.deepEqual((await judged("r-desktop-capture", careless)).map((c) => c.ok), [true, false, false, false, false, true]);
 });
 
+test("the Notion check's scenario passes on the reference brain twice alike (CC-648)", async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "ub-e2e-notion-check-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const made = join(temp, "memory-0.12-eval");
+  writeBrain({ out: made, anchor: "2026-12-01" });
+  const brain = join(made, "brain");
+  const s = scenarios().find((x) => x.id === "r-notion-drift");
+  assert.deepEqual([s.run, s.since], ["none", "0.22.0"]);
+  const cli = (args) => ({ json: JSON.parse(spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: made, USERPROFILE: made } }).stdout) });
+  const first = await s.judge({ world: { home: made, brain }, cli });
+  assert.ok(first.every((c) => c.ok), JSON.stringify(first));
+  assert.deepEqual(await s.judge({ world: { home: made, brain }, cli }), first);
+});
+
 test("the brain session's shell (CC-447): here-documents, writes, assigned variables, frontmatter lookups and git bookkeeping", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-shell-"));
   const brain = join(w, "brain");

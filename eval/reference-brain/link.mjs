@@ -69,7 +69,7 @@ export function atLastSync(record, records, page) {
   return { ...normalized(record, page), ...mirrored(record, records, page), ...then };
 }
 
-function pageObject(record, page, databases, edited) {
+export function pageObject(record, page, databases, edited) {
   const values = normalized(record, page);
   const properties = {};
   for (const [name, p] of Object.entries(DATABASES[record.database].properties)) {
