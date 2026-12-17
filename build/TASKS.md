@@ -727,6 +727,7 @@ CC-588 hands this table to the release owner.
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `todo` |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
+| CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `todo` |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `todo` |
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `todo` |
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
