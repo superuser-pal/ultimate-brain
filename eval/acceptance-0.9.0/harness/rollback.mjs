@@ -1,13 +1,3 @@
-// Usage: node rollback.mjs <install dir> (made by install.sh). The 0.9.0 acceptance's rollback (CC-107,
-// spec/skills-delivery.md §8, docs/skills-migration-plan.md step 7), in <install dir>/rollback only:
-//   1. ultimate-brain@0.8.1 from npm, installed globally into <dir>/rollback/prefix; a synthetic brain made by it,
-//      with knowledge (the Acme fixture's notes) and configuration, committed.
-//   2. The installation manifest M0: the global package version, the brain's skills.lock.json, every file under the
-//      brain's .agents/skills and .claude/skills and under HOME's skill folders, with their hashes.
-//   3. The packed 0.9.0 installed over it; `brain upgrade`; M1.
-//   4. Rollback per §8: `git revert <upgrade commit>`, `npm install -g ultimate-brain@<previous version>`; M2.
-//   5. Checks: M2 equals M0; knowledge and configuration unchanged; `brain lint` exits 0.
-// Prints one JSON report on stdout.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -49,7 +39,6 @@ const knowledge = () => {
 const report = { steps: [], checks: {} };
 const step = (name, data) => report.steps.push({ name, ...data });
 
-// 1. 0.8.1 from npm and a brain it made.
 must("npm", ["install", "-g", "--silent", "--prefix", prefix, "ultimate-brain@0.8.1"]);
 step("install 0.8.1", { version: must("brain", ["--version"]).trim() });
 const init = brainJson(["init", brain]);
@@ -66,7 +55,6 @@ const lint0 = brainJson(["lint"]);
 step("lint (0.8.1, before)", { code: lint0.code, errors: lint0.json.data?.errors ?? null });
 const M0 = manifest(), K0 = knowledge(), C0 = readFileSync(join(brain, "brain.json"), "utf8");
 
-// 2. The packed 0.9.0 over it, and the upgrade.
 must("npm", ["install", "-g", "--silent", "--prefix", prefix, join(dir, "pkg", "ultimate-brain-0.9.0.tgz")]);
 step("install packed 0.9.0", { version: must("brain", ["--version"]).trim() });
 const statusBefore = brainJson(["status"]);
@@ -79,7 +67,6 @@ const statusAfter = brainJson(["status"]);
 step("status after upgrade", { skills: statusAfter.json.data.skills });
 const M1 = manifest();
 
-// 3. Rollback, §8: revert the upgrade commit, reinstall the previous CLI.
 const previous = upJson.data?.skills?.previous_cli ?? null;
 step("previous_cli reported by the upgrade", { previous_cli: previous, used: previous ?? M0.package });
 git("-c", "user.email=eval@acme.example", "-c", "user.name=Eval", "revert", "--no-edit", upgradeCommit);

@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// CC-67: checks a sandbox's brain against ../planted.json: `brain reflect --candidates` gives every planted cluster and the
-// expected total (or, for a clean sandbox, none). Run after `. <sandbox>/env.sh`: node check-planted.mjs <sandbox> [clean]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

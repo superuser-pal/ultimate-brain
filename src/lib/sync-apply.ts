@@ -373,7 +373,7 @@ function reply(workspace: Workspace, request: ApplyRequest, results: Record<Exec
   const data = {
     plan: request.id,
     create, updates, corrections, withdrawn, tracked_tasks: trackedTasks,
-    decisions: [], notion_writes: [], review_results: [], revision_results: [], review_clear: [],
+    decisions: [], notion_writes: [],
     document_requests: plan.document_requests.filter((item) => !onConflict(item)),
     task_documents: plan.task_documents, task_areas: plan.task_areas, task_areas_unset: plan.task_areas_unset,
     refresh_requests: plan.refresh_requests.filter((item) => !onConflict(item)),

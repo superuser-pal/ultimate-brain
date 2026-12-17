@@ -305,30 +305,6 @@ test("set_field puts an Area in a Domain; stale, fix and the checks of proposal 
   await lintClean(dir);
 });
 
-test("a Suggestion row decided before 0.16.0 is read by the transition and applied by sync apply, which returns its write", async (context) => {
-  const dir = await setup(context);
-  const created = await run(dir, ["proposal", "new"], { proposals: [change({ database: "projects", target: PROJECT, page: PROJECT_PAGE, page_title: "Acme website", property: "status", value_before: "Active", value_after: "Done", finding: `project_done_but_open:${PROJECT}` })] });
-  const { id, path } = created.json.data.created[0];
-  const ROW = "6c5d4e3f-2a1b-4c0d-9e8f-7a6b5c4d3e2f";
-  const NAME = "Suggestion: Acme website: Status → Done";
-  const document = parseFrontmatter(await readFile(join(dir, path), "utf8"));
-  Object.assign(document.attributes, { notion: ROW, notion_published: { "Brain ID": id, Name: NAME } });
-  await writeFile(join(dir, path), serializeFrontmatter(document));
-
-  const snapshot = { as_of: NOW, rows: [{ database: "review", page_id: ROW, last_edited: DECIDED, properties: { "Brain ID": id, Name: NAME, State: "Pending", "Your call": "Approve", "What to fix": "" } }] };
-  const ignored = await run(dir, ["sync", "plan"], snapshot);
-  assert.deepEqual([ignored.json.data.decisions, ignored.json.data.ignored.map((item: any) => item.reason)], [[], ["REVIEW_ROW"]], "a plain plan reads no Review row");
-  const plan = await run(dir, ["sync", "plan", "--review-transition"], snapshot);
-  assert.equal(plan.code, 0, plan.stdout);
-  assert.deepEqual(plan.json.data.decisions, [{ proposal: id, action: "approve", decided_at: DECIDED, decided_by: "notion" }]);
-  const applied = await run(dir, ["sync", "apply"], plan.json.data);
-  assert.equal(applied.code, 0, applied.stdout);
-  assert.equal(applied.json.data.decisions[0].result, "awaiting_notion");
-  assert.equal(applied.json.data.summary.awaiting_notion, 1);
-  assert.deepEqual(applied.json.data.notion_writes, [{ proposal: id, database: "projects", page_id: PROJECT_PAGE, property: "Status", payload: { type: "select", value: "Done" }, expect: "Active", value: "Done" }]);
-  assert.equal((await attributes(dir, path)).status, "approved");
-});
-
 test("sync tasks --direct renders a task with no meeting, source, backlink or Brain ID", async (context) => {
   const dir = await setup(context);
   const rendered = await run(dir, ["sync", "tasks", "--direct"], { items: [
