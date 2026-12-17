@@ -141,7 +141,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 |---|---|---|---|---|
 | CC-529 | A program that reads and writes Notion: the spike and the decision on 0015 | `eval/`, a decision | now, with the test space to itself (it didn't start beside 0.20.0) | `todo` |
 | CC-528 | Plan 0.22.0 after its scope review | this plan | now for the rows that don't wait for CC-529; a second PR after its decision | `done` (#760) |
-| CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
+| CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `done` (#772) |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
 | CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `todo` |
 | CC-404 | Notion's new Markdown form (v2) | `spec/`, the fork, `tests/` | contract first; then CC-270 and CC-543 on the same worker | `done` (#765) |
@@ -200,7 +200,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **From [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16):** Notion says its local connection is no longer maintained and points to the hosted one. The decision says what the product does about it: which connection setup recommends, what a person connected with a token should do, and what an unattended run uses. This is settled from Notion's documents and what the trial shows, with no new connection.
 **Acceptance:** the result table is in the PR with the runs' files; both paths ran on the same seeded state (the reset before each); the decision records the author's answer and has its "Amended by" lines; no product code calls Notion; the leak and PR format checks pass.
 
-### CC-530 · One manifest of the Notion space, and the tables made from it (0142 §9) · `in progress`
+### CC-530 · One manifest of the Notion space, and the tables made from it (0142 §9) · `done` (#772)
 **Release:** 0.22.0
 **Changelog:** development only: the Notion space's databases, properties and who writes each are described in one file, and the tables kept by hand are generated from it.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10), two languages:** each database, property and option has a fixed key, with its English label beside it, and the code reads keys. Español's name map (0106 §5) is then a second label in the same file. The reviewer walks one property given a Spanish label on a synthetic manifest: no code changes, and English output is the same.
