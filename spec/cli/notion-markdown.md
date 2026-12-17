@@ -61,7 +61,7 @@ What Git holds was read in v1 (or from blocks), and **what Git holds is never re
 | between two blocks | one line break | a blank line; two items of one list stay on consecutive lines | both |
 | a line break inside a block | `<br>` | `<br />`, or `\` at the end of the line | both |
 | an empty block | `<empty-block/>` | `<p />` | both |
-| escapes, outside code | `\` before each of `` \ * ~ ` $ [ ] < > { } | ^ `` in text | `\<` only; every other character is written as itself. Made the v1 text by escaping each of v1's characters in text, never in a tag, a to-do's box (`- [ ]`) or inside code | both; that v2 escapes nothing but `<` is the migration table's own note |
+| escapes, outside code | `\` before each of `` \ * ~ ` $ [ ] < > { } | ^ `` in text | `\<` only; every other character is written as itself. Made the v1 text by keeping v2's `\<` as it is (it is already v1's escape) and escaping each other v1 character in text, never in a tag, a to-do's box (`- [ ]`) or inside code | both; that v2 escapes nothing but `<` is the migration table's own note |
 | a page mention | `<mention-page url="URL">Title</mention-page>` | `<mention url="URL">Title</mention>` | both; that both forms carry the same URL is **not established** (below) |
 | a database mention | `<mention-database url="URL">Name</mention-database>` | `<mention url="URL" type="database">Name</mention>` | both; the URL as for a page |
 | a date mention | `<mention-date start="…" end="…" startTime="…" endTime="…" timeZone="…"/>` | `<date start="…" end="…" start-time="…" end-time="…" time-zone="…" />` | both (v1's `endTime` is in CC-402's read of a synthetic page, not in v1's page). **Both are written as the date's text by §5.14.7's table**, so the tag's form never reaches a record |
