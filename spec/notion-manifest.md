@@ -108,7 +108,7 @@ npm run manifest            # writes every generated table
 npm run manifest -- --check # fails, naming each table, when one is not what the manifest gives
 ```
 
-`scripts/notion-manifest.mjs` writes, from the manifest alone:
+`scripts/notion-manifest.ts` writes, from the manifest alone:
 
 | Table | Where | Read by |
 |---|---|---|
