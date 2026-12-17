@@ -148,7 +148,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-531 | Orphans reported once, as a question | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-268 | `todo` |
 | CC-532 | The instruction files a run reads, measured | `eval/e2e/`, `scripts/`, the fork | after CC-499 | `done` (#758) |
 | CC-347 | The Review and Questions transition code removed | `spec/`, `src/`, `tests/` | any time | `done` (#753) |
-| CC-533 | Where the product's skills live: a decision | a decision | after CC-540 | `todo` |
+| CC-533 | Where the product's skills live: a decision | a decision | after CC-540 | `done` (#771) |
 | CC-468 | No code comments in eval/ | `eval/` | 0.22.0's sweep (0132) | `done` (#763) |
 | CC-540 | A scenario for each skill that has none | `eval/e2e/`, `eval/reference-brain/` if the seed needs it | before CC-530 and any move from CC-533 | `done` (#754) |
 | CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `todo` |
@@ -247,7 +247,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9, after CC-499 (which counts the block and each skill's main file). It doesn't wait for the author's answer on CC-500, which moved to 0.23.0 (0162). The end-to-end runner records, per scenario and agent, the skill and reference files read and their words; one baseline file holds the totals and only goes down; each rule that 0.20.0 moved into the program (CC-510, CC-511, CC-513) gets its cut to one line written ready in the PR (file, old text, new text) for 0.22.0's one fork release, which a later row makes (as CC-527 did in 0.21.0); this task doesn't touch the fork or `.agents/skills`. Text a migration still needs stays until its condition holds.
 **Acceptance:** the PR prints the table (scenario, agent, files, words); the check fails on a fixture one file over; the cuts for CC-510, CC-511 and CC-513 are written ready in the PR body; they go into 0.22.0's fork release, and when it is vendored the baseline is lowered with `update`, checked by that fork release's row; no scenario that passed fails; the leak and PR format checks pass.
 
-### CC-533 · Where the product's skills live: a decision (0142 §9) · `in progress`
+### CC-533 · Where the product's skills live: a decision (0142 §9) · `done` (#771)
 **Release:** 0.22.0
 **Changelog:** development only: whether the brain's skills stay in their own repository or move into this one is decided, with the count of releases each way.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10):** the same decision answers whether the brain's rules and skills can also reach an agent as an Agent Plugin without a second source of truth, from the vendors' pages of the day, each with the date read.
