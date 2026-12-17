@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// The guard: the one way a test script or a test session reaches Notion (CC-425, decision 0118 §2, §4).
-//
-//   NOTION_TOKEN=… node eval/guard/guard.mjs <GET|POST|PATCH|DELETE> <path> [--body <file.json>] [--state <folder>] [--notion-version <date>]
-//
-// It lets a call through only when the page, block, database or data source the call names is inside the one test
-// space, and it proves that by walking the parents up to the space's root page. It refuses a search (a search
-// reaches the whole workspace), a path it does not know, and a page that was moved out of the space. The root's id
-// comes from <state>/space.json, a local file outside this repository (default ~/.ub-test-space), never from the
-// repo. The token comes from the environment and is never printed or logged. Every call is logged with what it
-// touched.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -22,7 +12,6 @@ export class Refused extends Error {
   constructor(message) { super(`refused: ${message}`); this.name = "Refused"; }
 }
 
-/** The space a state folder names: `{ root }`. With `root` given, the folder is claimed for it, once. */
 export function loadSpace(state = defaultState(), root = null) {
   const file = join(state, "space.json");
   const held = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
@@ -35,11 +24,6 @@ export function loadSpace(state = defaultState(), root = null) {
 
 const KINDS = { pages: "pages", blocks: "blocks", databases: "databases", data_sources: "data_sources" };
 const PARENT = { page_id: "pages", block_id: "blocks", database_id: "databases", data_source_id: "data_sources" };
-/**
- * A parent as `{ kind, id }`. Notion's API takes a parent with no `type` when it names one id key (`{ database_id }`,
- * `{ data_source_id }`), so the type is taken from that key; a parent with no type and no key, or two, is no parent
- * (CC-447). The parent must still be proven inside the space, as any other.
- */
 const parentOf = (parent) => {
   if (!parent || typeof parent !== "object") return null;
   const type = parent.type ?? (() => { const keys = Object.keys(PARENT).filter((k) => Object.hasOwn(parent, k)); return keys.length === 1 ? keys[0] : null; })();
@@ -73,14 +57,10 @@ async function within(ms, work) {
   finally { clearTimeout(timer); }
 }
 
-/**
- * A guarded Notion client for one space. `call(method, path, body, note, { recover })` returns the reply's JSON or
- * throws `Refused` before anything is sent. `fetchImpl` is the network, so a test passes its own.
- */
 export function createGuard({ root, token, log = () => {}, fetchImpl = globalThis.fetch, base = "https://api.notion.com/v1", version = "2026-03-11", pause = 340, dry = false, timeout = TIMEOUT_MS }) {
   const ROOT = bare(root);
   if (!/^[0-9a-f]{32}$/.test(ROOT)) throw new Error("the guard needs the root page id of the test space");
-  const proven = new Set([ROOT]); // ids this process has seen to be inside the space
+  const proven = new Set([ROOT]);
   let calls = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -131,7 +111,6 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     }
   }
 
-  // What a call touches: the object in its path, and the parent a create or a move names.
   function targets(method, path, body) {
     const seg = path.split("?")[0].split("/").filter(Boolean);
     if (seg[0] === "search") throw new Refused("a search reaches the whole workspace");
@@ -149,7 +128,6 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     return out;
   }
 
-  // Walks the parents of an object until it meets the root, or the workspace.
   async function prove({ kind, id }) {
     const chain = [];
     for (let at = { kind, id }, depth = 0; depth < 16; depth++) {
@@ -166,7 +144,6 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     throw new Refused(`${id} is too deep to prove`);
   }
 
-  // A reply shows more of the space: the rows of a proven data source, the blocks of a proven page, a created page.
   function learn(reply) {
     const see = (o) => { const up = parentOf(o?.parent); if (o?.id && up && proven.has(up.id)) proven.add(bare(o.id)); };
     if (reply?.object === "list") for (const r of reply.results ?? []) see(r);
@@ -188,7 +165,6 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
     if (dry && write) return { id: `dry-${calls++}` };
     const reply = await send(method, path, body, recover);
     learn(reply);
-    // A page that was just moved, or put in the trash, is proven again from its parents the next time it is named.
     if (write && touched[0].id !== ROOT && (path.split("?")[0].endsWith("/move") || body?.in_trash)) proven.delete(touched[0].id);
     return reply;
   }

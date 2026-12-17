@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Scores one Notion AI output of the lean minutes prompt against decision 0079 §6's bar.
-// Usage: node eval/minutes-0.14/score.mjs <output.md> [transcript.md] [--json]
-// The output is the page as the Notion API's markdown returns it (README.md, "Running the gate").
-// This is the gate's count, not the CLI's parser (spec/capture-and-review.md §4.1 is the contract;
-// CC-196 implements it): it reads the same tags, the same toggle and the same quote rule.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +7,6 @@ const ITEM = /\[s(\d+)\.i(\d+)\]/gi;
 const SUBJECT = /\[s(\d+)\]/gi;
 const FOLLOW_UP = /\[q(\d+)\]/i;
 const PREFIX = /^(?:track:\s*waiting on\s*[—–-]\s*)?(decided|open|concern|waiting on [^:]+|idea):/i;
-// Since 0.16.2 (decision 0106 §13) the prompt writes the divided layout: a divider under each heading, `## In one line` with its sentence
-// below, and prefixes in bold. Both layouts are counted the same (spec/capture-and-review.md §3.3, §4.1).
 const DIVIDER = /^([-*_])(?:\s*\1){2,}$/;
 const EMPHASISED_PREFIX = /^((?:track:\s*waiting on\s*[—–-]\s*)?)([*_]+)(decided|open|concern|idea|waiting on\b[^:*_]*)(?:\2\s*:|\s*:\2)\s*/i;
 
@@ -34,7 +27,6 @@ function words(text) {
   return squash(text).split(" ").filter(Boolean).length;
 }
 
-// Removes list and to-do markers, heading marks and emphasis around tags, so a line reads as its text.
 function bare(line) {
   return squash(line)
     .replace(/^>\s*/, "")
@@ -51,7 +43,6 @@ export function paragraphs(transcript) {
     .filter(Boolean);
 }
 
-// Finds the For the brain toggle and says in which form Notion wrote it.
 function findToggle(lines) {
   for (let i = 0; i < lines.length; i += 1) {
     const text = lines[i].trim();
@@ -94,7 +85,6 @@ function tagsOf(line) {
   return { items, subjects };
 }
 
-// A tag must be at the end of the line's text (or at its start, as the inline-quote grammar allows).
 function tagPlace(text, tag) {
   const escaped = tag.replace(/[.[\]]/g, "\\$&");
   if (new RegExp(`\\[${escaped}\\]$`, "i").test(text)) return "end";
@@ -143,7 +133,6 @@ export function score(outputText, transcriptText) {
       continue;
     }
     if (plain === "in one line") {
-      // The divided layout's heading: the sentence follows on its own line.
       oneLine = true;
       group = "oneline";
       continue;
@@ -159,7 +148,7 @@ export function score(outputText, transcriptText) {
     const { items: itemTags, subjects: subjectTags } = tagsOf(text);
     const isHeading = /^#{1,6}\s/.test(t);
     if (group === "oneline") {
-      if (!isHeading && itemTags.length === 0 && subjectTags.length === 0) continue; // the In one line sentence
+      if (!isHeading && itemTags.length === 0 && subjectTags.length === 0) continue;
       group = null;
     }
     if (group === "quick") {
@@ -211,7 +200,6 @@ export function score(outputText, transcriptText) {
     unnumbered.push(text);
   }
 
-  // The toggle: Attendees, Projects, the sentence, Selection lines and quote entries.
   const entries = new Map();
   const selections = new Map();
   const toggleLines = { attendees: null, projects: null, sentence: false, other: [] };

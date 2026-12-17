@@ -16,6 +16,7 @@ The run on a release's candidate (decision [0118](../../decisions/0118-one-relea
 | `lib/desktop.mjs` | Claude Desktop's side of the local server: the switch and drop folder of the session's copy, and the calls the app makes |
 | `lib/verdict.mjs` | The plans, the pass rules, what stops a short check, the package's hash and the results file |
 | `rejudge.mjs` | [Judges a saved run again](#judge-a-saved-run-again) with the current checks, with no session and no call to Notion |
+| `instructions.mjs` | [The instruction files a run reads](#the-instruction-files-a-run-reads), per scenario and agent, against `instructions-baseline.json` |
 | `lib/saved-brain.mjs` | What a saved run still knows of a session's brain: its paths, its folders and its commits |
 | `history.mjs` | The release's history file, written from its results |
 
@@ -231,6 +232,36 @@ Exit 0 means every session was judged, whatever changed; 1 that at least one was
 **What a new reading is for.** It is evidence for whoever reads the results ([docs/releasing.md](../../docs/releasing.md#step-4), step 4): it shows whether a fix to a check does what it should on the calls that caused it. It doesn't change the run's results and clears no failure: the next candidate still runs the scenario.
 
 `tests/e2e-rejudge.test.mjs` (CC-568) judges a synthetic saved run again: the same verdicts from the same checks, only the verdicts that rested on a fixed one, what is kept as recorded, a session that can't be judged, and the saved files unchanged.
+
+## The instruction files a run reads
+
+Per scenario and agent, which of the product's instruction files a session read and how many words they hold (CC-532, decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9). It reads only what a saved run holds, so a run saved before it gives its numbers too:
+
+```sh
+node eval/e2e/instructions.mjs table <the run's folder>
+node eval/e2e/instructions.mjs check <the run's folder>
+node eval/e2e/instructions.mjs update <the run's folder> [--raise]
+```
+
+A run writes the same measurement into its folder as `instructions.json` once its results are written, and prints the table and the check after its results. Neither changes the run's verdict.
+
+**What counts as read.** For each session the run's results list (`<agent>/<scenario>/run-<n>/trace.jsonl`):
+
+| What | Counted as |
+|---|---|
+| the brain's `AGENTS.md`, which both agents load at the start of a session that stands in the brain (Claude Code through `CLAUDE.md`'s `@AGENTS.md`) | `AGENTS.md`, the whole file |
+| Claude Code's `Skill` call | `<skill>/SKILL.md` |
+| a `Read` call, or a shell command, that names a file under a `.agents/skills/`, `.claude/skills/` or `.codex/skills/` folder, wherever that folder is | `<skill>/<the file's path in the skill>` |
+
+Each file counts once per session, whole, even when a command printed only part of it (`sed -n 1,80p`, `grep`). Its words are counted as [`scripts/word-budget.mjs`](../../scripts/word-budget.mjs) counts them, in the run's saved brain (`world/home`): the skill's file in `.agents/skills/`, else in `.claude/skills/`. A file the saved brain doesn't hold (a skill of your own that a session wrote) is listed as not counted. A session that left no trace counts nothing. **Known limits:** a relative path read after a `cd` into a skill's folder, and a path a program builds at run time, are not seen.
+
+**A scenario and agent's numbers** are those of its session with the most words, so a scenario run twice counts once.
+
+**The baseline**, [`instructions-baseline.json`](instructions-baseline.json), holds one row per scenario and agent (`files`, `words`) and their total. `check` fails (exit 1) when a measured row has more files or more words than its row in the baseline, or has no row; a row the run didn't measure (the short check runs part of the scenarios) is left out of the comparison, and a row below its baseline is named so that `update` can lower it. `update` writes the run's rows into the baseline and keeps the rows it didn't measure: it refuses to raise a row unless `--raise` is given, and a PR that raises one names its reason. A new scenario's first row is not a raise. Exit 3 means the command refused (no results file, a usage error).
+
+**What goes into the repository** is the baseline alone: numbers per scenario and agent, never a reply, a path, a command or an id from the run.
+
+`tests/e2e-instructions.test.mjs` measures a synthetic saved run in both agents' trace formats and shows the check failing on a run one file over its baseline, passing at it, and `update` refusing a raise.
 
 ## The history
 

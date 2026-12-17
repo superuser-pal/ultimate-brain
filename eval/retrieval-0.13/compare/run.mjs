@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-// CC-204: compares the retrieval changes C1 to C4 (spec/retrieval.md §4) on the frozen cases, one variant at a time.
-// Usage: node eval/retrieval-0.13/compare/run.mjs <retrieval-out> <memory-out> [--variants "C0;C1;C2w,C2v;…"] [--split dev|all] [--json <file>]
-//   <retrieval-out>: make-brain.mjs's folder (eval/retrieval-0.13); <memory-out>: eval/memory-0.12/make-brain.mjs's folder.
-// Each variant runs in a temporary checkout (checkout.mjs) with UB_RETRIEVAL_VARIANT set: the first search as score.mjs runs it
-// (one `brain query --candidates`, default limit and types, the question verbatim, from the case's caller), on the `dev` cases
-// unless --split all (the held-back run, once, after the vocabulary map is committed: §5.4). Per variant it reports:
-//   - the four kinds at the retrieval level, and the prose-only facts (eval/search-0.5's 10 fact-in-body questions and the
-//     body-only fact cases of the split);
-//   - whether a first-ten candidate's snippets show every required fact (reported: what C4 is for);
-//   - the 50 originals (recall@1/5/10, MRR, each of the 36 kept);
-//   - eval/memory-0.12 at the retrieval level (its query adapter, the checkout's CLI): cases that pass on today's search and fail;
-//   - output tokens of the 80 + 50 searches (o200k, gpt-tokenizer 4.1.0) against today's, median and p95.
-// Latency is measured for the chosen set with costs.mjs (paired, interleaved), not here.
-// Before any run it checks the vocabulary map (§4 C2: at most 40 groups of 6; every word from dev cases or the originals) and that
-// C0 (the variant path, every change off) gives the product's bytes on every question.
 import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -46,7 +31,6 @@ const cc173 = readFileSync(join(product, "eval/search-0.5/results-cc173.txt"), "
   .map((l) => { const [, kind, rank] = l.split("\t"); return { kind, rank: rank === "-" ? null : Number(rank) }; });
 const cases = set.cases.filter((c) => split === "all" || c.split === split);
 
-// ---- the vocabulary map's bounds (§4 C2) ----
 const vocabulary = (await import(pathToFileURL(join(here, "vocabulary.ts")).href)).VOCABULARY;
 {
   const devText = set.cases.filter((c) => c.split === "dev").map((c) => c.question).join(" ").toLowerCase();
@@ -62,7 +46,6 @@ const vocabulary = (await import(pathToFileURL(join(here, "vocabulary.ts")).href
   if (problems.length) { console.error(`vocabulary map:\n  ${problems.join("\n  ")}`); process.exit(1); }
 }
 
-/** The text of the dev cases' evidence and subjects' evidence, and of the originals' answer notes, as the brain holds it. */
 async function devEvidenceText() {
   const { readdirSync, statSync } = await import("node:fs");
   const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith(".md") ? [join(dir, n)] : []));
@@ -79,7 +62,6 @@ async function devEvidenceText() {
   return ids.map((id) => byId.get(id) ?? "").join("\n").toLowerCase();
 }
 
-// ---- running a CLI ----
 async function pool(items, size, fn) {
   const results = new Array(items.length);
   let next = 0;
@@ -100,7 +82,6 @@ async function outputs(cli, variant) {
   return pool(questions, 6, (q) => search(cli, variant, q.brain, q.caller, q.q));
 }
 
-// ---- one variant ----
 const stats = (ranks) => ({ r1: ranks.filter((r) => r === 1).length, r5: ranks.filter((r) => r && r <= 5).length, r10: ranks.filter((r) => r && r <= 10).length, mrr: ranks.reduce((s, r) => s + (r ? 1 / r : 0), 0) / ranks.length });
 const factRe = (fact) => fact.all.map((re) => new RegExp(re, "i"));
 function summarise(variant, stdouts, memory, base) {
@@ -141,8 +122,6 @@ async function memoryRows(root, variant) {
   return Object.fromEntries(JSON.parse(stdout).rows.map((r) => [r.id, r.pass ?? r.reasons?.length === 0]));
 }
 
-// ---- the self-check, then the variants ----
-// "today" is the product before CC-205; since CC-205 the product ranks with the chosen set, so this record is rerun at 4f94b40.
 if (!readFileSync(join(product, "src/commands/query.ts"), "utf8").includes("rankCandidates(")) {
   console.error("run.mjs compares the variants with the product before CC-205 (its \"today\" row and C0's check); run it in a checkout of 4f94b40, the commit results-cc204.txt names");
   process.exit(2);
@@ -161,7 +140,6 @@ for (const variant of variants.filter((v) => v !== "C0")) {
   results.push(summarise(variant, stdouts, await memoryRows(root, variant), base));
 }
 
-// ---- report ----
 import("node:child_process").then(({ execFileSync }) => {
   const head = execFileSync("git", ["-C", product, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const dirty = execFileSync("git", ["-C", product, "status", "--porcelain", "--", "src", "eval/retrieval-0.13"], { encoding: "utf8" }).trim() ? " (uncommitted changes)" : "";

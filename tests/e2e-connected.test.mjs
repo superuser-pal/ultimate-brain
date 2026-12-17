@@ -17,6 +17,9 @@ import { build } from "../eval/reference-brain/build.mjs";
 import { placeholderPage } from "../eval/reference-brain/ids.mjs";
 import { placeholderDatabases, snapshotFiles } from "../eval/reference-brain/link.mjs";
 import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const IDS = ["r-pull-session", "r-pull-refused", "r-row-scheduled", "r-database-made", "r-database-not-made"];
