@@ -853,7 +853,7 @@ CC-588 hands this table to the release owner.
 
 ### CC-636 · A scheduled Claude Code catch-up finishes: each Notion reply saved in the run's folder by the product · `in progress`
 **Release:** 0.22.0
-**Changelog:** A scheduled catch-up in Claude Code finishes again: the product saves each Notion reply in the run's own folder as it arrives, so the agent never copies one by hand.
+**Changelog:** A scheduled catch-up in Claude Code finishes again, and a scheduled weekly review saves its Notion part: the product saves each Notion reply in the run's own folder as it arrives, so the agent never copies one by hand.
 **Output:** Found by the short check on 0.21.0-rc.2 (CC-635): the scheduled catch-up in Claude Code stopped in its read-only pass, since a short Notion reply has to be copied into a file by hand before `brain sync plan` can read it. Contract first in `spec/cli/schedule.md` §5.21 ([0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2), then `src/lib/run-folder.ts`.
 - **The reply is saved by code.** The run's `limits.json` also carries a Claude Code hook after each `mcp__notion__` call: a `brain` command writes the call's reply, word for word, into the run's `files/notion/`, under a name that gives its order and its tool. It reads only what the hook hands it and calls nothing; a reply it can't write is a line in the run's report, never a wider rule.
 - **The run is told.** The scheduled prompt names that folder, says the replies are already there, and says to list the drop folder with `brain inputs list`, which a scheduled run allows without `--only` (`spec/cli/inputs.md`).
