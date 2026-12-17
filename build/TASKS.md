@@ -817,7 +817,7 @@ CC-588 hands this table to the release owner.
 **Output:** `/delete-comment eval` (decision 0126 §3), as CC-466, in more than one PR if the folder is too large to review in one; a harness that no release runs any more may be deleted instead, with the author's yes.
 **Acceptance:** the baseline holds no file under eval/; each PR gives the counts per category and links each issue and decision; `npm test`, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
-### CC-540 · A scenario for each skill that has none (0144 §7) · `todo`
+### CC-540 · A scenario for each skill that has none (0144 §7) · `in progress`
 **Release:** 0.22.0
 **Changelog:** development only: every skill the brain ships has at least one end-to-end scenario.
 **Output:** per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. It opens with a table: each skill of the vendored snapshot, and the scenario that runs it. On 2026-12-10 the list named none for `brain-reflect`, `brain-repos`, `brain-notion-change`, `brain-workflow-adopt` and `brain-howto`. Each skill without one gets one scenario of its main use, read from state and not from a reply's words (0118 §5), on the reference brain and, where it needs Notion, the one test space through the guard. `since` is 0.22.0, so the short check runs them in Claude Code and the functional test in both agents. It is merged before CC-530 generates the skills' tables and before any move CC-533 decides, so those changes are checked against it.
