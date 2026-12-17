@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { brain, fixtureCopy, testPackageRoot } from "./helpers.ts";
 import { run } from "./skills-fixtures.ts";
 import { skillsDiffer } from "../src/lib/upgrade-projects.ts";
-import { aroundBlock, blockOf, changedPaths, oldInstallation, PROJECT, PROJECTS, treeDigest, type OldInstallation, type ProjectName } from "./upgrade-0-12-fixture.ts";
+import { aroundBlock, asMigration0027Leaves, blockOf, changedPaths, oldInstallation, PROJECT, PROJECTS, treeDigest, type OldInstallation, type ProjectName } from "./upgrade-0-12-fixture.ts";
 
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
@@ -57,6 +57,10 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
   const { projects } = install;
   const outside = { bystander: await treeDigest(install.bystander), home: await treeDigest(install.home), package: await treeDigest(install.package.root) };
   const owned = Object.fromEntries(await Promise.all((["AGENTS.md", "CLAUDE.md"] as const).map(async (file) => [file, aroundBlock(await text(join(projects.owned, file)))]))) as Record<string, { before: string; after: string }>;
+  const unmigrated = await digests(install);
+  const refused = await upgrade(install, "--json");
+  const afterRefused = await digests(install);
+  await asMigration0027Leaves(install);
   const before = await digests(install);
 
   const dry = await upgrade(install, "--dry-run", "--json");
@@ -68,6 +72,11 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
   const afterSecond = await digests(install);
   const human = await upgrade(install);
   const reported = projectsOf(first);
+
+  await context.test("before migration 0027 has run, the upgrade refuses with MIGRATION_0027_FIRST and changes nothing in the brain or a project (CC-347)", () => {
+    assert.equal(refused.json?.error?.code, "MIGRATION_0027_FIRST", refused.stdout || refused.stderr);
+    for (const [name, digest] of unmigrated) assert.deepEqual(changedPaths(digest, afterRefused.get(name)!), [], name);
+  });
 
   await context.test("a dry run judges and plans the same and writes nothing", () => {
     for (const [name, digest] of before) assert.deepEqual(changedPaths(digest, afterDry.get(name)!), [], name);
