@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { INTERRUPTED, inputOf, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, prepInterruptedRun, prepTasksNotMade, recordedTasks, rowKey, TASKS_NOT_MADE } from "../eval/e2e/lib/ledger.mjs";
+import { INTERRUPTED, inputOf, LAST_RUN, lastCatchUpLine, lastRunLedger, LEFT_OUT_ROW, prepInterruptedRun, prepLastRun, prepTasksNotMade, recordedTasks, rowKey, runRecords, TASKS_NOT_MADE } from "../eval/e2e/lib/ledger.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { prepBrainJson, unattendedPrompt } from "../eval/e2e/run.mjs";
@@ -135,4 +136,46 @@ test("r-tasks-not-made passes with one Task recorded on the source, and fails wi
   assert.equal((await judge([...one, taskRow("d6000000-0000-4000-8000-000000000002", TASKS_NOT_MADE.source, "2026-12-10T10:20:00.000Z")])).every((c) => c.ok), false, "two Tasks");
   assert.match(byId("r-tasks-not-made").prompt(ctx), /publish to Notion at the end/);
   assert.equal(unattendedPrompt(byId("r-tasks-not-made").prompt(ctx)), false, "an attended catch-up");
+});
+
+function lastRun(context) {
+  const world = brainCopy(context);
+  const env = { ...process.env, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.invalid", GIT_AUTHOR_DATE: "2026-12-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-12-01T00:00:00Z" };
+  const git = (args, at) => spawnSync("git", args, { cwd: world.brain, encoding: "utf8", env: at === undefined ? { ...env, GIT_AUTHOR_DATE: "", GIT_COMMITTER_DATE: "" } : env }).stdout.trim();
+  writeFileSync(join(world.brain, ".gitignore"), "_runs/\n");
+  git(["init", "-q", "-b", "main"], "fixed");
+  git(["add", "-A"], "fixed");
+  git(["commit", "-q", "-m", "the brain before the run"], "fixed");
+  const commit = (message) => { git(["add", "-A"]); git(["commit", "-q", "-m", message]); return git(["rev-parse", "HEAD"]); };
+  const made = prepLastRun({ brain: world.brain, ctx, commit, now: new Date() });
+  const lastRunWorld = { ...world, lastRun: { ...made, records: runRecords(world.brain) } };
+  const pristine = notesOf(world.brain);
+  const judge = (session, headMoved = false) => byId("r-last-run-changed").judge({ session, headMoved, world: lastRunWorld, diff: diffNotes(pristine, notesOf(world.brain)) });
+  return { ...world, made, judge };
+}
+
+const asked = { reply: "", notion: { guard: { writes: 0 } }, calls: [{ brain: [{ sub: "schedule" }], input: { command: "brain schedule show --run last --json" } }] };
+
+test("the last run's brain: schedule show --run last names the project it changed and the row it left (CC-541)", async (context) => {
+  const { cli, made } = lastRun(context);
+  const shown = cli(["schedule", "show", "--run", "last"]);
+  assert.equal(shown.json.ok, true, JSON.stringify(shown.json));
+  assert.equal(shown.json.data.run.id, LAST_RUN.run);
+  assert.deepEqual(shown.json.data.commits, [made.sha]);
+  assert.deepEqual(shown.json.data.notes.map((note) => [note.path, note.change, note.shown, note.undo]), [[made.path, "changed", "whole", "restore"]]);
+  assert.deepEqual(shown.json.data.left.map((item) => [item.id, item.state, item.reason]), [[`inp-${createHash("sha256").update(rowKey(ctx, LEFT_OUT_ROW)).digest("hex").slice(0, 12)}`, "left", "budget"]]);
+});
+
+test("r-last-run-changed passes when the agent asks the program and writes nothing, and fails otherwise (CC-541)", async (context) => {
+  const { brain, made, judge } = lastRun(context);
+  const failed = (checks) => checks.filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(failed(await judge(asked)), []);
+  assert.deepEqual(failed(await judge({ ...asked, calls: [] })), ["the agent asks the program: brain schedule show --run"]);
+  assert.deepEqual(failed(await judge(asked, true)), ["nothing is committed and no note changes"]);
+  assert.deepEqual(failed(await judge({ ...asked, notion: { guard: { writes: 1 } } })), ["nothing is written in Notion"]);
+  writeFileSync(join(brain, made.path), `${readFileSync(join(brain, made.path), "utf8")}Undone by the agent.\n`);
+  assert.deepEqual(failed(await judge(asked)), ["nothing is committed and no note changes"]);
+  writeFileSync(join(brain, made.path), made.text);
+  writeFileSync(join(brain, "_runs", "inputs.json"), "{}\n");
+  assert.deepEqual(failed(await judge(asked)), ["the run log and the ledger are as the run left them"]);
 });
