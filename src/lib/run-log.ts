@@ -55,6 +55,7 @@ export interface Lock {
 
 export const runLogPath = (job: Job) => `${RUNS_DIR}/${job}.json`;
 export const LOCK_PATH = `${RUNS_DIR}/lock`;
+export const LOCK_CHANGE_PATH = `${RUNS_DIR}/lock.change`;
 
 export function emptyRunLog(job: Job): RunLog {
   return { version: 1, job, bound: null, dismissed_to: null, runs: [] };
@@ -101,9 +102,22 @@ export function cutSays(text: string): string {
 }
 
 export async function readLock(root: string): Promise<Lock | null> {
+  const text = await lockText(root);
+  return text === null ? null : lockOf(text);
+}
+
+export async function lockText(root: string): Promise<string | null> {
+  try {
+    return await readFile(join(root, LOCK_PATH), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function lockOf(text: string): Lock | null {
   let value: unknown;
   try {
-    value = JSON.parse(await readFile(join(root, LOCK_PATH), "utf8"));
+    value = JSON.parse(text);
   } catch {
     return null;
   }
@@ -141,17 +155,46 @@ export function processAlive(pid: number): boolean {
   }
 }
 
-export async function createLock(root: string, lock: Lock): Promise<boolean> {
+export async function createLock(root: string, lock: Lock): Promise<string | null> {
+  const text = `${JSON.stringify(lock, null, 2)}\n`;
   await mkdir(join(root, RUNS_DIR), { recursive: true });
   try {
-    await writeFile(join(root, LOCK_PATH), `${JSON.stringify(lock, null, 2)}\n`, { flag: "wx" });
-    return true;
+    await writeFile(join(root, LOCK_PATH), text, { flag: "wx" });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return null;
     throw error;
+  }
+  return (await lockText(root)) === text ? text : null;
+}
+
+export async function changeOwner(root: string, now: Date, change: () => Promise<boolean>): Promise<boolean> {
+  const path = join(root, LOCK_CHANGE_PATH);
+  try {
+    await mkdir(join(root, RUNS_DIR), { recursive: true });
+    await writeFile(path, `${JSON.stringify({ pid: process.pid, started: now.toISOString() })}\n`, { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") await removeLeftChange(path, now);
+    return false;
+  }
+  try {
+    return await change();
+  } finally {
+    await rm(path, { force: true });
   }
 }
 
-export async function removeLock(root: string): Promise<void> {
-  await rm(join(root, LOCK_PATH), { force: true });
+async function removeLeftChange(path: string, now: Date): Promise<void> {
+  try {
+    if (now.getTime() - (await stat(path)).mtimeMs >= LOCK_HOURS * 3_600_000) await rm(path, { force: true });
+  } catch {
+    return;
+  }
+}
+
+export function removeLockIf(root: string, now: Date, text: string): Promise<boolean> {
+  return changeOwner(root, now, async () => {
+    if ((await lockText(root)) !== text) return false;
+    await rm(join(root, LOCK_PATH), { force: true });
+    return true;
+  });
 }
