@@ -461,6 +461,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.14.10 | `brain sync snapshot` | [sync-snapshot.md](cli/sync-snapshot.md) |
 | 5.14.11 | `brain sync wording` | [sync-wording.md](cli/sync-wording.md) |
 | 5.14.12 | `brain sync properties` | [sync-properties.md](cli/sync-properties.md) |
+| 5.14.13 | Notion's Markdown v2 | [notion-markdown.md](cli/notion-markdown.md) |
 | 5.15 | `brain upgrade` | [upgrade.md](cli/upgrade.md) |
 | 5.15.1 | What needs your answer first | [upgrade.md](cli/upgrade.md) |
 | 5.16 | `brain repo` | [repo.md](cli/repo.md) |
