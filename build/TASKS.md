@@ -712,7 +712,7 @@ CC-588 hands this table to the release owner.
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
 | CC-529 | A program that reads and writes Notion: the spike and the decision on 0015 | `eval/`, a decision | now, with the test space to itself (it didn't start beside 0.20.0) | `todo` |
-| CC-528 | Plan 0.22.0 after its scope review | this plan | now for the rows that don't wait for CC-529; a second PR after its decision | `todo` |
+| CC-528 | Plan 0.22.0 after its scope review | this plan | now for the rows that don't wait for CC-529; a second PR after its decision | `done` (#760) |
 | CC-530 | One manifest of the Notion space, and the tables made from it | a new spec file, `src/`, `tests/`, the fork | after CC-528 | `todo` |
 | CC-268 | Incremental pull | `spec/cli/`, `src/`, `tests/`, the fork | after CC-530 and CC-529's decision | `todo` |
 | CC-270 | Page bodies read as Markdown | the fork, `spec/`, `tests/` | after CC-404, on the same worker | `todo` |
@@ -740,7 +740,7 @@ CC-588 hands this table to the release owner.
 | CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `todo` |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `todo` |
 
-### CC-528 · Plan 0.22.0 after its opening scope review (0142 §9) · `in progress`
+### CC-528 · Plan 0.22.0 after its opening scope review (0142 §9) · `done` (#760)
 **Release:** 0.22.0
 **Changelog:** development only: 0.22.0, sync in code and one manifest of the Notion space, is broken into tasks after its scope review.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (2026-12-10):** the two shapes are set there (what the program does, what the agent does, what the person sets up). The review confirms the one the spike's decision chose and gives it its rows; if it is too large for one release, the reads ship in 0.22.0 and the writes in their own, by a decision. `lintBrain` is split only if a row of 0.22.0 needs it.
