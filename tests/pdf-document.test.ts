@@ -114,6 +114,27 @@ test("a long PDF converted by MarkItDown reads as paragraphs, with no page break
   assert.ok(!pdfDocumentMarkdown(LONG, "markitdown 0.1.8").includes("\f"));
 });
 
+test("MarkItDown's own text of a synthetic two-page PDF reads as four paragraphs and the table's lines, its page break gone", async () => {
+  const converted = await readFile(join(import.meta.dirname, "fixtures", "pdf-document", "markitdown-depots.md"), "utf8");
+  assert.equal(converted.split("\f").length, 2, "MarkItDown 0.1.8 separates the two pages with a form feed");
+  assert.equal(pdfDocumentMarkdown(converted, "markitdown 0.1.8"), [
+    MARKITDOWN_TABLES,
+    "",
+    "Harbor depot plan",
+    "",
+    "The pilot depots open in April and the crews move in after the safety checks are signed, so the first deliveries reach the north quay by the second week of May. The south depot follows once the council confirms the warranty on the water tap repair.",
+    "",
+    "Each crew keeps its own rota for the first month. The rota is shared with the depot leads every Friday, and a change after Friday waits for the next week unless a lead agrees to it.",
+    "",
+    "Depot   Crews   Opens",
+    "North   4       April",
+    "South   3       May",
+    "",
+    "The budget for the second phase is held until the warranty is confirmed, and the supplier expects that before the end of the quarter.",
+    "",
+  ].join("\n"));
+});
+
 test("a PDF read by the agent loses its page markers, keeps its table as a table, and keeps code as it is", () => {
   const page = pdfDocumentMarkdown(READ, "claude-read claude-opus-5-5");
   assert.equal(page, READ_PAGE);

@@ -268,6 +268,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Release:** 0.22.0
 **Changelog:** The full text of a PDF kept as a Document reads as paragraphs and tables in Notion, without page markers.
 **Output:** from `dogfood` issue #575, contract first. The page markers are found (the extraction or the write), and whether a citation or a passage id reads them: if one does, they stay in the brain and out of the page. Lines broken by the PDF's layout are joined into paragraphs; a table is written as a table or named as not kept; lines a scan garbled are left out or flagged. With CC-270 and CC-404, which change how page bodies are read and written. The original stays in the brain, and its text is not rewritten.
+**The author's answers (2026-12-17):** a line a scan garbled is left out of the Notion page, which ends with one line saying how many and that the brain keeps them; a Document converted from a PDF by MarkItDown opens with one line saying that it doesn't keep the PDF's tables.
 **Acceptance:** synthetic PDFs (a long text, a table over several columns, a scan) give the expected page body; no marker shows; a citation made before the change still finds its passage; a Document already published changes only when it is refreshed; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-552 · Codex's unattended runs pass: Notion replies saved word for word, the ingest packs and the weekly finished: the rest of CC-487 · `todo`
