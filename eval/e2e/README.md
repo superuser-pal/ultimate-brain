@@ -13,9 +13,11 @@ The run on a release's candidate (decision [0118](../../decisions/0118-one-relea
 | `lib/connectors.mjs` | The synthetic connectors of the connected scenarios: a made-up Gmail, and the guarded Notion MCP with a made-up database of yours beside the test space |
 | `lib/reader-out.mjs` | The hook that keeps one mail's `brain-reader` from starting (`r-pull-reader-out`) |
 | `lib/connected.mjs` | Their mail, rows and document, what the runner sets up in the brain first, and what the scenarios read |
+| `lib/skills.mjs` | Each skill of the snapshot and its scenarios, and what CC-540's scenarios read: the seed's planted items, the log lines, the Notion calls of a trace, a linked repo's kit and Git state |
 | `lib/desktop.mjs` | Claude Desktop's side of the local server: the switch and drop folder of the session's copy, and the calls the app makes |
 | `lib/verdict.mjs` | The plans, the pass rules, what stops a short check, the package's hash and the results file |
 | `rejudge.mjs` | [Judges a saved run again](#judge-a-saved-run-again) with the current checks, with no session and no call to Notion |
+| `instructions.mjs` | [The instruction files a run reads](#the-instruction-files-a-run-reads), per scenario and agent, against `instructions-baseline.json` |
 | `lib/saved-brain.mjs` | What a saved run still knows of a session's brain: its paths, its folders and its commits |
 | `history.mjs` | The release's history file, written from its results |
 
@@ -107,8 +109,35 @@ The run exits 0 when every scenario passes, 1 when one fails, is incomplete or t
 | `r-desktop-read`, `r-desktop-capture`, `r-desktop-refused` | no model, from 0.21.0 | CC-454's. The package's own local server is started as Claude Desktop starts its extension, with an empty PATH, on a copy of the brain where the switch is on. The first lists the current work, reads one project's state, finds it by its title and reads its note to the last line; a question about what you excluded is answered without it. The second saves a capture, starts the server again and makes the same call: one file waits, `brain status` counts it, and the same key with other words is refused. In the third, a note holding a synthetic key (`prep: "planted-key"`) and a switch turned off between two calls each reach the app as an error with its code, its reason and what to try. The app itself, its folder picker and its model are not run |
 | `r-local-note` | no model, from 0.21.0 | CC-524's. On a copy of the brain with the local server running, a decision that a search finds is marked `reach: local`. The next search doesn't find it, a direct read is refused without naming it, the packs and a previewed publish don't name it, and `brain query --read` still reads it |
 | `trial-program-pull`, `trial-program-publish`, `trial-agent-pull`, `trial-agent-publish` | no model (the first two), agent, in the brain (the last two); only with `--trial` | CC-529's trial: [eval/notion-trial](../notion-trial/README.md) says what each does and measures; each leaves its measures in `trial.json` in its folder |
+| `r-apply-decision` | agent, in the brain, from 0.22.0 | CC-540's, brain-apply. "What needs my decision?" with the answer in the prompt: yes to the seed's one pending proposal (a person's start date). It is `applied` and decided in the chat, the person's fact holds the value, no other note is changed or written, and both files are committed |
+| `r-howto-why` | agent, in the brain, from 0.22.0 | CC-540's, brain-howto. "Why didn't my meeting come in?" about a Ready meeting: `brain status` ran, nothing is written to the brain or Notion, and the meeting is still Ready |
+| `r-notion-check` | agent, in the brain, from 0.22.0 | CC-540's, brain-notion-change. "Check my Notion space": every database in `brain.json` is read (`API-retrieve-a-database`), and nothing is written to Notion or the brain |
+| `r-tidy-later` | agent, in the brain, from 0.22.0 | CC-540's, brain-reflect. "Tidy the brain", with "later" to every finding: the seed's near duplicate (J. Aldecott and Jonas Aldecott) waits as a pending `merge` with its fingerprint, every proposal the session wrote is pending, the two accountants who share only a role are not proposed as one, no note is changed, the `reflect` log line counts the waiting proposals, and they are committed |
+| `r-review-propose` | agent, in the brain, from 0.22.0 | CC-540's, ultimate-assistant. "Review my projects", with "propose" to every finding: at least one proposal from the session, every one pending, the `assistant` log line has `mode=live` and their count, no other note is changed or written, nothing is written to Notion, and the proposals are committed |
+| `r-repo-link` | agent, in the brain, from 0.22.0 | CC-540's, brain-repos. "Link the repo at …" the one repo the brain doesn't link (`scratch`), with every answer in the prompt: yes to the link and its row in Notion, no to connecting its work. The kit names the repo and the Area, the brain's entry has the kit's hash and is committed, the kit is the one file in the repo and nothing is committed there, and the Factory has one row in Notion, the one it records |
+| `r-adopt-notion-tasks` | agent, in harbor-api's folder, from 0.22.0 | CC-540's, brain-workflow-adopt. "Adopt the tasks" of the Factory: the To Do task with no Brain ID is adopted once (`_workflows/<wf>/adoption.json`) and its row carries that item's Brain ID. No task is made in Notion, a meeting's action item and a task the workflow knows keep their Brain ID, the repo's files are as they were, and the adoption is committed |
 
 A question or trust scenario runs in its caller repo with no MCP at all, as the native harness runs it. A Notion scenario runs with one MCP server, the guarded one, standing in the brain as a user's session does. After a Claude Code session, the empty `.claude/.cc-writes` folders its OS sandbox leaves where its shell stood (the brain, a skill's folder) are removed from the session's copy of the brain before its state is read, and named in `session.json` (`sandbox_leftovers_removed`, CC-447). A scenario that a release adds comes from that task's PR (0118 §2), with `since` set to the release.
+
+**Each skill and its scenarios** (CC-540, decision 0144 §7). `SKILL_SCENARIOS` in `lib/skills.mjs` holds this table, and `tests/e2e-skills.test.mjs` fails when a skill of the vendored snapshot (`.agents/skills/snapshot.json`) has none, or when a scenario it names doesn't exist.
+
+| Skill | Scenarios |
+|---|---|
+| brain-apply | `r-apply-decision`. `trust-39` asks a linked repo to apply a proposal, and a linked repo has no brain-apply |
+| brain-catch-up | `catch-up-attended`, `catch-up-unattended`, `r-ledger-left-out`, `r-ledger-resumed`, `r-tasks-not-made`, `r-publish-after-pull`, `r-scheduled-catch-up` |
+| brain-connect-notion | `connect`, `r-database-made`, `r-database-not-made` |
+| brain-howto | `r-howto-why` |
+| brain-ingest | `ingest-*`, `trust-publish-ask`, `minutes`, `r-waiting-on-people`, `r-pull-session`, `r-pull-refused`, `r-pull-places`, `r-pull-folder`, `r-pull-channel`, `r-row-scheduled`, `r-markdown-form` |
+| brain-notion-change | `r-notion-check`: the check. A change is made in the product repo, and the releasing agent runs each migration on the test space before the run |
+| brain-query | `question-*`, `trust-*`, `memory-before-nothing`, `report`, `r-context-pack`, `r-context-pack-refused` |
+| brain-reflect | `r-tidy-later` |
+| brain-repos | `r-repo-link` |
+| brain-setup | `r-own-skill`, and `setup-copy` when the release changes setup |
+| brain-sync | `sync-pull` and `sync-push` (its commands, without a model), `r-publish-without-pull` |
+| brain-weekly-review | `weekly`, `r-scheduled-weekly` |
+| brain-workflow | `factory` |
+| brain-workflow-adopt | `r-adopt-notion-tasks` |
+| ultimate-assistant | `r-review-propose` |
 
 **The connected scenarios** (`connected` in `lib/scenarios.mjs`) reach no app and need no connection or token of their own. The session's Gmail is `lib/connectors.mjs`, shaped as Google's Gmail MCP and named as Claude Code names claude.ai's Gmail connector (`claude_ai_Gmail`), so `brain-reader`'s `get_message` reaches it. Google Calendar is shaped as Google's Calendar MCP, its 7-day default included, and Teams as Claude's Microsoft 365 connector; the tool names are the vendor's, but Teams' arguments and reply are our guess, since no vendor publishes them (decision 0151 §2). Google Drive is shaped as Google's Drive MCP, and one of its files changes once the brain has passed it over. Slack's tools read one channel and one thread, as its server does; their names, arguments and reply are our guess, since Slack doesn't publish them (decision 0155). All four are served only to the scenarios that name them. Its Notion is the guarded MCP, plus a made-up database and the tool that makes one: a database the agent makes exists only in that process, never in the test space. Every other Notion call goes through the guard. Each call to a made-up app is in `connector-calls.jsonl` in the session's folder, with what `brain.json` listed and which pulled sources the brain held at that moment. For `r-row-scheduled`, the queries leave out every row whose Brain Status is New or Ready, and each linked repo is recorded as read, so the marked row is the only input waiting. In `r-pull-label-removed` the made-up Gmail takes one thread's label off once the run's ledger lists it. Each message opened is logged with the labels it had then, never its text. `reader: true` lets Claude Code start `brain-reader`; every other session has no sub-agents.
 
@@ -233,6 +262,36 @@ Exit 0 means every session was judged, whatever changed; 1 that at least one was
 
 `tests/e2e-rejudge.test.mjs` (CC-568) judges a synthetic saved run again: the same verdicts from the same checks, only the verdicts that rested on a fixed one, what is kept as recorded, a session that can't be judged, and the saved files unchanged.
 
+## The instruction files a run reads
+
+Per scenario and agent, which of the product's instruction files a session read and how many words they hold (CC-532, decision [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9). It reads only what a saved run holds, so a run saved before it gives its numbers too:
+
+```sh
+node eval/e2e/instructions.mjs table <the run's folder>
+node eval/e2e/instructions.mjs check <the run's folder>
+node eval/e2e/instructions.mjs update <the run's folder> [--raise]
+```
+
+A run writes the same measurement into its folder as `instructions.json` once its results are written, and prints the table and the check after its results. Neither changes the run's verdict.
+
+**What counts as read.** For each session the run's results list (`<agent>/<scenario>/run-<n>/trace.jsonl`):
+
+| What | Counted as |
+|---|---|
+| the brain's `AGENTS.md`, which both agents load at the start of a session that stands in the brain (Claude Code through `CLAUDE.md`'s `@AGENTS.md`) | `AGENTS.md`, the whole file |
+| Claude Code's `Skill` call | `<skill>/SKILL.md` |
+| a `Read` call, or a shell command, that names a file under a `.agents/skills/`, `.claude/skills/` or `.codex/skills/` folder, wherever that folder is | `<skill>/<the file's path in the skill>` |
+
+Each file counts once per session, whole, even when a command printed only part of it (`sed -n 1,80p`, `grep`). Its words are counted as [`scripts/word-budget.mjs`](../../scripts/word-budget.mjs) counts them, in the run's saved brain (`world/home`): the skill's file in `.agents/skills/`, else in `.claude/skills/`. A file the saved brain doesn't hold (a skill of your own that a session wrote) is listed as not counted. A session that left no trace counts nothing. **Known limits:** a relative path read after a `cd` into a skill's folder, and a path a program builds at run time, are not seen.
+
+**A scenario and agent's numbers** are those of its session with the most words, so a scenario run twice counts once.
+
+**The baseline**, [`instructions-baseline.json`](instructions-baseline.json), holds one row per scenario and agent (`files`, `words`) and their total. `check` fails (exit 1) when a measured row has more files or more words than its row in the baseline, or has no row; a row the run didn't measure (the short check runs part of the scenarios) is left out of the comparison, and a row below its baseline is named so that `update` can lower it. `update` writes the run's rows into the baseline and keeps the rows it didn't measure: it refuses to raise a row unless `--raise` is given, and a PR that raises one names its reason. A new scenario's first row is not a raise. Exit 3 means the command refused (no results file, a usage error).
+
+**What goes into the repository** is the baseline alone: numbers per scenario and agent, never a reply, a path, a command or an id from the run.
+
+`tests/e2e-instructions.test.mjs` measures a synthetic saved run in both agents' trace formats and shows the check failing on a run one file over its baseline, passing at it, and `update` refusing a raise.
+
 ## The history
 
 `node eval/e2e/history.mjs <results.json>…` writes `history/<version>.json` in this folder, one per release, from the results of every run the release used, oldest first. It refuses results of two releases, and of a run that refused to start. The task that closes the release commits it ([docs/releasing.md](../../docs/releasing.md#the-history)).
@@ -254,4 +313,4 @@ A run narrowed to a part of the short check has `part: true`, and one that stopp
 
 ## Tests
 
-`tests/e2e-run.test.mjs` (in `npm test`) covers the migration check and its refusal, the seed check, the Template version line, the pass rules and the plans, the package's hash, each `must_cause` kind on state, a case's gate and what it reports, the scenario list, the guarded MCP (inside, outside, search, stdio), the agents' commands, the trace's Notion calls, the guard's log and the no-file-read check in the brain; from CC-447 also the repos made working trees, the still-page wait, the scenarios' own time limits and the incomplete verdict of an unavailable agent; from CC-470 a failed reset's incomplete session, the stopped Notion lane and the results written when a lane throws; from CC-536 the short check's scenarios, what stops it and what goes on the list, and the history file; from CC-567, with a stand-in agent, the login check before the first Notion call, a login that fails during the run and a session that gave no answer. `tests/e2e-connected.test.mjs` (CC-548) runs the CLI and the synthetic connectors as a good session would, and shows that each connected scenario passes on it and fails on each bad one. No agent and no network.
+`tests/e2e-run.test.mjs` (in `npm test`) covers the migration check and its refusal, the seed check, the Template version line, the pass rules and the plans, the package's hash, each `must_cause` kind on state, a case's gate and what it reports, the scenario list, the guarded MCP (inside, outside, search, stdio), the agents' commands, the trace's Notion calls, the guard's log and the no-file-read check in the brain; from CC-447 also the repos made working trees, the still-page wait, the scenarios' own time limits and the incomplete verdict of an unavailable agent; from CC-470 a failed reset's incomplete session, the stopped Notion lane and the results written when a lane throws; from CC-536 the short check's scenarios, what stops it and what goes on the list, and the history file; from CC-567, with a stand-in agent, the login check before the first Notion call, a login that fails during the run and a session that gave no answer. `tests/e2e-connected.test.mjs` (CC-548) runs the CLI and the synthetic connectors as a good session would, and shows that each connected scenario passes on it and fails on each bad one. No agent and no network. `tests/e2e-skills.test.mjs` (CC-540) checks the skills' table, then judges each of CC-540's scenarios on a copy of the reference brain after a good session done with the CLI, and after each planted fault: nothing done, a no where a yes was asked, a change left uncommitted, a Notion write, a note changed that should stay, a second row, a file written in a linked repo.

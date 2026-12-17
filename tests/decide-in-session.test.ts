@@ -166,7 +166,7 @@ test("a decision given in chat is applied with its words recorded (capture-and-r
   assert.deepEqual(await lintErrors(dir), []);
 });
 
-test("sync writes no Review row; a plain plan ignores one (REVIEW_ROW), and the transition refuses once the database is gone (REVIEW_RETIRED)", async (context) => {
+test("sync writes no Review row, and a plain plan ignores one as RETIRED_DATABASE without reading it (0096, CC-347)", async (context) => {
   const dir = await fixtureCopy(context);
   const { row, fact } = await ingest(dir);
   const rendered = await run(dir, ["sync", "render", "--changed"]);
@@ -179,47 +179,10 @@ test("sync writes no Review row; a plain plan ignores one (REVIEW_ROW), and the 
   const plan = await run(dir, ["sync", "plan"], { as_of: NOW, rows: [reviewRow] });
   assert.equal(plan.code, 0, plan.stdout);
   assert.deepEqual(plan.json.data.decisions, []);
-  assert.deepEqual(plan.json.data.ignored.map((item: { reason: string; page_id: string }) => [item.page_id, item.reason]), [[reviewRow.page_id, "REVIEW_ROW"]]);
-
-  const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
-  delete config.notion.databases.review;
-  await writeFile(join(dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
-  const retired = await run(dir, ["sync", "plan", "--review-transition"], { as_of: NOW, rows: [reviewRow] });
-  assert.equal(retired.code, 4, retired.stdout);
-  assert.equal(retired.json.error.code, "REVIEW_RETIRED");
-  const plain = await run(dir, ["sync", "plan"], { as_of: NOW, rows: [reviewRow] });
-  assert.equal(plain.code, 0, plain.stdout);
-  assert.deepEqual(plain.json.data.ignored.map((item: { reason: string }) => item.reason), ["REVIEW_ROW"], "a plain plan still ignores it");
-});
-
-test("the transition applies a decided row once and leaves a pending one (cli §5.14.8)", async (context) => {
-  const dir = await fixtureCopy(context);
-  const created = await run(dir, ["proposal", "new"], { proposals: [CONFLICT, { kind: "add_link", title: "tag", target: CONCEPT, field: "tags", after: "auth", why: "Said.", source: KICKOFF }] });
-  assert.equal(created.code, 0, created.stdout);
-  const [fact, link] = created.json.data.created as Array<{ id: string; path: string }>;
-  const pages = ["6a7b0000-0000-4000-8000-0000000000c1", "6a7b0000-0000-4000-8000-0000000000c2"];
-  for (const [index, entry] of [fact!, link!].entries()) {
-    const document = parseFrontmatter(await readFile(join(dir, entry.path), "utf8"));
-    Object.assign(document.attributes, { notion: pages[index], notion_published: { "Brain ID": entry.id, Name: String(document.attributes.title) } });
-    await writeFile(join(dir, entry.path), serializeFrontmatter(document));
-  }
-  const rows = [
-    { database: "review", page_id: pages[0], last_edited: SAID, properties: { "Brain ID": fact!.id, State: "Pending", "Your call": "Approve", "What to fix": "" } },
-    { database: "review", page_id: pages[1], last_edited: SAID, properties: { "Brain ID": link!.id, State: "Pending", "Your call": null, "What to fix": "" } },
-  ];
-  const plan = await run(dir, ["sync", "plan", "--review-transition"], { as_of: NOW, rows });
-  assert.equal(plan.code, 0, plan.stdout);
-  assert.deepEqual(plan.json.data.decisions, [{ proposal: fact!.id, action: "approve", decided_at: SAID, decided_by: "notion" }]);
+  assert.deepEqual(plan.json.data.ignored.map((item: { reason: string; page_id: string }) => [item.page_id, item.reason]), [[reviewRow.page_id, "RETIRED_DATABASE"]]);
   const applied = await run(dir, ["sync", "apply"], plan.json.data);
   assert.equal(applied.code, 0, applied.stdout);
-  assert.deepEqual(applied.json.data.decisions.map((item: { proposal: string; result: string }) => [item.proposal, item.result]), [[fact!.id, "applied"]]);
-  assert.equal((await attributes(dir, PROJECT_PATH)).facts.launch_date, "2027-03");
-  assert.equal((await attributes(dir, link!.path)).status, "pending", "the row nobody decided stays pending, asked in the session");
-
-  const again = await run(dir, ["sync", "plan", "--review-transition"], { as_of: NOW, rows });
-  assert.deepEqual(again.json.data.decisions, []);
-  assert.ok(again.json.data.ignored.some((item: { brain_id: string; reason: string }) => item.brain_id === fact!.id && item.reason === "ALREADY_TERMINAL"), again.stdout);
-  assert.deepEqual((await waiting(dir)).waiting.map((entry) => entry.id).filter((id) => id !== FIXTURE_PENDING), [link!.id]);
+  assert.equal((await attributes(dir, fact.path)).status, "pending", "a call made on a Review row is never applied");
 });
 
 test("a source with two subjects decided part by part takes in only the parts said yes to; a question in one part holds nothing of the other (0098)", async (context) => {

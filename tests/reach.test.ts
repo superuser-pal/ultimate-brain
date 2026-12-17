@@ -391,6 +391,36 @@ test("a task and a checked document are refused for a local note, with the point
   assert.equal(check.json.error.details[0].pointer, "/original");
 });
 
+test("a checked row whose text names a local note by id, page, path or file name is refused with its pointer and changes nothing; a shared note's name is sent as before (CC-641)", async (context) => {
+  const { dir } = await kept(context);
+  await edit(dir, PRICE_PATH, (a) => { a.notion = PAGE(7); });
+  const plan = "sources/text/open-plan-file.md";
+  await put(dir, plan, { id: "src-dddd0004", type: "source", title: "Open plan file", source_key: "text:open-plan", kind: "document", captured: NOW, content_hash: "d".repeat(64), notion: PAGE(8) }, "The open plan.\n");
+  const base = { original: "src-dddd0004", file: null, title: "Open plan (changed)", text: "The open plan, shorter.\n", changes: ["Dropped: a line"], document_asked: false };
+  const tree = async () => JSON.stringify(await Promise.all((await readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile() && !entry.parentPath.includes(".git")).map(async (entry) => [join(entry.parentPath, entry.name), await readFile(join(entry.parentPath, entry.name), "utf8")]).sort()));
+  const before = await tree();
+  const typed: Array<[Record<string, unknown>, string]> = [
+    [{ text: `As ${PRICE} says.\n` }, "/text"],
+    [{ text: `See ${PRICE_PATH} for the price.\n` }, "/text"],
+    [{ text: "See [the price](../../knowledge/decisions/narwhal-price.md).\n" }, "/text"],
+    [{ text: "As in narwhal-price.md.\n" }, "/text"],
+    [{ text: `From https://www.notion.so/Price-${PAGE(7).replaceAll("-", "")}\n` }, "/text"],
+    [{ title: `Plan from ${PRICE}` }, "/title"],
+    [{ changes: ["Dropped: a line", `Altered: the price, as in ${PRICE_PATH.replaceAll("/", "\\")}`] }, "/changes/1"],
+  ];
+  for (const [change, pointer] of typed) {
+    const refusal = await run(dir, ["source", "check"], { ...base, ...change });
+    assert.equal(refusal.code === 0 ? "sent" : refusal.json.error.code, "INPUT_INVALID", JSON.stringify(change));
+    assert.deepEqual(refusal.json.error.details.map((detail: any) => detail.pointer), [pointer], JSON.stringify(change));
+    assert.equal(refusal.json.data, undefined);
+  }
+  assert.equal(await tree(), before, "a refusal changes nothing in the brain");
+  const shared = `As ${OPEN} and [the plan](../../${OPEN_PATH}) say.\n`;
+  const row = await ok(dir, ["source", "check"], { ...base, title: `Plan from ${OPEN}`, text: shared });
+  assert.equal(row.body, shared);
+  assert.equal(row.properties.Name, `Plan from ${OPEN}`);
+});
+
 test("a note that replaces a local one, or that one is merged into, takes the mark", async (context) => {
   const { dir } = await kept(context);
   const second = "dec-dddd0002";

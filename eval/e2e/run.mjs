@@ -29,6 +29,7 @@ import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } f
 import { agentsFor, atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
 import { prepConnected } from "./lib/connected.mjs";
 import { prepScheduled } from "./lib/scheduled.mjs";
+import { recordRun, table as instructionTable } from "./instructions.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
@@ -320,6 +321,11 @@ async function main() {
   }
   write(results);
   console.log(renderResults(results));
+  try {
+    const read = recordRun(out);
+    console.log(instructionTable(read.rows));
+    for (const line of read.problems) console.error(`instruction files: ${line}`);
+  } catch (e) { console.error(`instruction files not measured: ${e.message}`); }
   const { failed, incomplete } = runOutcome(results);
   if (results.aborted) console.error(`not a pass: ${results.aborted}`);
   if (incomplete && !failed) console.error(`not a pass: ${[INCOMPLETE, ENVIRONMENT].join(" or ")} for ${results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "incomplete")).map((s) => s.id).join(", ")}`);

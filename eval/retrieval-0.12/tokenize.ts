@@ -1,13 +1,9 @@
-// Tokenisation for the BM25 piece.
-// Adapted from claude-obsidian scripts/bm25-index.py (`tokenize`, `_script_runs`, `_cjk_ngrams`, STOPWORDS) at commit
-// 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel. Written in TypeScript from
-// reading the file; none of its code is run. Left out: the input/term growth ceilings, which guard its on-disk index.
+// Adapted from claude-obsidian scripts/bm25-index.py (`tokenize`, `_script_runs`, `_cjk_ngrams`, STOPWORDS) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 
 const STOPWORDS = new Set(
   "a an and are as at be by for from has have he her him his i if in is it its of on or that the their them they this to was were will with you your".split(" "),
 );
 
-// Python's `\w` under re.UNICODE: letters, digits and underscore, any script; in-word apostrophes and hyphens kept.
 const TOKEN = /[\p{L}\p{N}_][\p{L}\p{N}_'\-]*/gu;
 
 const CJK: ReadonlyArray<readonly [number, number]> = [
@@ -20,7 +16,6 @@ const isCjk = (char: string): boolean => {
   return CJK.some(([start, end]) => code >= start && code <= end);
 };
 
-/** Split a word wherever it enters or leaves a CJK script. */
 function* scriptRuns(word: string): Generator<[string, boolean]> {
   const chars = Array.from(word);
   let start = 0;
@@ -32,7 +27,6 @@ function* scriptRuns(word: string): Generator<[string, boolean]> {
   }
 }
 
-/** 1-, 2- and 3-character n-grams of an unsegmented CJK run. */
 function ngrams(run: string): string[] {
   const chars = Array.from(run);
   const out: string[] = [];
@@ -40,7 +34,6 @@ function ngrams(run: string): string[] {
   return out;
 }
 
-/** NFKC, lowercase, words of any script; CJK runs as n-grams; other words longer than one character and not a stopword. */
 export function tokenize(text: string): string[] {
   const terms: string[] = [];
   for (const match of text.normalize("NFKC").matchAll(TOKEN)) {
@@ -56,9 +49,6 @@ export function tokenize(text: string): string[] {
   return terms;
 }
 
-// This repo's adaptation, not upstream's: the CLI's words (cli.md §5.13 step 1: NFKD, accents dropped, [a-z0-9] runs) for
-// everything but CJK, plus upstream's CJK n-grams for the runs the CLI drops today. CJK runs are cut out before the CLI's
-// NFKD, so marks such as the dakuten in が are never stripped from them.
 export function brainWithCjk(text: string, words: (text: string) => string[]): string[] {
   const other: string[] = [];
   const terms: string[] = [];

@@ -20,13 +20,13 @@ Anything else is refused with `PULL_REQUIRED`, nothing is rendered, and the mess
 |---|---|
 | `NO_PLAN` | none of `--plan`, `--first`, `--preview` and `--pending` was given |
 | `NO_RECORD` | the pull record is missing or can't be read (with `--pending`: can't be read, or is missing though the earlier render names a snapshot) |
-| `OTHER_SNAPSHOT` | the plan, or the render given to `--pending`, is from another snapshot than the record's, or the plan is a transition plan (§5.14.2) |
+| `OTHER_SNAPSHOT` | the plan, or the render given to `--pending`, is from another snapshot than the record's |
 | `TOO_OLD` | the read is older than the pull limit, or dated after now |
 | `APPLY_UNFINISHED` | the plan's apply stopped halfway: run `sync apply` on it again |
 | `OTHER_PLAN` | another plan of the same snapshot was started last |
 | `NOT_FIRST` | `--first`, and the brain has something in Notion |
 
-A plan with no `binding`, edited, or another brain's is `PLAN_INVALID`, as in `sync apply` (§5.14.3), with or without `--preview`.
+A plan with no `binding`, edited, made by the 0.16.0 migration's one read (`TRANSITION_PLAN`), or another brain's is `PLAN_INVALID`, as in `sync apply` (§5.14.3), with or without `--preview`.
 
 Three renders need no pull:
 - **A preview** (`--preview`): what a publication would send, to look at or to show. `data.preview` is `true` and no item has `published`, so there is nothing to record; its payloads are never written to Notion. A plan given with it only applies its holds: its snapshot, age and state aren't checked.

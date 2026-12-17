@@ -24,12 +24,11 @@ test("0.16.0 has one Notion migration, and brain upgrade names it to a space at 
   assert.equal(files.filter((f) => f.startsWith("0027-")).length, 1);
   assert.ok(files.includes(MIGRATION_0_16_0));
   assert.equal(files.filter((f) => f > MIGRATION_0_16_0)[0], "0028-first-things-first-and-domains.md");
-  const migrations = await notionMigrations(root, { notion: { template_version: "0026", databases: { review: "x" } } });
+  const migrations = await notionMigrations(root, { notion: { template_version: "0026" } });
   assert.equal(migrations.newer?.[0], MIGRATION_0_16_0);
   assert.deepEqual(migrations.newer, [MIGRATION_0_16_0, ...files.filter((f) => f > MIGRATION_0_16_0)]);
   const lines = notionMigrationsLine(root, migrations);
   assert.match(lines, /migrations? newer than your space: .*0027-one-place-to-decide\.md/);
-  assert.match(lines, /Review database\. Ask your agent to apply the 0\.16\.0 Notion migration \(.*0027-one-place-to-decide\.md\)/);
 });
 
 test("migration 0027 runs part C after CC-299's parts and before the last steps, and its title, Verify list and README line cover it", async () => {
