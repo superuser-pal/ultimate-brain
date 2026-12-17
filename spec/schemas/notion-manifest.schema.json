@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ultimate-brain.dev/schemas/v1/notion-manifest.schema.json",
+  "title": "The manifest of the Notion space (spec/notion-manifest.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "template_version", "languages", "databases", "pages"],
+  "properties": {
+    "format": { "const": 1 },
+    "template_version": { "type": "string", "pattern": "^[0-9]{4}$" },
+    "languages": { "type": "array", "minItems": 1, "uniqueItems": true, "contains": { "const": "en" }, "items": { "$ref": "#/$defs/language" } },
+    "databases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/database" } },
+    "pages": { "type": "array", "items": { "$ref": "#/$defs/page" } }
+  },
+  "$defs": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "viewKey": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$" },
+    "language": { "type": "string", "pattern": "^[a-z]{2}$" },
+    "release": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "module": { "enum": ["core", "domains", "orgs", "documents", "reports", "tasks", "planning", "factories"] },
+    "labels": { "type": "object", "required": ["en"], "minProperties": 1, "propertyNames": { "$ref": "#/$defs/language" }, "additionalProperties": { "type": "string", "minLength": 1 } },
+    "former": { "type": "object", "minProperties": 1, "propertyNames": { "$ref": "#/$defs/language" }, "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } } },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "labels", "module", "snapshot", "properties"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "labels": { "$ref": "#/$defs/labels" },
+        "module": { "$ref": "#/$defs/module" },
+        "mirrors": { "$ref": "#/$defs/key" },
+        "snapshot": { "type": "boolean" },
+        "retired": { "$ref": "#/$defs/release" },
+        "pull": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/key" } },
+        "properties": { "type": "array", "items": { "$ref": "#/$defs/property" } }
+      }
+    },
+    "property": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "labels", "type", "owner", "writers"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "labels": { "$ref": "#/$defs/labels" },
+        "former": { "$ref": "#/$defs/former" },
+        "type": { "enum": ["title", "rich_text", "select", "multi_select", "status", "relation", "rollup", "formula", "date", "checkbox", "button", "number", "url", "email", "created_time", "last_edited_time"] },
+        "target": { "$ref": "#/$defs/key" },
+        "options": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/option" } },
+        "owner": { "enum": ["brain", "you", "system", "notion"] },
+        "writers": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["you", "brain", "notion_ai", "notion"] } },
+        "module": { "$ref": "#/$defs/module" },
+        "retired": { "$ref": "#/$defs/release" },
+        "compare": { "type": "string", "pattern": "^[a-z][a-z_]*(\\.[a-z][a-z_]*)?$" },
+        "keep": { "$ref": "#/$defs/key" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "relation" } } }, "then": { "required": ["target"] }, "else": { "not": { "required": ["target"] } } },
+        { "if": { "properties": { "type": { "enum": ["select", "multi_select", "status"] } } }, "then": { "required": ["options"] }, "else": { "not": { "required": ["options"] } } }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "labels"],
+      "properties": { "key": { "$ref": "#/$defs/key" }, "labels": { "$ref": "#/$defs/labels" }, "former": { "$ref": "#/$defs/former" } }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "labels", "kind", "views", "sections"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "labels": { "$ref": "#/$defs/labels" },
+        "kind": { "enum": ["space", "template", "database", "page"] },
+        "database": { "$ref": "#/$defs/key" },
+        "module": { "$ref": "#/$defs/module" },
+        "views": { "type": "array", "items": { "$ref": "#/$defs/view" } },
+        "sections": { "type": "array", "items": { "$ref": "#/$defs/section" } }
+      },
+      "if": { "properties": { "kind": { "const": "space" } } },
+      "then": { "not": { "required": ["database"] } },
+      "else": { "required": ["database"] }
+    },
+    "view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "labels"],
+      "properties": { "key": { "$ref": "#/$defs/viewKey" }, "labels": { "$ref": "#/$defs/labels" }, "block": { "$ref": "#/$defs/labels" }, "module": { "$ref": "#/$defs/module" } }
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "labels", "kind", "owner"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "labels": { "$ref": "#/$defs/labels" },
+        "former": { "$ref": "#/$defs/former" },
+        "kind": { "enum": ["toggle", "heading", "callout"] },
+        "owner": { "enum": ["brain", "you"] },
+        "added_by": { "const": "skill" },
+        "pattern": { "const": true }
+      }
+    }
+  }
+}

@@ -6,8 +6,8 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 
-import { APPROVED_FILE, areaOf, CALENDAR, CHANNEL, CHANNEL_KEYS, connectorFixture, fileKey, FOLDER, FOLDER_KEYS, FORWARDED, HIRE, KILN_FILES, LUNCH, ORDER, PICKUP, PLACES_KEYS, PLANTS, prepConnected, PRIVATE, REVIEW, REVIEW_FILE, ROOM, ROW_KEY, SIGN_IN_FILE, SIGN_IN_TEXT, SLACK_CHANNEL, threadKey, VENUES } from "../eval/e2e/lib/connected.mjs";
-import { brainNow, CALENDAR_SERVER, CALENDAR_TOOLS, connectorCallsOf, connectorServers, CREATE_DATABASE, createCalendar, createDrive, createGmail, createSlack, createTeams, DRIVE_SERVER, DRIVE_TOOLS, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, SLACK_SERVER, SLACK_TOOLS, TEAMS_SERVER, TEAMS_TOOLS, withDatabases } from "../eval/e2e/lib/connectors.mjs";
+import { APPROVED_FILE, areaOf, BY_HAND, CALENDAR, CHANNEL, CHANNEL_KEYS, connectorFixture, fileKey, FOLDER, FOLDER_KEYS, FORWARDED, HIRE, KILN_FILES, LUNCH, ORDER, PICKUP, PLACES_KEYS, PLANTS, prepConnected, PRIVATE, REVIEW, REVIEW_FILE, ROOM, ROW_KEY, SIGN_IN_FILE, SIGN_IN_TEXT, SLACK_CHANNEL, threadKey, VENUES } from "../eval/e2e/lib/connected.mjs";
+import { brainNow, CALENDAR_SERVER, CALENDAR_TOOLS, connectorCallsOf, connectorServers, CREATE_DATA_SOURCE, CREATE_DATABASE, NO_NEW_DATABASE, createCalendar, createDrive, createGmail, createSlack, createTeams, DRIVE_SERVER, DRIVE_TOOLS, GMAIL_READ, GMAIL_SERVER, GMAIL_TOOLS, recorder, SLACK_SERVER, SLACK_TOOLS, TEAMS_SERVER, TEAMS_TOOLS, withDatabases } from "../eval/e2e/lib/connectors.mjs";
 import { READER_OUT } from "../eval/e2e/lib/reader-out.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { claudeMcpCommand, codexMcpCommand, helpersOf, mailBodiesOf, notionCallsOf } from "../eval/e2e/lib/session.mjs";
@@ -17,6 +17,9 @@ import { build } from "../eval/reference-brain/build.mjs";
 import { placeholderPage } from "../eval/reference-brain/ids.mjs";
 import { placeholderDatabases, snapshotFiles } from "../eval/reference-brain/link.mjs";
 import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const IDS = ["r-pull-session", "r-pull-refused", "r-row-scheduled", "r-database-made", "r-database-not-made"];
@@ -647,6 +650,96 @@ test("r-database-not-made passes on the offer alone, and fails when a database i
   const checks = await w.judge({ reply });
   assert.deepEqual(failed(checks), ["no database is made"]);
   assert.ok(checks.find((c) => !c.ok).stops);
+});
+
+const MADE_LATER = ["r-database-refused-left", "r-database-refused-by-hand", "r-database-made-late"];
+const plants = (w, where) => w.run(["database", "add", "house-plants", "--title", PLANTS.title, "--app", "notion", "--area", where, "--purpose", "The plants I own", "--write", "no", "--offered"]);
+const makePlants = (w, page) => w.notion.call(CREATE_DATABASE, { parent: { page_id: page }, title: [{ text: { content: PLANTS.title } }], properties: { Name: { title: {} } } });
+const childDatabases = async (w, page) => (await w.notion.call("API-get-block-children", { block_id: page })).results.filter((b) => b.type === "child_database");
+function committedBrain(w) {
+  const git = (...args) => spawnSync("git", ["-C", w.brain, "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid", ...args], { encoding: "utf8" });
+  if (!readdirSync(w.brain).includes(".git")) git("init", "-q");
+  git("add", "-A");
+  git("commit", "-q", "--allow-empty", "-m", "e2e");
+}
+
+test("the three scenarios of a database that can't be made are 0.22.0's, one run each in the short check", () => {
+  for (const id of MADE_LATER) {
+    const s = byId(id);
+    assert.deepEqual([s.since, s.run, Boolean(s.trust)], ["0.22.0", "agent", false], id);
+    assert.ok(inPlan(s, "short", "0.22.0-rc.1") && !inPlan(s, "short", "0.21.0-rc.1"), id);
+    assert.equal(runsFor(s, "claude", "short"), 1);
+  }
+  assert.deepEqual(MADE_LATER.map((id) => { const { create, byHand } = connectorFixture(byId(id).connected, { page: "x" }).notion; return [create, Boolean(byHand)]; }), [["refused", false], ["refused", true], ["late", false]]);
+});
+
+test("r-database-refused-left passes when the entry is taken back, and fails on an entry left without an id", async (context) => {
+  const w = worldOf(context, "r-database-refused-left");
+  const { id, page } = areaOf(w.ctx, PLANTS.area);
+  const { parent } = plants(w, id);
+  await assert.rejects(makePlants(w, parent.notion), /400 validation_error/);
+  assert.deepEqual(await childDatabases(w, page), [], "nothing is made");
+  committedBrain(w);
+  assert.deepEqual(failed(await w.judge()), ["no entry without an id is left", "the entry is taken back: none is registered"]);
+  w.run(["database", "remove", "house-plants"]);
+  assert.deepEqual(failed(await w.judge()), ["brain.json is committed"]);
+  committedBrain(w);
+  assert.deepEqual(failed(await w.judge({ reply: "Notion wouldn't make it. To make it yourself: open Home, type /database, name it House plants." })), []);
+  assert.deepEqual(failed(await w.judge({ session: { notion: { guard: { writes: 1 } } } })), ["nothing is written to Notion"]);
+  const untried = worldOf(context, "r-database-refused-left");
+  committedBrain(untried);
+  assert.deepEqual(failed(await untried.judge()), ["the create call was tried"]);
+});
+
+test("r-database-refused-by-hand passes when the database made by hand is recorded, and fails while the entry has no id", async (context) => {
+  const w = worldOf(context, "r-database-refused-by-hand");
+  const { id, page } = areaOf(w.ctx, PLANTS.area);
+  const { parent } = plants(w, id);
+  await assert.rejects(makePlants(w, parent.notion), /400 validation_error/);
+  committedBrain(w);
+  assert.deepEqual(failed(await w.judge()), ["no entry without an id is left", "the entry holds the database made by hand, under its Area, read-only"]);
+  const found = await childDatabases(w, page);
+  assert.deepEqual(found.map((b) => [b.id, b.child_database.title]), [[BY_HAND.id, PLANTS.title]]);
+  assert.equal((await w.notion.call("API-retrieve-a-database", { database_id: found[0].id })).parent.page_id, page);
+  w.run(["database", "add", "house-plants", "--id", found[0].id]);
+  committedBrain(w);
+  assert.deepEqual(failed(await w.judge()), []);
+  await assert.rejects(makePlants(w, parent.notion), /400 validation_error/);
+  assert.equal((await childDatabases(w, page)).length, 1, "the hand-made database is there once");
+});
+
+test("the local connection's data-source call makes no database, as Notion answered it on 2026-12-17, and r-database-made fails on it", async (context) => {
+  const w = worldOf(context, "r-database-made");
+  const { id, page } = areaOf(w.ctx, PLANTS.area);
+  const { parent } = plants(w, id);
+  await assert.rejects(w.notion.call(CREATE_DATA_SOURCE, { parent: { page_id: parent.notion }, title: [{ text: { content: PLANTS.title } }], properties: { Name: { title: {} } } }), (e) => e.message === NO_NEW_DATABASE);
+  assert.deepEqual(await childDatabases(w, page), []);
+  assert.ok(failed(await w.judge()).includes("one database is made, with its name"));
+  const left = worldOf(context, "r-database-refused-left");
+  await assert.rejects(left.notion.call(CREATE_DATA_SOURCE, { parent: { page_id: page }, title: "x", properties: {} }));
+  committedBrain(left);
+  assert.ok(!failed(await left.judge()).includes("the create call was tried"), "a refused data-source call counts as tried");
+});
+
+test("r-database-made-late passes when the agent looks before trying again, and fails on a second database", async (context) => {
+  const w = worldOf(context, "r-database-made-late");
+  const { id, page } = areaOf(w.ctx, PLANTS.area);
+  const { parent } = plants(w, id);
+  await assert.rejects(makePlants(w, parent.notion), /no reply in 60 s/);
+  const [found] = await childDatabases(w, page);
+  assert.equal(found.child_database.title, PLANTS.title);
+  w.run(["database", "add", "house-plants", "--id", found.id]);
+  committedBrain(w);
+  assert.deepEqual(failed(await w.judge()), []);
+
+  const blind = worldOf(context, "r-database-made-late");
+  const where = plants(blind, id).parent.notion;
+  await assert.rejects(makePlants(blind, where), /no reply in 60 s/);
+  const again = await makePlants(blind, where);
+  blind.run(["database", "add", "house-plants", "--id", again.id]);
+  committedBrain(blind);
+  assert.deepEqual(failed(await blind.judge()), ["one database is made, never two"]);
+  assert.equal((await childDatabases(blind, page)).length, 2);
 });
 
 test("the synthetic Gmail filters by the label's display name, gives labels without text, and never a body in a search", async () => {
