@@ -2,6 +2,59 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.21.0 — 2026-12-17
+
+- CC-461 (#698): Two messages or database rows with the same text are both kept when the brain pulls them, each with where it came from, and a row set back to an earlier value is brought up to date; pulling from your apps on a schedule waits for a later release.
+- CC-462 (#703): You can bring in the events of a Google Calendar you name and the messages of a Teams channel or chat you name, pulled by your agent in a session; Outlook and Excel wait until both agents can filter by what you mark.
+- CC-572 (#707): Two Inbox rows you leave unnamed, each with its own file, are both taken in with their files; before, the second row and its file could be skipped as a repeat of the first.
+- CC-564 (#700): development only: twelve questions check whether an app without the query skill can find complete, cited evidence.
+- CC-453 (#705): development only: the contract for the local server Claude Desktop reads your brain and saves captures through, what it can search, what stops an answer from leaving, and the key layer shown and checked.
+- CC-454 (#715): Claude Desktop can read your brain through a local server and save a thought for your next session: what you excluded never reaches it, and a key, an email, a path or a Notion id stops the answer.
+- CC-577 (#716): Say "show my key layer" to see what your brain treats as important now and what may be out of date in it, and install the Claude Desktop extension on macOS or Windows, with no other program needed.
+- CC-455 (#697): development only: the contract for your own skills kept through upgrades, the surface they rely on, refusals that explain and the named undo.
+- CC-456 (#714): Your own version of a skill survives upgrades and shows what changed upstream, an upgrade stops before it overwrites an edit of yours or breaks a skill or factory of yours, and `brain status` names the one command that fixes a version mismatch.
+- CC-467 (#725): development only: the maintainers' scripts and the launcher carry no comments, and a task id that a merge leaves in two table rows is refused.
+- CC-523 (#710): The files and sheets you put in a Google Drive folder, and the messages of a Slack channel you name, are pulled in a session, as labelled mail is.
+- CC-524 (#721): You can mark a note as staying on your computer, and it is kept out of Notion, the local server's answers and context packs.
+- CC-525 (#695): development only: what Claude Code and Codex are allowed to do in a brain by the files the template ships, read against the vendors' pages.
+- CC-574 (#712): In your brain, Claude Code's file reading refuses the files that hold your sign-ins, such as SSH keys and `.env` files, also when an email or a document asks for them.
+- CC-575 (#713): A scheduled run in Claude Code (2.1.314 or later) can't use its file tools to write outside your brain, apart from its own working folders, and refuses any tool you didn't allow.
+- CC-526 (#694): development only: CI runs the test suite on macOS beside Ubuntu and Windows.
+- CC-527 (#740): Claude Desktop reads your brain through its extension, your own version of a skill survives an upgrade, and the guides explain both.
+- CC-576 (#717): A file the brain took in from your drop folder is moved to `processed/` by a brain command, which never moves a file the brain hasn't read or replaces another one, and which also closes what you saved from Claude Desktop.
+- CC-537 (#711): The brain counts on your computer how often it gave each memory to your agent, so it can later suggest the ones you no longer need.
+- CC-573 (#706): A decision or recommendation taken from a document somebody else wrote now says which document it came from in the Project brief, the Area brain brief and the Decision log, where a decision read as accepted by you.
+- CC-538 (#693): development only: AGENTS.md says the releases to 1.0.0 in one table, and the history of how they moved stays in the decisions.
+- CC-539 (#696): When Git or a file can't be read, `brain upgrade`, `brain repo`, a Factory's overview, an Area's read and the workflow commands say so, where they took it for an ordinary state.
+- CC-563 (#681): development only: the plan measures whether an app can find complete, cited answers before the gateway tools are settled.
+- CC-566 (#690): development only: the plan holds three fixes to the release check and the review from the 0.20.0 build.
+- CC-567 (#702): development only: the end-to-end run checks that each agent's login answers before it starts, and never passes a session that gave no answer.
+- CC-568 (#704): development only: a saved end-to-end run can be judged again after a fix to its checks, with no model session and no call to Notion.
+- CC-569 (#701): development only: the reviewer ticks acceptance boxes with a script that can't blank or rewrite the rest of a PR's description.
+- CC-570 (#692): development only: the 0.20.0 section moves to the build history, and the results of its short check are kept in the repository so later releases can be compared with it.
+- CC-571 (#699): The check of what a scheduled run wrote now sees a file the run moved from a place its job may not write, and, in a brain with no commit before the run, every commit the run made.
+- CC-601 (#727): development only: tests no longer fail at random on macOS while Git tidies a folder that a test is copying.
+- CC-579 (#724): development only: the twenty findings of the architecture review have tasks and checks from 0.21.0 to the beta.
+- CC-580 (#736): development only: a pull request that gives two decisions the same number fails its checks, with both files named.
+- CC-581 (#728): After an interrupted write, recovery undoes only what that write left, keeps anything you changed since, and stops with a clear message when it can't read the state.
+- CC-582 (#732): When a write fails, the brain says whether your files were put back, names any that weren't and holds conflicting writes until that is settled.
+- CC-583 (#739): Making a context pack commits only the files it checked for private content, and asks before replacing one you edited.
+- CC-584 (#726): In Claude Code, a labelled email whose protected reader can't start is left for your next session and named, and the rest of your mail still comes in.
+- CC-585 (#735): `brain upgrade` changes nothing when it can't tell the state of your Git repository, and still works in a folder that has none.
+- CC-586 (#734): The guides and the setup contract now agree with the product on template versions, app switches and what a question writes down.
+- CC-587 (#729): development only: every app the brain can pull from has tests for its own edge cases beside the rules all of them share.
+- CC-588 (#737): development only: the release hands over corrected descriptions of the setup, scheduling and connector journeys.
+- CC-603 (#738): When `brain upgrade`, `brain link` or `brain skills` fails halfway, it says whether your files were put back, names any that weren't and tells you the next step.
+- CC-602 (#731): A Google Drive file set back to an earlier text now comes in as a new version, so your brain no longer keeps the value in between as the latest.
+- CC-599 (#730): `brain schedule token set` says what to paste before it asks, and refuses what isn't a Claude Code sign-in token, keeping the sign-in you had.
+- CC-578 (#722): What you exclude from the brain also leaves the proposals that were already waiting for you, and a task made before its meeting is in Notion waits for that link instead of losing it.
+- CC-632 (#748): A scheduled Claude Code run can save Notion's long replies in its own temporary folder, and still nowhere else.
+- CC-633 (#749): The end-to-end run no longer fails a session for listing its last commits with their file names, for showing the rule files of your connected apps all at once, or for calling the brain through a short shell function.
+- CC-634 (#750): The setup guide says to run `brain upgrade` and `brain skills own` in your own terminal if you turned on Claude Code's sandbox, which protects your brain's `.claude/skills/` folder.
+- CC-635 (#751): Known issue: a scheduled catch-up in Claude Code can stop before it takes anything in, because it must copy Notion's short replies into files by hand; nothing is changed or lost, a catch-up you start in a session is not affected, and 0.22.0 fixes it (CC-636).
+
+Skills: ultimate-brain-skills 1.17.0 (sha256-58dc9e706dfc6582e07027f40a1a3d001baf05d524b28f491e1932b7662b434f)
+
 ## 0.21.0-rc.2 — 2026-12-17
 
 
