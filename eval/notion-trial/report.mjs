@@ -15,7 +15,7 @@ export function collect(out) {
       else if (name === "trial.json") {
         const parts = relative(out, dir).split(/[\\/]/);
         const by = parts[0] === "none" ? "program" : AGENTS.includes(parts[0]) ? parts[0] : null;
-        if (by) found.push({ by, scenario: parts[1], run: parts[2], ...JSON.parse(readFileSync(p, "utf8")) });
+        if (by) found.push({ ...JSON.parse(readFileSync(p, "utf8")), by, scenario: parts[1], run: parts[2] });
       }
     }
   };
@@ -36,10 +36,20 @@ function readsLine(m) {
   return `| ${m.kind} | ${m.by} | ${m.run} | ${n(m.rows?.missed?.length)} of ${n(m.rows?.expected)} | ${dup} | ${secs(ms)} | ${model} | ${calls} | ${tokens} | ${m.by === "program" ? "$0.00" : usd(m.usage?.cost_usd)} |`;
 }
 
+export function programLeft(m) {
+  if (Array.isArray(m.undo.left)) return m.undo.left.length;
+  return m.undo.left_changed - (m.plan?.your_edit?.kept ? 1 : 0);
+}
+
+function undoCell(m) {
+  const yours = m.plan?.your_edit?.kept ? "; your edit stays, as undo never touches it" : "";
+  return `${m.undo.restored} put back; ${m.undo.limits.length} left (${[...new Set(m.undo.limits.map((l) => l.why))].join("; ")}); ${programLeft(m)} of the program's fields still differ${yours}`;
+}
+
 function planLine(m) {
   const p = m.plan;
   const interrupted = m.by === "program" ? (m.interrupted ? `cut after ${m.interrupted.after}; ${m.resumed.settled.length + m.resumed.found.length} settled by reading, ${m.resumed.resent.length} sent again` : "not cut") : "not measured";
-  const undo = m.by === "program" ? `${m.undo.restored} put back; ${m.undo.limits.length} left (${[...new Set(m.undo.limits.map((l) => l.why))].join("; ")}); ${m.undo.left_changed} fields still differ` : "no before-values kept: Notion's page history only";
+  const undo = m.by === "program" ? undoCell(m) : "no before-values kept: Notion's page history only";
   return `| ${m.by} | ${m.run} | ${n(p.as_planned)} of ${n(p.planned_fields)} | ${n(p.extra.length + p.unplanned.length)} | ${n(p.duplicates.length)} | ${p.your_edit?.kept ? "kept" : `lost (${p.your_edit?.now})`} | ${interrupted} | ${undo} |`;
 }
 
@@ -57,11 +67,14 @@ export function trialTable(measures) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2];
-  if (!out) { console.error("usage: report.mjs <the run's --out folder>"); process.exit(2); }
+  const to = process.argv.includes("--to") ? process.argv[process.argv.indexOf("--to") + 1] : null;
+  if (!out) { console.error("usage: report.mjs <the run's --out folder> [--to <folder for trial-table.md and trial-measures.json>]"); process.exit(2); }
   const measures = collect(resolve(out));
   if (!measures.length) { console.error(`no trial.json under ${out}: run the end-to-end runner with --trial first`); process.exit(1); }
   const table = trialTable(measures);
-  writeFileSync(join(out, "trial-table.md"), table);
-  writeFileSync(join(out, "trial-measures.json"), JSON.stringify(measures, null, 2) + "\n");
+  if (to) {
+    writeFileSync(join(to, "trial-table.md"), table);
+    writeFileSync(join(to, "trial-measures.json"), JSON.stringify(measures, null, 2) + "\n");
+  }
   console.log(table);
 }

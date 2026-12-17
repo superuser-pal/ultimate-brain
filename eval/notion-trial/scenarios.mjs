@@ -47,7 +47,7 @@ export function trialScenarios() {
       async judge({ cli, ctx, brainJson, dir, newGuard }) {
         const guard = newGuard(join(dir, "calls.log"));
         const pull = await programPull({ call: guard.call, cli, brainJson, folder: join(dir, "program"), seed: seedOf(ctx) });
-        const m = saveMeasures(dir, { path: "program", kind: "pull", ms: pull.ms, bodies_ms: pull.bodies_ms, spent: spentOf(pull.spent), rows: { expected: pull.measure.expected, read: pull.measure.read, missed: pull.measure.missed, duplicates: pull.duplicates }, by: pull.read.by, model_chars: 0 });
+        const m = saveMeasures(dir, { path: "program", kind: "pull", ms: pull.ms, bodies_ms: pull.bodies_ms, spent: spentOf(pull.spent), rows: { expected: pull.measure.expected, read: pull.measure.read, missed: pull.measure.missed, duplicates: pull.duplicates }, databases: pull.read.by, model_chars: 0 });
         return [check("no row the pull reads is missed", m.rows.missed.length === 0, `${m.rows.read} rows read, ${m.rows.expected} expected, ${m.rows.missed.length} missed`),
           check("no row is read twice", m.rows.duplicates.length === 0, `${m.rows.duplicates.length} read twice`),
           ...planChecks(pull.plan, ctx)];
@@ -71,7 +71,7 @@ export function trialScenarios() {
           measures = saveMeasures(dir, {
             path: "program", kind: "publish", ms: result.ms, pull_ms: result.pull.ms, rows: { expected: result.pull.measure.expected, read: result.pull.measure.read, missed: result.pull.measure.missed, duplicates: result.pull.duplicates }, spent: spentOf(result.spent), items: result.items, sent: result.sent, written: result.written, created: result.created, found: result.found,
             conflicts: result.conflicts, mismatched: result.mismatched, left_to_agent: result.left, waiting: result.waiting, failed: result.failed, interrupted: result.interrupted, resumed: result.resumed, recorded: result.recorded,
-            plan: judged, counts: { before: rowCounts(rows), after: rowCounts(after) }, ledger, undo: { restored: undone.restored.length, limits: undone.limits, left_changed: restored.changes.length, left_added: restored.added.length }, model_chars: 0,
+            plan: judged, counts: { before: rowCounts(rows), after: rowCounts(after) }, ledger, undo: { restored: undone.restored.length, limits: undone.limits, left: restored.changes.filter((c) => !(c.page === expected.yours.page && c.property === "Summary")).map((c) => ({ page: c.page, property: c.property })), your_edit_left: restored.changes.some((c) => c.page === expected.yours.page && c.property === "Summary"), left_added: restored.added.length }, model_chars: 0,
           });
         } finally { await reset("after trial-program-publish, so the space is the seed again"); }
         const p = measures.plan;

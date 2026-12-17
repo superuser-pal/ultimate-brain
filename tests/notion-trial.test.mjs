@@ -147,6 +147,8 @@ test("the trial's scenarios judge the program's path on a made-up Notion, and le
   const p = JSON.parse(readFileSync(join(out, "trial.json"), "utf8"));
   assert.equal(p.undo.restored, 29);
   assert.equal(p.undo.limits.length, 2, "the two created pages are left");
+  assert.deepEqual(p.undo.left, [], "undo leaves none of the program's fields changed");
+  assert.equal(p.undo.your_edit_left, true, "your edit is not the program's to undo");
 });
 
 test("the trial runs only when asked: --trial; a short check and a named list leave it out", () => {
@@ -193,8 +195,8 @@ test("the report puts every run's measures in one table, the program's and each 
   const out = temp("report");
   const plan = { as_planned: 31, planned_fields: 31, extra: [], unplanned: [], duplicates: [], missing: [], wrong: [], creates_missing: [], your_edit: { kept: true, now: YOUR_EDIT } };
   const files = {
-    "none/trial-program-pull/round-1": { path: "program", kind: "pull", ms: 61000, spent: { calls: 90, properties: { calls: 60, ms: 1, chars: 1 }, bodies: { calls: 30, ms: 1, chars: 1 } }, rows: { expected: 240, read: 240, missed: [], duplicates: [] }, model_chars: 0 },
-    "none/trial-program-publish/round-1": { path: "program", kind: "publish", ms: 40000, pull_ms: 60000, spent: { calls: 70, properties: { calls: 70 }, bodies: { calls: 0 } }, rows: { expected: 240, missed: [] }, plan, interrupted: { after: 10 }, resumed: { settled: [1], found: [], resent: [] }, undo: { restored: 29, limits: [{ why: "a page this run created is left" }], left_changed: 2 } },
+    "none/trial-program-pull/round-1": { path: "program", kind: "pull", by: { people: { rows: 45, pages: 1 } }, ms: 61000, spent: { calls: 90, properties: { calls: 60, ms: 1, chars: 1 }, bodies: { calls: 30, ms: 1, chars: 1 } }, rows: { expected: 240, read: 240, missed: [], duplicates: [] }, model_chars: 0 },
+    "none/trial-program-publish/round-1": { path: "program", kind: "publish", ms: 40000, pull_ms: 60000, spent: { calls: 70, properties: { calls: 70 }, bodies: { calls: 0 } }, rows: { expected: 240, missed: [] }, plan, interrupted: { after: 10 }, resumed: { settled: [1], found: [], resent: [] }, undo: { restored: 29, limits: [{ why: "a page this run created is left" }], left_changed: 1 } },
     "claude/trial-agent-publish/run-1": { path: "agent", kind: "publish", ms: 1200000, usage: { input: 900000, cached_input: 100000, output: 20000, cost_usd: 4.5 }, mcp_calls: 120, notion_replies: { properties: { chars: 500000 }, bodies: { chars: 20000 } }, rows: { expected: 200, missed: [{}] }, plan: { ...plan, as_planned: 30, your_edit: { kept: false, now: "x" } } },
     "codex/trial-agent-pull/run-1": { path: "agent", kind: "pull", ms: 900000, usage: { input: 700000, cached_input: 0, output: 9000, cost_usd: null }, mcp_calls: 80, notion_replies: { properties: { chars: 400000 }, bodies: { chars: 10000 } }, rows: { expected: 200, missed: [], duplicates: [] } },
   };
@@ -203,6 +205,7 @@ test("the report puts every run's measures in one table, the program's and each 
   assert.match(table, /\| pull \| program \| round-1 \| 0 of 240 \| 0 \| 61 s \| 0 \| 60 \+ 30 \| 0 \| \$0\.00 \|/);
   assert.match(table, /\| publish \| claude \| run-1 \| 1 of 200 \| 0 \| 1200 s \| 500,000 \+ 20,000 \| 120 \| 1,000,000 in, 20,000 out \| \$4\.50 \|/);
   assert.match(table, /\| pull \| codex \| run-1 \| .* \| not reported \|/);
-  assert.match(table, /\| program \| round-1 \| 31 of 31 \| 0 \| 0 \| kept \| cut after 10; 1 settled by reading, 0 sent again \| 29 put back/);
+  assert.match(table, /\| program \| round-1 \| 31 of 31 \| 0 \| 0 \| kept \| cut after 10; 1 settled by reading, 0 sent again \| 29 put back; 1 left \(a page this run created is left\); 0 of the program's fields still differ; your edit stays, as undo never touches it \|/);
+  assert.doesNotMatch(table, /object Object/, "a measure's own per-database counts never take the path's place");
   assert.match(table, /\| claude \| run-1 \| 30 of 31 \| 0 \| 0 \| lost \(x\) \| not measured \|/);
 });
