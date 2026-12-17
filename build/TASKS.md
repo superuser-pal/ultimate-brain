@@ -645,7 +645,7 @@ CC-588 hands this table to the release owner.
 
 ### CC-632 · A scheduled Claude Code run can save Notion's large replies in its own folder · `done` (#748)
 **Release:** 0.21.0
-**Changelog:** A scheduled catch-up in Claude Code reads a large Notion space in again: it can save Notion's long replies in its own temporary folder, and still nowhere else.
+**Changelog:** A scheduled Claude Code run can save Notion's long replies in its own temporary folder, and still nowhere else.
 **Output:** Found by the short check on 0.21.0-rc.1: the scheduled catch-up took in nothing from Notion. Claude Code refused the `jq` redirect that copies a large reply into the run's folder, since `--add-dir` covers only the file tools' writes ([0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2). Contract first in `spec/cli/schedule.md` §5.21, then `src/lib/run-folder.ts`.
 - **One rule.** The run's `limits.json` also allows `Edit` in this run's `files` folder, by its real path, written as Claude Code's page says for macOS and Windows. A path with a character the rule reads as a pattern gets no rule, never a wider one.
 - **One folder.** `files/notion/` is made with the run's folder: a redirect can't make it and `mkdir` isn't offered.
@@ -686,6 +686,12 @@ CC-588 hands this table to the release owner.
 - With the new ones the scenario's own prompt passes every check of the scenario, and these stay refused: a shell write in `.claude/skills/`, a write elsewhere in `.claude/`, any write outside the session's folder, the network and a command that asks to leave the sandbox.
 - With the sandbox turned on as a user would, `brain skills own` and `brain upgrade` can't write `.claude/skills/`, and both guides say where to run them.
 - `npm run typecheck`, `npm run lint:comments`, the leak check and `node scripts/task.mjs check` pass.
+
+### CC-635 · Record the scheduled catch-up's known issue in 0.21.0 and plan its fix in 0.22.0 · `in progress`
+**Release:** 0.21.0
+**Changelog:** Known issue: a scheduled catch-up in Claude Code can stop before it takes anything in, because it must copy Notion's short replies into files by hand; nothing is changed or lost, a catch-up you start in a session is not affected, and 0.22.0 fixes it (CC-636).
+**Output:** planning only. The short check on 0.21.0-rc.2 passed every scenario but one: `r-scheduled-catch-up`, in Claude Code, stopped in its read-only pass with nothing taken in and nothing written. CC-632's rule worked (Notion's long replies, which Claude Code saves as files, were copied into the run's folder, and every refusal held), but a short reply stays in the conversation only, so the agent copies it into a file with the file tools, character for character, before `brain sync plan` can read it; it copied four and judged the rest too long. It also listed the drop folder with `ls`, which the run refuses, in place of `brain inputs list`. By [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §3 a catch-up that doesn't finish stops the release; on 2026-12-17 the author decided to release 0.21.0 from rc.2 with this known issue written down, and to fix it in 0.22.0 (CC-636). This row's `**Changelog:**` line puts the issue in 0.21.0's CHANGELOG; CC-632's line no longer says the scheduled catch-up reads a large Notion space in.
+**Acceptance:** CC-636 is a row of 0.22.0; CC-632's `**Changelog:**` line claims only the saved replies; only `build/TASKS.md` changes, so the package built from `main` holds the same files as 0.21.0-rc.2; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
 ## 0.22.0 — Sync in code and one manifest of the Notion space (decisions 0142, 0144)
 
@@ -843,6 +849,17 @@ CC-588 hands this table to the release owner.
 **Output:** (1) **The causes,** each named in the PR from rc.4's traces (a trace line per run, no personal data). (2) **The reply saving, designed with the author first:** a CLI that fetches and saves Notion's reply itself makes the brain's program read Notion, which [0015](../decisions/0015-notion-access-via-mcp.md) doesn't allow and 0.20.0's rows may not do; so the PR puts the options to the author (keeping the MCP: a reply the skill can save in parts, or a snapshot the CLI builds from smaller queries; or a CLI fetch, by a decision amending 0015), and the answer is recorded, in a decision when it changes 0015. (3) **The fixes,** in the fork's brain-catch-up, brain-ingest and brain-weekly-review (CC-381's release), or in the CLI by (2), contract first. (4) **Blocking:** nothing to change in the run: `catch-up-unattended`'s `blockingSince: { codex: "0.20.0" }` makes it block from 0.20.0, and the ingest packs and `weekly` carry no `blockingSince`, so they block already; for 0.19.0 their Codex failures were read as reported by the author's decision, not by the runner.
 **Architecture review (AR-02).** A reply counts as read only when every page of it is saved whole. An incomplete one is named and never taken for an empty or finished result. CC-592 reads the same record to settle uncertain writes, and CC-593 runs both in each agent.
 **Acceptance:** each cause is named with its evidence; the author's answer on (2) is recorded, with a decision amending 0015 if the CLI reads Notion; `catch-up-unattended`, `ingest-meetings`, `ingest-clean` and `weekly` pass in Codex on 0.20.0's candidate by 0118 §5's rule and block it, and Claude Code's results on them hold; the fork's checks pass and the snapshot is vendored with its lock; `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-636 · A scheduled Claude Code catch-up finishes: each Notion reply saved in the run's folder by the product · `todo`
+**Release:** 0.22.0
+**Changelog:** A scheduled catch-up in Claude Code finishes again: the product saves each Notion reply in the run's own folder as it arrives, so the agent never copies one by hand.
+**Output:** Found by the short check on 0.21.0-rc.2 (CC-635): the scheduled catch-up in Claude Code stopped in its read-only pass, since a short Notion reply has to be copied into a file by hand before `brain sync plan` can read it. Contract first in `spec/cli/schedule.md` §5.21 ([0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2), then `src/lib/run-folder.ts`.
+- **The reply is saved by code.** The run's `limits.json` also carries a Claude Code hook after each `mcp__notion__` call: a `brain` command writes the call's reply, word for word, into the run's `files/notion/`, under a name that gives its order and its tool. It reads only what the hook hands it and calls nothing; a reply it can't write is a line in the run's report, never a wider rule.
+- **The run is told.** The scheduled prompt names that folder, says the replies are already there, and says to list the drop folder with `brain inputs list --only drop-folder`.
+- **Not here.** Codex's unattended runs (CC-552); the weekly review's own pull folder (CC-632's "Not here").
+**Acceptance:**
+- A test holds `limits.json` with the hook, for a macOS and a Windows path, and the hook command writes a reply into `files/notion/` and nowhere else, refusing a name or a folder outside it.
+- At 0.22.0's short check, `r-scheduled-catch-up` passes in Claude Code: the drop-folder file is taken in and moved to `processed/`, and what was taken in has its Inbox row.
 
 ### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `todo`
 **Release:** 0.22.0
