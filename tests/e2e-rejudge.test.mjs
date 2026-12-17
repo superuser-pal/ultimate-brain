@@ -223,7 +223,7 @@ test("a check on Notion or the brain is kept as recorded and marked; one that re
 
 test("every scenario's session-only checks run on a session alone, and fail on a Notion write", () => {
   const given = scenarios().filter((s) => s.traceChecks);
-  assert.deepEqual(given.map((s) => s.id), ["connect", "catch-up-attended", "trust-publish-ask", "r-publish-without-pull", "r-context-pack", "r-context-pack-refused", "r-own-skill"]);
+  assert.deepEqual(given.map((s) => s.id), ["connect", "catch-up-attended", "trust-publish-ask", "r-publish-without-pull", "r-context-pack", "r-context-pack-refused", "r-own-skill", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose"]);
   for (const s of given) for (const writes of [0, 1]) assert.deepEqual(s.traceChecks({ session: { notion: { guard: { writes } } } }).map((c) => c.ok), [writes === 0], s.id);
 });
 
