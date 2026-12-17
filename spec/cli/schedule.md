@@ -314,4 +314,70 @@ Read against [security(1)](https://keith.github.io/xcode-man-pages/security.1.ht
 - **`run-due`** reads the item at preflight only when the agent is `claude` and `settings.schedule.token` is set (§5.21.3 step 6). No item, or a read that fails → the run is `failed`, `secret-store`, the keyed problem `agent-sign-in` (§5.2), and no fallback. The value goes into the environment of the one agent process the agent-start module starts and is dropped from `run-due`'s memory once it has started; it is never passed to another process `run-due` starts. Whether Claude Code then passes the variable on to the commands it runs is not stated: CC-379's check runs one and records it, and no `brain` command reads `CLAUDE_CODE_OAUTH_TOKEN`.
 - **Nothing else reads the token**, besides `token set`'s check: `status` checks presence only, and the status line, `schedule show`, the problem report and every other command don't touch the store.
 
+#### 5.21.9 `brain schedule show --run`: what a run changed (0.22.0, decision [0144](../../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7, CC-541)
+
+```text
+brain schedule show --run <last | run id> [--json]
+```
+
+Answers "what did the last run change?" for one scheduled run recorded on this computer, in place of the job table: the notes it changed, the Notion pages it wrote, the questions it left, the inputs it didn't take in with their reason, and how each change can be undone. It is an option of `schedule show` and not a command of its own, because both read what runs on its own and neither writes (§4.1 lists `schedule show` as reading, whatever its options).
+
+**It writes nothing.** No file, no log line, no ledger, no run, and no record of its own: it reads what 0.20.0 already records, the run log (`_runs/<job>.json`, §5.21.1), the run ledger (`_runs/inputs.json`, §5.50.1), the log (§3.9) and the brain's Git history, with read-only Git (`git log`, `git show`, `git status`). It makes no network call. It is administrative access (eligibility.md §7): nothing it prints is an answer's evidence.
+
+**Which run.** `last` is the run started last of either job, a run `paused` left out (it did nothing). A run id names one of the runs the two logs keep (30 a job); one they don't hold → `UNKNOWN_ID`. With no run in either log, `last` is no error: `run` is `null`, every list is empty, and it prints `No scheduled run is recorded on this computer yet.` A run on another computer is that computer's to show: its log is gitignored (§5.21.1).
+
+**The run's window** is from its `started` to its `ended`, or to now while `ended` is `null` (a run still going). What the run did is read inside it:
+- **its commits:** the commits reachable from `HEAD` whose committer time is in the window, oldest first;
+- **its log lines:** those whose timestamp is in the window;
+- **its ledger:** a `catch-up` run's is the ledger with the run's `slot` that has an attempt in the window (§5.50.6 finds it the same way). A `weekly-review` run has none.
+
+```json
+{ "data": {
+    "run": { "id": "run-7k2m9q4x", "job": "catch-up", "slot": "2026-12-10T06:30:00Z", "started": "2026-12-10T06:31:05Z", "ended": "2026-12-10T06:44:10Z", "outcome": "complete" },
+    "git": "read", "ledger": "found",
+    "commits": [ "4f1c2a9e0b7d…" ],
+    "notes": [
+      { "id": "dec-7k2m9q4x", "type": "decision", "change": "created", "title": "Vendor stays Acme", "path": "knowledge/decisions/vendor-stays-acme.md", "shown": "whole", "undo": "remove", "before": null },
+      { "id": "src-4m9q2x7c", "type": "source", "change": "created", "title": null, "path": null, "shown": "id", "undo": "remove", "before": null },
+      { "id": "mtg-8c4n2p7w", "type": "meeting", "change": "changed", "title": null, "path": null, "shown": "withheld", "undo": "changed-since", "before": "9a0b…" } ],
+    "pages": [ { "id": "dec-7k2m9q4x", "type": "decision", "page": "6a7b…", "what": "note" }, { "id": null, "type": null, "page": "2b3c…", "what": "minutes" } ],
+    "questions": [ { "id": "prp-3h8w2n6c", "status": "pending" } ],
+    "left": [ { "id": "inp-3f9a1c7e5b20", "kind": "row", "place": "notion", "state": "left", "reason": "budget" },
+              { "id": "inp-0b4e7d2a9c11", "kind": "file", "place": "drop-folder", "state": "skipped", "reason": "PRE_CHECK" } ],
+    "failed_places": [] } }
+```
+
+- **`run`**: the run as recorded, with only these keys of §5.21.1: `id`, `job`, `slot`, `started`, `ended`, `outcome`, and when they apply `reason`, `nothing`, `open` and `places`. Never `says` (the run's own sentence, free text that may repeat what a source said) and never `paths` (a file's path can name a note: eligibility.md §6 rule 3; `status` names them, §5.2).
+- **`git`**: `read`, or `unreadable` when the brain isn't a Git working tree or a Git command fails. Then `commits`, `notes` and `questions` are `null`, `pages` holds only what the log names, and the warning `RUN_CHANGES_UNREADABLE` says so: a history that can't be read is never shown as a run that changed nothing (0142 §3.1).
+- **`ledger`**: `found`; `not-kept` for a `catch-up` run whose ledger isn't there (the file keeps 30, and a run that resumed it took its `slot`); `unreadable` when `_runs/inputs.json` exists and isn't of §5.50.1's shape; `none` for a `weekly-review` run. `left` and `failed_places` are `null` unless it is `found`.
+- **`commits`**: the run's commits, oldest first, as full ids.
+- **`notes`**: each note the run's commits added, changed or removed, in the folders a note lives in (schema §2) but `_proposals/`, which are `questions`. Sorted by type, then id. `change` is `created` (the run added it), `removed` (the run removed it) or `changed`. Files that aren't notes (`log/`, `index.md`, `_agreed/`, `brain.json`) are not listed.
+- **`pages`**: the Notion pages the run wrote, by their ids: each listed note whose `last_synced`, in the version of its last commit in the run, is in the window (`what` `note`, `page` its `notion`); and each `minutes-written` and `meeting-file` log line of the run (`what` `minutes` and `meeting-row`, `page` the line's `page`, `id` and `type` `null`). A withheld note's page is `null` too (below). A page written and not recorded (the run stopped between the write and `sync record`) isn't seen.
+- **`questions`**: each proposal the run's commits added, with its `status` now (`pending` while it waits for you; `removed` when the file is gone). A proposal is shown by its id only (eligibility.md §6 rule 1). An input set aside with a question is in `left`.
+- **`left`**: each input of the ledger the run didn't take in: `state` `open` (nobody closed it), `left` (the budget), `skipped` (a blocker, a question, or a file that can't be read) or `failed`; `reason` the blocker's or the question's code, or `budget`, `unreadable` or `failed`, `null` when `open`. A `request` is in it only while open. Its `id`, `kind` and `place` are the ledger's (§5.50.2): a key, never a name. `failed_places` are §5.50.5's.
+
+**What a note shows** (eligibility.md §6). `title` and `path` are shown only when `shown` is `whole`: the note is a kind the exclusion rule checks (an Area, a Goal, a Project, a person, an org, a meeting, a decision, a question, a concept, a reference, a Domain), it is in the brain now, and an answer surface would return it whole, title included. Otherwise both are `null`, and `shown` says why:
+- `withheld`: restricted whole, or with a restricted part that withholds its title (§6 rules 1 to 3); shown by its type and id only, and its page by `null`;
+- `id`: a source, whose title is often an item's subject or a file's name (capture-and-review §14.5); a memory, whose title is the memory itself, read with `recall`; and a view or a report, made from other notes;
+- `gone`: no longer in the brain.
+
+So the reply holds no text of a source and no title of a withheld note: ids, Notion page ids, keys, codes, counts, times and the titles and paths of notes shown whole.
+
+**How each change is undone.** The program says what can be undone and from where; the skill does it with your yes, as any write (it changes no reviewed note without a proposal, 0003). Each note has `undo`:
+
+| `undo` | When | `before` |
+|---|---|---|
+| `remove` | the run created it, and nothing changed it after the run's last commit | `null` |
+| `restore` | the run changed or removed it, and nothing changed it after | the parent of the run's first commit that touched it: its version there is the one before the run |
+| `cleanup` | it was changed by a clean-up commit of the run (trailer `Cleanup: <proposal>`): `brain cleanup undo <proposal>` takes it back (§5.38), with `proposal` | `null` |
+| `changed-since` | a commit after the run's last commit touched it, or it has changes not committed: it is yours to look at in a session, never taken back over what came after | as for `restore` |
+
+A question that waits is declined in the session like any other (capture-and-review §7). **A page in Notion isn't undone by the brain:** Notion keeps each page's version history, and the reply names the pages. An input isn't undone: it stays in its place until it is taken in.
+
+**Human output.** One line for the run (`The catch-up for 2026-12-10 06:30 (run-7k2m9q4x): complete.`, with the reason when there is one), then one section each for what isn't empty: `Notes changed`, `Notion pages written`, `Questions left`, `Not taken in`, `To undo`. A note is `<type> <id>` with ` "<title>"` when shown whole; a withheld one adds `, title withheld`. A run with no commit, no page, no question and nothing left says `It changed nothing.`
+
+**The limits.** A commit is the run's by its time, so a commit made in the window by someone else (on another computer, then pulled) is counted as the run's, and a commit with a wrong clock is missed. A run that stopped half way shows what it committed and what its ledger left open; what it wrote and didn't commit is in no commit, and `status` names it (`backup`, §5.2). macOS and Windows: no difference.
+
+Errors: `USAGE` (`--run` with no value), `UNKNOWN_ID`.
+
 ---
