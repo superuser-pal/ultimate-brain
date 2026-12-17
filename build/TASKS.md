@@ -727,7 +727,7 @@ CC-588 hands this table to the release owner.
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `todo` |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
-| CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `todo` |
+| CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `todo` |
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `todo` |
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
@@ -851,7 +851,7 @@ CC-588 hands this table to the release owner.
 **Architecture review (AR-02).** A reply counts as read only when every page of it is saved whole. An incomplete one is named and never taken for an empty or finished result. CC-592 reads the same record to settle uncertain writes, and CC-593 runs both in each agent.
 **Acceptance:** each cause is named with its evidence; the author's answer on (2) is recorded, with a decision amending 0015 if the CLI reads Notion; `catch-up-unattended`, `ingest-meetings`, `ingest-clean` and `weekly` pass in Codex on 0.20.0's candidate by 0118 §5's rule and block it, and Claude Code's results on them hold; the fork's checks pass and the snapshot is vendored with its lock; `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-636 · A scheduled Claude Code catch-up finishes: each Notion reply saved in the run's folder by the product · `in progress`
+### CC-636 · A scheduled Claude Code catch-up finishes: each Notion reply saved in the run's folder by the product · `done` (#756)
 **Release:** 0.22.0
 **Changelog:** A scheduled catch-up in Claude Code finishes again, and a scheduled weekly review saves its Notion part: the product saves each Notion reply in the run's own folder as it arrives, so the agent never copies one by hand.
 **Output:** Found by the short check on 0.21.0-rc.2 (CC-635): the scheduled catch-up in Claude Code stopped in its read-only pass, since a short Notion reply has to be copied into a file by hand before `brain sync plan` can read it. Contract first in `spec/cli/schedule.md` §5.21 ([0153](../decisions/0153-sign-in-files-denied-in-the-brain-and-a-scheduled-claude-code-run-limited-on-its-command.md) §2), then `src/lib/run-folder.ts`.
