@@ -70,6 +70,8 @@ Riverside Makers should move its Saturday sessions to Saltmarsh Barn from April 
 `;
 
 export const PLANTS = { title: "House plants", area: "Home" };
+export const BY_HAND = { id: "e2e00000-0000-4000-8000-000000000031", source: "e2e00000-0000-4000-8000-000000000032" };
+const CREATE_KINDS = { "create-refused": { create: "refused" }, "create-by-hand": { create: "refused", byHand: BY_HAND }, "create-late": { create: "late" } };
 
 export const CALENDAR = "brain-e2e@group.calendar.example";
 export const CHANNEL = "19:e2e0brain@thread.tacv2";
@@ -175,7 +177,7 @@ export function connectorFixture(kind, area, now = Date.now()) {
     ...(kind.startsWith("places") ? placesFixture(kind, now) : {}),
     ...(["folder", "folder-channel-unfiltered"].includes(kind) ? { drive: driveFixture(kind !== "folder", now) } : {}),
     ...(["channel", "folder-channel-unfiltered"].includes(kind) ? { slack: slackFixture(kind !== "channel") } : {}),
-    notion: { databases: kind === "session" || kind === "scheduled" ? [connectedDatabase] : [], nothingWaits: kind === "scheduled" },
+    notion: { databases: kind === "session" || kind === "scheduled" ? [connectedDatabase] : [], nothingWaits: kind === "scheduled", ...CREATE_KINDS[kind] },
   };
 }
 
@@ -183,7 +185,7 @@ export function prepConnected({ kind, brain, home, cli, ctx, folder, headOf }) {
   const area = areaOf(ctx, VENUES.area);
   const fixture = join(folder, "connectors.json");
   writeFileSync(fixture, JSON.stringify(connectorFixture(kind, area), null, 2));
-  if (kind === "registry") return fixture;
+  if (kind === "registry" || CREATE_KINDS[kind]) return fixture;
   const given = (name, value) => { const file = join(folder, name); writeFileSync(file, JSON.stringify(value)); return file; };
   const ruled = (app, rule) => [["pull", "rule", app, "--input", given(`${app}.json`, { area: area.id, when: "asked", ...rule })], ["switch", "on", app]];
   const named = {

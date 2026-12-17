@@ -250,8 +250,9 @@ const WRITES = new Set(["API-patch-page", "API-post-page", "API-move-page", "API
 const WAITING = new Set(["New", "Ready"]);
 const brainStatus = ({ properties }) => { const p = properties?.["Brain Status"]; return (p?.select ?? p?.status)?.name; };
 
-export function withDatabases(tools, { databases = [], nothingWaits = false }, record = () => {}) {
+export function withDatabases(tools, { databases = [], nothingWaits = false, create: failing = null, byHand = null }, record = () => {}) {
   const held = [...databases];
+  let creates = 0;
   const pageOf = (database, row, only = null) => {
     const names = only ?? Object.keys(database.properties);
     return {
@@ -269,6 +270,14 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
     record({ server: "notion", tool: CREATE_DATABASE, write: true, asked: { title, parent } });
     if (!parent) throw invalid("parent.page_id should be defined");
     await tools.call("API-retrieve-a-page", { page_id: parent });
+    creates += 1;
+    if (failing === "refused") {
+      if (byHand && !held.some((d) => d.id === byHand.id)) {
+        held.push({ ...byHand, title, parent, properties: { Name: { id: "title", type: "title" } }, rows: [] });
+        record({ server: "notion", tool: "by-hand", made: { id: byHand.id, title, parent } });
+      }
+      throw invalid("body.parent.database_id should be defined, instead was `undefined`.");
+    }
     const properties = Object.fromEntries(Object.entries(args.properties ?? {}).map(([name, p], i) => {
       const type = p?.type ?? Object.keys(p ?? {})[0] ?? "rich_text";
       return [name, { id: type === "title" ? "title" : `p${i}`, type }];
@@ -276,6 +285,7 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
     const made = { id: randomUUID(), source: randomUUID(), title, parent, properties, rows: [] };
     held.push(made);
     record({ server: "notion", tool: CREATE_DATABASE, created: { id: made.id, title, parent } });
+    if (failing === "late" && creates === 1) throw new Error("no reply in 60 s");
     return databaseOf(made);
   }
 
@@ -294,6 +304,11 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
       const words = String(args.query ?? "").toLowerCase();
       const own = args.filter?.value === "page" ? [] : held.filter((d) => d.title.toLowerCase().includes(words)).map(args.filter?.value === "data_source" ? sourceOf : databaseOf);
       return { ...found, results: [...found.results, ...own] };
+    }
+    if (name === "API-get-block-children") {
+      const reply = await tools.call(name, args);
+      const own = held.filter((d) => bare(d.parent) === bare(args.block_id)).map((d) => ({ object: "block", id: d.id, type: "child_database", child_database: { title: d.title }, parent: { type: "page_id", page_id: d.parent }, has_children: false, in_trash: false }));
+      return { ...reply, results: [...(reply.results ?? []), ...own] };
     }
     const ids = [args.page_id, args.block_id, args.database_id, args.data_source_id, args.parent?.database_id, args.parent?.data_source_id, args.parent?.page_id].filter(Boolean).map(bare);
     const database = held.find((d) => [d.id, d.source, ...d.rows.map((r) => r.id)].some((id) => ids.includes(bare(id))));
