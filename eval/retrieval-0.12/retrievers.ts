@@ -1,4 +1,3 @@
-// The retrievers compared in CC-167, all behind retriever.ts's interface.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -15,18 +14,15 @@ import { tokenize } from "./tokenize.ts";
 
 const cli = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 
-/** The compact block for one note: title — summary, then one snippet of at most 200 characters. */
 function block(note: Note, raw: string): string {
   return raw.trim() ? `${head(note)}\n   ${snippet(raw.trim())}` : head(note);
 }
 
-/** A whole-note retriever's block: its body's first chunk as the snippet. A note outside the corpus shows its id only. */
 function firstChunkHit(byId: Map<string, Note>, id: string): Hit {
   const note = byId.get(id);
   return { id, text: note ? block(note, chunkBody(note.body)[0] ?? "") : "" };
 }
 
-/** The baseline: `brain query --candidates` from this checkout; its page is the JSON it prints, as the skill reads it. */
 export function brainCli(root: string): Retriever {
   return {
     name: "brain",
@@ -36,15 +32,12 @@ export function brainCli(root: string): Retriever {
         encoding: "utf8",
       });
       const parsed = JSON.parse(out);
-      // The envelope names the brain's folder, a scratch path here; a typical one stands in, so the count doesn't depend on it.
       const page = JSON.stringify({ ...parsed, brain: "/Users/name/brain" });
       return { ids: parsed.data.candidates.map((c: { id: string }) => c.id), page };
     },
   };
 }
 
-/** The baseline's own JSON page, each candidate's snippets (up to 3 matching lines) replaced by one upstream snippet:
- *  the snippet rule alone, inside today's output shape. */
 export function brainOneSnippet(inner: Retriever, byId: Map<string, Note>): Retriever {
   return {
     name: "brain JSON, one snippet",
@@ -60,7 +53,6 @@ export function brainOneSnippet(inner: Retriever, byId: Map<string, Note>): Retr
   };
 }
 
-/** Any ranking, re-paged with compact snippets: the snippet piece alone, applied to another retriever's order. */
 export function withCompactPage(name: string, inner: Retriever, byId: Map<string, Note>): Retriever {
   return {
     name,
@@ -71,7 +63,6 @@ export function withCompactPage(name: string, inner: Retriever, byId: Map<string
   };
 }
 
-/** eval/search-0.5's BM25F, the CC-164 comparison. It reads the files itself. */
 export function bm25v05(root: string, byId: Map<string, Note>): Retriever {
   const index = build05(root);
   return {
@@ -82,7 +73,6 @@ export function bm25v05(root: string, byId: Map<string, Note>): Retriever {
   };
 }
 
-/** The whole note as one document: title and aliases `titleWeight` times, summary `summaryWeight` times, then the rest. */
 function wholeNote(note: Note, tok: (text: string) => string[], titleWeight: number, summaryWeight: number): Doc {
   const title = tok([field(note, "title"), ...strings(note.attributes.aliases)].join(" "));
   const summary = tok(field(note, "summary"));
@@ -94,16 +84,12 @@ function wholeNote(note: Note, tok: (text: string) => string[], titleWeight: num
 
 export interface BM25Options {
   name: string;
-  /** Upstream's tokeniser, or the CLI's (cli.md §5.13 step 1). */
   tokens: "upstream" | "brain";
-  /** Field weights for whole notes; 1/1 is upstream's unweighted text. */
   titleWeight?: number;
   summaryWeight?: number;
-  /** Match query terms by prefix, as cli.md §5.13 does. */
   prefix?: boolean;
 }
 
-/** claude-obsidian's BM25 over whole notes: the BM25 piece alone (and its tokeniser swapped, to tell the two apart). */
 export function bm25Whole(notes: readonly Note[], options: BM25Options): Retriever {
   const tok = options.tokens === "upstream" ? tokenize : queryWords;
   const index = buildIndex(notes.map((note) => wholeNote(note, tok, options.titleWeight ?? 1, options.summaryWeight ?? 1)), tok);
@@ -118,19 +104,15 @@ export function bm25Whole(notes: readonly Note[], options: BM25Options): Retriev
 
 export interface ChunkOptions {
   name: string;
-  /** What is put before each chunk before indexing: nothing, upstream's synthetic prefix, or the note's metadata. */
   prefix: "none" | "synthetic" | "metadata";
-  /** Drop hits whose file changed since indexing (freshness.ts); needs the brain root. */
   fresh?: string;
 }
 
-/** claude-obsidian's pipeline over chunks: BM25 on (prefix + chunk), best chunk per note, a compact snippet of the chunk. */
 export function bm25Chunks(notes: readonly Note[], options: ChunkOptions): Retriever {
   const chunks = new Map<string, { note: Note; raw: string }>();
   const docs: Doc[] = [];
   for (const note of notes) {
     const bodyChunks = chunkBody(note.body);
-    // Upstream indexes body chunks only, so a note with an empty body has none; with its metadata as prefix it keeps one empty chunk.
     if (!bodyChunks.length && options.prefix === "metadata") bodyChunks.push("");
     const prefix = options.prefix === "synthetic" ? synthetic(note) : options.prefix === "metadata" ? fromMetadata(note) : "";
     bodyChunks.forEach((raw, i) => {

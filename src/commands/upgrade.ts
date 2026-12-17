@@ -20,7 +20,7 @@ import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "
 import { planStructureText, readAgentsMarkdown, structureBlock } from "../lib/structure.ts";
 import { indexNotes, loadSuppressions, type Loaded } from "../lib/suppressions.ts";
 import { assertPlainPath, installedProduct, SUB_AGENTS } from "../lib/skills.ts";
-import { notionMigrations, notionMigrationsLine } from "../lib/notion-migrations.ts";
+import { notionMigrations, notionMigrationsLine, requireMigration0027 } from "../lib/notion-migrations.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
 import { homeOf, LOCK, readLock, serializeLock, snapshotInvalid, type Lock } from "../lib/skills-pin.ts";
@@ -69,6 +69,7 @@ export const upgradeCommand: Command = {
   allowInvalidBrainConfig: true,
   async run({ args, brain, now, environment }) {
     const root = brain!.root;
+    requireMigration0027(brain!.config);
     const product = installedProduct();
     if (product.source) throw new BrainError("UNRELEASED_BUILD", "brain upgrade requires a published ultimate-brain package");
     const warnings: Warning[] = [];

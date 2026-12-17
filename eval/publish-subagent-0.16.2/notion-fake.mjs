@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// A fake Notion MCP server for CC-267's before/after catch-up (a stdio JSON-RPC server, no dependencies).
-//
-//   node notion-fake.mjs <sim dir>
-//
-// It answers with the tool names of the Notion MCP server (`API-post-page`, `API-patch-block-children`, …) and replies
-// shaped like Notion's: a page with every property of its database, a block with its annotations, an append that returns the
-// parent's blocks. So a run pays for the replies it would pay for against Notion. State is `<sim>/state.json` (written by
-// setup.py, then by every write); every write is also a line of `<sim>/writes.jsonl`, which the run's collection counts.
-// Everything in it is synthetic.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -16,7 +7,6 @@ import { createInterface } from "node:readline";
 const SIM = process.argv[2];
 const STATE = join(SIM, "state.json");
 const WRITES = join(SIM, "writes.jsonl");
-// Ids built from parts, so no literal UUID sits in the repo (the leak check).
 const fakeId = (head, n) => [head, "0000", "4000", "8000", String(n).padStart(12, "0")].join("-");
 const USER = { object: "user", id: fakeId("c0000000", 1) };
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, ".000Z");
@@ -29,7 +19,6 @@ const dashed = (id) => {
   return h.length === 32 ? `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` : clean(id);
 };
 
-// Arguments may come as JSON strings inside the object; parse them as Notion's MCP server does.
 function parseArgs(value) {
   if (typeof value === "string") {
     const t = value.trim();
@@ -54,7 +43,6 @@ function richText(items) {
 }
 const plain = (rt) => (rt ?? []).map((r) => r.plain_text ?? "").join("");
 
-// A property as sent (Notion API shape) to the stored shape Notion returns.
 function normProp(name, value, schema) {
   const type = schema?.type ?? Object.keys(value ?? {}).find((k) => k !== "id" && k !== "type") ?? "rich_text";
   const v = value?.[type];
@@ -221,7 +209,6 @@ const TOOLS = {
     const made = addBlocks(s, id, a.children, a.after);
     const page = s.pages[id] ?? s.pages[s.blocks[id]?.parent];
     logWrite({ tool: "append-blocks", parent: id, database: page?.database ?? null, brain_id: page ? plain(page.properties["Brain ID"]?.rich_text) || null : null, blocks: made.length });
-    // Notion's reply here, as the gate measured (CC-264): the parent's first-level blocks, up to 100.
     const all = (s.children[id] ?? []).slice(0, 100);
     return { object: "list", results: all.map((b) => blockObject(s, s.blocks[b])), next_cursor: null, has_more: false, type: "block", block: {}, request_id: randomUUID() };
   },
@@ -311,7 +298,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   let msg;
   try { msg = JSON.parse(line); } catch { return; }
   const { id, method, params } = msg;
-  if (id === undefined) return; // a notification
+  if (id === undefined) return;
   if (method === "initialize") return send({ jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "notion-fake", version: "1.0.0" } } });
   if (method === "tools/list") return send({ jsonrpc: "2.0", id, result: { tools } });
   if (method === "ping") return send({ jsonrpc: "2.0", id, result: {} });

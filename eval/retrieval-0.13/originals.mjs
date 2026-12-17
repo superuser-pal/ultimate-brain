@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// The original 50 questions of eval/search-0.5, run on the original brain and compared with the 0.12.0 baseline's ranks
-// (results-cc173.txt, `brain` rows), as spec/retrieval.md §6.2 "Originals kept" asks (CC-203).
-// Usage: node eval/retrieval-0.13/originals.mjs <out-dir> [--cli <path to src/cli.ts>] [--rows]
-// Each question is asked once, verbatim, with the default limit, from a folder with no `.brain` (as run.mjs does).
-// Exit 1 when a question found in the first ten on the baseline no longer is, or first-rank count or MRR falls.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
