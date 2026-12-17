@@ -1,0 +1,127 @@
+# The manifest of the Notion space
+
+**Status:** contract, 0.22.0 (CC-530)
+**Decisions:** [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (one machine-readable manifest; the tables kept in step by hand are generated from it); [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (fixed keys, an English label beside each, Español a second label); [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §1 and §3 (views and page sections too; what isn't in it is yours); [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5 (the name map); [0022](../decisions/0022-architecture-changes-repo-first.md) (the product's design changes in this repo first).
+
+One file, [`notion/manifest.json`](../notion/manifest.json), describes the Notion space the product ships: each database, its properties, their options, who owns each and who may write it, and the views and page sections of the product's pages. It is the machine-readable form of [docs/notion-space-design.md](../docs/notion-space-design.md) §1 to §5 and [notion/views-guide.md](../notion/views-guide.md), as of the template version it names. The design document stays the human description, and the two are tested equal (§6). The manifest ships in the npm package (`notion/` is in `files`), and the CLI reads it.
+
+## 1. What it holds and what it doesn't
+
+**It holds** the product's own design (0167 §1): the databases, properties, options, views, templates' views and page sections that the product ships and changes through a migration (0022).
+
+**It never holds:**
+- **An id of a real space.** No database, data source, page, property or view id. A space's ids are bound locally: the database ids in the brain's `brain.json` (`notion.databases`, spec/schema.md §12), and anything finer in the user's own brain, never here. A test refuses a Notion id in the file (§6).
+- **Anything of yours.** A database you keep (0134), a view, property, option or page section you added: what isn't in the manifest is yours (0167 §1). A comparison with a live space reports it as yours, never as drift.
+- **Rules about approval or how sync works.** When a correction is asked, how a plan is made or applied, what a run may change: those stay in their contracts (spec/cli/, spec/capture-and-review.md). The manifest says only which brain field a property carries and whether a pull reads it (§3.3).
+- **Past migrations.** `notion/migrations/` stays as it is, each file versioned. The manifest describes the space after the newest one (`template_version`); a migration that changes the design changes the manifest in the same PR.
+
+## 2. Keys and labels
+
+Every database, property, option, page, view and section has a **key**: lower case ASCII letters, digits and `_`, starting with a letter (`^[a-z][a-z0-9_]*$`). A key is fixed: it never changes when a label does, and it is never reused for something else. The code reads keys; a label is only what Notion shows.
+
+- **Database keys** are the `brain.json` keys of `notion.databases` (`areas`, `key_results`, …).
+- **Property keys** are unique within their database; **option keys** within their property; **view and section keys** within their page. A view key is `<block>.<view>` when the view sits in a tab or under a heading, else `<view>`, each part the snake case of its English label when the key was made.
+- A property is named elsewhere by `<database>.<property>` (`projects.key_facts`), an option by `<database>.<property>.<option>`, a view by `<page>.<view>`.
+
+**Labels** are per language: `labels` maps a language code to the text Notion shows, `{ "en": "Key Facts" }`. `languages` at the top lists the codes every entry carries; today `["en"]`. **A second language is a second label** (0144 §7): Español (CC-354) adds `"es"` to `languages` and an `es` label to every entry, and changes no key, type, owner, writer or option list. A reader asks for a label in one language; English output never changes when another language is added (§6, the label test). Which language a space uses is CC-354's setting (0106 §5.3); until then every reader uses `en`.
+
+**Former labels.** `former` maps a language to the labels an entry had before a migration renamed it, newest first: `{ "en": ["Refresh"] }` on Documents · Refresh asked (its name before migration 0010). A reader that looks a property up by label also accepts a former one, so a renamed field keeps its key and its owner. A former label is never shown and never written.
+
+## 3. The format
+
+`notion/manifest.json`, JSON with 2-space indent and a trailing newline, validated by [spec/schemas/notion-manifest.schema.json](schemas/notion-manifest.schema.json):
+
+```json
+{ "format": 1, "template_version": "0033", "languages": ["en"],
+  "databases": [ { "key": "areas", "labels": { "en": "Areas" }, "module": "core", "mirrors": "area", "snapshot": true,
+    "pull": ["name", "summary", "brain_id", "domain", "archived"],
+    "properties": [ { "key": "domain", "labels": { "en": "Domain" }, "type": "relation", "target": "domains",
+      "owner": "brain", "writers": ["brain"], "module": "domains", "compare": "domain" } ] } ],
+  "pages": [ { "key": "home", "labels": { "en": "Home" }, "kind": "space",
+    "views": [ { "key": "areas.areas", "labels": { "en": "Areas" }, "block": { "en": "Areas" } } ],
+    "sections": [ { "key": "what_did_the_brain_take_in", "labels": { "en": "What did the brain take in?" }, "kind": "heading", "owner": "you" } ] } ] }
+```
+
+| Top-level key | Meaning |
+|---|---|
+| `format` | `1`. A reader that meets another value refuses the file |
+| `template_version` | the newest migration the manifest describes (`notion/migrations/<NNNN>-…`, `notion.template_version` of spec/schema.md §12) |
+| `languages` | the label languages every entry carries, `en` first |
+| `databases` | every database of the design, in the order the CLI sorts a plan by (§4), the retired ones included |
+| `pages` | the product's pages that hold views or sections: the Spaces, Archive, the database templates and the pages of rows |
+
+### 3.1 A database
+
+| Key | Meaning |
+|---|---|
+| `key`, `labels` | §2 |
+| `module` | `core` or the module it belongs to (spec/schema.md §12, docs/notion-space-design.md §1): `domains`, `orgs`, `documents`, `tasks`, `planning`, `factories` |
+| `mirrors` | the note type whose notes it mirrors (`area`, `reference`, …), when it mirrors one |
+| `snapshot` | `true` when a sync snapshot may carry its rows (spec/cli/sync-snapshot-format.md): the databases `sync plan` accepts, the retired ones included so their rows are recognized and ignored |
+| `retired` | the release it left the space in (`"0.16.0"`), when it did. A retired database has no properties |
+| `pull` | the keys of the properties a pull asks Notion for, in order (spec/cli/sync-properties.md). Absent for a database a pull doesn't read by this list: Tasks (the user maps its properties, `notion.tasks.properties`), Meetings (read by its Ready query), Factories and Skills (never read) |
+| `properties` | its properties (§3.2), in the order of the design's tables |
+
+### 3.2 A property
+
+| Key | Meaning |
+|---|---|
+| `key`, `labels`, `former` | §2 |
+| `type` | the Notion property type, by the API's name: `title`, `rich_text`, `select`, `multi_select`, `status`, `relation`, `rollup`, `formula`, `date`, `checkbox`, `button`, `number`, `url`, `email`, `created_time`, `last_edited_time` |
+| `target` | for a relation, the key of the database it points to |
+| `options` | for `select`, `multi_select` and `status`: the options, in order, each `{ key, labels }` |
+| `owner` | whose value it is (docs/notion-space-design.md §2): `brain` (knowledge the brain maintains), `you` (operational, yours), `system` (bridge plumbing) or `notion` (derived by Notion: a rollup it computes) |
+| `writers` | who may write its value, in this order: `you`, `brain`, `notion_ai` (Notion Brain Assistant, after your yes, 0101 §3), `notion` (Notion computes or fills it: formulas, rollups, timestamps). When and on what condition each may write stays in the design and the contracts |
+| `module` | the module it needs, when it is not its database's |
+| `retired` | the release it left the design in, for a property a pull still reads on an older space (Inbox · Refresh asked, 0.9.1) |
+| `compare` | the note field `sync plan` compares it with (spec/cli/sync-plan.md, §5.14.1's table): `title`, `summary`, `lifecycle`, `facts`, `facts.<name>`, or a reference field |
+| `keep` | the key under which `sync plan` keeps its value in the note's `notion_fields` (a Notion-owned field, read as a pointer) |
+
+A property in `pull` that has neither `compare` nor `keep` is read for another purpose its contract names (Brain ID, Accepted, Document asked, Only keep, a report's asks, a Key Result's fields).
+
+### 3.3 A page, its views and its sections
+
+| Key | Meaning |
+|---|---|
+| `key`, `labels` | §2 |
+| `kind` | `space` (a Space, Home and Archive), `template` (a database's default template), `database` (the views on a database itself) or `page` (a row's page that has no template, where the brain adds a section) |
+| `database` | for a `template`, `database` or `page`: the database's key |
+| `module` | the module the page needs, when it needs one |
+| `views` | each `{ key, labels, block?, module? }`: `labels` is the view's name; `block` the label of the tab or heading it sits in, per language |
+| `sections` | each `{ key, labels, kind, owner, former?, added_by?, pattern? }`: `kind` is `toggle`, `heading` or `callout`; `owner` `brain` (the brain writes its content) or `you`; `added_by` `skill` for one no template holds, which a skill appends where it is needed; `pattern` `true` when the label holds a `<placeholder>` (`Repo tasks · <repo>`) |
+
+A view's filters, sorts and shown properties stay in the views guide: the manifest says which views the product ships, so a view that isn't one of them is known to be yours.
+
+## 4. What reads it
+
+**The CLI**, through `src/lib/notion-manifest.ts`, by key:
+- the databases a snapshot may carry, in the order a plan is sorted by (`snapshot`);
+- the properties a pull asks for, per database (`pull`, with each property's label in the space's language and its former labels after it): `brain sync properties` (spec/cli/sync-properties.md) and `brain sync snapshot`'s Report rows;
+- the properties `sync plan` compares and their note fields (`compare`), and the Notion-owned fields it keeps (`keep`).
+
+**Tested against it** (§6): the design document's database tables, the views guide's views, `src/lib/modules.ts`'s databases of each module, and the skills' table below.
+
+## 5. The tables made from it, in one command
+
+```text
+npm run manifest            # writes every generated table
+npm run manifest -- --check # fails, naming each table, when one is not what the manifest gives
+```
+
+`scripts/notion-manifest.ts` writes, from the manifest alone:
+
+| Table | Where | Read by |
+|---|---|---|
+| The properties a pull asks for, per database | spec/cli/sync-properties.md, between `<!-- generated: notion manifest, pull -->` and `<!-- end generated -->` | the contract of `brain sync properties` |
+| The databases a pull reads, and when | [notion/generated/brain-sync-read.md](../notion/generated/brain-sync-read.md) | brain-sync step 2's table, in the fork (spec/skills-delivery.md §9.5): the fork's release copies it, and the product's test then requires the vendored table to equal it (§6) |
+| Every database's properties, owner and writers | [notion/generated/properties.md](../notion/generated/properties.md) | the skills and guides that name a property's owner, through the fork's release; a reader of the space's design |
+
+A property added to the manifest reaches all three with one `npm run manifest`. The generated files are committed; a test runs the `--check` (§6), so a manifest change without its tables fails CI. A table is never edited by hand: change the manifest, then run the command.
+
+## 6. Tests
+
+- **The manifest is valid:** it passes its schema; keys follow §2 and are unique where §2 says; every relation's `target`, every `pull` key and every page's `database` exists; every label language is in `languages`; and the file holds no Notion id (no run of 32 hexadecimal digits, with or without dashes).
+- **The manifest equals today's design.** Read from docs/notion-space-design.md §3's tables (the common properties included where §3 says), each database has exactly the manifest's non-retired properties that its table lists, with the same type, relation target, options in order, and owner where the table has an Owner column. A property the manifest adds from the design's prose (Domains' properties, Documents' Accepted, Accepted at, Accept and Write, the Inbox's Tidy) must appear by its label in that database's part of the design. Read from notion/views-guide.md's tables, each page's views equal the manifest's, by block and name. Each section label appears in the design. A wrong declaration fails here, against text written by hand, not against a table made from the manifest.
+- **The CLI agrees:** `brain sync properties` gives the lists of spec/cli/sync-properties.md for a synthetic brain; `src/lib/modules.ts`'s databases of each module equal the manifest's.
+- **The generated tables are current:** `npm run manifest -- --check` passes. **The fork's table:** brain-sync step 2's table in `.agents/skills/` lists a row for every database the manifest says a snapshot carries; once a fork release carries the generated table (its header `| Database | Key | Read when |`), it must equal [notion/generated/brain-sync-read.md](../notion/generated/brain-sync-read.md) byte for byte.
+- **A second language changes nothing in English** (0144 §7): on a synthetic manifest, one property given an `es` label, every reader's English output is the same, its Spanish output uses the label, and no key, owner or writer changed.

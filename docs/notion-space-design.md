@@ -364,7 +364,6 @@ A new version of a kept file proposes the changed lines to its Documents (an `up
 | Project | Relation → Projects (two-way with Documents) | Brain |
 | Area | Relation → Areas (two-way with Documents) | Brain |
 | Sources | Relation → Inbox (two-way with Documents) | Brain (filled from the Inbox side) |
-| Origin | Select: Kept, Learned, Report, Promoted, Workflow | Brain (0071): Kept for a `whole` or `part` Document, Learned for a `learned` one |
 | Origin | Select: Kept, Learned, Report, Promoted, Workflow | Brain (0071): Kept for a whole or part Document, Learned for what the brain learned, Report for a report, Promoted, Workflow. Groups the Documents views; never read back |
 | Task | Relation → Tasks (one-way) | Brain: on a Document kept from a task, the task (0.16.0, 0100). Never read back |
 | Asked in | Relation → Inbox (two-way with Report) | Brain: on a report, the Ask rows it answers (0071) |
