@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "notion-snapshot.schema.json",
+  "title": "A snapshot of a Notion space's structure, read by brain notion check (spec/cli/notion-check.md §5.56.1)",
+  "type": "object",
+  "required": ["format"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": 1 },
+    "language": { "type": "string", "pattern": "^[a-z]{2}$" },
+    "databases": { "type": "array", "items": { "$ref": "#/$defs/database" } },
+    "pages": { "type": "array", "items": { "$ref": "#/$defs/page" } }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "database": {
+      "type": "object",
+      "required": ["title", "properties"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "title": { "type": "string" },
+        "properties": { "type": "array", "items": { "$ref": "#/$defs/property" } }
+      }
+    },
+    "property": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "name": { "$ref": "#/$defs/text" },
+        "type": { "$ref": "#/$defs/text" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "page": {
+      "type": "object",
+      "required": ["page"],
+      "additionalProperties": false,
+      "properties": {
+        "page": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "views": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "#/$defs/text" },
+              "tab": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "sections": { "type": ["array", "null"], "items": { "$ref": "#/$defs/text" } }
+      }
+    }
+  }
+}
