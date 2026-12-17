@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Usage: reference.mjs <sandbox> [--date YYYY-MM-DD] [--unreachable] [--repo-error <name>=<reason>]... [-- <findings args>...]
-// The reference report for a blind run of docs/acceptance-0.10.0.md (CC-110): it reads the sandbox's notion-sim state as
-// spec/assistant.md §2.1 says the skill reads Notion (every row, not in the trash), adds the tracked-in-repo rollups of
-// §2.2 (`brain repo tasks`; a GitHub or GitLab source is given as `--repo-error`, since its issues can't be fetched in a
-// sandbox), and runs `brain assistant findings` on that snapshot. The runner compares the report the agent showed with
-// `data.report`. `--unreachable` gives the brain-only snapshot of §2.3. Writes only a temporary file under <sandbox>.
-// Extra arguments after `--` go to `brain assistant findings` (--scope, --exclude, --number-from, --limit).
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";

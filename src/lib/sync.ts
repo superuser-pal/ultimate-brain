@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
-import { applyAll, type DecisionInput } from "./apply.ts";
+import type { DecisionInput } from "./apply.ts";
 import { brainFieldValue, heldByCorrections, KEY_FACTS, parseKeyFacts, pendingCorrections, planCorrection, type PlannedCorrection, type Withdrawn } from "./notion-corrections.ts";
 import { parseTaskRow, planTaskRows, taskRowProblems, type PlannedTrackedTask, type TaskRow } from "./tracked-tasks.ts";
 import { BrainError } from "./errors.ts";
@@ -12,19 +12,13 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import { splitParts } from "./parts.ts";
 import { referencedIds } from "./lint.ts";
 import { loadSchemas } from "./schemas.ts";
-import { formatDate, formatTimestamp, normalizeTimestamp } from "./time.ts";
+import { formatTimestamp, normalizeTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
-import type { LogEntry } from "./log.ts";
 import { factoriesOf, factoriesOn, factoryArea, factoryById, factoryProjects, orderedFactory, type Factory } from "./factories.ts";
 import { databaseId, moduleForDatabase, modulesOf, typeIsOn } from "./modules.ts";
-import { applyReviewDecisions } from "./review-apply.ts";
-import { recordRevisionRequests } from "./review-revision.ts";
-import { reviewFormat } from "./review-transition.ts";
 import { areaGroup } from "./notion-change.ts";
-import { summarize } from "./sync-apply.ts";
 import type { Binding, Outcome } from "./sync-pull.ts";
 import { expectedDatabases } from "./sync-pull.ts";
-import { parseReviewPageInput, planReviewRow, planReviewRow2, type ItemDecision, type ReviewDecision, type ReviewHeld, type ReviewPage, type ReviewRevision } from "./review-plan.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
 import { HELD_ITEM, namedNotes, shownProposal, type ShownProposal } from "./proposal-read.ts";
@@ -46,7 +40,7 @@ const CREATABLE = new Set(["domains", "areas", "goals", "projects", "people", "o
 const TYPE_FOR_DATABASE: Record<string, string> = { domains: "domain", areas: "area", goals: "goal", projects: "project", people: "person", orgs: "org", documents: "reference" };
 const DATABASE_FOR_TYPE: Record<string, string> = { domain: "domains", area: "areas", goal: "goals", project: "projects", person: "people", org: "orgs", reference: "documents", source: "inbox", meeting: "meetings" };
 const PUBLISHED_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "reference", "source", "meeting"]);
-const RETIRED_DATABASES = new Set(["decisions", "questions"]);
+const RETIRED_DATABASES = new Set(["review", "decisions", "questions"]);
 const NO_DATABASE_TYPES = new Set(["decision", "question"]);
 
 export interface SyncPlan {
@@ -68,12 +62,6 @@ export interface SyncPlan {
   wording_waiting: WordingPlan["wording_waiting"];
   wording_held: WordingPlan["wording_held"];
   clear_accepted: WordingPlan["clear_accepted"];
-  review_pending: Array<{ proposal: string; page_id: string }>;
-  review_decisions: ReviewDecision[];
-  review_held: ReviewHeld[];
-  review_revisions: ReviewRevision[];
-  review_row_revisions: Array<{ proposal: string; page_id: string; instruction: string }>;
-  review_untouched: Array<{ proposal: string; page_id: string }>;
   conflicts: Array<Record<string, unknown>>;
   ignored: Array<Record<string, unknown>>;
 }
@@ -109,7 +97,7 @@ function conflict(row: SnapshotRow, code: string, message: string, propertyName?
   };
 }
 
-export interface SnapshotRow { database: string; page_id: string; last_edited: string; properties: Record<string, unknown>; wording?: Wording; review?: ReviewPage }
+export interface SnapshotRow { database: string; page_id: string; last_edited: string; properties: Record<string, unknown>; wording?: Wording }
 export interface Snapshot { as_of: string; rows: SnapshotRow[]; tasks: TaskRow[] }
 
 export function parseSnapshot(input: unknown): Snapshot {
@@ -122,9 +110,8 @@ export function parseSnapshot(input: unknown): Snapshot {
     const p = `/rows/${index}`;
     if (!isRecord(value)) return problems.push({ pointer: p, message: "must be an object" });
     if (value.database === "tasks") return problems.push(...taskRowProblems(value, p));
-    problems.push(...unknownKeys(value, ["database", "page_id", "last_edited", "properties", "wording", "review"], p));
+    problems.push(...unknownKeys(value, ["database", "page_id", "last_edited", "properties", "wording"], p));
     if (value.wording !== undefined) value.wording = parseWording(value.wording, `${p}/wording`, problems);
-    if (value.review !== undefined) value.review = parseReviewPageInput(value.review, `${p}/review`, problems);
     if (value.database === "references") value.database = "documents";
     if (!DATABASES.includes(value.database as typeof DATABASES[number])) problems.push({ pointer: `${p}/database`, message: "is not a sync database" });
     if (typeof value.page_id !== "string" || value.page_id === "") problems.push({ pointer: `${p}/page_id`, message: "must be a non-empty string" });
@@ -140,8 +127,8 @@ export function parseSnapshot(input: unknown): Snapshot {
   };
 }
 
-export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { reviewTransition?: boolean } = {}): SyncPlan {
-  const result: SyncPlan = { as_of: snapshot.as_of, create: [], updates: [], corrections: [], withdrawn: [], tracked_tasks: [], decisions: [], document_requests: [], task_documents: [], task_areas: [], task_areas_unset: [], refresh_requests: [], report_fixes: [], accepted_wording: [], wording_waiting: [], wording_held: [], clear_accepted: [], review_pending: [], review_decisions: [], review_held: [], review_revisions: [], review_row_revisions: [], review_untouched: [], conflicts: [], ignored: [] };
+export function buildPlan(workspace: Workspace, snapshot: Snapshot): SyncPlan {
+  const result: SyncPlan = { as_of: snapshot.as_of, create: [], updates: [], corrections: [], withdrawn: [], tracked_tasks: [], decisions: [], document_requests: [], task_documents: [], task_areas: [], task_areas_unset: [], refresh_requests: [], report_fixes: [], accepted_wording: [], wording_waiting: [], wording_held: [], clear_accepted: [], conflicts: [], ignored: [] };
   const createsByPage = new Map<string, { id: string; type: string }>();
   for (const row of snapshot.rows) if (CREATABLE.has(row.database) && blank(property(row.properties, "Brain ID"))) {
     const existing = noteByNotion(workspace, row.page_id);
@@ -153,7 +140,6 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { r
   const keyResults = modules.planning ? groupKeyResults(workspace, snapshot.rows, result) : undefined;
   for (const row of snapshot.rows) {
     if (RETIRED_DATABASES.has(row.database)) { result.ignored.push(ignoredRow(row, "RETIRED_DATABASE")); continue; }
-    if (row.database === "review" && options.reviewTransition !== true) { result.ignored.push(ignoredRow(row, "REVIEW_ROW")); continue; }
     const module = moduleForDatabase(row.database);
     if (module !== null && !modules[module]) { result.ignored.push(ignoredRow(row, "MODULE_OFF")); continue; }
     if (row.database === "areas" && Object.hasOwn(row.properties, "Domain")) {
@@ -174,7 +160,6 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { r
       if (item !== undefined) result.create.push(item);
       continue;
     }
-    if (row.database === "review") { planReview(workspace, snapshot.as_of, row, note, result); continue; }
     const known = typeof brainId === "string" && brainId !== "" ? row : { ...row, properties: { ...row.properties, "Brain ID": note.id } };
     planExisting(workspace, snapshot.as_of, known, note, result, waiting, keyResults);
     if (row.database === "documents" && row.wording !== undefined && wordingDocument(note)) planWording(workspace, snapshot.as_of, row.page_id, note, row.wording, result);
@@ -182,7 +167,7 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, options: { r
   if (keyResults !== undefined) planGoalsWithoutRow(workspace, snapshot.as_of, keyResults, result);
   const wordingNotes = new Set([...result.accepted_wording, ...result.wording_waiting, ...result.wording_held].map((item) => item.note));
   for (const request of result.refresh_requests) if (wordingNotes.has(request.report)) request.wording_blocked = true;
-  if (options.reviewTransition !== true) planTaskRows(workspace, snapshot.tasks, result);
+  planTaskRows(workspace, snapshot.tasks, result);
   if (modulesOf(workspace.config).tasks) for (const row of snapshot.tasks) if (row.gone !== true && row.unreadable !== true) { planTaskDocument(workspace, row, result); planTaskArea(workspace, row, result.create as PlannedCreate[], result); }
   sortPlan(result);
   result.updates = oneUpdatePerNote(result.updates);
@@ -389,11 +374,6 @@ function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note
   if (Object.keys(updates).length > 1) out.updates.push(updates);
 }
 
-function planReview(workspace: Workspace, asOf: string, row: SnapshotRow, note: Note, out: SyncPlan): void {
-  if (note.type === "proposal" && Array.isArray(note.attributes.items) && isRecord(note.attributes.notion_published) && isRecord(note.attributes.notion_published["@review"])) planReviewState(workspace, asOf, row, note, out);
-  else planDecision(row, note, out);
-}
-
 function planKeyFacts(row: SnapshotRow, note: Note, published: Record<string, unknown> | undefined, updates: Record<string, unknown>, out: SyncPlan, waiting: ReadonlyMap<string, Note>): void {
   const text = property(row.properties, "Key Facts");
   const notion = parseKeyFacts(text);
@@ -413,31 +393,6 @@ function planKeyFacts(row: SnapshotRow, note: Note, published: Record<string, un
   }
   for (const key of Object.keys(stored)) if (!Object.hasOwn(notion, key)) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: `Key Facts/${key}`, reason: "FACT_REMOVAL_NOT_SUPPORTED" }); converged = false; }
   if (converged && !sameValue(text, published?.["Key Facts"])) updates.published = { ...(isRecord(updates.published) ? updates.published : {}), "Key Facts": text };
-}
-
-function planReviewState(workspace: Workspace, asOf: string, row: SnapshotRow, proposal: Note, out: SyncPlan): void {
-  if (property(row.properties, "State") !== "Pending") return;
-  if (["applied", "closed"].includes(String(proposal.attributes.status))) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: proposal.id, reason: "ALREADY_TERMINAL" }); return; }
-  if (reviewFormat(proposal) === 2) { planReviewRow2(workspace, row, row.review, proposal, asOf, out, (code, message, property) => { out.conflicts.push(conflict(row, code, message, property, property === undefined ? undefined : row.properties[property] ?? null)); }); return; }
-  planReviewRow(workspace, row, row.review, proposal, asOf, out,
-    (action) => { out.decisions.push({ proposal: proposal.id, action, decided_at: row.last_edited, decided_by: "notion" }); },
-    (code, message) => { out.conflicts.push(conflict(row, code, message)); });
-}
-
-function planDecision(row: SnapshotRow, proposal: Note, out: SyncPlan): void {
-  const call = property(row.properties, "Your call") ?? property(row.properties, "Decision");
-  const label = Object.hasOwn(row.properties, "Your call") ? "Your call" : "Decision";
-  const textLabel = Object.hasOwn(row.properties, "What to fix") || !Object.hasOwn(row.properties, "Note") ? "What to fix" : "Note";
-  if (call === undefined || call === null || property(row.properties, "State") !== "Pending") return;
-  if (["applied", "closed"].includes(String(proposal.attributes.status))) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: proposal.id, reason: "ALREADY_TERMINAL" }); return; }
-  const action = String(call).toLowerCase() === "edit" ? "fix" : String(call).toLowerCase();
-  const text = property(row.properties, textLabel);
-  const written = typeof text === "string" && text.trim() !== "";
-  if (!["approve", "reject", "fix"].includes(action)) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: proposal.id, property: label, reason: "UNKNOWN_OPTION" }); return; }
-  if (action === "fix" && !written) { out.conflicts.push(conflict(row, "FIX_WITHOUT_TEXT", "Fix needs What to fix: what to correct", "What to fix")); return; }
-  if (action === "fix") { out.conflicts.push(conflict(row, "FIX_TO_READ", "What to fix needs reading by the skill", "What to fix", text, "Fix")); return; }
-  if (written) { out.conflicts.push(conflict(row, "NOTE_TO_READ", "What to fix needs reading by the skill", "What to fix", text, action === "approve" ? "Approve" : "Reject")); return; }
-  out.decisions.push({ proposal: proposal.id, action: action as DecisionInput["action"], decided_at: row.last_edited, decided_by: "notion" });
 }
 
 function ignoredRow(row: SnapshotRow, reason: string, propertyName?: string): Record<string, unknown> {
@@ -738,30 +693,16 @@ function wordingItemProblems(item: Record<string, unknown>, at: string): InputPr
   return problems;
 }
 
+const LISTS_OF_THE_0_16_0_READ = new Set(["review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched", "question_status"]);
+
 export function parsePlan(input: unknown): SyncPlan {
   if (!isRecord(input)) assertNoProblems([{ pointer: "", message: "must be an object" }]);
-  const p = input as Record<string, unknown>; const problems = unknownKeys(p, ["binding", "as_of", "create", "updates", "corrections", "withdrawn", "tracked_tasks", "decisions", "document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched", "conflicts", "ignored"], "");
-  for (const key of ["document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched"]) if (p[key] !== undefined && !Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
+  const p = Object.fromEntries(Object.entries(input as Record<string, unknown>).filter(([key]) => !LISTS_OF_THE_0_16_0_READ.has(key))); const problems = unknownKeys(p, ["binding", "as_of", "create", "updates", "corrections", "withdrawn", "tracked_tasks", "decisions", "document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted", "conflicts", "ignored"], "");
+  for (const key of ["document_requests", "task_documents", "task_areas", "task_areas_unset", "refresh_requests", "report_fixes", "accepted_wording", "wording_waiting", "wording_held", "clear_accepted"]) if (p[key] !== undefined && !Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
   if (!isTimestamp(p.as_of)) problems.push({ pointer: "/as_of", message: "must be an ISO 8601 UTC timestamp" });
   for (const key of ["create", "updates", "corrections", "decisions", "conflicts", "ignored"]) if (!Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
   for (const key of ["withdrawn", "tracked_tasks"]) if (p[key] !== undefined && !Array.isArray(p[key])) problems.push({ pointer: `/${key}`, message: "must be a list" });
   problems.push(...waitingQuestionProblems(p));
-  (Array.isArray(p.review_pending) ? p.review_pending : []).forEach((item, index) => { if (!isRecord(item) || typeof item.proposal !== "string" || typeof item.page_id !== "string") problems.push({ pointer: `/review_pending/${index}`, message: "must be { proposal, page_id }" }); });
-  (Array.isArray(p.review_decisions) ? p.review_decisions : []).forEach((item, index) => {
-    const at = `/review_decisions/${index}`;
-    if (!isRecord(item) || typeof item.proposal !== "string" || typeof item.page_id !== "string" || !isTimestamp(item.decided_at) || !Array.isArray(item.items)) { problems.push({ pointer: at, message: "must be { proposal, page_id, decided_at, items }" }); return; }
-    if ((item.format !== undefined && item.format !== 2) || (item.call !== undefined && item.call !== "approve" && item.call !== "reject")) problems.push({ pointer: at, message: "format must be 2 and call approve or reject" });
-    (item.items as unknown[]).forEach((entry, position) => {
-      const hex = (value: unknown) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
-      const wording = isRecord(entry) && entry.decision === "accept";
-      if (!isRecord(entry) || typeof entry.item_id !== "string" || !["accept", "reject", "defer", "stale"].includes(String(entry.decision)) || !hex(entry.proposed_hash) || !hex(entry.snapshot_hash) || !hex(entry.base_hash) || (wording && (typeof entry.proposed !== "string" || entry.proposed.trim() === ""))) problems.push({ pointer: `${at}/items/${position}`, message: "must be { item_id, decision, proposed_hash, snapshot_hash, base_hash } with the final wording for an accept" });
-      else if ((entry.values !== undefined && (!Array.isArray(entry.values) || !entry.values.every((value) => Number.isInteger(value) && (value as number) >= 0))) || (entry.agreed !== undefined && typeof entry.agreed !== "string")) problems.push({ pointer: `${at}/items/${position}`, message: "values must be a list of link indexes and agreed a string" });
-      else if (entry.verified !== undefined && (!isRecord(entry.verified) || !hex(entry.verified.snapshot_hash) || !hex(entry.verified.proposed_hash))) problems.push({ pointer: `${at}/items/${position}/verified`, message: "must be { snapshot_hash, proposed_hash }" });
-    });
-  });
-  (Array.isArray(p.review_untouched) ? p.review_untouched : []).forEach((item, index) => { if (!isRecord(item) || typeof item.proposal !== "string" || typeof item.page_id !== "string") problems.push({ pointer: `/review_untouched/${index}`, message: "must be { proposal, page_id }" }); });
-  (Array.isArray(p.review_row_revisions) ? p.review_row_revisions : []).forEach((item, index) => { if (!isRecord(item) || typeof item.proposal !== "string" || typeof item.page_id !== "string" || typeof item.instruction !== "string") problems.push({ pointer: `/review_row_revisions/${index}`, message: "must be { proposal, page_id, instruction }" }); });
-  for (const key of ["review_held", "review_revisions"]) (Array.isArray(p[key]) ? p[key] as unknown[] : []).forEach((item, index) => { if (!isRecord(item) || typeof item.proposal !== "string" || typeof item.page_id !== "string" || (key === "review_revisions" && typeof item.item_id !== "string") || (key === "review_held" && typeof item.reason !== "string")) problems.push({ pointer: `/${key}/${index}`, message: "has the wrong shape" }); });
   (Array.isArray(p.create) ? p.create : []).forEach((item, index) => {
     if (!isRecord(item)) { problems.push({ pointer: `/create/${index}`, message: "must be an object" }); return; }
     problems.push(...unknownKeys(item, ["type", "id", "title", "file_date", "frontmatter", "body", "lifecycle"], `/create/${index}`));
@@ -781,37 +722,7 @@ export function parsePlan(input: unknown): SyncPlan {
   });
   assertNoProblems(problems);
   const stamp = <T extends Record<string, unknown>>(item: T): T => (typeof item.observed_at === "string" ? { ...item, observed_at: normalizeTimestamp(item.observed_at)! } : item);
-  return { ...p, corrections: (p.corrections as Array<Record<string, unknown>>).map(stamp), withdrawn: p.withdrawn ?? [], tracked_tasks: ((p.tracked_tasks ?? []) as Array<Record<string, unknown>>).map(stamp), document_requests: p.document_requests ?? [], task_documents: p.task_documents ?? [], task_areas: p.task_areas ?? [], task_areas_unset: p.task_areas_unset ?? [], refresh_requests: p.refresh_requests ?? [], report_fixes: p.report_fixes ?? [], accepted_wording: p.accepted_wording ?? [], wording_waiting: p.wording_waiting ?? [], wording_held: p.wording_held ?? [], clear_accepted: p.clear_accepted ?? [], review_pending: p.review_pending ?? [], review_decisions: p.review_decisions ?? [], review_held: p.review_held ?? [], review_revisions: p.review_revisions ?? [], review_row_revisions: p.review_row_revisions ?? [], review_untouched: p.review_untouched ?? [], as_of: normalizeTimestamp(p.as_of)! } as unknown as SyncPlan;
-}
-
-const TRANSITION_LISTS = new Set(["decisions", "review_pending", "review_decisions", "review_held", "review_revisions", "review_row_revisions", "review_untouched", "conflicts", "ignored"]);
-
-export function transitionProblems(plan: SyncPlan): InputProblem[] {
-  return Object.entries(plan).flatMap(([key, value]) => Array.isArray(value) && value.length > 0 && !TRANSITION_LISTS.has(key) ? [{ pointer: `/${key}`, message: "is not made by a transition plan" }] : []);
-}
-
-export function applyTransition(workspace: Workspace, plan: SyncPlan, now: Date, recordOnly: boolean, skipConflicted: boolean): Record<string, unknown> {
-  const conflictedIds = new Set(skipConflicted ? plan.conflicts.map((item) => item.brain_id).filter((id): id is string => typeof id === "string") : []);
-  const conflictedPages = new Set(skipConflicted ? plan.conflicts.map((item) => item.page_id) : []);
-  const onConflict = (item: { proposal: string; page_id?: string }): boolean => conflictedIds.has(item.proposal) || (item.page_id !== undefined && conflictedPages.has(item.page_id));
-  const decided = applyAll(workspace, { decisions: plan.decisions.filter((item) => !onConflict(item)) }, { now, recordOnly });
-  const decisions = [...decided.decisions, ...plan.decisions.filter(onConflict).map((item) => ({ proposal: item.proposal, action: item.action, result: "skipped", reason: "ROW_CONFLICTED", changed: [] }))];
-  const reviewable = plan.review_decisions.filter((item) => !onConflict(item));
-  const skipped = (items: readonly ReviewDecision[], reason: string) => items.flatMap((item) => item.items.map((entry) => ({ proposal: item.proposal, item_id: entry.item_id, decision: entry.decision, result: "skipped", reason })));
-  const review = recordOnly ? { results: skipped(reviewable, "RECORD_ONLY"), log: [] as LogEntry[] } : applyReviewDecisions(workspace, reviewable, now);
-  const reviewResults = [...review.results, ...skipped(plan.review_decisions.filter(onConflict), "ROW_CONFLICTED")];
-  const revisions = recordOnly ? [] : recordRevisionRequests(workspace, plan.review_revisions.filter((item) => !onConflict(item)), plan.as_of, now, formatDate(now));
-  const reviewClear: Array<{ proposal: string; page_id: string; properties: string[] }> = [];
-  if (!recordOnly) {
-    for (const item of reviewable) if (item.format === 2 && item.call !== undefined) reviewClear.push({ proposal: item.proposal, page_id: item.page_id, properties: ["Your call", "What to fix"] });
-    for (const row of plan.review_row_revisions) {
-      if (onConflict(row) || reviewClear.some((entry) => entry.page_id === row.page_id)) continue;
-      const mine = revisions.filter((entry) => entry.proposal === row.proposal);
-      if (mine.length > 0 && mine.every((entry) => entry.result === "recorded" || entry.reason === "ALREADY_REQUESTED")) reviewClear.push({ proposal: row.proposal, page_id: row.page_id, properties: ["Your call", "What to fix"] });
-    }
-  }
-  const none = { create: [], updates: [], corrections: [], withdrawn: [], tracked_tasks: [], document_requests: [], task_documents: [], task_areas: [], task_areas_unset: [], refresh_requests: [], report_fixes: [], requests_skipped: [], accepted_wording: [], wording_waiting: [], wording_held: [], clear_accepted: [] };
-  return { ...none, decisions, notion_writes: decided.notion_writes, review_results: reviewResults, revision_results: revisions, review_clear: reviewClear, conflicts: plan.conflicts, ignored: plan.ignored, summary: summarize([...decisions, ...reviewResults].map((item) => ({ ...item }))), log: [...(decided.log ?? []), ...review.log] };
+  return { ...p, corrections: (p.corrections as Array<Record<string, unknown>>).map(stamp), withdrawn: p.withdrawn ?? [], tracked_tasks: ((p.tracked_tasks ?? []) as Array<Record<string, unknown>>).map(stamp), document_requests: p.document_requests ?? [], task_documents: p.task_documents ?? [], task_areas: p.task_areas ?? [], task_areas_unset: p.task_areas_unset ?? [], refresh_requests: p.refresh_requests ?? [], report_fixes: p.report_fixes ?? [], accepted_wording: p.accepted_wording ?? [], wording_waiting: p.wording_waiting ?? [], wording_held: p.wording_held ?? [], clear_accepted: p.clear_accepted ?? [], as_of: normalizeTimestamp(p.as_of)! } as unknown as SyncPlan;
 }
 
 function withClearedBaselines(merged: Record<string, unknown>, incoming: Record<string, unknown>): Record<string, unknown> {

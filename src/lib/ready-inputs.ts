@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { isNoText } from "./default-title.ts";
 import { isRecord, type InputProblem } from "./input.ts";
 import { compareCodePoints } from "./notes.ts";
 import { formatTimestamp } from "./time.ts";
@@ -24,7 +25,6 @@ export interface SnapshotInputs {
 
 const READY: Record<ReadyRow["database"], ReadonlySet<unknown>> = { inbox: new Set(["Ready"]), meetings: new Set(["Ready", "Reviewed"]) };
 const NOT_CAPTURES: ReadonlySet<unknown> = new Set(["Ask", "Report", "Catch-up", "Weekly"]);
-const DEFAULT_NAMES = new Set(["", "untitled", "untitled capture", "new page"]);
 const FILE_LINE = /^File: (.+)$/;
 
 export const isReadyDatabase = (database: string): database is ReadyRow["database"] => database === "inbox" || database === "meetings";
@@ -51,7 +51,7 @@ export class ReadyRows {
       page_id: String(page.id),
       last_edited: edited,
       at: at ?? edited,
-      default_name: DEFAULT_NAMES.has((title ?? "").trim().toLowerCase()),
+      default_name: isNoText(title),
       files: isRecord(raw) && Array.isArray(raw.files) && raw.files.length > 0,
       document_asked: properties["Document asked"] === true,
       only_keep: filled(properties["Only keep"]),
