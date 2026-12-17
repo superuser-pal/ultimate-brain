@@ -157,7 +157,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
-| CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `todo` |
+| CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `done` (#759) |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `todo` |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
@@ -341,7 +341,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - If the code changed, tests cover the second check of eligibility and the stop on uncertain ownership.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-591 · One rule says when an Inbox title is empty (AR-05) · `todo`
+### CC-591 · One rule says when an Inbox title is empty (AR-05) · `done` (#759)
 **Release:** 0.22.0
 **Changelog:** An Inbox row with only a default title is treated the same when it is marked Ready, taken in and written as a note, whatever spaces its title holds.
 **Output:** `src/lib/ready-inputs.ts` and `src/lib/note-new.ts` each keep their own list of default names and compare differently. One shared classifier serves Ready detection, empty captures and note creation. It normalizes whitespace only to compare, so original titles, meaningful text and attachments are kept. Contract in `spec/capture-and-review.md` §8, with the rule of [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md) unchanged. The default names sit in one list that CC-530's manifest can label and CC-354 can extend with Spanish.
