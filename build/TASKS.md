@@ -728,7 +728,7 @@ CC-588 hands this table to the release owner.
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528, with CC-530 | `todo` |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `todo` |
-| CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `todo` |
+| CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `todo` |
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
 
@@ -919,7 +919,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** planning only, from the author's answers of 2026-12-16 to two adversarial reviews: decision [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md), its "Amended by" lines in 0022, 0134, 0142 and 0145, the rows of CC-629 to CC-631, a paragraph in CC-529 and CC-530, 0.22.0's line in `AGENTS.md`, this file and `docs/roadmap.md`, the two features after 1.0.0 in `docs/roadmap.md`, and Architect in `docs/v2-ideas.md`.
 **Acceptance:** each of 0167's §1 to §4 is in a row of 0.22.0; §5 and §6 are in `docs/roadmap.md` after the first month, and §7 in `docs/v2-ideas.md`, with no row; each decision 0167 amends has its "Amended by" line; 0.22.0's line says the same in `AGENTS.md` and this file; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-629 · A database you keep can be corrected or removed (0167 §2) · `todo`
+### CC-629 · A database you keep can be corrected or removed (0167 §2) · `done` (#755)
 **Release:** 0.22.0
 **Changelog:** You can change the Area, title, purpose or write setting of a database you registered, or take it off the list.
 **Output:** contract first, per [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §2. `spec/cli/database.md` gains a way to change a registered entry's Area or Project, title, purpose and write setting, and one to remove an entry, with or without an id. Then `src/`, its tests, and the fork's line in brain-connect-notion's `references/databases.md`. The contract settles the names of the commands; what a change does to a connected entry's mapping and tag check (default: nothing, they stay); and what removing does to its switch (default: it goes with the entry) and to its one offer (default: a removed database may be offered again, an ignored one may not). Notion is never touched.
