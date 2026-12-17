@@ -18,10 +18,16 @@ export function garbledLineCount(count: number): string {
   return count === 1 ? "1 line the scan couldn't read is left out here; the brain keeps it." : `${count} lines the scan couldn't read are left out here; the brain keeps them.`;
 }
 
+const LEADERS = /[.·…_-](?:\s*[.·…_-])+/gu;
+const CONTENTS_ENTRY = /[.·…_-](?:\s*[.·…_-])+\s*(?:\p{N}+|[ivxlcdm]+|[IVXLCDM]+)$/u;
+const NUMERIC = /^(?=.*\p{N})[\p{N}\s.,;:()[\]%+\-/$€£#]+$/u;
+const SHORTEST_GARBLED = 6;
+
 function garbled(text: string): boolean {
-  const shown = [...text.replace(/\s+/g, "")];
-  if (shown.length < 3) return false;
-  if (shown.includes("�")) return true;
+  if (text.includes("\uFFFD")) return true;
+  const kept = text.replace(LEADERS, " ");
+  const shown = [...kept.replace(/\s+/g, "")];
+  if (shown.length < SHORTEST_GARBLED || NUMERIC.test(kept)) return false;
   return shown.filter((character) => /[\p{L}\p{N}]/u.test(character)).length * 2 < shown.length;
 }
 
@@ -36,7 +42,7 @@ function linesOf(text: string): { lines: Line[]; left: number } {
     const line = raw.replaceAll("\f", "").replace(/\s+$/, "");
     if (COMMENTS_ONLY.test(line)) continue;
     if (line === "") { lines.push({ text: "", kind: "blank" }); continue; }
-    if (BLOCK_LINE.test(line) || RULE.test(line)) { lines.push({ text: line, kind: "block" }); continue; }
+    if (BLOCK_LINE.test(line) || RULE.test(line) || CONTENTS_ENTRY.test(line)) { lines.push({ text: line, kind: "block" }); continue; }
     if (garbled(line)) { left += 1; continue; }
     lines.push({ text: line, kind: "text" });
   }
@@ -48,7 +54,7 @@ function widthOf(lines: readonly Line[]): number {
   return lengths.length === 0 ? 0 : lengths[Math.ceil(lengths.length * WIDTH_PERCENTILE) - 1]!;
 }
 
-export function pdfDocumentMarkdown(text: string, converter: unknown): string {
+export function pdfDocumentMarkdown(text: string, converter: unknown, tail = ""): string {
   const { lines, left } = linesOf(text);
   const full = widthOf(lines) * FULL_SHARE;
   const out: string[] = [];
@@ -63,6 +69,6 @@ export function pdfDocumentMarkdown(text: string, converter: unknown): string {
   }
   while (out.at(-1) === "") out.pop();
   const opening = typeof converter === "string" && converter.startsWith("markitdown") ? [MARKITDOWN_TABLES, ""] : [];
-  const closing = left > 0 ? ["", garbledLineCount(left)] : [];
-  return `${[...opening, ...out, ...closing].join("\n")}\n`;
+  const page = `${[...opening, ...out].join("\n")}\n${tail}`;
+  return left > 0 ? `${page.replace(/\n+$/, "")}\n\n${garbledLineCount(left)}\n` : page;
 }

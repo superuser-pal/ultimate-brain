@@ -1055,7 +1055,7 @@ export function renderedContent(note: Note, workspace: Workspace): { body: strin
     const tail = at < 0 ? "" : `\n${notionMarkdown(rows.slice(at + 1).join("\n"), note, workspace)}`;
     const source = Array.isArray(note.attributes.sources) ? workspace.get(String(note.attributes.sources[0])) : undefined;
     if (!isPdfSource(source)) return { body: text + tail, sections: null, hash: hash(text + tail) };
-    const body = pdfDocumentMarkdown(text, source!.attributes.converter) + tail;
+    const body = pdfDocumentMarkdown(text, source!.attributes.converter, tail);
     return { body, sections: null, hash: hash(body), before: hash(text + tail) };
   }
   if (note.type === "reference") { const body = notionMarkdown(note.body, note, workspace); return { body, sections: null, hash: hash(body) }; } if (note.type === "project") { const brief = workspace.notes.find((x) => x.path === `${note.path.slice(0, note.path.lastIndexOf("/"))}/brief.md`); const log = workspace.notes.find((x) => x.path === `${note.path.slice(0, note.path.lastIndexOf("/"))}/decision-log.md`); const sections = { "Project brief": section(brief, note), "Decision log": section(log, note) }; return { body: null, sections, hash: hash(JSON.stringify(sections)) }; } return { body: null, sections: null }; }

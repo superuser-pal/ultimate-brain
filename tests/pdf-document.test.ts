@@ -146,6 +146,52 @@ test("a scan's garbled lines are left out and counted; short lines, a misread ad
   assert.equal(garbledLineCount(1), "1 line the scan couldn't read is left out here; the brain keeps it.");
 });
 
+test("readable lines a garbled-line rule could mistake stay: dot leaders, numbers and short lines; only what the scan couldn't read is counted (cli §5.14.4 step 4)", () => {
+  const text = [
+    "Contents",
+    "",
+    "Introduction ................................ 3",
+    "Methods ........................ 7",
+    "Annex · · · · · · · · 12",
+    "Terms ____________ 15",
+    "",
+    "(1,2)",
+    "12",
+    "12 / 3.5 %",
+    "€ 1.250,00 (2026)",
+    "",
+    "?!",
+    "",
+    "~/;,_ .-= ~~",
+    "",
+  ].join("\n");
+  assert.equal(pdfDocumentMarkdown(text, "claude-read claude-opus-5-5"), [
+    "Contents",
+    "",
+    "Introduction ................................ 3",
+    "Methods ........................ 7",
+    "Annex · · · · · · · · 12",
+    "Terms ____________ 15",
+    "",
+    "(1,2)",
+    "12",
+    "12 / 3.5 %",
+    "€ 1.250,00 (2026)",
+    "",
+    "?!",
+    "",
+    garbledLineCount(1),
+    "",
+  ].join("\n"));
+});
+
+test("the count of lines left out ends the page, after its From the brain section", () => {
+  const tail = "\n## From the brain\n\nThe depots open in April.\n";
+  const page = pdfDocumentMarkdown(SCAN, "claude-read claude-opus-5-5", tail);
+  assert.ok(page.endsWith(`The depots open in April.\n\n${garbledLineCount(2)}\n`), page);
+  assert.equal(pdfDocumentMarkdown("Budget\n", "claude-read claude-opus-5-5", tail), `Budget\n${tail}`);
+});
+
 async function run(dir: string, args: string[], input?: unknown) {
   const extra: string[] = [];
   if (input !== undefined) {
