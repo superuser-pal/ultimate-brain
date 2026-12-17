@@ -7,7 +7,7 @@ import { parseFrontmatter, serializeNewFile } from "../src/lib/frontmatter.ts";
 import { passageHash } from "../src/lib/selection.ts";
 import { excludableDecision, INPUT } from "./exclusion-fixture.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
-import { foldAsBefore } from "./review-row-fixture.ts";
+import { foldAsBefore } from "./fold-as-before.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
