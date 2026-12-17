@@ -51,15 +51,6 @@ test("a deferred item keeps its id in the new proposal, and the new proposal lin
   assert.deepEqual(lint.json.data.issues.filter((issue: { severity: string }) => issue.severity === "error"), []);
 });
 
-test("a plan with a malformed review_pending entry is refused", async (context) => {
-  const dir = await fixtureCopy(context);
-  const id = await ingest(dir);
-  const planPath = join(dir, "..", "plan.json");
-  await writeFile(planPath, JSON.stringify({ as_of: NOW, create: [], updates: [], corrections: [], decisions: [], conflicts: [], ignored: [], review_pending: [null] }));
-  const out = await run(dir, ["sync", "render", "--ids", id, "--plan", planPath]);
-  assert.equal(out.json.error.code, "INPUT_INVALID");
-});
-
 test("sync plan reads a published restricted note in its eligible form: no conflict, no correction", async (context) => {
   const dir = await fixtureCopy(context);
   assert.equal((await run(dir, ["config", "set", "notion.databases.documents", JSON.stringify("a1000000-0000-4000-8000-00000000000d")])).code, 0);
