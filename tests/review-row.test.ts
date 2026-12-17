@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { fixtureCopy, withPassages } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
-import { foldAsBefore } from "./review-row-fixture.ts";
+import { foldAsBefore } from "./fold-as-before.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
 const SYNC = "mtg-8c4n2p7w";
@@ -169,17 +169,4 @@ test("a fact changed before apply is dropped as stale; the rest of the row is ap
   assert.deepEqual(proposal.dropped, [{ change: 0, reason: "stale" }]);
   assert.equal((await byId(dir, decision)).lifecycle, "reviewed");
   assert.deepEqual(await lintErrors(dir), []);
-});
-
-test("the transition reads Your call and What to fix of a row written before 0.16.0: an Approve alone is a decision, any text is for the skill", async (context) => {
-  const dir = await fixtureCopy(context);
-  const { row } = await ingest(dir);
-  const page = "b4000000-0000-4000-8000-000000000001";
-  const plan = async (properties: Record<string, unknown>) => (await run(dir, ["sync", "plan", "--review-transition"], { as_of: NOW, rows: [{ database: "review", page_id: page, last_edited: "2026-12-10T08:00:00Z", properties: { "Brain ID": row.id, State: "Pending", ...properties } }] })).json.data;
-  const codes = (data: { conflicts: Array<{ code: string; property: string; notion_value?: string }> }) => data.conflicts.map((item) => [item.code, item.property, item.notion_value]);
-  assert.deepEqual((await plan({ "Your call": "Approve", "What to fix": "" })).decisions, [{ proposal: row.id, action: "approve", decided_at: "2026-12-10T08:00:00Z", decided_by: "notion" }]);
-  assert.deepEqual(codes(await plan({ "Your call": "Approve", "What to fix": "all except a" })), [["NOTE_TO_READ", "What to fix", "all except a"]]);
-  assert.deepEqual(codes(await plan({ "Your call": "Fix", "What to fix": "a: April" })), [["FIX_TO_READ", "What to fix", "a: April"]]);
-  assert.deepEqual(codes(await plan({ "Your call": "Fix", "What to fix": null })), [["FIX_WITHOUT_TEXT", "What to fix", undefined]]);
-  assert.deepEqual((await plan({ "Your call": null })).decisions, [], "no call yet");
 });

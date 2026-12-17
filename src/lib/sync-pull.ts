@@ -44,7 +44,7 @@ export interface Binding {
   read_from: string | null;
   compared: string[];
   baseline: string | null;
-  options: { review_transition: boolean; questions_transition: boolean };
+  options: Record<string, unknown>;
 }
 
 const PULL_AGAIN = "read Notion again (brain sync snapshot, then brain sync plan)";
@@ -184,20 +184,10 @@ export function bindPlan<T extends object>(plan: T, binding: Omit<Binding, "vers
   return { ...plan, binding: { version, id: planId(unsigned), ...rest } };
 }
 
-export function bindTransition<T extends object>(root: string, plan: T, options: Binding["options"]): T & { binding: Binding } {
-  return bindPlan(plan, { brain: brainLabel(root), snapshot: null, read_from: null, compared: [], baseline: null, options });
-}
-
-export function isTransition(binding: Binding): boolean {
-  return binding.options.review_transition || binding.options.questions_transition;
-}
-
 function isBinding(value: unknown): value is Binding {
   if (!isRecord(value) || value.version !== 1 || !isHash(value.id) || typeof value.brain !== "string" || !isRecord(value.options)) return false;
-  if (typeof value.options.review_transition !== "boolean" || typeof value.options.questions_transition !== "boolean") return false;
   if (!Array.isArray(value.compared) || !value.compared.every((id) => typeof id === "string")) return false;
-  const transition = value.options.review_transition || value.options.questions_transition;
-  return transition ? value.snapshot === null : isHash(value.snapshot) && isTime(value.read_from) && isHash(value.baseline);
+  return isHash(value.snapshot) && isTime(value.read_from) && isHash(value.baseline);
 }
 
 function planInvalid(reason: string, message: string, details: Record<string, unknown> = {}): BrainError {
@@ -207,7 +197,8 @@ function planInvalid(reason: string, message: string, details: Record<string, un
 export function requireOwnPlan(plan: Record<string, unknown>, root: string): Binding {
   if (plan.binding === undefined) throw planInvalid("NO_BINDING", `This plan is from before 0.20.0: ${PULL_AGAIN}`);
   const binding = plan.binding;
-  if (!isBinding(binding) || (!isTransition(binding) && planId(plan) !== binding.id)) throw planInvalid("EDITED", "This plan was changed after sync plan made it: save sync plan's data again as it came, or plan again");
+  if (isRecord(binding) && isRecord(binding.options) && (binding.options.review_transition === true || binding.options.questions_transition === true)) throw planInvalid("TRANSITION_PLAN", "This plan is the 0.16.0 Notion migration's one read of Review or Questions, which this version no longer applies: a brain still on that migration runs it with the latest 0.16.x");
+  if (!isBinding(binding) || planId(plan) !== binding.id) throw planInvalid("EDITED", "This plan was changed after sync plan made it: save sync plan's data again as it came, or plan again");
   if (binding.brain !== brainLabel(root)) throw planInvalid("OTHER_BRAIN", "This plan was made for another brain, or another copy of it: pull in this brain");
   return binding;
 }
@@ -244,7 +235,7 @@ function requireWithinLimit(time: string, now: Date, what: string): void {
 export function requirePublishable(binding: Binding, pulled: PullState, now: Date): void {
   if (pulled.state !== "read") throw pullRequired("NO_RECORD", `This computer has no readable record of a pull: ${PULL_AGAIN}`);
   const { snapshot, plans } = pulled.pull;
-  if (isTransition(binding) || binding.snapshot !== snapshot.digest) throw pullRequired("OTHER_SNAPSHOT", `This plan is not from the newest pull: ${PULL_AGAIN}`);
+  if (binding.snapshot !== snapshot.digest) throw pullRequired("OTHER_SNAPSHOT", `This plan is not from the newest pull: ${PULL_AGAIN}`);
   requireWithinLimit(snapshot.read_from, now, "The read of Notion");
   const last = plans.at(-1);
   if (last === undefined) return;
