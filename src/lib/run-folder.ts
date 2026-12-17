@@ -1,6 +1,6 @@
 import { mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Job } from "./schedule.ts";
@@ -43,8 +43,10 @@ function saveRule(files: string): string | null {
 
 const hookSafe = (path: string): boolean => path !== "" && !/[$\u0000-\u001f]/.test(path);
 
+const pathsOf = (folder: string) => (/^[A-Za-z]:\\|^\\\\/.test(folder) ? win32 : posix);
+
 export function repliesOf(files: string): string {
-  return join(files, "notion", "replies");
+  return pathsOf(files).join(files, "notion", "replies");
 }
 
 export function limitsFor(files: string, launcher: Launcher = thisLauncher()): Limits {
@@ -58,10 +60,10 @@ export function limitsFor(files: string, launcher: Launcher = thisLauncher()): L
 
 export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "files" | "replies" | "hooked">): string {
   if (!folder.hooked) return prompt;
-  const notion = join(folder.files, "notion");
+  const notion = pathsOf(folder.files).join(folder.files, "notion");
   const lines = [
     `Each Notion reply is saved for you by the product, in ${folder.replies}, and the result of each call names its file.`,
-    `Copy each to the name brain-sync step 3 gives, with jq -c . <file> > ${notion}/<name>.`,
+    `Copy each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>.`,
     "Never write a reply with the file tools.",
     job === "catch-up"
       ? "List the drop folder with brain inputs list, without --only or --file, never with ls."
