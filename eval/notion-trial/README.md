@@ -47,7 +47,7 @@ For each path, pull and publish apart:
 | Calls, tokens and cost | the guard's calls; the agent's own count of tokens and, in Claude Code, its cost (Codex reports none) |
 | Fields against the plan (CC-563) | the space read through the guard before and after: each planned field written, each field changed that the plan doesn't name, each page made twice, whether your edit stayed |
 | An interrupted save (CC-563, 0146) | the program only: how the open writes were settled |
-| Loss on undo, and the ledger (CC-563) | the program: what undo put back and where it stopped; the agent: what the pull record and `notion_published` hold |
+| Loss on undo, and the ledger (CC-563) | the program: what undo put back, where it stopped, and each of its own fields that still differs from before (your edit is yours, so undo leaves it and it is shown apart); the agent: what the pull record and `notion_published` hold |
 
 Both paths go through the guard, so both include its proving walks and its pause of 340 ms between calls; the program uses a guard of its own, started cold, as the agent's connection does.
 
@@ -63,11 +63,11 @@ node eval/e2e/run.mjs --package /tmp/ub-trial-pkg/ultimate-brain-<version>.tgz -
 node eval/e2e/run.mjs --package /tmp/ub-trial-pkg/ultimate-brain-<version>.tgz --out <new folder outside the repo>/agents \
   --trial --plan once --scenarios trial-agent-pull,trial-agent-publish \
   --claude-config ~/ub-assess-agents/claude --codex-home ~/ub-assess-agents/codex
-node eval/notion-trial/report.mjs <the first --out folder>
-node eval/notion-trial/report.mjs <the second --out folder>
+node eval/notion-trial/report.mjs <the first --out folder> [--to <folder>]
+node eval/notion-trial/report.mjs <the second --out folder> [--to <folder>]
 ```
 
-`--trial` is the only way these scenarios run: a short check, a whole run and a named list without it leave them out. A scenario without a model runs twice, as every such scenario does, so the program's two paths give two rounds each. The report writes `trial-table.md` and `trial-measures.json` into the run's folder.
+`--trial` is the only way these scenarios run: a short check, a whole run and a named list without it leave them out. A scenario without a model runs twice, as every such scenario does, so the program's two paths give two rounds each. The report prints the table, and writes `trial-table.md` and `trial-measures.json` only into a folder named with `--to`: it never changes a run's folder by itself.
 
 **What it writes in the test space.** The program's publish: the Summary and Last Synced of 29 people and organisations, two new people in People, your edit on one person, then the undo, then a reset. Each agent's publish: your edit, then whatever the session publishes; the runner resets before the next session and at the end. The pulls write nothing. The space is the seed when the run ends.
 
