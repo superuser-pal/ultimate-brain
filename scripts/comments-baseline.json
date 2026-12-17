@@ -9,7 +9,7 @@
   "eval/acceptance-0.9.0/harness/rollback.mjs": 13,
   "eval/acceptance-0.9.0/harness/shared-checks.mjs": 9,
   "eval/e2e/lib/notion-mcp.mjs": 18,
-  "eval/e2e/lib/pull.mjs": 25,
+  "eval/e2e/lib/pull.mjs": 24,
   "eval/e2e/lib/scenarios.mjs": 41,
   "eval/e2e/lib/session.mjs": 17,
   "eval/e2e/lib/space.mjs": 12,
