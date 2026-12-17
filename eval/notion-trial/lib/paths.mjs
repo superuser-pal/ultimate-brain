@@ -43,7 +43,7 @@ export async function programPull({ call, cli, brainJson, folder, seed = null, r
   const planFile = join(folder, "plan.json");
   writeFileSync(planFile, JSON.stringify(planned.json.data));
   const tracked = cli(["sync", "tracked"]).json?.data?.tracked ?? [];
-  const measure = seed ? readMeasure({ want: expectedReads({ records: seed.records, map: seed.map, keys: Object.keys(properties), tracked, whole: ["tasks"] }), got: new Set([...Object.keys(read.edited), ...rowsFile.rows.filter((r) => r.database === "tasks" && !r.unreadable).map((r) => bare(r.page_id))]) }) : null;
+  const measure = seed ? readMeasure({ want: expectedReads({ records: seed.records, map: seed.map, keys: Object.keys(properties), tracked, documentAsked: brainJson.notion.tasks?.properties?.document_asked || null }), got: new Set([...Object.keys(read.edited), ...rowsFile.rows.filter((r) => r.database === "tasks" && !r.unreadable).map((r) => bare(r.page_id))]) }) : null;
   return {
     ms: Math.round(clock() - started), bodies_ms: bodiesMs, read, rows_file: rowsFile.rows.length, plan: planned.json.data, planFile,
     spent: timed.spent, measure, duplicates: read.duplicates,

@@ -41,10 +41,15 @@ export function fieldChanges(before, after) {
   return { changes, added, gone };
 }
 
+export function splitExtra(extra) {
+  const linked = new Set(extra.filter((c) => c.property === "Brain ID" && (c.from === null || c.from === "") && c.to).map((c) => c.page));
+  return { linked: extra.filter((c) => linked.has(c.page)), outside: extra.filter((c) => !linked.has(c.page)) };
+}
+
 export function againstPlan({ changes, added }, expected) {
   const planned = new Map(expected.updates.map((u) => [u.page, u]));
   const yoursAt = (c) => expected.yours && c.page === expected.yours.page && c.property === "Summary";
-  const extra = changes.filter((c) => !SYSTEM.has(c.property) && !yoursAt(c) && !(planned.has(c.page) && c.property in planned.get(c.page).properties));
+  const { linked, outside: extra } = splitExtra(changes.filter((c) => !SYSTEM.has(c.property) && !yoursAt(c) && !(planned.has(c.page) && c.property in planned.get(c.page).properties)));
   const missing = [];
   const wrong = [];
   for (const u of expected.updates) for (const [name, value] of Object.entries(u.properties)) {
@@ -61,7 +66,7 @@ export function againstPlan({ changes, added }, expected) {
   return {
     planned_fields: expected.updates.reduce((n, u) => n + Object.keys(u.properties).length, 0) + expected.creates.length,
     as_planned: expected.updates.reduce((n, u) => n + Object.keys(u.properties).length, 0) - missing.length - wrong.length + expected.creates.length - createsMissing.length,
-    extra, missing, wrong, creates_missing: createsMissing, duplicates, unplanned,
+    extra, linked, missing, wrong, creates_missing: createsMissing, duplicates, unplanned,
     your_edit: expected.yours ? { kept: yours ? same(yours.to, expected.yours.Summary) : false, now: yours?.to ?? "unchanged" } : null,
   };
 }

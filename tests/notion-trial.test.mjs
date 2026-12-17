@@ -13,7 +13,7 @@ import { createGuard } from "../eval/guard/guard.mjs";
 import { madeUpNotion } from "../eval/notion-trial/lib/made-up.mjs";
 import { programPublish, programPull } from "../eval/notion-trial/lib/paths.mjs";
 import { applyEdits, expectedChanges, YOUR_EDIT } from "../eval/notion-trial/lib/edits.mjs";
-import { againstPlan, fieldChanges } from "../eval/notion-trial/lib/measure.mjs";
+import { againstPlan, fieldChanges, splitExtra } from "../eval/notion-trial/lib/measure.mjs";
 import { journalAt, undo } from "../eval/notion-trial/lib/program.mjs";
 import { trialScenarios } from "../eval/notion-trial/scenarios.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
@@ -197,15 +197,21 @@ test("the report puts every run's measures in one table, the program's and each 
   const files = {
     "none/trial-program-pull/round-1": { path: "program", kind: "pull", by: { people: { rows: 45, pages: 1 } }, ms: 61000, spent: { calls: 90, properties: { calls: 60, ms: 1, chars: 1 }, bodies: { calls: 30, ms: 1, chars: 1 } }, rows: { expected: 240, read: 240, missed: [], duplicates: [] }, model_chars: 0 },
     "none/trial-program-publish/round-1": { path: "program", kind: "publish", ms: 40000, pull_ms: 60000, spent: { calls: 70, properties: { calls: 70 }, bodies: { calls: 0 } }, rows: { expected: 240, missed: [] }, plan, interrupted: { after: 10 }, resumed: { settled: [1], found: [], resent: [] }, undo: { restored: 29, limits: [{ why: "a page this run created is left" }], left_changed: 1 } },
-    "claude/trial-agent-publish/run-1": { path: "agent", kind: "publish", ms: 1200000, usage: { input: 900000, cached_input: 100000, output: 20000, cost_usd: 4.5 }, mcp_calls: 120, notion_replies: { properties: { chars: 500000 }, bodies: { chars: 20000 } }, rows: { expected: 200, missed: [{}] }, plan: { ...plan, as_planned: 30, your_edit: { kept: false, now: "x" } } },
+    "claude/trial-agent-publish/run-1": { path: "agent", kind: "publish", ms: 1200000, usage: { input: 900000, cached_input: 100000, output: 20000, cost_usd: 4.5 }, mcp_calls: 120, notion_replies: { properties: { chars: 500000 }, bodies: { chars: 20000 } }, rows: { expected: 200, missed: [{}] }, plan: { ...plan, as_planned: 30, extra: [{ page: "p1", property: "Brain ID", from: null, to: "per-aaaaaaaa" }, { page: "p1", property: "Summary", from: null, to: "A" }, { page: "p2", property: "Role", from: "a", to: "b" }], your_edit: { kept: false, now: "x" } } },
     "codex/trial-agent-pull/run-1": { path: "agent", kind: "pull", ms: 900000, usage: { input: 700000, cached_input: 0, output: 9000, cost_usd: null }, mcp_calls: 80, notion_replies: { properties: { chars: 400000 }, bodies: { chars: 10000 } }, rows: { expected: 200, missed: [], duplicates: [] } },
   };
   for (const [dir, m] of Object.entries(files)) { mkdirSync(join(out, dir), { recursive: true }); writeFileSync(join(out, dir, "trial.json"), JSON.stringify(m)); }
   const table = trialTable(collect(out));
-  assert.match(table, /\| pull \| program \| round-1 \| 0 of 240 \| 0 \| 61 s \| 0 \| 60 \+ 30 \| 0 \| \$0\.00 \|/);
-  assert.match(table, /\| publish \| claude \| run-1 \| 1 of 200 \| 0 \| 1200 s \| 500,000 \+ 20,000 \| 120 \| 1,000,000 in, 20,000 out \| \$4\.50 \|/);
+  assert.match(table, /\| pull \| program \| round-1 \| 0 of 240 \(240 read\) \| 0 \| 61 s \| 0 \| 60 \+ 30 \| 0 \| \$0\.00 \|/);
+  assert.match(table, /\| publish \| claude \| run-1 \| 1 of 200 \(– read\) \| 0 \| 1200 s \| 500,000 \+ 20,000 \| 120 \| 1,000,000 in, 20,000 out \| \$4\.50 \|/);
   assert.match(table, /\| pull \| codex \| run-1 \| .* \| not reported \|/);
-  assert.match(table, /\| program \| round-1 \| 31 of 31 \| 0 \| 0 \| kept \| cut after 10; 1 settled by reading, 0 sent again \| 29 put back; 1 left \(a page this run created is left\); 0 of the program's fields still differ; your edit stays, as undo never touches it \|/);
+  assert.match(table, /\| program \| round-1 \| 31 of 31 \| 0 rows, 0 fields \| 0 \| 0 \| kept \| cut after 10; 1 settled by reading, 0 sent again \| 29 put back; 1 left \(a page this run created is left\); 0 of the program's fields still differ; your edit stays, as undo never touches it \|/);
   assert.doesNotMatch(table, /object Object/, "a measure's own per-database counts never take the path's place");
-  assert.match(table, /\| claude \| run-1 \| 30 of 31 \| 0 \| 0 \| lost \(x\) \| not measured \|/);
+  assert.match(table, /\| claude \| run-1 \| 30 of 31 \| 1 rows, 2 fields \| 1 \| 0 \| lost \(x\) \| not measured \|/);
+});
+
+test("a row you made in Notion that the pull's plan links gets its Brain ID: counted as the plan's, not outside it", () => {
+  const { linked, outside } = splitExtra([{ page: "a", property: "Brain ID", from: null, to: "per-aaaaaaaa" }, { page: "a", property: "Summary", from: null, to: "Ada" }, { page: "b", property: "Role", from: "x", to: "y" }]);
+  assert.deepEqual(linked.map((c) => c.property), ["Brain ID", "Summary"]);
+  assert.deepEqual(outside.map((c) => c.page), ["b"]);
 });
