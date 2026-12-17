@@ -999,7 +999,7 @@ One lock serves these records, and CC-590's if CC-590 changes its lock. It behav
 - A lock left by a stopped process is handled as CC-590's test settles.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-641 · `brain source check` sends no `reach: local` note's id or path (#718) · `todo`
+### CC-641 · `brain source check` sends no `reach: local` note's id or path (#718) · `in progress`
 **Release:** 0.22.0
 **Changelog:** When a document's text names a note kept on your computer only, `brain source check` no longer sends that note's id or path to Notion.
 **Output:** from #718 (the finding of #721, CC-524), placed by CC-528's scope review (2026-12-17). `brain source check` sends a document's changed text to Notion as it was typed, so the id or path of a `reach: local` note typed in that text goes out. Only an id or a path leaves, never the note's text, so it is a row and not a patch (0118 §1). Contract first in `spec/cli/source-check.md`, with `spec/eligibility.md`: the command either refuses with a pointer, as `sync tasks` does, or strips the id or path, as other text fields do; the contract chooses and says why.
