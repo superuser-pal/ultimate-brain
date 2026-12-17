@@ -1,4 +1,5 @@
 import { logLinesOf } from "./runs.ts";
+import { openReviews } from "./run-check.ts";
 import { lockIsLive, readLock, readRunLog, type Run } from "./run-log.ts";
 import {
   JOB_NAMES, RUN_DUE, entryMatches, isRunDue, labelFor, localEntries, platformOf, scheduleSetting, slotOf,
@@ -37,6 +38,7 @@ export interface ScheduleFacts {
   block: ScheduleBlock;
   latestLocal: (Run & { job: Job }) | null;
   lineFailures: Record<Job, { failed: number; failures: string } | null>;
+  reviews?: Array<{ job: Job; run: string; slot: string; paths: string[] }>;
 }
 
 const OP: Record<Job, string> = { "catch-up": "catch-up", "weekly-review": "weekly" };
@@ -118,5 +120,6 @@ export async function scheduleFacts(root: string, config: Record<string, unknown
     },
     latestLocal,
     lineFailures,
+    reviews: (await openReviews(root).catch(() => [])).map(({ review, waiting }) => ({ job: review.job, run: review.run, slot: review.slot, paths: waiting })),
   };
 }

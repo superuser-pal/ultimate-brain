@@ -155,8 +155,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | part 1 after the spike's runs; part 2 after CC-529's decision | `todo` |
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `todo` |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` and a decision if the CLI changes | after CC-529's decision (0144 §5) | `todo` |
-| CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
-| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
+| CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `done` (#764) |
+| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `done` (#766) |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `done` (#759) |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-528, CC-529's decision and CC-589 | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
@@ -317,7 +317,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A test holds a scheduled weekly review's `limits.json` with the same hook and its prompt naming the run's folder as its pull folder, and the hook command writes the weekly's reply there.
 - At 0.22.0's short check, `r-scheduled-catch-up` passes in Claude Code: the drop-folder file is taken in and moved to `processed/`, and what was taken in has its Inbox row.
 
-### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `todo`
+### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `done` (#764)
 **Release:** 0.22.0
 **Changelog:** A scheduled run saves your unsaved changes first, doesn't start when it can't read your brain's state, and checks what it changed even when it fails or runs out of time.
 **Output:** Mandatory for 0.22.0. Contract first in `spec/cli/run-due.md` and `spec/cli/schedule.md`, then `src/commands/run-due.ts` and `src/lib/write-list.ts`. Today the agent is launched even when the baseline can't be read, and a timed-out run skips the check of what it wrote.
@@ -331,9 +331,9 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A run that behaves is recorded as before.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `todo`
+### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `done` (#766)
 **Release:** 0.22.0
-**Changelog:** development only: a test proves that two scheduled runs finding the same abandoned lock start the agent once, on macOS and Windows.
+**Changelog:** Two scheduled runs that find the same abandoned lock start the agent once, and neither removes the lock of the run that goes on, on macOS and Windows.
 **Output:** With CC-589. `run-due` reads an abandoned lock, removes it and creates its own in separate steps, so a second runner may remove its successor's lock. First a deterministic test with two processes, both held until each has seen the same abandoned lock. The implementation changes only if the test confirms the race. In that case ownership changes are serialized, eligibility is checked again after the lock is taken, and uncertain ownership stops the run. The test stays either way.
 **Acceptance:**
 - The test shows one owner, one agent launch for the due slot, no interference by the second runner and no removal of a successor's lock during cleanup.
