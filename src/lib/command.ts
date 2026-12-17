@@ -63,6 +63,7 @@ export interface RunEnvironment {
   agentProcess?: AgentProcess;
   secureStore?: SecureStore;
   hostname?: string;
+  runDueHold?: (point: "stale-lock-seen" | "due-found") => Promise<void>;
   terminal?: boolean;
   stdin?: InputSource;
 }

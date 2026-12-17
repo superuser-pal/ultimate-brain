@@ -94,6 +94,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   if (await lockExists(root)) {
     const lock = await readLock(root);
     if (lock === null ? await unreadableLockIsHeld(root, now) : lockIsLive(lock, now, host)) return none("locked");
+    await context.environment.runDueHold?.("stale-lock-seen");
     if (lock !== null) {
       for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
       await updateRunLog(root, lock.job, (log) => ({
