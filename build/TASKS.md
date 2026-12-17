@@ -938,6 +938,12 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** per [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §4: a synthetic space of 12,000 rows over the product's databases, one of them with more than 10,000 since Notion returns at most that many for one query, served by a stand-in, never written to the test space (0118). Measured: a first full read, and a later one with 20 changed rows.
 **Acceptance:** the first read misses no row and repeats none, past the 10,000 of one query included, or says which database is incomplete and changes nothing for the rows it didn't get; the later read asks for the 20 changed rows and no unread row is taken as removed; a read that stops halfway is not taken as complete; the PR gives the time and the characters the agent reads for both, and a later run fails when the second is more than twice the recorded figure; `npm test`, the leak and PR format checks pass.
 
+### CC-644 · Plan 0.22.0's program rows after CC-529's decision · `in progress`
+**Release:** 0.22.0
+**Changelog:**
+**Output:**
+**Acceptance:**
+
 ## 0.23.0 — The features moved out of 0.20.0, the learning loop and the functional test (decisions 0142, 0144)
 
 **Set by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §10 (2026-12-10), by explicit roadmap change.** These rows were 0.20.0's (CC-475 was 0.21.0's) and ship here with every rule unchanged: reports that say when they are stale, reports about a person or an organisation, "Think it through", the weekly row's new lines and knowledge upkeep (0112 §7 to §9, §11 to §13; 0123 §8); Obsidian as a reading room (0115); the factory starter (0117); where things go and tasks for the brain (0133); the wrap-up offered once (0139 §1). Where a row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read 0.23.0. CC-534 opens the release with its scope review and places the learning loop. The "may not" paragraphs of 0.20.0's section apply to these rows.
