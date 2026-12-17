@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 
 import { FROM_THE_BRAIN_MARKER, sectionLine } from "./from-the-brain.ts";
-import { isRecord } from "./input.ts";
+import { isRecord, type InputProblem } from "./input.ts";
 import type { Note } from "./notes.ts";
 import { viewLinks } from "./report-body.ts";
 import { PASSAGE_REF } from "./selection.ts";
@@ -59,6 +59,14 @@ export function restsOnLocal(view: Note, notes: readonly Note[], local: LocalNot
   const asOf = String(a.as_of).slice(0, 10);
   const areaOf = new Map(notes.map((note) => [note.id, note.attributes.area]));
   return notes.some((note) => note.type !== "view" && local.has(note.id) && [note.attributes.area, ...strings(note.attributes.projects).map((id) => areaOf.get(id))].includes(a.area) && String(note.attributes.created) <= asOf);
+}
+
+export const NAMES_LOCAL = "names a note that stays on your computer (reach: local)";
+
+export function namingLocal(local: LocalNotes, fields: Record<string, unknown>, at: string): InputProblem[] {
+  return Object.entries(fields).flatMap(([key, value]) => (Array.isArray(value) ? value.map((entry, index) => [`${at}/${key}/${index}`, entry] as const) : [[`${at}/${key}`, value] as const])
+    .filter(([, entry]) => local.names(entry))
+    .map(([pointer]) => ({ pointer, message: NAMES_LOCAL })));
 }
 
 function textsIn(value: unknown): string[] {
