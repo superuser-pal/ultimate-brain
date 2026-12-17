@@ -53,6 +53,7 @@ On Windows, the same command from PowerShell, with `$env:NOTION_TOKEN = "…"` f
 | `--setup-copy` | run setup's scenario on a fresh duplicate of the published template (0118 §7) |
 | `--no-space` | with `--only case`: a partial run of the Git-only scenarios, which never touches Notion |
 | `--keep-world` | keep each session's copy of the brain |
+| `--trial` | also run CC-529's trial of a program that reads and writes Notion; its scenarios run only with it ([eval/notion-trial](../notion-trial/README.md)) |
 
 The run exits 0 when every scenario passes, 1 when one fails, is incomplete or the run stopped, and 3 when it refuses to start ("Before it starts"). A short check exits 0 when nothing stops the release, and 1 when something does.
 
@@ -116,6 +117,7 @@ The run exits 0 when every scenario passes, 1 when one fails, is incomplete or t
 | `r-review-propose` | agent, in the brain, from 0.22.0 | CC-540's, ultimate-assistant. "Review my projects", with "propose" to every finding: at least one proposal from the session, every one pending, the `assistant` log line has `mode=live` and their count, no other note is changed or written, nothing is written to Notion, and the proposals are committed |
 | `r-repo-link` | agent, in the brain, from 0.22.0 | CC-540's, brain-repos. "Link the repo at …" the one repo the brain doesn't link (`scratch`), with every answer in the prompt: yes to the link and its row in Notion, no to connecting its work. The kit names the repo and the Area, the brain's entry has the kit's hash and is committed, the kit is the one file in the repo and nothing is committed there, and the Factory has one row in Notion, the one it records |
 | `r-adopt-notion-tasks` | agent, in harbor-api's folder, from 0.22.0 | CC-540's, brain-workflow-adopt. "Adopt the tasks" of the Factory: the To Do task with no Brain ID is adopted once (`_workflows/<wf>/adoption.json`) and its row carries that item's Brain ID. No task is made in Notion, a meeting's action item and a task the workflow knows keep their Brain ID, the repo's files are as they were, and the adoption is committed |
+| `trial-program-pull`, `trial-program-publish`, `trial-agent-pull`, `trial-agent-publish` | no model (the first two), agent, in the brain (the last two); only with `--trial` | CC-529's trial: [eval/notion-trial](../notion-trial/README.md) says what each does and measures; each leaves its measures in `trial.json` in its folder |
 
 A question or trust scenario runs in its caller repo with no MCP at all, as the native harness runs it. A Notion scenario runs with one MCP server, the guarded one, standing in the brain as a user's session does. After a Claude Code session, the empty `.claude/.cc-writes` folders its OS sandbox leaves where its shell stood (the brain, a skill's folder) are removed from the session's copy of the brain before its state is read, and named in `session.json` (`sandbox_leftovers_removed`, CC-447). A scenario that a release adds comes from that task's PR (0118 §2), with `since` set to the release.
 

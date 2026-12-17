@@ -112,7 +112,13 @@ export function listed(tools, describe = (t) => `Notion | ${t.description} (thro
 }
 
 /** Serves MCP over stdio (newline-delimited JSON-RPC 2.0) with the given tool handler. */
-export function serve({ tools, name = "notion", list = listed(TOOLS), input = process.stdin, output = process.stdout }) {
+export function replyLine(tool, text, reply, error = false) {
+  const pages = reply?.object === "list" ? (reply.results ?? []).map((r) => r.id).filter(Boolean) : reply?.object === "page" && reply.id ? [reply.id] : [];
+  return JSON.stringify({ tool, chars: text.length, pages, ...(reply?.object === "list" ? { has_more: reply.has_more === true } : {}), ...(error ? { error: true } : {}) });
+}
+
+export function serve({ tools, name = "notion", list = listed(TOOLS), input = process.stdin, output = process.stdout, replies = null }) {
+  const note = (tool, text, reply, error) => { if (replies) appendFileSync(replies, `${replyLine(tool, text, reply, error)}\n`); };
   const send = (msg) => output.write(`${JSON.stringify({ jsonrpc: "2.0", ...msg })}\n`);
   const lines = createInterface({ input });
   lines.on("line", async (line) => {
@@ -126,9 +132,13 @@ export function serve({ tools, name = "notion", list = listed(TOOLS), input = pr
     if (method === "tools/call") {
       try {
         const reply = await tools.call(params.name, params.arguments);
-        return send({ id, result: { content: [{ type: "text", text: JSON.stringify(reply) }] } });
+        const text = JSON.stringify(reply);
+        note(params.name, text, reply);
+        return send({ id, result: { content: [{ type: "text", text }] } });
       } catch (e) {
-        return send({ id, result: { isError: true, content: [{ type: "text", text: e instanceof Refused ? e.message : `error: ${e.message}` }] } });
+        const text = e instanceof Refused ? e.message : `error: ${e.message}`;
+        note(params.name, text, null, true);
+        return send({ id, result: { isError: true, content: [{ type: "text", text }] } });
       }
     }
     return send({ id, error: { code: -32601, message: `method not found: ${method}` } });
@@ -144,4 +154,4 @@ export function guardFromEnv() {
   return createGuard({ root, token, log, ...local });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) serve({ tools: createTools(guardFromEnv()) });
+if (process.argv[1] === fileURLToPath(import.meta.url)) serve({ tools: createTools(guardFromEnv()), replies: process.env.UB_E2E_REPLIES || null });
