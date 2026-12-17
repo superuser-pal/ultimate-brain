@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// CC-140: writes the synthetic world of fixture.mjs at a given as_of. Called by make-sandbox.sh.
-//   build-fixture.mjs write <brain dir> <notion dir> <as_of>   the notes (into a brain made by `brain init`), brain.json's
-//                                                              modules and Notion ids, and <notion dir>/state.json
-//   build-fixture.mjs commit <brain dir> <as_of>               commits the brain with dated history: the brain's own
-//                                                              files first, then each note on its `created` day, then
-//                                                              the generated files (views, index, log) on the day before as_of
-//   build-fixture.mjs publish <notion dir> <render.json>       what a publish does to Notion: each rendered item's
-//                                                              properties and toggle sections onto its page in the state, so
-//                                                              the state holds what the brain records as published
-//   build-fixture.mjs times <as_of>                            prints the init and publish timestamps (for --now)
-// Dates in the output are as_of plus fixture.mjs's day offsets; nothing else changes with as_of.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -46,7 +35,6 @@ function note(path, front, body) {
   return { path, text: `${lines.join("\n")}\n---\n${body}` };
 }
 
-// The notes, each with the day (offset) it was created.
 function notes() {
   const out = [];
   const snapshot = stamp(-1, "08:00:00");
@@ -119,8 +107,6 @@ function notionState() {
     [db("orgs")]: { name: "Orgs", properties: { ...base, Relationship: sel(["Client", "Prospect", "Partner", "Supplier", "Employer", "Other"]), Archived: { type: "checkbox" } } },
     [db("decisions")]: { name: "Decisions", properties: { ...base, Date: { type: "date" }, Project: r, Area: r, "Decided In": r } },
     [db("questions")]: { name: "Questions", properties: { ...base, Status: sel(["Open", "Answered", "Dropped"]), Area: r, Project: r } },
-    // Review and Inbox as docs/notion-space-design.md §3.10 and §3.11 have them in 0.10.0 (migration 0022's Kind options
-    // included), so CC-110 can decide a Suggestion row ("Your call") and an Inbox capture can carry Brain Status.
     [db("review")]: { name: "Review", properties: { ...base, Kind: sel(["Update Fact", "Add To Note", "Update Body", "Add Link", "Supersede", "Contradiction", "Merge", "New Item", "Review Notes", "Answer", "Notion Change", "Set Field"]),
       Type: { type: "formula" }, Area: r, About: { type: "rich_text" }, "About Page": { type: "url" }, Now: { type: "rich_text" }, Proposed: { type: "rich_text" }, Why: { type: "rich_text" },
       "Source Meeting": r, "Your call": sel(["Approve", "Reject", "Fix"]), "What to fix": { type: "rich_text" }, State: sel(["Pending", "Applied", "Closed"]) } },
@@ -165,8 +151,6 @@ function write(brain, notion, asOf) {
   cfg.modules = { domains: true, knowledge: true, orgs: true, documents: true, reports: true, tasks: true, planning: true };
   for (const k of Object.keys(DB)) if (k !== "tasks") cfg.notion.databases[k] = db(k);
   cfg.notion.tasks.database = db("tasks");
-  // notion-sim shows Tasks · Status as a select (no option groups), so the mapping says so too (CC-110: runners saw
-  // `status_type: status` beside a select and had to guess the groups).
   cfg.notion.tasks.status_type = "select";
   writeFileSync(cfgPath, `${JSON.stringify(cfg, null, 2)}\n`);
   for (const n of notes()) { mkdirSync(dirname(join(brain, n.path)), { recursive: true }); writeFileSync(join(brain, n.path), n.text); }
@@ -174,8 +158,6 @@ function write(brain, notion, asOf) {
   writeFileSync(join(notion, "state.json"), JSON.stringify(notionState(), null, 2));
 }
 
-// The brain's first day (the day before its oldest note) and the publish, the day before as_of: the clock
-// make-sandbox.sh gives the CLI with --now, so its log and timestamps match the history.
 const firstDay = () => Math.min(...notes().map((n) => n.day)) - 1;
 function times(asOf) { AS_OF = asOf; console.log(`${stamp(firstDay())} ${stamp(-1, "08:00:00")}`); }
 
@@ -199,8 +181,6 @@ function commit(brain, asOf) {
   git(["commit", "-q", "-m", "publish: sandbox"], stamp(-1, "08:00:00"));
 }
 
-// The publish, as the brain-sync skill would do it through the MCP; last_edited stays the fixture's date, so the
-// pages keep their history (a publish is not your edit).
 function publish(notion, renderFile) {
   const file = join(notion, "state.json");
   const st = JSON.parse(readFileSync(file, "utf8"));

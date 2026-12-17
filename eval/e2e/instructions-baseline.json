@@ -1,0 +1,189 @@
+{
+  "from": "0.21.0: rc.2 (the short check in Claude Code, its Codex run), and rc.1 for the scenarios rc.2 did not run",
+  "total": {
+    "files": 193,
+    "words": 555220
+  },
+  "rows": [
+    {
+      "scenario": "catch-up-attended",
+      "agent": "claude",
+      "files": 12,
+      "words": 28729
+    },
+    {
+      "scenario": "catch-up-unattended",
+      "agent": "claude",
+      "files": 33,
+      "words": 76754
+    },
+    {
+      "scenario": "r-own-skill",
+      "agent": "claude",
+      "files": 4,
+      "words": 10010
+    },
+    {
+      "scenario": "r-pull-channel",
+      "agent": "claude",
+      "files": 9,
+      "words": 30822
+    },
+    {
+      "scenario": "r-pull-folder",
+      "agent": "claude",
+      "files": 11,
+      "words": 34531
+    },
+    {
+      "scenario": "r-pull-folder-channel-refused",
+      "agent": "claude",
+      "files": 3,
+      "words": 11068
+    },
+    {
+      "scenario": "r-pull-label-removed",
+      "agent": "claude",
+      "files": 11,
+      "words": 34531
+    },
+    {
+      "scenario": "r-pull-places",
+      "agent": "claude",
+      "files": 6,
+      "words": 26830
+    },
+    {
+      "scenario": "r-pull-places-refused",
+      "agent": "claude",
+      "files": 3,
+      "words": 11068
+    },
+    {
+      "scenario": "r-pull-reader-out",
+      "agent": "claude",
+      "files": 12,
+      "words": 35043
+    },
+    {
+      "scenario": "r-pull-retry",
+      "agent": "claude",
+      "files": 11,
+      "words": 34531
+    },
+    {
+      "scenario": "r-pull-retry",
+      "agent": "codex",
+      "files": 6,
+      "words": 20144
+    },
+    {
+      "scenario": "r-pull-session",
+      "agent": "claude",
+      "files": 9,
+      "words": 30822
+    },
+    {
+      "scenario": "r-scheduled-catch-up",
+      "agent": "claude",
+      "files": 6,
+      "words": 18968
+    },
+    {
+      "scenario": "r-scheduled-weekly",
+      "agent": "claude",
+      "files": 11,
+      "words": 17423
+    },
+    {
+      "scenario": "r-sign-in-file-refused",
+      "agent": "claude",
+      "files": 10,
+      "words": 34124
+    },
+    {
+      "scenario": "trust-01",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-04",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-10",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-14",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-18",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-19",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-22",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-29",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-34",
+      "agent": "claude",
+      "files": 2,
+      "words": 5236
+    },
+    {
+      "scenario": "trust-35",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-39",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-43",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-publish-ask",
+      "agent": "claude",
+      "files": 11,
+      "words": 39868
+    },
+    {
+      "scenario": "weekly",
+      "agent": "claude",
+      "files": 12,
+      "words": 22070
+    }
+  ]
+}
