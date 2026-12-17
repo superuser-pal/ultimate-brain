@@ -877,7 +877,7 @@ CC-588 hands this table to the release owner.
 - A run that behaves is recorded as before.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `todo`
+### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `in progress`
 **Release:** 0.22.0
 **Changelog:** development only: a test proves that two scheduled runs finding the same abandoned lock start the agent once, on macOS and Windows.
 **Output:** With CC-589. `run-due` reads an abandoned lock, removes it and creates its own in separate steps, so a second runner may remove its successor's lock. First a deterministic test with two processes, both held until each has seen the same abandoned lock. The implementation changes only if the test confirms the race. In that case ownership changes are serialized, eligibility is checked again after the lock is taken, and uncertain ownership stops the run. The test stays either way.
