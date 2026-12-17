@@ -38,7 +38,7 @@ import { planTaskDocument, type TaskDocumentRequest } from "./task-documents.ts"
 import { byPage, newTaskArea, planTaskArea, type PlannedCreate, type TaskArea, type TaskAreaUnset } from "./task-areas.ts";
 import { changeText, dayMonthYear, NOTION_PROPERTY, notionValueWords } from "./weekly-record.ts";
 import { readState, type RowSlot } from "./weekly-state.ts";
-import { localNotes, restsOnLocal, type LocalNotes } from "./reach.ts";
+import { localNotes, namingLocal, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { viewLinks } from "./report-body.ts";
 
 export const DATABASES = ["domains", "areas", "goals", "key_results", "projects", "people", "orgs", "decisions", "questions", "documents", "review", "inbox", "tasks"] as const;
@@ -1356,10 +1356,8 @@ function taskWorkspace(brain: Workspace, targetId: string | undefined, input: un
   const { workspace, local } = outbound(brain);
   if (local.none) return workspace;
   if (local.has(targetId)) throw new BrainError("INPUT_INVALID", `${targetId} stays on your computer (reach: local), so no task in Notion is made from it: one you want anyway is a --direct task, in your words`);
-  const stays = "names a note that stays on your computer (reach: local)";
   const items = isRecord(input) && Array.isArray(input.items) ? input.items : [];
-  assertNoProblems(items.flatMap((item, index) => (isRecord(item) ? Object.entries(item) : []).flatMap(([key, value]) =>
-    Array.isArray(value) ? value.flatMap((entry, at) => (local.names(entry) ? [{ pointer: `/items/${index}/${key}/${at}`, message: stays }] : [])) : local.names(value) ? [{ pointer: `/items/${index}/${key}`, message: stays }] : [])));
+  assertNoProblems(items.flatMap((item, index) => (isRecord(item) ? namingLocal(local, item, `/items/${index}`) : [])));
   return workspace;
 }
 
