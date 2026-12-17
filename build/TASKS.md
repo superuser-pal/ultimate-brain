@@ -886,7 +886,7 @@ CC-588 hands this table to the release owner.
 - If the code changed, tests cover the second check of eligibility and the stop on uncertain ownership.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-591 · One rule says when an Inbox title is empty (AR-05) · `todo`
+### CC-591 · One rule says when an Inbox title is empty (AR-05) · `in progress`
 **Release:** 0.22.0
 **Changelog:** An Inbox row with only a default title is treated the same when it is marked Ready, taken in and written as a note, whatever spaces its title holds.
 **Output:** `src/lib/ready-inputs.ts` and `src/lib/note-new.ts` each keep their own list of default names and compare differently. One shared classifier serves Ready detection, empty captures and note creation. It normalizes whitespace only to compare, so original titles, meaningful text and attachments are kept. Contract in `spec/capture-and-review.md` §8, with the rule of [0154](../decisions/0154-an-unnamed-capture-is-known-by-its-row.md) unchanged. The default names sit in one list that CC-530's manifest can label and CC-354 can extend with Spanish.
