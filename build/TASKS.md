@@ -426,7 +426,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** words only, as CC-382 was 0.20.0's: the README, `docs/setup.md`, the Everyday Guide and How it works gain what a user needs for each user-facing row of 0.22.0, by its trigger words and one example each (CC-541, CC-629, CC-630, CC-531, CC-542, CC-589, CC-592, CC-636). The line that a scheduled run in Codex isn't ready stays until 0.23.0 (0144 §5). If the second CC-528 PR adds a step for the person (their own Notion token, if 0015 is amended), it goes here with what it costs them (0104 §4) and the same steps on macOS and Windows. English only: 0.24.0 translates. A row that leaves 0.22.0 takes its guide lines with it.
 **Acceptance:** each user-facing row of 0.22.0 is findable in the guides by its trigger words (a table in the PR); no guide promises what the contracts don't define or names a later release's feature as present; a template change reaches an existing brain through `brain upgrade` without touching the user's own lines (a test or the upgrade's dry run in the PR); relative links resolve; the leak and PR format checks pass.
 
-### CC-640 · Locks around the run's records (#688, #646, #640) · `todo`
+### CC-640 · Locks around the run's records (#688, #646, #640) · `in progress`
 **Release:** 0.22.0
 **Changelog:** Two brain commands that write the same run record at the same moment no longer lose one of the writes.
 **Output:** from three review findings of one family, beside CC-590 and on its worker, contract first in the spec of each record. Placed by CC-528's scope review (2026-12-17).
