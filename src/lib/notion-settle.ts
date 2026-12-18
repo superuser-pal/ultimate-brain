@@ -1,6 +1,6 @@
 import { isRecord } from "./input.ts";
 import { ok, type Reader } from "./notion-read.ts";
-import { openWriteRecord, readValue, sameField, type OpenWrite } from "./notion-write.ts";
+import { isTaskWrite, openWriteRecord, readValue, sameField, type OpenWrite } from "./notion-write.ts";
 
 export type Placement = "sent" | "before" | "other" | "absent" | "unreadable";
 export type Outcome = "written" | "not-written" | "part-written" | "edited" | "unclear" | "gone" | "duplicate";
@@ -101,7 +101,7 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
     return found;
   }
 
-  for (const open of record.open()) {
+  for (const open of record.open().filter((entry) => !isTaskWrite(entry))) {
     const left = (reason: LeftWrite["reason"]): void => { settled.settled.push({ write: open.write, id: open.note, result: "left", reason }); };
     const sending = open.sending;
     if (sending === null) { left("NOT_READ"); continue; }

@@ -1,0 +1,419 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
+import { runCli } from "../src/cli.ts";
+import { WRITES_PATH } from "../src/lib/notion-write.ts";
+import type { SecureStore } from "../src/lib/secure-store.ts";
+import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { SENDS_PATH } from "../src/lib/task-sends.ts";
+import { agreeAllNotes, fixtureCopy, testPackageRoot } from "./helpers.ts";
+
+const NOW = "2026-12-10T09:00:00Z";
+const TASKS = "a1000000-0000-4000-8000-00000000000b";
+const TASKS_SOURCE = "f1000000-0000-4000-8000-00000000000b";
+const MEETING = "3c4d5e6f-7a8b-4c0d-9e2f-3a4b5c6d7e8f";
+const AREA = "1a2b3c4d-5e6f-4a8b-9c0d-1e2f3a4b5c6d";
+const PROJECT = "2b3c4d5e-6f7a-4b9c-8d1e-2f3a4b5c6d7e";
+const INBOX_ROW = "4e5f6a7b-8c9d-4e0f-8a1b-2c3d4e5f6a7b";
+const MTG = "mtg-8c4n2p7w";
+const SRC = "src-5q8w2e4r";
+const SESSIONS: Array<[string, NodeJS.ProcessEnv]> = [["a session", {}], ["a scheduled run", { UB_RUN_JOB: "catch-up", UB_RUN_SLOT: NOW, UB_RUN_ID: "run-7k2m9q4x" }]];
+
+const rt = (value: string) => [{ type: "text", text: { content: value }, plain_text: value }];
+const tasksSchema = { Name: { id: "title", type: "title" }, Status: { id: "sta", type: "select" }, Due: { id: "due", type: "date" }, Project: { id: "prj", type: "relation" }, Area: { id: "ara", type: "relation" }, Meeting: { id: "mtg", type: "relation" }, Source: { id: "src", type: "relation" }, "Brain ID": { id: "bid", type: "rich_text" } };
+
+interface Page { object: "page"; id: string; created_time: string; last_edited_time: string; in_trash: boolean; archived: boolean; parent: Record<string, unknown>; properties: Record<string, any> }
+interface Call { method: string; path: string; body: any }
+type Forced = "drop" | "lost" | { status: number; body?: unknown } | null;
+interface StandIn { base: string; pages: Map<string, Page>; calls: Call[]; answer: ((call: Call) => Forced) | null; made: number }
+
+const minute = (): string => `${new Date().toISOString().slice(0, 16)}:00.000Z`;
+
+function value(type: string, given: any): Record<string, unknown> {
+  if (type === "title" || type === "rich_text") return { [type]: (given?.[type] ?? []).map((part: any) => ({ ...part, plain_text: part.text?.content ?? "" })) };
+  if (type === "relation") return { relation: given?.relation ?? [], has_more: false };
+  return { [type]: given?.[type] ?? null };
+}
+
+function plant(state: StandIn, properties: Record<string, any>, created = minute()): Page {
+  state.made += 1;
+  const id = `d0000000-0000-4000-8000-${String(state.made).padStart(12, "0")}`;
+  const page: Page = {
+    object: "page", id, created_time: created, last_edited_time: created, in_trash: false, archived: false, parent: { type: "data_source_id", data_source_id: TASKS_SOURCE },
+    properties: Object.fromEntries(Object.entries(tasksSchema).map(([name, column]) => [name, { id: column.id, type: column.type, ...value(column.type, properties[name]) }])),
+  };
+  state.pages.set(id, page);
+  return page;
+}
+
+function handle(state: StandIn, call: Call): { status: number; body: unknown } {
+  let m = /^\/databases\/([^/]+)$/.exec(call.path);
+  if (m && call.method === "GET") return { status: 200, body: { object: "database", id: m[1], data_sources: [{ id: `f${m[1]!.slice(1)}` }] } };
+  m = /^\/data_sources\/([^/]+)$/.exec(call.path);
+  if (m && call.method === "GET") return { status: 200, body: { object: "data_source", id: m[1], properties: Object.fromEntries(Object.entries(tasksSchema).map(([name, p]) => [name, { ...p, name }])) } };
+  m = /^\/data_sources\/([^/]+)\/query$/.exec(call.path);
+  if (m && call.method === "POST") {
+    const window = call.body?.filter?.and ?? [];
+    const from = Date.parse(window[0]?.created_time?.on_or_after ?? "1970-01-01T00:00:00Z");
+    const to = Date.parse(window[1]?.created_time?.on_or_before ?? "2999-01-01T00:00:00Z");
+    const results = [...state.pages.values()].filter((page) => page.parent.data_source_id === m![1] && !page.in_trash && Date.parse(page.created_time) >= from && Date.parse(page.created_time) <= to);
+    return { status: 200, body: { object: "list", results, has_more: false, next_cursor: null } };
+  }
+  if (call.path === "/pages" && call.method === "POST") {
+    const page = plant(state, call.body.properties);
+    return { status: 200, body: page };
+  }
+  m = /^\/pages\/([^/]+)$/.exec(call.path);
+  if (m && call.method === "GET") { const page = state.pages.get(m[1]!); return page ? { status: 200, body: page } : { status: 404, body: { object: "error", code: "object_not_found" } }; }
+  return { status: 400, body: { object: "error", code: "invalid_request_url" } };
+}
+
+async function standIn(context: TestContext): Promise<StandIn> {
+  const state: StandIn = { base: "", pages: new Map(), calls: [], answer: null, made: 0 };
+  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const call: Call = { method: request.method ?? "", path: (request.url ?? "").replace(/^\/v1/, "").split("?")[0]!, body: raw === "" ? undefined : JSON.parse(raw) };
+      state.calls.push(call);
+      const forced = state.answer?.(call) ?? null;
+      if (forced === "drop") { handle(state, call); request.socket.destroy(); return; }
+      if (forced === "lost") { request.socket.destroy(); return; }
+      const answer = forced ?? handle(state, call);
+      response.writeHead(answer.status, { "content-type": "application/json" });
+      response.end(JSON.stringify(answer.body ?? { object: "error", status: answer.status, code: "forced" }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  context.after(() => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); }));
+  const address = server.address();
+  state.base = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}/v1`;
+  return state;
+}
+
+const creates = (state: StandIn) => state.calls.filter((call) => call.method === "POST" && call.path === "/pages");
+
+const emptyStore: SecureStore = {
+  available: true,
+  async prompt() { return { problem: "empty", copyLeft: null }; },
+  async read() { return null; },
+  async presence() { return "missing"; },
+  async remove() { return { removed: false, message: "" }; },
+};
+
+async function fileOf(dir: string, id: string): Promise<string> {
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(".md") || entry.parentPath.includes(".git")) continue;
+    const path = join(entry.parentPath, entry.name);
+    if ((await readFile(path, "utf8")).startsWith(`---\nid: ${id}\n`)) return path;
+  }
+  throw new Error(`no note ${id}`);
+}
+
+async function brainCopy(context: TestContext): Promise<{ dir: string; home: string; run: string }> {
+  const dir = await realpath(await fixtureCopy(context));
+  const home = await realpath(await mkdtemp(join(tmpdir(), "sync-sends-home-")));
+  const run = await realpath(await mkdtemp(join(tmpdir(), "sync-sends-run-")));
+  context.after(async () => { await rm(home, { recursive: true, force: true }); await rm(run, { recursive: true, force: true }); });
+  return { dir, home, run };
+}
+
+async function cli(dir: string, home: string, args: string[], env: NodeJS.ProcessEnv = {}) {
+  setInstalledProductRootForTests(await testPackageRoot());
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await runCli([...args, "--brain", dir, "--now", NOW, "--json"], {
+    io: { stdout: { write: (text) => out.push(String(text)) }, stderr: { write: (text) => err.push(String(text)) } },
+    env: { PATH: process.env.PATH, ...env }, homeDirectory: home, secureStore: emptyStore,
+  });
+  const text = out.join("");
+  return { code, json: text === "" ? null : JSON.parse(text), text: text + err.join("") };
+}
+
+async function input(run: string, value: unknown): Promise<string> {
+  const file = join(run, `input-${Math.random().toString(36).slice(2)}.json`);
+  await writeFile(file, JSON.stringify(value));
+  return file;
+}
+
+async function keep(dir: string, home: string, run: string, items: unknown[], form: string[] = ["--meeting", MTG]) {
+  const kept = await cli(dir, home, ["sync", "tasks", ...form, "--input", await input(run, { items }), "--keep"]);
+  assert.equal(kept.code, 0, kept.text);
+  return kept;
+}
+
+const sends = (dir: string): Array<Record<string, any>> => {
+  try {
+    return JSON.parse(readFileSync(join(dir, SENDS_PATH), "utf8")).sends;
+  } catch {
+    return [];
+  }
+};
+
+const recordLines = (dir: string): Array<Record<string, any>> => {
+  try {
+    return readFileSync(join(dir, WRITES_PATH), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+};
+
+async function age(dir: string, notion: StandIn, minutes: number): Promise<void> {
+  const shift = (time: string) => new Date(Date.parse(time) - minutes * 60_000).toISOString();
+  const lines = recordLines(dir).map((line) => (line.event === "sending" ? { ...line, at: shift(line.at) } : line));
+  await writeFile(join(dir, WRITES_PATH), lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+  for (const page of notion.pages.values()) page.created_time = shift(page.created_time);
+}
+
+const meetingTasks = async (dir: string): Promise<string> => /\ntasks: (.*)\n/.exec(await readFile(await fileOf(dir, MTG), "utf8"))?.[1] ?? "";
+const publish = (dir: string, home: string, notion: StandIn, env: NodeJS.ProcessEnv) => cli(dir, home, ["sync", "publish", "--tasks"], { UB_TEST_NOTION_API: notion.base, ...env });
+const titleOf = (page: Page): string => page.properties.Name.title.map((part: any) => part.plain_text).join("");
+
+for (const [label, env] of SESSIONS) {
+  test(`${label}: tasks kept by a run that stopped before publishing are each made once by a later publication (#624)`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    const kept = await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue", due: "2026-12-12" }]);
+    assert.deepEqual(kept.json.data.items[0].pending_relations, []);
+    assert.deepEqual(kept.json.data.kept, [`task/${MTG}/1`, `task/${MTG}/2`]);
+    assert.deepEqual(sends(dir).map((entry) => entry.state), ["ready", "ready"]);
+    const first = await publish(dir, home, notion, env);
+    assert.equal(first.code, 0, first.text);
+    assert.deepEqual(first.json.data.tasks.items.map((item: any) => item.result), ["written", "written"]);
+    assert.equal(creates(notion).length, 2);
+    const made = [...notion.pages.values()];
+    assert.deepEqual(made.map(titleOf), ["Send Ana the deck", "Book the venue"]);
+    assert.deepEqual(made[0]!.properties.Meeting.relation, [{ id: MEETING }]);
+    assert.deepEqual(made[0]!.properties.Area.relation, [{ id: AREA }]);
+    assert.deepEqual(made[0]!.properties.Project.relation, [{ id: PROJECT }]);
+    assert.equal(made[0]!.properties["Brain ID"].rich_text[0].plain_text, MTG);
+    for (const page of made) assert.match(await meetingTasks(dir), new RegExp(page.id));
+    assert.deepEqual(sends(dir), []);
+    const second = await publish(dir, home, notion, env);
+    assert.equal(second.code, 0, second.text);
+    assert.equal(creates(notion).length, 2, "a second publication makes nothing again");
+    assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "written", "sending", "written"]);
+  });
+
+  test(`${label}: a lost reply with the task in Notion is recorded with no second create; one Notion didn't take is sent again`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+    let posts = 0;
+    notion.answer = (call) => call.path === "/pages" && call.method === "POST" ? (++posts === 1 ? "drop" : { status: 502 }) : null;
+    const first = await publish(dir, home, notion, env);
+    assert.equal(first.code, 1);
+    assert.deepEqual(first.json.data.tasks.items.map((item: any) => item.result), ["unknown", "unknown"]);
+    assert.equal(notion.pages.size, 1);
+    assert.deepEqual(sends(dir).map((entry) => entry.state), ["sending", "sending"]);
+    notion.answer = null;
+    const young = await publish(dir, home, notion, env);
+    assert.equal(young.code, 1);
+    assert.deepEqual(young.json.data.tasks.settled.map((entry: any) => [entry.outcome, entry.reason ?? null]), [["written", null], ["left", "RECENT"]], "a create not found yet stays unknown while its send is under 10 minutes old");
+    assert.equal(creates(notion).length, 2);
+    await age(dir, notion, 11);
+    const second = await publish(dir, home, notion, env);
+    assert.equal(second.code, 0, second.text);
+    assert.deepEqual(second.json.data.tasks.settled.map((entry: any) => entry.outcome), ["not-written"]);
+    assert.equal(creates(notion).length, 3, "the one Notion didn't take is sent once more, and the one it took isn't");
+    assert.deepEqual([...notion.pages.values()].map(titleOf), ["Send Ana the deck", "Book the venue"]);
+    assert.equal((await meetingTasks(dir)).split(",").length, 3);
+    assert.deepEqual(sends(dir), []);
+  });
+
+  test(`${label}: a task you renamed is unsure, makes nothing, and your answer records it or sends it again`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+    notion.answer = (call) => call.path === "/pages" && call.method === "POST" ? "drop" : null;
+    await publish(dir, home, notion, env);
+    const [deck, venue] = [...notion.pages.values()];
+    deck!.properties.Name.title = rt("Deck for Ana");
+    venue!.properties.Name.title = rt("Venue booked?");
+    notion.answer = null;
+    const second = await publish(dir, home, notion, env);
+    assert.equal(second.code, 1);
+    assert.deepEqual(second.json.data.tasks.settled.map((entry: any) => entry.outcome), ["unsure", "unsure"]);
+    assert.equal(creates(notion).length, 2, "nothing is made for an unsure task");
+    assert.deepEqual(sends(dir).map((entry) => entry.state), ["unsure", "unsure"]);
+    const listed = await cli(dir, home, ["sync", "sends"], env);
+    assert.equal(listed.json.data.summary.unsure, 2);
+    assert.deepEqual(listed.json.data.sends[0].candidates.map((candidate: any) => candidate.title).sort(), ["Deck for Ana", "Venue booked?"]);
+    if (env.UB_RUN_JOB !== undefined) {
+      const refused = await cli(dir, home, ["sync", "sends", "--answer", `task/${MTG}/1`, "--yes", deck!.id], env);
+      assert.equal(refused.json.error.code, "NOT_IN_A_JOB");
+      assert.deepEqual(sends(dir).map((entry) => entry.state), ["unsure", "unsure"]);
+      return;
+    }
+    const yes = await cli(dir, home, ["sync", "sends", "--answer", `task/${MTG}/1`, "--yes", deck!.id]);
+    assert.equal(yes.code, 0, yes.text);
+    assert.match(await meetingTasks(dir), new RegExp(deck!.id));
+    const wrong = await cli(dir, home, ["sync", "sends", "--answer", `task/${MTG}/2`, "--yes", deck!.id]);
+    assert.equal(wrong.json.error.code, "INPUT_INVALID");
+    const no = await cli(dir, home, ["sync", "sends", "--answer", `task/${MTG}/2`, "--no"]);
+    assert.equal(no.code, 0, no.text);
+    assert.deepEqual(sends(dir).map((entry) => entry.state), ["ready"]);
+    const third = await publish(dir, home, notion, env);
+    assert.equal(third.code, 0, third.text);
+    assert.equal(creates(notion).length, 3);
+    assert.deepEqual(sends(dir), []);
+  });
+
+  test(`${label}: a row with the same title and no backlink never settles a create, and a query not read whole leaves it unsettled`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    await keep(dir, home, run, [{ title: "Send Ana the deck" }]);
+    notion.answer = (call) => call.path === "/pages" && call.method === "POST" ? { status: 502 } : null;
+    await publish(dir, home, notion, env);
+    const stranger = plant(notion, { Name: { title: rt("Send Ana the deck") }, "Brain ID": { rich_text: rt("src-9z9z9z9z") } });
+    notion.answer = (call) => call.path.endsWith("/query") ? { status: 400 } : null;
+    const unread = await publish(dir, home, notion, env);
+    assert.equal(unread.code, 1);
+    assert.deepEqual(unread.json.data.tasks.settled.map((entry: any) => [entry.outcome, entry.reason]), [["left", "NOT_READ"]]);
+    assert.equal(creates(notion).length, 1);
+    assert.deepEqual(sends(dir).map((entry) => entry.state), ["sending"]);
+    notion.answer = null;
+    await age(dir, notion, 11);
+    const settled = await publish(dir, home, notion, env);
+    assert.equal(settled.code, 0, settled.text);
+    assert.deepEqual(settled.json.data.tasks.settled.map((entry: any) => entry.outcome), ["not-written"]);
+    assert.equal(creates(notion).length, 2);
+    assert.doesNotMatch(await meetingTasks(dir), new RegExp(stranger.id));
+  });
+}
+
+test("a task whose Area isn't in Notion yet waits for it and is made with its Area (#718)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const area = await fileOf(dir, "area-2m7c4h8n");
+  const published = await readFile(area, "utf8");
+  await writeFile(area, published.replace(`notion: ${AREA}\n`, ""));
+  await agreeAllNotes(dir);
+  const kept = await keep(dir, home, run, [{ title: "Send Ana the deck" }]);
+  assert.deepEqual(kept.json.data.items[0].pending_relations, [{ property: "Area", ids: ["area-2m7c4h8n"] }]);
+  const waiting = await publish(dir, home, notion, {});
+  assert.equal(waiting.code, 0, waiting.text);
+  assert.deepEqual(waiting.json.data.tasks.items.map((item: any) => [item.result, item.waiting]), [["waiting", "relations"]]);
+  assert.equal(creates(notion).length, 0);
+  await writeFile(area, published);
+  await agreeAllNotes(dir);
+  const made = await publish(dir, home, notion, {});
+  assert.equal(made.code, 0, made.text);
+  assert.deepEqual([...notion.pages.values()][0]!.properties.Area.relation, [{ id: AREA }]);
+});
+
+test("a selected input's kept tasks are made at its first publish, with their task_items (#661)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await writeFile(join(dir, "sources", "notion", "2026-12-08-supplier-email.md"), [
+    "---", `id: ${SRC}`, "type: source", "title: Supplier email", "kind: email", "source_key: notion:5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c",
+    "content_hash: sha256:1111111111111111111111111111111111111111111111111111111111111111", "captured: 2026-12-08T10:00:00Z", "created: 2026-12-08", "updated: 2026-12-08",
+    "extract: true", "selection:", "  - id: s1.i1", "    effective: use", "  - id: s1.i2", "    effective: exclude", `notion: ${INBOX_ROW}`, "---",
+    "<!-- passage ¶1 item s1.i1 -->", "Please confirm the delivery date by Friday.", "",
+  ].join("\n"));
+  await agreeAllNotes(dir);
+  const kept = await keep(dir, home, run, [{ title: "Confirm the delivery date", item: "s1.i1" }], ["--source", SRC]);
+  assert.deepEqual(kept.json.data.kept, [`task/${SRC}/1`]);
+  const made = await publish(dir, home, notion, {});
+  assert.equal(made.code, 0, made.text);
+  const page = [...notion.pages.values()][0]!;
+  const note = await readFile(join(dir, "sources", "notion", "2026-12-08-supplier-email.md"), "utf8");
+  assert.match(note, new RegExp(`tasks: \\[${page.id}\\]`));
+  assert.match(note, new RegExp(`s1\\.i1: ${page.id}`));
+  assert.deepEqual(page.properties.Source.relation, []);
+});
+
+test("an item excluded after it was kept is dropped and named, never made", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck", projects: ["prj-9x4t1b7e"] }]);
+  await rm(await fileOf(dir, "prj-9x4t1b7e"));
+  await agreeAllNotes(dir);
+  const dropped = await publish(dir, home, notion, {});
+  assert.equal(dropped.code, 1);
+  assert.deepEqual(dropped.json.data.tasks.items.map((item: any) => [item.result, item.code]), [["dropped", "UNKNOWN_ID"]]);
+  assert.equal(creates(notion).length, 0);
+  assert.deepEqual(sends(dir), []);
+});
+
+test("with no token the agent takes the kept tasks, reports each end, and settles a lost reply from the rows it read, as the program would", async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+  const refused = await cli(dir, home, ["sync", "publish", "--tasks"]);
+  assert.equal(refused.json.error.code, "NOTION_TOKEN_NOT_IN_USE");
+  const started = await cli(dir, home, ["sync", "sends", "--start"]);
+  assert.equal(started.code, 0, started.text);
+  const [deck, venue] = started.json.data.started;
+  assert.equal(deck.properties.Name.value, "Send Ana the deck");
+  assert.deepEqual(deck.properties.Meeting.value, [MEETING]);
+  assert.deepEqual(sends(dir).map((entry) => entry.state), ["sending", "sending"]);
+  const PAGE = "e0000000-0000-4000-8000-000000000001";
+  const ended = await cli(dir, home, ["sync", "sends", "--end", deck.key, "--write", deck.write, "--page", PAGE]);
+  assert.equal(ended.code, 0, ended.text);
+  assert.match(await meetingTasks(dir), new RegExp(PAGE));
+  const unknown = await cli(dir, home, ["sync", "sends", "--end", venue.key, "--write", venue.write, "--unknown"]);
+  assert.equal(unknown.code, 0, unknown.text);
+  const blocked = await cli(dir, home, ["sync", "sends", "--start"]);
+  assert.equal(blocked.code, 1);
+  assert.equal(blocked.json.data.settle_first[0].key, venue.key);
+  const look = blocked.json.data.settle_first[0].look;
+  assert.equal(look.database_id, TASKS);
+  const VENUE = "e0000000-0000-4000-8000-000000000002";
+  const rows = { complete: true, rows: [
+    { page_id: PAGE, created_time: look.created_from, properties: { Name: "Send Ana the deck", "Brain ID": MTG, Meeting: [MEETING] } },
+    { page_id: VENUE, created_time: look.created_from, properties: { Name: "Book the venue", "Brain ID": MTG, Meeting: [MEETING] } },
+  ] };
+  const settled = await cli(dir, home, ["sync", "sends", "--settle", venue.key, "--rows", await input(run, rows)]);
+  assert.equal(settled.code, 0, settled.text);
+  assert.equal(settled.json.data.outcome, "written");
+  assert.equal(settled.json.data.page_id, VENUE);
+  assert.match(await meetingTasks(dir), new RegExp(VENUE));
+  assert.deepEqual(sends(dir), []);
+  const outside = await cli(dir, home, ["sync", "sends"]);
+  assert.equal(outside.json.data.sends.length, 0);
+});
+
+test("the agent's rows: a renamed task is unsure, a backlink it couldn't read is never written, and a reply not read whole settles nothing", async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }]);
+  const started = await cli(dir, home, ["sync", "sends", "--start"]);
+  const [deck] = started.json.data.started;
+  await cli(dir, home, ["sync", "sends", "--end", deck.key, "--write", deck.write, "--unknown"]);
+  const look = (await cli(dir, home, ["sync", "sends"])).json.data.sends[0].look;
+  const row = (properties: Record<string, unknown>) => ({ page_id: "e0000000-0000-4000-8000-000000000003", created_time: look.created_from, properties });
+  const partial = await cli(dir, home, ["sync", "sends", "--settle", deck.key, "--rows", await input(run, { complete: false, rows: [] })]);
+  assert.deepEqual([partial.code, partial.json.data.reason], [1, "NOT_READ"]);
+  const late = await cli(dir, home, ["sync", "sends", "--settle", deck.key, "--rows", await input(run, { complete: true, rows: [{ ...row({}), created_time: "2026-01-01T00:00:00.000Z" }] })]);
+  assert.equal(late.json.error.code, "INPUT_INVALID");
+  const unread = await cli(dir, home, ["sync", "sends", "--settle", deck.key, "--rows", await input(run, { complete: true, rows: [row({ Name: "Send Ana the deck" })] })]);
+  assert.equal(unread.json.data.outcome, "unsure");
+  assert.deepEqual(sends(dir).map((entry) => entry.state), ["unsure"]);
+});
+
+test("sync tasks --keep refuses a chat's task, and a note whose kept task is still out", async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  const direct = await cli(dir, home, ["sync", "tasks", "--direct", "--input", await input(run, { items: [{ title: "Call Ana" }] }), "--keep"]);
+  assert.equal(direct.json.error.code, "USAGE");
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }]);
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+  assert.deepEqual(sends(dir).map((entry) => entry.item.title), ["Send Ana the deck", "Book the venue"], "keeping again replaces the note's ready tasks");
+  await cli(dir, home, ["sync", "sends", "--start"]);
+  const again = await cli(dir, home, ["sync", "tasks", "--meeting", MTG, "--input", await input(run, { items: [{ title: "Other" }] }), "--keep"]);
+  assert.equal(again.json.error.code, "INPUT_NOT_SETTLED");
+  assert.equal(sends(dir).length, 2);
+});
+
+test("no token, header or authorization is in the send list or the write record", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }]);
+  await publish(dir, home, notion, {});
+  const files = [readFileSync(join(dir, WRITES_PATH), "utf8"), await readFile(join(dir, SENDS_PATH), "utf8")].join("\n");
+  assert.doesNotMatch(files, /ntn_|secret_|Bearer|authorization/i);
+});

@@ -66,7 +66,7 @@ export interface PublishRequest {
 interface Staged { name: string; type: string; value: unknown; before?: unknown }
 type Schema = Record<string, { id?: string; type?: string }>;
 
-const WRITABLE: Record<string, readonly string[]> = {
+export const WRITABLE: Record<string, readonly string[]> = {
   title: ["title"], rich_text: ["rich_text"], select: ["select", "status"], status: ["status"], checkbox: ["checkbox"],
   date: ["date"], relation: ["relation"], url: ["url"], number: ["number"], multi_select: ["multi_select"], email: ["email"],
 };
@@ -168,11 +168,15 @@ function editedBefore(page: Record<string, unknown>, readFrom: string | null): b
   return Number.isFinite(edited) && Number.isFinite(minute) && edited < minute;
 }
 
-export interface OpenWrite { write: string; note: string; event: string; at: string; page_id: string | null; sending: Record<string, unknown> | null }
+export interface OpenWrite { write: string; note: string; event: string; at: string; page_id: string | null; sending: Record<string, unknown> | null; last: Record<string, unknown> }
+
+export const isTaskWrite = (entry: OpenWrite): boolean => typeof entry.sending?.key === "string";
 
 export interface WriteRecord {
   unsettled(note: string): string | null;
   open(): OpenWrite[];
+  get(write: string): OpenWrite | undefined;
+  all(): OpenWrite[];
   add(line: Record<string, unknown>): Promise<void>;
 }
 
@@ -191,7 +195,7 @@ export async function openWriteRecord(root: string, now: () => Date): Promise<Wr
     const pageId = typeof entry.page_id === "string" ? entry.page_id : known?.page_id ?? null;
     last.set(write, {
       write, note: typeof entry.note === "string" ? entry.note : known?.note ?? "", event: String(entry.event), at: typeof entry.at === "string" ? entry.at : known?.at ?? "",
-      page_id: pageId, sending: entry.event === "sending" ? entry : known?.sending ?? null,
+      page_id: pageId, sending: entry.event === "sending" ? entry : known?.sending ?? null, last: entry,
     });
   };
   for (const line of text.split("\n")) {
@@ -209,11 +213,17 @@ export async function openWriteRecord(root: string, now: () => Date): Promise<Wr
   let ready = false;
   return {
     unsettled(note) {
-      for (const [write, entry] of last) if (entry.note === note && isOpen(entry)) return write;
+      for (const [write, entry] of last) if (entry.note === note && isOpen(entry) && !isTaskWrite(entry)) return write;
       return null;
     },
     open() {
       return [...last.values()].filter(isOpen);
+    },
+    get(write) {
+      return last.get(write);
+    },
+    all() {
+      return [...last.values()];
     },
     async add(line) {
       if (!ready) {
@@ -406,6 +416,6 @@ function payload(staged: readonly Staged[]): Record<string, unknown> {
   return Object.fromEntries(staged.map((field) => [field.name, notionValue(field.type, field.value)]));
 }
 
-function newWrite(): string {
+export function newWrite(): string {
   return `w-${randomUUID().replaceAll("-", "").slice(0, 16)}`;
 }
