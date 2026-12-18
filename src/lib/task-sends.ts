@@ -6,7 +6,7 @@ import { BrainError } from "./errors.ts";
 import { atomicWriteFile } from "./fs-safe.ts";
 import { isRecord } from "./input.ts";
 import { isOrphan, SENDS_FILE } from "./kept-orphans.ts";
-import { newWrite, readValue, type OpenWrite, type WriteRecord } from "./notion-write.ts";
+import { isTaskWrite, newWrite, readValue, type OpenWrite, type WriteRecord } from "./notion-write.ts";
 import { RUNS_DIR } from "./run-log.ts";
 import { record, renderQuestionTask, renderTasks } from "./sync.ts";
 import { formatTimestamp } from "./time.ts";
@@ -135,6 +135,7 @@ export function heldPages(workspace: Workspace, writes: WriteRecord): Set<string
 
 export function confirmedPage(entry: OpenWrite): string | null {
   const last = entry.last;
+  if (last.event === "body-written" && typeof last.page_id === "string") return last.page_id;
   if ((last.event === "written" || last.event === "found") && typeof entry.page_id === "string") return entry.page_id;
   if (last.event === "settled" && last.outcome === "written" && typeof last.page_id === "string") return last.page_id;
   if (last.event === "answered" && last.answer === "yes" && typeof last.page_id === "string") return last.page_id;
@@ -302,10 +303,10 @@ export async function noteSending(root: string, entries: SendEntry[], index: num
   return write;
 }
 
-export function sendingLine(rendered: Rendered, mapping: TasksMapping): Record<string, unknown> {
+export function sendingLine(rendered: Rendered, mapping: TasksMapping, item: Record<string, unknown>): Record<string, unknown> {
   const titleName = mapping.properties.title ?? "Name";
   return {
-    database_id: rendered.database_id, title: titleName, backlink: backlinkOf(rendered, mapping),
+    database_id: rendered.database_id, title: titleName, backlink: backlinkOf(rendered, mapping), ...(isRecord(item.body) ? { body: item.body } : {}),
     fields: Object.fromEntries(Object.entries(rendered.properties).map(([name, property]) => [name, { sent: property.value }])),
   };
 }
@@ -337,3 +338,43 @@ export function listing(entries: readonly SendEntry[], writes: WriteRecord, now:
   });
 }
 
+
+export interface WaitingBody { write: string; key: string; note: string; page_id: string; done_when?: string; notes?: string }
+
+export function bodyOf(write: OpenWrite): { done_when?: string; notes?: string } | null {
+  const body = write.sending?.body;
+  if (!isRecord(body)) return null;
+  const out: { done_when?: string; notes?: string } = {};
+  if (typeof body.done_when === "string") out.done_when = body.done_when;
+  if (typeof body.notes === "string") out.notes = body.notes;
+  return Object.keys(out).length === 0 ? null : out;
+}
+
+export function waitingBodies(writes: WriteRecord): WaitingBody[] {
+  const out: WaitingBody[] = [];
+  for (const write of writes.all()) {
+    const body = bodyOf(write);
+    const page = confirmedPage(write);
+    if (!isTaskWrite(write) || body === null || page === null || write.last.event === "body-written") continue;
+    out.push({ write: write.write, key: String(write.sending?.key), note: write.note, page_id: page, ...body });
+  }
+  return out;
+}
+
+export function bodyLines(bodies: readonly WaitingBody[]): string[] {
+  return bodies.map((body) => `${body.note}: the Scope of a task made in Notion waits to be written in a session (brain sync sends --body-written ${body.write} once it is)`);
+}
+
+export function checkBodies(items: unknown, keep: boolean): void {
+  if (!Array.isArray(items)) return;
+  items.forEach((item, index) => {
+    if (!isRecord(item) || item.body === undefined) return;
+    const pointer = `/items/${index}/body`;
+    if (!keep) throw new BrainError("INPUT_INVALID", "a task's body is kept only with --keep: write the body of a task made at once yourself", [{ pointer, message: "goes with --keep" }]);
+    const body = item.body;
+    const fields = isRecord(body) ? Object.entries(body) : [];
+    if (!isRecord(body) || fields.length === 0 || fields.some(([key, value]) => !["done_when", "notes"].includes(key) || typeof value !== "string" || value.trim() === "")) {
+      throw new BrainError("INPUT_INVALID", "a task's body holds done_when, notes or both, each a non-empty string", [{ pointer, message: "must be { done_when?, notes? } with at least one" }]);
+    }
+  });
+}

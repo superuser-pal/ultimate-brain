@@ -6,13 +6,14 @@ import { ok, type Reader } from "./notion-read.ts";
 import { isTaskWrite, notionValue, openWriteRecord, WRITABLE, type OpenWrite, type WriteRecord } from "./notion-write.ts";
 import {
   heldPages, judgeAll, judgingOf, lookWindow, noteSending, orphaned, readSends, reconcile, recordInNotes, renderEntry, rowFromPage, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
+  bodyLines, waitingBodies, type WaitingBody,
   type Judging, type Rendered, type SendEntry, type TaskOutcome, type TaskRow,
 } from "./task-sends.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface TaskSettled { key: string; write: string; outcome: TaskOutcome | "left"; page_id?: string | null; reason?: "RECENT" | "NOT_READ" }
 export interface TaskItem { key: string; note: string; result: "written" | "waiting" | "orphaned" | "unknown" | "refused" | "dropped" | "unsure" | "left"; page_id?: string; write?: string; waiting?: string; code?: string; message?: string; status?: number | null }
-export interface TasksReply { settled: TaskSettled[]; items: TaskItem[]; records: Array<Record<string, unknown>>; warnings: Warning[] }
+export interface TasksReply { bodies: WaitingBody[]; settled: TaskSettled[]; items: TaskItem[]; records: Array<Record<string, unknown>>; warnings: Warning[] }
 
 type Schema = Record<string, { type?: string }>;
 
@@ -104,7 +105,7 @@ export async function publishTasks(reader: Reader, root: string, workspace: Work
   const writes = await openWriteRecord(root, now);
   const sources: SourceCache = new Map();
   const mapping = tasksMapping(config);
-  const reply: TasksReply = { settled: [], items: [], records: [], warnings: [] };
+  const reply: TasksReply = { bodies: [], settled: [], items: [], records: [], warnings: [] };
   let entries = await readSends(root);
   const finish = async (): Promise<void> => {
     const done = reconcile(workspace, entries, writes);
@@ -134,13 +135,14 @@ export async function publishTasks(reader: Reader, root: string, workspace: Work
       if ("waiting" in rendered) { reply.items.push({ ...base, result: "waiting", waiting: rendered.waiting }); continue; }
       const source = await sourceOf(reader, sources, rendered.rendered.database_id);
       if (source === null) { reply.items.push({ ...base, result: "left" }); continue; }
-      const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping), now());
+      const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping, entry.item), now());
       reply.items.push(await createOne(reader, writes, source.source, payloadOf(rendered.rendered, source.schema), base, write));
     }
   } finally {
     entries = entries.filter((entry) => !dropped.has(entry.key));
     await finish();
   }
+  reply.bodies = waitingBodies(writes);
   return reply;
 }
 
@@ -181,5 +183,6 @@ export function taskLines(reply: TasksReply): string {
     else if (item.result === "waiting") lines.push(`${item.note}: a task waits for ${item.waiting === "note" ? "its note" : "its links to be published"}`);
     else lines.push(`${item.note}: a task ${item.result}${item.status === undefined || item.status === null ? "" : ` (${item.status})`}`);
   }
+  lines.push(...bodyLines(reply.bodies));
   return lines.map((line) => `${line}\n`).join("");
 }

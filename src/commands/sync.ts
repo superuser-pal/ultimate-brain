@@ -29,7 +29,7 @@ import { databaseId } from "../lib/modules.ts";
 import { notionAccess, notionCall, type NotionAccess } from "../lib/notion-token.ts";
 import { openWriteRecord, parsePublishRender, publishItems, type PublishResult } from "../lib/notion-write.ts";
 import { publishTasks, taskLines, type TasksReply } from "../lib/notion-tasks.ts";
-import { keepEntries, readSends, writeSends, type Form } from "../lib/task-sends.ts";
+import { checkBodies, keepEntries, readSends, writeSends, type Form } from "../lib/task-sends.ts";
 
 export const syncTrackedCommand: Command = {
   name: "sync tracked", usage: "brain sync tracked [--json]", summary: "List the tracked questions and their tasks' page ids, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
@@ -255,7 +255,7 @@ export const syncPublishCommand: Command = {
       const kept = items.reduce((sum, item) => sum + (item.kept ?? []).filter((entry) => entry.reason === "CHANGED_IN_NOTION" || entry.reason === "NO_BASELINE").length, 0);
       const waits = items.filter((item) => item.waiting !== undefined).length;
       return {
-        data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, settled: settlement.settled, items, summary, records, notion: counts, ...(tasks === null ? {} : { tasks: { settled: tasks.settled, items: tasks.items, records: tasks.records } }) },
+        data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, settled: settlement.settled, items, summary, records, notion: counts, ...(tasks === null ? {} : { tasks: { bodies: tasks.bodies, settled: tasks.settled, items: tasks.items, records: tasks.records } }) },
         warnings: [...warnings, ...(tasks === null ? [] : tasks.warnings)], exitCode: failed > 0 ? 1 : 0,
         human: `${summary.written} pages written to Notion, ${kept} fields of yours kept, ${waits} pages wait for the agent; ${summary.unknown} writes not confirmed\n${settledLines(settlement.settled)}${publishedLines(items)}${tasks === null ? "" : taskLines(tasks)}`,
       };
@@ -430,6 +430,7 @@ export const syncTasksCommand: Command = {
     if (keep && direct) throw new BrainError("USAGE", "--keep goes with --meeting, --source or --question: a task from a chat is made at once and belongs to no note");
     if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
     const given = await readJsonInput(input, "sync tasks");
+    checkBodies(isRecord(given) ? given.items : undefined, keep);
     const rendered = question !== undefined ? renderQuestionTask(await Workspace.open(brain!), question, given) : renderTasks(await Workspace.open(brain!), direct ? undefined : meeting ?? source!, given, asked);
     const { warnings, ...data } = rendered;
     const human = question !== undefined ? "Task payload rendered.\n" : "Task payloads rendered.\n";
