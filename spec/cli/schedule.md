@@ -184,7 +184,7 @@ Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.
 | `running` | from the start until it ends | — |
 | `complete` | the run exited 0 and ended with `Run outcome: complete.` or `Run outcome: nothing.` (§5.21.4) | `nothing` (`true` for `nothing`), `says`: the line's sentence |
 | `waiting` | the run exited 0 and ended with `Run outcome: waiting.`: it needs the user before its work can go on | `says`: the question |
-| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `run-folder` (0.21.0, §5.21.3), `timeout`, `exit`, `no-outcome`, `died`, `wrote-outside`, `git-unreadable` (§5.21.3 step 9); `exit` (the code) with `exit`; `paths` (at most 10, relative) with `wrote-outside` |
+| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `run-folder` (0.21.0, §5.21.3), `timeout`, `exit`, `no-outcome`, `died`, `wrote-outside`, `git-unreadable` (§5.21.3 step 9), `notion-token` (0.22.0, a Codex job with no token the program can use, §5.21.3 step 6); `exit` (the code) with `exit`; `says` (the sentence it gives) with `notion-token`; `paths` (at most 10, relative) with `wrote-outside` |
 | `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11), `skill-duplicate` or `skill-not-allowed`, with `skill` (0.21.0, skills-delivery §13.5) |
 | `paused` | its slot fell while the schedule was paused | — |
 
