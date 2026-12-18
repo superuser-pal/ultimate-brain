@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { request } from "node:http";
 
 import { createGuard } from "../eval/guard/guard.mjs";
 import { serveGuard } from "../eval/guard/serve.mjs";
@@ -100,4 +101,42 @@ test("the token is in no answer the server gives", async (t) => {
   const answers = [await w.call("GET", `/v1/pages/${ROW}`), await w.call("GET", `/v1/pages/${OTHER_ROW}`), await w.call("POST", "/v1/search", {})];
   for (const a of answers) assert.ok(!JSON.stringify(a.body).includes(TOKEN));
   assert.ok(!w.log.join("\n").includes(TOKEN));
+});
+
+function rawCall(base, path, headers = {}) {
+  const url = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = request({ host: "127.0.0.1", port: url.port, path, method: "GET", headers }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+test("a path that would leave the space once fetched is refused and never sent: dot segments, encoded dots, a search behind dots", async (t) => {
+  const w = await served(t);
+  await w.call("GET", `/v1/pages/${ROW}`);
+  const before = w.sent.length;
+  for (const path of [`/v1/pages/${ROW}/../../users`, `/v1/pages/${ROW}/%2e%2e/%2e%2e/users`, "/v1/../../search"]) {
+    const answer = await rawCall(w.server.base, path);
+    assert.equal(answer.status, 403, path);
+    assert.equal(answer.body.code, "refused_by_guard", path);
+  }
+  assert.equal(w.sent.length, before);
+});
+
+test("a request whose Host isn't the server's own address is refused, so a web page can't reach it", async (t) => {
+  const w = await served(t);
+  const port = new URL(w.server.base).port;
+  const page = await rawCall(w.server.base, `/v1/pages/${ROW}`, { host: "attacker.example" });
+  assert.equal(page.status, 403);
+  assert.equal(page.body.code, "wrong_host");
+  const rebound = await rawCall(w.server.base, `/v1/pages/${ROW}`, { host: `attacker.example:${port}` });
+  assert.equal(rebound.status, 403);
+  assert.equal(w.sent.length, 0);
+  assert.equal((await rawCall(w.server.base, `/v1/pages/${ROW}`, { host: `localhost:${port}` })).status, 200);
+  assert.equal((await rawCall(w.server.base, `/v1/pages/${ROW}`, { host: `127.0.0.1:${port}` })).status, 200);
 });

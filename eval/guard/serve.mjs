@@ -23,6 +23,8 @@ export async function serveGuard({ guard, port = 0, log = () => {} }) {
     request.on("end", async () => {
       const method = request.method ?? "";
       const url = request.url ?? "";
+      const port = server.address()?.port;
+      if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(String(request.headers.host ?? "").toLowerCase())) return answer(403, { object: "error", status: 403, code: "wrong_host", message: "the guard answers only requests addressed to 127.0.0.1 or localhost on its own port" });
       if (size > LIMIT) return answer(413, { object: "error", status: 413, code: "too_large", message: "the guard takes a body of 4 MiB at most" });
       if (!url.startsWith("/v1/") || !/^(GET|POST|PATCH|DELETE)$/.test(method)) return answer(404, { object: "error", status: 404, code: "not_a_notion_path", message: "the guard serves /v1/ paths only" });
       const path = url.slice(3);
