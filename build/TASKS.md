@@ -172,6 +172,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
 | CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `todo` |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `done` (#761) |
+| CC-643 | No code comments in eval/, the folders left after CC-468 | `eval/` | 0.22.0's sweep (0132), after CC-468's first part | `done` (#774) |
 | CC-637 | Close 0.21.0: its section to HISTORY.md, U-60 added, U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.21.0 is released | `done` (#752) |
 | CC-644 | Plan 0.22.0's program rows after CC-529's decision: 0169 accepted | this plan, decisions | after CC-529's decision | `done` (#775) |
 | CC-645 | The brain's program reads Notion: every database to its last page | `spec/cli/`, `src/`, `tests/`, `eval/e2e/` | after CC-647 | `todo` |
@@ -462,6 +463,12 @@ One lock serves these records, and CC-590's if CC-590 changes its lock. It behav
 **Changelog:** When a document's text names a note kept on your computer only, `brain source check` no longer sends that note's id or path to Notion.
 **Output:** from #718 (the finding of #721, CC-524), placed by CC-528's scope review (2026-12-17). `brain source check` sends a document's changed text to Notion as it was typed, so the id or path of a `reach: local` note typed in that text goes out. Only an id or a path leaves, never the note's text, so it is a row and not a patch (0118 §1). Contract first in `spec/cli/source-check.md`, with `spec/eligibility.md`: the command either refuses with a pointer, as `sync tasks` does, or strips the id or path, as other text fields do; the contract chooses and says why.
 **Acceptance:** tests: a document whose text names a `reach: local` note by id, and one by path, sends neither (refused or stripped, as the contract says); a note of another reach is sent as before; a refusal changes nothing in the brain; the Windows CI job passes; `npm test`, `npm run typecheck`, the leak and PR format checks pass.
+
+### CC-643 · No code comments in eval/, the folders left after CC-468 · `done` (#774)
+**Release:** 0.22.0
+**Changelog:** development only: the memory evaluation's and the reference brain's harnesses carry no comments.
+**Output:** the rest of CC-468's row, whose first part (#763) cleared every eval/ folder but these and merged with the row done. `/delete-comment` (decision 0126 §3, 0132) on `eval/memory-0.12` and `eval/reference-brain` in this PR; `eval/e2e` and `eval/e2e/lib` in a later part of this row, once 0.22.0's open PRs on them are on `main`. No harness is deleted (the author, 2026-12-17). A reason a comment held goes to the folder's README, the spec or a decision; a shortcut to #757, 0.22.0's issue for small findings. Text that is data and not a comment (a planted fault, a case's `todo`) stays as data. Each harness behaves as before: the touched folders' own tests pass, and the reference brain's build and check (`brain index`, `brain views --check`, as eval/e2e runs them) pass on a temp copy.
+**Acceptance:** the baseline holds no file under `eval/memory-0.12` or `eval/reference-brain` (and, with the last part, none under eval/); each PR gives the counts per category and links each issue and decision; the generators write the same bytes as before; the touched folders' tests, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass, and `npm test` in CI.
 
 ### CC-648 · The brain reports where a Notion space differs from the manifest · `done` (#776)
 **Release:** 0.22.0

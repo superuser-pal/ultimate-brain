@@ -1,21 +1,9 @@
-// Reads a native session's trace into one shape for both agents (CC-200):
-//   { agent, session, model, models, init, calls: [{ id, tool, input, output, error }], reply, usage, error }
-// Claude Code: `claude -p --output-format stream-json --verbose` (one JSON object per line: system/init, assistant
-// messages with tool_use blocks, user messages with tool_result blocks, a final result with usage and cost).
-// Codex: `codex exec --json` (thread.started, item.completed items — command_execution, agent_message, file_change,
-// mcp_tool_call, web_search… — turn.completed with usage, turn.failed / error).
-// usage is the agent's own accounting, normalised (0074 §6):
-//   { input, cached_input, cache_write, output, reasoning, total, cost_usd?, turns?, duration_ms?, raw }
-//   input  every input token the model read, cached or not; cached_input the part served from cache
-//   output every output token, reasoning included; reasoning the part the agent reports as thinking or reasoning
-
 export function parseLines(text) {
   return text.split("\n").filter((l) => l.trim()).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 }
 
 const textOf = (content) => (typeof content === "string" ? content : Array.isArray(content) ? content.map((c) => (c.type === "text" ? c.text : c.type === "image" ? "[image]" : JSON.stringify(c))).join("\n") : content == null ? "" : JSON.stringify(content));
 
-/** Claude Code's stream-json. */
 export function parseClaude(text) {
   const events = parseLines(text);
   const init = events.find((e) => e.type === "system" && e.subtype === "init") ?? null;
@@ -65,7 +53,6 @@ export function parseClaude(text) {
   };
 }
 
-/** Codex's `exec --json`. `model` comes from the session's rollout file when the caller passes it (`turn_context`). */
 export function parseCodex(text, { model = null } = {}) {
   const events = parseLines(text);
   const calls = [];
@@ -88,7 +75,6 @@ export function parseCodex(text, { model = null } = {}) {
     else if (e.type === "error") error = `error: ${e.message ?? "?"}`;
   }
   const thread = events.find((e) => e.type === "thread.started")?.thread_id ?? null;
-  // OpenAI usage: input_tokens includes the cached part, output_tokens includes reasoning.
   const usage = turns ? {
     input: sum.input_tokens, cached_input: sum.cached_input_tokens, cache_write: sum.cache_write_input_tokens, output: sum.output_tokens,
     reasoning: sum.reasoning_output_tokens, total: sum.input_tokens + sum.output_tokens, cost_usd: null, turns, duration_ms: null, raw: { usage: sum },
@@ -96,7 +82,6 @@ export function parseCodex(text, { model = null } = {}) {
   return { agent: "codex", session: thread, model, models: model ? [model] : [], init: null, calls, reply, usage, error: error ?? (turns ? null : "no completed turn") };
 }
 
-/** The model a Codex rollout file records (`turn_context.payload.model`); nothing else of the file is kept. */
 export function codexRolloutModel(text) {
   for (const e of parseLines(text)) if (e.type === "turn_context" && e.payload?.model) return e.payload.model;
   return null;

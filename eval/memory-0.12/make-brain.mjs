@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Builds the synthetic brain and linked repos of the 0.12.0 memory evaluation (CC-165, decision 0074 §6), and writes
-// cases.json with every evidence key resolved to its id.
-// Usage: node eval/memory-0.12/make-brain.mjs <out-dir> [--cases <file>]
-// Imported, `generate()` returns the same files and cases without writing (eval/reference-brain grows from it, CC-424).
-//   <out-dir>/brain        the brain (brain.json, notes, memories, _suppressions)
-//   <out-dir>/repos/<name> the linked repos: .brain, brain-kit.json and build/TASKS.md (scratch has none of them)
-// Deterministic: no clock, no randomness; ids are hashes of entity keys. Node built-ins only.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -16,25 +9,18 @@ import { CASES_0_13 } from "./cases-0.13.mjs";
 import { AREAS, DECISIONS as DECISIONS_0_12, EXCLUDED_INPUT, MEMORIES as MEMORIES_0_12, ORGS, OWNER, PROJECTS, REPOS as REPOS_0_12, SOURCES } from "./world.mjs";
 import { DECISIONS_0_13, LINK_0_12_HOW, LINK_0_12_SKILLS, MEMORIES_0_13, PROPOSALS, REPORTS, REPOS_0_13, SUPPORT_INPUT, VIEWS } from "./world-0.13.mjs";
 
-// CC-185 (0.13.0) adds to the world of CC-165; every entity of world.mjs keeps its key, so its id, and the 77 cases of
-// cases.mjs are written first and unchanged.
 const DECISIONS = [...DECISIONS_0_12, ...DECISIONS_0_13];
 const MEMORIES = [...MEMORIES_0_12, ...MEMORIES_0_13];
 const REPOS = [...REPOS_0_12, ...REPOS_0_13];
 const EXCLUDED_INPUTS = [EXCLUDED_INPUT, SUPPORT_INPUT];
-// The frontmatter field that names a proposal's passages (0077 §3, spec/eligibility.md §9.1). TODO(CC-179): null until
-// CC-179 adds the field to schema §11 and the proposal schema accepts it; then set it here, and the proposals with
-// `passages` carry it. Until then every proposal is written as a legacy one (§9.3).
 const PROPOSAL_PASSAGES_FIELD = "passages";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const product = join(here, "../..");
 
-// ---- ids and the frontmatter writer: pure, shared with eval/reference-brain (CC-424) ----
 export const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 const ALPHA = "0123456789abcdefghjkmnpqrstvwxyz";
 const PREFIX = { area: "area", org: "org", prj: "prj", src: "src", dec: "dec", mem: "mem", vw: "vw", prp: "prp" };
-/** The id this world gives an entity key: its prefix, then 8 characters of decision 0017's alphabet from a hash of the key. */
 export function memoryId(key) {
   const prefix = PREFIX[key.split(":")[0]];
   if (!prefix) throw new Error(`no id prefix for ${key}`);
@@ -43,7 +29,6 @@ export function memoryId(key) {
   for (let i = 0; i < 8; i++) s += ALPHA[bytes[i] % 32];
   return `${prefix}-${s}`;
 }
-// A Notion page id (UUID shape) for an input, from its key.
 export function placeholderPageId(key) {
   const h = sha(`memory-0.12-page:${key}`);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
@@ -51,14 +36,13 @@ export function placeholderPageId(key) {
 const normalize = (text) => text.replace(/\s+/g, " ").trim();
 export const passageHash = (text) => sha(normalize(text)).slice(0, 8);
 
-// ---- YAML frontmatter (a small, fixed writer) ----
 const PLAIN = /^[A-Za-z0-9][A-Za-z0-9 ._\/()+-]*$/;
 const RESERVED = /^(true|false|null|yes|no|on|off|~|[-+]?(\d[\d_]*(\.\d*)?|\.\d+)([eE][-+]?\d+)?|0x[0-9a-fA-F]+|0o[0-7]+|\.inf|\.nan)$/i;
 function scalar(v) {
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   if (v === null) return "null";
   const s = String(v);
-  if (/^\d{4}-\d{2}(-\d{2})?$/.test(s)) return s; // dates stay strings under the YAML 1.2 core schema
+  if (/^\d{4}-\d{2}(-\d{2})?$/.test(s)) return s;
   if (PLAIN.test(s) && !RESERVED.test(s) && !s.endsWith(" ")) return s;
   return JSON.stringify(s);
 }
@@ -82,12 +66,6 @@ export function yaml(obj, indent = "") {
 }
 export const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-/**
- * Builds the world: every file of the brain and the repos (path relative to the output folder → text) and the cases.
- * Options, for eval/reference-brain (CC-424), which grows from this world: `pageIdFor(key)` gives an input's Notion page
- * id instead of the placeholder (null keeps it); `merge(path, frontmatter, body)` returns `{ frontmatter, body }` for a
- * note to write instead. With no options the output is this evaluation's own, byte for byte.
- */
 export function generate(options = {}) {
 const ids = new Map();
 function idOf(key) {
@@ -99,11 +77,9 @@ function idOf(key) {
 }
 const pageId = (key) => options.pageIdFor?.(key) ?? placeholderPageId(key);
 
-// Register every entity first, so references resolve whatever the order.
 for (const e of [...AREAS, ...ORGS, ...PROJECTS, ...SOURCES, ...EXCLUDED_INPUTS.flatMap((x) => x.versions), ...DECISIONS, ...MEMORIES, ...VIEWS, ...REPORTS, ...PROPOSALS]) idOf(e.key);
 const inputOf = new Map(EXCLUDED_INPUTS.flatMap((x) => x.versions.map((v) => [v.key, x])));
 
-// Each note's path from the brain's root, for "{path:@<key>}" in a body.
 const paths = new Map();
 for (const p of PROJECTS) paths.set(p.key, `projects/${p.slug}/project.md`);
 for (const o of ORGS) paths.set(o.key, `knowledge/orgs/${slug(o.title)}.md`);
@@ -132,13 +108,12 @@ const resolveBody = (text) =>
     .replace(/\{path:@([^}]+)\}/g, (_, key) => pathOf(key))
     .replace(/\{@([^}]+)\}/g, (_, key) => idOf(key));
 
-const files = new Map(); // path relative to out → content
+const files = new Map();
 const note = (path, fm, body) => {
   if (options.merge) ({ frontmatter: fm, body } = options.merge(path, fm, body));
   files.set(join("brain", path), `---\n${yaml(fm)}\n---\n${body}`);
 };
 
-// ---- brain notes ----
 for (const a of AREAS) {
   note(`areas/${slug(a.title)}.md`, { id: idOf(a.key), type: "area", title: a.title, created: "2026-09-01", updated: "2026-09-01", summary: a.summary, lifecycle: "reviewed" }, a.body);
 }
@@ -158,7 +133,6 @@ for (const s of SOURCES) {
   }, body);
 }
 
-// The excluded inputs: two extract versions each and the suppression record of version 2 (0055, capture-and-review §4.5, §5.3).
 for (const X of EXCLUDED_INPUTS) {
   const inputPage = pageId(X.key);
   const transcriptHash = sha(X.paragraphs.map(normalize).join("\n\n"));
@@ -220,10 +194,8 @@ for (const m of MEMORIES) {
   }, resolveBody(m.body));
 }
 
-// ---- derived items and proposals (CC-185) ----
 const entity = new Map([...PROJECTS, ...DECISIONS, ...VIEWS, ...REPORTS].map((e) => [e.key, e]));
 const linkFrom = (folder, key) => `[${entity.get(key).title ?? key}](${folder}${pathOf(key)})`;
-// The decision log of schema §16.2, as `brain views` writes it; it lists every decision of the project.
 for (const v of VIEWS) {
   const project = entity.get(v.project);
   const up = "../../";
@@ -245,7 +217,6 @@ for (const v of VIEWS) {
     generated_from: [idOf(v.project), ...own.map((d) => idOf(d.key))].sort(), generated_at: v.generated_at, created: day, updated: day,
   }, `\n${block}\n\n<!-- @user:start -->\n<!-- @user:end -->\n`);
 }
-// Reports (schema §16.4): the six sections as written; `generated_from` is every note the body links to.
 for (const r of REPORTS) {
   const body = Object.entries(r.sections).map(([heading, text]) => `## ${heading}\n\n${resolveBody(text)}\n`).join("\n");
   note(pathOf(r.key), {
@@ -253,7 +224,6 @@ for (const r of REPORTS) {
     projects: resolveValue(r.projects), generated_from: r.links.map(idOf).sort(), generated_at: r.generated_at,
   }, `\n${body}`);
 }
-// Proposals (schema §11), approved in chat and not yet applied.
 for (const p of PROPOSALS) {
   const fm = {
     id: idOf(p.key), type: "proposal", title: p.title, created: p.created, updated: p.decided_at.slice(0, 10), kind: p.kind,
@@ -266,8 +236,6 @@ for (const p of PROPOSALS) {
   files.set(join("brain", "_proposals", `${p.created}-${slug(p.title)}.md`), `---\n${yaml(fm)}\n---\n`);
 }
 
-// ---- linked repos and brain.json ----
-// The managed block 0.12.0's `brain link` wrote (src/commands/link.ts at v0.12.0, cli.md §5.12 of that release).
 function linkBlock012(project, area) {
   const workflow = LINK_0_12_SKILLS.includes("brain-workflow");
   const adopt = LINK_0_12_SKILLS.includes("brain-workflow-adopt") ? "; to take over its existing plans and tasks, use `brain-workflow-adopt`." : ".";
@@ -309,7 +277,6 @@ for (const r of REPOS) {
   files.set(join(dir, "brain-kit.json"), kitText);
   const rows = r.tasks.map((t) => `### ${t.id} · ${t.title} · \`${t.status}\`\n${t.stopped ? `**Stopped:** ${t.stopped}\n` : ""}`);
   files.set(join(dir, "build", "TASKS.md"), `# Tasks\n\n${rows.join("\n")}`);
-  // A repo linked by 0.12.0's `brain link` (CC-185): its managed block between project-owned text, CLAUDE.md importing AGENTS.md.
   if (r.linkedBy === "0.12.0") {
     const block = linkBlock012(project && entity.get(r.marker.project), AREAS.find((a) => a.key === r.marker.area));
     files.set(join(dir, "AGENTS.md"), `${r.ownedBefore}${block}${r.ownedAfter}`);
@@ -317,12 +284,9 @@ for (const r of REPOS) {
   }
   repoEntries.push({ name: r.name, path: `~/memory-0.12-eval/repos/${r.name}`, area, ...(project ? { project } : {}), patterns: kit.knowledge.patterns, never_read: kit.knowledge.never_read, commit: "", kit: { sha256: `sha256:${sha(kitText)}` } });
 }
-// brain.json: the template's, with a synthetic owner and the linked repos.
 const template = JSON.parse(readFileSync(join(product, "templates/brain/brain.json"), "utf8"));
 files.set(join("brain", "brain.json"), JSON.stringify({ ...template, owner: { name: OWNER }, repos: repoEntries }, null, 2) + "\n");
 
-// Product files, copied from this checkout as `brain init` installs them, so the brain lints clean (0038):
-// the AGENTS.md rules block, CLAUDE.md, the two sub-agents, the agent settings and each vendored skill under .agents/skills and .claude/skills.
 for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md", ".claude/settings.json"]) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
 const walk = (dir) => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)).map((p) => join(name, p)) : [name]));
 const skills = join(product, ".agents/skills");
@@ -334,7 +298,6 @@ for (const skill of readdirSync(skills).sort().filter((name) => statSync(join(sk
   }
 }
 
-// ---- cases ----
 function evidenceId(key) {
   const task = /^task:([a-z0-9-]+)\/([A-Z]+-\d+)$/.exec(key);
   if (task) {
@@ -347,10 +310,8 @@ function evidenceId(key) {
 }
 const writerOf = new Map(MEMORIES.map((m) => [m.key, m.writer]));
 const seen = new Set();
-// "{<key>}" in a question of CASES_0_13 names a note or proposal by its id (a full read, a proposal to apply).
 const questionOf = (text) => text.replace(/\{([a-z]+:[a-z0-9-]+)\}/g, (_, key) => evidenceId(key));
 const repoOf = new Map(REPOS.map((r) => [r.name, r]));
-// The fields CC-185 adds (cases-0.13.mjs); a case of cases.mjs has none of them, so its entry is as CC-165 wrote it.
 const added = (c) => ({
   ...(c.gap ? { gap: c.gap } : {}),
   ...(c.historical ? { historical: true } : {}),
@@ -387,7 +348,6 @@ const cases = [...CASES, ...CASES_0_13].map((c) => {
     ...added(c),
     ...(c.why ? { why: c.why } : {}),
   };
-  // Who wrote each expected memory, so agent-switch cases can be checked (case metadata, never a note field).
   const writers = (c.expected ?? []).filter((k) => writerOf.has(k)).map((k) => ({ id: evidenceId(k), writer: writerOf.get(k) }));
   if (writers.length) resolved.memory_writers = writers;
   return resolved;
@@ -396,7 +356,6 @@ const cases = [...CASES, ...CASES_0_13].map((c) => {
   return { files, cases, idOf, pageId, pathOf, repoEntries, writerOf };
 }
 
-/** Writes the files under `out`, replacing its brain and repos folders. */
 export function writeFiles(out, files) {
   rmSync(join(out, "brain"), { recursive: true, force: true });
   rmSync(join(out, "repos"), { recursive: true, force: true });
