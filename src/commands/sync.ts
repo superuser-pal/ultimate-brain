@@ -236,8 +236,9 @@ export const syncApplyCommand: Command = {
     const { plan, binding } = await readPlan(input, "sync apply", brain!.root);
     const verified = verifiedPath === undefined ? [] : parseVerified(await readJsonInput(verifiedPath, "sync apply"));
     const hold = [...new Set((args.options.hold as string[] | undefined) ?? [])];
-    const resumed = requireApplicable(binding, await readPull(brain!.root), { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
-    const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!, binding.cut_off) });
+    const pulled = await readPull(brain!.root);
+    const resumed = requireApplicable(binding, pulled, { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
+    const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!, pulled, binding.id, binding.cut_off) });
     return applied({ dry_run: dryRun, ...data }, lintWarnings(workspace.warnings(changed)));
   },
 };

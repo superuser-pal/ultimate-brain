@@ -1,4 +1,4 @@
-import { access, mkdir } from "node:fs/promises";
+import { access, mkdir, rm } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -7,7 +7,7 @@ import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { interruptedWrite } from "../lib/journal.ts";
 import {
-  createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
+  changeOwner, createLock, LOCK_PATH, lockIsLive, lockOf, lockText, newRunId, readRunLog, removeLockIf, unreadableLockIsHeld, updateRunLog, type Lock, type Run, type RunLog,
 } from "../lib/run-log.ts";
 import { makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
 import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
@@ -91,49 +91,68 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     return none("paused");
   }
 
-  if (await lockExists(root)) {
-    const lock = await readLock(root);
+  const seen = await lockText(root);
+  if (seen !== null) {
+    const lock = lockOf(seen);
     if (lock === null ? await unreadableLockIsHeld(root, now) : lockIsLive(lock, now, host)) return none("locked");
-    if (lock !== null) {
-      for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
-      await updateRunLog(root, lock.job, (log) => ({
-        ...log,
-        runs: log.runs.map((run) => (run.slot === lock.slot && run.outcome === "running" ? { ...run, ended: formatTimestamp(now), outcome: "failed", reason: "died" } : run)),
-      }));
-    }
-    await removeLock(root);
+    await context.environment.runDueHold?.("stale-lock-seen");
+    const taken = await changeOwner(root, now, async () => {
+      if ((await lockText(root)) !== seen) return false;
+      if (lock !== null) await markDied(root, lock, now);
+      await rm(join(root, LOCK_PATH), { force: true });
+      return true;
+    }).catch(() => false);
+    if (!taken) return none("locked");
   }
 
-  const due: Array<{ job: Job; slot: Slot; time: Date }> = [];
-  for (const item of bound) {
+  const dueOf = async (item: Bound): Promise<Date | undefined> => {
     const log = await readRunLog(root, item.job);
     const counted = [...log.runs.map((run) => run.slot), ...(await gitSlotLines(root, item.job)).map((line) => line.pairs.slot!)];
-    const latest = dueSlots({ slot: item.slot, boundSince: log.bound!.since, dismissedTo: log.dismissed_to, pauses, counted }, now)[0];
-    if (latest !== undefined) due.push({ job: item.job, slot: item.slot, time: latest });
+    return dueSlots({ slot: item.slot, boundSince: log.bound!.since, dismissedTo: log.dismissed_to, pauses, counted }, now)[0];
+  };
+  const due: Array<{ item: Bound; time: Date }> = [];
+  for (const item of bound) {
+    const latest = await dueOf(item);
+    if (latest !== undefined) due.push({ item, time: latest });
   }
   if (due.length === 0) return none("nothing-due");
   const chosen = due.reduce((first, item) => (item.time.getTime() < first.time.getTime() ? item : first));
+  const job = chosen.item.job;
   const slot = slotStamp(chosen.time);
   const started = formatTimestamp(now);
-  if (!(await createLock(root, { job: chosen.job, slot, pid: process.pid, host, started }))) return none("locked");
+  await context.environment.runDueHold?.("due-found");
+  const own = await createLock(root, { job, slot, pid: process.pid, host, started }).catch(() => null);
+  if (own === null) return none("locked");
+  if ((await dueOf(chosen.item))?.getTime() !== chosen.time.getTime()) {
+    await removeLockIf(root, now, own).catch(() => false);
+    return none("nothing-due");
+  }
 
   try {
     const id = newRunId();
     const running: Run = { id, slot, started, ended: null, outcome: "running" };
-    await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: [...log.runs, running] }));
-    const ended = await attempt(context, setting, chosen.job, slot, id);
+    await updateRunLog(root, job, (log) => ({ ...log, runs: [...log.runs, running] }));
+    const ended = await attempt(context, setting, job, slot, id);
     let outcome = ended.outcome;
-    const checked = ended.baseline === undefined ? null : await checkRun(root, chosen.job, id, ended.baseline, slot, formatTimestamp(clock()));
-    if (chosen.job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
+    const checked = ended.baseline === undefined ? null : await checkRun(root, job, id, ended.baseline, slot, formatTimestamp(clock()));
+    if (job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
       const leftOut = await leftOutBy(root, running);
       if (leftOut !== null) outcome = { outcome: "failed", reason: "incomplete", ...leftOut };
     }
     const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome), ...(checked ?? {}), ...(ended.saved === null ? {} : { saved: ended.saved }) };
-    await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));
-    return { done: "ran", job: chosen.job, slot, run: finished };
+    await updateRunLog(root, job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));
+    return { done: "ran", job, slot, run: finished };
   } finally {
-    await removeLock(root);
+    await removeLockIf(root, clock(), own).catch(() => false);
   }
+}
+
+async function markDied(root: string, lock: Lock, now: Date): Promise<void> {
+  for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
+  await updateRunLog(root, lock.job, (log) => ({
+    ...log,
+    runs: log.runs.map((run) => (run.slot === lock.slot && run.outcome === "running" ? { ...run, ended: formatTimestamp(now), outcome: "failed", reason: "died" } : run)),
+  }));
 }
 
 type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string; why?: string; review?: string };
