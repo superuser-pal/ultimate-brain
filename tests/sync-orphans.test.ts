@@ -17,7 +17,7 @@ const named = (plan: { orphans: Orphan[] }, page: string): Orphan | undefined =>
 async function recorded(b: Bench): Promise<void> {
   const first = await b.planned([]);
   assert.deepEqual(first.plan.orphans, [], "the first whole read names no orphan");
-  assert.ok(first.plan.orphans_held.some((item: { database: string; reason: string }) => item.database === "people" && item.reason === "FIRST_READ"), JSON.stringify(first.plan.orphans_held));
+  assert.deepEqual(first.plan.orphans_held, [], "a first whole read has nothing to report: it holds its orphans without a word");
   await b.ok(["sync", "apply", "--input", first.path]);
 }
 
@@ -94,6 +94,26 @@ test("a database read whole for the first time, or under another id, names no or
   assert.ok(named(next.plan, MARIA_PAGE));
 });
 
+test("a database whose module is off names no orphan, even when a reply for it is read whole (CC-531)", async (context) => {
+  const b = await bench(context);
+  await recorded(b);
+  const folder = await mkdtemp(join(tmpdir(), "brain-orphans-off-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const replies = await emptyReplies(b.dir, join(folder, "replies"), at(30));
+  const planOf = async (name: string) => {
+    const output = join(folder, `${name}.json`);
+    const made = await b.run(["sync", "snapshot", "--input", replies, "--output", output], at(30));
+    assert.equal(made.code, 0, made.stdout);
+    return b.ok(["sync", "plan", "--input", output], at(30));
+  };
+  const on = await planOf("on");
+  assert.ok(on.orphans.some((item: Orphan) => item.database === "orgs"), JSON.stringify(on.orphans));
+  await b.configure((config) => { config.modules = { ...config.modules, orgs: false }; });
+  const off = await planOf("off");
+  assert.ok(!off.orphans.some((item: Orphan) => item.database === "orgs"), "a note of a module that is off is not asked about");
+  assert.ok(named(off, MARIA_PAGE), "the databases still on name theirs");
+});
+
 test("an archived note, or a page the brain moved to the trash itself, is not an orphan (CC-531)", async (context) => {
   const b = await bench(context);
   await recorded(b);
@@ -142,7 +162,7 @@ test("a page answered keep, then restored from the trash and deleted again, is n
   assert.equal(named(deletedAgain.plan, MARIA_PAGE), undefined, "the same page is not asked about twice");
 });
 
-test("a waiting orphan whose page or note comes back is withdrawn (CC-531)", async (context) => {
+test("a waiting orphan whose page or note comes back is withdrawn, and archive waits for the latest read to be applied (CC-531)", async (context) => {
   const b = await bench(context);
   await recorded(b);
   const first = await b.planned([], at(30));
@@ -150,8 +170,15 @@ test("a waiting orphan whose page or note comes back is withdrawn (CC-531)", asy
   const proposal = applied.orphans.find((item: { page_id: string }) => item.page_id === MARIA_PAGE).proposal;
   const back = await b.planned([mariaRow()], at(60));
   assert.deepEqual(back.plan.withdrawn, [{ proposal, reason: "PAGE_BACK" }]);
+  const lifecycle = (await b.attributes(MARIA_PATH)).lifecycle;
+  const early = await decide(b, proposal, { action: "fix", note: "archive it", fixes: [{ archive: true }] }, at(61));
+  assert.deepEqual([early.decisions[0].result, early.decisions[0].reason], ["failed", "READ_NOT_APPLIED"], "a read not yet applied may show the page back, so archive waits for it");
+  assert.equal((await b.attributes(MARIA_PATH)).lifecycle, lifecycle);
   const closed = await b.ok(["sync", "apply", "--input", back.path], at(60));
   assert.equal(closed.withdrawn[0].result, "withdrawn");
+  const late = await decide(b, proposal, { action: "fix", note: "archive it", fixes: [{ archive: true }] }, at(62));
+  assert.equal(late.decisions[0].result, "skipped", "a page that came back between two reads withdraws the question, and its note is never archived");
+  assert.equal((await b.attributes(MARIA_PATH)).lifecycle, lifecycle);
   const gone = await b.planned([], at(90));
   assert.ok(named(gone.plan, MARIA_PAGE), "a withdrawn question is a new observation when the page goes again");
 });

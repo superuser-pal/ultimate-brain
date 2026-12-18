@@ -480,7 +480,7 @@ The user answers Q1 "a", Q2 "a", part 1 "yes", and part 2 "later". The ingest th
 - **An orphan (0.22.0, CC-531, 0142 §9)** is one question per `orphan`, in group 2 after the tracked tasks, with its note's subject when it has a note:
 
   ```
-  The page of the project "Site relaunch" is no longer in Notion (in the trash, deleted, moved, or out of reach). Its note is still in the brain.
+  The page of the project "Site relaunch" is gone from Notion, or the brain can no longer reach it (in the trash, deleted, moved, or no longer shared with the brain). Its note is still in the brain.
     a) archive the note too
     b) publish it again: a new page
     c) keep the note as it is (recommended: nothing is lost either way, and I won't ask again)
@@ -492,7 +492,7 @@ The user answers Q1 "a", Q2 "a", part 1 "yes", and part 2 "later". The ingest th
     c) keep the page (recommended: I won't ask again)
   ```
 
-  **a** on a missing page is `fix` with `{archive: true}`, **b** `fix` with `{publish_again: true}`; **a** on a missing note is `fix` with `{trash: true}`, written to Notion by the skill only after it reads the page (cli §5.7). **c** is `reject`: nothing changes, and the same page isn't asked about again. **"Later"** records nothing. An unattended run never answers it: it writes the question, and the weekly row counts it among what waits (schema §11.2, cli §5.14.2).
+  The question never says the page was deleted: a page the brain lost access to looks the same in a read, so its first line names both, and **c** stays the recommendation. **a** on a missing page is `fix` with `{archive: true}`, taken only once the brain's latest read of Notion is applied (cli §5.7), **b** `fix` with `{publish_again: true}`; **a** on a missing note is `fix` with `{trash: true}`, written to Notion by the skill only after it reads the page (cli §5.7). **c** is `reject`: nothing changes, and the same page isn't asked about again. **"Later"** records nothing. An unattended run never answers it: it writes the question, and the weekly row counts it among what waits (schema §11.2, cli §5.14.2).
 - **Subjects (0098 §3).** A question's subject is the proposal's `subject`. One without it (written before 0.16.0, or by work that records none) gets one by §7.3's rule when it is asked; that is not written back. A round keeps the order of importance, and within it the questions on the same subject come together: they follow the first of them, in their own order. The subject's short view (§7.3, step 1) is shown once, before the first question on it in the round. A source's question shows each of its parts' views and stays in its place, and so does the corrections question. A `tracked_task` has no `subject`: its subject is its question's, by the same rule.
 - **A round** is at most **five** questions, taken in that order (a source's question counts as one, and so does the corrections question). Each question says what changes, quotes its passages, gives lettered options with the recommended one marked and one line on why, and accepts letters or the user's own words. "More" asks the next round. "Enough" stops, and the rest keeps waiting.
 - **Answers.**

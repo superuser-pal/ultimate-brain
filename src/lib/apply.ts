@@ -123,7 +123,7 @@ export function parseApplyInput(input: unknown): ApplyInput {
   };
 }
 
-export function applyAll(workspace: Workspace, input: ApplyInput, options: { now: Date; recordOnly: boolean }): ApplyResult {
+export function applyAll(workspace: Workspace, input: ApplyInput, options: { now: Date; recordOnly: boolean; latestReadApplied?: boolean }): ApplyResult {
   const today = formatDate(options.now);
   const result: ApplyResult = {
     decisions: [],
@@ -136,7 +136,7 @@ export function applyAll(workspace: Workspace, input: ApplyInput, options: { now
   for (const decision of decisions) {
     const proposal = workspace.get(decision.proposal);
     const kind = proposal?.type === "proposal" ? String(proposal.attributes.kind) : undefined;
-    const item = runItem(workspace, () => applyDecision(workspace, decision, today, options.recordOnly));
+    const item = runItem(workspace, () => applyDecision(workspace, decision, today, options.recordOnly, options.latestReadApplied === true));
     if (item.write !== undefined) result.notion_writes.push(item.write);
     result.decisions.push({ proposal: decision.proposal, ...(kind === undefined ? {} : { kind }), action: item.action ?? decision.action, ...item.outcome });
     result.summary[item.outcome.result] += 1;
@@ -193,7 +193,7 @@ function runItem(workspace: Workspace, run: () => Outcome): { outcome: ItemResul
   return { outcome: { ...rest, changed }, action, write };
 }
 
-function applyDecision(workspace: Workspace, input: DecisionInput, today: string, recordOnly: boolean): Outcome {
+function applyDecision(workspace: Workspace, input: DecisionInput, today: string, recordOnly: boolean, latestReadApplied: boolean): Outcome {
   const proposal = workspace.get(input.proposal);
   if (proposal === undefined || proposal.type !== "proposal") throw new ItemFailure("UNKNOWN_ID", `No proposal with id ${input.proposal}`);
   const document = workspace.edit(proposal);
@@ -302,6 +302,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   if (cleanup) return applyCleanup(workspace, proposal, document, decision, today, action);
   const D = decision.decided_at.slice(0, 10);
   const V = decision.action === "edit" ? decision.value : fixed.value;
+  if (p.kind === "orphan" && isRecord(V) && V.archive === true && !latestReadApplied) throw new ItemFailure("READ_NOT_APPLIED", "Notion was read again and that read isn't applied yet: it may show the page back. Apply its plan (brain sync apply), then answer again");
   if (p.kind === "notion_correction" || p.kind === "tracked_task" || p.kind === "orphan") {
     const stale = p.kind === "notion_correction" ? applyNotionCorrection(workspace, p, V, today, decision.action === "fix" ? proposal.id : undefined) : p.kind === "orphan" ? applyOrphanAnswer(workspace, p, V as Record<string, unknown>, today) : applyTrackedAnswer(workspace, p, V as Record<string, unknown>, D, today);
     p.status = stale === null ? "applied" : "closed";
