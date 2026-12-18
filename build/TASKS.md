@@ -377,15 +377,12 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A session's catch-up follows the same steps.
 
 Complete replies are CC-552's, and both rows share one record of what was read.
-**Split (2026-12-18, the coordinator's answer):** this row is the first part: the program's property writes settled by reading (`sync pull` and `sync publish`), the one retry after an hour in `run-due`, and a session's catch-up on the same commands. Tasks move to a new row of 0.22.0, on both paths (the program's `sync publish --tasks` with a token, the agent's writes reported to the same record without one): the kept task list, the settling lookup by backlink or Brain ID, `unsure` and its answer in the session, and the Acceptance lines of #624, #661 and #718.
+**Split (2026-12-18, the coordinator's answer):** this row is the first part: the program's property writes settled by reading (`sync pull` and `sync publish`), the one retry after an hour in `run-due`, and a session's catch-up on the same commands. Tasks move to CC-649, on both paths (the program's `sync publish --tasks` with a token, the agent's writes reported to the same record without one): the kept task list, the settling lookup by backlink or Brain ID, `unsure` and its answer in the session, and the Acceptance lines of #624, #661 and #718.
 **Acceptance:**
 - Tests on a fake Notion cover a lost acknowledgement, a partial publication, an incomplete page of results and an edit in between, each attended and unattended.
 - None makes a duplicate, overwrites a newer value or reports completion early.
 - Tests cover the single retry, a second failure that waits for the next run and an expired sign-in that gets no retry.
 - Scenarios (`since` 0.22.0) give CC-593 the same cases to run in both agents.
-- From CC-528's scope review (2026-12-17): a scheduled run that stops, or doesn't publish, after its ingest leaves no to-do without its task; a later run makes each one once (#624).
-- An input selected in an earlier run gets its tasks at its first publish (#661).
-- A task whose Area has no Notion page yet keeps that Area: the contract says whether a later run links it, as for #657, and a test shows the answer (`sync tasks`, from #718).
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-628 · Plan the Notion space work: databases you keep repaired in 0.22.0, your own changes after 1.0.0 · `done` (#747)
