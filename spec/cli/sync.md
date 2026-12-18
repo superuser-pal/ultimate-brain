@@ -28,12 +28,31 @@ brain sync record --input results.json  → stores page ids and what was publish
   "published_at": null,
   "plans": [ { "id": "sha256:…", "options": { "record_only": false, "skip_conflicted": true }, "started": "2026-12-05T09:02:00Z", "finished": null,
                "items": { "create/org-5h2k8q1w": { "result": "applied" }, "corrections/per-3h8w2n6c/facts.role": { "result": "written", "proposal": "prp-6k2m8q4w" } },
-               "notes": { "org-5h2k8q1w": "sha256:…" } } ] }
+               "notes": { "org-5h2k8q1w": "sha256:…" } } ],
+  "cut_off": { "at": "2026-12-05T08:47:00Z",
+               "databases": { "areas": { "id": "<database id>", "whole": "2026-12-01T18:02:40Z" }, "goals": { "id": "<database id>", "whole": "2026-12-05T08:57:12Z" } } } }
 ```
 
-- `sync snapshot` replaces the whole file, keeping only `published_at`, so it describes one pull. `sync apply` writes `plans`, one entry per plan it started, in the order started (§5.14.3). `sync record` writes `published_at` (§5.14.6). Nothing else writes it, and each write is atomic (§3.6).
+- `sync snapshot` replaces the whole file, keeping only `published_at` and `cut_off`, so it describes one pull. `sync apply` writes `plans`, one entry per plan it started, in the order started (§5.14.3), and `cut_off` when a plan is applied in full (below). `sync record` writes `published_at` (§5.14.6). Nothing else writes it, and each write is atomic (§3.6). A record written before 0.22.0 has no `cut_off` and is read as before.
 - A file that is missing, unreadable, or not of this shape and version is **no pull**: each command that needs one refuses and says to pull again, and the next `sync snapshot` replaces the file. It is never read as a pass.
 - It is local. A plan taken to another computer, or to another copy of the brain, has no pull there.
+
+**The incremental pull (0.22.0, CC-268).** A pull reads a database whole only when it must. Otherwise it reads only the rows edited at or after the **cut-off**: the time before which every edit in Notion is already in the brain. Both paths use one rule. With the brain's token, `sync pull` asks Notion for those rows (§5.14.15). With no token, the skill queries each database with the cut-off that `sync properties` gives (§5.14.12) and passes it to `sync snapshot --since` (§5.14.10).
+
+- **Where the cut-off comes from.** `cut_off` in the pull record. `sync apply` writes it when the plan it applies ends with every item `applied`, `already` or `written`, so none is `skipped` or `failed` (§5.14.3). It copies the plan's `binding.cut_off` (§5.14.2). A plan with a skipped item, a partly applied plan and a plan that is never applied (the weekly review's) leave the earlier `cut_off`, so the next pull reads from that earlier time, which is more.
+- **Its time, `at`.** `sync plan` sets it to the earliest of:
+  - the snapshot's `read_from`, minus 10 minutes, at a whole minute. Notion rounds an edit time down to the minute, and the 10 minutes cover a clock on this computer that runs a little fast;
+  - the `last_edited` of each row that gave a conflict, or an `ignored` entry that holds a property back (`NOT_CORRECTABLE`, `UNKNOWN_OPTION`; §5.14.4), at a whole minute. `sync render` holds such a property only while the plan lists it, so that row is read again by every pull until it gives no conflict, and the brain's value never overwrites your edit.
+- **Which databases it covers, `databases`.** One entry per database the snapshot read, other than `tasks`. `id` is its id in `brain.json` at that pull, compared without dashes and in lower case. `whole` is the `read_from` of its last read in full: this snapshot's when this read was whole, otherwise the earlier entry's.
+- **A database is read whole**, with no cut-off, when any of these holds:
+  - there is no readable record, or the record has no `cut_off`: the first pull, a lost or unreadable record, or a record from before 0.22.0;
+  - the database has no entry in `databases`, or its entry's `id` isn't its id now: a module turned on since, or a database replaced;
+  - its `whole` is more than 7 days before `at`. A row whose own edit time doesn't move is still read within a week. A change made through a two-way relation from the other page is one such case;
+  - it is `goals` or `key_results`. A goal's Key Results list is rebuilt from the whole Key Results read (§5.14.2), and a goal's Progress is a rollup, whose change doesn't move the goal's edit time;
+  - it is read by a query with a filter of its own: the tracked tasks, which are read by page id, the Tasks queries, and the `ready` and `receipts` queries.
+- **A request left ticked is read again.** When the Inbox or Documents is read since the cut-off, an `asked` query of that database, read whole, also returns every row whose Document asked, Refresh asked or Refresh box is ticked or whose What to fix isn't empty (§5.14.15). A request a run skipped keeps its box ticked, and the next pull sees it again, as it does after a whole read.
+- **A row not sent is unchanged.** `sync plan` compares only the rows it is given (§5.14.2). A note whose row was not read keeps its values, its corrections and its links. A row is never taken as removed because it is missing.
+- **Accepted wording keeps its own selection** (§5.14.7): its query and its `since` are unchanged, and the same pass's Documents read stands in for it only when that read was whole.
 
 **What checks what.** `sync snapshot` refuses an incomplete read (§5.14.10), `sync plan` binds a plan to the pull (§5.14.2), `sync apply` applies it once (§5.14.3), and `sync render` publishes only behind it (§5.14.4). No command calls Notion (0015): each reads the brain and the files the skill gives it. The checks stop a mistake by a cooperating agent. They can't see a Notion write made without `sync render`, and they are no security boundary.
 
@@ -56,6 +75,7 @@ N, S and B are compared in the normalized Notion form of §5.14.1 (B is the brai
 | Every expected database is read to its end | §5.14.10 | Pull step 2's "Skipping one is a bug (U-18)"; Pull step 3's "the CLI only checks that each database has a last page". New: the reply files' names | references/read-only-pass.md, "Step 1.2" (it runs brain-sync's Pull) |
 | A plan is applied once, and resumed | §5.14.3 | Pull step 6's "**once** (one plan, one apply: never apply the same plan twice)" | Run step 1's "never apply the plan twice" (SKILL.md and references/run-steps.md); references/unattended.md item 5's "never apply it a second time" |
 | The plan file is never edited | §5.14.2, §5.14.3 | Pull step 6's "add `verified`", "move every item … into `wording_held`" and "add the adoption items"; "Accepted wording" steps 5 and 8. Now `--verified` and `--hold` | references/run-steps.md "Run step 1", the same three edits; references/unattended.md item 3, the same edits and "remove from `plan.json` every `document_requests`, `refresh_requests` and `report_fixes` item". The run works from the lists `sync apply` returns |
+| A pull reads only what was edited since the cut-off (0.22.0, CC-268) | §5.14, §5.14.12 | Pull step 2's "Read every row of **every** configured database": every database is still read to its last page, each query with the `since` that `sync properties` gives, plus the `asked` queries; Pull step 3's `sync snapshot` gains `--since <time>` | references/read-only-pass.md, "Step 1.2" (it runs brain-sync's Pull) |
 | A publication needs the run's pull | §5.14.4 | "Always pull before you push" in the introduction; Push step 9's "Every render of a run … carries `--plan plan.json`" | Step 4.1.1's "every render of the run carries `--plan plan.json`" (SKILL.md and references/publish.md) |
 
 **The flows that publish with no pull today.** From 0.20.0 each uses the plan of the pull its session already made while that pull is current (§5.14.4). Otherwise it first runs brain-sync's Pull (attended, apply included), then publishes with `--plan`. When the pull fails, the notes stay in Git and the next publication sends them.

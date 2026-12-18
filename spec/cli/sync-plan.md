@@ -18,7 +18,8 @@ Read-only. Compares each row with the brain and returns a plan. Notes are matche
 
 ```json
 "binding": { "version": 1, "id": "sha256:…", "brain": "acme-brain-3f9a1c7e", "snapshot": "sha256:…", "read_from": "2026-12-05T08:57:12Z",
-             "compared": ["area-2m7c4h8n", "per-3h8w2n6c"], "baseline": "sha256:…", "options": {} }
+             "compared": ["area-2m7c4h8n", "per-3h8w2n6c"], "baseline": "sha256:…", "options": {},
+             "cut_off": { "at": "2026-12-05T08:47:00Z", "databases": { "areas": { "id": "<database id>", "whole": "2026-12-01T18:02:40Z" } } } }
 ```
 
 - `id`: the SHA-256 of the whole plan without `id` (each `wording_waiting` row's `adopt` included, §5.14.7), as JSON with sorted keys and no spaces. Saving the plan reformatted keeps it; changing any value doesn't. **The plan file is never edited**, by a person or an agent: what a run decides about an item is an argument of `sync apply`.
@@ -26,6 +27,10 @@ Read-only. Compares each row with the brain and returns a plan. Notes are matche
 - `compared`: the ids of the notes the rows matched, sorted, those with nothing to do included. `sync apply` never sees the rows, so this is how it knows which notes to hash again.
 - `baseline`: one hash over what the comparison read in the brain: the bytes of each note in `compared` (one that is gone counts as changed) and of each pending `notion_correction` and `tracked_task`, by id, and the `id` of the last plan in the pull record's `plans` (none → `null`).
 - `options`: the options `sync plan` ran with: `{}`, since it has none that change a plan (0.22.0, CC-347). A plan of 0.20.0 to 0.21.x has `review_transition` and `questions_transition` there, `false` in a plan of a pull, and is read as before: its `review_pending`, `review_decisions`, `review_held`, `review_revisions`, `review_row_revisions` and `review_untouched` lists, empty in such a plan, are not read.
+
+- `cut_off` (0.22.0, CC-268): the cut-off `sync apply` records once this plan is applied with no item skipped or failed (§5.14, "The incremental pull"): `at` from the snapshot's `read_from` and the rows the plan leaves asking, and one entry per database the snapshot read, other than `tasks`, with its id now and its last whole read. A plan of 0.20.0 to 0.21.x has none, and applying it leaves the record's cut-off as it was.
+
+**Only the rows it is sent (0.22.0, CC-268).** A snapshot read from the cut-off holds only the rows edited since then (§5.14.1). `sync plan` reads a row it isn't sent as unchanged, never as removed. Its note gets no item, and a pending correction or tracked task on it stays as it is. That is already the rule for every list below, so a plan of such a snapshot gives the same items as a whole read would give for the rows it holds. The one list built from absence, a goal's Key Results, comes from `key_results`, which is always read whole. A `BRAIN_CHANGED` withdrawal of a waiting correction (below) is found when its row is next read. Until then the correction stays one question, and its property stays held.
 
 Planning the same snapshot again is free until the brain publishes: it needs no new Notion read, and gives a new plan with its own `id`.
 

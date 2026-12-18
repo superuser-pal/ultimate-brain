@@ -26,13 +26,13 @@ Written by `brain sync snapshot` (§5.14.10) from the query replies the skill sa
 
 ```json
 { "version": 2, "brain": "acme-brain-3f9a1c7e", "read_from": "2026-12-05T08:57:12Z",
-  "reads": [ { "database": "areas", "expected": true, "finished": true }, { "database": "tasks", "expected": false, "finished": true } ],
+  "reads": [ { "database": "areas", "expected": true, "finished": true, "since": "2026-12-05T08:47:00Z" }, { "database": "tasks", "expected": false, "finished": true } ],
   "digest": "sha256:…" }
 ```
 
 - `brain`: the brain's `<folder>-<hash>` (§5.21).
 - `read_from`: when its oldest reply was saved (§5.14.10): nothing in the snapshot is newer than its own reply, so this is the time its freshness is counted from.
-- `reads`: one entry per expected database (§5.14.10) and per other database a reply came from, sorted by `database`. `finished` is always `true` in a written snapshot: a read that didn't finish writes none.
+- `reads`: one entry per expected database (§5.14.10) and per other database a reply came from, sorted by `database`. `finished` is always `true` in a written snapshot: a read that didn't finish writes none. `since` (0.22.0, CC-268) is on a read made from the cut-off and names that time: its rows are those edited at or after it, and the read says nothing about any other row. A read without `since` is whole, and only a whole read can show that a row isn't in Notion.
 - `digest`: the SHA-256 of the snapshot without `digest`, as JSON with sorted keys and no spaces, so a file that is only reformatted keeps it.
 
 - `inputs`: what is Ready in Meetings and the Inbox, for the run ledger (§5.14.10, §5.50).

@@ -196,6 +196,7 @@ Failure:
 | `BRAIN_BUSY` | 5 | Git's index stayed locked for 10 seconds; run the command again (connected-workflows.md §10.1) |
 | `RETIRED` | 2 | a command retired in this version (`source full-text`, 0049; `proposal revise`, 0096); the message names what replaces it |
 | `SNAPSHOT_INCOMPLETE` | 4 | `sync snapshot`, `sync plan`: a database the pull was to read has no finished read (§5.14.10, §5.14.2; 0.20.0) |
+| `CUT_OFF_NOT_RECORDED` | 4 | `sync snapshot --since`: the pull record has no cut-off, or the time given is after it; read every database whole, with no `--since` (§5.14.10; 0.22.0) |
 | `SNAPSHOT_NOT_CURRENT` | 5 | `sync plan`: the snapshot isn't this computer's newest pull, or the brain published since it was read (§5.14.2; 0.20.0) |
 | `PLAN_INVALID` | 4 | `sync apply`, `sync render`: the plan is from before 0.20.0, was edited, is another brain's, or is resumed with other options (§5.14.3; 0.20.0) |
 | `PLAN_OTHER_SNAPSHOT` | 5 | `sync apply`: the plan was made from another snapshot than the newest pull's (§5.14.3; 0.20.0) |
@@ -325,7 +326,7 @@ Write commands append to `log/<YYYY-MM>.md` (month of `--now`), creating it with
 **The Factory lines (0.18.0, §5.39).** `factory-add`, `factory-set` and `factory-archive` log `<op> - "<name>" factory=<fac id>`; `factory overview --written` logs `factory-overview - "<name>" factory=<fac id> by=<session|catch-up>` when it records a new text. `repo add`, `repo unlink` and `modules on factories` log their own lines only.
 
 **The connected-source lines (0.20.0, capture-and-review §14).** Counts and codes only: never an item's text, subject, sender, file name or a value (#550 default 18).
-- `pull record` (§5.46.3) logs `pull - rule=<gmail|drive|slack|teams|calendar|database:<name>> listed=<n> taken=<n> duplicate=<n> passed=<n> left_out=<n> repeated=<n> unread="<kind>:<n>,…" left=<n> failed=<n> refused=no`, `unread` left out when nothing was unread; `duplicate` counts what was already in, unchanged items found on reading included, `passed` the files passed over in this pull or before it, and `left_out` what a never line dropped, in this pull or before it; a refused rule logs `pull - rule=<rule> listed=<n> untagged=<n> refused=yes`.
+- `pull record` (§5.46.3) logs `pull - rule=<gmail|drive|slack|teams|calendar|database:<name>> listed=<n> taken=<n> duplicate=<n> passed=<n> left_out=<n> repeated=<n> unread=<kind>:<n>,… left=<n> failed=<n> refused=no`, `unread` left out when nothing was unread; `duplicate` counts what was already in, unchanged items found on reading included, `passed` the files passed over in this pull or before it, and `left_out` what a never line dropped, in this pull or before it; a refused rule logs `pull - rule=<rule> listed=<n> untagged=<n> refused=yes`.
 - `pull rule` logs `pull-rule - rule=<app> action=<created|changed|removed>`.
 - The `note-new` line of a source with `pulled_by` has an empty title (`note-new <id> ""`): the title is often the item's subject or file name (capture-and-review §14.5).
 - The skill logs a write to a row of your database (capture-and-review §14.9.6) with `brain log row-write - database=<name> role=<role> outcome=<written|changed|declined|failed>`: `changed` when the value moved since you saw it and the write was asked again, `declined` when you said no.
