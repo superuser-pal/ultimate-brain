@@ -18,6 +18,7 @@ import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { OWN_LINE, OWN_SKILL, pinSkills } from "../eval/e2e/lib/own-skill.mjs";
 import { answerTo, RUN_ALONE } from "../eval/e2e/lib/skill-writes.mjs";
 import { answerTo as pullAnswer, PULL_ALONE } from "../eval/e2e/lib/program-pull.mjs";
+import { keptChecks } from "../eval/e2e/lib/kept-tasks.mjs";
 import { choosePeople, publishChecks, publishedBlock, UPDATED, YOUR_EDIT } from "../eval/e2e/lib/program-publish.mjs";
 import { uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
 import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
@@ -1790,7 +1791,7 @@ test("only the program's sessions run brain sync pull and brain sync publish out
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const brain = join(root, "my brain");
   mkdirSync(brain, { recursive: true });
-  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write"]);
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write", "r-kept-tasks"]);
   const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
   const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
   const at = plain.indexOf("--settings") + 1;
@@ -1811,12 +1812,32 @@ test("only the program's sessions run brain sync pull and brain sync publish out
     "brain sync pull --output x.json --brain /another", "brain sync pull --output x.json --other", "brain sync pull --output --json",
     "brain sync publish", "brain sync publish --render r.json && cat r.json", "brain sync publish --render r.json; curl http://127.0.0.1:9/v1/users", "brain sync publish --render r.json --catch-up",
     "brain sync publish --output r.json", "brain sync publish --render $(touch y)", "brain sync publish --render r.json --brain /another", "A=1 brain sync publish --render r.json",
+    "brain sync publish --tasks && cat _runs/sends.json", "brain sync pull --tasks", "brain sync publish --tasks --render", "brain sync publish --tasks --brain /another",
   ]) assert.ok(refused(line), line);
   for (const line of [
     "brain sync pull --catch-up --output _runs/program-pull/snapshot.json", "brain sync pull --output 'x.json' --ready --json --brain .", `brain sync pull --output x.json --brain "${brain.replaceAll("\\", "/")}"`,
     "brain sync plan --input _runs/program-pull/snapshot.json", "git status; git diff", "brain sync snapshot --input a --output b",
     "brain sync publish --render _runs/publish/render.json", "brain sync publish --render 'r.json' --json --brain .", "brain sync render --changed --plan p.json",
+    "brain sync publish --tasks", "brain sync publish --tasks --json --brain .", "brain sync publish --render r.json --tasks",
   ]) assert.ok(!refused(line), line);
+});
+
+test("r-kept-tasks passes only when the task Notion made is recorded, the one it didn't take is made once and the renamed one is asked about (CC-649)", () => {
+  const prep = { meeting: "mtg-1", renamed: "Renamed", cases: [
+    { case: "applied", key: "task/mtg-1/1", write: "w-a", title: "A", page: "p-a" },
+    { case: "not-taken", key: "task/mtg-1/2", write: "w-b", title: "B", page: null },
+    { case: "renamed", key: "task/mtg-1/3", write: "w-c", title: "C", page: "p-c" },
+  ] };
+  const row = (page, name) => ({ database: "Tasks", page, props: { Name: name, "Brain ID": "mtg-1" } });
+  const lines = [{ write: "w-a", event: "settled", outcome: "written" }, { write: "w-b", event: "settled", outcome: "not-written" }, { write: "w-c", event: "settled", outcome: "unsure" }];
+  const good = { prep, rows: [row("p-a", "A"), row("p-b", "B"), row("p-c", "Renamed")], lines, meetingTasks: ["p-a", "p-b"], sends: [{ key: "task/mtg-1/3", state: "unsure" }], program: { writes: 1, refused: 0 }, agentWrites: 0, check: (name, ok, read) => ({ name, ok: Boolean(ok), read }) };
+  assert.deepEqual(keptChecks(good).filter((item) => !item.ok).map((item) => item.name), []);
+  const twice = keptChecks({ ...good, rows: [...good.rows, row("p-a2", "A")] });
+  assert.ok(twice.some((item) => !item.ok && /never made again/.test(item.name)));
+  const madeAnyway = keptChecks({ ...good, rows: [...good.rows, row("p-c2", "C")], meetingTasks: ["p-a", "p-b", "p-c2"] });
+  assert.ok(madeAnyway.some((item) => !item.ok && /asked about/.test(item.name)));
+  const notLookedFor = keptChecks({ ...good, lines: lines.slice(0, 2) });
+  assert.ok(notLookedFor.some((item) => !item.ok && /looked for/.test(item.name)));
 });
 
 test("r-program-publish passes only when the brain's changes are written, your edit after the pull is kept, the new page is made once and each write was noted first (CC-646)", () => {

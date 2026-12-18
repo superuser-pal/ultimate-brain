@@ -30,6 +30,7 @@ import { readAgentsMarkdown } from "../lib/structure.ts";
 const NOTE_TYPES = ["domain", "area", "project", "person", "org", "meeting", "decision", "question", "source", "view", "goal", "memory", "reference"];
 const PROPOSAL_STATUSES = ["pending", "approved", "edited", "rejected", "applied", "closed"];
 
+const SENDS_UNREADABLE: Warning = { code: "SENDS_UNREADABLE", message: "The list of tasks kept for Notion (_runs/sends.json) can't be read, so whether one waits for a note that was never saved isn't known." };
 const CAPTURES_UNREADABLE: Warning = { code: "CAPTURES_UNREADABLE", message: "The folder of your captures from Claude Desktop can't be read, so how many wait isn't known." };
 
 export const statusCommand: Command = {
@@ -122,6 +123,7 @@ export const statusCommand: Command = {
       packs: input.packs,
       key_layer: await keyLayerSummary(brain!, now),
       captures: { waiting: input.captures?.length ?? null },
+      kept_tasks: { orphaned: input.orphanedTasks ?? null },
       briefs_not_written: (input.briefs ?? []).map(({ id, type, title, reason, notion_code }) => ({ id, type, title, reason, notion_code })),
       notion_token: input.notionToken,
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
@@ -131,7 +133,7 @@ export const statusCommand: Command = {
     const shown = attention.warnings.slice(0, 3).map((item) => item.message);
     const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
     const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
-    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
+    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : []), ...(input.orphanedTasks === null ? [SENDS_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
   },
 };
 
