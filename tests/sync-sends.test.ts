@@ -406,6 +406,65 @@ test("status names the kept tasks whose note was never saved in one warning you 
   assert.ok(unreadable.warnings.some(({ code }: { code: string }) => code === "SENDS_UNREADABLE"));
 });
 
+test("a task's Scope body is kept with it, and only with --keep and in its shape", async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  const body = { done_when: "Ana has the deck", notes: "She asked for the short version" };
+  await keep(dir, home, run, [{ title: "Send Ana the deck", body }, { title: "Book the venue" }]);
+  assert.deepEqual(sends(dir).map((entry) => entry.item.body ?? null), [body, null]);
+  const unkept = await cli(dir, home, ["sync", "tasks", "--meeting", MTG, "--input", await input(run, { items: [{ title: "Other", body }] })]);
+  assert.deepEqual([unkept.json.error.code, unkept.json.error.details[0].pointer], ["INPUT_INVALID", "/items/0/body"]);
+  for (const bad of [{}, { done_when: "" }, { done_when: "x", owner: "y" }, "Ana has the deck"]) {
+    const refused = await cli(dir, home, ["sync", "tasks", "--meeting", MTG, "--input", await input(run, { items: [{ title: "Other", body: bad }] }), "--keep"]);
+    assert.equal(refused.json.error.code, "INPUT_INVALID", JSON.stringify(bad));
+  }
+  assert.deepEqual(sends(dir).map((entry) => entry.item.title), ["Send Ana the deck", "Book the venue"], "a refused keep changes nothing");
+});
+
+test("a task made by a scheduled run has its body named as waiting, and a session records it once it is written", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const body = { done_when: "Ana has the deck" };
+  await keep(dir, home, run, [{ title: "Send Ana the deck", body }, { title: "Book the venue" }]);
+  const job = SESSIONS[1]![1];
+  const made = await publish(dir, home, notion, job);
+  assert.equal(made.code, 0, made.text);
+  const [deck] = [...notion.pages.values()];
+  const waiting = made.json.data.tasks.bodies;
+  assert.deepEqual(waiting.map(({ key, page_id, done_when }: any) => ({ key, page_id, done_when })), [{ key: `task/${MTG}/1`, page_id: deck!.id, done_when: "Ana has the deck" }]);
+  assert.equal(JSON.stringify(deck!.properties).includes("Ana has the deck"), false, "the program writes no body");
+  assert.equal(notion.calls.some((call) => call.path.includes("/blocks")), false);
+  const inJob = await cli(dir, home, ["sync", "sends", "--body-written", waiting[0].write], job);
+  assert.equal(inJob.json.error.code, "NOT_IN_A_JOB");
+  const again = await publish(dir, home, notion, job);
+  assert.equal(again.json.data.tasks.bodies.length, 1, "never forgotten: named again by every run until it is written");
+  const listed = await cli(dir, home, ["sync", "sends"]);
+  assert.deepEqual(listed.json.data.bodies.map((entry: any) => entry.write), [waiting[0].write]);
+  const written = await cli(dir, home, ["sync", "sends", "--body-written", waiting[0].write]);
+  assert.equal(written.code, 0, written.text);
+  const { v: _v, at: _at, ...line } = recordLines(dir).at(-1)!;
+  assert.deepEqual(line, { write: waiting[0].write, event: "body-written", page_id: deck!.id });
+  assert.deepEqual((await cli(dir, home, ["sync", "sends"])).json.data.bodies, []);
+  const twice = await cli(dir, home, ["sync", "sends", "--body-written", waiting[0].write]);
+  assert.equal(twice.json.error.code, "INPUT_INVALID", "never written twice");
+  const later = await publish(dir, home, notion, {});
+  assert.equal(later.code, 0, later.text);
+  assert.deepEqual(later.json.data.tasks.bodies, []);
+  assert.equal(creates(notion).length, 2, "the task stays held after its body is recorded");
+  assert.match(await meetingTasks(dir), new RegExp(deck!.id));
+});
+
+test("on the agent's path, --end with the page gives back the body to write", async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck", body: { notes: "Short version" } }]);
+  const started = await cli(dir, home, ["sync", "sends", "--start"]);
+  const [deck] = started.json.data.started;
+  const PAGE = "e0000000-0000-4000-8000-000000000002";
+  const ended = await cli(dir, home, ["sync", "sends", "--end", deck.key, "--write", deck.write, "--page", PAGE]);
+  assert.equal(ended.code, 0, ended.text);
+  assert.deepEqual(ended.json.data.body, { notes: "Short version" });
+  assert.deepEqual((await cli(dir, home, ["sync", "sends"])).json.data.bodies.map((entry: any) => [entry.page_id, entry.notes]), [[PAGE, "Short version"]]);
+});
+
 test("a task whose Area isn't in Notion yet waits for it and is made with its Area (#718)", async (context) => {
   const notion = await standIn(context);
   const { dir, home, run } = await brainCopy(context);
