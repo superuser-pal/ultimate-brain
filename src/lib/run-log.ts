@@ -35,6 +35,7 @@ export interface Run {
   saved?: { commit: string; count: number };
   why?: string;
   review?: string;
+  retry?: boolean;
 }
 
 export interface RunLog {
