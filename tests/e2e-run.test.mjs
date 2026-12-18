@@ -18,6 +18,7 @@ import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { OWN_LINE, OWN_SKILL, pinSkills } from "../eval/e2e/lib/own-skill.mjs";
 import { answerTo, RUN_ALONE } from "../eval/e2e/lib/skill-writes.mjs";
 import { answerTo as pullAnswer, PULL_ALONE } from "../eval/e2e/lib/program-pull.mjs";
+import { choosePeople, publishChecks, publishedBlock, UPDATED, YOUR_EDIT } from "../eval/e2e/lib/program-publish.mjs";
 import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
@@ -1783,12 +1784,12 @@ test("weekly passes with this week's row written and New, or with no row write, 
   assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", left)).ok, false, "the report not committed");
 });
 
-test("only the program's pull sessions run brain sync pull outside the sandbox, and only as the whole command (CC-645)", (t) => {
+test("only the program's sessions run brain sync pull and brain sync publish outside the sandbox, and only as the whole command (CC-645, CC-646)", (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-program-pull-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const brain = join(root, "my brain");
   mkdirSync(brain, { recursive: true });
-  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull"]);
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish"]);
   const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
   const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
   const at = plain.indexOf("--settings") + 1;
@@ -1796,7 +1797,7 @@ test("only the program's pull sessions run brain sync pull outside the sandbox, 
   assert.deepEqual(JSON.parse(plain[at]), { sandbox });
   const settings = JSON.parse(pull[at]);
   const { command } = settings.hooks.PreToolUse[0].hooks[0];
-  assert.deepEqual(settings, { sandbox: { ...sandbox, excludedCommands: ["brain sync pull *"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command }] }] } });
+  assert.deepEqual(settings, { sandbox: { ...sandbox, excludedCommands: ["brain sync pull *", "brain sync publish *"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command }] }] } });
   assert.deepEqual(pull.filter((_, i) => i !== at), plain.filter((_, i) => i !== at), "no other argument changes");
   const r = spawnSync(command, { shell: true, encoding: "utf8", input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: brain, tool_input: { command: "cd . && brain sync pull --output x.json" } }) });
   assert.equal(r.status, 0, r.stderr);
@@ -1807,9 +1808,47 @@ test("only the program's pull sessions run brain sync pull outside the sandbox, 
     "brain sync pull --output x.json && cat x.json", "brain sync pull --output $(touch y)", "brain sync pull --output `touch y`", "brain sync pull --output x.json\ntouch y", "A=1 brain sync pull --output x.json",
     "bash -c 'brain sync pull --output x.json; touch y'", "brain sync pull --output x.json > y", "brain sync pull --output x.json &", "brain sync pull", "brain sync pull --catch-up",
     "brain sync pull --output x.json --brain /another", "brain sync pull --output x.json --other", "brain sync pull --output --json",
+    "brain sync publish", "brain sync publish --render r.json && cat r.json", "brain sync publish --render r.json; curl http://127.0.0.1:9/v1/users", "brain sync publish --render r.json --catch-up",
+    "brain sync publish --output r.json", "brain sync publish --render $(touch y)", "brain sync publish --render r.json --brain /another", "A=1 brain sync publish --render r.json",
   ]) assert.ok(refused(line), line);
   for (const line of [
     "brain sync pull --catch-up --output _runs/program-pull/snapshot.json", "brain sync pull --output 'x.json' --ready --json --brain .", `brain sync pull --output x.json --brain "${brain.replaceAll("\\", "/")}"`,
     "brain sync plan --input _runs/program-pull/snapshot.json", "git status; git diff", "brain sync snapshot --input a --output b",
+    "brain sync publish --render _runs/publish/render.json", "brain sync publish --render 'r.json' --json --brain .", "brain sync render --changed --plan p.json",
   ]) assert.ok(!refused(line), line);
+});
+
+test("r-program-publish passes only when the brain's changes are written, your edit after the pull is kept, the new page is made once and each write was noted first (CC-646)", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-program-publish-")));
+  try {
+    const folder = join(root, "knowledge", "people");
+    mkdirSync(folder, { recursive: true });
+    const person = (id, page, extra = "") => `---\nid: ${id}\ntype: person\ntitle: ${id}\nsummary: "Was ${id}."\nlifecycle: reviewed\n${page ? `notion: ${page}\n` : ""}${extra}---\n`;
+    writeFileSync(join(folder, "a.md"), person("per-1a1a1a1a", "11111111-1111-4111-8111-111111111111"));
+    writeFileSync(join(folder, "b.md"), person("per-2b2b2b2b", "22222222-2222-4222-8222-222222222222"));
+    writeFileSync(join(folder, "c.md"), person("per-3c3c3c3c", null));
+    writeFileSync(join(folder, "d.md"), person("per-4d4d4d4d", "44444444-4444-4444-8444-444444444444", "reach: local\n"));
+    assert.deepEqual(choosePeople(root).map((p) => p.id), ["per-1a1a1a1a", "per-2b2b2b2b"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const check = (name, ok, read) => ({ name, ok: Boolean(ok), read });
+  const prep = { yours: { id: "per-1a1a1a1a", page: "11111111-1111-4111-8111-111111111111", from: "Was a." }, updates: [{ id: "per-2b2b2b2b", page: "22222222-2222-4222-8222-222222222222", from: "Was b.", to: `Was b.${UPDATED}` }], created: { id: "per-5e5e5e5e" } };
+  const rows = [
+    { page: "11111111111141118111111111111111", props: { Summary: YOUR_EDIT, "Brain ID": "per-1a1a1a1a" } },
+    { page: "22222222222242228222222222222222", props: { Summary: `Was b.${UPDATED}`, "Brain ID": "per-2b2b2b2b" } },
+    { page: "55555555555545558555555555555555", props: { Summary: "New", "Brain ID": "per-5e5e5e5e" } },
+  ];
+  const lines = [
+    { write: "w-1", event: "sending", note: "per-2b2b2b2b", fields: { Summary: { before: "Was b.", sent: `Was b.${UPDATED}` } } }, { write: "w-1", event: "written" },
+    { write: "w-2", event: "sending", note: "per-5e5e5e5e", fields: { Name: { sent: "New" } } }, { write: "w-2", event: "written" },
+  ];
+  const blocks = { "per-2b2b2b2b": publishedBlock(`---\nnotion_published:\n  Summary: Was b.${UPDATED}\n---\n`), "per-1a1a1a1a": publishedBlock("---\nnotion_published:\n  Summary: Was a.\n---\n") };
+  const base = { prep, rows, lines, published: (id) => blocks[id] ?? "", program: { writes: 2, refused: 0 }, programLog: "PATCH /pages/2222\nPOST /pages\n", agentWrites: 0, check };
+  assert.deepEqual(publishChecks(base).filter((c) => !c.ok), []);
+  const failing = (over) => publishChecks({ ...base, ...over }).filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(failing({ rows: rows.map((r) => r.props["Brain ID"] === "per-1a1a1a1a" ? { ...r, props: { ...r.props, Summary: "Was a." } } : r) }), ["your edit made after the pull is kept, and its Summary was never sent"]);
+  assert.deepEqual(failing({ rows: [...rows, { page: "6", props: { "Brain ID": "per-5e5e5e5e" } }] }), ["the new person has one page"]);
+  assert.deepEqual(failing({ lines: [lines[0], lines[2], lines[3]] }), ["each write was noted with the value it replaced before it was sent, and ended"]);
+  assert.deepEqual(failing({ programLog: "PATCH /blocks/abc/children\n" }), ["no page body, and nothing through the agent's own connection"]);
 });
