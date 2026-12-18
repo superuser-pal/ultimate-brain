@@ -2,6 +2,11 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.22.0-rc.1 — 2026-12-18
+
+
+Skills: ultimate-brain-skills 1.18.0 (sha256-3a246a9ccbe2d68f8425b7d4860d4878e42559e9533b9a3520ad86a141dd3c4c)
+
 ## 0.21.0 — 2026-12-17
 
 - CC-461 (#698): Two messages or database rows with the same text are both kept when the brain pulls them, each with where it came from, and a row set back to an earlier value is brought up to date; pulling from your apps on a schedule waits for a later release.
