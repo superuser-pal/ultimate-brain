@@ -10,7 +10,7 @@ import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
-import { codexRunPrompt, limitsFor, runPrompt } from "../src/lib/run-folder.ts";
+import { codexRunPrompt, limitsFor, runPrompt, TOKEN_UNREADABLE } from "../src/lib/run-folder.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
@@ -934,4 +934,17 @@ test("a scheduled Codex job with no Notion token the program can use doesn't sta
   const claude = await world(context);
   const claudeRun = (await runDue(claude, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
   assert.equal(claudeRun.outcome, "complete", "a Claude Code job needs no Notion token");
+});
+
+test("a scheduled Codex run whose pull can't read the token is told to read nothing and end waiting, and is recorded so (CC-552)", async (context) => {
+  const w = await world(context, { agent: "codex" });
+  const ending = "Run outcome: waiting. Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set.";
+  assert.ok(TOKEN_UNREADABLE.includes(`read nothing through your agent, and end with ${ending}`));
+  const agent = fakeAgent({ stdout: `${ending}\n` }, undefined, undefined);
+  const ran = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.ok(agent.calls[0]!.command.at(-1)!.includes(TOKEN_UNREADABLE), "the prompt says how the run ends");
+  assert.deepEqual([ran.outcome, ran.says], ["waiting", "Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set."]);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-waiting:catch-up" && warning.message.includes("Notion couldn't be read")));
+  await assert.rejects(access(join(w.dir, "_runs", "lock")), "the lock is released");
 });

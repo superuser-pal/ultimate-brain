@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
@@ -175,13 +176,13 @@ const emptyStore: SecureStore = {
   async remove() { return { removed: false, message: "" }; },
 };
 
-async function cli(dir: string, home: string, args: string[], env: NodeJS.ProcessEnv) {
+async function cli(dir: string, home: string, args: string[], env: NodeJS.ProcessEnv, store: SecureStore = emptyStore) {
   setInstalledProductRootForTests(await testPackageRoot());
   const out: string[] = [];
   const err: string[] = [];
   const code = await runCli([...args, "--brain", dir, "--now", NOW, "--json"], {
     io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: (value) => err.push(String(value)) } },
-    env: { PATH: process.env.PATH, ...env }, homeDirectory: home, secureStore: emptyStore,
+    env: { PATH: process.env.PATH, ...env }, homeDirectory: home, secureStore: store,
   });
   return { code, json: JSON.parse(out.join("")), text: out.join("") + err.join("") };
 }
@@ -298,6 +299,35 @@ test("with no token the command calls nothing and gives its key, with the reason
   assert.deepEqual(missing.json.error.details, { reason: "missing" });
   assert.match(missing.json.error.message, /isn't saved on this computer/);
   assert.deepEqual(await readdir(run), []);
+});
+
+test("a token the store can't read (it throws, or gives nothing) is unreadable: no call, no folder, the key and its reason (CC-552)", async (context) => {
+  const { dir, run, home, config } = await brainCopy(context);
+  config.notion.token = "notion-token";
+  await writeFile(join(dir, "brain.json"), JSON.stringify(config, null, 2));
+  const saved = { ...emptyStore, async presence() { return "saved" as const; } };
+  const stores: SecureStore[] = [
+    { ...saved, async read() { throw new Error("The user name or passphrase you entered is not correct."); } },
+    { ...saved, async read() { return ""; } },
+    { ...saved, async read() { return "   "; } },
+  ];
+  const real = globalThis.fetch;
+  let fetched = 0;
+  globalThis.fetch = (async () => { fetched += 1; throw new Error("no call expected"); }) as typeof fetch;
+  try {
+    for (const store of stores) {
+      const output = join(run, "pull", "snapshot.json");
+      const refused = await cli(dir, home, ["sync", "pull", "--catch-up", "--output", output], {}, store);
+      assert.equal(refused.code, 3, refused.text);
+      assert.equal(refused.json.error.code, "NOTION_TOKEN_NOT_IN_USE");
+      assert.deepEqual(refused.json.error.details, { reason: "unreadable" });
+      assert.deepEqual(await readdir(run), [], "no pull folder, no notion folder, no snapshot");
+      assert.ok(!existsSync(join(dir, "_runs", "sync.json")), "no pull record");
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.equal(fetched, 0, "Notion isn't called");
 });
 
 test("a replies folder that already holds a file is refused before any call", async (context) => {

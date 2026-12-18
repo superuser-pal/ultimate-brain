@@ -58,6 +58,8 @@ export function limitsFor(files: string, launcher: Launcher = thisLauncher()): L
   return { permissions, hooks: { PostToolUse: [{ matcher: NOTION_TOOLS, hooks: [hook] }] } };
 }
 
+export const TOKEN_UNREADABLE = "If it stops with NOTION_TOKEN_NOT_IN_USE, read nothing through your agent, and end with Run outcome: waiting. Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set.";
+
 const DROP_FOLDER = "List the drop folder with brain inputs list, without --only or --file, never with ls.";
 
 export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "files" | "replies" | "hooked">): string {
@@ -79,6 +81,7 @@ export function codexRunPrompt(job: Job, prompt: string, files: string): string 
   const lines = [
     `Notion's databases are read by the product: run brain sync pull --output ${pull}${job === "catch-up" ? " --catch-up" : ""}, and never save, copy or retype a Notion reply yourself.`,
     "If it stops with NOTION_READ_INCOMPLETE, nothing read in it counts: plan and publish nothing from it, and name the database in the run's report.",
+    TOKEN_UNREADABLE,
     ...(job === "catch-up" ? [DROP_FOLDER] : []),
   ];
   return `${prompt}. ${lines.join(" ")}`;
