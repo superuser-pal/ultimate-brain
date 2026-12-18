@@ -56,7 +56,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
   "weekly-review": { name: "weekly review", say: "weekly review" },
 };
 
-const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*)$/;
+const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*|run-review:.*)$/;
 const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*|notion-token)$/;
 const FACTS_ONLY = /^backup-ahead$/;
 
@@ -72,6 +72,20 @@ const PROBLEM_WORDS: Record<string, string> = {
   "run-folder": "couldn't make its working folders on this computer, or ~/.ultimate-brain/weekly holds a .claude folder",
   "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
   "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
+  "state-unreadable": "didn't start: it couldn't read the brain's state; check the brain in a session",
+};
+
+const NOT_SAVED: Record<string, string> = {
+  conflicts: "they have unresolved conflicts",
+  secret: "the secret scan found a key or token",
+  broken: "a note or brain.json in them can't be read",
+  commit: "Git refused the commit",
+  hook: "the brain's secret scan hook couldn't run: the brain command isn't on its PATH",
+};
+
+const CHECK_WORDS = {
+  outside: (paths: readonly string[]) => `changed files it may not: ${paths.join(", ")}; check them in a session, then undo them or say "skip it"`,
+  unknown: "couldn't be checked for what it changed, because Git couldn't be read; the next run checks it first",
 };
 
 const MODULE_NAMES: Record<string, string> = { orgs: "Orgs", documents: "Documents", reports: "Reports", tasks: "Tasks", planning: "Planning", domains: "Domains", factories: "Factories" };
@@ -84,6 +98,7 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
   const facts = input.schedule;
   const last = facts.block.jobs[job].last;
   const agent = facts.block.agent === "codex" ? "Codex" : "Claude Code";
+  const checked = last !== null && last.where === "here" ? checkWords(last.check, last.paths ?? []) : null;
   if (last !== null && last.where === "here" && (last.outcome === "failed" || last.outcome === "not-run") && !(last.outcome === "failed" && (last.reason === "sign-in" || last.reason === "secret-store"))) {
     const reason = last.reason ?? "exit";
     let words = PROBLEM_WORDS[reason];
@@ -92,15 +107,23 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     if (reason === "agent-not-found") words = `didn't find ${agent}: say "schedule my brain"`;
     if (reason === "skill-not-allowed") words = `didn't run: your version of ${last.skill ?? "its skill"} isn't allowed in scheduled runs yet; say "let my ${last.skill ?? "skill"} run on schedule"`;
     if (reason === "skill-duplicate") words = `didn't run: two skills are named ${last.skill ?? "alike"}; say "check my skills"`;
+    if (reason === "not-saved") words = `didn't start: your changes couldn't be saved safely, because ${NOT_SAVED[last.why ?? "commit"] ?? `Git is in the middle of a ${last.why}`}: ${(last.paths ?? []).join(", ")}; save or fix them in a session`;
+    if (reason === "review-needed") words = `didn't start: files a run changed and may not still wait for you: ${(last.paths ?? []).join(", ")}; check them in a session, then undo them, commit them or say "skip it"`;
     if (words === undefined) words = last.outcome === "not-run" ? "didn't run" : "stopped with an error";
-    return { words, when: last.slot };
+    return { words: checked === null ? words : `${words}, and ${checked}`, when: last.slot };
   }
+  if (last !== null && checked !== null) return { words: checked, when: last.slot };
   const line = facts.lineFailures[job];
   if (last !== null && last.outcome === "complete" && line !== null && line.failed > 0) {
     return { words: `had ${line.failed} failure${line.failed === 1 ? "" : "s"}${line.failures === "" ? "" : `: ${line.failures}`}`, when: last.slot };
   }
   if (job === "weekly-review" && input.weeklyUnfinished !== null) return { words: PROBLEM_WORDS.died!, when: input.weeklyUnfinished.started };
   return null;
+}
+
+function checkWords(check: string | undefined, paths: readonly string[]): string | null {
+  if (check === "outside") return CHECK_WORDS.outside(paths);
+  return check === "unknown" ? CHECK_WORDS.unknown : null;
 }
 
 function signInWarning(input: AttentionInput): string | null {
@@ -150,6 +173,11 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   for (const job of JOB_NAMES) {
     const problem = problemWords(job, input);
     if (problem !== null) add(`run-problem:${job}`, `The ${JOB_WORDS[job].name} at ${whenOf(problem.when)} ${problem.words}.`, [problem.when]);
+  }
+  for (const review of input.schedule.reviews ?? []) {
+    const last = block.jobs[review.job].last;
+    if (last !== null && last.where === "here" && (last.slot === review.slot || last.reason === "review-needed")) continue;
+    add(`run-review:${review.job}`, `The ${JOB_WORDS[review.job].name} at ${whenOf(review.slot)} changed files it may not: ${review.paths.slice(0, 10).join(", ")}; check them in a session, then undo them or say "skip it".`, [review.run]);
   }
   for (const job of JOB_NAMES) {
     const missed = block.jobs[job].missed;

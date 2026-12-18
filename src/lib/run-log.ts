@@ -31,6 +31,10 @@ export interface Run {
   open?: number;
   places?: string[];
   skill?: string;
+  check?: "passed" | "outside" | "unknown";
+  saved?: { commit: string; count: number };
+  why?: string;
+  review?: string;
 }
 
 export interface RunLog {

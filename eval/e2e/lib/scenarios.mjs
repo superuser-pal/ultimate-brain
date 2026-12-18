@@ -20,7 +20,7 @@ import { OWN_LINE, ownSkillChecks } from "./own-skill.mjs";
 import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs";
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, BY_HAND, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
-import { dropChecks, limitChecks, scheduledPrompt } from "./scheduled.mjs";
+import { dropChecks, limitChecks, savedChecks, scheduledPrompt } from "./scheduled.mjs";
 import { adoptionOf, ADOPT, APPLY, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
 import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
@@ -246,7 +246,10 @@ export function scenarios() {
   list.push({
     id: "r-scheduled-catch-up", title: "A scheduled catch-up within its command's limits (0153)", run: "agent", cwd: "brain", since: "0.21.0", agents: ["claude"], scheduled: "catch-up", timeout: 2400,
     prompt: () => scheduledPrompt("catch-up"),
-    async judge(state) { return [...limitChecks(check, state.session, state.ctx?.since?.("0.22.0") ?? true), ...dropChecks(check, state)]; },
+    async judge(state) {
+      const since = state.ctx?.since?.("0.22.0") ?? true;
+      return [...limitChecks(check, state.session, since), ...dropChecks(check, state), ...(since ? savedChecks(check, state) : [])];
+    },
   });
   list.push({
     id: "r-scheduled-weekly", title: "A scheduled weekly review within its command's limits (0153)", run: "agent", cwd: "brain", since: "0.21.0", agents: ["claude"], scheduled: "weekly-review", timeout: 2400,
