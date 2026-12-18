@@ -36,6 +36,7 @@ export interface TrackedTask { page_id: string }
 export interface ReadRequest {
   config: Record<string, unknown>;
   properties: Record<string, string[]>;
+  since?: Readonly<Record<string, string | null>>;
   tracked: readonly TrackedTask[];
   ready: boolean;
   catchUp: boolean;
@@ -126,14 +127,39 @@ function taskQueries(config: Record<string, unknown>, catchUp: boolean): Query[]
   return out;
 }
 
-export function readQueries(request: Pick<ReadRequest, "config" | "properties" | "ready" | "catchUp">): Query[] {
+function editedSince(time: string | null | undefined, filter: FilterOf): FilterOf {
+  if (typeof time !== "string") return filter;
+  return (schema) => {
+    const shaped = filter(schema);
+    if (shaped === null || shaped.missing !== undefined) return shaped;
+    const edited = { timestamp: "last_edited_time", last_edited_time: { on_or_after: time } };
+    return { filter: shaped.filter === undefined ? edited : { and: [shaped.filter, edited] } };
+  };
+}
+
+const REQUEST_BOXES = ["Document asked", "Refresh asked", "Refresh"];
+const REQUEST_TEXTS = ["What to fix"];
+
+const askedRequests: FilterOf = (schema) => {
+  const boxes = REQUEST_BOXES.filter((name) => schema[name]?.type === "checkbox").map((name) => ({ property: name, checkbox: { equals: true } }));
+  const texts = REQUEST_TEXTS.filter((name) => schema[name]?.type === "rich_text").map((name) => ({ property: name, rich_text: { is_not_empty: true } }));
+  const any = [...boxes, ...texts];
+  return any.length === 0 ? null : { filter: any.length === 1 ? any[0] : { or: any } };
+};
+
+export function readQueries(request: Pick<ReadRequest, "config" | "properties" | "ready" | "catchUp" | "since">): Query[] {
   const { config, properties } = request;
+  const since = request.since ?? {};
   const out: Query[] = [];
   for (const database of Object.keys(properties)) {
     if (database === "tasks") continue;
-    if (database !== "inbox") { out.push({ database, query: null, filter: none, asked: properties[database]! }); continue; }
-    out.push({ database, query: "ids", filter: nonEmpty("Brain ID"), asked: properties.inbox! });
-    if (properties.inbox!.includes("Submission ID")) out.push({ database, query: "receipts", asked: null, filter: (schema) => schema["Submission ID"] === undefined ? null : nonEmpty("Submission ID")(schema) });
+    const cut = since[database];
+    if (database !== "inbox") out.push({ database, query: null, filter: editedSince(cut, none), asked: properties[database]! });
+    else {
+      out.push({ database, query: "ids", filter: editedSince(cut, nonEmpty("Brain ID")), asked: properties.inbox! });
+      if (properties.inbox!.includes("Submission ID")) out.push({ database, query: "receipts", asked: null, filter: (schema) => schema["Submission ID"] === undefined ? null : nonEmpty("Submission ID")(schema) });
+    }
+    if (typeof cut === "string" && (database === "inbox" || database === "documents")) out.push({ database, query: "asked", filter: askedRequests, asked: properties[database]! });
   }
   for (const query of taskQueries(config, request.catchUp)) out.push({ ...query, asked: properties.tasks ?? [] });
   if (request.ready || request.catchUp) {
