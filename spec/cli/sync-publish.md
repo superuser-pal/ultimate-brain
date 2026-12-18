@@ -43,7 +43,7 @@ With the brain's Notion token in use (§5.57), the program writes the properties
 
 **A page that can't be read first** is not written: `GET /pages/<page_id>` answered `404`, or a page in the trash (`in_trash`), → `failed`, `GONE`; any other answer that isn't `2xx`, or none after the reads' retries, → `failed`, `NOT_READ`.
 
-**A create** first queries the item's data source for `Brain ID` equal to the item's id, so a create sent twice makes one page:
+**A create** first queries the item's data source for `Brain ID` equal to the item's id, so a create sent twice makes one page. A reply that isn't `2xx`, or a page of results that isn't the last (`has_more: true`), is never taken for no page: the item is `failed`, `NOT_READ`, and nothing is sent (CC-592):
 - **no page** → `POST /pages` under the data source, with the item's properties (each property the data source has; an absent one is kept `ABSENT`), then read back;
 - **one page whose fields hold what the item sends** (Last Synced aside) → `found`: no create is sent, the page is recorded as the note's (`written`, `how: "found"`), and the write record gets a `found` line;
 - **one page that holds something else** → `failed`, `FOUND`: nothing is sent and nothing recorded; the next pull's plan links that page to the note by its Brain ID (0021) and compares it;
