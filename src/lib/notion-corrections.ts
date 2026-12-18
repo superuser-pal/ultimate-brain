@@ -25,7 +25,7 @@ export interface PlannedCorrection {
 
 export interface Withdrawn {
   proposal: string;
-  reason: "SET_BACK" | "BRAIN_CHANGED" | "TASK_REOPENED" | "NOT_TRACKED";
+  reason: "SET_BACK" | "BRAIN_CHANGED" | "TASK_REOPENED" | "NOT_TRACKED" | "PAGE_BACK" | "NOTE_CHANGED" | "NOTE_BACK" | "ARCHIVED" | "PAGE_GONE";
 }
 
 export const KEY_FACTS = "Key Facts";

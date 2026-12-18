@@ -510,7 +510,7 @@ function checkShape(item: unknown, pointer: string): InputProblem[] {
   if (!isRecord(item)) return [{ pointer, message: "must be an object" }];
   const problems = unknownKeys(item, INPUT_KEYS, pointer);
   const at = (key: string, message: string) => problems.push({ pointer: `${pointer}/${key}`, message });
-  if (item.kind === "notion_correction" || item.kind === "tracked_task") at("kind", `a ${item.kind} is written only by brain sync apply, from what it read in Notion`);
+  if (item.kind === "notion_correction" || item.kind === "tracked_task" || item.kind === "orphan") at("kind", `a ${item.kind} is written only by brain sync apply, from what it read in Notion`);
   else if (!(PROPOSAL_KINDS as readonly unknown[]).includes(item.kind)) at("kind", `must be one of ${PROPOSAL_KINDS.join(", ")}`);
   const titled = item.kind !== "review_notes" && item.kind !== "notion_change" && item.kind !== "set_field";
   for (const key of titled ? ["title", "why", "source"] : item.kind === "review_notes" ? ["source"] : ["why", "source"]) {
@@ -770,7 +770,7 @@ export function waitingGroup(a: Record<string, unknown>): 1 | 2 | 3 | 4 {
   const kind = String(a.kind);
   if (kind === "review_notes") return typeof a.correction === "string" ? 1 : isRecord(a.cleanup) ? 2 : 3;
   if ((kind === "update_fact" && a.before !== undefined) || ["contradiction", "supersede", "replace_line", "update_body", "set_field", "notion_change", "notion_correction", "fix_structure", "archive_draft", "new_task"].includes(kind)) return 1;
-  if (["merge", "answer", "new_item", "tracked_task"].includes(kind)) return 2;
+  if (["merge", "answer", "new_item", "tracked_task", "orphan"].includes(kind)) return 2;
   return 4;
 }
 

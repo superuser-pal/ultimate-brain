@@ -459,13 +459,13 @@ const planOf = (dir: string, wording: Record<string, unknown>) => run(dir, ["syn
 
 for (const recordedIn of ["today's layout", "the layout before 0.22.0"]) {
   test(`a Document recorded from its blocks in ${recordedIn} plans nothing when read as Markdown, accepted or not, and no file changes`, async (context) => {
-    const dir = await fixtureCopy(context);
     const blocks = wholeBlocks();
     const body = page(fromBlocks(blocks));
     const recorded = page(fromBlocks(blocks), recordedIn !== "today's layout");
-    await publishedDocument(dir, body, textHash(recorded));
-    const before = await tree(dir);
     for (const accepted of [false, true]) {
+      const dir = await fixtureCopy(context);
+      await publishedDocument(dir, body, textHash(recorded));
+      const before = await tree(dir);
       const count = { blocks: 0 };
       const read = readBody({ markdown: reply(WHOLE_V2), blocks }, textHash(recorded), count);
       assert.deepEqual([read.read, count.blocks], ["markdown", 0]);
@@ -476,8 +476,8 @@ for (const recordedIn of ["today's layout", "the layout before 0.22.0"]) {
       assert.equal(data.clear_accepted.length, accepted ? 1 : 0);
       const applied = await run(dir, ["sync", "apply"], data, LATER);
       assert.equal(applied.code, 0, applied.stdout);
+      assert.deepEqual(await tree(dir), before);
     }
-    assert.deepEqual(await tree(dir), before);
   });
 }
 

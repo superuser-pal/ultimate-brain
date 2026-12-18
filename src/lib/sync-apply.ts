@@ -14,11 +14,12 @@ import type { Outcome, PlanRun, SavePlanRun } from "./sync-pull.ts";
 import { isReport, publishedContentHash, wordingDocument, type SyncPlan } from "./sync.ts";
 import { formatDate, formatTimestamp, normalizeTimestamp } from "./time.ts";
 import { writeTrackedTasks, type PlannedTrackedTask } from "./tracked-tasks.ts";
+import { heldOrphan, writeOrphan } from "./orphans.ts";
 import { gitBodyOf, textHash, type AcceptedWording } from "./wording.ts";
 import type { Workspace } from "./workspace.ts";
 
 type Item = Record<string, unknown>;
-type ExecutedList = "create" | "updates" | "corrections" | "withdrawn" | "tracked_tasks" | "accepted_wording";
+type ExecutedList = "create" | "updates" | "corrections" | "withdrawn" | "tracked_tasks" | "orphans" | "accepted_wording";
 interface Ran extends Outcome { changed: string[]; log?: LogEntry[]; [extra: string]: unknown }
 
 interface Step {
@@ -100,6 +101,7 @@ function namedNotes(plan: SyncPlan): string[] {
     ...plan.create.map((item) => item.id), ...plan.updates.map((item) => item.id),
     ...plan.corrections.flatMap((item) => [item.target, item.proposal]), ...plan.withdrawn.map((item) => item.proposal),
     ...plan.tracked_tasks.flatMap((item) => [item.question, item.proposal]),
+    ...plan.orphans.map((item) => item.note),
     ...plan.accepted_wording.map((item) => item.note), ...adoptable(plan).map((item) => item.note),
   ];
   return [...new Set(ids.filter((id): id is string => typeof id === "string"))].sort(compareCodePoints);
@@ -123,7 +125,7 @@ export async function applyBoundPlan(workspace: Workspace, request: ApplyRequest
   const save = async () => { if (!dryRun) await request.save(run); };
   await save();
 
-  const results: Record<ExecutedList, Map<string, Item>> = { create: new Map(), updates: new Map(), corrections: new Map(), withdrawn: new Map(), tracked_tasks: new Map(), accepted_wording: new Map() };
+  const results: Record<ExecutedList, Map<string, Item>> = { create: new Map(), updates: new Map(), corrections: new Map(), withdrawn: new Map(), tracked_tasks: new Map(), orphans: new Map(), accepted_wording: new Map() };
   const changedPaths = new Set<string>();
   for (const step of stepsOf(workspace, request, run, conflicts)) {
     if (settled.has(step.key)) {
@@ -219,6 +221,11 @@ function stepsOf(workspace: Workspace, request: ApplyRequest, run: PlanRun, conf
       key: `tracked_tasks/${item.question}`, list: "tracked_tasks", head: { question: item.question, page_id: item.page_id },
       already: () => waitingProposal(workspace, (a) => trackedTaskHeld(a, item)),
       run: () => { const log: LogEntry[] = []; return { ...(writeTrackedTasks(workspace, [item], request.now, log)[0] as Ran), log }; },
+    })),
+    ...plan.orphans.map((item): Step => ({
+      key: `orphans/${item.orphan}/${item.page_id}`, list: "orphans", head: { orphan: item.orphan, page_id: item.page_id },
+      already: () => { const held = heldOrphan(workspace, item); return held === undefined ? undefined : { note: held.id, proposal: held.id }; },
+      run: () => { const log: LogEntry[] = []; return { ...(writeOrphan(workspace, item, request.now, log) as Ran), log }; },
     })),
     ...plan.accepted_wording.map((item) => wording(item, false)),
     ...adoptable(plan).filter((item) => asked(item.note)?.adopt === true || run.items[`adopt/${item.note}`] !== undefined).map((item) => wording(item, true)),
@@ -366,13 +373,13 @@ const REQUEST_LISTS = ["document_requests", "refresh_requests", "report_fixes"] 
 function reply(workspace: Workspace, request: ApplyRequest, results: Record<ExecutedList, Map<string, Item>>, conflicts: Conflicts): { data: Record<string, unknown>; failed: number } {
   const { plan } = request;
   const create = plan.create.map((item) => results.create.get(`create/${item.id}`)!);
-  const [updates, corrections, withdrawn, trackedTasks, wording] = (["updates", "corrections", "withdrawn", "tracked_tasks", "accepted_wording"] as const).map((list) => [...results[list].values()]) as [Item[], Item[], Item[], Item[], Item[]];
+  const [updates, corrections, withdrawn, trackedTasks, orphans, wording] = (["updates", "corrections", "withdrawn", "tracked_tasks", "orphans", "accepted_wording"] as const).map((list) => [...results[list].values()]) as [Item[], Item[], Item[], Item[], Item[], Item[]];
   const unsettled = new Set(updates.filter((item) => item.result === "failed" || item.reason === "BASELINE_CHANGED").map((item) => item.id));
-  const summary = summarize([...create, ...updates, ...corrections, ...withdrawn, ...trackedTasks, ...wording]);
+  const summary = summarize([...create, ...updates, ...corrections, ...withdrawn, ...trackedTasks, ...orphans, ...wording]);
   const onConflict = (item: { page_id: string }): boolean => conflicts.pages.has(item.page_id);
   const data = {
     plan: request.id,
-    create, updates, corrections, withdrawn, tracked_tasks: trackedTasks,
+    create, updates, corrections, withdrawn, tracked_tasks: trackedTasks, orphans, orphans_held: plan.orphans_held,
     decisions: [], notion_writes: [],
     document_requests: plan.document_requests.filter((item) => !onConflict(item)),
     task_documents: plan.task_documents, task_areas: plan.task_areas, task_areas_unset: plan.task_areas_unset,

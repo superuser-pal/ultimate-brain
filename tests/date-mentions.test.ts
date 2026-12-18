@@ -100,18 +100,18 @@ test("each tag of CC-402's synthetic page is written as that item's plain_text (
 
 for (const [name, recorded] of [["a block read", EXPECTED], ["the tags, sent in that form", TAGS]] as const) {
   test(`a body recorded from ${name} plans nothing when its page is unchanged, and no file changes`, async (context) => {
-    const dir = await fixtureCopy(context);
-    const id = await documentHolding(dir, recorded);
-    await ignoreRuns(dir);
-    const before = await tree(dir);
     for (const accepted of [false, true]) {
+      const dir = await fixtureCopy(context);
+      const id = await documentHolding(dir, recorded);
+      await ignoreRuns(dir);
+      const before = await tree(dir);
       const planned = await plan(dir, recorded, accepted);
       assert.deepEqual([planned.accepted_wording, planned.wording_held, planned.wording_waiting, planned.updates, planned.conflicts], [[], [], [], [], []]);
       assert.deepEqual(planned.clear_accepted.map((entry: { note: string; fingerprint: string }) => [entry.note, entry.fingerprint]), accepted ? [[id, textHash(recorded)]] : [], "an acceptance is consumed without an import");
       const applied = await run(dir, ["sync", "apply"], planned, LATER);
       assert.equal(applied.code, 0, applied.stdout);
+      assert.deepEqual(await tree(dir), before);
     }
-    assert.deepEqual(await tree(dir), before);
   });
 }
 
