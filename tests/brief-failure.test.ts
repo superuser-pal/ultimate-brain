@@ -119,3 +119,30 @@ test("before 0.22.0's record: a page recorded with @content null is sent again, 
     assert.ok(item !== undefined && item.sections !== null && "Last Synced" in item.properties, "the old record retries every time");
   }
 });
+
+test("an acknowledged brief warning stays quiet when the page is renamed or Notion's code changes, and speaks again for another page", async (context) => {
+  const dir = await fixtureCopy(context);
+  const run = (args: string[]) => brain([...args, "--brain", dir, "--now", NOW, "--json"]);
+  const fail = async (id: string, code: string) => {
+    const [item] = (await run(["sync", "render", "--ids", id])).json.data.items as Item[];
+    const { "@content": _sent, ...properties } = item!.published;
+    const recorded = await run(["sync", "record", "--input", await file(dir, { records: [{ id, notion: item!.page_id, synced_at: NOW, published: { ...properties, "@content_failed": { hash: item!.published["@content"], reason: "WRITE_REFUSED", notion_code: code } } }] })]);
+    assert.equal(recorded.code, 0, recorded.stdout);
+  };
+  const key = "brief-not-written:write-refused";
+  const keys = async () => ((await run(["status"])).json.data.attention.warnings as Array<{ key: string }>).map((warning) => warning.key);
+  await fail(AREA, "validation_error");
+  const acked = await run(["ack", key]);
+  assert.equal(acked.code, 0, acked.stdout);
+  assert.ok(!(await keys()).includes(key));
+
+  const path = join(dir, "areas/clients.md");
+  await writeFile(path, (await readFile(path, "utf8")).replace(/^title: Clients$/m, "title: Client work"));
+  await fail(AREA, "object_not_found");
+  const status = (await run(["status"])).json.data;
+  assert.equal(status.briefs_not_written[0].title, "Client work");
+  assert.ok(!status.attention.warnings.some((warning: { key: string }) => warning.key === key), "a renamed page or another code doesn't speak again");
+
+  await fail(PROJECT, "validation_error");
+  assert.ok((await keys()).includes(key), "another page speaks again");
+});

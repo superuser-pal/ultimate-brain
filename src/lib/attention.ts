@@ -60,7 +60,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
 
 const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*|run-review:.*)$/;
 const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*|notion-token)$/;
-const FACTS_ONLY = /^backup-ahead$/;
+const FACTS_ONLY = /^(backup-ahead|brief-not-written:.*)$/;
 
 export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
 
