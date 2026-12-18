@@ -13,7 +13,7 @@ import { BrainError } from "../lib/errors.ts";
 import { assertNoProblems, isRecord, readJsonInput } from "../lib/input.ts";
 import { assertCleanTree, commitJournaled } from "../lib/journal.ts";
 import type { LogEntry } from "../lib/log.ts";
-import type { NotionWrite } from "../lib/notion-change.ts";
+import type { PageWrite } from "../lib/notion-change.ts";
 import { parseNote } from "../lib/notes.ts";
 import { decisionFingerprint, stageProposals } from "../lib/proposals.ts";
 import { loadSchemas } from "../lib/schemas.ts";
@@ -220,7 +220,7 @@ export const cleanupTicksCommand: Command = {
     const publishAuto = settings.publish === "auto";
     const decidedAt = formatTimestamp(new Date(readAt));
     const results: Outcome[] = [];
-    const writes: NotionWrite[] = [];
+    const writes: PageWrite[] = [];
     const remove: string[] = [];
     const unticked: TickItem[] = [];
     const undoLog: LogEntry[] = [];

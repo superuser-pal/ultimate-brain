@@ -7,7 +7,8 @@ import { contentLines, sectionLine, withSectionLines } from "./from-the-brain.ts
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import type { NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type NotionWrite } from "./notion-change.ts";
+import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type PageWrite } from "./notion-change.ts";
+import { NO_LIFECYCLE_PROPERTY } from "./note-new.ts";
 import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
@@ -73,13 +74,15 @@ export interface NoteResult {
 export interface ApplyResult {
   decisions: Array<{ proposal: string; kind?: string; action: string } & ItemResult>;
   summary: Record<"applied" | "closed" | "recorded" | "awaiting_notion" | "skipped" | "failed", number>;
-  notion_writes: NotionWrite[];
+  notion_writes: PageWrite[];
   log: LogEntry[];
 }
 
 const ACTIONS = ["approve", "reject", "fix", "edit"];
 export const EDITABLE = new Set(["update_fact", "contradiction", "add_to_note", "update_body", "replace_line", "answer"]);
 const FIX_KEYS = ["value", "change", "note", "field", "link", "item"];
+const ORPHAN_FIXES = ["archive", "publish_again", "trash"];
+const isOrphanFix = (entry: unknown): boolean => isRecord(entry) && Object.keys(entry).length === 1 && ORPHAN_FIXES.some((key) => entry[key] === true);
 const isTrackedFix = (entry: unknown): boolean => isRecord(entry) && ((typeof entry.answer === "string" && Object.keys(entry).length === 1) || (entry.drop === true && Object.keys(entry).length === 1));
 const PAIR_FIELDS = new Set(["decisions", "questions", "decided_in", "raised_in"]);
 const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
@@ -104,7 +107,7 @@ export function parseApplyInput(input: unknown): ApplyInput {
     if (typeof item.proposal !== "string") problems.push({ pointer: `${pointer}/proposal`, message: "must be a proposal id" });
     if (!ACTIONS.includes(item.action as string)) problems.push({ pointer: `${pointer}/action`, message: "must be approve, reject, fix or edit" });
     if (item.action === "fix" && (typeof item.note !== "string" || item.note === "")) problems.push({ pointer: `${pointer}/note`, message: "is required for fix: the user's words" });
-    if (item.action === "fix" && (!Array.isArray(item.fixes) || item.fixes.length === 0 || item.fixes.some((entry) => !isTrackedFix(entry) && (!isRecord(entry) || !Object.hasOwn(entry, "value") || Object.keys(entry).some((key) => !FIX_KEYS.includes(key)))))) problems.push({ pointer: `${pointer}/fixes`, message: "must be a non-empty list of entries with a value, or a tracked_task's {answer} or {drop: true} (spec/schema.md §11.3)" });
+    if (item.action === "fix" && (!Array.isArray(item.fixes) || item.fixes.length === 0 || item.fixes.some((entry) => !isTrackedFix(entry) && !isOrphanFix(entry) && (!isRecord(entry) || !Object.hasOwn(entry, "value") || Object.keys(entry).some((key) => !FIX_KEYS.includes(key)))))) problems.push({ pointer: `${pointer}/fixes`, message: "must be a non-empty list of entries with a value, or a tracked_task's {answer} or {drop: true}, or an orphan's {archive}, {publish_again} or {trash} (spec/schema.md §11.3)" });
     if (item.action !== "fix" && item.fixes !== undefined) problems.push({ pointer: `${pointer}/fixes`, message: "is only allowed for fix" });
     if (item.action === "edit" && (item.value === undefined || item.value === null)) problems.push({ pointer: `${pointer}/value`, message: "is required for edit" });
     if (item.action !== "edit" && item.value !== undefined) problems.push({ pointer: `${pointer}/value`, message: "is only allowed for edit" });
@@ -156,7 +159,7 @@ interface Outcome {
   legacy?: boolean;
   reconciled?: boolean;
   action?: string;
-  write?: NotionWrite;
+  write?: PageWrite;
 }
 
 class ItemFailure extends Error {
@@ -168,7 +171,7 @@ class ItemFailure extends Error {
   }
 }
 
-function runItem(workspace: Workspace, run: () => Outcome): { outcome: ItemResult; action?: string; write?: NotionWrite } {
+function runItem(workspace: Workspace, run: () => Outcome): { outcome: ItemResult; action?: string; write?: PageWrite } {
   const start = workspace.checkpoint();
   let outcome: Outcome;
   try {
@@ -208,6 +211,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   if (decision.action === "edit" && !EDITABLE.has(String(p.kind))) {
     throw new ItemFailure("EDIT_NOT_ALLOWED", `edit is not allowed on a ${String(p.kind)} proposal (spec/schema.md §11.1); use fix`);
   }
+  if (p.kind === "orphan" && decision.action === "approve") throw new ItemFailure("INPUT_INVALID", "an orphan takes fix ({archive: true} or {publish_again: true} on a missing page, {trash: true} on a missing note) or reject (keep it), not approve: approve names no answer (spec/cli.md §5.7)");
   if (p.kind === "tracked_task" && decision.action === "approve") throw new ItemFailure("INPUT_INVALID", "a tracked_task takes fix ({answer} or {drop: true}) or reject (keep it open), not approve: approve names no answer (spec/cli.md §5.7)");
   const cleanup = p.kind === "review_notes" && isRecord(p.cleanup);
   if (cleanup) checkCleanupDecision(p, decision);
@@ -249,6 +253,23 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     }
     return { result: "awaiting_notion", action, write: createTaskWrite(workspace, proposal.id, title, project!) };
   }
+  if (p.kind === "orphan" && p.orphan === "no_note" && decision.action === "fix") {
+    if (recordOnly) {
+      p.decision = decision; p.status = "edited"; p.updated = today;
+      workspace.save(proposal.path, document);
+      return { result: "recorded", action };
+    }
+    if (workspace.get(String(p.brain_id)) !== undefined) {
+      p.decision = decision; p.status = "closed"; p.closed_reason = "stale"; p.updated = today;
+      workspace.save(proposal.path, document);
+      return { result: "closed", reason: "STALE_PROPOSAL", message: `${String(p.brain_id)} is in the brain again`, action };
+    }
+    if (!(recorded !== undefined && decision === recorded && p.status === "edited")) {
+      p.decision = decision; p.status = "edited"; p.updated = today;
+      workspace.save(proposal.path, document);
+    }
+    return { result: "awaiting_notion", action, write: { proposal: proposal.id, database: String(p.database), page_id: String(p.page), action: "trash", expect: { "Brain ID": String(p.brain_id) } } };
+  }
   if (p.kind === "notion_change" && decision.action !== "reject") {
     const write = recordOnly ? undefined : notionWrite(workspace, proposal.id, p, decision.action === "fix" ? fixed.value : p.value_after);
     if (write !== undefined && "reason" in write) throw new ItemFailure(write.reason, write.message);
@@ -281,8 +302,8 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   if (cleanup) return applyCleanup(workspace, proposal, document, decision, today, action);
   const D = decision.decided_at.slice(0, 10);
   const V = decision.action === "edit" ? decision.value : fixed.value;
-  if (p.kind === "notion_correction" || p.kind === "tracked_task") {
-    const stale = p.kind === "notion_correction" ? applyNotionCorrection(workspace, p, V, today, decision.action === "fix" ? proposal.id : undefined) : applyTrackedAnswer(workspace, p, V as Record<string, unknown>, D, today);
+  if (p.kind === "notion_correction" || p.kind === "tracked_task" || p.kind === "orphan") {
+    const stale = p.kind === "notion_correction" ? applyNotionCorrection(workspace, p, V, today, decision.action === "fix" ? proposal.id : undefined) : p.kind === "orphan" ? applyOrphanAnswer(workspace, p, V as Record<string, unknown>, today) : applyTrackedAnswer(workspace, p, V as Record<string, unknown>, D, today);
     p.status = stale === null ? "applied" : "closed";
     if (stale !== null) p.closed_reason = "stale";
     workspace.save(proposal.path, document);
@@ -584,6 +605,12 @@ function corrected(workspace: Workspace, p: Record<string, unknown>, fixes: Arra
     if (problem !== undefined) shape(problem);
     return { q, value, noteFixes };
   }
+  if (kind === "orphan") {
+    const entry = fixes[0]!;
+    const allowed = p.orphan === "no_page" ? ["archive", "publish_again"] : ["trash"];
+    if (fixes.length !== 1 || !isOrphanFix(entry) || !allowed.some((key) => isRecord(entry) && entry[key] === true)) shape(`a fix on an orphan ${String(p.orphan)} is exactly one ${allowed.map((key) => `{${key}: true}`).join(" or ")} (spec/schema.md §11.3)`);
+    return { q, value: entry, noteFixes };
+  }
   if (kind === "tracked_task") {
     const entry = fixes[0]!;
     if (fixes.length !== 1 || !isTrackedFix(entry)) shape("a fix on a tracked_task is exactly one {answer: <one sentence>} or {drop: true} (spec/schema.md §11.3)");
@@ -693,6 +720,23 @@ function applyTrackedAnswer(workspace: Workspace, p: Record<string, unknown>, V:
   else { a.lifecycle = "archived"; a.dropped = D; }
   a.updated = today;
   workspace.save(question.path, document, typeof V.answer === "string" ? ["answer"] : []);
+  return null;
+}
+
+function applyOrphanAnswer(workspace: Workspace, p: Record<string, unknown>, V: Record<string, unknown>, today: string): string | null {
+  const note = workspace.get(String(p.target));
+  if (note === undefined) return `${String(p.target)} is gone from the brain`;
+  if (note.attributes.notion !== p.page) return `${note.id} no longer has the page ${String(p.page)}`;
+  const document = workspace.edit(note);
+  const a = document.attributes;
+  if (V.archive === true) {
+    a.lifecycle = "archived";
+    a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), ...(NO_LIFECYCLE_PROPERTY.has(note.type) ? { Archived: true } : { Lifecycle: "Archived" }) };
+  } else {
+    delete a.notion; delete a.notion_published; delete a.last_synced;
+  }
+  a.updated = today;
+  workspace.save(note.path, document, V.archive === true ? ["lifecycle"] : []);
   return null;
 }
 
