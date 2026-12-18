@@ -13,7 +13,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "apply",
   "mine",
   "assistant dismiss",
-  "sync snapshot", "sync apply", "sync record",
+  "sync snapshot", "sync pull", "sync apply", "sync record",
   "views",
   "link",
   "upgrade",
