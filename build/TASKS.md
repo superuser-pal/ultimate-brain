@@ -367,9 +367,9 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A title is stored exactly as the user wrote it.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-592 · An uncertain write to Notion is read back before it is sent again (AR-02) · `todo`
+### CC-592 · An uncertain write to Notion is read back before it is sent again (AR-02) · `in progress`
 **Release:** 0.22.0
-**Changelog:** When the brain isn't sure a page or task reached Notion, it looks before sending it again, keeps your edits and asks you when it can't tell.
+**Changelog:** When the brain isn't sure a change to a Notion page arrived, it reads the page before sending anything again and keeps your edits, and a scheduled run that Notion or the computer cut short is tried once more about an hour later.
 **Output:** The build of [0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §2 to §4 and [docs/staged-publication.md](../docs/staged-publication.md), contract first. By [0169](../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) the transport is the program's property writes (CC-646): this row is publication as one state machine and the build of CC-520's design on them, on CC-646's worker after it (the size and order CC-528 left to its second PR, CC-644). The agent's page-body writes, and today's path for a person with no token, follow the same steps in the skills (0144 §7). 0146 §1 is CC-589's.
 - Confirmed effects are recorded apart from attempted ones. A write whose end is unknown is read back before anything is sent again.
 - Edits a person made in between are kept. A renamed task that can't be identified safely is asked about in the session, and nothing is made until the answer.
@@ -377,6 +377,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A session's catch-up follows the same steps.
 
 Complete replies are CC-552's, and both rows share one record of what was read.
+**Split (2026-12-18, the coordinator's answer):** this row is the first part: the program's property writes settled by reading (`sync pull` and `sync publish`), the one retry after an hour in `run-due`, and a session's catch-up on the same commands. Tasks move to a new row of 0.22.0, on both paths (the program's `sync publish --tasks` with a token, the agent's writes reported to the same record without one): the kept task list, the settling lookup by backlink or Brain ID, `unsure` and its answer in the session, and the Acceptance lines of #624, #661 and #718.
 **Acceptance:**
 - Tests on a fake Notion cover a lost acknowledgement, a partial publication, an incomplete page of results and an edit in between, each attended and unattended.
 - None makes a duplicate, overwrites a newer value or reports completion early.
