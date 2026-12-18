@@ -3,8 +3,8 @@ import { join } from "node:path";
 
 export const EDITED = { person: 20, org: 10 };
 export const NEW_PEOPLE = [
-  { title: "Trial Contact Aster", summary: "Met at the trial's made-up workshop." },
-  { title: "Trial Contact Birch", summary: "Sends the trial's made-up invoices." },
+  { id: "per-zzzzzzz1", title: "Trial Contact Aster", summary: "Met at the trial's made-up workshop." },
+  { id: "per-zzzzzzz2", title: "Trial Contact Birch", summary: "Sends the trial's made-up invoices." },
 ];
 export const SUFFIX = " Updated by the trial.";
 export const YOUR_EDIT = "Changed in Notion by you during the trial.";
@@ -45,7 +45,7 @@ export function applyEdits({ brain, cli, git }) {
     const text = readFileSync(u.path, "utf8");
     writeFileSync(u.path, text.replace(/^summary: .*$/m, `summary: ${JSON.stringify(u.to)}`));
   }
-  const made = cli(["note", "new", "--input", "-"], JSON.stringify({ notes: NEW_PEOPLE.map((p) => ({ type: "person", title: p.title, frontmatter: { summary: p.summary }, body: `${p.summary}\n` })) }));
+  const made = cli(["note", "new", "--input", "-"], JSON.stringify({ notes: NEW_PEOPLE.map((p) => ({ id: p.id, type: "person", title: p.title, frontmatter: { summary: p.summary }, body: `${p.summary}\n` })) }));
   if (!made.json?.ok) throw new Error(`brain note new: ${JSON.stringify(made.json?.error ?? made.stderr)}`);
   const created = made.json.data.created.map((n, i) => ({ id: n.id, title: NEW_PEOPLE[i].title, summary: NEW_PEOPLE[i].summary }));
   for (const args of [["index"], ["views"]]) cli(args);
