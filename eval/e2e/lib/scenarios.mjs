@@ -986,8 +986,8 @@ export function scenarios() {
       const page = frontValue(note.text, "notion");
       const today = new Date().toISOString().slice(0, 10);
       const proposal = { id: ORPHAN.proposal, target, page, title: note.title, path: `_proposals/${today}-${target}-page-gone.md` };
-      writeFileSync(join(brain, proposal.path), ["---", `id: ${proposal.id}`, "type: proposal", `title: ${JSON.stringify(`${note.title}: its page is gone from Notion`)}`, `created: ${today}`, `updated: ${today}`, "kind: orphan",
-        `why: ${JSON.stringify(`${note.title} is no longer in Notion, and its note is in the brain`)}`, `source: "notion:${page}"`, "status: pending", "orphan: no_page", `target: ${target}`, "database: people", `page: ${page}`,
+      writeFileSync(join(brain, proposal.path), ["---", `id: ${proposal.id}`, "type: proposal", `title: ${JSON.stringify(`${note.title}: its page is gone from Notion or out of reach`)}`, `created: ${today}`, `updated: ${today}`, "kind: orphan",
+        `why: ${JSON.stringify(`${note.title} is no longer in Notion, or the brain can no longer reach it, and its note is in the brain`)}`, `source: "notion:${page}"`, "status: pending", "orphan: no_page", `target: ${target}`, "database: people", `page: ${page}`,
         `page_title: ${JSON.stringify(note.title)}`, `observed_at: ${new Date().toISOString().replace(/\.\d{3}Z$/, "Z")}`, "---", ""].join("\n"));
       git(["add", "-A"]);
       git(["commit", "-q", "-m", "sync: a note whose page a whole read didn't find waits as a question"]);
