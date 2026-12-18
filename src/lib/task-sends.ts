@@ -154,8 +154,12 @@ export function inWindow(row: TaskRow, at: string): boolean {
   return Number.isFinite(created) && created >= Date.parse(created_from) && created <= Date.parse(created_to);
 }
 
+function oldEnough(at: string, now: Date): boolean {
+  return now.getTime() - Date.parse(at) >= RECENT_MS;
+}
+
 export function tooSoonToResend(judging: Judging, judged: Judged, now: Date): boolean {
-  return judged.outcome === "not-written" && now.getTime() - Date.parse(judging.at) < RECENT_MS;
+  return judged.outcome === "not-written" && !oldEnough(judging.at, now);
 }
 
 export function orphaned(workspace: Workspace, entry: SendEntry, now: Date): boolean {
@@ -164,7 +168,8 @@ export function orphaned(workspace: Workspace, entry: SendEntry, now: Date): boo
 
 export function settleable(entry: OpenWrite, now: Date): "now" | "recent" | "page" {
   if (entry.last.event === "unknown" && typeof entry.page_id === "string") return "page";
-  if (entry.last.event === "sending" && now.getTime() - Date.parse(entry.at) < RECENT_MS) return "recent";
+  if (!Number.isFinite(Date.parse(String(entry.sending?.at ?? entry.at)))) return "recent";
+  if (entry.last.event === "sending" && !oldEnough(entry.at, now)) return "recent";
   return "now";
 }
 
