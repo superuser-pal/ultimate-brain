@@ -163,7 +163,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `done` (#764) |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `done` (#759) |
-| CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-646 and CC-589, on CC-646's worker | `todo` |
+| CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-646 and CC-589, on CC-646's worker | `done` (#782) |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `done` (#767) |
@@ -367,7 +367,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A title is stored exactly as the user wrote it.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-592 · An uncertain write to Notion is read back before it is sent again (AR-02) · `in progress`
+### CC-592 · An uncertain write to Notion is read back before it is sent again (AR-02) · `done` (#782)
 **Release:** 0.22.0
 **Changelog:** When the brain isn't sure a change to a Notion page arrived, it reads the page before sending anything again and keeps your edits, and a scheduled run that Notion or the computer cut short is tried once more about an hour later.
 **Output:** The build of [0146](../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) §2 to §4 and [docs/staged-publication.md](../docs/staged-publication.md), contract first. By [0169](../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) the transport is the program's property writes (CC-646): this row is publication as one state machine and the build of CC-520's design on them, on CC-646's worker after it (the size and order CC-528 left to its second PR, CC-644). The agent's page-body writes, and today's path for a person with no token, follow the same steps in the skills (0144 §7). 0146 §1 is CC-589's.
