@@ -17,7 +17,7 @@ const exec = promisify(execFile);
 
 const RULES_END = "<!-- ultimate-brain:rules:end -->";
 const CORE_DATABASES = ["areas", "projects", "meetings", "people", "inbox"];
-const RECORDED = ["notion-mcp", "minutes-prompt", "brain-assistant", "seeding", "first-value", "schedule"] as const;
+const RECORDED = ["notion-mcp", "minutes-prompt", "brain-assistant", "seeding", "first-value", "schedule", "notion-token"] as const;
 const ORDER: ReadonlyArray<readonly [item: string, what: string]> = [
   ["git_identity", "set your Git identity"],
   ["remote", "add a private remote"],

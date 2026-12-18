@@ -31,7 +31,7 @@ Read-only health summary; the first call of every skill.
     "product": { "path": "/usr/local/lib/node_modules/ultimate-brain" },
     "setup": {
       "checks": { "git_identity": true, "remote": true, "databases": true, "drop_folder": true, "language": true, "owner_person": true },
-      "recorded": { "notion-mcp": "2026-12-01T09:12:00Z", "minutes-prompt": null, "brain-assistant": null, "seeding": null, "first-value": null, "schedule": null },
+      "recorded": { "notion-mcp": "2026-12-01T09:12:00Z", "minutes-prompt": null, "brain-assistant": null, "seeding": null, "first-value": null, "schedule": null, "notion-token": null },
       "first_value": null,
       "template_version": "0024",
       "required": { "done": 7, "total": 9 },

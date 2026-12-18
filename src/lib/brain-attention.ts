@@ -7,6 +7,7 @@ import { branchCheck } from "./branch.ts";
 import { waitingCaptures } from "./captures.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
+import { notionTokenStatus } from "./notion-token.ts";
 import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
 import { logLinesOf, unattendedRuns } from "./runs.ts";
@@ -90,6 +91,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     captures: await waitingCaptures(root, home),
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
+    notionToken: await notionTokenStatus(root, config, context.store, env),
   };
   return { input, attention: attentionOf(input), all: fingerprinted(input) };
 }
