@@ -48,6 +48,16 @@ export interface NotionWrite {
   properties?: Record<string, { type: string; value: unknown }>;
 }
 
+export interface TrashWrite {
+  proposal: string;
+  database: string;
+  page_id: string;
+  action: "trash";
+  expect: { "Brain ID": string };
+}
+
+export type PageWrite = NotionWrite | TrashWrite;
+
 export function createTaskWrite(workspace: Workspace, id: string, title: string, projectNote: Note): NotionWrite {
   const name = taskProperty(workspace, "title") || "Name";
   const project = taskProperty(workspace, "project") || "Project";
@@ -239,7 +249,8 @@ export function settle(workspace: Workspace, items: ReadonlyArray<{ proposal: st
     if (note === undefined || note.type !== "proposal") { settled.push({ proposal: item.proposal, result: "failed", reason: "UNKNOWN_ID", changed: [] }); continue; }
     const status = String(note.attributes.status);
     if (status === "applied" || status === "closed") { settled.push({ proposal: item.proposal, result: "skipped", reason: "ALREADY_TERMINAL", changed: [] }); continue; }
-    if ((note.attributes.kind !== "notion_change" && note.attributes.kind !== "new_task") || (status !== "approved" && status !== "edited")) { settled.push({ proposal: item.proposal, result: "failed", reason: "NOT_AWAITING", changed: [] }); continue; }
+    const awaiting = note.attributes.kind === "notion_change" || note.attributes.kind === "new_task" || (note.attributes.kind === "orphan" && note.attributes.orphan === "no_note");
+    if (!awaiting || (status !== "approved" && status !== "edited")) { settled.push({ proposal: item.proposal, result: "failed", reason: "NOT_AWAITING", changed: [] }); continue; }
     const start = workspace.checkpoint();
     const document = workspace.edit(note);
     const result = item.result === "applied" ? "applied" : "closed";

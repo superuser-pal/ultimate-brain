@@ -125,11 +125,12 @@ export const syncPullCommand: Command = {
     const modules = modulesOf(config);
     const tracked = modules.tasks ? trackedQuestions(await Workspace.open(brain!)) : [];
     const send: NotionSend = async (method, path, body) => notionCall(brain!.root, access, method, path, body);
-    const reader = new Reader(send, NOTION_PACE);
+    const pace = environment.notionPace ?? NOTION_PACE;
+    const reader = new Reader(send, pace);
     const settlement = await settleFirst(brain!, reader, now);
     const properties = pullProperties(config);
     const since = cutOffs(config, await readPull(brain!.root), Object.keys(properties), formatTimestamp(now));
-    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, NOTION_PACE, reader);
+    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, pace, reader);
     const { target, built, data } = await writeSnapshot(brain!, [folder], output, now, since);
     return { data: { ...data, replies: folder, notion, settled: settlement.settled }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n${settledLines(settlement.settled)}` };
   },
@@ -249,13 +250,13 @@ export const syncPlanCommand: Command = {
     const input = args.options.input as string | undefined; if (input === undefined) throw new BrainError("USAGE", "sync plan needs --input");
     requireMigration0027(brain!.config);
     const plan = await planOfPull(await Workspace.open(brain!), await readJsonInput(input, "sync plan"));
-    return { data: plan, human: `${plan.create.length} creates, ${plan.updates.length} updates, ${plan.corrections.length} corrections, ${plan.tracked_tasks.length} finished tracked tasks\n` };
+    return { data: plan, human: `${plan.create.length} creates, ${plan.updates.length} updates, ${plan.corrections.length} corrections, ${plan.tracked_tasks.length} finished tracked tasks, ${plan.orphans.length} orphans\n` };
   },
 };
 
 async function planOfPull(workspace: Workspace, raw: unknown): Promise<SyncPlan & { binding: Binding }> {
   const { digest, snapshot, pull, bound, matched } = await requireCurrentSnapshot(workspace, raw);
-  const plan = buildPlan(workspace, snapshot);
+  const plan = buildPlan(workspace, snapshot, { read_from: bound.read_from, reads: bound.reads, cutOff: pull.cut_off });
   const compared = [...new Set([...matched.map((note) => note.id), ...plan.updates.map((item) => String(item.id))])].sort(compareCodePoints);
   const cut_off = nextCutOff(workspace.config, pull.cut_off, bound, askingRows(plan, snapshot));
   return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: {}, cut_off });

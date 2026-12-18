@@ -43,7 +43,7 @@ export interface ReadRequest {
   folder: string;
 }
 
-export interface QueryCount { database: string; query: string | null; pages: number; results: number }
+export interface QueryCount { database: string; query: string | null; pages: number; results: number; windows: number }
 export interface ReadSummary { calls: number; retries: number; waited_ms: number; ms: number; queries: QueryCount[] }
 
 type Schema = Record<string, { id?: string; type?: string; [key: string]: unknown }>;
@@ -172,6 +172,26 @@ export function readQueries(request: Pick<ReadRequest, "config" | "properties" |
 function incomplete(database: string, query: string | null, pages: number, status: number | null, missing?: string): BrainError {
   const why = missing !== undefined ? `its data source has no ${missing}` : status === null ? "Notion didn't answer" : `Notion answered ${status}`;
   return new BrainError("NOTION_READ_INCOMPLETE", `The read of the ${database} database stopped before its last page (${query === null ? "" : `the ${query} query, `}${pages} pages saved): ${why}. Nothing was planned from it; read Notion again, or through your agent.`, { database, query, pages, status, ...(missing === undefined ? {} : { missing }) });
+}
+
+function stuckAtLimit(database: string, query: string | null, pages: number, status: number): BrainError {
+  return new BrainError("NOTION_READ_INCOMPLETE", `The read of the ${database} database stopped before its last row (${query === null ? "" : `the ${query} query, `}${pages} pages saved): Notion gives at most 10,000 rows to one query, and more than that were created in the same minute, so the read can't go on by creation time. Nothing was planned from it; the database is incomplete.`, { database, query, pages, status, reason: "limit" });
+}
+
+const BY_CREATION = [{ timestamp: "created_time", direction: "ascending" }];
+
+export const cappedReply = (reply: unknown): boolean => isRecord(reply) && isRecord(reply.request_status) && reply.request_status.type === "incomplete";
+
+function createdSince(filter: Filter | undefined, time: string | null): Filter | undefined {
+  if (time === null) return filter;
+  const created = { timestamp: "created_time", created_time: { on_or_after: time } };
+  if (filter === undefined) return created;
+  return Array.isArray(filter.and) ? { ...filter, and: [...filter.and, created] } : { and: [filter, created] };
+}
+
+function lastCreated(results: readonly unknown[]): string | null {
+  const last = results.at(-1);
+  return isRecord(last) && typeof last.created_time === "string" && last.created_time !== "" ? last.created_time : null;
 }
 
 function retryAfter(headers: unknown): number | null {
@@ -307,17 +327,30 @@ export async function readNotion(send: NotionSend, request: ReadRequest, timing:
     if (shaped === null) continue;
     if (shaped.missing !== undefined) throw incomplete(query.database, query.query, 0, null, shaped.missing);
     const path = `/data_sources/${source}/query${filterQuery(schema, query.asked)}`;
-    const count: QueryCount = { database: query.database, query: query.query, pages: 0, results: 0 };
-    for (let cursor: string | null = null; ;) {
-      const answer = await reader.request("POST", path, { page_size: 100, ...(shaped.filter === undefined ? {} : { filter: shaped.filter }), ...(cursor === null ? {} : { start_cursor: cursor }) });
-      if (!ok(answer) || answer.body === null || !Array.isArray((answer.body as { results?: unknown }).results)) throw incomplete(query.database, query.query, count.pages, statusOf(answer));
-      const reply = answer.body as { results: unknown[]; has_more?: unknown; next_cursor?: unknown };
-      count.pages += 1;
-      count.results += reply.results.length;
-      await writeFile(join(request.folder, `${query.database}${query.query === null ? "" : `.${query.query}`}.${count.pages}.json`), JSON.stringify(reply));
-      if (reply.has_more !== true) break;
-      cursor = text(reply.next_cursor);
-      if (cursor === "") throw incomplete(query.database, query.query, count.pages, answer.status);
+    const count: QueryCount = { database: query.database, query: query.query, pages: 0, results: 0, windows: 0 };
+    for (let from: string | null = null; ;) {
+      count.windows += 1;
+      const filter = createdSince(shaped.filter, from);
+      let capped = false;
+      let last: string | null = null;
+      let status = 0;
+      for (let cursor: string | null = null; ;) {
+        const answer = await reader.request("POST", path, { page_size: 100, sorts: BY_CREATION, ...(filter === undefined ? {} : { filter }), ...(cursor === null ? {} : { start_cursor: cursor }) });
+        if (!ok(answer) || answer.body === null || !Array.isArray((answer.body as { results?: unknown }).results)) throw incomplete(query.database, query.query, count.pages, statusOf(answer));
+        const reply = answer.body as { results: unknown[]; has_more?: unknown; next_cursor?: unknown };
+        count.pages += 1;
+        count.results += reply.results.length;
+        capped ||= cappedReply(reply);
+        if (reply.results.length > 0) last = lastCreated(reply.results);
+        status = answer.status;
+        await writeFile(join(request.folder, `${query.database}${query.query === null ? "" : `.${query.query}`}.${count.pages}.json`), JSON.stringify(reply));
+        if (reply.has_more !== true) break;
+        cursor = text(reply.next_cursor);
+        if (cursor === "") throw incomplete(query.database, query.query, count.pages, answer.status);
+      }
+      if (!capped) break;
+      if (last === null || last === from) throw stuckAtLimit(query.database, query.query, count.pages, status);
+      from = last;
     }
     counts.push(count);
   }

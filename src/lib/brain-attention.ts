@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { attentionOf, fingerprinted, prerequisitesOf, type Attention, type AttentionInput, type AttentionWarning } from "./attention.ts";
 import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
+import { briefsNotWritten } from "./brief-failure.ts";
 import { waitingCaptures } from "./captures.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
+import { scanNotes, type Note } from "./notes.ts";
 import { notionTokenStatus } from "./notion-token.ts";
 import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
@@ -35,6 +37,7 @@ export interface AttentionContext {
   branch?: Awaited<ReturnType<typeof branchCheck>>;
   schedule?: ScheduleFacts;
   version?: VersionResult;
+  notes?: readonly Note[];
 }
 
 export interface Collected {
@@ -91,6 +94,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     captures: await waitingCaptures(root, home),
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
+    briefs: briefsNotWritten(context.notes ?? (await scanNotes(root)).notes),
     notionToken: await notionTokenStatus(root, config, context.store, env),
   };
   return { input, attention: attentionOf(input), all: fingerprinted(input) };
