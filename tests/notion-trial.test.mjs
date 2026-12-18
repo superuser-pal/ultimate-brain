@@ -93,6 +93,7 @@ test("the program writes exactly the planned fields, leaves your edit, and resum
   assert.deepEqual(judged.your_edit, { kept: true, now: YOUR_EDIT });
   assert.deepEqual(result.conflicts.map((c) => c.id), [expected.yours.id], "the page you edited after the pull is held, not overwritten");
   assert.deepEqual(result.interrupted, { after: 10 });
+  assert.equal(result.journal.entries().filter((e) => e.state === "sent")[9].action, "update", "the interruption falls on an update, whatever the order of the new notes");
   assert.equal(result.resumed.settled.length, 1, "the write the interruption left unconfirmed is found written, and not sent again");
   assert.equal(result.resumed.resent.length, 0);
   assert.equal(result.sent, 31, "29 updates and 2 creates, each sent once");
