@@ -2,7 +2,7 @@ import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "..
 import { buildPlan, HOLDING_IGNORED, pullProperties, parseEarlierRender, parsePlan, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, unpublishDrafts } from "../lib/sync.ts";
 import type { RenderItem, RowStates, Snapshot, SyncPlan } from "../lib/sync.ts";
 import { applyBoundPlan, parseVerified } from "../lib/sync-apply.ts";
-import { baselineOf, bindPlan, cutOffs, PROPERTIES_LEAD_MS, expectedDatabases, nextCutOff, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
+import { baselineOf, bindPlan, cutOffs, expectedDatabases, nextCutOff, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
 import { requireCurrentSnapshot } from "../lib/current-snapshot.ts";
 import type { Command, CommandResult } from "../lib/command.ts";
 import { Workspace } from "../lib/workspace.ts";
@@ -50,25 +50,32 @@ export const syncPropertiesCommand: Command = {
   async run({ brain, now }) {
     const config = brain!.config as Record<string, unknown>;
     const databases = pullProperties(config);
-    const since = cutOffs(config, await readPull(brain!.root), Object.keys(databases), formatTimestamp(now), PROPERTIES_LEAD_MS);
+    const since = cutOffs(config, await readPull(brain!.root), Object.keys(databases), formatTimestamp(now));
     return { data: { databases, since }, human: Object.entries(databases).map(([key, names]) => `${key}: ${names.join(", ")}${since[key] === null ? "" : ` (since ${since[key]})`}\n`).join("") };
   },
 };
 
-type SinceOf = (readFrom: string) => Record<string, string | null>;
-
-async function readSince(brain: Brain, given: string | undefined): Promise<SinceOf | undefined> {
-  if (given === undefined) return undefined;
-  const time = normalizeTimestamp(given);
-  if (time === undefined) throw new BrainError("USAGE", "--since takes the time sync properties gave, as an ISO 8601 UTC timestamp");
+async function readSince(brain: Brain, path: string | undefined): Promise<Record<string, string | null> | undefined> {
+  if (path === undefined) return undefined;
+  const raw = await readJsonInput(path, "sync snapshot");
+  const holder = isRecord(raw) && isRecord(raw.data) ? raw.data : raw;
+  const given = isRecord(holder) && isRecord(holder.since) ? holder.since : holder;
+  const since: Record<string, string | null> = {};
+  for (const [database, value] of Object.entries(isRecord(given) ? given : { "": undefined })) {
+    const time = value === null ? null : normalizeTimestamp(value);
+    if (time === undefined) throw new BrainError("USAGE", "--since takes the file of sync properties' since: { \"<database>\": \"<time>\" | null, … }");
+    since[database] = time;
+  }
+  const times = Object.values(since).filter((time): time is string => time !== null);
+  if (times.length === 0) return undefined;
   const pulled = await readPull(brain.root);
   const recorded = pulled.state === "read" ? pulled.pull.cut_off?.at : undefined;
-  if (recorded === undefined || Date.parse(time) > Date.parse(recorded)) throw new BrainError("CUT_OFF_NOT_RECORDED", recorded === undefined ? "This brain has no cut-off recorded for a pull: read every database whole and run brain sync snapshot with no --since" : `The cut-off recorded is ${recorded}, earlier than --since: read from the time sync properties gives, or every database whole with no --since`);
-  const config = brain.config as Record<string, unknown>;
-  return (readFrom) => Object.fromEntries(Object.entries(cutOffs(config, pulled, Object.keys(pullProperties(config)), readFrom)).map(([database, at]) => [database, at === null ? null : time]));
+  const late = times.find((time) => recorded !== undefined && Date.parse(time) > Date.parse(recorded));
+  if (recorded === undefined || late !== undefined) throw new BrainError("CUT_OFF_NOT_RECORDED", recorded === undefined ? "This brain has no cut-off recorded for a pull: read every database whole and run brain sync snapshot with no --since" : `The cut-off recorded is ${recorded}, earlier than ${late} in --since: read from the times sync properties gives, or every database whole with no --since`);
+  return since;
 }
 
-async function writeSnapshot(brain: Brain, paths: readonly string[], output: string, now: Date, since?: Record<string, string | null> | SinceOf) {
+async function writeSnapshot(brain: Brain, paths: readonly string[], output: string, now: Date, since?: Record<string, string | null>) {
   const files: string[] = [];
   for (const path of paths) {
     const info = await stat(path).catch((error: unknown) => { throw new BrainError("INPUT_UNREADABLE", `Cannot read input ${path}: ${error instanceof Error ? error.message : String(error)}`); });
@@ -90,7 +97,7 @@ async function writeSnapshot(brain: Brain, paths: readonly string[], output: str
 }
 
 export const syncSnapshotCommand: Command = {
-  name: "sync snapshot", usage: "brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--since <time>] [--json]", summary: "Write the sync snapshot from saved Notion query replies.", options: { input: "list", output: "string", since: "string" }, maxPositionals: 0, needsBrain: true,
+  name: "sync snapshot", usage: "brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--since <file>] [--json]", summary: "Write the sync snapshot from saved Notion query replies.", options: { input: "list", output: "string", since: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now }) {
     const paths = args.options.input as string[] | undefined; const output = args.options.output as string | undefined;
     if (paths === undefined || output === undefined) throw new BrainError("USAGE", "sync snapshot needs --input and --output");
