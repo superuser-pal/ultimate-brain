@@ -161,7 +161,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `done` (#769) |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` if the CLI changes | after CC-645 (0144 §5, 0169) | `done` (#778) |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `done` (#764) |
-| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
+| CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `done` (#766) |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `done` (#759) |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-646 and CC-589, on CC-646's worker | `todo` |
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
@@ -170,7 +170,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
 | CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `todo` |
 | CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
-| CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `todo` |
+| CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `done` (#770) |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `done` (#761) |
 | CC-643 | No code comments in eval/, the folders left after CC-468 | `eval/` | 0.22.0's sweep (0132), after CC-468's first part | `done` (#774) |
 | CC-637 | Close 0.21.0: its section to HISTORY.md, U-60 added, U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.21.0 is released | `done` (#752) |
@@ -348,9 +348,9 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A run that behaves is recorded as before.
 - The Windows CI job passes. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `todo`
+### CC-590 · Two schedulers that find one abandoned lock start one run (AR-03) · `done` (#766)
 **Release:** 0.22.0
-**Changelog:** development only: a test proves that two scheduled runs finding the same abandoned lock start the agent once, on macOS and Windows.
+**Changelog:** Two scheduled runs that find the same abandoned lock start the agent once, and neither removes the lock of the run that goes on, on macOS and Windows.
 **Output:** With CC-589. `run-due` reads an abandoned lock, removes it and creates its own in separate steps, so a second runner may remove its successor's lock. First a deterministic test with two processes, both held until each has seen the same abandoned lock. The implementation changes only if the test confirms the race. In that case ownership changes are serialized, eligibility is checked again after the lock is taken, and uncertain ownership stops the run. The test stays either way.
 **Acceptance:**
 - The test shows one owner, one agent launch for the due slot, no interference by the second runner and no removal of a successor's lock during cleanup.
@@ -444,7 +444,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** words only, as CC-382 was 0.20.0's: the README, `docs/setup.md`, the Everyday Guide and How it works gain what a user needs for each user-facing row of 0.22.0, by its trigger words and one example each (CC-541, CC-629, CC-630, CC-531, CC-542, CC-589, CC-592, CC-636, CC-645 to CC-647). The line that a scheduled run in Codex isn't ready stays until 0.23.0 (0144 §5). CC-647's step for the workspace's owner (one internal integration in Notion, shared with the brain's top page, and its token pasted once: about five minutes, once) goes here with what it costs (0104 §4), what anyone else keeps, and the same steps on macOS and Windows. English only: 0.24.0 translates. A row that leaves 0.22.0 takes its guide lines with it.
 **Acceptance:** each user-facing row of 0.22.0 is findable in the guides by its trigger words (a table in the PR); no guide promises what the contracts don't define or names a later release's feature as present; a template change reaches an existing brain through `brain upgrade` without touching the user's own lines (a test or the upgrade's dry run in the PR); relative links resolve; the leak and PR format checks pass.
 
-### CC-640 · Locks around the run's records (#688, #646, #640) · `todo`
+### CC-640 · Locks around the run's records (#688, #646, #640) · `done` (#770)
 **Release:** 0.22.0
 **Changelog:** Two brain commands that write the same run record at the same moment no longer lose one of the writes.
 **Output:** from three review findings of one family, beside CC-590 and on its worker, contract first in the spec of each record. Placed by CC-528's scope review (2026-12-17).

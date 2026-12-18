@@ -31,7 +31,7 @@ brain sync record --input results.json  → stores page ids and what was publish
                "notes": { "org-5h2k8q1w": "sha256:…" } } ] }
 ```
 
-- `sync snapshot` replaces the whole file, keeping only `published_at`, so it describes one pull. `sync apply` writes `plans`, one entry per plan it started, in the order started (§5.14.3). `sync record` writes `published_at` (§5.14.6). Nothing else writes it, and each write is atomic (§3.6).
+- `sync snapshot` replaces the whole file, keeping only `published_at`, so it describes one pull. `sync apply` writes `plans`, one entry per plan it started, in the order started (§5.14.3). `sync record` writes `published_at` (§5.14.6). Nothing else writes it, and each write is atomic (§3.6). **Each writer reads the record again under the records lock** (0.22.0, CC-640, §3.6 item 8) and changes only its own part, so a `sync snapshot` or `sync record` beside an apply's write keeps both: `published_at` isn't lost, and an older snapshot doesn't come back. A lock that stays held is `WRITE_CONFLICT`, and nothing is written.
 - A file that is missing, unreadable, or not of this shape and version is **no pull**: each command that needs one refuses and says to pull again, and the next `sync snapshot` replaces the file. It is never read as a pass.
 - It is local. A plan taken to another computer, or to another copy of the brain, has no pull there.
 
