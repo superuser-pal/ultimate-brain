@@ -1,6 +1,6 @@
 ---
 name: brain-setup
-description: Guide a new user through the first-time setup of their brain, resuming at the first unfinished step. Use when the user says "set up my brain", "continue setup", "fix my backup", "save my changes", "show my brain's warnings", "I know" about one, "where am I in setup?", "show my setup report", "check the minutes prompt again", "check Notion Brain Assistant again", after `brain init`, or when `brain status` shows a Setup line; or, any time, "talk to me more simply", "shorter answers", "go back to normal", "show my brain in the status line", "upgrade my brain", "change how catch-up works", "check my skills". Covers prerequisites (gh, MarkItDown), two questions (Notion credits, where meetings come from), the settings screen, the Notion template and connection, the minutes prompt, Notion Brain Assistant, identities, seeding, the first-value check, the schedule, and a report without names.
+description: Guide a new user through their brain's first-time setup, resuming where it stopped. Use when the user says "set up my brain", "continue setup", "fix my backup", "save my changes", "show my brain's warnings", "I know" about one, "where am I in setup?", "show my setup report", "set up my Notion token", "check the minutes prompt again", "check Notion Brain Assistant again", after `brain init`, or when `brain status` shows a Setup line; or, any time, "talk to me more simply", "shorter answers", "go back to normal", "show my brain in the status line", "upgrade my brain", "change how catch-up works", "check my skills". Covers prerequisites (gh, MarkItDown), two questions (credits, where meetings come from), the settings screen, the Notion template, connection and token, the minutes prompt, Notion Brain Assistant, identities, seeding, first value, the schedule, and a report without names.
 ---
 
 # Set up my brain
@@ -28,9 +28,9 @@ Each step that only an online or by-hand check can prove, and each step's outcom
 brain log setup - step=<step> result=<done|failed|declined> [<key>=<value>…] --brain <brain> --json
 ```
 
-- `<step>`: `started`, `prerequisites`, `settings`, `notion-mcp`, `connect`, `minutes-prompt`, `brain-assistant`, `identities`, `seeding`, `first-value`, `schedule`, `finished`. (`first-meeting` is brain-catch-up's.) Write `started` once, the first time this skill runs in a brain with no `setup` line.
-- `result=failed` adds `reason=<code>` from [references/report.md](references/report.md), "Reason codes". `declined` is used only by `schedule` (both slots declined; a line with `reason=schedule-unsupported`, written on Windows before 0.17.0, isn't counted, so such a brain is offered step 8 once). `first-value` is `done` only when first value passes, else `failed` with `reason=first-value-unresolved`. A step can be logged several times: its latest line is its state.
-- Extra keys: `prerequisites` adds `credits=yes|no meetings=<list>` (from 0.17.0; the list is one or more of `notion-ai`, `tool`, `paste`, `files`, in that order, joined by commas), and before 0.17.0 added `notion_ai=yes|no custom_agents=yes|no`, which `brain status` still reads on a line without `credits`; `connect` adds `examples=<n>`, the template's Example rows moved to the trash (`0` when none was left); `seeding` adds `notes=<n> documents=<n>`; `brain-assistant` adds `agent=custom|instructions`, `mentions=pass|fail`, and `tidy_capture=`, `write_up=` and `refresh_report=`, each `pass`, `fail` or `skip`, and leaves out a check not run yet; `first-value` adds `tasks=`, `report=`, `organised=` and `answer=`, each `pass`, `fail` or `unsuitable` (`tasks` also `skip`, with Tasks off), and leaves out a check not run yet.
+- `<step>`: `started`, `prerequisites`, `settings`, `notion-mcp`, `connect`, `minutes-prompt`, `brain-assistant`, `identities`, `seeding`, `first-value`, `schedule`, `notion-token`, `finished`. (`first-meeting` is brain-catch-up's.) Write `started` once, the first time this skill runs in a brain with no `setup` line.
+- `result=failed` adds `reason=<code>` from [references/report.md](references/report.md), "Reason codes". `declined` is used only by `schedule` (both slots declined) and `notion-token` (step 4c). `first-value` is `done` only when first value passes, else `failed` with `reason=first-value-unresolved`. A step can be logged several times: its latest line is its state.
+- Extra keys: `prerequisites` adds `credits=yes|no meetings=<list>` (the list is one or more of `notion-ai`, `tool`, `paste`, `files`, in that order, joined by commas); `connect` adds `examples=<n>`, the template's Example rows moved to the trash (`0` when none was left); `seeding` adds `notes=<n> documents=<n>`; `brain-assistant` adds `agent=custom|instructions`, `mentions=pass|fail`, and `tidy_capture=`, `write_up=` and `refresh_report=`, each `pass`, `fail` or `skip`, and leaves out a check not run yet; `first-value` adds `tasks=`, `report=`, `organised=` and `answer=`, each `pass`, `fail` or `unsuitable` (`tasks` also `skip`, with Tasks off), and leaves out a check not run yet.
 - **Values never carry names, paths, ids or the user's words.** Only the codes and counts above.
 
 Read the lines back with `brain log find setup --brain <brain> --json`, oldest first: `pairs.step` and `pairs.result`. `LOG_UNREADABLE` never means "no line": stop and say so.
@@ -56,6 +56,7 @@ On "set up my brain" (or "continue setup"):
    | 4 | Connect the brain to Notion | `checks.databases` passes and, in a duplicate of the template, the latest `connect` line is `result=done`, written only once no Example row is left (in a space built from the prompts, log `connect` done with `examples=0` when it has no line yet) | [references/notion.md](references/notion.md), "Step 4" |
    | 4a | The minutes prompt, only when `meetings` holds `notion-ai` | `minutes-prompt` is recorded | [references/notion.md](references/notion.md), "Step 4a" |
    | 4b | Notion Brain Assistant, only with `credits=yes` | `brain-assistant` is recorded | [references/notion.md](references/notion.md), "Step 4b" |
+   | 4c | Your Notion token, for the workspace's owner: never required or counted | `notion-token` is recorded, or `notion_token.name` is set | [references/notion.md](references/notion.md), "Step 4c" |
    | 5 | Identities | `checks.owner_person` passes (log `identities` done when it has no line yet) | [references/notion.md](references/notion.md), "Step 5" |
    | 6 | Seeding | `seeding` is recorded | [references/seeding.md](references/seeding.md) |
    | 7 | First value | first value passes: the latest `first-value` line is `result=done`, every applicable check `pass` (`tasks` `skip` only with Tasks off). An attempt that didn't pass is unresolved: resume runs only the checks not passed | [references/first-value.md](references/first-value.md) |
@@ -68,7 +69,7 @@ On "set up my brain" (or "continue setup"):
 6. **Unresolved first value stops setup at step 7,** like a required item: say what is left and how to resume; no schedule, no `finished` line.
 7. **Everything done:** say so in one line, and offer only what is left: the setup report when no `finished` line exists (then log `finished`), the schedule when it was never answered. Nothing else is asked.
 
-**A brain set up before 0.14.0** (no `setup` line, and `status` says `finished`): "set up my brain" runs the same way. It writes `started`, checks each step, records what passes, and goes on from the first unfinished one, so the user can use it to check an older brain.
+**A brain set up before 0.14.0** (no `setup` line, `status` says `finished`) runs the same way: it writes `started`, records what passes, and goes on from the first unfinished step.
 
 ## The two answers (0.17.0, spec/setup.md §13)
 
@@ -90,6 +91,7 @@ Notion AI is optional. Step 1 asks two questions ([references/prerequisites.md](
 
 - **"Show my setup report":** [references/report.md](references/report.md), also while first value is unresolved. Showing or filing it marks nothing done and unlocks nothing.
 - **"Check the report again"** (or any first-value check): run that check (references/first-value.md) and log a new attempt.
+- **"Set up my Notion token":** step 4c, whatever was recorded.
 - **"Check the minutes prompt again"** or **"check Notion Brain Assistant again":** run that check (references/notion.md) and log it again, whatever was recorded.
 - **"Ask me the setup questions again"** (or the user says their plan or their meetings changed): step 1's two questions only, then a new `prerequisites` line ("The two answers", above).
 - **"Back up: remind me"**, **"change my drop folder":** the settings screen's item, applied alone (references/settings.md, "Changing one setting later"). **"Turn off gh"** or **"turn off markitdown"**: early access needs it (references/settings.md, items 10 and 11); nothing is written.

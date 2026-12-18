@@ -143,8 +143,11 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Let the brain learn from a repository | **“Link the repo at …”** / **“Check my linked repos.”** / **“Unlink …”** |
 | Check or change the Notion structure | **“Check my Notion space.”** / **“Add a property to Projects …”** The agent follows the product's design process. |
 | Get help updating | **“Help me update Ultimate Brain and upgrade my brain.”** |
+| See what the last scheduled run changed | **“What did the last run change?”** It lists the notes, the Notion pages, the questions it left, what it didn't take in, and how to undo each change. |
+| Correct a database you keep, or take it off the list | **“Move my Reading list database to the Learning area.”** / **“Remove my Reading list database from the brain.”** Nothing in Notion is touched. |
+| Let the brain read and update Notion itself (the workspace's owner only) | **“Set up my Notion token.”** About five minutes, once. Anyone else keeps today's way, with nothing missing. |
 
-Your computer runs the schedule while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back. Use Claude Code for the schedule: a scheduled run in Codex isn't ready yet. To keep it signed in for a year, run `claude setup-token` in a terminal of your own, then `brain schedule token set`; never paste the token in a chat. A scheduled run never reads your mail, and can't change your settings, your rules or the schedule. A scheduled catch-up applies what you ticked in a Ready weekly row and decides nothing else: it leaves its questions, the items you wrote a note on, and your edits from Notion for your next attended session.
+Your computer runs the schedule while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back. Use Claude Code for the schedule: a scheduled run in Codex isn't ready yet. A scheduled run in Codex reads Notion with your saved Notion token; without one it doesn't run and says why. A run cut short is tried once more about an hour later. To keep it signed in for a year, run `claude setup-token` in a terminal of your own, then `brain schedule token set`; never paste the token in a chat. A scheduled run never reads your mail, and can't change your settings, your rules or the schedule. A scheduled catch-up applies what you ticked in a Ready weekly row and decides nothing else: it leaves its questions, the items you wrote a note on, and your edits from Notion for your next attended session.
 
 ## Your folders and your Domains
 
@@ -178,6 +181,10 @@ Your computer runs the schedule while you're logged in; a run missed while it wa
 | A button request is still waiting | Say **“Catch up”**; check whether its module is enabled. |
 | Tidy capture, Write up or Refresh report does nothing | In the button's settings, select your own Notion Brain Assistant in **Send message to** (First things first), then say **“Check Notion Brain Assistant again.”** |
 | A changed version sits as **New** | It waits for your check: say **“Go,”** or set it **Ready**. |
+| "The brief on … wasn't written" | Name a toggle on that page **Project brief** (or **Area brain brief**), then say **“Write the brief again.”** |
+| "Notion stopped accepting the brain's token" | In Notion, make a new secret for your integration, then run `brain notion token set` in a terminal of your own. Until then your agent does the work. |
+| Your agent couldn't make a database in Notion | Follow the steps it gives: type `/database` on the page it names, give it the name, send the link back. Or say you'll leave it. |
+| A scheduled run "didn't start: your changes couldn't be saved safely" | Fix what it names (a merge in progress, a key in a file), then say **“Catch up.”** |
 
 Put your own project notes anywhere on the project's page outside its toggles (in a page from before 0.19.0, in **My notes**). The brain refreshes generated sections such as the **Project brief**, the **Decision log** and a Factory's **Overview**.
 

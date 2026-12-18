@@ -85,15 +85,15 @@ Ask once, also when the user said "unlink …", and wait for the yes. With Facto
 
 ## Health check
 
-`brain repo health [<name>]` (all repos without a name). For each error and warning, the fix in one line; infos only when they need an action. references/kit.md has the fix for each code. Exit 1 means at least one error.
+`brain repo health [<name>]` (all repos without a name). Each error and warning with its fix in one line; infos only when actionable. references/kit.md has the fix for each code. Exit 1 means at least one error.
 
 ## The rollup (tracked-in-repo, Factories off)
 
 With Factories on it isn't written: its counts are a line of the overview. "Show the repo's tasks" then answers from `brain repo tasks <name>` in the chat.
 
 1. Markdown source: `brain repo tasks <name>`. GitHub or GitLab: fetch the issues (references/kit.md, "Issues") and pass them with `--input`. If `gh` or `glab` is missing, not logged in or fails, write no rollup, keep the old one, and say why.
-2. Write `toggle.markdown` as the children of the toggle heading `toggle.heading` on the target page (`target.project`, set only when the repo has exactly one, else `target.area`; its page id is that note's `notion` in `brain index --json`): find the heading by its exact name and replace its children, or append it at the end of the page. Through the block API, as brain-ingest's references/notion.md "Writing a section through the MCP" describes. On a Project page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings.
-3. It is a view: never stored in Git, never read back, and it changes nothing in the repo. To act on a task, the user works in the repo; to move the tasks into Notion, adoption.
+2. Write `toggle.markdown` as the children of the toggle heading `toggle.heading` on the target page (`target.project` when the repo has exactly one, else `target.area`; its page id is that note's `notion` in `brain index --json`): replace the children of the heading found by that exact name, or append it at the end of the page, as brain-ingest's references/notion.md "Writing a section through the MCP" describes, each block call as brain-sync's references/writes.md, "Writing a block", says. On a Project page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings.
+3. It is a view: never stored in Git or read back, and changes nothing in the repo. To act on a task, the user works in the repo; to move the tasks into Notion, adoption.
 
 For `--rollup-as-of`, read the toggle's first line ("As of 3 Nov 2026, 14:20 · …") and pass it as `2026-11-03T14:20:00Z`.
 

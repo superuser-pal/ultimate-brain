@@ -59,7 +59,7 @@ Never drop an operation yourself: only the user's "drop" does (`--state dropped`
 
 ## The toggles
 
-**Work record** (on a task page), **Workflow** (on the destination page): find the toggle heading with that exact name and replace its children; if the page has none, append the toggle heading at the end of the page, whatever other toggles it has. Write through the block API, as brain-ingest's references/notion.md "Writing a section through the MCP" describes; never through the Markdown page update, which flattens toggles. On a **Project** page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings, so the next render can fill them. Everything outside the toggle is the user's.
+**Work record** (on a task page), **Workflow** (on the destination page): find the toggle heading with that exact name and replace its children; if the page has none, append the toggle heading at the end of the page, whatever other toggles it has. Write through the block API, as brain-ingest's references/notion.md "Writing a section through the MCP" describes, each block call as brain-sync's references/writes.md, "Writing a block", says; never through the Markdown page update, which flattens toggles. On a **Project** page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings, so the next render can fill them. Everything outside the toggle is the user's.
 
 `render`'s `toggle.markdown` and `summary`'s `markdown` are the exact text: write them as they are. Refresh an item's Work record after its task operation, and at the end of a run for each item with a page whose progress or criteria changed in the run.
 
