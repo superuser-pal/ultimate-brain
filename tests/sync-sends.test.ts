@@ -288,6 +288,83 @@ for (const [label, env] of SESSIONS) {
     assert.equal(creates(notion).length, 2);
     assert.doesNotMatch(await meetingTasks(dir), new RegExp(stranger.id));
   });
+
+  test(`${label}: with no backlink mapped, a lost create is unsure and never sent again on a query that found nothing`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    const configFile = join(dir, "brain.json");
+    const config = JSON.parse(await readFile(configFile, "utf8"));
+    config.notion.tasks.properties = { ...config.notion.tasks.properties, brain_id: "" };
+    delete config.notion.tasks.properties.source;
+    await writeFile(configFile, `${JSON.stringify(config, null, 2)}\n`);
+    await writeFile(join(dir, "sources", "notion", "2026-12-08-supplier-email.md"), [
+      "---", `id: ${SRC}`, "type: source", "title: Supplier email", "kind: email", "source_key: notion:5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c",
+      "content_hash: sha256:1111111111111111111111111111111111111111111111111111111111111111", "captured: 2026-12-08T10:00:00Z", "created: 2026-12-08", "updated: 2026-12-08",
+      "extract: true", "selection:", "  - id: s1.i1", "    effective: use", "  - id: s1.i2", "    effective: use", `notion: ${INBOX_ROW}`, "---",
+      "<!-- passage ¶1 item s1.i1 -->", "Please send the deck.", "", "<!-- passage ¶2 item s1.i2 -->", "Please book the venue.", "",
+    ].join("\n"));
+    await agreeAllNotes(dir);
+    await keep(dir, home, run, [{ title: "Send Ana the deck", item: "s1.i1" }, { title: "Book the venue", item: "s1.i2" }], ["--source", SRC]);
+    let posts = 0;
+    notion.answer = (call) => call.path === "/pages" && call.method === "POST" ? (++posts === 1 ? "drop" : { status: 502 }) : null;
+    await publish(dir, home, notion, env);
+    assert.deepEqual(recordLines(dir).filter((line) => line.event === "sending").map((line) => line.backlink), [{}, {}]);
+    notion.answer = null;
+    await age(dir, notion, 11);
+    const second = await publish(dir, home, notion, env);
+    assert.equal(second.code, 1);
+    assert.deepEqual(second.json.data.tasks.settled.map((entry: any) => entry.outcome), ["unsure", "unsure"]);
+    assert.equal(creates(notion).length, 2, "nothing is sent again on the strength of no row found");
+    const [deck] = [...notion.pages.values()];
+    assert.deepEqual(sends(dir).map((entry) => entry.candidates.map((candidate: any) => candidate.page_id)), [[deck!.id], []]);
+    const third = await publish(dir, home, notion, env);
+    assert.equal(third.code, 1);
+    assert.equal(creates(notion).length, 2, "an unsure task makes nothing in any run");
+    assert.deepEqual(third.json.data.tasks.items.map((item: any) => item.result), ["unsure", "unsure"]);
+    if (env.UB_RUN_JOB !== undefined) return;
+    assert.equal((await cli(dir, home, ["sync", "sends", "--answer", `task/${SRC}/1`, "--yes", deck!.id])).code, 0);
+    assert.equal((await cli(dir, home, ["sync", "sends", "--answer", `task/${SRC}/2`, "--no"])).code, 0);
+    const fourth = await publish(dir, home, notion, env);
+    assert.equal(fourth.code, 0, fourth.text);
+    assert.equal(creates(notion).length, 3);
+    assert.equal(notion.pages.size, 2);
+    assert.deepEqual(sends(dir), []);
+  });
+
+  test(`${label}: a kept task whose note never came is named every time after a day, still sent if its note arrives, and goes only on your word`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+    const kept = sends(dir);
+    assert.ok(kept.every((entry) => typeof entry.kept === "string"));
+    const lost = "mtg-2z2z2z2z";
+    const old = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    const rewrite = (entries: Array<Record<string, any>>) => writeFile(join(dir, SENDS_PATH), `${JSON.stringify({ version: 1, sends: entries }, null, 2)}\n`);
+    await rewrite([{ ...kept[0], note: lost, kept: old }, { ...kept[1], note: lost }]);
+    const first = await publish(dir, home, notion, env);
+    assert.equal(first.code, 1);
+    assert.deepEqual(first.json.data.tasks.items.map((item: any) => item.result), ["orphaned", "waiting"]);
+    assert.equal(creates(notion).length, 0);
+    const listed = await cli(dir, home, ["sync", "sends"], env);
+    assert.deepEqual(listed.json.data.sends.map((entry: any) => entry.orphaned ?? false), [true, false]);
+    const again = await publish(dir, home, notion, env);
+    assert.deepEqual(again.json.data.tasks.items.map((item: any) => item.result), ["orphaned", "waiting"], "named every time, never dropped on its own");
+    if (env.UB_RUN_JOB !== undefined) {
+      const refused = await cli(dir, home, ["sync", "sends", "--drop", `task/${MTG}/1`], env);
+      assert.equal(refused.json.error.code, "NOT_IN_A_JOB");
+      assert.equal(sends(dir).length, 2);
+      return;
+    }
+    await rewrite([{ ...sends(dir)[0], note: MTG }, sends(dir)[1]!]);
+    const notLost = await cli(dir, home, ["sync", "sends", "--drop", `task/${MTG}/1`]);
+    assert.equal(notLost.json.error.code, "INPUT_INVALID", "a task whose note is in the brain isn't dropped");
+    const arrived = await publish(dir, home, notion, env);
+    assert.deepEqual(arrived.json.data.tasks.items.map((item: any) => item.result), ["written", "waiting"], "its note arrived, so it is sent");
+    const dropped = await cli(dir, home, ["sync", "sends", "--drop", `task/${MTG}/2`]);
+    assert.equal(dropped.code, 0, dropped.text);
+    assert.deepEqual(sends(dir), []);
+    assert.equal(creates(notion).length, 1);
+  });
 }
 
 test("a task whose Area isn't in Notion yet waits for it and is made with its Area (#718)", async (context) => {
