@@ -90,12 +90,16 @@ test("an apply in full records the cut-off; the next pull reads from it, a row n
   assert.equal(incremental.binding.cut_off.databases.goals.whole, incremental.binding.read_from);
 
   const whole = await b.planned([edited], at(30));
-  assert.deepEqual(withoutBinding(incremental), withoutBinding(whole.plan), "the same rows plan the same, read whole or from the cut-off");
+  const { orphans: fromCutOff, ...incrementalRest } = withoutBinding(incremental);
+  const { orphans: fromWhole, ...wholeRest } = withoutBinding(whole.plan);
+  assert.deepEqual(incrementalRest, wholeRest, "the same rows plan the same, read whole or from the cut-off");
+  assert.deepEqual(fromCutOff.map((item: any) => item.database), ["goals"], "a read from the cut-off names no note whose row it didn't send; goals are always read whole");
+  assert.ok(fromWhole.length > fromCutOff.length, "a whole read names every note whose page it doesn't have");
 });
 
 test("a row that gave a conflict keeps the cut-off back to its edit, and an apply with a skipped item leaves the cut-off as it was", async (context) => {
   const b = await bench(context);
-  const stranger = { database: "people", page_id: UNKNOWN_PAGE, last_edited: at(-125), properties: { "Brain ID": "per-0zzzzzzz", Name: "Nobody" } };
+  const stranger = { database: "inbox", page_id: UNKNOWN_PAGE, last_edited: at(-125), properties: { "Brain ID": "src-0zzzzzzz" } };
   const conflicted = await appliedInFull(b, [stranger]);
   assert.equal(conflicted.plan.conflicts[0].code, "UNKNOWN_BRAIN_ID");
   assert.equal(conflicted.plan.binding.cut_off.at, at(-125));
