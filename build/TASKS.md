@@ -249,7 +249,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 ### CC-531 · A page deleted in Notion or a note deleted in Git is reported once, as a question (0142 §9) · `in progress`
 **Release:** 0.22.0
-**Changelog:** When a page you deleted in Notion still has its note, or a note is gone and its page remains, your next catch-up asks you once what to do.
+**Changelog:** When a page you deleted in Notion still has its note, or a note is gone and its page remains, a catch-up within the week asks you once what to do, and nothing is deleted or made again without your answer.
 **Output:** contract first, then code, per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9. `sync plan` names each orphan from the snapshot and the records: a note whose page is gone, a page whose note is gone; each is a question in the session or the weekly row, asked once and remembered; nothing is deleted or re-created without a yes (0003); an unattended run only reports.
 **Acceptance:** tests cover both kinds, a second run (not asked again), an archived page (not an orphan) and a snapshot that is incomplete (no orphan named); a scenario per agent, `since` 0.22.0; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
