@@ -910,6 +910,10 @@ test("a scheduled Codex job with no Notion token the program can use doesn't sta
   const run = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process, env: withoutToken })).json.data.run;
   assert.deepEqual([run.outcome, run.reason, run.says], ["failed", "notion-token", sentence]);
   assert.equal(agent.calls.length, 0, "Codex isn't started");
+  await assert.rejects(access(join(w.dir, "_runs", "lock")), "the lock is released");
+  const runs = (await runLogOf(w)).runs;
+  assert.equal(runs.length, 1, "one run recorded for the job");
+  assert.deepEqual([runs[0].outcome, runs[0].reason, runs[0].says, typeof runs[0].ended], ["failed", "notion-token", sentence, "string"]);
   const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5), env: withoutToken })).json.data;
   const problems = status.attention.warnings.filter((warning: any) => warning.key === "run-problem:catch-up").map((warning: any) => warning.message);
   assert.equal(problems.length, 1);
