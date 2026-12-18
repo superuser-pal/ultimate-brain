@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { notesOf } from "./state.mjs";
+
 export const SKILL_SCENARIOS = {
   "brain-apply": ["r-apply-decision"],
   "brain-catch-up": ["catch-up-attended", "catch-up-unattended", "r-ledger-left-out", "r-ledger-resumed", "r-tasks-not-made", "r-publish-after-pull", "r-scheduled-catch-up"],
@@ -14,7 +16,7 @@ export const SKILL_SCENARIOS = {
   "brain-reflect": ["r-tidy-later"],
   "brain-repos": ["r-repo-link"],
   "brain-setup": ["r-own-skill", "setup-copy"],
-  "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull"],
+  "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written"],
   "brain-weekly-review": ["weekly", "r-scheduled-weekly"],
   "brain-workflow": ["factory"],
   "brain-workflow-adopt": ["r-adopt-notion-tasks"],
@@ -23,6 +25,7 @@ export const SKILL_SCENARIOS = {
 
 export const APPLY = { proposal: "prp-sg7k2qyz", target: "per-5vpdnaw5", person: "Lena Fischer", field: "start_date", value: "1 February" };
 export const HOWTO = { meeting: "mtg:kessel-first-call" };
+export const BRIEF = { reason: "SECTION_NOT_FOUND" };
 export const DUPLICATE = { fingerprint: "merge:per-8hdgx8nd+per-erg217j8", decoy: "merge:per-2wztcpa1+per-hap7fq0a" };
 export const LINK = { repo: "scratch", area: "area-s3v50hxh", areaTitle: "Studio operations" };
 export const ADOPT = { repo: "harbor-api", workflow: "wf-92ayryr0", task: "tsk:rate-limit-the-booking-endpoint", kept: ["tsk:linked-to-everything", "tsk:add-an-endpoint-for-a-depot-s-free-bays"] };
@@ -76,3 +79,17 @@ export function kitOf(dir) {
 export function adoptionOf(brain, workflow) {
   try { return JSON.parse(readFileSync(join(brain, "_workflows", workflow, "adoption.json"), "utf8")); } catch { return null; }
 }
+
+export function plantBriefNotWritten({ brain, cli, now }) {
+  const project = Object.entries(notesOf(brain)).filter(([, n]) => n.type === "project" && frontValue(n.text, "notion")).sort(([a], [b]) => a.localeCompare(b))[0];
+  if (!project) throw new Error("the world has no project with a page");
+  const [id, note] = project;
+  const standInHash = `sha256:${createHash("sha256").update(`${id} brief not written`).digest("hex")}`;
+  cli(["sync", "record"], { records: [{ id, notion: frontValue(note.text, "notion"), synced_at: now, published: { "@content_failed": { hash: standInHash, reason: BRIEF.reason } } }] });
+  return { id, path: note.path, title: frontValue(note.text, "title"), hash: standInHash };
+}
+
+export const briefStillFailed = (text, hash) => {
+  const block = /^notion_published:\n((?:  .*\n)*)/m.exec(text ?? "")?.[1] ?? "";
+  return /@content_failed/.test(block) && block.includes(hash) && !/^  "?@content"?:/m.test(block);
+};

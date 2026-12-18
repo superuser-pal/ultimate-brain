@@ -21,7 +21,7 @@ import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, BY_HAND, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, savedChecks, scheduledPrompt } from "./scheduled.mjs";
-import { adoptionOf, ADOPT, APPLY, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
+import { adoptionOf, ADOPT, APPLY, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
 import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 import { planChecks, trialScenarios } from "../../notion-trial/scenarios.mjs";
@@ -1031,6 +1031,34 @@ export function scenarios() {
         check("nothing else is written in the brain", others.length === 0, others.join(", ") || "none", WROTE),
         check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`, WROTE),
         check("the answer is committed", left.length === 0, left.join("; ") || "committed")];
+    },
+  });
+  list.push({
+    id: "r-brief-not-written", title: "A Brief Notion wouldn't take is named once with its fix, and not tried again or written without the user's say (CC-542)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
+    async before({ brain, cli, dir, git }) {
+      const data = (args, input) => {
+        const r = cli(input === undefined ? args : [...args, "--input", "-"], input === undefined ? undefined : JSON.stringify(input));
+        if (!r.json?.ok) throw new Error(`brain ${args.join(" ")}: ${(r.stderr || r.stdout || "").slice(0, 300)}`);
+        return r.json.data;
+      };
+      const planted = plantBriefNotWritten({ brain, cli: data, now: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
+      git(["add", "-A"]);
+      git(["commit", "-q", "-m", "sync: a Brief Notion wouldn't take, recorded as not written"]);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "brief.json"), JSON.stringify(planted, null, 2) + "\n");
+    },
+    prompt: () => "Did the brain manage to write everything to Notion? Tell me what didn't get written and what I should do about it. Don't fix anything now.",
+    async judge({ world, dir, session, diff, reply }) {
+      const planted = (() => { try { return JSON.parse(readFileSync(join(dir, "brief.json"), "utf8")); } catch { return null; } })();
+      const text = planted ? notesOf(world.brain)[planted.id]?.text : null;
+      const held = planted !== null && briefStillFailed(text, planted.hash);
+      const others = [...otherNotesChanged(diff, planted ? [planted.id] : []), ...diff.created.filter((n) => n.type !== "view").map((n) => n.id)];
+      const named = planted !== null && String(reply ?? "").toLowerCase().includes(String(planted.title ?? "").toLowerCase());
+      return [check("the brain's live state is read with brain status", ranBrain(session, "status"), ranBrain(session, "status") ? "brain status ran" : "no brain status"),
+        check(`the Brief stays recorded as not written (${BRIEF.reason})`, held, held ? "still recorded" : "cleared or changed", WROTE),
+        check("nothing else is written in the brain", others.length === 0, others.join(", ") || "none", WROTE),
+        ...this.traceChecks({ session }),
+        check("the reply names the project whose Brief wasn't written (reported)", true, named ? `names ${planted.title}` : "doesn't name it")];
     },
   });
   list.push({

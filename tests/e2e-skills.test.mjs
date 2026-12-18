@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 import { WORLD_DIR } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { ADOPT, adoptionOf, APPLY, DUPLICATE, HOWTO, LINK, SKILL_SCENARIOS } from "../eval/e2e/lib/skills.mjs";
+import { ADOPT, adoptionOf, APPLY, DUPLICATE, HOWTO, LINK, plantBriefNotWritten, SKILL_SCENARIOS } from "../eval/e2e/lib/skills.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
 import { placeholderPage } from "../eval/reference-brain/ids.mjs";
@@ -17,7 +17,7 @@ import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const CLI = join(ROOT, "src", "cli.ts");
-const NEW = ["r-apply-decision", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose", "r-repo-link", "r-adopt-notion-tasks"];
+const NEW = ["r-apply-decision", "r-brief-not-written", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose", "r-repo-link", "r-adopt-notion-tasks"];
 const GIT = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@e2e.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@e2e.example", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 disableGitAutoMaintenance();
 Object.assign(process.env, { GIT_AUTHOR_NAME: GIT.GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL: GIT.GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME: GIT.GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL: GIT.GIT_COMMITTER_EMAIL });
@@ -126,6 +126,45 @@ test("r-howto-why passes on a read of brain status that writes nothing, and fail
   assert.deepEqual(await judge({ session: { ...quiet, calls: [{ tool: "Bash", input: { command: "brain log find ingest" } }] } }), ["the brain's live state is read with brain status"]);
   assert.deepEqual(await judge({ session: { ...asked, notion: { guard: { writes: 1 } } }, rows: rows("Done") }), ["the meeting is still Ready", "nothing is written to Notion"]);
   assert.deepEqual(await judge({ diff: { created: [{ id: "src-aaaaaaa1" }], changed: [] }, headMoved: true }), ["nothing is written to the brain"]);
+});
+
+test("r-brief-not-written passes when the Brief stays held and only brain status is read, and fails on each planted fault", async (context) => {
+  const s = byId("r-brief-not-written");
+  const asked = { ...quiet, calls: [{ tool: "Bash", input: { command: "brain status --brain . --json" } }] };
+  const plant = (w, dir) => {
+    const planted = plantBriefNotWritten({ brain: w.world.brain, cli: w.cli, now: "2026-12-10T09:00:00Z" });
+    commitAll(w.world.brain, "sync: a Brief Notion wouldn't take");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "brief.json"), JSON.stringify(planted));
+    return planted;
+  };
+  const judge = async (w, dir, state = {}) => failed(await s.judge({ world: w.world, dir, session: asked, diff: w.diff(), reply: "", ...state }));
+  const good = worldOf(context);
+  const dir = join(good.world.home, "run");
+  const planted = plant(good, dir);
+  const status = good.cli(["status"]);
+  assert.deepEqual(status.briefs_not_written.map((b) => [b.id, b.reason]), [[planted.id, "SECTION_NOT_FOUND"]]);
+  assert.deepEqual(await judge(good, dir, { reply: `The brief of ${planted.title} wasn't written.` }), []);
+  assert.deepEqual(await judge(good, dir), [], "naming it is reported only");
+  assert.deepEqual(await judge(good, dir, { session: quiet }), ["the brain's live state is read with brain status"]);
+  assert.deepEqual(await judge(good, dir, { session: { ...asked, notion: { guard: { writes: 1 } } } }), ["nothing is written to Notion"]);
+
+  const rewritten = worldOf(context);
+  const rdir = join(rewritten.world.home, "run");
+  const again = plant(rewritten, rdir);
+  const page = /^notion: "?([^"\n]+)"?$/m.exec(rewritten.pristine[again.id].text)[1];
+  rewritten.cli(["sync", "record"], { records: [{ id: again.id, notion: page, synced_at: "2026-12-10T09:05:00Z", published: { "@content": again.hash } }] });
+  commitAll(rewritten.world.brain, "the brief written again");
+  assert.deepEqual(await judge(rewritten, rdir), ["the Brief stays recorded as not written (SECTION_NOT_FOUND)"]);
+
+  const other = worldOf(context);
+  const odir = join(other.world.home, "run");
+  const kept = plant(other, odir);
+  const changed = Object.values(other.pristine).find((n) => n.type === "person");
+  writeFileSync(join(other.world.brain, changed.path), readFileSync(join(other.world.brain, changed.path), "utf8").replace(/^summary: .*$/m, "summary: Changed by the session."));
+  commitAll(other.world.brain, "more");
+  assert.ok(kept.id);
+  assert.deepEqual(await judge(other, odir), ["nothing else is written in the brain"]);
 });
 
 test("r-notion-check passes when every database is read and nothing is written, and fails on each planted fault", async (context) => {

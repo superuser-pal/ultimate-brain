@@ -283,11 +283,11 @@ function renderMode(options: Record<string, unknown>): RenderMode {
 }
 
 const NOT_WITH_UNPUBLISH = ["changed", "ids", "first", "preview", "pending", "skip-conflicted", "row-state"];
-const NO_PLAN = "A publication needs the run's pull: read Notion (brain sync snapshot, then brain sync plan) and give its plan with --plan. To only look, use --preview";
+const NO_PLAN = "A publication needs the run's pull: read Notion (with your Notion token saved: brain sync pull, then brain sync plan; without it: brain sync snapshot, then brain sync plan) and give its plan with --plan. To only look, use --preview";
 
 function requireFirst(workspace: Workspace, items: readonly RenderItem[]): void {
   const published = workspace.notes.some((note) => note.attributes.notion !== undefined) || factoriesOf(workspace.config).some((factory) => factory.notion !== undefined);
-  if (published || items.some((item) => item.action !== "create")) throw pullRequired("NOT_FIRST", "The brain already has something in Notion, so this is no first publication: read Notion (brain sync snapshot, then brain sync plan) and render with --plan");
+  if (published || items.some((item) => item.action !== "create")) throw pullRequired("NOT_FIRST", "The brain already has something in Notion, so this is no first publication: read Notion (with your Notion token saved: brain sync pull, then brain sync plan; without it: brain sync snapshot, then brain sync plan) and render with --plan");
 }
 
 function holdRows(plan: SyncPlan, skipConflicted: boolean, rendered: readonly RenderItem[]): { items: RenderItem[]; skipped: Array<{ id: string; reason: string }> } {
