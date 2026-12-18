@@ -21,7 +21,7 @@ import { answerTo as pullAnswer, PULL_ALONE } from "../eval/e2e/lib/program-pull
 import { keptChecks } from "../eval/e2e/lib/kept-tasks.mjs";
 import { choosePeople, preparePublish, publishChecks, publishedBlock, UPDATED, YOUR_EDIT } from "../eval/e2e/lib/program-publish.mjs";
 import { prepareUncertain, uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
-import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
+import { BODIES_WITH_AGENT, PLANTED_KEY, programPullChecks, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
@@ -1962,4 +1962,15 @@ test("r-program-publish's and r-uncertain-write's preparations read Notion only 
     assert.ok(!direct.some((line) => line.startsWith("sync pull")), `${prepare.name}: ${direct.join(", ")}`);
     assert.equal(open, false, `${prepare.name} closes the guard it served`);
   }
+});
+
+test("r-program-pull expects no wording from the program's pull: page bodies stay with the agent, spec/cli/sync-pull.md (CC-654)", () => {
+  const ctx = { expectedBrain: { plan: { create: 2, wording_waiting: 1, wording_held: 3, wording_by_reason: { EDITED_AFTER_ACCEPTANCE: 1, NO_BASELINE: 3 } } } };
+  const plan = { create: [{}, {}], updates: [], conflicts: [], ignored: [], wording_waiting: [], wording_held: [] };
+  const checks = programPullChecks(plan, ctx);
+  assert.deepEqual(checks.filter((c) => !c.ok), []);
+  assert.deepEqual(checks.map((c) => c.name), ["plan create", `plan wording_waiting: none, ${BODIES_WITH_AGENT}`, `plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
+  const read = programPullChecks({ ...plan, wording_held: [{ page_id: "p", note: "doc-1a1a1a1a", reason: "NO_BASELINE", accepted: false }] }, ctx).filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(read, [`plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
+  assert.equal(programPullChecks({ ...plan, create: [{}] }, ctx).find((c) => c.name === "plan create").ok, false);
 });
