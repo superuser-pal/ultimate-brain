@@ -23,7 +23,9 @@ The brain folder is where your knowledge is kept. Notion is where you read it, r
 
 Setup checks all of these at once, at the start. It asks you two questions, since nothing can read your Notion plan: whether you have Business or Enterprise with Notion credits, and where your meeting transcripts come from. Install everything and sign in to `gh` before you say "set up my brain", with the commands for your computer in Get started's step 1 (Mac or Windows): without them, setup stops at step 1 and gives the same commands.
 
-On a Mac and on Windows alike, the weekly review and a daily catch-up can run on their own, with Claude Code (see the settings, item 12). A scheduled run in Codex isn't ready yet.
+On a Mac and on Windows alike, the weekly review and a daily catch-up can run on their own, with Claude Code (see the settings, item 12). A scheduled run in Codex isn't ready yet. From 0.22.0 it reads Notion with your saved [Notion token](#your-notion-token-for-the-workspaces-owner), and without one it doesn't run and says why.
+
+One step is only for the owner of your Notion workspace, and you can skip it: giving the brain [its own Notion token](#your-notion-token-for-the-workspaces-owner), about five minutes, once.
 
 ## The steps
 
@@ -37,6 +39,7 @@ On a Mac and on Windows alike, the weekly review and a daily catch-up can run on
 | 4 | Connect the brain to Notion | Say yes to moving the template's example rows to Notion's trash. | The brain stores each database's id and the template's version. The example rows go before anything reads your space, so none of them ever enters your brain. |
 | 4a | The minutes prompt | Only when your transcripts come from Notion AI meeting notes. Paste a short invented meeting into a new Meetings page. Open the Notion AI chat on that page, paste the prompt followed by the line "Write the minutes on this page, below the transcript, and nothing else.", and send. Delete the test page afterwards. | Your meeting minutes come out in the shape the brain reads, and the transcript stays on the page. |
 | 4b | Notion Brain Assistant | Only with Business or Enterprise and Notion credits. Create your own: duplicating the template doesn't give you one. Follow **First things first**, the page linked from Start here: give it the Brain Data, How it works and Skills under your space's top page, paste its Instructions and replace the mentions, check the mentions in its skills, and select it in **Send message to** of the Tidy capture, Write up and Refresh report buttons. Then ask it **Run Today** once (by name: a Custom Agent doesn't run `/` commands), and click each button on the sample page setup creates for it. | Today must list only the tasks of your space's Tasks database, and each button must reach your own agent. Setup reads the sample pages; what only Notion's interface shows (the agent's access, a button's Send message to) you check and tell it. |
+| 4c | Your Notion token | From 0.22.0, one question: do you own your Notion workspace? If you do, make one integration in Notion, share your brain's top page with it and paste its token once, in a terminal of your own ([the steps](#your-notion-token-for-the-workspaces-owner)). If you don't, or you'd rather not, nothing more is asked. | With it, the brain reads Notion and updates its properties itself, faster. Without it, your agent does that, as before. |
 | 5 | Identities | Say which names you appear under in meetings and in Notion. | The brain knows which tasks and commitments are yours. |
 | 6 | Seeding | Describe your work in a few sentences, answer one preview, then drop 3 to 5 key documents in your drop folder. | Your brain starts with your Areas, Projects, people and documents, so the first meeting doesn't create duplicates. Nothing is written before your yes. |
 | 7 | First value | Judge four checks (below). | It proves the brain works on your own material. |
@@ -81,7 +84,7 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
 11. **GitHub CLI (`gh`).** Shown `on`, since step 1 already checked that it is signed in. It creates your backup, checks that it stays private, and files your setup report for you. Early access needs it, so it can't be turned off.
 
 12. **The schedule.** Asked in step 8, on a Mac and on Windows alike: "Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either." Say a change as you would to a person ("the weekly review on Fridays at 17:00"). It is offered only after first value passes, so nothing runs on its own in a brain that hasn't proved it works.
-    - **Use Claude Code for the schedule.** A scheduled run in Codex isn't ready yet. If you work in Codex, Claude Code can still run the schedule, when it is installed and signed in. A schedule you already set up with Codex is left as it is.
+    - **Use Claude Code for the schedule.** A scheduled run in Codex isn't ready yet. If you work in Codex, Claude Code can still run the schedule, when it is installed and signed in. A schedule you already set up with Codex is left as it is. From 0.22.0, a scheduled run in Codex doesn't start unless the brain has [your Notion token](#your-notion-token-for-the-workspaces-owner) on that computer: without it, it says "didn't start: a scheduled run in Codex reads Notion with your token", and nothing is left half done. Codex sessions you start yourself don't need it.
     - **What runs.** Your computer's own scheduler (launchd on a Mac, Task Scheduler on Windows) starts `brain run-due` every 15 minutes. When a job is due, that starts Claude Code in your brain folder (`claude -p`) with the model setup pins: a Sonnet model, or another you name. The catch-up only takes in what you've marked ready. The weekly review writes the week's Inbox row and does only the mechanical clean-up on its own, each with an undo; you tick the rest in that row and set it Ready, and the next catch-up applies your ticks ([the weekly row](../notion/views-guide.md#the-weekly-row)).
     - **Before your yes,** your agent shows what each job reads, what it may write, what it never does, what it can cost and how to turn it off, with the lines of **My rules** it will follow. Say "what runs on its own?" to see it again.
     - **What your computer needs.** The same on a Mac and on Windows: your computer runs these while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back.
@@ -109,11 +112,48 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       It says what to paste before it asks. It is the token, not your computer's password, even though a Mac calls it a password and asks for it twice. Nothing shows while you paste, or only asterisks on Windows. If what you pasted isn't a sign-in token, it says so, saves nothing and keeps the sign-in you had.
 
       With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
+    - **If a run is cut short** (from 0.22.0): a run that ran out of time, stopped with an error or was stopped, a catch-up that couldn't reach Notion, or a run that left a change to Notion unconfirmed is tried once more about an hour later, when no other time of that job is due before then. A run that needs you, such as one that couldn't sign in, isn't tried again on its own. A retry that fails too waits for the job's next time.
     - **Pause it when you're away.** Say "pause my schedule until 5 January", and "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.
     - **Change it later** by saying "schedule my brain", or say what you want ("the weekly review on Fridays at 17:00", "stop the daily catch-up"). `brain schedule list` shows what is set on this computer. A Windows brain set up before 0.17.0 never had the question: your agent offers it once after the upgrade.
 13. **How the brain talks to you.** Default Standard. Simple uses plain words, short answers and the answer first. Custom lets you choose how much it explains, how long its answers are and what comes first. Change it any time: "talk to me more simply", "shorter answers", "go back to normal".
 14. **The status line.** Default `off`. A short line that names what waits for you ([The status line](#the-status-line)). Turn it on later with "show my brain in the status line"; "remove it" takes it away.
+
+## Your Notion token, for the workspace's owner
+
+From 0.22.0. Setup asks one question after it connects the brain to Notion: "Do you own your Notion workspace?" Say "set up my Notion token" to be asked again later.
+
+**What it gives you.** The brain's own program reads your Notion databases and updates the properties of its pages itself, with a token of yours. A catch-up's read is faster, and nothing is copied through your agent. Before it changes a field, it reads the page, and an edit you made in Notion since the last read is kept and named, never overwritten. A change of formatting alone, such as bold text, isn't seen as an edit. Your agent keeps its own Notion connection for everything else: the text of pages, templates, and every question it asks you. A page whose text waits for your agent is written in your next session; a scheduled run says how many wait.
+
+**Who can do it.** Only the owner of the Notion workspace can make the integration the token comes from. If that isn't you, or you'd rather not, say no: your agent keeps reading and writing Notion for the brain, as it did before 0.22.0, and nothing else is asked or shown. Nothing is missing. The one difference: a scheduled run in Codex needs the token (the settings, item 12).
+
+**What it costs.** About five minutes, once, in Notion and in a terminal. On each other computer that runs your brain, you paste the token once more. Nothing to pay: Notion's internal integrations are on every plan, Free included.
+
+**The steps,** the same on a Mac and on Windows:
+
+1. **Make the integration.** In Notion, open [your integrations](https://www.notion.so/profile/integrations) and make a new **internal** integration for this workspace. Name it for your brain, such as "My brain". Give it **Read content**, **Update content** and **Insert content**.
+2. **Share your brain's top page with it.** Open the page Brain Data is in ("Ultimate Brain" in a fresh duplicate), choose **•••** › **Connections**, and add your integration. Every page under it is shared, and nothing else.
+3. **Paste the token once.** On the integration's page in Notion, copy its **Internal Integration Secret**. It starts with `ntn_`. Then open a terminal of your own, not the chat with your agent (on Windows, PowerShell), and run:
+
+   ```sh
+   brain notion token set --brain ~/brain
+   ```
+
+   with your brain's folder in place of `~/brain`. Paste the token when it asks. A Mac calls it a password and asks for it twice; Windows asks once. Nothing shows while you paste on a Mac, and only asterisks on Windows. It is the token, not your computer's password.
+
+It checks the token with Notion before it saves it, so a wrong one never replaces a token that works:
+
+- **"Saved."** Tell your agent "done". It is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. It is never in a file, in your brain, in a chat or in a log.
+- **"That token can't open your brain's top page"** means step 2 isn't done: add the integration to that page, then run the command again.
+- **"That isn't a token the brain can use"** says why. Copy the Internal Integration Secret again; your computer's password isn't what is asked for.
+- **"Notion couldn't be reached"**: nothing was saved. Run it again in a moment.
+
+**If your agent already uses Notion with a token.** Some people connected their agent through Notion's local connection with an integration token of their own. Setup offers once to give the brain that same token: run the command above and paste it. It then suggests Notion's hosted connection for your agent's own work, since Notion no longer supports the local one. Switching is up to you. To switch in Claude Code, `claude mcp list` shows the local connection's name, and `claude mcp remove` with that name removes it. In Codex, delete its `[mcp_servers.…]` lines from `~/.codex/config.toml`. Then add the hosted one as [Your agent can't reach Notion](#your-agent-cant-reach-notion-notion-unreachable) says.
+
+**Later.**
+- **A token that stopped working:** your agent says "Notion stopped accepting the brain's token". Until you fix it, the brain reads and writes Notion through your agent and says so, and the refused token isn't sent again. In Notion, make a new secret for your integration, then run `brain notion token set` again and paste it.
+- **Another computer:** "Your Notion token isn't saved on this computer" means the brain expects one there. Run `brain notion token set` on that computer. Until then, your agent does the work there.
+- **To take it away:** `brain notion token remove`. Your agent then reads and writes Notion for the brain again, on every computer. To stop the integration too, remove it from your brain's top page in Notion.
 
 ## When something goes wrong
 
@@ -328,11 +368,21 @@ Ask "what do you use about me here?". You get one list: how your agent talks to 
 
 - **It can't change how your brain works.** While a job runs, the `brain` command refuses to change your settings, what is switched on, your modules, the schedule, your linked folders and the brain's version. The run writes no rule and no memory, and it never reads your mail.
 - **With Claude Code, a tool you haven't allowed is refused** (from 0.21.0), and its file tools write only in your brain and in the brain's own working folders. The commands it runs in the shell aren't held to those folders. The folder limit needs Claude Code 2.1.314 or later.
-- **What it changed is checked.** After a run, the files it changed are compared with the list you saw before your yes. Any other file is named: "The catch-up … changed files it may not".
+- **Your own changes are saved first** (from 0.22.0). Before it starts, a run saves what you changed and hadn't saved, in a commit of its own: "Your changes, saved before the catch-up". If they can't be saved safely, for example because Git is in the middle of a merge or the secret scan finds a key, the run doesn't start, and `brain status` says why: "The catch-up at … didn't start: your changes couldn't be saved safely, because …". It also doesn't start when it can't read your brain's state.
+- **What it changed is checked,** after every run, from 0.22.0 also one that ran out of time or stopped with an error. The files it changed are compared with the list you saw before your yes. Any other file is named: "The catch-up … changed files it may not". While they are still unsaved changes, no later run starts: look at them in a session, then undo them, commit them or say "skip it".
 - **What a catch-up took in is counted.** The `brain` command lists what it found ready and how each item ended. When a run leaves something out, you are told ("The catch-up … didn't account for everything: 1 input left out"), and the next one goes on from there.
 - **What needs you waits** for your next session: the run decides nothing you haven't decided.
 
 These checks stop mistakes. They are not a lock.
+
+### What the last run changed
+
+From 0.22.0. Ask "what did the last run change?", or name a run. You get the scheduled run started last on this computer: the notes it changed, the Notion pages it wrote, the questions it left for you, what it didn't take in and why, and how to undo each change. For example: "The catch-up for 2026-12-10 06:30: complete", then the notes it changed, such as the decision "Vendor stays Acme", and "To undo: remove it".
+
+- **It only reads.** It writes nothing and records nothing.
+- **Undoing a note** is done by your agent, with your yes. A note changed again after the run is yours to look at in a session: the brain doesn't take it back over what came after.
+- **A page in Notion isn't undone by the brain.** The answer names the pages; Notion's page history has the earlier version.
+- **What it can't show.** A note you excluded, in whole or in part, shows by its kind and id only, and a source by its id. A run on another computer is shown on that computer. When the brain's history can't be read, it says so, never "it changed nothing".
 
 ### A missed run
 
@@ -429,6 +479,10 @@ Your own Notion databases, such as a reading list or a client list, stay yours. 
 
 The brain changes a row of yours only if you allowed it for that database, and then only after your yes to the exact change.
 
+**Correct one, or take it off the list** (from 0.22.0). Say "move my Reading list database to the Learning area", "call it Books", "it's for the books I want to read", or "let the brain write to it". Only the brain's record changes: what came in from it before keeps its Area, and in Notion the database keeps its own name until you rename it there. Say "remove my Reading list database from the brain" to take it off the list. Nothing in Notion is touched, and what it brought in stays. If your agent meets it again later, it may ask once more; say "ignore it" to never be asked.
+
+**When it can't be made** (from 0.22.0). When you ask for a new database, your agent makes it in Notion under its Area or Project. If its Notion connection can't, it says so in plain words and gives you the steps in the same message: open the page it names, type `/database` to add one there, give it the name it gives you, and send the link back. Then it records the database. If you'd rather not now, it takes the entry back, so nothing is left half done. When it isn't sure Notion made one, it looks under the page before trying again, so none is made twice. Notion's local connection can't make a database at all: with it, you always get the steps.
+
 ### A context pack for ChatGPT or Claude
 
 A context pack is a file with what matters in your work now: your rules, what you asked the brain to remember everywhere, your Areas, your active projects and the people on them. You upload it yourself, and the app knows the background. The brain sends nothing to the app.
@@ -518,6 +572,30 @@ Each time your brain saves (Git calls it a commit), it checks what is new for ke
 ### A change without your yes
 
 When a note you had reviewed changes some other way than through the brain, for example because you edited the file by hand, the weekly review names it once: "**Changed without your yes:** Use Supabase for auth (body)". It names the note and the part, never the text. If it was you, say "that change is mine". If it wasn't, ask your agent to show you the change. Nothing is undone or blocked on its own.
+
+### A page or a note that was deleted
+
+From 0.22.0. When you delete a page in Notion whose note is still in your brain, or a note goes from your brain while its page is still in Notion, a catch-up within the week asks you once, with your other questions:
+
+> The page of the project "Site relaunch" is gone from Notion, or the brain can no longer reach it. Its note is still in the brain.
+> a) archive the note too · b) publish it again: a new page · c) keep the note as it is
+
+Nothing is deleted, and nothing is made again, without your answer. "Keep it" is never asked again. A scheduled run only reports it, for your next session.
+
+### A brief that couldn't be written
+
+From 0.22.0. An Area's or a Project's page in Notion has a toggle the brain writes its brief in. When it can't write there, it says why and doesn't try again at every catch-up: only when the brief changes, or when you ask. `brain status` and your agent name the pages and the fix: "The brief on 1 Notion page wasn't written (Site relaunch): …". Most often the page has no toggle named "Area brain brief" or "Project brief": name one so, then say "write the brief again".
+
+### When the brain isn't sure Notion got a change
+
+From 0.22.0. A change to Notion can be sent and the answer lost, for example when the connection drops. Before it sends that change again, the brain reads the page:
+
+- **It arrived:** it is recorded, and nothing is sent twice.
+- **It didn't:** it is sent again at the next publish.
+- **You changed that field in Notion since:** your value stays, and the next catch-up asks you about it.
+- **A task it made:** when it can't tell which task in Notion is the one it made, for example because you renamed it, your next session asks: "Is "Deck for Ana" the task I made from the Acme meeting?". Nothing is made again until you answer. A scheduled run only names it.
+
+A task a catch-up found waits on your computer until it is in Notion. If its note never arrives, `brain status` names it after a day, and it is dropped only on your word in a session.
 
 ### Warnings, and "I know"
 
@@ -628,6 +706,13 @@ The template is the quick way, and needs no Notion AI. If you prefer to build th
 
 See the README's [Update](../README.md#update). `brain upgrade` also names any Notion changes a new release adds to your space, and your agent applies them when you ask.
 
+**Coming to 0.22.0:**
+- **A scheduled catch-up in Claude Code finishes again.** In 0.21.0 it could stop before it took anything in. Now the product saves each of Notion's replies in the run's own folder as it arrives, so your agent never copies one by hand. Nothing to do: the next run has it.
+- **A catch-up reads less of Notion.** It reads only the rows changed since the last read it finished, and each database whole at least once a week, so a large space syncs faster.
+- **If you own your Notion workspace,** your agent offers once to give the brain [its own Notion token](#your-notion-token-for-the-workspaces-owner). Say "set up my Notion token" whenever you like, or no.
+- **A scheduled run saves your changes first,** and is checked after every launch ([What a scheduled run may not change](#what-a-scheduled-run-may-not-change)). A run cut short is tried once more about an hour later (the settings, item 12).
+- **If your schedule uses Codex,** it no longer starts without your Notion token. A scheduled run in Codex isn't ready yet: change it to Claude Code with "schedule my brain".
+
 **Coming to 0.21.0:**
 - **If you changed a skill that came with Ultimate Brain,** `brain upgrade` stops before it writes anything and names each one. Your agent asks you: keep it as [your own version](#your-own-version-of-a-skill), or take the product's. Then the upgrade runs again.
 - **A save that changes such a skill is stopped** from now on, with the same question.
@@ -650,6 +735,8 @@ brain schedule remove --here
 ```
 
 The older version can't run the entry 0.20.0 installed, and can't remove it either. This also deletes the saved sign-in, if you had one, and keeps your times in your brain. On Linux, delete the line yourself with `crontab -e`. Already went back? [Update](../README.md#update) again, `brain upgrade` included, run the command, then go back once more.
+
+**Going back to a version before 0.22.0 with your Notion token saved?** First, with this version, run `brain notion token remove` in your brain folder, on each computer that has it, then say "save my changes": an older version can't read your brain's settings while they name the token. Your agent then reads and writes Notion for the brain, as it did before.
 
 Then, for any version:
 
@@ -696,6 +783,7 @@ Setup put things in these places outside your brain folder. Remove the ones you 
 |---|---|---|
 | The scheduled runs | On a Mac, `~/Library/LaunchAgents/eu.ultimate-brain.*.plist`. On Windows, Task Scheduler tasks named `eu.ultimate-brain.*`, with copies in `%LOCALAPPDATA%\ultimate-brain\tasks`. On Linux, lines you added to your crontab. | On a Mac or Windows, in your brain folder: `brain schedule remove --here` (every run of this brain on this computer). On Linux, delete the lines with `crontab -e`. |
 | The sign-in for scheduled runs, if you saved one (the token that `claude setup-token` makes) | On a Mac, the Keychain: an item named `Ultimate Brain: scheduled Claude Code runs`. On Windows, the Credential Manager, under Windows Credentials: `eu.ultimate-brain/claude-token/…`. | `brain schedule remove --here`, the row above, deletes it too. If it says the token couldn't be deleted, run `brain schedule token remove` in a terminal. Do it before you remove the `brain` command, and on each computer where you saved one. |
+| Your Notion token, if you saved one (0.22.0) | On a Mac, the Keychain: an item named `Ultimate Brain: your Notion token`. On Windows, the Credential Manager, under Windows Credentials: `eu.ultimate-brain/notion-token/…`. | In your brain folder: `brain notion token remove`, on each computer where you saved it, before you remove the `brain` command. `brain schedule remove --here` leaves it. In Notion, delete the integration you made for the brain. |
 | The `brain` command | npm's global folder | `npm uninstall -g ultimate-brain` |
 | The default brain setting | `~/.config/ultimate-brain/` | Delete the folder. |
 | Run state and logs | `~/.ultimate-brain/`; on a Mac, `~/Library/Logs/ultimate-brain/`; on Windows, `%LOCALAPPDATA%\ultimate-brain\` | Delete the folders. |
