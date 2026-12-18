@@ -437,7 +437,7 @@ export const syncTasksCommand: Command = {
     const note = (question ?? meeting ?? source)!;
     const form: Form = question !== undefined ? "question" : meeting !== undefined ? "meeting" : "source";
     const kept = await withPublishLock(brain!.root, async () => {
-      const done = keepEntries(await readSends(brain!.root), note, form, asked, (given as { items: unknown[] }).items);
+      const done = keepEntries(await readSends(brain!.root), note, form, asked, (given as { items: unknown[] }).items, new Date());
       await writeSends(brain!.root, done.entries);
       return done.kept;
     });

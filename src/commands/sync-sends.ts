@@ -4,7 +4,7 @@ import type { Command, CommandResult } from "../lib/command.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { isTaskWrite, openWriteRecord, type WriteRecord } from "../lib/notion-write.ts";
 import {
-  heldPages, judgeAll, judgingOf, listing, noteSending, parseRows, readSends, reconcile, recordInNotes, renderEntry, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
+  heldPages, judgeAll, judgingOf, listing, noteSending, orphaned, parseRows, readSends, reconcile, recordInNotes, renderEntry, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
   type SendEntry,
 } from "../lib/task-sends.ts";
 import { withPublishLock } from "../lib/records-lock.ts";
@@ -13,11 +13,11 @@ import { Workspace } from "../lib/workspace.ts";
 const START_GROUP = 10;
 const compact = (id: string): string => id.replaceAll("-", "").toLowerCase();
 
-type Form = "list" | "start" | "end" | "settle" | "answer";
+type Form = "list" | "start" | "end" | "settle" | "answer" | "drop";
 
 function formOf(options: Record<string, unknown>): Form {
-  const forms = (["start", "end", "settle", "answer"] as const).filter((name) => options[name] !== undefined && options[name] !== false);
-  if (forms.length > 1) throw new BrainError("USAGE", "give one of --start, --end, --settle and --answer");
+  const forms = (["start", "end", "settle", "answer", "drop"] as const).filter((name) => options[name] !== undefined && options[name] !== false);
+  if (forms.length > 1) throw new BrainError("USAGE", "give one of --start, --end, --settle, --answer and --drop");
   const form = forms[0] ?? "list";
   const ends = ["page", "refused", "unknown"].filter((name) => options[name] !== undefined && options[name] !== false);
   if (form === "end" && (ends.length !== 1 || options.write === undefined)) throw new BrainError("USAGE", "--end needs --write and one of --page, --refused or --unknown");
@@ -48,23 +48,26 @@ function summaryOf(entries: readonly SendEntry[]) {
 
 export const syncSendsCommand: Command = {
   name: "sync sends",
-  usage: "brain sync sends [--start | --end <key> --write <w-id> (--page <page id> | --refused | --unknown) | --settle <key> --rows <file|-> | --answer <key> (--yes <page id> | --no)] [--json]",
-  summary: "List the tasks kept until each is in Notion; with no token, give them out to the agent and take each end; record your answer about a task the brain can't place.",
-  options: { start: "boolean", end: "string", write: "string", page: "string", refused: "boolean", unknown: "boolean", settle: "string", rows: "string", answer: "string", yes: "string", no: "boolean" },
+  usage: "brain sync sends [--start | --end <key> --write <w-id> (--page <page id> | --refused | --unknown) | --settle <key> --rows <file|-> | --answer <key> (--yes <page id> | --no) | --drop <key>] [--json]",
+  summary: "List the tasks kept until each is in Notion; with no token, give them out to the agent and take each end; record your answer about a task the brain can't place, or drop a kept task whose note was never saved.",
+  options: { start: "boolean", end: "string", write: "string", page: "string", refused: "boolean", unknown: "boolean", settle: "string", rows: "string", answer: "string", yes: "string", no: "boolean", drop: "string" },
   maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now, environment }): Promise<CommandResult> {
     const options = args.options;
     const form = formOf(options);
     if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
     const job = (environment.env ?? process.env).UB_RUN_JOB;
-    if (form === "answer" && job !== undefined && job !== "") throw new BrainError("NOT_IN_A_JOB", `Nothing was changed: brain sync sends --answer records what only you can say, and the scheduled job ${job} is running. Leave it for a session with the user.`, { command: "sync sends --answer", job });
+    if ((form === "answer" || form === "drop") && job !== undefined && job !== "") throw new BrainError("NOT_IN_A_JOB", `Nothing was changed: brain sync sends --${form} records what only you can say, and the scheduled job ${job} is running. Leave it for a session with the user.`, { command: `sync sends --${form}`, job });
     const root = brain!.root;
     const clock = () => new Date();
     if (form === "list") {
       const entries = await readSends(root);
       const writes = await openWriteRecord(root, clock);
-      const sends = listing(entries, writes, clock());
-      const lines = sends.filter((entry) => entry.state !== "ready").map((entry) => entry.state === "unsure"
+      const workspace = await Workspace.open(brain!);
+      const sends = listing(entries, writes, clock(), (entry) => orphaned(workspace, entry, clock()));
+      const lines = sends.filter((entry) => entry.state !== "ready" || entry.orphaned === true).map((entry) => entry.orphaned === true
+        ? `${String(entry.note)}: "${String(entry.title)}" was kept over a day ago and its note isn't in the brain. Drop it? (brain sync sends --drop ${String(entry.key)})`
+        : entry.state === "unsure"
         ? `${String(entry.note)}: is ${((entry.candidates as Array<{ title: string | null }> | undefined) ?? []).map((candidate) => `'${candidate.title ?? "(no title)"}'`).join(" or ")} the task "${String(entry.title)}" the brain made? (brain sync sends --answer ${String(entry.key)})`
         : `${String(entry.note)}: "${String(entry.title)}" was sent and isn't confirmed yet`);
       return { data: { sends, summary: summaryOf(entries) }, human: `${entries.length} tasks kept\n${lines.map((line) => `${line}\n`).join("")}` };
@@ -76,6 +79,7 @@ export const syncSendsCommand: Command = {
       if (form === "start") return start(root, workspace, entries, writes, brain!.config, now);
       if (form === "end") return end(root, workspace, entries, writes, options, now);
       if (form === "settle") return settle(root, workspace, entries, writes, options, now);
+      if (form === "drop") return drop(root, workspace, entries, String(options.drop));
       return answer(root, workspace, entries, writes, options, now);
     });
   },
@@ -99,12 +103,12 @@ async function start(root: string, workspace: Workspace, given: SendEntry[], wri
     if (entry.state !== "ready") continue;
     const rendered = renderEntry(workspace, entry);
     if ("dropped" in rendered) { gone.add(entry.key); dropped.push({ key: entry.key, ...rendered.dropped }); continue; }
-    if ("waiting" in rendered) { waiting.push({ key: entry.key, waiting: rendered.waiting, ...("pending_relations" in rendered ? { pending_relations: rendered.pending_relations } : {}) }); continue; }
+    if ("waiting" in rendered) { waiting.push({ key: entry.key, waiting: rendered.waiting, ...("pending_relations" in rendered ? { pending_relations: rendered.pending_relations } : {}), ...(orphaned(workspace, entry, new Date()) ? { orphaned: true } : {}) }); continue; }
     const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping), new Date());
     started.push({ key: entry.key, write, database_id: rendered.rendered.database_id, properties: rendered.rendered.properties });
   }
   await writeSends(root, entries.filter((entry) => !gone.has(entry.key)));
-  return { data: { started, waiting, dropped, settle_first: [], records: first.records }, exitCode: dropped.length > 0 ? 1 : 0, human: `${started.length} tasks to create, ${waiting.length} waiting, ${dropped.length} no longer wanted\n` };
+  return { data: { started, waiting, dropped, settle_first: [], records: first.records }, exitCode: dropped.length > 0 || waiting.some((item) => item.orphaned === true) ? 1 : 0, human: `${started.length} tasks to create, ${waiting.length} waiting, ${dropped.length} no longer wanted\n` };
 }
 
 function openEntry(entries: readonly SendEntry[], writes: WriteRecord, key: string, write?: string) {
@@ -156,4 +160,11 @@ async function answer(root: string, workspace: Workspace, entries: SendEntry[], 
   await writes.add({ write: entry.write, event: "answered", answer: yes === null ? "no" : "yes", page_id: yes });
   const done = await settleAndSave(root, workspace, entries, writes, now);
   return { data: { key: entry.key, answer: yes === null ? "no" : "yes", ...(yes === null ? {} : { page_id: yes }), records: done.records }, human: yes === null ? `${entry.key}: it will be made again at the next publication\n` : `${entry.key}: recorded as that task\n` };
+}
+
+async function drop(root: string, workspace: Workspace, entries: SendEntry[], key: string): Promise<CommandResult> {
+  const entry = entryOf(entries, key);
+  if (entry.state !== "ready" || workspace.get(entry.note) !== undefined) throw new BrainError("INPUT_INVALID", `${key} isn't a kept task whose note is missing: nothing was changed`);
+  await writeSends(root, entries.filter((candidate) => candidate.key !== key));
+  return { data: { key, dropped: true }, human: `${key}: dropped\n` };
 }

@@ -29,6 +29,7 @@ export interface SendEntry {
   state: SendState;
   write: string | null;
   at: string | null;
+  kept?: string;
   candidates?: Candidate[];
 }
 
@@ -62,7 +63,7 @@ export async function readSends(root: string): Promise<SendEntry[]> {
 function validEntry(entry: unknown): boolean {
   return isRecord(entry) && typeof entry.key === "string" && typeof entry.note === "string" && ["meeting", "source", "question"].includes(String(entry.form))
     && typeof entry.asked === "boolean" && isRecord(entry.item) && ["ready", "sending", "unsure"].includes(String(entry.state))
-    && (entry.write === null || typeof entry.write === "string") && (entry.at === null || typeof entry.at === "string");
+    && (entry.write === null || typeof entry.write === "string") && (entry.at === null || typeof entry.at === "string") && (entry.kept === undefined || typeof entry.kept === "string");
 }
 
 export async function writeSends(root: string, entries: readonly SendEntry[]): Promise<void> {
@@ -71,10 +72,10 @@ export async function writeSends(root: string, entries: readonly SendEntry[]): P
   await atomicWriteFile(root, SENDS_PATH, `${JSON.stringify({ version: 1, sends: entries }, null, 2)}\n`);
 }
 
-export function keepEntries(existing: readonly SendEntry[], note: string, form: Form, asked: boolean, items: readonly unknown[]): { entries: SendEntry[]; kept: string[] } {
+export function keepEntries(existing: readonly SendEntry[], note: string, form: Form, asked: boolean, items: readonly unknown[], now: Date): { entries: SendEntry[]; kept: string[] } {
   const open = existing.filter((entry) => entry.note === note && entry.state !== "ready").map((entry) => entry.key);
   if (open.length > 0) throw new BrainError("INPUT_NOT_SETTLED", `${note} has tasks still being sent or waiting for your answer (${open.join(", ")}): settle them first, then keep its tasks again`, { id: note, keys: open });
-  const kept = items.map((item, index) => ({ key: `task/${note}/${index + 1}`, note, form, asked, item: item as Record<string, unknown>, state: "ready" as const, write: null, at: null }));
+  const kept = items.map((item, index) => ({ key: `task/${note}/${index + 1}`, note, form, asked, item: item as Record<string, unknown>, state: "ready" as const, write: null, at: null, kept: now.toISOString() }));
   return { entries: [...existing.filter((entry) => entry.note !== note), ...kept], kept: kept.map((entry) => entry.key) };
 }
 
@@ -155,6 +156,14 @@ export function tooSoonToResend(judging: Judging, judged: Judged, now: Date): bo
   return judged.outcome === "not-written" && now.getTime() - Date.parse(judging.at) < RECENT_MS;
 }
 
+const ORPHAN_MS = 24 * 60 * 60 * 1000;
+
+export function orphaned(workspace: Workspace, entry: SendEntry, now: Date): boolean {
+  if (entry.state !== "ready" || workspace.get(entry.note) !== undefined) return false;
+  const kept = entry.kept === undefined ? Number.NaN : Date.parse(entry.kept);
+  return !Number.isFinite(kept) || now.getTime() - kept >= ORPHAN_MS;
+}
+
 export function settleable(entry: OpenWrite, now: Date): "now" | "recent" | "page" {
   if (entry.last.event === "unknown" && typeof entry.page_id === "string") return "page";
   if (entry.last.event === "sending" && now.getTime() - Date.parse(entry.at) < RECENT_MS) return "recent";
@@ -176,6 +185,10 @@ function backlinkMatch(row: TaskRow, backlink: Record<string, unknown>): Match {
   return maybe ? "maybe" : "no";
 }
 
+function hasBacklink(backlink: Record<string, unknown>): boolean {
+  return Object.values(backlink).some((value) => (typeof value === "string" && value.trim() !== "") || (Array.isArray(value) && value.length > 0));
+}
+
 function titleOf(row: TaskRow, titleName: string): string | null {
   const value = row.properties[titleName];
   return typeof value === "string" ? value : null;
@@ -195,6 +208,11 @@ export function judgeAll(judgings: readonly Judging[], held: Set<string>): Map<s
   }
   for (const judging of judgings) {
     if (out.has(judging.write)) continue;
+    if (!hasBacklink(judging.backlink)) {
+      const titled = free(judging).filter((row) => (titleOf(row, judging.titleName) ?? "").trim() === judging.title.trim());
+      out.set(judging.write, { outcome: "unsure", candidates: titled.map((row) => ({ page_id: row.page_id, title: titleOf(row, judging.titleName) })) });
+      continue;
+    }
     const same = exact(judging);
     const linked = same.length > 1 ? same : free(judging).filter((row) => backlinkMatch(row, judging.backlink) !== "no");
     if (linked.length === 0) { out.set(judging.write, { outcome: "not-written" }); continue; }
@@ -258,7 +276,7 @@ export function reconcile(workspace: Workspace, entries: readonly SendEntry[], w
       continue;
     }
     const last = write.last;
-    if (last.event === "refused" || (last.event === "settled" && last.outcome === "not-written") || (last.event === "answered" && last.answer === "no")) { kept.push({ key: entry.key, note: entry.note, form: entry.form, asked: entry.asked, item: entry.item, state: "ready", write: null, at: null }); continue; }
+    if (last.event === "refused" || (last.event === "settled" && last.outcome === "not-written") || (last.event === "answered" && last.answer === "no")) { kept.push({ key: entry.key, note: entry.note, form: entry.form, asked: entry.asked, item: entry.item, state: "ready", write: null, at: null, ...(entry.kept === undefined ? {} : { kept: entry.kept }) }); continue; }
     if (last.event === "settled" && last.outcome === "unsure") { kept.push({ ...entry, state: "unsure", candidates: Array.isArray(last.candidates) ? last.candidates as Candidate[] : [] }); continue; }
     kept.push({ ...entry, state: "sending" });
   }
@@ -307,12 +325,13 @@ export async function settledLine(writes: WriteRecord, write: OpenWrite, judged:
   await writes.add({ write: write.write, event: "settled", key: write.sending?.key, page_id: judged.page_id ?? null, outcome: judged.outcome, ...(judged.candidates === undefined ? {} : { candidates: judged.candidates }) });
 }
 
-export function listing(entries: readonly SendEntry[], writes: WriteRecord, now: Date): Array<Record<string, unknown>> {
+export function listing(entries: readonly SendEntry[], writes: WriteRecord, now: Date, isOrphan: (entry: SendEntry) => boolean = () => false): Array<Record<string, unknown>> {
   return entries.map((entry) => {
     const title = typeof entry.item.title === "string" ? entry.item.title : null;
     const out: Record<string, unknown> = { key: entry.key, note: entry.note, form: entry.form, state: entry.state, title };
     if (entry.write !== null) out.write = entry.write;
     if (entry.candidates !== undefined) out.candidates = entry.candidates;
+    if (isOrphan(entry)) out.orphaned = true;
     const write = entry.write === null ? undefined : writes.get(entry.write);
     if (entry.state === "sending" && write !== undefined && (write.last.event === "sending" || write.last.event === "unknown") && settleable(write, now) === "now") {
       out.look = { database_id: String(write.sending?.database_id ?? ""), ...lookWindow(String(write.sending?.at ?? write.at)) };

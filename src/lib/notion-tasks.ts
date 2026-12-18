@@ -3,13 +3,13 @@ import { isRecord } from "./input.ts";
 import { ok, type Reader } from "./notion-read.ts";
 import { isTaskWrite, notionValue, openWriteRecord, WRITABLE, type OpenWrite, type WriteRecord } from "./notion-write.ts";
 import {
-  heldPages, judgeAll, judgingOf, lookWindow, noteSending, readSends, reconcile, recordInNotes, renderEntry, rowFromPage, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
+  heldPages, judgeAll, judgingOf, lookWindow, noteSending, orphaned, readSends, reconcile, recordInNotes, renderEntry, rowFromPage, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
   type Judging, type Rendered, type SendEntry, type TaskOutcome, type TaskRow,
 } from "./task-sends.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface TaskSettled { key: string; write: string; outcome: TaskOutcome | "left"; page_id?: string | null; reason?: "RECENT" | "NOT_READ" }
-export interface TaskItem { key: string; note: string; result: "written" | "waiting" | "unknown" | "refused" | "dropped" | "unsure" | "left"; page_id?: string; write?: string; waiting?: string; code?: string; message?: string; status?: number | null }
+export interface TaskItem { key: string; note: string; result: "written" | "waiting" | "orphaned" | "unknown" | "refused" | "dropped" | "unsure" | "left"; page_id?: string; write?: string; waiting?: string; code?: string; message?: string; status?: number | null }
 export interface TasksReply { settled: TaskSettled[]; items: TaskItem[]; records: Array<Record<string, unknown>> }
 
 type Schema = Record<string, { type?: string }>;
@@ -124,7 +124,7 @@ export async function publishTasks(reader: Reader, root: string, workspace: Work
       if (entry.state === "sending") { reply.items.push({ ...base, result: "left", ...(entry.write === null ? {} : { write: entry.write }) }); continue; }
       const rendered = renderEntry(workspace, entry);
       if ("dropped" in rendered) { dropped.add(entry.key); reply.items.push({ ...base, result: "dropped", code: rendered.dropped.code, message: rendered.dropped.message }); continue; }
-      if ("waiting" in rendered) { reply.items.push({ ...base, result: "waiting", waiting: rendered.waiting }); continue; }
+      if ("waiting" in rendered) { reply.items.push(rendered.waiting === "note" && orphaned(workspace, entry, now()) ? { ...base, result: "orphaned", waiting: "note" } : { ...base, result: "waiting", waiting: rendered.waiting }); continue; }
       const source = await sourceOf(reader, sources, rendered.rendered.database_id);
       if (source === null) { reply.items.push({ ...base, result: "left" }); continue; }
       const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping), now());
@@ -170,6 +170,7 @@ export function taskLines(reply: TasksReply): string {
     if (item.result === "written") continue;
     if (item.result === "unsure") lines.push(`${item.note}: a task may be in Notion under another title; it is asked in your next session, and nothing is made until then`);
     else if (item.result === "dropped") lines.push(`${item.note}: a kept task is no longer wanted (${item.code}): ${item.message}`);
+    else if (item.result === "orphaned") lines.push(`${item.note}: a task kept over a day ago waits for a note that isn't in the brain; it is asked in your next session (brain sync sends --drop ${item.key})`);
     else if (item.result === "waiting") lines.push(`${item.note}: a task waits for ${item.waiting === "note" ? "its note" : "its links to be published"}`);
     else lines.push(`${item.note}: a task ${item.result}${item.status === undefined || item.status === null ? "" : ` (${item.status})`}`);
   }
