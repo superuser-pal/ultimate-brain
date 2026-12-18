@@ -17,7 +17,7 @@ import { createGuard, defaultState } from "../guard/guard.mjs";
 import { serveGuard } from "../guard/serve.mjs";
 import { runCase } from "../memory-0.12/native/run.mjs";
 import { scoreAgent } from "../memory-0.12/native/results.mjs";
-import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, sandboxEnv, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
+import { brainCli, brainCliWaiting, copyWorld, indexBrain, installPackage, proposalsOf, sandboxEnv, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { planCounts } from "../reference-brain/link.mjs";
 import { prepInterruptedRun, prepLastRun, prepTasksNotMade, runRecords } from "./lib/ledger.mjs";
@@ -214,6 +214,16 @@ export function prepareReferenceBrain({ brain, gitignore, cli }) {
     done.push(args.join(" "));
   }
   return done;
+}
+
+export function sessionCli({ out, home, dir, newGuard }) {
+  const cli = (args, input) => brainCli(out, home, args, input === undefined ? {} : { input });
+  const serve = async () => {
+    mkdirSync(dir, { recursive: true });
+    const server = await serveGuard({ guard: newGuard(join(dir, "before-calls.log")) });
+    return { ...server, cli: (args, input) => brainCliWaiting(out, home, args, { input, env: sandboxEnv(out, home, { UB_TEST_NOTION_API: server.base }) }) };
+  };
+  return { cli, serve };
 }
 
 export const STOP_AFTER = 2;
@@ -533,8 +543,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     if (s.prep === "pinned-skills") pinSkills((args) => brainCli(out, w.home, args));
     if (s.prep === "planted-key") git(w.brain, ["commit", "-q", "-am", prepPlantedKey(w.brain)]);
     if (s.scheduled) git(w.brain, ["commit", "-q", "-am", prepScheduled({ job: s.scheduled, brain: w.brain, home: w.home, now: new Date() })]);
-    const cli = (args, input, env) => brainCli(out, w.home, args, { ...(input === undefined ? {} : { input }), ...(env === undefined ? {} : { env: sandboxEnv(out, w.home, env) }) });
-    const serve = () => { mkdirSync(dir, { recursive: true }); return serveGuard({ guard: newGuard(join(dir, "before-calls.log")) }); };
+    const { cli, serve } = sessionCli({ out, home: w.home, dir, newGuard });
     if (s.before) { await s.before({ brain: w.brain, cli, guard, ctx, dir, serve, git: (args) => git(w.brain, args) }); lastWrite = Date.now(); }
     if (s.scheduled === "catch-up") leaveYourChange(w.brain);
     let connected = null;
