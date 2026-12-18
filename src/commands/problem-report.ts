@@ -57,6 +57,7 @@ const TEMPLATE_WORDS = [
   "planning", "domains", "factories", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
   "Nov", "Dec", "darwin", "win32", "linux", "value", "sign-in", "secret-store", "agent-not-found", "skill-missing", "skill-duplicate", "skill-not-allowed", "run-folder", "timeout", "exit", "no-outcome", "died",
   "wrote-outside", "git-unreadable", "notion-token", "incomplete", "recovery-needed", "off-working-branch",
+  "state-unreadable", "not-saved", "review-needed", "check", "outside", "unknown",
 ];
 
 export async function fixedText(): Promise<string[]> {
@@ -134,7 +135,7 @@ interface StatusData {
   settings: { publish: string; push: string };
   schedule: {
     recorded: boolean; agent: string | null; paused: unknown;
-    jobs: Record<Job, { slot: { at: string[]; days: string[] | null } | "off" | null; last: { slot: string; outcome: string; reason?: string } | null; missed: string[] }>;
+    jobs: Record<Job, { slot: { at: string[]; days: string[] | null } | "off" | null; last: { slot: string; outcome: string; reason?: string; check?: string } | null; missed: string[] }>;
   };
   attention: { warnings: Array<{ key: string }> };
 }
@@ -188,7 +189,8 @@ async function buildReport(context: CommandContext, agent: string, failed: strin
       : "Schedule: none",
     `Runs: ${JOB_NAMES.map((job) => {
       const last = status.schedule.jobs[job].last;
-      return last === null ? `${job} none` : `${job} ${last.outcome} ${shortDay(last.slot)}${last.reason === undefined ? "" : ` (${last.reason})`}`;
+      const check = last === null || last.check === undefined || last.check === "passed" ? "" : ` check ${last.check}`;
+      return last === null ? `${job} none` : `${job} ${last.outcome} ${shortDay(last.slot)}${last.reason === undefined ? "" : ` (${last.reason})`}${check}`;
     }).join(" · ")} · missed ${JOB_NAMES.reduce((sum, job) => sum + status.schedule.jobs[job].missed.length, 0)}`,
     `Warnings: ${keys.length === 0 ? "none" : [...new Set(keys.map(warningKey))].join(", ")}`,
     "Log:",

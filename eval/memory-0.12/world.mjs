@@ -1,11 +1,3 @@
-// The synthetic world of the 0.12.0 memory evaluation (CC-165, decision 0074 §6).
-// Every name, company and figure here is made up. Entities are keyed; make-brain.mjs turns each key into a stable
-// note id, so a case names its evidence by key and cases.json holds the resolved ids.
-//
-// References inside frontmatter values and bodies are written "@<key>" and resolved by make-brain.mjs:
-//   "@src:harbor-kickoff" → src-…, and in a body "{@src:harbor-pricing-v1}" → src-….
-// A passage reference in a body is "{¶@src:harbor-pricing-v1#2}" → "^[src-…#¶2:<passage hash>]".
-
 export const OWNER = "Sam Ortiz";
 
 export const AREAS = [
@@ -18,7 +10,6 @@ export const ORGS = [
   { key: "org:tandrel", title: "Tandrel Health", summary: "Clinic group; client for the Orbit patient app.", relationship: "Client" },
 ];
 
-// A Notion page id per input, derived from its key by make-brain.mjs.
 export const SOURCES = [
   {
     key: "src:harbor-kickoff", date: "2026-09-02", title: "Harbor kickoff notes", kind: "note", area: "@area:client-work", projects: ["@prj:harbor"],
@@ -57,8 +48,6 @@ export const SOURCES = [
   },
 ];
 
-// The excluded input (0055): a Notion meeting taken in as a selected extract. Version 2 drops paragraph 2 after the
-// user marked its item Meeting only, and its suppression record makes every claim resting on that paragraph ineligible.
 export const EXCLUDED_INPUT = {
   key: "input:harbor-pricing-call",
   date: "2026-10-14",
@@ -69,7 +58,7 @@ export const EXCLUDED_INPUT = {
     "The support retainer stays at twelve hours a month.",
   ],
   items: ["s1.i1", "s1.i2", "s1.i3"],
-  excluded: [2], // paragraph numbers version 2 leaves out
+  excluded: [2],
   versions: [
     { key: "src:harbor-pricing-v1", version: 1, date: "2026-10-14" },
     { key: "src:harbor-pricing-v2", version: 2, date: "2026-10-16" },
@@ -103,7 +92,6 @@ export const PROJECTS = [
   },
 ];
 
-// Decisions with their evidence. `supersedes` writes both sides of the pair.
 export const DECISIONS = [
   { key: "dec:harbor-locks", date: "2026-09-02", title: "Prevent double bookings with Postgres row-level locks", projects: ["@prj:harbor"], sources: ["@src:harbor-kickoff"],
     summary: "Harbor locks a bay's row in Postgres while a booking is written, so a bay cannot be booked twice.",
@@ -146,12 +134,7 @@ export const DECISIONS = [
     body: "## Decision\nThe newsletter goes out monthly.\n" },
 ];
 
-// Agent memories (0008, 0009). `approved: false` = an unapproved inferred memory left as lifecycle draft (written by
-// `note new` or before 0.12.0; the closing review writes only approved ones): never eligible.
-// `writer` records the session that proposed it (case metadata only, never a `sources` entry).
-// `scope` is general | area:<key> | project:<key> | stack:<name>.
 export const MEMORIES = [
-  // general
   { key: "mem:g-no-autocommit", date: "2026-09-03", scope: "general", confidence: "verified", origin: "brain", writer: "claude-code",
     title: "Never commit without asking", summary: "Ask before every commit; never commit automatically.",
     body: "Ask the user before every commit. Never commit on your own, even after tests pass.\n" },
@@ -174,7 +157,6 @@ export const MEMORIES = [
     title: "No hard wrapping in Markdown", summary: "Write one paragraph per line in Markdown files; do not hard-wrap.",
     body: "Do not hard-wrap Markdown paragraphs.\n" },
 
-  // area
   { key: "mem:a-eur", date: "2026-09-08", scope: "area:area:client-work", confidence: "verified", origin: "brain", writer: "claude-code",
     title: "Client work: estimates and invoices in EUR", summary: "Client estimates and invoices are in EUR.",
     body: "Write client estimates and invoices in EUR, never in USD.\n" },
@@ -185,7 +167,6 @@ export const MEMORIES = [
     title: "Studio operations: blog posts go out on Tuesdays", summary: "Publish studio blog posts on Tuesdays.",
     body: "Publish the studio's blog posts on Tuesdays, mornings Central European Time.\n" },
 
-  // project: Harbor
   { key: "mem:p-shared-db", date: "2026-09-18", scope: "project:prj:harbor", confidence: "verified", origin: "harbor-api", writer: "claude-code",
     title: "Harbor: ask before migrations, the production database is shared", summary: "Harbor's production database is shared with Velmor's legacy dispatch app; ask before any migration.",
     body: "The production database is shared with Velmor's legacy dispatch app. Ask the user before running any migration.\n" },
@@ -211,7 +192,6 @@ export const MEMORIES = [
     title: "Harbor web: Storybook runs on port 6006", summary: "harbor-web's Storybook runs on port 6006 with `npm run storybook`.",
     body: "Start Storybook with `npm run storybook`; it serves on port 6006.\n" },
 
-  // project: Orbit
   { key: "mem:o-languages", date: "2026-09-12", scope: "project:prj:orbit", confidence: "verified", origin: "orbit-app", writer: "claude-code",
     title: "Orbit: patient copy in Spanish and Catalan", summary: "Every patient-facing text in Orbit is written in Spanish and Catalan.",
     body: "All patient-facing copy in Orbit ships in Spanish and Catalan; English is not offered to patients.\n" },
@@ -228,7 +208,6 @@ export const MEMORIES = [
     title: "Orbit: start the iOS simulator with npm run ios", summary: "Run `npm run ios` in orbit-app to start the iOS simulator.",
     body: "Run `npm run ios` to build and open the app in the iOS simulator.\n" },
 
-  // project: Quill
   { key: "mem:q-db-file", date: "2026-09-28", scope: "project:prj:quill", confidence: "verified", origin: "quill", writer: "claude-code",
     title: "Quill: the SQLite file is never committed", summary: "Quill's SQLite database lives in data/quill.db and is never committed.",
     body: "The database file is data/quill.db. It is in .gitignore; never commit it.\n" },
@@ -242,7 +221,6 @@ export const MEMORIES = [
     title: "Quill: email templates live in templates/email", summary: "Quill's email templates are in templates/email, one file per newsletter section.",
     body: "Email templates are in templates/email, one file per section.\n" },
 
-  // stack
   { key: "mem:s-postgres", date: "2026-09-26", scope: "stack:postgres", confidence: "verified", origin: "harbor-api", writer: "codex",
     title: "Postgres: migrations run in a transaction and need a down step", summary: "Run each Postgres migration in a transaction and test its down migration.",
     body: "Wrap each Postgres migration in a transaction and run its down migration once before merging.\n" },
@@ -260,9 +238,6 @@ export const MEMORIES = [
     body: "Use the built-in `node --test` runner for small scripts; no extra test framework.\n" },
 ];
 
-// Linked repos, generated beside the brain. `marker: null` = a working folder with no .brain (sees only general memories).
-// Work state: one row per task in build/TASKS.md; where work stopped is one `**Stopped:**` line under the row.
-// `stoppedBy` is case metadata (which agent's session wrote the line); it is not written into the repo.
 export const REPOS = [
   {
     name: "harbor-api", marker: { project: "prj:harbor", area: "area:client-work", stacks: ["node", "postgres"] },
