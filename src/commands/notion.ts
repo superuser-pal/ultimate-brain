@@ -62,9 +62,10 @@ const tokenSetCommand: Command = {
   async run(context) {
     const root = context.brain!.root;
     const env = envOf(context);
+    if (testApi(env) !== null) throw new BrainError("NOTION_TEST_API_SET", "brain notion token set doesn't run while UB_TEST_NOTION_API is set: a token is checked only with Notion itself, never sent to a test address. Unset it and run the command again.");
     const databases = databaseIds(context.brain!.config);
     if (databases.length === 0) throw new BrainError("USAGE", 'Connect the brain to Notion first: say "connect the brain to Notion".');
-    const base = testApi(env) ?? NOTION_API;
+    const base = context.environment.notionApi ?? NOTION_API;
     const store = storeFor(env, context.environment.secureStore);
     if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): the brain reads and writes Notion through your agent");
     const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);

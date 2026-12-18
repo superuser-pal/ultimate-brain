@@ -62,6 +62,7 @@ export interface RunEnvironment {
   scheduler?: SchedulerProcess;
   agentProcess?: AgentProcess;
   secureStore?: SecureStore;
+  notionApi?: string;
   hostname?: string;
   terminal?: boolean;
   stdin?: InputSource;
