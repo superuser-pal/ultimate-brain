@@ -148,7 +148,7 @@ export async function notionRequest(base: string, token: string, method: string,
   if (token !== "") headers.Authorization = `Bearer ${token}`;
   let response: Response;
   try {
-    response = await fetch(`${base}${path}`, { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    response = await fetch(`${base}${path}`, { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   } catch (error) {
     throw new NoAnswer(error instanceof Error ? error.name : "no answer");
   }

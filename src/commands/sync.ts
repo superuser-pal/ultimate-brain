@@ -19,8 +19,11 @@ import { brainLabel } from "../lib/weekly-state.ts";
 import { compareCodePoints } from "../lib/notes.ts";
 import { ensureIgnored } from "./schedule.ts";
 import { requireMigration0027 } from "../lib/notion-migrations.ts";
-import { readdir, stat, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import type { Brain } from "../lib/brain.ts";
+import { readNotion, type NotionSend } from "../lib/notion-read.ts";
+import { notionAccess, notionCall } from "../lib/notion-token.ts";
 
 export const syncTrackedCommand: Command = {
   name: "sync tracked", usage: "brain sync tracked [--json]", summary: "List the tracked questions and their tasks' page ids, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
@@ -50,29 +53,55 @@ export const syncPropertiesCommand: Command = {
   },
 };
 
+async function writeSnapshot(brain: Brain, paths: readonly string[], output: string, now: Date) {
+  const files: string[] = [];
+  for (const path of paths) {
+    const info = await stat(path).catch((error: unknown) => { throw new BrainError("INPUT_UNREADABLE", `Cannot read input ${path}: ${error instanceof Error ? error.message : String(error)}`); });
+    if (!info.isDirectory()) { files.push(path); continue; }
+    const names = (await readdir(path, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name).sort();
+    files.push(...names.map((name) => join(path, name)));
+  }
+  const inputs: SnapshotInput[] = [];
+  for (const file of files) inputs.push({ path: file, modified: formatTimestamp((await stat(file)).mtime), value: await readJsonInput(file, "sync snapshot") });
+  const notion = (brain.config.notion ?? {}) as { databases?: Record<string, string>; tasks?: { database?: string; properties?: Record<string, string> } };
+  const databases: Record<string, string> = { ...(notion.databases ?? {}) };
+  if (typeof notion.tasks?.database === "string" && notion.tasks.database !== "") databases.tasks = notion.tasks.database;
+  const built = buildSnapshot(inputs, { databases, taskProperties: notion.tasks?.properties ?? {}, factories: factoriesOn(brain.config), brain: brainLabel(brain.root), expected: expectedDatabases(brain.config) }, formatTimestamp(now));
+  const target = resolve(output);
+  await ensureIgnored(brain.root, RUNS_IGNORE);
+  await writeFile(target, `${JSON.stringify(built.snapshot, null, 2)}\n`);
+  await recordSnapshot(brain.root, built.snapshot);
+  return { target, built, data: { output: target, rows: built.snapshot.rows.length, examples_left_out: built.examples_left_out, databases: built.databases, reads: built.snapshot.reads } };
+}
+
 export const syncSnapshotCommand: Command = {
   name: "sync snapshot", usage: "brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--json]", summary: "Write the sync snapshot from saved Notion query replies.", options: { input: "list", output: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now }) {
     const paths = args.options.input as string[] | undefined; const output = args.options.output as string | undefined;
     if (paths === undefined || output === undefined) throw new BrainError("USAGE", "sync snapshot needs --input and --output");
-    const files: string[] = [];
-    for (const path of paths) {
-      const info = await stat(path).catch((error: unknown) => { throw new BrainError("INPUT_UNREADABLE", `Cannot read input ${path}: ${error instanceof Error ? error.message : String(error)}`); });
-      if (!info.isDirectory()) { files.push(path); continue; }
-      const names = (await readdir(path, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name).sort();
-      files.push(...names.map((name) => join(path, name)));
-    }
-    const inputs: SnapshotInput[] = [];
-    for (const file of files) inputs.push({ path: file, modified: formatTimestamp((await stat(file)).mtime), value: await readJsonInput(file, "sync snapshot") });
-    const notion = (brain!.config.notion ?? {}) as { databases?: Record<string, string>; tasks?: { database?: string; properties?: Record<string, string> } };
-    const databases: Record<string, string> = { ...(notion.databases ?? {}) };
-    if (typeof notion.tasks?.database === "string" && notion.tasks.database !== "") databases.tasks = notion.tasks.database;
-    const built = buildSnapshot(inputs, { databases, taskProperties: notion.tasks?.properties ?? {}, factories: factoriesOn(brain!.config), brain: brainLabel(brain!.root), expected: expectedDatabases(brain!.config) }, formatTimestamp(now));
-    const target = resolve(output);
-    await ensureIgnored(brain!.root, RUNS_IGNORE);
-    await writeFile(target, `${JSON.stringify(built.snapshot, null, 2)}\n`);
-    await recordSnapshot(brain!.root, built.snapshot);
-    return { data: { output: target, rows: built.snapshot.rows.length, examples_left_out: built.examples_left_out, databases: built.databases, reads: built.snapshot.reads }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows written to ${target}; ${built.examples_left_out} example rows left out\n` };
+    const { target, built, data } = await writeSnapshot(brain!, paths, output, now);
+    return { data, warnings: built.warnings, human: `${built.snapshot.rows.length} rows written to ${target}; ${built.examples_left_out} example rows left out\n` };
+  },
+};
+
+export const syncPullCommand: Command = {
+  name: "sync pull", usage: "brain sync pull --output <snapshot.json> [--ready | --catch-up] [--json]", summary: "Read Notion with the brain's token, every database to its last page, and write the sync snapshot.", options: { output: "string", ready: "boolean", "catch-up": "boolean" }, maxPositionals: 0, needsBrain: true,
+  async run({ brain, args, now, environment }) {
+    const output = args.options.output as string | undefined;
+    if (output === undefined) throw new BrainError("USAGE", "sync pull needs --output");
+    if (args.options.ready === true && args.options["catch-up"] === true) throw new BrainError("USAGE", "Pass --ready or --catch-up, not both: a catch-up reads what is Ready too");
+    const config = brain!.config as Record<string, unknown>;
+    const access = await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env);
+    if (access.path === "agent") throw new BrainError("NOTION_TOKEN_NOT_IN_USE", access.reason === "not-set" ? "No Notion token is saved for this brain, so the program doesn't read Notion: read it through your agent, then brain sync snapshot." : `${access.says} Read Notion through your agent this time, then brain sync snapshot; to fix it, run brain notion token set in a terminal of your own.`, { reason: access.reason });
+    const folder = join(dirname(resolve(output)), "notion");
+    await mkdir(folder, { recursive: true });
+    if ((await readdir(folder)).length > 0) throw new BrainError("USAGE", `Pass an --output in a new folder: ${folder} already holds files, and a reply from an earlier read is never taken as this one's`);
+    const modules = modulesOf(config);
+    const tracked = modules.tasks ? trackedQuestions(await Workspace.open(brain!)) : [];
+    const send: NotionSend = async (method, path, body) => notionCall(brain!.root, access, method, path, body);
+    const notion = await readNotion(send, { config, properties: pullProperties(config), tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder });
+    const { target, built, data } = await writeSnapshot(brain!, [folder], output, now);
+    return { data: { ...data, replies: folder, notion }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n` };
   },
 };
 
