@@ -354,7 +354,11 @@ The file holds the block's `text`, byte for byte in UTF-8: the reply as Notion's
 - **`catch-up`:** `List the drop folder with brain inputs list, without --only or --file, never with ls.` A scheduled listing refuses both options and covers every expected place ([inputs.md](inputs.md) §5.50.3, step 1).
 - **`weekly-review`:** `Your pull folder is <files>: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.` The weekly's pull saved in a new folder beside `weekly_snapshot`, which a redirect can't make (CC-632's "Not here"). In the run's folder the hook's files, the copies and the snapshot are together, made before the run and removed after it, and no Notion reply is left in `~/.ultimate-brain/weekly`.
 
-With Codex, or with no hook, the prompt is the job's alone. The scheduler entry's `prompt` (§5.21) stays the job's: these sentences belong to one run, whose folder they name.
+**With agent `codex`** (0.22.0, CC-552), which starts only when the program has a Notion token it can use (§5.21.3 step 6), `run-due` adds these sentences instead, with `<pull>` the path `<files>/pull/snapshot.json`, on the same line:
+- **Both jobs:** `Notion's databases are read by the product: run brain sync pull --output <pull>` (with ` --catch-up` for `catch-up`) `, and never save, copy or retype a Notion reply yourself. If it stops with NOTION_READ_INCOMPLETE, nothing read in it counts: plan and publish nothing from it, and name the database in the run's report.` Codex has no tool that saves a reply as returned (CC-552's causes), so the program's pull ([sync-pull.md](sync-pull.md) §5.14.15) reads each database to its last page and saves each reply whole, and a read cut short is named, never taken for an empty or finished one (AR-02). `pull/` is a new folder, since `sync pull` refuses a replies folder that already holds files.
+- **`catch-up`:** the drop-folder sentence above.
+
+With Claude Code and no hook, the prompt is the job's alone. The scheduler entry's `prompt` (§5.21) stays the job's: these sentences belong to one run, whose folder they name.
 
 #### 5.21.10 `brain schedule show --run`: what a run changed (0.22.0, decision [0144](../../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7, CC-541)
 
