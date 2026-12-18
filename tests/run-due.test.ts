@@ -258,8 +258,8 @@ test("the list offered allows brain inputs move, the drop-folder move (CC-576), 
   const offer = contract.split("\n").find((line) => line.includes("**The tools it may use**"))!;
   const prefixes = [...offer.matchAll(/`Bash\(([^`]+):\*\)`/g)].map((match) => match[1]!);
   const allowed = (command: string) => command.split(" && ").every((part) => prefixes.some((prefix) => part === prefix || part.startsWith(`${prefix} `)));
-  for (const command of ['brain inputs move "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
-  for (const command of ["curl https://example.invalid", 'mkdir -p "/Users/jo doe/Drop/processed"', 'mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"', "mktemp -d", "rm -r notes"]) assert.equal(allowed(command), false, command);
+  for (const command of ['brain inputs move "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u"]) assert.ok(allowed(command), command);
+  for (const command of ["curl https://example.invalid", 'mkdir -p "/Users/jo doe/Drop/processed"', 'mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"', "mktemp -d", "rm -r notes", "jq . notion.json"]) assert.equal(allowed(command), false, command);
 });
 
 test("a scheduled catch-up moves the file it took in with brain inputs move, and not one it didn't (CC-576)", async (context) => {
