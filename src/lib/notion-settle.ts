@@ -33,6 +33,11 @@ const UNSURE: ReadonlySet<Outcome> = new Set(["edited", "unclear", "duplicate"])
 
 interface SentField { before?: unknown; sent: unknown }
 
+function oldEnough(at: unknown, now: Date): boolean {
+  const age = now.getTime() - (typeof at === "string" ? Date.parse(at) : Number.NaN);
+  return age >= RECENT_MS;
+}
+
 export const unsureSettlement = (entry: SettledWrite | LeftWrite): boolean => "result" in entry || UNSURE.has(entry.outcome);
 
 function sentFields(sending: Record<string, unknown>): Record<string, SentField> {
@@ -105,7 +110,7 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
     const left = (reason: LeftWrite["reason"]): void => { settled.settled.push({ write: open.write, id: open.note, result: "left", reason }); };
     const sending = open.sending;
     if (sending === null) { left("NOT_READ"); continue; }
-    if (open.event === "sending" && request.now().getTime() - Date.parse(open.at) < RECENT_MS) { left("RECENT"); continue; }
+    if (open.event === "sending" && !oldEnough(open.at, request.now())) { left("RECENT"); continue; }
     const done = await settleOne(open, sending);
     if (typeof done === "string") { left(done); continue; }
     const { outcome, pageId, placed } = done;
@@ -129,7 +134,7 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
       const look = await reader.request("POST", `/data_sources/${source.source}/query`, { page_size: 10, filter: { property: "Brain ID", [source.brainId]: { equals: open.note } } });
       if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results) || (look.body as { has_more?: unknown }).has_more === true) return "NOT_READ";
       const pages = ((look.body as { results: unknown[] }).results).filter((page): page is Record<string, unknown> => isRecord(page) && page.in_trash !== true && page.archived !== true);
-      if (pages.length === 0 && request.now().getTime() - Date.parse(String(sending.at ?? open.at)) < RECENT_MS) return "RECENT";
+      if (pages.length === 0 && !oldEnough(sending.at, request.now())) return "RECENT";
       if (pages.length === 0) return { outcome: "not-written", pageId: null, placed: Object.fromEntries(Object.keys(fields).map((name) => [name, { now: null, is: "before" as const }])) };
       if (pages.length > 1) return { outcome: "duplicate", pageId: null, placed: {} };
       const page = pages[0]!;

@@ -746,3 +746,21 @@ test("a create whose database the brain no longer knows is named as needing you,
   assert.deepEqual(published.json.data.items.map((item: PublishResult) => [item.id, item.result, item.reason]), [["per-9t2c6m4a", "failed", "UNSETTLED"], ["per-3h8w2n6c", "written", undefined]]);
   assert.equal(notion.made, 0);
 });
+
+test("a write whose time is missing or can't be read stays unknown and is never sent again (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const old = new Date(Date.now() - 60 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(join(dir, WRITES_PATH), [
+    { v: 1, write: "w-00000000000000dd", event: "sending", note: "per-3h8w2n6c", database: "people", database_id: PEOPLE, page_id: MARIA, action: "update", fields: { Summary: { before: "Product lead at Acme.", sent: "Product manager at Acme." } } },
+    { v: 1, write: "w-00000000000000ee", event: "sending", at: "not a time", note: "per-9t2c6m4a", database: "people", database_id: PEOPLE, page_id: null, action: "create", fields: { Name: { sent: "Carlos Ruiz" } } },
+    { v: 1, write: "w-00000000000000ee", event: "unknown", at: old, page_id: null, status: null },
+  ].map((line) => `${JSON.stringify(line)}\n`).join(""));
+  const published = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [summaryItem(), createCarlos()])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 1);
+  assert.deepEqual(published.json.data.settled.map((entry: Record<string, unknown>) => [entry.id, entry.result, entry.reason]), [["per-3h8w2n6c", "left", "RECENT"], ["per-9t2c6m4a", "left", "RECENT"]]);
+  assert.deepEqual(published.json.data.items.map((item: PublishResult) => item.reason), ["UNSETTLED", "UNSETTLED"]);
+  assert.equal(writes(notion).length, 0, "never sent again");
+  assert.equal(notion.made, 0);
+});
