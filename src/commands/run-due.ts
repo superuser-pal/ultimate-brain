@@ -7,6 +7,7 @@ import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { JOB_TABLE } from "../lib/job-table.ts";
 import { interruptedWrite } from "../lib/journal.ts";
+import { notionAccess } from "../lib/notion-token.ts";
 import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
@@ -138,6 +139,8 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   }
 }
 
+export const CODEX_NEEDS_TOKEN = "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself.";
+
 type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string };
 
 function recordOf(outcome: Ended): Partial<Run> {
@@ -147,6 +150,7 @@ function recordOf(outcome: Ended): Partial<Run> {
     out.says = outcome.says ?? "";
   }
   if (outcome.outcome === "waiting") out.says = outcome.says ?? "";
+  if (outcome.reason === "notion-token") out.says = outcome.says ?? "";
   if (outcome.reason !== undefined) out.reason = outcome.reason;
   if (outcome.exit !== undefined) out.exit = outcome.exit;
   if (outcome.paths !== undefined) out.paths = outcome.paths;
@@ -168,6 +172,9 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
   if (notAllowed !== undefined) return { outcome: "not-run", reason: "skill-not-allowed", skill: notAllowed };
   const executable = await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH);
   if (executable === null) return { outcome: "failed", reason: "agent-not-found" };
+  if (setting.agent === "codex" && (await notionAccess(root, context.brain!.config as Record<string, unknown>, context.environment.secureStore, env)).path === "agent") {
+    return { outcome: "failed", reason: "notion-token", says: CODEX_NEEDS_TOKEN };
+  }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {
     const store = context.environment.secureStore ?? systemStore(platformOf(env), env);
