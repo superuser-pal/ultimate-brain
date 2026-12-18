@@ -115,16 +115,21 @@ test("which databases are read whole: goals, key_results and tasks, one with no 
   const entry = (id: string, whole: string) => ({ id, whole });
   const people = "a1000000000040008000000000000006";
   const cut = (whole: string, id = people) => pulled({ at: CUT, databases: { people: entry(id, whole), goals: entry("a1000000000040008000000000000002", NOW) } });
-  assert.equal(cutOffOf(config, cut(NOW), "people"), CUT);
-  assert.equal(cutOffOf(config, cut(at(-10 - 7 * 24 * 60)), "people"), CUT, "exactly 7 days");
-  assert.equal(cutOffOf(config, cut(at(-11 - 7 * 24 * 60)), "people"), null, "more than 7 days");
-  assert.equal(cutOffOf(config, cut(NOW, "a1000000000040008000000000000099"), "people"), null, "another database id");
-  assert.equal(cutOffOf(config, cut(NOW), "goals"), null);
-  assert.equal(cutOffOf(config, cut(NOW), "tasks"), null);
-  assert.equal(cutOffOf(config, cut(NOW), "orgs"), null, "no entry");
-  assert.equal(cutOffOf(config, pulled(undefined), "people"), null);
-  assert.equal(cutOffOf(config, { state: "missing" }, "people"), null);
-  assert.equal(cutOffOf(config, { state: "unreadable" }, "people"), null);
+  const of = (state: PullState, database: string, readAt = NOW, lead = 0) => cutOffOf(config, state, database, readAt, lead);
+  const week = 7 * 24 * 60;
+  assert.equal(of(cut(NOW), "people"), CUT);
+  assert.equal(of(cut(at(-week)), "people"), CUT, "exactly 7 days before this read");
+  assert.equal(of(cut(at(-week - 1)), "people"), null, "more than 7 days before this read");
+  assert.equal(of(cut(at(-week + 1)), "people", at(1)), CUT);
+  assert.equal(of(cut(at(-week + 1)), "people", at(2)), null, "the week is counted from this read, not from the cut-off");
+  assert.equal(of(cut(at(-week + 30)), "people", NOW, 3_600_000), null, "sync properties counts the week 1 hour shorter");
+  assert.equal(of(cut(NOW, "a1000000000040008000000000000099"), "people"), null, "another database id");
+  assert.equal(of(cut(NOW), "goals"), null);
+  assert.equal(of(cut(NOW), "tasks"), null);
+  assert.equal(of(cut(NOW), "orgs"), null, "no entry");
+  assert.equal(of(pulled(undefined), "people"), null);
+  assert.equal(of({ state: "missing" }, "people"), null);
+  assert.equal(of({ state: "unreadable" }, "people"), null);
 
   const next = nextCutOff(config, { at: CUT, databases: { people: entry(people, at(-600)) } }, { read_from: "2026-12-10T10:04:31Z", reads: [
     { database: "people", expected: true, finished: true, since: CUT },
@@ -134,6 +139,27 @@ test("which databases are read whole: goals, key_results and tasks, one with no 
   assert.deepEqual(next, { at: "2026-12-10T09:30:00Z", databases: { people: entry(people, at(-600)), goals: entry("a1000000000040008000000000000002", "2026-12-10T10:04:31Z") } });
   assert.equal(nextCutOff(config, undefined, { read_from: "2026-12-10T10:04:31Z", reads: [{ database: "people", expected: true, finished: true, since: CUT }] }, []).databases.people, undefined, "a read from a cut-off with no earlier entry gives none, so the next pull reads it whole");
   assert.equal(nextCutOff(config, undefined, { read_from: "2026-12-10T10:04:31Z", reads: [] }, []).at, "2026-12-10T09:54:00Z");
+});
+
+test("a recent applied pull with a last read in full more than 7 days before now reads that database whole", async (context) => {
+  const b = await bench(context);
+  await appliedInFull(b, []);
+  const path = join(b.dir, "_runs", "sync.json");
+  const record = await b.record();
+  const old = "2026-12-02T09:00:00Z";
+  record.cut_off!.databases.people!.whole = old;
+  await writeFile(path, JSON.stringify(record));
+  const now = at(30);
+  const properties = await b.ok(["sync", "properties"], now);
+  assert.equal(properties.since.people, null, "8 days since its last read in full, though the last applied pull is 40 minutes old");
+  assert.equal(properties.since.projects, CUT);
+  const since = await sinceSnapshot(b, [], now, CUT);
+  assert.equal(since.result.code, 0, since.result.stdout);
+  const reads = Object.fromEntries(since.result.json.data.reads.map((read: any) => [read.database, read.since ?? null]));
+  assert.deepEqual([reads.people, reads.projects], [null, CUT]);
+  const plan = await b.ok(["sync", "plan", "--input", since.output], now);
+  assert.equal(plan.binding.cut_off.databases.people.whole, plan.binding.read_from, "the whole read resets the week");
+  assert.equal(plan.binding.cut_off.databases.projects.whole, NOW);
 });
 
 test("a chain of --pending renders is held to its pull's read, and carries the first render's time", async (context) => {

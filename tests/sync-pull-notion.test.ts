@@ -380,7 +380,7 @@ test("with a cut-off the program asks Notion only for the rows edited since it, 
   const entry = (id: string) => ({ id: id.replaceAll("-", ""), whole: NOW });
   const recordPath = join(dir, "_runs", "sync.json");
   const record = JSON.parse(await readFile(recordPath, "utf8"));
-  record.cut_off = { at: CUT, databases: { areas: entry(DB.areas), people: entry(DB.people), inbox: entry(DB.inbox), documents: entry(DB.documents), projects: entry(DB.projects) } };
+  record.cut_off = { at: CUT, databases: { areas: entry(DB.areas), people: { ...entry(DB.people), whole: "2026-12-02T08:00:00Z" }, inbox: entry(DB.inbox), documents: entry(DB.documents), projects: entry(DB.projects) } };
   await writeFile(recordPath, JSON.stringify(record));
   notion.tables.areas!.pages[1]!.last_edited_time = "2026-12-10T08:45:00.000Z";
   notion.calls.length = 0;
@@ -392,17 +392,18 @@ test("with a cut-off the program asks Notion only for the rows edited since it, 
   const edited = { timestamp: "last_edited_time", last_edited_time: { on_or_after: CUT } };
   assert.deepEqual(queried(notion.tables.areas!.source), [edited]);
   assert.deepEqual(queried(notion.tables.orgs!.source), [undefined], "a database with no entry is read whole");
+  assert.deepEqual(queried(notion.tables.people!.source), [undefined, undefined], "a database last read whole more than 7 days before this read is read whole, though the cut-off is recent");
   assert.deepEqual(queried(notion.tables.inbox!.source), [{ and: [{ property: "Brain ID", rich_text: { is_not_empty: true } }, edited] }, { property: "Document asked", checkbox: { equals: true } }]);
   assert.ok(queried(notion.tables.tasks!.source).every((filter) => !JSON.stringify(filter).includes("last_edited_time")), "the Tasks queries keep their own filter");
 
   const files = (await readdir(join(run, "two", "notion"))).sort();
-  assert.deepEqual(files, ["areas.1.json", "documents.1.json", "inbox.asked.1.json", "inbox.ids.1.json", "orgs.1.json", "people.1.json", "projects.1.json", "tasks.asked.1.json"]);
+  assert.deepEqual(files, ["areas.1.json", "documents.1.json", "inbox.asked.1.json", "inbox.ids.1.json", "orgs.1.json", "people.1.json", "people.2.json", "projects.1.json", "tasks.asked.1.json"]);
   const snapshot = JSON.parse(await readFile(output, "utf8"));
   assert.deepEqual(snapshot.rows.filter((row: any) => row.database === "areas").map((row: any) => row.page_id), [pageId(DB.areas, 2)]);
-  assert.equal(snapshot.rows.filter((row: any) => row.database === "people").length, 0);
+  assert.equal(snapshot.rows.filter((row: any) => row.database === "people").length, 3);
   assert.ok(snapshot.rows.some((row: any) => row.database === "inbox" && row.properties["Document asked"] === true), "the request left ticked is read again");
   const reads = Object.fromEntries(snapshot.reads.map((read: any) => [read.database, read.since ?? null]));
-  assert.deepEqual(reads, { areas: CUT, documents: CUT, inbox: CUT, orgs: null, people: CUT, projects: CUT, tasks: null });
+  assert.deepEqual(reads, { areas: CUT, documents: CUT, inbox: CUT, orgs: null, people: null, projects: CUT, tasks: null });
 
   const properties = await cli(dir, home, ["sync", "properties"], {});
   assert.equal(properties.json.data.since.areas, CUT);
