@@ -1,0 +1,442 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
+import { runCli } from "../src/cli.ts";
+import { notionCall } from "../src/lib/notion-token.ts";
+import { publishItems, WRITES_PATH, type PublishResult } from "../src/lib/notion-write.ts";
+import type { ReadTiming } from "../src/lib/notion-read.ts";
+import type { SecureStore } from "../src/lib/secure-store.ts";
+import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { fixtureCopy, testPackageRoot } from "./helpers.ts";
+
+const NOW = "2026-12-10T09:00:00Z";
+const READ_FROM = "2026-12-10T08:50:00Z";
+const BEFORE_PULL = "2026-12-10T08:00:00.000Z";
+const AFTER_PULL = "2026-12-10T08:55:00.000Z";
+const DIGEST = `sha256:${"a".repeat(64)}`;
+const TOKEN = `ntn_${"Synthetic0Writer".repeat(3)}`;
+const PEOPLE = "a1000000-0000-4000-8000-000000000006";
+const PEOPLE_SOURCE = "f1000000-0000-4000-8000-000000000006";
+const MEETINGS = "a1000000-0000-4000-8000-000000000005";
+const MEETINGS_SOURCE = "f1000000-0000-4000-8000-000000000005";
+const MARIA = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+const MEETING = "3c4d5e6f-7a8b-4c0d-9e2f-3a4b5c6d7e8f";
+const ACME = "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c";
+const OTHER = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";
+const SYNCED = { type: "date", value: { start: NOW, end: null } };
+
+const rt = (value: string | null) => value === null || value === "" ? [] : [{ type: "text", text: { content: value }, plain_text: value }];
+
+interface Page { object: "page"; id: string; last_edited_time: string; in_trash: boolean; archived: boolean; parent: Record<string, unknown>; properties: Record<string, any> }
+interface Call { method: string; path: string; body: any; authorization: string | undefined }
+interface StandIn { base: string; pages: Map<string, Page>; calls: Call[]; answer: ((call: Call) => "drop" | { status: number; body?: unknown } | null) | null; onWrite: ((call: Call) => void) | null; made: number }
+
+const peopleSchema = { Name: { id: "title", type: "title" }, Summary: { id: "sum", type: "rich_text" }, Role: { id: "rol", type: "rich_text" }, Lifecycle: { id: "lif", type: "select" }, "Brain ID": { id: "bid", type: "rich_text" }, "Last Synced": { id: "ls", type: "date" }, Org: { id: "org", type: "relation" } };
+const meetingsSchema = { Name: { id: "title", type: "title" }, Project: { id: "prj", type: "relation" }, Attendees: { id: "att", type: "relation" }, Area: { id: "ara", type: "relation" }, "Brain Status": { id: "bst", type: "status" }, "Brain ID": { id: "bid", type: "rich_text" } };
+
+function value(type: string, given: any): Record<string, unknown> {
+  if (type === "title" || type === "rich_text") return { [type]: (given?.[type] ?? []).map((part: any) => ({ ...part, plain_text: part.text?.content ?? "" })) };
+  if (type === "relation") return { relation: given?.relation ?? [], has_more: false };
+  return { [type]: given?.[type] ?? null };
+}
+
+function schemaOf(source: string): Record<string, { id: string; type: string }> {
+  return source === PEOPLE_SOURCE ? peopleSchema : meetingsSchema;
+}
+
+function maria(edited = BEFORE_PULL): Page {
+  return {
+    object: "page", id: MARIA, last_edited_time: edited, in_trash: false, archived: false, parent: { type: "data_source_id", data_source_id: PEOPLE_SOURCE },
+    properties: {
+      Name: { id: "title", type: "title", title: rt("Maria López") }, Summary: { id: "sum", type: "rich_text", rich_text: rt("Product lead at Acme.") },
+      Role: { id: "rol", type: "rich_text", rich_text: rt("Product Manager") }, Lifecycle: { id: "lif", type: "select", select: { name: "Reviewed" } },
+      "Brain ID": { id: "bid", type: "rich_text", rich_text: rt("per-3h8w2n6c") }, "Last Synced": { id: "ls", type: "date", date: null },
+      Org: { id: "org", type: "relation", relation: [{ id: ACME }], has_more: false },
+    },
+  };
+}
+
+function meeting(): Page {
+  return {
+    object: "page", id: MEETING, last_edited_time: BEFORE_PULL, in_trash: false, archived: false, parent: { type: "data_source_id", data_source_id: MEETINGS_SOURCE },
+    properties: {
+      Name: { id: "title", type: "title", title: rt("Acme sync") }, Project: { id: "prj", type: "relation", relation: [{ id: OTHER }], has_more: false },
+      Attendees: { id: "att", type: "relation", relation: [{ id: OTHER }], has_more: false }, Area: { id: "ara", type: "relation", relation: [], has_more: true },
+      "Brain Status": { id: "bst", type: "status", status: { name: "Ready" } }, "Brain ID": { id: "bid", type: "rich_text", rich_text: rt("mtg-8c4n2p7w") },
+    },
+  };
+}
+
+function handle(state: StandIn, call: Call): { status: number; body: unknown } {
+  let m = /^\/databases\/([^/]+)$/.exec(call.path);
+  if (m && call.method === "GET") return { status: 200, body: { object: "database", id: m[1], data_sources: [{ id: `f${m[1]!.slice(1)}` }] } };
+  m = /^\/data_sources\/([^/]+)$/.exec(call.path);
+  if (m && call.method === "GET") return { status: 200, body: { object: "data_source", id: m[1], properties: Object.fromEntries(Object.entries(schemaOf(m[1]!)).map(([name, p]) => [name, { ...p, name }])) } };
+  m = /^\/data_sources\/([^/]+)\/query$/.exec(call.path);
+  if (m && call.method === "POST") {
+    const wanted = call.body?.filter?.rich_text?.equals;
+    const results = [...state.pages.values()].filter((page) => page.parent.data_source_id === m![1] && !page.in_trash && page.properties["Brain ID"]?.rich_text?.map((part: any) => part.plain_text).join("") === wanted);
+    return { status: 200, body: { object: "list", results, has_more: false, next_cursor: null } };
+  }
+  m = /^\/pages\/([^/]+)$/.exec(call.path);
+  if (m && call.method === "GET") { const page = state.pages.get(m[1]!); return page ? { status: 200, body: page } : { status: 404, body: { object: "error", code: "object_not_found" } }; }
+  if (m && call.method === "PATCH") {
+    const page = state.pages.get(m[1]!);
+    if (!page) return { status: 404, body: { object: "error", code: "object_not_found" } };
+    const schema = schemaOf(String(page.parent.data_source_id));
+    for (const [name, given] of Object.entries(call.body.properties as Record<string, any>)) {
+      const column = schema[name as keyof typeof schema];
+      if (!column) return { status: 400, body: { object: "error", code: "validation_error" } };
+      page.properties[name] = { id: column.id, type: column.type, ...value(column.type, given) };
+    }
+    page.last_edited_time = NOW;
+    return { status: 200, body: page };
+  }
+  if (call.path === "/pages" && call.method === "POST") {
+    const source = call.body.parent.data_source_id;
+    const schema = schemaOf(source);
+    state.made += 1;
+    const id = `c0000000-0000-4000-8000-${String(state.made).padStart(12, "0")}`;
+    const properties = Object.fromEntries(Object.entries(schema).map(([name, column]) => [name, { id: column.id, type: column.type, ...value(column.type, call.body.properties[name]) }]));
+    const page: Page = { object: "page", id, last_edited_time: NOW, in_trash: false, archived: false, parent: { type: "data_source_id", data_source_id: source }, properties };
+    state.pages.set(id, page);
+    return { status: 200, body: page };
+  }
+  return { status: 400, body: { object: "error", code: "invalid_request_url" } };
+}
+
+async function standIn(context: TestContext): Promise<StandIn> {
+  const state: StandIn = { base: "", pages: new Map([[MARIA, maria()], [MEETING, meeting()]]), calls: [], answer: null, onWrite: null, made: 0 };
+  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const call: Call = { method: request.method ?? "", path: (request.url ?? "").replace(/^\/v1/, "").split("?")[0]!, body: raw === "" ? undefined : JSON.parse(raw), authorization: request.headers.authorization };
+      state.calls.push(call);
+      if (call.method !== "GET" && !call.path.endsWith("/query")) state.onWrite?.(call);
+      const forced = state.answer?.(call) ?? null;
+      if (forced === "drop") { handle(state, call); request.socket.destroy(); return; }
+      const answer = forced ?? handle(state, call);
+      response.writeHead(answer.status, { "content-type": "application/json" });
+      response.end(JSON.stringify(answer.body ?? { object: "error", status: answer.status, code: "forced" }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  context.after(() => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); }));
+  const address = server.address();
+  state.base = `http://127.0.0.1:${typeof address === "object" && address !== null ? address.port : 0}/v1`;
+  return state;
+}
+
+const writes = (state: StandIn) => state.calls.filter((call) => call.method !== "GET" && !call.path.endsWith("/query"));
+
+async function brainCopy(context: TestContext): Promise<{ dir: string; home: string; run: string }> {
+  const dir = await realpath(await fixtureCopy(context));
+  const path = join(dir, "knowledge", "people", "maria-lopez.md");
+  const text = await readFile(path, "utf8");
+  await writeFile(path, text.replace("last_synced: 2026-12-05T08:31:00Z\n", "last_synced: 2026-12-05T08:31:00Z\nnotion_published:\n  Name: Maria López\n  Summary: Product lead at Acme.\n  Role: Product Manager\n  Lifecycle: Reviewed\n  Brain ID: per-3h8w2n6c\n"));
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  await writeFile(join(dir, "_runs", "sync.json"), JSON.stringify({ version: 1, snapshot: { digest: DIGEST, as_of: READ_FROM, read_from: READ_FROM }, published_at: null, plans: [] }, null, 2));
+  const home = await realpath(await mkdtemp(join(tmpdir(), "sync-publish-home-")));
+  const run = await realpath(await mkdtemp(join(tmpdir(), "sync-publish-run-")));
+  context.after(async () => { await rm(home, { recursive: true, force: true }); await rm(run, { recursive: true, force: true }); });
+  return { dir, home, run };
+}
+
+const emptyStore: SecureStore = {
+  available: true,
+  async prompt() { return { problem: "empty", copyLeft: null }; },
+  async read() { return null; },
+  async presence() { return "missing"; },
+  async remove() { return { removed: false, message: "" }; },
+};
+
+async function cli(dir: string, home: string, args: string[], env: NodeJS.ProcessEnv) {
+  setInstalledProductRootForTests(await testPackageRoot());
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await runCli([...args, "--brain", dir, "--now", NOW, "--json"], {
+    io: { stdout: { write: (text) => out.push(String(text)) }, stderr: { write: (text) => err.push(String(text)) } },
+    env: { PATH: process.env.PATH, ...env }, homeDirectory: home, secureStore: emptyStore,
+  });
+  return { code, json: JSON.parse(out.join("")), text: out.join("") + err.join("") };
+}
+
+function update(properties: Record<string, unknown>, published: Record<string, unknown>, extra: Record<string, unknown> = {}) {
+  return { id: "per-3h8w2n6c", type: "person", database: "people", database_id: PEOPLE, page_id: MARIA, action: "update", properties: { ...properties, "Last Synced": SYNCED }, body: null, sections: null, pending_relations: [], published, ...extra };
+}
+
+function createCarlos() {
+  return {
+    id: "per-9t2c6m4a", type: "person", database: "people", database_id: PEOPLE, page_id: null, action: "create",
+    properties: { Name: { type: "title", value: "Carlos Ruiz" }, Summary: { type: "rich_text", value: "Developer at Acme." }, Lifecycle: { type: "select", value: "Draft" }, "Brain ID": { type: "rich_text", value: "per-9t2c6m4a" }, "Last Synced": SYNCED },
+    body: null, sections: null, pending_relations: [{ property: "Org", ids: ["org-6d1f9z3k"] }], published: { Name: "Carlos Ruiz", Summary: "Developer at Acme.", Lifecycle: "Draft", "Brain ID": "per-9t2c6m4a" },
+  };
+}
+
+async function renderFile(run: string, items: unknown[], extra: Record<string, unknown> = {}): Promise<string> {
+  const file = join(run, `render-${Math.random().toString(36).slice(2)}.json`);
+  await writeFile(file, JSON.stringify({ rendered_at: NOW, snapshot: DIGEST, preview: false, items, errors: [], skipped: [], ...extra }));
+  return file;
+}
+
+function recordLines(dir: string): Array<Record<string, any>> {
+  try {
+    return readFileSync(join(dir, WRITES_PATH), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
+const frontmatter = async (dir: string, file: string) => readFile(join(dir, file), "utf8");
+
+test("the planned fields and no others are written, each read back as sent, recorded, with the former value noted before the write", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  let noted: Array<Record<string, any>> = [];
+  notion.onWrite = () => { noted = recordLines(dir); };
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "Product manager at Acme." } }, { Summary: "Product manager at Acme." })]);
+  const published = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  const item = published.json.data.items[0];
+  assert.equal(item.result, "written");
+  assert.equal(item.how, "updated");
+  assert.deepEqual(item.fields, ["Summary", "Last Synced"]);
+  assert.deepEqual(item.kept, []);
+  const sent = writes(notion);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(Object.keys(sent[0]!.body.properties).sort(), ["Last Synced", "Summary"]);
+  const page = notion.pages.get(MARIA)!;
+  assert.equal(page.properties.Summary.rich_text[0].text.content, "Product manager at Acme.");
+  assert.equal(page.properties.Role.rich_text[0].text.content, "Product Manager");
+  assert.equal(noted.length, 1, "the write was noted before it was sent");
+  assert.equal(noted[0]!.event, "sending");
+  assert.deepEqual(noted[0]!.fields.Summary, { before: "Product lead at Acme.", sent: "Product manager at Acme." });
+  const lines = recordLines(dir);
+  assert.deepEqual(lines.map((line) => line.event), ["sending", "written"]);
+  assert.equal(lines[1]!.fields.Summary.after, "Product manager at Acme.");
+  const note = await frontmatter(dir, "knowledge/people/maria-lopez.md");
+  assert.match(note, /notion_published:[\s\S]*Summary: Product manager at Acme\./);
+  assert.equal(published.json.data.records[0].result, "recorded");
+  assert.ok(notion.calls.every((call) => call.authorization === undefined));
+  assert.ok(notion.calls.every((call) => !/\/blocks|\/markdown/.test(call.path)));
+  assert.match(JSON.parse(await readFile(join(dir, "_runs", "sync.json"), "utf8")).published_at, /^2026-12-10T09:00:00/);
+  assert.match(await readFile(join(dir, ".gitignore"), "utf8"), /_runs\//);
+});
+
+test("a field you edited in Notion after the pull is kept, named and not recorded, while the brain's other field is written", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const page = notion.pages.get(MARIA)!;
+  page.properties.Role.rich_text = rt("Head of product");
+  page.last_edited_time = AFTER_PULL;
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "Product manager at Acme." }, Role: { type: "rich_text", value: "Designer" } }, { Summary: "Product manager at Acme.", Role: "Designer" })]);
+  const published = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  const item = published.json.data.items[0];
+  assert.equal(item.result, "written");
+  assert.deepEqual(item.kept, [{ property: "Role", reason: "CHANGED_IN_NOTION" }]);
+  assert.deepEqual(Object.keys(writes(notion)[0]!.body.properties).sort(), ["Last Synced", "Summary"]);
+  assert.equal(page.properties.Role.rich_text[0].plain_text, "Head of product");
+  const note = await frontmatter(dir, "knowledge/people/maria-lopez.md");
+  assert.match(note, /Role: Product Manager/, "S keeps its earlier Role, so the next pull asks about yours");
+  assert.doesNotMatch(note, /Role: Designer/);
+});
+
+test("with no field the brain may write, nothing is sent and the item is kept", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.pages.get(MARIA)!.properties.Summary.rich_text = rt("Yours");
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "Brain's" } }, { Summary: "Brain's" })]);
+  const published = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  assert.equal(published.json.data.items[0].result, "kept");
+  assert.deepEqual(published.json.data.items[0].kept, [{ property: "Summary", reason: "CHANGED_IN_NOTION" }]);
+  assert.equal(writes(notion).length, 0);
+  assert.deepEqual(recordLines(dir), []);
+});
+
+test("a field with no baseline is written only when the page wasn't edited after the pull's read began", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const item = update({ Lifecycle: { type: "select", value: "Disputed" } }, {});
+  const md = join(dir, "knowledge", "people", "maria-lopez.md");
+  await writeFile(md, (await readFile(md, "utf8")).replace("  Lifecycle: Reviewed\n", ""));
+  const quiet = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [item])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(quiet.json.data.items[0].result, "written", quiet.text);
+  await writeFile(md, (await readFile(md, "utf8")).replace(/notion_published:\n(  .*\n)*/, "notion_published:\n  Name: Maria López\n"));
+  notion.pages.get(MARIA)!.last_edited_time = AFTER_PULL;
+  const edited = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [{ ...item, properties: { Lifecycle: { type: "select", value: "Reviewed" }, "Last Synced": SYNCED } }])], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual(edited.json.data.items[0].kept, [{ property: "Lifecycle", reason: "NO_BASELINE" }]);
+  assert.equal(edited.json.data.items[0].result, "kept");
+});
+
+test("a create looks for its Brain ID first, so a create sent twice makes one page", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const file = await renderFile(run, [createCarlos()]);
+  const first = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(first.code, 0, first.text);
+  assert.equal(first.json.data.items[0].how, "created");
+  const made = first.json.data.items[0].page_id;
+  assert.match(await frontmatter(dir, "knowledge/people/carlos-ruiz.md"), new RegExp(`notion: ${made}`));
+  const md = join(dir, "knowledge", "people", "carlos-ruiz.md");
+  await writeFile(md, (await readFile(md, "utf8")).replace(/^notion: .*\n/m, ""));
+  const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(again.code, 0, again.text);
+  assert.equal(again.json.data.items[0].how, "found");
+  assert.equal(again.json.data.items[0].page_id, made);
+  assert.equal(notion.made, 1);
+  assert.equal(writes(notion).filter((call) => call.path === "/pages").length, 1);
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "written", "found"]);
+  assert.equal(recordLines(dir)[0]!.page_id, null);
+  assert.equal("before" in recordLines(dir)[0]!.fields.Name, false, "a page that didn't exist has no former value");
+
+  notion.pages.get(made)!.properties.Summary.rich_text = rt("Yours");
+  await writeFile(md, (await readFile(md, "utf8")).replace(/^notion: .*\n/m, ""));
+  const differs = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(differs.code, 1);
+  assert.equal(differs.json.data.items[0].reason, "FOUND");
+  assert.equal(notion.made, 1);
+});
+
+test("a write whose reply is lost is unknown, never recorded as done and never sent again, and a 5xx is unknown too", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? "drop" : null;
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "Product manager at Acme." } }, { Summary: "Product manager at Acme." })]);
+  const lost = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(lost.code, 1, lost.text);
+  assert.equal(lost.json.data.items[0].result, "unknown");
+  assert.equal(lost.json.data.items[0].reason, "NO_ANSWER");
+  assert.deepEqual(lost.json.data.records, []);
+  assert.doesNotMatch(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /Summary: Product manager at Acme\./);
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown"]);
+  notion.answer = null;
+  const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(again.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(again.json.data.items[0].write, lost.json.data.items[0].write);
+  assert.equal(writes(notion).length, 1, "never sent again here");
+
+  const other = await brainCopy(context);
+  const server = await standIn(context);
+  server.answer = (call) => call.method === "POST" && call.path === "/pages" ? { status: 502 } : null;
+  const failed = await cli(other.dir, other.home, ["sync", "publish", "--render", await renderFile(other.run, [createCarlos()])], { UB_TEST_NOTION_API: server.base });
+  assert.equal(failed.json.data.items[0].result, "unknown");
+  assert.equal(failed.json.data.items[0].reason, "SERVER_ERROR");
+  assert.deepEqual(recordLines(other.dir).map((line) => line.event), ["sending", "unknown"]);
+});
+
+test("Notion's refusal of a write is recorded as refused, and nothing is recorded in the brain", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? { status: 400, body: { object: "error", status: 400, code: "validation_error" } } : null;
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "New" } }, { Summary: "New" })]);
+  const refused = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(refused.code, 1);
+  assert.deepEqual({ result: refused.json.data.items[0].result, reason: refused.json.data.items[0].reason, code: refused.json.data.items[0].code }, { result: "failed", reason: "REFUSED", code: "validation_error" });
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "refused"]);
+});
+
+test("page bodies, pages made with a body or a template, and the trash wait for the agent; an update's properties are written without its body", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const withBody = update({ Summary: { type: "rich_text", value: "New" }, "Refresh asked": { type: "checkbox", value: false } }, { Summary: "New", "@content": `sha256:${"b".repeat(64)}`, "@git_body": `sha256:${"c".repeat(64)}` }, { body: "A body" });
+  const project = { ...createCarlos(), id: "prj-1a2b3c4d", template: { type: "default" }, pending_relations: [] };
+  const reference = { ...createCarlos(), id: "ref-1a2b3c4d", body: "Text" };
+  const trash = { ...createCarlos(), id: "ref-5e6f7a8b", action: "trash", page_id: OTHER, properties: {}, published: { "@trashed": NOW } };
+  const relations = { ...update({}, {}), id: "org-6d1f9z3k", page_id: ACME, pending_relations: [{ property: "Client", ids: ["org-1"] }] };
+  const published = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [withBody, project, reference, trash, relations])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  assert.deepEqual(published.json.data.items.map((item: PublishResult) => [item.id, item.result, item.waiting]), [
+    ["per-3h8w2n6c", "written", "body"], ["prj-1a2b3c4d", "waiting", "page"], ["ref-1a2b3c4d", "waiting", "page"], ["ref-5e6f7a8b", "waiting", "trash"], ["org-6d1f9z3k", "waiting", "relations"],
+  ]);
+  assert.deepEqual(Object.keys(writes(notion)[0]!.body.properties).sort(), ["Last Synced", "Summary"]);
+  assert.equal(writes(notion).length, 1);
+  const note = await frontmatter(dir, "knowledge/people/maria-lopez.md");
+  assert.doesNotMatch(note, /@content|@git_body/);
+  assert.match(published.json.data.summary.waiting.toString(), /^4$/);
+});
+
+test("if_empty and add keep what you set, and an absent, an unreadable and a wrongly typed property are kept apart", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const item = {
+    id: "mtg-8c4n2p7w", type: "meeting", database: "meetings", database_id: MEETINGS, page_id: MEETING, action: "update", body: null, sections: null, pending_relations: [],
+    properties: {
+      Project: { type: "relation", value: [ACME], mode: "if_empty" }, Attendees: { type: "relation", value: [MARIA], mode: "add" }, Area: { type: "relation", value: [ACME], mode: "if_empty" },
+      Ghost: { type: "rich_text", value: "x" }, Name: { type: "rich_text", value: "Renamed" }, "Brain Status": { type: "select", value: "Done" },
+    },
+    published: { Project: [ACME], Attendees: [MARIA], Area: [ACME], Ghost: "x", Name: "Renamed", "Brain Status": "Done" },
+  };
+  const md = join(dir, "knowledge", "meetings", "2026-12-03-acme-sync.md");
+  await writeFile(md, (await readFile(md, "utf8")).replace(`notion: ${MEETING}\n`, `notion: ${MEETING}\nnotion_published:\n  Brain Status: Ready\n`));
+  const published = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [item])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  const out = published.json.data.items[0];
+  assert.equal(out.result, "written");
+  assert.deepEqual(out.kept, [
+    { property: "Project", reason: "NOT_EMPTY" }, { property: "Area", reason: "UNREADABLE" }, { property: "Ghost", reason: "ABSENT" }, { property: "Name", reason: "OTHER_TYPE" },
+  ]);
+  const sent = writes(notion)[0]!.body.properties;
+  assert.deepEqual(Object.keys(sent).sort(), ["Attendees", "Brain Status"]);
+  assert.deepEqual(sent.Attendees.relation.map((r: { id: string }) => r.id), [OTHER, MARIA]);
+  assert.deepEqual(sent["Brain Status"], { status: { name: "Done" } });
+  const note = await frontmatter(dir, "knowledge/meetings/2026-12-03-acme-sync.md");
+  assert.match(note, /Project:/, "NOT_EMPTY is recorded as rendered, as on today's path");
+  assert.doesNotMatch(note, /Ghost|Renamed/);
+});
+
+test("with no token, or the render's pull no longer in force, nothing is called and nothing written", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "New" } }, { Summary: "New" })]);
+  const none = await cli(dir, home, ["sync", "publish", "--render", file], {});
+  assert.equal(none.json.error.code, "NOTION_TOKEN_NOT_IN_USE");
+  assert.equal(none.json.error.details.reason, "not-set");
+  const other = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [], { snapshot: `sha256:${"d".repeat(64)}` })], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual([other.json.error.code, other.json.error.details.reason], ["PULL_REQUIRED", "OTHER_SNAPSHOT"]);
+  const preview = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [], { preview: true })], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(preview.json.error.code, "INPUT_INVALID");
+  assert.equal(notion.calls.length, 0);
+  assert.deepEqual(recordLines(dir), []);
+});
+
+test("a refused token stops the run before any other call, and the pages written before it are recorded", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "POST" && call.path === "/pages" ? { status: 401, body: { object: "error", status: 401, code: "unauthorized" } } : null;
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "New" } }, { Summary: "New" }), createCarlos()]);
+  const refused = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(refused.json.error.code, "NOTION_TOKEN_REFUSED");
+  assert.match(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /Summary: New/);
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "written", "sending", "refused"]);
+  assert.equal(notion.calls.at(-1)!.path, "/pages");
+});
+
+test("a 429 on a write is waited out and the write sent again, and the token is in no result or record", async (context) => {
+  const notion = await standIn(context);
+  const { dir } = await brainCopy(context);
+  let limited = false;
+  notion.answer = (call) => {
+    if (!limited && call.method === "PATCH") { limited = true; return { status: 429 }; }
+    return null;
+  };
+  const access = { path: "program" as const, token: TOKEN, base: notion.base };
+  const results: PublishResult[] = [];
+  const noWait: ReadTiming = { sleep: async () => {}, clock: () => 0, interval: 0, timeout: 5_000, backoff: [1, 2], patience: 10_000 };
+  const render = { rendered_at: NOW, snapshot: DIGEST, items: [update({ Summary: { type: "rich_text", value: "New" } }, { Summary: "New" }) as never] };
+  const summary = await publishItems((method, path, body) => notionCall(dir, access, method, path, body), { root: dir, render, readFrom: READ_FROM, baseline: () => ({ Summary: "Product lead at Acme." }), now: () => new Date(NOW) }, results, noWait);
+  assert.equal(results[0]!.result, "written");
+  assert.equal(summary.retries, 1);
+  assert.equal(writes(notion).length, 2);
+  assert.ok(notion.calls.every((call) => call.authorization === `Bearer ${TOKEN}`));
+  assert.doesNotMatch(JSON.stringify(results), new RegExp(TOKEN));
+  assert.doesNotMatch(readFileSync(join(dir, WRITES_PATH), "utf8"), new RegExp(TOKEN));
+});

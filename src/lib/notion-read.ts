@@ -11,7 +11,7 @@ export interface NotionAnswer {
   body: unknown;
 }
 
-export type NotionSend = (method: "GET" | "POST", path: string, body?: unknown) => Promise<NotionAnswer>;
+export type NotionSend = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => Promise<NotionAnswer>;
 
 export interface ReadTiming {
   sleep: (ms: number) => Promise<void>;
@@ -180,7 +180,7 @@ function retryAfter(headers: unknown): number | null {
   return value === undefined || value === null || value === "" || !Number.isFinite(seconds) || seconds < 0 ? null : seconds;
 }
 
-class Reader {
+export class Reader {
   calls = 0;
   retries = 0;
   waited = 0;
@@ -198,7 +198,7 @@ class Reader {
 
   get ms(): number { return this.first === null ? 0 : Math.round(this.end - this.first); }
 
-  private async once(method: "GET" | "POST", path: string, body?: unknown): Promise<NotionAnswer | null> {
+  private async once(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<NotionAnswer | null> {
     const gap = this.last + this.timing.interval - this.timing.clock();
     if (gap > 0) await this.timing.sleep(gap);
     this.last = this.timing.clock();
@@ -212,6 +212,20 @@ class Reader {
     } finally {
       clearTimeout(timer);
       this.end = this.timing.clock();
+    }
+  }
+
+  async write(method: "POST" | "PATCH", path: string, body: unknown): Promise<NotionAnswer | null> {
+    let patience = this.timing.patience;
+    for (;;) {
+      const answer = await this.once(method, path, body);
+      if (answer === null || answer.status !== 429) return answer;
+      const wait = (retryAfter(answer.headers) ?? 1) * 1000;
+      if (wait > patience) return answer;
+      patience -= wait;
+      this.retries += 1;
+      this.waited += wait;
+      await this.timing.sleep(wait);
     }
   }
 
@@ -237,7 +251,7 @@ class Reader {
   }
 }
 
-const ok = (answer: NotionAnswer | null): answer is NotionAnswer => answer !== null && answer.status >= 200 && answer.status < 300 && isRecord(answer.body);
+export const ok = (answer: NotionAnswer | null): answer is NotionAnswer => answer !== null && answer.status >= 200 && answer.status < 300 && isRecord(answer.body);
 const statusOf = (answer: NotionAnswer | null): number | null => answer?.status ?? null;
 
 function filterQuery(schema: Schema, asked: string[] | null): string {
