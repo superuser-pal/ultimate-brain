@@ -30,6 +30,7 @@ import { readAgentsMarkdown } from "../lib/structure.ts";
 const NOTE_TYPES = ["domain", "area", "project", "person", "org", "meeting", "decision", "question", "source", "view", "goal", "memory", "reference"];
 const PROPOSAL_STATUSES = ["pending", "approved", "edited", "rejected", "applied", "closed"];
 
+const SENDS_UNREADABLE: Warning = { code: "SENDS_UNREADABLE", message: "The list of tasks kept for Notion (_runs/sends.json) can't be read, so whether one waits for a note that was never saved isn't known." };
 const CAPTURES_UNREADABLE: Warning = { code: "CAPTURES_UNREADABLE", message: "The folder of your captures from Claude Desktop can't be read, so how many wait isn't known." };
 
 export const statusCommand: Command = {
@@ -95,7 +96,7 @@ export const statusCommand: Command = {
     const home = environment.homeDirectory ?? homedir();
     const skills = statusSkills(brain!.root, installedProduct(), homeOf(environment.env));
     const facts = await scheduleFacts(brain!.root, brain!.config, env, home, now, environment.secureStore, environment.hostname);
-    const { attention, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
+    const { attention, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), noteIds: new Set(notes.map((note) => note.id)), tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
     const data = {
       schema_version: brain!.config.schema_version,
       owner: (brain!.config.owner as Record<string, unknown>).name,
@@ -122,6 +123,7 @@ export const statusCommand: Command = {
       packs: input.packs,
       key_layer: await keyLayerSummary(brain!, now),
       captures: { waiting: input.captures?.length ?? null },
+      kept_tasks: { orphaned: input.orphanedTasks ?? null },
       notion_token: input.notionToken,
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
@@ -130,7 +132,7 @@ export const statusCommand: Command = {
     const shown = attention.warnings.slice(0, 3).map((item) => item.message);
     const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
     const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
-    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
+    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : []), ...(input.orphanedTasks === null ? [SENDS_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
   },
 };
 

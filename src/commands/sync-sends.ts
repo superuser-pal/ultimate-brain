@@ -1,6 +1,7 @@
 import { BrainError } from "../lib/errors.ts";
 import { readJsonInput } from "../lib/input.ts";
 import type { Command, CommandResult } from "../lib/command.ts";
+import { orphanOf, orphanWarning } from "../lib/kept-orphans.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { isTaskWrite, openWriteRecord, type WriteRecord } from "../lib/notion-write.ts";
 import {
@@ -70,7 +71,8 @@ export const syncSendsCommand: Command = {
         : entry.state === "unsure"
         ? `${String(entry.note)}: is ${((entry.candidates as Array<{ title: string | null }> | undefined) ?? []).map((candidate) => `'${candidate.title ?? "(no title)"}'`).join(" or ")} the task "${String(entry.title)}" the brain made? (brain sync sends --answer ${String(entry.key)})`
         : `${String(entry.note)}: "${String(entry.title)}" was sent and isn't confirmed yet`);
-      return { data: { sends, summary: summaryOf(entries) }, human: `${entries.length} tasks kept\n${lines.map((line) => `${line}\n`).join("")}` };
+      const warnings = entries.filter((entry) => orphaned(workspace, entry, clock())).map((entry) => orphanWarning(orphanOf(entry)));
+      return { data: { sends, summary: summaryOf(entries) }, warnings, human: `${entries.length} tasks kept\n${lines.map((line) => `${line}\n`).join("")}` };
     }
     return withPublishLock(root, async () => {
       const workspace = await Workspace.open(brain!);
@@ -108,7 +110,7 @@ async function start(root: string, workspace: Workspace, given: SendEntry[], wri
     started.push({ key: entry.key, write, database_id: rendered.rendered.database_id, properties: rendered.rendered.properties });
   }
   await writeSends(root, entries.filter((entry) => !gone.has(entry.key)));
-  return { data: { started, waiting, dropped, settle_first: [], records: first.records }, exitCode: dropped.length > 0 || waiting.some((item) => item.orphaned === true) ? 1 : 0, human: `${started.length} tasks to create, ${waiting.length} waiting, ${dropped.length} no longer wanted\n` };
+  return { data: { started, waiting, dropped, settle_first: [], records: first.records }, warnings: entries.filter((entry) => !gone.has(entry.key) && orphaned(workspace, entry, new Date())).map((entry) => orphanWarning(orphanOf(entry))), exitCode: dropped.length > 0 ? 1 : 0, human: `${started.length} tasks to create, ${waiting.length} waiting, ${dropped.length} no longer wanted\n` };
 }
 
 function openEntry(entries: readonly SendEntry[], writes: WriteRecord, key: string, write?: string) {

@@ -179,7 +179,7 @@ function programAccess(access: NotionAccess, verb: string, instead: string): Ext
 const PUBLISH_COUNTS = ["written", "kept", "waiting", "differs", "unknown", "failed"] as const;
 
 function tasksFailed(tasks: TasksReply): boolean {
-  return tasks.settled.some((entry) => entry.outcome === "left" || entry.outcome === "unsure") || tasks.items.some((item) => !["written", "waiting"].includes(item.result))
+  return tasks.settled.some((entry) => entry.outcome === "left" || entry.outcome === "unsure") || tasks.items.some((item) => !["written", "waiting", "orphaned"].includes(item.result))
     || tasks.records.some((entry) => entry.result === "failed");
 }
 
@@ -205,8 +205,8 @@ export const syncPublishCommand: Command = {
     if (path === undefined) {
       const send: NotionSend = async (method, notionPath, body) => notionCall(brain!.root, access, method, notionPath, body);
       const reader = new Reader(send, NOTION_PACE);
-      const tasks = await withPublishLock(brain!.root, async () => publishTasks(reader, brain!.root, await Workspace.open(brain!), config, () => new Date()));
-      return { data: { tasks, notion: { calls: reader.calls, retries: reader.retries, waited_ms: Math.round(reader.waited), ms: reader.ms } }, exitCode: tasksFailed(tasks) ? 1 : 0, human: `${tasks.items.filter((item) => item.result === "written").length} tasks made in Notion\n${taskLines(tasks)}` };
+      const { warnings: taskWarnings, ...tasks } = await withPublishLock(brain!.root, async () => publishTasks(reader, brain!.root, await Workspace.open(brain!), config, () => new Date()));
+      return { warnings: taskWarnings, data: { tasks, notion: { calls: reader.calls, retries: reader.retries, waited_ms: Math.round(reader.waited), ms: reader.ms } }, exitCode: tasksFailed({ ...tasks, warnings: taskWarnings }) ? 1 : 0, human: `${tasks.items.filter((item) => item.result === "written").length} tasks made in Notion\n${taskLines({ ...tasks, warnings: taskWarnings })}` };
     }
     const rendered = parsePublishRender(await readJsonInput(path, "sync publish"));
     return withPublishLock(brain!.root, async () => {
@@ -255,8 +255,8 @@ export const syncPublishCommand: Command = {
       const kept = items.reduce((sum, item) => sum + (item.kept ?? []).filter((entry) => entry.reason === "CHANGED_IN_NOTION" || entry.reason === "NO_BASELINE").length, 0);
       const waits = items.filter((item) => item.waiting !== undefined).length;
       return {
-        data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, settled: settlement.settled, items, summary, records, notion: counts, ...(tasks === null ? {} : { tasks }) },
-        warnings, exitCode: failed > 0 ? 1 : 0,
+        data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, settled: settlement.settled, items, summary, records, notion: counts, ...(tasks === null ? {} : { tasks: { settled: tasks.settled, items: tasks.items, records: tasks.records } }) },
+        warnings: [...warnings, ...(tasks === null ? [] : tasks.warnings)], exitCode: failed > 0 ? 1 : 0,
         human: `${summary.written} pages written to Notion, ${kept} fields of yours kept, ${waits} pages wait for the agent; ${summary.unknown} writes not confirmed\n${settledLines(settlement.settled)}${publishedLines(items)}${tasks === null ? "" : taskLines(tasks)}`,
       };
     });

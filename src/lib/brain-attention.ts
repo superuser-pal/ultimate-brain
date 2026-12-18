@@ -6,7 +6,9 @@ import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
 import { waitingCaptures } from "./captures.ts";
 import { BrainError } from "./errors.ts";
+import { orphanedTasks } from "./kept-orphans.ts";
 import { modulesOf } from "./modules.ts";
+import { scanNotes } from "./notes.ts";
 import { notionTokenStatus } from "./notion-token.ts";
 import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
@@ -35,6 +37,7 @@ export interface AttentionContext {
   branch?: Awaited<ReturnType<typeof branchCheck>>;
   schedule?: ScheduleFacts;
   version?: VersionResult;
+  noteIds?: ReadonlySet<string>;
 }
 
 export interface Collected {
@@ -89,9 +92,18 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     tasksStatusNote: context.tasksStatusNote ?? null,
     packs: await packsOf({ root, config }, now),
     captures: await waitingCaptures(root, home),
+    orphanedTasks: modulesOf(config).tasks ? await orphanedTasks(root, await noteLookup(root, context.noteIds), now) : [],
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
     notionToken: await notionTokenStatus(root, config, context.store, env),
   };
   return { input, attention: attentionOf(input), all: fingerprinted(input) };
+}
+
+async function noteLookup(root: string, given: ReadonlySet<string> | undefined): Promise<(id: string) => Promise<boolean>> {
+  let ids = given;
+  return async (id) => {
+    ids ??= new Set((await scanNotes(root)).notes.map((note) => note.id));
+    return ids.has(id);
+  };
 }

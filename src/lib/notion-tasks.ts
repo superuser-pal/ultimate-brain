@@ -1,5 +1,7 @@
 import { BrainError } from "./errors.ts";
+import type { Warning } from "./command.ts";
 import { isRecord } from "./input.ts";
+import { orphanOf, orphanWarning } from "./kept-orphans.ts";
 import { ok, type Reader } from "./notion-read.ts";
 import { isTaskWrite, notionValue, openWriteRecord, WRITABLE, type OpenWrite, type WriteRecord } from "./notion-write.ts";
 import {
@@ -10,7 +12,7 @@ import type { Workspace } from "./workspace.ts";
 
 export interface TaskSettled { key: string; write: string; outcome: TaskOutcome | "left"; page_id?: string | null; reason?: "RECENT" | "NOT_READ" }
 export interface TaskItem { key: string; note: string; result: "written" | "waiting" | "orphaned" | "unknown" | "refused" | "dropped" | "unsure" | "left"; page_id?: string; write?: string; waiting?: string; code?: string; message?: string; status?: number | null }
-export interface TasksReply { settled: TaskSettled[]; items: TaskItem[]; records: Array<Record<string, unknown>> }
+export interface TasksReply { settled: TaskSettled[]; items: TaskItem[]; records: Array<Record<string, unknown>>; warnings: Warning[] }
 
 type Schema = Record<string, { type?: string }>;
 
@@ -102,7 +104,7 @@ export async function publishTasks(reader: Reader, root: string, workspace: Work
   const writes = await openWriteRecord(root, now);
   const sources: SourceCache = new Map();
   const mapping = tasksMapping(config);
-  const reply: TasksReply = { settled: [], items: [], records: [] };
+  const reply: TasksReply = { settled: [], items: [], records: [], warnings: [] };
   let entries = await readSends(root);
   const finish = async (): Promise<void> => {
     const done = reconcile(workspace, entries, writes);
@@ -124,7 +126,12 @@ export async function publishTasks(reader: Reader, root: string, workspace: Work
       if (entry.state === "sending") { reply.items.push({ ...base, result: "left", ...(entry.write === null ? {} : { write: entry.write }) }); continue; }
       const rendered = renderEntry(workspace, entry);
       if ("dropped" in rendered) { dropped.add(entry.key); reply.items.push({ ...base, result: "dropped", code: rendered.dropped.code, message: rendered.dropped.message }); continue; }
-      if ("waiting" in rendered) { reply.items.push(rendered.waiting === "note" && orphaned(workspace, entry, now()) ? { ...base, result: "orphaned", waiting: "note" } : { ...base, result: "waiting", waiting: rendered.waiting }); continue; }
+      if ("waiting" in rendered && rendered.waiting === "note" && orphaned(workspace, entry, now())) {
+        reply.items.push({ ...base, result: "orphaned", waiting: "note" });
+        reply.warnings.push(orphanWarning(orphanOf(entry)));
+        continue;
+      }
+      if ("waiting" in rendered) { reply.items.push({ ...base, result: "waiting", waiting: rendered.waiting }); continue; }
       const source = await sourceOf(reader, sources, rendered.rendered.database_id);
       if (source === null) { reply.items.push({ ...base, result: "left" }); continue; }
       const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping), now());

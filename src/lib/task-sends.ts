@@ -5,13 +5,14 @@ import { ensureIgnored } from "../commands/schedule.ts";
 import { BrainError } from "./errors.ts";
 import { atomicWriteFile } from "./fs-safe.ts";
 import { isRecord } from "./input.ts";
+import { isOrphan, SENDS_FILE } from "./kept-orphans.ts";
 import { newWrite, readValue, type OpenWrite, type WriteRecord } from "./notion-write.ts";
 import { RUNS_DIR } from "./run-log.ts";
 import { record, renderQuestionTask, renderTasks } from "./sync.ts";
 import { formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 
-export const SENDS_PATH = `${RUNS_DIR}/sends.json`;
+export const SENDS_PATH = SENDS_FILE;
 const RECENT_MS = 10 * 60_000;
 const WINDOW_MS = 10 * 60_000;
 const DROPPED_CODES = new Set(["INPUT_INVALID", "UNKNOWN_ID"]);
@@ -156,12 +157,8 @@ export function tooSoonToResend(judging: Judging, judged: Judged, now: Date): bo
   return judged.outcome === "not-written" && now.getTime() - Date.parse(judging.at) < RECENT_MS;
 }
 
-const ORPHAN_MS = 24 * 60 * 60 * 1000;
-
 export function orphaned(workspace: Workspace, entry: SendEntry, now: Date): boolean {
-  if (entry.state !== "ready" || workspace.get(entry.note) !== undefined) return false;
-  const kept = entry.kept === undefined ? Number.NaN : Date.parse(entry.kept);
-  return !Number.isFinite(kept) || now.getTime() - kept >= ORPHAN_MS;
+  return isOrphan(entry, workspace.get(entry.note) !== undefined, now);
 }
 
 export function settleable(entry: OpenWrite, now: Date): "now" | "recent" | "page" {
