@@ -295,3 +295,13 @@ test("the guard sends the API version it is given, and its command refuses one t
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--notion-version <date>/);
 });
+
+test("a path with dot segments, encoded dots or slashes, an empty segment or a segment too many is refused and never sent", async () => {
+  for (const path of [`/pages/${ROW}/../../users`, `/pages/${ROW}/%2e%2e/%2e%2e/users`, `/pages/${ROW}/%2E%2E/search`, "/../../search", `/pages/${ROW}/./x`, `/pages//${ROW}`, `/pages/${ROW}%2fx`, `/pages/${ROW}/markdown/extra`, `/blocks/${ROW}/markdown`]) {
+    const w = world();
+    await refused(w.guard.call("GET", path));
+    assert.deepEqual(w.sent, [], path);
+  }
+  const w = world();
+  assert.equal((await w.guard.call("GET", `/pages/${ROW}`)).id, ROW);
+});
