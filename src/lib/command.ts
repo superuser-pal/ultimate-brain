@@ -6,6 +6,7 @@ import { BrainError, exitCodeFor } from "./errors.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
 import { guardPin, PIN_EXEMPT } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
+import type { ReadTiming } from "./notion-read.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
 import { refuseWhileJobRuns } from "./unattended-guard.ts";
@@ -63,6 +64,7 @@ export interface RunEnvironment {
   agentProcess?: AgentProcess;
   secureStore?: SecureStore;
   notionApi?: string;
+  notionPace?: ReadTiming;
   hostname?: string;
   runDueHold?: (point: "stale-lock-seen" | "due-found") => Promise<void>;
   terminal?: boolean;

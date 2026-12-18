@@ -1,0 +1,4 @@
+{
+  "first": { "rows": 11980, "calls": 137, "notion_seconds": 45.8, "local_ms": 770, "reply_characters": 7574032, "output_characters": 1454 },
+  "later": { "rows": 20, "calls": 23, "notion_seconds": 7.7, "local_ms": 54, "reply_characters": 14011, "output_characters": 1718 }
+}

@@ -167,7 +167,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-636 | A scheduled Claude Code catch-up finishes: each Notion reply saved by the product | `spec/cli/schedule.md`, `src/`, `tests/`, `eval/e2e/` | any time; it stops the release if not done (0144 §3) | `done` (#756) |
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `done` (#767) |
-| CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
+| CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `done` (#783) |
 | CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `todo` |
 | CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
 | CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `done` (#770) |
@@ -406,9 +406,9 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** first the fact: in the test space, under its Scratch page and through its guard, what the local connection's create tool does under a page, and from Notion's documents, what the hosted one does. Then `spec/capture-and-review.md` §14.9.2 and the fork's `references/databases.md`: the agent uses the tool its connection has; with none, or when it fails, it gives the steps to make the database by hand and records the id afterwards, or removes the entry (CC-629) when the user stops. After an unclear failure it looks for the database before it tries again, so that none is made twice. The notes that say what the local connection can't do (`notion/migrations/README.md`, `docs/notion-space-design.md`, `docs/releasing.md`) are brought in line with what is found.
 **Acceptance:** the PR names the call made in the test space and its result, and the test space is left at its seed; a scenario in `eval/e2e/lib/scenarios.mjs`, `since` 0.22.0, with a connection whose create call fails: no entry without an id is left when the user stops, and one is completed when the user makes the database by hand; one where the call reports a failure after it worked ends with one database; `npm test`, the leak and PR format checks pass.
 
-### CC-631 · A large Notion space is read in small steps (0167 §4) · `todo`
+### CC-631 · A large Notion space is read in small steps (0167 §4) · `done` (#783)
 **Release:** 0.22.0
-**Changelog:** development only: a test shows that a sync of a Notion space with thousands of rows reads only what changed.
+**Changelog:** a Notion database of more than 10,000 rows is read to its last row, past the 10,000 Notion gives one query, or the read says it is incomplete; a test shows that a sync of a space with thousands of rows reads only what changed.
 **Output:** per [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §4: a synthetic space of 12,000 rows over the product's databases, one of them with more than 10,000 since Notion returns at most that many for one query, served by a stand-in, never written to the test space (0118). Measured: a first full read, and a later one with 20 changed rows.
 **Acceptance:** the first read misses no row and repeats none, past the 10,000 of one query included, or says which database is incomplete and changes nothing for the rows it didn't get; the later read asks for the 20 changed rows and no unread row is taken as removed; a read that stops halfway is not taken as complete; the PR gives the time and the characters the agent reads for both, and a later run fails when the second is more than twice the recorded figure; `npm test`, the leak and PR format checks pass.
 
