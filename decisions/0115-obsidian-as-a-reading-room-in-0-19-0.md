@@ -8,6 +8,7 @@
 **Amended by:** [0117](0117-a-factory-starter-for-repo-new-in-0-19-0.md) (2026-11-27; 0.19.0): 0.19.0 also holds a factory starter for `brain repo new`; this decision's rules don't change
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): Obsidian ships in 0.20.0, its rules unchanged
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): Obsidian ships in 0.23.0, its rules unchanged
+**Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): Obsidian moves to the unscheduled 1.next backlog after 1.0.0.
 
 ## Context
 
