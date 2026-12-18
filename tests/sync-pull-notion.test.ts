@@ -89,6 +89,7 @@ function matches(p: Record<string, any>, f: Filter | undefined): boolean {
   if (f === undefined) return true;
   if (Array.isArray(f.and)) return f.and.every((g: Filter) => matches(p, g));
   if (Array.isArray(f.or)) return f.or.some((g: Filter) => matches(p, g));
+  if (f.timestamp === "last_edited_time") return Date.parse(p.last_edited_time) >= Date.parse(f.last_edited_time.on_or_after);
   const prop = p.properties[f.property];
   const kind = Object.keys(f).find((k) => k !== "property")!;
   const cond = f[kind];
@@ -198,10 +199,10 @@ function directSend(state: StandIn): NotionSend {
   };
 }
 
-async function todaysPath(state: StandIn, config: Record<string, any>, folder: string, catchUp = false): Promise<void> {
+async function todaysPath(state: StandIn, config: Record<string, any>, folder: string, catchUp = false, since: Record<string, string | null> = {}): Promise<void> {
   await mkdir(folder, { recursive: true });
   const properties = pullProperties(config);
-  for (const query of readQueries({ config, properties, ready: false, catchUp })) {
+  for (const query of readQueries({ config, properties, ready: false, catchUp, since })) {
     const table = state.tables[query.database]!;
     const schema = table.schema as Record<string, { id: string; type: string }>;
     const shaped = query.filter(schema as never);
@@ -396,4 +397,51 @@ test("the token goes only in the Authorization header: no reply file, rows file 
   assert.ok(notion.calls.length > 0 && notion.calls.every((call) => call.authorization === `Bearer ${TOKEN}`));
   assert.ok(!JSON.stringify(summary).includes(TOKEN));
   for (const name of await readdir(folder)) assert.ok(!(await readFile(join(folder, name), "utf8")).includes(TOKEN), name);
+});
+
+test("with a cut-off the program asks Notion only for the rows edited since it, reads a ticked request again, and writes the snapshot the agent's path writes", async (context) => {
+  const notion = await standIn(context);
+  const { dir, run, home, config } = await brainCopy(context);
+  const first = await cli(dir, home, ["sync", "pull", "--output", join(run, "one", "snapshot.json")], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(first.code, 0, first.text);
+  assert.ok(notion.calls.every((call) => !JSON.stringify(call.body ?? {}).includes("last_edited_time")), "with no cut-off every database is read whole");
+
+  const CUT = "2026-12-10T08:30:00Z";
+  const entry = (id: string) => ({ id: id.replaceAll("-", ""), whole: NOW });
+  const recordPath = join(dir, "_runs", "sync.json");
+  const record = JSON.parse(await readFile(recordPath, "utf8"));
+  record.cut_off = { at: CUT, databases: { areas: entry(DB.areas), people: { ...entry(DB.people), whole: "2026-12-02T08:00:00Z" }, inbox: entry(DB.inbox), documents: entry(DB.documents), projects: entry(DB.projects) } };
+  await writeFile(recordPath, JSON.stringify(record));
+  notion.tables.areas!.pages[1]!.last_edited_time = "2026-12-10T08:45:00.000Z";
+  notion.calls.length = 0;
+
+  const output = join(run, "two", "snapshot.json");
+  const second = await cli(dir, home, ["sync", "pull", "--output", output], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(second.code, 0, second.text);
+  const queried = (source: string) => notion.calls.filter((call) => call.method === "POST" && call.url.includes(source)).map((call) => call.body.filter);
+  const edited = { timestamp: "last_edited_time", last_edited_time: { on_or_after: CUT } };
+  assert.deepEqual(queried(notion.tables.areas!.source), [edited]);
+  assert.deepEqual(queried(notion.tables.orgs!.source), [undefined], "a database with no entry is read whole");
+  assert.deepEqual(queried(notion.tables.people!.source), [undefined, undefined], "a database last read whole more than 7 days before this read is read whole, though the cut-off is recent");
+  assert.deepEqual(queried(notion.tables.inbox!.source), [{ and: [{ property: "Brain ID", rich_text: { is_not_empty: true } }, edited] }, { property: "Document asked", checkbox: { equals: true } }]);
+  assert.ok(queried(notion.tables.tasks!.source).every((filter) => !JSON.stringify(filter).includes("last_edited_time")), "the Tasks queries keep their own filter");
+
+  const files = (await readdir(join(run, "two", "notion"))).sort();
+  assert.deepEqual(files, ["areas.1.json", "documents.1.json", "inbox.asked.1.json", "inbox.ids.1.json", "orgs.1.json", "people.1.json", "people.2.json", "projects.1.json", "tasks.asked.1.json"]);
+  const snapshot = JSON.parse(await readFile(output, "utf8"));
+  assert.deepEqual(snapshot.rows.filter((row: any) => row.database === "areas").map((row: any) => row.page_id), [pageId(DB.areas, 2)]);
+  assert.equal(snapshot.rows.filter((row: any) => row.database === "people").length, 3);
+  assert.ok(snapshot.rows.some((row: any) => row.database === "inbox" && row.properties["Document asked"] === true), "the request left ticked is read again");
+  const reads = Object.fromEntries(snapshot.reads.map((read: any) => [read.database, read.since ?? null]));
+  assert.deepEqual(reads, { areas: CUT, documents: CUT, inbox: CUT, orgs: null, people: null, projects: CUT, tasks: null });
+
+  const properties = await cli(dir, home, ["sync", "properties"], {});
+  assert.equal(properties.json.data.since.areas, CUT);
+  const today = join(run, "today");
+  await todaysPath(notion, config, join(today, "notion"), false, properties.json.data.since);
+  const sinceFile = join(today, "since.json");
+  await writeFile(sinceFile, JSON.stringify(properties.json));
+  const made = await cli(dir, home, ["sync", "snapshot", "--input", join(today, "notion"), "--output", join(today, "snapshot.json"), "--since", sinceFile], {});
+  assert.equal(made.code, 0, made.text);
+  assert.deepEqual(JSON.parse(await readFile(join(today, "snapshot.json"), "utf8")), snapshot);
 });

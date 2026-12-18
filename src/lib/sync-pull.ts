@@ -30,15 +30,18 @@ export interface PlanRun {
   notes: Record<string, string>;
   attempt?: Attempt;
 }
+export interface CutOffDatabase { id: string; whole: string }
+export interface CutOff { at: string; databases: Record<string, CutOffDatabase> }
 export interface Pull {
   version: 1;
   snapshot: { digest: string; as_of: string; read_from: string };
   published_at: string | null;
   plans: PlanRun[];
+  cut_off?: CutOff;
 }
 export type PullState = { state: "missing" } | { state: "unreadable" } | { state: "read"; pull: Pull };
 
-export interface DatabaseRead { database: string; expected: boolean; finished: boolean }
+export interface DatabaseRead { database: string; expected: boolean; finished: boolean; since?: string }
 export interface SnapshotBinding { version: 2; brain: string; read_from: string; reads: DatabaseRead[]; digest: string }
 
 export interface Binding {
@@ -50,7 +53,12 @@ export interface Binding {
   compared: string[];
   baseline: string | null;
   options: Record<string, unknown>;
+  cut_off?: CutOff;
 }
+
+export const ALWAYS_WHOLE = new Set(["goals", "key_results", "tasks"]);
+export const WHOLE_READ_EVERY_MS = 7 * 24 * 3_600_000;
+const CUT_OFF_MARGIN_MS = 10 * 60_000;
 
 const PULL_AGAIN = "read Notion again (brain sync snapshot, then brain sync plan)";
 
@@ -73,9 +81,15 @@ function isPlanRun(value: unknown): value is PlanRun {
     && (value.attempt === undefined || (isRecord(value.attempt) && typeof value.attempt.id === "string" && Number.isInteger(value.attempt.pid) && typeof value.attempt.host === "string"));
 }
 
+function isCutOff(value: unknown): value is CutOff {
+  return isRecord(value) && isTime(value.at) && isRecord(value.databases)
+    && Object.values(value.databases).every((entry) => isRecord(entry) && typeof entry.id === "string" && entry.id !== "" && isTime(entry.whole));
+}
+
 function isPull(value: unknown): value is Pull {
   return isRecord(value) && value.version === 1 && isRecord(value.snapshot) && isHash(value.snapshot.digest) && isTime(value.snapshot.as_of) && isTime(value.snapshot.read_from)
-    && (value.published_at === null || isTime(value.published_at)) && Array.isArray(value.plans) && value.plans.every(isPlanRun);
+    && (value.published_at === null || isTime(value.published_at)) && Array.isArray(value.plans) && value.plans.every(isPlanRun)
+    && (value.cut_off === undefined || isCutOff(value.cut_off));
 }
 
 export async function readPull(root: string): Promise<PullState> {
@@ -106,6 +120,7 @@ export function recordSnapshot(root: string, snapshot: { as_of: string; read_fro
       snapshot: { digest: snapshot.digest, as_of: snapshot.as_of, read_from: snapshot.read_from },
       published_at: before.state === "read" ? before.pull.published_at : null,
       plans: [],
+      ...(before.state === "read" && before.pull.cut_off !== undefined ? { cut_off: before.pull.cut_off } : {}),
     });
   });
 }
@@ -125,7 +140,11 @@ const entryText = (pull: Pull, id: string): string | null => {
   return entry === undefined ? null : JSON.stringify(entry);
 };
 
-export function planRunSaver(root: string, digest: string, pulled: PullState, id: string): SavePlanRun {
+export function appliedWhole(run: PlanRun): boolean {
+  return run.finished !== null && Object.values(run.items).every((item) => item.result !== "skipped" && item.result !== "failed");
+}
+
+export function planRunSaver(root: string, digest: string, pulled: PullState, id: string, cutOff?: CutOff): SavePlanRun {
   const seenPlans = pulled.state === "read" ? pulled.pull.plans : [];
   const seenLast = seenPlans.at(-1)?.id ?? null;
   let last = pulled.state === "read" ? entryText(pulled.pull, id) : null;
@@ -137,7 +156,7 @@ export function planRunSaver(root: string, digest: string, pulled: PullState, id
     if (last === null && (before.pull.plans.at(-1)?.id ?? null) !== seenLast) throw new BrainError("PLAN_STALE", "Another plan of the same pull was started while this one was checked: run brain sync plan again on the same snapshot", { reason: "BASELINE_CHANGED" });
     const saved: PlanRun = { ...run, attempt };
     const known = last !== null;
-    await writePull(root, { ...before.pull, plans: known ? before.pull.plans.map((entry) => (entry.id === run.id ? saved : entry)) : [...before.pull.plans, saved] });
+    await writePull(root, { ...before.pull, plans: known ? before.pull.plans.map((entry) => (entry.id === run.id ? saved : entry)) : [...before.pull.plans, saved], ...(cutOff !== undefined && appliedWhole(run) ? { cut_off: cutOff } : {}) });
     last = JSON.stringify(saved);
   });
 }
@@ -145,6 +164,47 @@ export function planRunSaver(root: string, digest: string, pulled: PullState, id
 export function appliedElsewhere(run: PlanRun): boolean {
   const attempt = run.attempt;
   return attempt !== undefined && run.finished === null && attempt.host === hostname() && attempt.pid !== process.pid && processAlive(attempt.pid);
+}
+
+export function compactDatabaseId(id: string): string {
+  return id.replaceAll("-", "").toLowerCase();
+}
+
+function configuredId(config: Record<string, unknown>, database: string): string {
+  const notion = isRecord(config.notion) ? config.notion : {};
+  const tasks = isRecord(notion.tasks) ? notion.tasks : {};
+  return compactDatabaseId(database === "tasks" ? (typeof tasks.database === "string" ? tasks.database : "") : databaseId(config, database));
+}
+
+export function cutOffOf(config: Record<string, unknown>, pulled: PullState, database: string, readAt: string): string | null {
+  if (pulled.state !== "read" || pulled.pull.cut_off === undefined || ALWAYS_WHOLE.has(database)) return null;
+  const { at, databases } = pulled.pull.cut_off;
+  const entry = databases[database];
+  const id = configuredId(config, database);
+  if (entry === undefined || id === "" || compactDatabaseId(entry.id) !== id) return null;
+  return Date.parse(readAt) - Date.parse(entry.whole) > WHOLE_READ_EVERY_MS ? null : at;
+}
+
+export function cutOffs(config: Record<string, unknown>, pulled: PullState, databases: readonly string[], readAt: string): Record<string, string | null> {
+  return Object.fromEntries(databases.map((database) => [database, cutOffOf(config, pulled, database, readAt)]));
+}
+
+function wholeMinute(ms: number): string {
+  return formatTimestamp(new Date(Math.floor(ms / 60_000) * 60_000));
+}
+
+export function nextCutOff(config: Record<string, unknown>, previous: CutOff | undefined, snapshot: { read_from: string; reads: readonly DatabaseRead[] }, asking: ReadonlyArray<string | null>): CutOff {
+  const times = [Date.parse(snapshot.read_from) - CUT_OFF_MARGIN_MS, ...asking.filter((time): time is string => time !== null).map((time) => Date.parse(time))];
+  const databases: Record<string, CutOffDatabase> = {};
+  for (const read of snapshot.reads) {
+    if (read.database === "tasks") continue;
+    const id = configuredId(config, read.database);
+    if (id === "") continue;
+    const before = previous?.databases[read.database];
+    const whole = read.since === undefined ? snapshot.read_from : before !== undefined && compactDatabaseId(before.id) === id ? before.whole : undefined;
+    if (whole !== undefined) databases[read.database] = { id, whole };
+  }
+  return { at: wholeMinute(Math.min(...times)), databases };
 }
 
 export function expectedDatabases(config: Record<string, unknown>): string[] {
@@ -216,6 +276,7 @@ export function bindPlan<T extends object>(plan: T, binding: Omit<Binding, "vers
 function isBinding(value: unknown): value is Binding {
   if (!isRecord(value) || value.version !== 1 || !isHash(value.id) || typeof value.brain !== "string" || !isRecord(value.options)) return false;
   if (!Array.isArray(value.compared) || !value.compared.every((id) => typeof id === "string")) return false;
+  if (value.cut_off !== undefined && !isCutOff(value.cut_off)) return false;
   return isHash(value.snapshot) && isTime(value.read_from) && isHash(value.baseline);
 }
 
@@ -276,7 +337,8 @@ export function requirePublishable(binding: Binding, pulled: PullState, now: Dat
 export function requireSamePull(earlier: { rendered_at: string; snapshot: string | null }, pulled: PullState, now: Date): void {
   if (pulled.state === "unreadable" || (pulled.state === "missing" && earlier.snapshot !== null)) throw pullRequired("NO_RECORD", `This computer has no readable record of a pull: ${PULL_AGAIN}`);
   if (earlier.snapshot !== (pulled.state === "read" ? pulled.pull.snapshot.digest : null)) throw pullRequired("OTHER_SNAPSHOT", "A newer pull was made since that render: render --changed with the newest pull's plan");
-  requireWithinLimit(earlier.rendered_at, now, "The earlier render");
+  if (pulled.state === "read" && earlier.snapshot !== null) requireWithinLimit(pulled.pull.snapshot.read_from, now, "The read of Notion");
+  else requireWithinLimit(earlier.rendered_at, now, "The earlier render");
 }
 
 export function outcomesOf(pulled: PullState, binding: Binding): Record<string, Outcome> {

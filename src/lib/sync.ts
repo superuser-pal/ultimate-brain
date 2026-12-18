@@ -740,7 +740,7 @@ export function unpublishDrafts(workspace: Workspace, now: Date): RenderItem[] {
 }
 
 const HOLDING_CONFLICTS = new Set(["BOTH_CHANGED", "UNRESOLVED_RELATION", "REQUIRED_EMPTY", "AMBIGUOUS_PERSON", "MULTIPLE_DOMAINS"]);
-const HOLDING_IGNORED = new Set(["NOT_CORRECTABLE", "UNKNOWN_OPTION"]);
+export const HOLDING_IGNORED = new Set(["NOT_CORRECTABLE", "UNKNOWN_OPTION"]);
 
 export interface PlanHolds { properties: Map<string, Set<string>>; links: Set<string> }
 
