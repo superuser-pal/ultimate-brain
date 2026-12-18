@@ -13,6 +13,7 @@ import { publishItems, sameField, WRITES_PATH, type PublishResult } from "../src
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import type { ReadTiming } from "../src/lib/notion-read.ts";
+import { settledLines } from "../src/lib/notion-settle.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
@@ -330,9 +331,8 @@ test("a write whose reply is lost is unknown, never recorded as done and never s
   assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown"]);
   notion.answer = null;
   const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
-  assert.equal(again.json.data.items[0].reason, "UNSETTLED");
-  assert.equal(again.json.data.items[0].write, lost.json.data.items[0].write);
-  assert.equal(writes(notion).length, 1, "never sent again here");
+  assert.deepEqual(again.json.data.settled.map((entry: Record<string, unknown>) => [entry.write, entry.outcome]), [[lost.json.data.items[0].write, "written"]], "read back before anything was sent again");
+  assert.match(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /Summary: Product manager at Acme\./);
 
   const other = await brainCopy(context);
   const server = await standIn(context);
@@ -500,8 +500,130 @@ test("a 409 to a write is unknown, since part of it may have applied, and is nev
   assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown"]);
   notion.answer = null;
   const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
-  assert.equal(again.json.data.items[0].reason, "UNSETTLED");
-  assert.equal(writes(notion).length, 1);
+  assert.equal(again.json.data.settled[0].outcome, "not-written", "Notion held the baseline, so it may be sent again");
+  assert.equal(again.json.data.items[0].result, "written");
+  assert.equal(writes(notion).length, 2);
+});
+
+const SESSIONS: Array<[string, NodeJS.ProcessEnv]> = [["a session", {}], ["a scheduled run", { UB_RUN_JOB: "catch-up", UB_RUN_SLOT: NOW, UB_RUN_ID: "run-7k2m9q4x" }]];
+const summaryItem = () => update({ Summary: { type: "rich_text", value: "Product manager at Acme." } }, { Summary: "Product manager at Acme." });
+
+for (const [who, env] of SESSIONS) {
+  test(`${who}: a lost acknowledgement Notion applied is read back, recorded, and makes no second page or overwrite`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    notion.answer = (call) => call.method === "PATCH" || (call.method === "POST" && call.path === "/pages") ? "drop" : null;
+    const file = await renderFile(run, [summaryItem(), createCarlos()]);
+    const lost = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.deepEqual(lost.json.data.items.map((item: PublishResult) => [item.result, item.reason]), [["unknown", "NO_ANSWER"], ["unknown", "NO_ANSWER"]]);
+    assert.equal(notion.made, 1);
+    notion.answer = null;
+    const settled = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [])], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.equal(settled.code, 0, settled.text);
+    assert.deepEqual(settled.json.data.settled.map((entry: Record<string, unknown>) => [entry.id, entry.outcome]), [["per-3h8w2n6c", "written"], ["per-9t2c6m4a", "written"]]);
+    assert.equal(writes(notion).length, 2, "nothing was sent again");
+    assert.equal(notion.made, 1, "no second page");
+    assert.match(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /Summary: Product manager at Acme\./);
+    const carlos = await frontmatter(dir, "knowledge/people/carlos-ruiz.md");
+    assert.match(carlos, /notion: c0000000-0000-4000-8000-000000000001/);
+    assert.match(carlos, /Summary: Developer at Acme\./);
+    assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown", "sending", "unknown", "settled", "settled"]);
+    const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.deepEqual(again.json.data.settled, [], "a settled write is read once");
+    assert.deepEqual(again.json.data.items.map((item: PublishResult) => [item.result, item.how]), [["written", "held"], ["written", "found"]]);
+    assert.equal(writes(notion).length, 2, "a write proven once is never sent a second time");
+    assert.equal(notion.made, 1);
+  });
+
+  test(`${who}: a partial publication records only what Notion applied and sends the rest again`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    notion.answer = (call) => {
+      if (call.method !== "PATCH") return null;
+      notion.pages.get(MARIA)!.properties.Summary.rich_text = rt("Product manager at Acme.");
+      return { status: 409, body: { object: "error", status: 409, code: "conflict_error" } };
+    };
+    const item = update({ Summary: { type: "rich_text", value: "Product manager at Acme." }, Role: { type: "rich_text", value: "Head of product" } }, { Summary: "Product manager at Acme.", Role: "Head of product" });
+    const first = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [item])], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.equal(first.json.data.items[0].reason, "CONFLICT");
+    notion.answer = null;
+    const second = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [item])], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.equal(second.code, 0, second.text);
+    const entry = second.json.data.settled[0];
+    assert.equal(entry.outcome, "part-written");
+    assert.deepEqual(entry.fields.sent, ["Summary"]);
+    assert.deepEqual(entry.fields.before.sort(), ["Last Synced", "Role"]);
+    assert.equal(second.json.data.items[0].result, "written");
+    assert.equal(notion.pages.get(MARIA)!.properties.Role.rich_text[0].plain_text, "Head of product");
+    assert.equal(second.json.data.records.length, 2, "the settled part, then the item");
+  });
+
+  test(`${who}: a lookup whose page of results isn't the last makes nothing, and a later read settles it`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    notion.answer = (call) => call.method === "POST" && call.path === "/pages" ? "drop" : null;
+    const file = await renderFile(run, [createCarlos()]);
+    await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    notion.answer = (call) => call.path.endsWith("/query") ? { status: 200, body: { object: "list", results: [], has_more: true, next_cursor: "abc" } } : null;
+    const cut = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.equal(cut.code, 1);
+    assert.deepEqual(cut.json.data.settled.map((entry: Record<string, unknown>) => [entry.result, entry.reason]), [["left", "NOT_READ"]]);
+    assert.equal(cut.json.data.items[0].reason, "UNSETTLED");
+    assert.equal(notion.made, 1, "an incomplete reply is never taken for no page");
+    assert.match(settledLines(cut.json.data.settled), /per-9t2c6m4a: a write not confirmed is left for the next run \(Notion couldn't be read\)/);
+    notion.answer = null;
+    const read = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.equal(read.json.data.settled[0].outcome, "written");
+    assert.equal(read.json.data.items[0].how, "found");
+    assert.equal(notion.made, 1);
+  });
+
+  test(`${who}: an edit you made after a write whose reply was lost is kept and named, never overwritten`, async (context) => {
+    const notion = await standIn(context);
+    const { dir, home, run } = await brainCopy(context);
+    notion.answer = (call) => call.method === "PATCH" ? "drop" : null;
+    const file = await renderFile(run, [summaryItem()]);
+    await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    notion.answer = null;
+    notion.pages.get(MARIA)!.properties.Summary.rich_text = rt("Leads product at Acme.");
+    const settled = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
+    assert.equal(settled.code, 1);
+    assert.equal(settled.json.data.settled[0].outcome, "edited");
+    assert.deepEqual(settled.json.data.settled[0].fields.other, ["Summary"]);
+    assert.equal(settledLines(settled.json.data.settled), "per-3h8w2n6c: a write not confirmed was read back: edited, Summary is yours, kept\n");
+    assert.deepEqual(settled.json.data.items[0].kept, [{ property: "Summary", reason: "CHANGED_IN_NOTION" }]);
+    assert.equal(writes(notion).length, 1, "nothing sent over your edit");
+    assert.equal(notion.pages.get(MARIA)!.properties.Summary.rich_text[0].plain_text, "Leads product at Acme.");
+    const note = await frontmatter(dir, "knowledge/people/maria-lopez.md");
+    assert.match(note, /Summary: Product lead at Acme\./, "S keeps its earlier value, so the next pull asks about yours");
+  });
+}
+
+test("a write sent less than 10 minutes ago may still be out in another command, so it is left and its note sends nothing", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const at = new Date(Date.now() - 2 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(join(dir, WRITES_PATH), `${JSON.stringify({ v: 1, write: "w-0000000000000001", event: "sending", at, note: "per-3h8w2n6c", database: "people", database_id: PEOPLE, page_id: MARIA, action: "update", fields: { Summary: { before: "Product lead at Acme.", sent: "Product manager at Acme." } } })}\n`);
+  const left = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [summaryItem()])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(left.code, 1);
+  assert.deepEqual(left.json.data.settled, [{ write: "w-0000000000000001", id: "per-3h8w2n6c", result: "left", reason: "RECENT" }]);
+  assert.equal(left.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(writes(notion).length, 0);
+  assert.ok(notion.calls.every((call) => call.path !== `/pages/${MARIA}`), "not even read");
+});
+
+test("a page gone to the trash settles its write as gone, records nothing, and a create with two pages is a duplicate", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? { status: 502 } : null;
+  await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [summaryItem()])], { UB_TEST_NOTION_API: notion.base });
+  notion.answer = null;
+  notion.pages.get(MARIA)!.in_trash = true;
+  const gone = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(gone.json.data.settled[0].outcome, "gone");
+  assert.deepEqual(gone.json.data.records, []);
+  assert.doesNotMatch(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /Summary: Product manager/);
 });
 
 test("two publishes started at once make one page: the second is refused with WRITE_CONFLICT, and sends and notes nothing", async (context) => {
@@ -543,4 +665,102 @@ test("a publish lock held by a live command refuses the publish, and one left by
   assert.equal(published.json.data.items[0].how, "created");
   assert.equal(notion.made, 1);
   await assert.rejects(readFile(join(dir, PUBLISH_LOCK_PATH)), "the left lock is gone, and so is the command's own");
+});
+
+test("settling runs under the publish lock: while a live command holds it, a publish and a pull settle nothing and read nothing, and the pull check waits for it too", { timeout: 30_000 }, async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? "drop" : null;
+  const file = await renderFile(run, [summaryItem()]);
+  await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  notion.answer = null;
+  const before = recordLines(dir);
+  const calls = notion.calls.length;
+  const live = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+  context.after(() => live.kill());
+  const held = `${JSON.stringify({ pid: live.pid, host: hostname(), started: new Date().toISOString() })}\n`;
+  await writeFile(join(dir, PUBLISH_LOCK_PATH), held);
+  const publish = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual([publish.json.error?.code, publish.json.error?.details?.record], ["WRITE_CONFLICT", PUBLISH_LOCK_PATH], publish.text);
+  const pull = await cli(dir, home, ["sync", "pull", "--output", join(run, "pull", "snapshot.json")], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual([pull.json.error?.code, pull.json.error?.details?.record], ["WRITE_CONFLICT", PUBLISH_LOCK_PATH], pull.text);
+  const stale = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [], { snapshot: `sha256:${"d".repeat(64)}` })], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(stale.json.error?.code, "WRITE_CONFLICT", "the pull check is made inside the lock");
+  assert.equal(notion.calls.length, calls, "nothing read or sent");
+  assert.deepEqual(recordLines(dir), before, "nothing settled");
+  assert.equal(await readFile(join(dir, PUBLISH_LOCK_PATH), "utf8"), held);
+  await rm(join(dir, PUBLISH_LOCK_PATH));
+  const settled = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(settled.json.data.settled[0].outcome, "written");
+  await assert.rejects(readFile(join(dir, PUBLISH_LOCK_PATH)), "the lock is released");
+});
+
+test("a create with no answer and no page found yet is sent again only once 10 minutes have passed, so Notion's lag makes no duplicate (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "POST" && call.path === "/pages" ? { status: 502 } : null;
+  const file = await renderFile(run, [createCarlos()]);
+  await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  notion.answer = null;
+  const soon = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual(soon.json.data.settled.map((entry: Record<string, unknown>) => [entry.result, entry.reason]), [["left", "RECENT"]]);
+  assert.equal(soon.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(notion.made, 0, "nothing made while Notion may not list it yet");
+  const path = join(dir, WRITES_PATH);
+  const aged = new Date(Date.now() - 11 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(path, readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.stringify({ ...JSON.parse(line), at: aged })).join("\n") + "\n");
+  const later = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(later.json.data.settled[0].outcome, "not-written");
+  assert.deepEqual([later.json.data.items[0].result, later.json.data.items[0].how], ["written", "created"]);
+  assert.equal(notion.made, 1);
+});
+
+test("an update whose page can't be read while settling stays unknown and is never sent (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? { status: 502 } : null;
+  const file = await renderFile(run, [summaryItem()]);
+  await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  notion.answer = (call) => call.method === "GET" && call.path === `/pages/${MARIA}` ? { status: 403, body: { object: "error", status: 403, code: "restricted_resource" } } : null;
+  const unread = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(unread.code, 1);
+  assert.deepEqual(unread.json.data.settled.map((entry: Record<string, unknown>) => [entry.result, entry.reason]), [["left", "NOT_READ"]]);
+  assert.equal(unread.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(writes(notion).length, 1, "never sent again");
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown"]);
+});
+
+test("a create whose database the brain no longer knows is named as needing you, holds only its own note, and is never sent (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const aged = new Date(Date.now() - 60 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(join(dir, WRITES_PATH), [
+    { v: 1, write: "w-00000000000000cc", event: "sending", at: aged, note: "per-9t2c6m4a", database: "ghosts", page_id: null, action: "create", fields: { Name: { sent: "Carlos Ruiz" } } },
+    { v: 1, write: "w-00000000000000cc", event: "unknown", at: aged, page_id: null, status: null },
+  ].map((line) => `${JSON.stringify(line)}\n`).join(""));
+  const published = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [createCarlos(), summaryItem()])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 1);
+  assert.deepEqual(published.json.data.settled, [{ write: "w-00000000000000cc", id: "per-9t2c6m4a", result: "left", reason: "NO_DATABASE" }]);
+  assert.match(settledLines(published.json.data.settled), /^per-9t2c6m4a: needs you: .*database is no longer in brain\.json/);
+  assert.deepEqual(published.json.data.items.map((item: PublishResult) => [item.id, item.result, item.reason]), [["per-9t2c6m4a", "failed", "UNSETTLED"], ["per-3h8w2n6c", "written", undefined]]);
+  assert.equal(notion.made, 0);
+});
+
+test("a write whose time is missing or can't be read stays unknown and is never sent again (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const old = new Date(Date.now() - 60 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(join(dir, WRITES_PATH), [
+    { v: 1, write: "w-00000000000000dd", event: "sending", note: "per-3h8w2n6c", database: "people", database_id: PEOPLE, page_id: MARIA, action: "update", fields: { Summary: { before: "Product lead at Acme.", sent: "Product manager at Acme." } } },
+    { v: 1, write: "w-00000000000000ee", event: "sending", at: "not a time", note: "per-9t2c6m4a", database: "people", database_id: PEOPLE, page_id: null, action: "create", fields: { Name: { sent: "Carlos Ruiz" } } },
+    { v: 1, write: "w-00000000000000ee", event: "unknown", at: old, page_id: null, status: null },
+  ].map((line) => `${JSON.stringify(line)}\n`).join(""));
+  const published = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [summaryItem(), createCarlos()])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 1);
+  assert.deepEqual(published.json.data.settled.map((entry: Record<string, unknown>) => [entry.id, entry.result, entry.reason]), [["per-3h8w2n6c", "left", "RECENT"], ["per-9t2c6m4a", "left", "RECENT"]]);
+  assert.deepEqual(published.json.data.items.map((item: PublishResult) => item.reason), ["UNSETTLED", "UNSETTLED"]);
+  assert.equal(writes(notion).length, 0, "never sent again");
+  assert.equal(notion.made, 0);
 });
