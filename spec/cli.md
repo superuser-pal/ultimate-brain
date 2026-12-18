@@ -469,8 +469,6 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.14.5 | `brain sync tasks` | [sync-tasks.md](cli/sync-tasks.md) |
 | 5.14.6 | `brain sync record` | [sync-record.md](cli/sync-record.md) |
 | 5.14.7 | Accepted wording from Notion | [sync-accepted-wording.md](cli/sync-accepted-wording.md) |
-| 5.14.8 | Review rows, read once (retired in 0.22.0) | [sync-read-once-retired.md](cli/sync-read-once-retired.md) |
-| 5.14.9 | Question Status, read once (retired in 0.22.0) | [sync-read-once-retired.md](cli/sync-read-once-retired.md) |
 | 5.14.10 | `brain sync snapshot` | [sync-snapshot.md](cli/sync-snapshot.md) |
 | 5.14.11 | `brain sync wording` | [sync-wording.md](cli/sync-wording.md) |
 | 5.14.12 | `brain sync properties` | [sync-properties.md](cli/sync-properties.md) |
