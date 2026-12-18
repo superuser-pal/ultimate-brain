@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
 import { notionCall } from "../src/lib/notion-token.ts";
+import { PUBLISH_LOCK_PATH } from "../src/lib/records-lock.ts";
 import { publishItems, sameField, WRITES_PATH, type PublishResult } from "../src/lib/notion-write.ts";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import type { ReadTiming } from "../src/lib/notion-read.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
@@ -501,4 +502,45 @@ test("a 409 to a write is unknown, since part of it may have applied, and is nev
   const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
   assert.equal(again.json.data.items[0].reason, "UNSETTLED");
   assert.equal(writes(notion).length, 1);
+});
+
+test("two publishes started at once make one page: the second is refused with WRITE_CONFLICT, and sends and notes nothing", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const file = await renderFile(run, [createCarlos()]);
+  const both = await Promise.all([0, 1].map(() => cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base })));
+  const made = both.filter((one) => one.code === 0);
+  const refused = both.filter((one) => one.code !== 0);
+  assert.equal(made.length, 1, both.map((one) => one.text).join("\n"));
+  assert.equal(refused.length, 1);
+  assert.deepEqual([refused[0]!.json.error.code, refused[0]!.json.error.details.record], ["WRITE_CONFLICT", PUBLISH_LOCK_PATH]);
+  assert.equal(made[0]!.json.data.items[0].how, "created");
+  assert.equal(notion.made, 1);
+  assert.equal(writes(notion).filter((call) => call.path === "/pages").length, 1);
+  assert.equal(notion.calls.filter((call) => call.path.endsWith("/query")).length, 1, "the refused publish looked for no page");
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "written"]);
+  await assert.rejects(readFile(join(dir, PUBLISH_LOCK_PATH)), "no lock is left behind");
+});
+
+test("a publish lock held by a live command refuses the publish, and one left by a stopped publish is taken", { timeout: 30_000 }, async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const file = await renderFile(run, [createCarlos()]);
+  const live = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+  context.after(() => live.kill());
+  const held = `${JSON.stringify({ pid: live.pid, host: hostname(), started: new Date().toISOString() })}\n`;
+  await writeFile(join(dir, PUBLISH_LOCK_PATH), held);
+  const refused = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(refused.json.error?.code, "WRITE_CONFLICT", refused.text);
+  assert.equal(notion.calls.length, 0, "nothing is read or sent");
+  assert.deepEqual(recordLines(dir), [], "nothing is noted");
+  assert.equal(await readFile(join(dir, PUBLISH_LOCK_PATH), "utf8"), held, "the live lock stays");
+
+  live.kill();
+  await new Promise((resolve) => live.once("exit", resolve));
+  const published = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  assert.equal(published.json.data.items[0].how, "created");
+  assert.equal(notion.made, 1);
+  await assert.rejects(readFile(join(dir, PUBLISH_LOCK_PATH)), "the left lock is gone, and so is the command's own");
 });
