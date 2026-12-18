@@ -1,0 +1,96 @@
+Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4, §6) and the index of every section (§5).
+
+#### 5.14.16 `brain sync publish`: the program writes Notion's properties (0.22.0, CC-646)
+
+```text
+brain sync publish --render <render.json> [--json]
+```
+
+**Decisions:** [0169](../../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) (the program writes the property changes `sync render` gives, each after reading the page and with a read-back, and keeps a record that settles an interrupted save and can undo; page bodies, templates and every question stay with the agent); [0015](../../decisions/0015-notion-access-via-mcp.md) as amended by 0169; [0146](../../decisions/0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) (a write whose end is unknown is read before it is sent again, by CC-592); [0021](../../decisions/0021-notion-first-creation.md) (Brain ID links a page to its note); [0118](../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (tests on a stand-in, the end-to-end run through the guard with the test space's existing token); [0104](../../decisions/0104-product-design-principles.md) §7.
+
+With the brain's Notion token in use (§5.57), the program writes the properties of a publication render (§5.14.4) itself: for each page it reads the page, writes only the fields the render names whose value in Notion is still the one the plan was made from, reads the page back, and records the pages it wrote as `sync record` records them (§5.14.6). The agent no longer copies a payload into its connection. It writes no page body, no section, no template and moves nothing to the trash: those wait for the agent, which writes them in a session (below). With no token, the skill takes today's path: the agent writes each item through its own connection, then `sync record`.
+
+**Before anything is called.** Nothing is written, in Notion or the brain, when any of these fails.
+1. **The token.** `notionAccess` (§5.57.4) is asked once. On `agent`, `NOTION_TOKEN_NOT_IN_USE` (exit 3), `details` `{ "reason" }`, as `sync pull` (§5.14.15): the skill takes today's path, saying `says` unless the reason is `not-set`.
+2. **The render.** `--render` is the saved `data` of one `sync render` for a publication (`--changed --plan`, `--ids --plan`, `--pending` or `--first`). A preview (`"preview": true`), an `--unpublish-drafts` render, or a file that isn't a render's `data` (`rendered_at`, `snapshot`, `preview`, `items`, each item with `id`, `database`, `database_id`, `page_id`, `action`, `properties`, `published`) → `INPUT_INVALID`.
+3. **Its pull.** The render's pull must still be the one in force, as for `sync render --pending` (§5.14.4, "A chain is held to where it started"): its `snapshot` is the pull record's (`PULL_REQUIRED`, `OTHER_SNAPSHOT`), the record's `read_from` is within the pull limit (`TOO_OLD`), and a render with `snapshot` `null` (a first publication) is within the limit of its own `rendered_at` while the brain has no pull record (`NO_RECORD` when the record is unreadable). The skill then pulls again and renders.
+
+**Which items it writes.** In the render's order, one item at a time:
+
+| The item | What the program does |
+|---|---|
+| `update` | reads the page, then writes its fields as below |
+| `update` with `body` or `sections` | writes its properties only, as `sync render` holds a body (`--plan`'s `WORDING_PENDING`): Refresh asked is left out with the body, and `@content` and `@git_body` aren't recorded. The body waits (`waiting: "body"`) |
+| `create` with no `body`, `sections` or `template` | looks for its page by Brain ID first, then creates it (below) |
+| `create` with a `body`, `sections` or `template` | nothing; the whole item waits (`waiting: "page"`): the page is made with its body or its template in one go, by the agent |
+| `trash` | nothing; it waits (`waiting: "trash"`): moving a page to the trash is asked in the session (§5.14.4, `--unpublish-drafts`) |
+| any item whose `properties` hold nothing but Last Synced, or nothing | nothing; it waits for its `pending_relations` (`waiting: "relations"`) |
+
+**A field the brain may write.** For each property of an `update`, the page's value now is read from `GET /pages/<page_id>` and compared, by the comparison `sync plan` uses (§5.14.2: `Lifecycle` in any case, the renamed options of §5.14.4 as their new names, a list as a set, a page id with or without dashes, a date as the time it names), with the value the plan was made from. For every property `sync render` sends, the plan found Notion holding the brain's baseline S (`notion_published`): a property Notion held otherwise is held back by the plan, until you answer or until the brain took your value in (§5.14.4, "What the plan holds back"), and a row the incremental pull didn't read was unchanged since the cut-off (§5.14). So:
+
+| Notion now holds | Then |
+|---|---|
+| S, when S has the property | written |
+| anything, when S has no such key, and the page's `last_edited_time` is earlier than the pull's `read_from`, at a whole minute | written: nobody edited the page since the plan was made from it |
+| anything else | kept: `CHANGED_IN_NOTION` when S has the property (your edit since the pull), `NO_BASELINE` when it hasn't |
+
+- **Modes.** A property with `"mode": "if_empty"` is written only when Notion holds no value (`null`, empty text or an empty list); otherwise it is kept, `NOT_EMPTY`, your value standing, as on today's path. A property with `"mode": "add"` writes Notion's list with the render's pages added, keeping yours. Neither compares with S.
+- **Last Synced** is the brain's own and never compared: it is written with the item's other fields, and alone never.
+- **What Notion can't give is never written** (three states kept apart): a property the page doesn't have, because its data source has no property of that name, is kept `ABSENT`; one whose value can't be read whole (a relation with `has_more`, or a type the brain doesn't read) is kept `UNREADABLE`; one whose type in the data source isn't the one the render gives (a `select` may be written to a `status`) is kept `OTHER_TYPE`. An item none of whose fields is written sends nothing and is `kept`.
+- A kept field is left out of what is recorded, so S keeps its earlier value and the next pull finds your edit (N ≠ S) and asks about it (`BOTH_CHANGED`, §5.14.2). `NOT_EMPTY` is recorded as rendered, as on today's path, so the brain doesn't send it again.
+
+**A page that can't be read first** is not written: `GET /pages/<page_id>` answered `404`, or a page in the trash (`in_trash`), → `failed`, `GONE`; any other answer that isn't `2xx`, or none after the reads' retries, → `failed`, `NOT_READ`.
+
+**A create** first queries the item's data source for `Brain ID` equal to the item's id, so a create sent twice makes one page:
+- **no page** → `POST /pages` under the data source, with the item's properties (each property the data source has; an absent one is kept `ABSENT`), then read back;
+- **one page whose fields hold what the item sends** (Last Synced aside) → `found`: no create is sent, the page is recorded as the note's (`written`, `how: "found"`), and the write record gets a `found` line;
+- **one page that holds something else** → `failed`, `FOUND`: nothing is sent and nothing recorded; the next pull's plan links that page to the note by its Brain ID (0021) and compares it;
+- **two pages or more** → `failed`, `DUPLICATE_PAGES`, nothing sent.
+
+**The write record** (`_runs/notion-writes.jsonl`, this computer's, gitignored with `_runs/`) holds one JSON line per event, appended and flushed before the next step:
+
+```json
+{"v":1,"write":"w-0f3c…","event":"sending","at":"2026-12-10T09:01:00Z","note":"per-3h8w2n6c","database":"people","page_id":"6a7b…","action":"update","rendered_at":"2026-12-10T09:00:00Z","snapshot":"sha256:…","fields":{"Summary":{"before":"Product lead at Acme.","sent":"Product manager at Acme."},"Last Synced":{"before":null,"sent":{"start":"2026-12-10T09:00:00Z","end":null}}}}
+{"v":1,"write":"w-0f3c…","event":"written","at":"2026-12-10T09:01:01Z","page_id":"6a7b…","status":200,"fields":{"Summary":{"after":"Product manager at Acme."},"Last Synced":{"after":{"start":"2026-12-10T09:00:00Z","end":null}}}}
+```
+
+- **`sending`** is written before the call is sent, with each field's value **before** (as Notion held it when read just before, in the snapshot's form, §5.14.1) and the value **sent**. A create's `page_id` is `null` and its fields have no `before`: the page didn't exist. So a write whose end is unknown can be settled by reading the page (CC-592), and a written one undone from `before` (CC-541).
+- **Its end**, one line: `written` (answered `2xx` and read back as sent: `after`), `differs` (answered `2xx`, read back otherwise: `after` holds what Notion has), `refused` (answered with a `4xx`: `status` and Notion's `code`; Notion applies no part of a refused write), `unknown` (no answer, or a `5xx`, or answered `2xx` and the read-back got no answer: `status` the write's answer or `null`), or `found` (a create's lookup found its page, no `sending` before it).
+- `write` is a new id for each write sent. `at` is the command's clock. No line holds the token, a header, or a page body.
+- **An unsettled write** is one whose last line is `sending` (the command stopped while it was out) or `unknown`. While a note has one, the program sends nothing for that note: the item is `failed`, `UNSETTLED`, naming the write. It is never sent again here and never recorded as done: CC-592 reads the page and settles it.
+
+**Within Notion's limit.** One call at a time, each begun at least 334 ms after the one before, as `sync pull`. The reads (`GET /databases`, `GET /data_sources`, the Brain ID query, `GET /pages`) are sent again as `sync pull`'s are (a `429` waited out; a `5xx` or no answer after 1, 2, 4, 8 and 16 seconds). **A write is sent once:** a `429` is waited out and the same write sent again, since Notion refused it whole; a `5xx`, no answer, or a read-back with no answer makes it `unknown`, and it is never sent again here. A `401` stops the command with `NOTION_TOKEN_REFUSED` (§5.57.4) before any other call; the pages written before it are recorded first.
+
+**The read-back** is `GET /pages/<page_id>` after the write's `2xx`. Each field written is compared with the value sent, by the comparison above (Notion's own form of a date or a page id is the same value). All the same → `written`. Otherwise → `differs`, naming the fields, and the item isn't recorded, so its S stays as it was and the next pull asks about what Notion holds.
+
+**Recorded in the brain.** Once every item is done, or the command stops, every item `written` (or `found`) is recorded through `sync record`'s steps (§5.14.6), in one record: `id`, `notion` the page (a create's new one), `synced_at` the command's clock, and `published` the item's, less the fields kept (other than `NOT_EMPTY`) and, when the body waits, less `@content` and `@git_body`. The pull record's `published_at` moves as `sync record` moves it. Nothing else in the brain changes; the skill commits.
+
+**Page bodies stay with the agent (0169).** Every item that waits is listed with what waits. In a session the agent writes them: it renders again (`sync render --changed --plan`, then `--pending` while relations wait), and the new render's items are the bodies, the pages to make with a body or a template, and the trash, which it writes through its own connection and records with `sync record`, as today. An unattended run writes no body: it says how many pages wait for the next session, which writes them. A render whose items wait for relations is followed by `sync render --pending` on the same `data`, then `sync publish` on that render.
+
+**The reply.**
+
+```json
+{ "rendered_at": "2026-12-10T09:00:00Z", "snapshot": "sha256:…",
+  "items": [
+    { "id": "per-3h8w2n6c", "database": "people", "page_id": "6a7b…", "action": "update", "result": "written", "fields": ["Summary", "Last Synced"], "kept": [{ "property": "Role", "reason": "CHANGED_IN_NOTION" }] },
+    { "id": "per-9k2m4x7q", "database": "people", "page_id": "5c4d…", "action": "create", "result": "written", "how": "created", "fields": ["Name", "Summary", "Lifecycle", "Brain ID", "Last Synced"], "kept": [] },
+    { "id": "prj-9x4t1b7e", "database": "projects", "page_id": "1a2b…", "action": "update", "result": "written", "fields": ["Summary", "Last Synced"], "kept": [], "waiting": "body" },
+    { "id": "ref-4k8m2n6p", "database": "documents", "page_id": null, "action": "create", "result": "waiting", "waiting": "page" },
+    { "id": "org-6d1f9z3k", "database": "orgs", "page_id": "7e8f…", "action": "update", "result": "unknown", "reason": "NO_ANSWER", "write": "w-…" }
+  ],
+  "summary": { "written": 2, "kept": 0, "waiting": 2, "differs": 0, "unknown": 1, "failed": 0 },
+  "records": [ { "id": "per-3h8w2n6c", "result": "recorded", "changed": ["knowledge/people/maria-lopez.md"] } ],
+  "notion": { "calls": 14, "retries": 0, "waited_ms": 0, "ms": 5210 } }
+```
+
+- `result`: `written` (`how` `updated`, `created` or `found`), `kept` (nothing sent: each field in `kept`), `waiting` (nothing sent: `waiting` says what waits), `differs` (`fields` the ones read back otherwise), `unknown` (`reason` `NO_ANSWER`, `SERVER_ERROR` or `NOT_READ_BACK`, with `write`), or `failed` (nothing written: `reason` `REFUSED` with `status` and `code`, `GONE`, `NOT_READ`, `FOUND`, `DUPLICATE_PAGES` or `UNSETTLED` with `write`).
+- `waiting` is also set on a `written` update whose body waits (`body`).
+- `kept[].reason`: `CHANGED_IN_NOTION`, `NO_BASELINE`, `NOT_EMPTY`, `ABSENT`, `UNREADABLE`, `OTHER_TYPE`.
+- `records` is `sync record`'s `records` (§5.14.6); `notion` counts as `sync pull`'s do.
+- **Exit 1** when an item is `differs`, `unknown` or `failed`, or a record failed; the other items are written and recorded all the same. Human: `<n> pages written to Notion, <k> fields of yours kept, <w> pages wait for the agent; <u> writes not confirmed`, followed by one line for each field kept as your edit, each unknown or failed item and each item that waits, by its note's id.
+
+**The token** is read only by `notionAccess`, held in memory for this command's calls, and is in no output, error, write record, run log or brain file.
+
+**With the test API** (`UB_TEST_NOTION_API`, §5.57.4) every call goes to that address, which authenticates it: in the end-to-end run, the guard's local server (eval/guard), with the test space's existing token.
+
+**Tests** run on a stand-in Notion (a local HTTP server through `UB_TEST_NOTION_API`, and a stand-in store for the token's own cases), never the real Notion: the planned fields and no others are written, compared field by field with the render; a field edited in Notion after the pull is kept, named and not recorded; a create sent twice makes one page; a write with no answer, and one answered `5xx`, are `unknown` in the record and in the reply, never recorded and never sent again by a second run; each write's former value is in the record before it is sent; an item with a body writes no body and names what waits; `if_empty` and `add` keep what you set; an absent, an unreadable and a wrongly typed property are kept apart; a refused token and no token each give their key and write nothing; the token is in no output or file; macOS and Windows give the same outcome.
