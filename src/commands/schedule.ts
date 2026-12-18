@@ -11,6 +11,7 @@ import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { isRecord } from "../lib/input.ts";
 import { JOB_TABLE } from "../lib/job-table.ts";
 import { readMyRules } from "../lib/my-rules.ts";
+import { runChanges, runChangesLines } from "../lib/run-changes.ts";
 import { workTreeTop } from "../lib/repos.ts";
 import { RUNS_IGNORE, readRunLog, updateRunLog, writeRunLog } from "../lib/run-log.ts";
 import {
@@ -199,12 +200,14 @@ export const scheduleRemoveCommand: Command = {
 
 export const scheduleShowCommand: Command = {
   name: "schedule show",
-  usage: "brain schedule show [--json]",
-  summary: "Say in plain words what each scheduled job does, and the rules from My rules every run applies.",
-  options: {},
+  usage: "brain schedule show [--run <last | run id>] [--json]",
+  summary: "Say in plain words what each scheduled job does, and the rules from My rules every run applies; with --run, what one run changed.",
+  options: { run: "string" },
   maxPositionals: 0,
   needsBrain: true,
   async run(context) {
+    const wanted = context.args.options.run as string | undefined;
+    if (wanted !== undefined) return showRun(context, wanted);
     const config = context.brain!.config;
     const setting = scheduleSetting(config);
     const object = typeof setting === "object" && setting !== null ? setting : null;
@@ -250,6 +253,15 @@ export const scheduleShowCommand: Command = {
     return { data: { jobs, rules, paused }, human: `${human.join("\n")}\n` };
   },
 };
+
+async function showRun(context: CommandContext, wanted: string) {
+  if (wanted.trim() === "") throw new BrainError("USAGE", "--run takes last or a run id");
+  const { changes, unreadable } = await runChanges(context.brain!.root, wanted, context.now);
+  const warnings: Warning[] = unreadable
+    ? [{ code: "RUN_CHANGES_UNREADABLE", message: "Git couldn't be read, so what the run committed isn't known: this is not a run that changed nothing" }]
+    : [];
+  return { data: changes, warnings, human: `${runChangesLines(changes).join("\n")}\n` };
+}
 
 export const schedulePauseCommand: Command = {
   name: "schedule pause",
@@ -350,7 +362,7 @@ export const scheduleTokenSetCommand: Command = {
     }
     const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft);
     if (pasted.problem !== null) {
-      throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
+      throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem as TokenProblem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
     }
     const next = orderObject({ ...object, token: TOKEN_NAME });
     validate(context.brain!.config, next);

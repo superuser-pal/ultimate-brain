@@ -9,6 +9,7 @@ import { buildExtractPlan } from "../src/lib/extract.ts";
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { textHash } from "../src/lib/wording.ts";
 import { approveNote, fixtureCopy } from "./helpers.ts";
+import { form, fromV1, fromV2, NotEstablished } from "./notion-markdown-forms.ts";
 import { brain, ignoreRuns } from "./pull-fixture.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "notion-markdown");
@@ -20,128 +21,6 @@ const NOW = "2026-12-17T10:05:00Z";
 const LATER = "2026-12-17T11:05:00Z";
 const PAGE = "c4040000-0000-4000-8000-0000000000a1";
 const DOCUMENT = "c4040000-0000-4000-8000-0000000000b1";
-
-class NotEstablished extends Error {}
-
-const ZONES: Record<string, string> = { UTC: "+00:00", "Etc/GMT-1": "+01:00", "Etc/GMT+5": "-05:00" };
-function dateText(tag: string): string {
-  const attributes = Object.fromEntries([...tag.matchAll(/([A-Za-z-]+)="([^"]*)"/g)].map((match) => [match[1]!.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()), match[2]!]));
-  const { start, startTime, end, endTime, timeZone, ...other } = attributes;
-  if (Object.keys(other).length > 0 || start === undefined) throw new NotEstablished(tag);
-  const side = (date: string, time: string | undefined) => {
-    if (time === undefined) return date;
-    const offset = ZONES[timeZone ?? ""];
-    if (offset === undefined) throw new NotEstablished(`a named zone is read from the block: ${tag}`);
-    return `${date}T${time}:00.000${offset}`;
-  };
-  return end === undefined ? side(start, startTime) : `${side(start, startTime)} → ${side(end, endTime)}`;
-}
-const datesWritten = (text: string) => text.replace(/<mention-date [^>]*\/>|<date [^>]*\/>/g, dateText);
-
-const V1_FORM = /<details|<summary>|<mention-[a-z]+[ >]|\{toggle=|\{color=|readOnlyViewMeetingNoteUrl|<empty-block\/>|<span underline=/;
-const V2_FORM = /<toggle[ >]|<\/?(?:b|i|s|u|code)>|<mention [^>]*>|<date [^>]*\/>|<meeting-notes-section-|view-url=|<(?:p|h[1-4]|todo|quote)[ >]|<p \/>|<br \/>|\n[ \t]*\n/;
-function form(markdown: string): "v1" | "v2" | "either" | null {
-  const [one, two] = [V1_FORM.test(markdown), V2_FORM.test(markdown)];
-  return one && two ? null : one ? "v1" : two ? "v2" : "either";
-}
-
-const V1_ESCAPED = /[\\*~`$[\]>{}|^]/g;
-function inlineV1(text: string): string {
-  const parts = text.split(/(\\<|<[^>]+>)/);
-  let code = false;
-  return parts.map((part) => {
-    if (part === "\\<") return part;
-    if (part.startsWith("<")) {
-      const tag = /^<(\/?)([a-z0-9-]+)((?:\s[^>]*)?)\s*(\/?)>$/.exec(part);
-      if (tag === null) throw new NotEstablished(part);
-      const [, close, name, attributes] = tag;
-      if (name === "code") { code = close === ""; return "`"; }
-      if (name === "b") return "**";
-      if (name === "i") return "*";
-      if (name === "s") return "~~";
-      if (name === "u") return close ? "</span>" : '<span underline="true">';
-      if (name === "span") return part;
-      if (name === "br") return "<br>";
-      if (name === "date") return part;
-      if (name === "mention") {
-        if (close) return "</mention-page>";
-        if (/url="user:\/\/|url="(?:agent|group|collection):\/\//.test(attributes!) || /type="(?!database")/.test(attributes!)) throw new NotEstablished(part);
-        if (/type="database"/.test(attributes!)) throw new NotEstablished(`a database mention's closing tag: ${part}`);
-        return `<mention-page${attributes!.trimEnd()}>`;
-      }
-      throw new NotEstablished(part);
-    }
-    return code ? part : part.replace(V1_ESCAPED, (character) => `\\${character}`);
-  }).join("");
-}
-
-function textV1(line: string): string {
-  const box = /^(\s*(?:- \[[ x]\] |- |\d+\. |#{1,3} ))(.*)$/.exec(line);
-  return box ? box[1] + inlineV1(box[2]!) : inlineV1(line);
-}
-
-const CONTAINER = /^<(toggle|meeting-notes|meeting-notes-section-(?:summary|notes|transcript)|p|h[1-3])((?:\s[^>]*)?)>$/;
-function closing(lines: string[], from: number, name: string): number {
-  let depth = 0;
-  for (let index = from; index < lines.length; index += 1) {
-    if (new RegExp(`^<${name}(?:\\s[^>]*)?>$`).test(lines[index]!)) depth += 1;
-    else if (lines[index] === `</${name}>` && (depth -= 1) === 0) return index;
-  }
-  throw new NotEstablished(`<${name}> is not closed`);
-}
-
-function blocksV1(lines: string[], depth: number): string[] {
-  const out: string[] = [];
-  const tabs = (extra = 0) => "\t".repeat(depth + extra);
-  const sections: Record<string, string> = { "meeting-notes-section-summary": "summary", "meeting-notes-section-notes": "notes", "meeting-notes-section-transcript": "transcript" };
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]!;
-    if (line.trim() === "") continue;
-    const open = CONTAINER.exec(line);
-    if (open === null) {
-      if (/^<[a-z]/.test(line) && !/^<(?:b|i|s|u|code|mention|date|span)[ >]/.test(line)) throw new NotEstablished(line);
-      const list = /^( *)(.*)$/.exec(line)!;
-      if (list[1]!.length % 2 !== 0) throw new NotEstablished(`a list nested by ${list[1]!.length} spaces`);
-      out.push(`${tabs(list[1]!.length / 2)}${textV1(list[2]!)}`);
-      continue;
-    }
-    const [, name, attributes] = open as unknown as [string, string, string];
-    const end = closing(lines, index, name);
-    const inner = lines.slice(index + 1, end);
-    index = end;
-    if (name === "meeting-notes") {
-      const url = /^ view-url="([^"]+)"$/.exec(attributes);
-      if (url === null) throw new NotEstablished(line);
-      out.push(`${tabs()}<meeting-notes readOnlyViewMeetingNoteUrl="${url[1]}">`, ...blocksV1(inner, depth + 1), `${tabs()}</meeting-notes>`);
-    } else if (name in sections) {
-      if (attributes !== "") throw new NotEstablished(line);
-      out.push(`${tabs()}<${sections[name]}>`, ...blocksV1(inner, depth + 1), `${tabs()}</${sections[name]}>`);
-    } else if (name === "toggle") {
-      const [title, ...children] = inner;
-      const heading = /^ heading="h([1-3])"$/.exec(attributes);
-      if (heading) out.push(`${tabs()}${"#".repeat(Number(heading[1]))} ${inlineV1(title!)} {toggle="true"}`);
-      else if (attributes === "") out.push(`${tabs()}<details>`, `${tabs()}<summary>${inlineV1(title!)}</summary>`);
-      else throw new NotEstablished(line);
-      out.push(...blocksV1(children, depth + 1));
-      if (!heading) out.push(`${tabs()}</details>`);
-    } else {
-      const color = /^ color="([a-z_]+)"$/.exec(attributes);
-      if (color === null || inner.length !== 1) throw new NotEstablished(line);
-      const prefix = name === "p" ? "" : `${"#".repeat(Number(name.slice(1)))} `;
-      out.push(`${tabs()}${prefix}${inlineV1(inner[0]!)} {color="${color[1]}"}`);
-    }
-  }
-  return out;
-}
-
-function fromV2(markdown: string): string {
-  if (form(markdown) === null || form(markdown) === "v1") throw new NotEstablished("not a v2 reply");
-  return `${datesWritten(blocksV1(markdown.split("\n"), 0).join("\n"))}\n`;
-}
-function fromV1(markdown: string): string {
-  if (form(markdown) === null || form(markdown) === "v2") throw new NotEstablished("not a v1 reply");
-  return `${datesWritten(markdown)}\n`;
-}
 
 function summaryOf(text: string): string {
   return text.split("</meeting-notes>\n")[1]!.split('## My notes {toggle="true"}')[0]!;
@@ -185,7 +64,7 @@ test("a reply in neither form, or with a form Notion's documentation doesn't sho
   assert.equal(form(V2.replace("<toggle>\nScope", "<details>\n<summary>Scope</summary>")), null, "v1 and v2 forms in one reply");
   assert.throws(() => fromV2(V2.replace("<toggle>\nScope", "<details>\n<summary>Scope</summary>")), NotEstablished);
   assert.throws(() => fromV1(V1.replace("**In one line:**", "<b>In one line:</b>")), NotEstablished);
-  for (const unknown of ['<mention url="user://c4040000-0000-4000-8000-0000000000c1" />', '<unknown url="https://www.notion.so/c40400000000400080000000000000d1" alt="breadcrumb" />', '<callout icon="💡">', '<date start="2027-04-10" start-time="10:00" time-zone="Europe/Madrid" />'])
+  for (const unknown of ['<mention url="user://c4040000-0000-4000-8000-0000000000c1" />', '<unknown url="https://www.notion.so/c40400000000400080000000000000d1" alt="breadcrumb" />', '<columns>', '<date start="2027-04-10" start-time="10:00" time-zone="Europe/Madrid" />'])
     assert.throws(() => fromV2(V2.replace("The shed key is with Carla.", `The shed key is with Carla. ${unknown}`)), NotEstablished, unknown);
 });
 

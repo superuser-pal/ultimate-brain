@@ -123,6 +123,7 @@ export const statusCommand: Command = {
       key_layer: await keyLayerSummary(brain!, now),
       captures: { waiting: input.captures?.length ?? null },
       briefs_not_written: (input.briefs ?? []).map(({ id, type, title, reason, notion_code }) => ({ id, type, title, reason, notion_code })),
+      notion_token: input.notionToken,
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
     };

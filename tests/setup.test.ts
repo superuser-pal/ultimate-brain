@@ -162,7 +162,7 @@ test("status on a fresh brain: no check passes, nothing recorded, template versi
   const { data, human } = await status(target, home, true);
   assert.deepEqual(data.setup, {
     checks: { git_identity: false, remote: false, databases: false, drop_folder: false, language: false, owner_person: false },
-    recorded: { "notion-mcp": null, "minutes-prompt": null, "brain-assistant": null, seeding: null, "first-value": null, schedule: null },
+    recorded: { "notion-mcp": null, "minutes-prompt": null, "brain-assistant": null, seeding: null, "first-value": null, schedule: null, "notion-token": null },
     first_value: null,
     template_version: null,
     required: { done: 0, total: 9 },
@@ -215,7 +215,7 @@ test("status counts each check and recorded step, and next walks setup's order (
   const setup = await expectNext(null, 9, null);
   assert.deepEqual(setup.recorded, {
     "notion-mcp": "2026-12-10T09:10:00Z", "minutes-prompt": "2026-12-10T09:20:00Z", "brain-assistant": "2026-12-10T09:30:00Z",
-    seeding: "2026-12-10T09:40:00Z", "first-value": "2026-12-10T09:50:00Z", schedule: "2026-12-10T09:55:00Z",
+    seeding: "2026-12-10T09:40:00Z", "first-value": "2026-12-10T09:50:00Z", schedule: "2026-12-10T09:55:00Z", "notion-token": null,
   });
   assert.equal(setup.finished, false);
 

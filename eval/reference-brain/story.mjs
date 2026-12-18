@@ -1,9 +1,3 @@
-// The story of the reference brain (CC-424, decision 0118 §3). Every name, company, address and figure is made up.
-// One person, Sam Ortiz, runs a small software studio (Northlight Studio) and has a life beside it.
-// The three client-side projects Harbor, Orbit and Quill are the ones of eval/memory-0.12's world, unchanged in name.
-//
-// Keys are "<kind>:<slug>"; "@<key>" is a reference. A day is an offset from the anchor day (0 = the day of the reset).
-
 export const OWNER = "Sam Ortiz";
 
 export const ORGS = [
@@ -21,16 +15,11 @@ export const ORGS = [
   ["org:fennick", "Fennick Insurance", "Other", "Broker for the studio's liability cover and Sam's home insurance.", null],
   ["org:summit", "Summit Physio", "Other", "Physiotherapy practice Sam goes to for a knee injury.", null],
   ["org:castellan", "Castellan Media", "Client", "Former client; the archive handover closed the account.", null, { archived: true }],
-  // Planted duplicate: the same client entered a second time, misspelt, from a forwarded email.
   ["org:velmor-dup", "Velmor Frieght", "Client", "Freight company (entered from a forwarded email).", null],
 ];
 
-// Aliases the person notes carry (schema.md §5 `aliases`). "the accountant" is shared by two people on purpose (Sam
-// calls both partners of Okafor & Lindqvist that): a Waiting On line that names it matches two people, so the brain
-// guesses neither (CC-426, for CC-434's scenario).
 export const ALIASES = { "per:hugo": ["the accountant"], "per:adaeze": ["the accountant"] };
 
-// [key, name, role, org, lifecycle, summary]
 export const PEOPLE = [
   ["per:dana", "Dana Whitlock", "Operations lead", "org:velmor", "Reviewed", "Runs depot operations at Velmor; says Harbor goes live in April."],
   ["per:marcus", "Marcus Oyelaran", "Sales contact", "org:velmor", "Reviewed", "Sold the Harbor contract inside Velmor; still says March for go-live."],
@@ -69,7 +58,6 @@ export const PEOPLE = [
   ["per:sofia", "Sofia Lund", "Running coach", null, "Draft", "Wrote the half marathon plan."],
   ["per:theo", "Theo Marsh", "Neighbour", null, "Draft", "Complained about drilling before nine."],
   ["per:kai", "Kai Okonkwo", "Developer, candidate", null, "Draft", "Applied for the second developer role."],
-  // Planted dispute: two inputs disagree on when this candidate can start.
   ["per:lena", "Lena Fischer", "Developer, candidate", null, "Disputed", "Candidate for the second developer role; her start date is stated two ways."],
   ["per:greta", "Greta Sandoval", "Depot manager, Bremen", "org:velmor", "Draft", "Runs the second depot to get Harbor after the pilot."],
   ["per:omar", "Omar Haddad", "Finance", "org:velmor", "Reviewed", "Approves Velmor's invoices on the first working day."],
@@ -88,7 +76,6 @@ export const DOMAINS = [
 ];
 
 const CONNECTED = { Workflow: "Connected", "Work type": "Software", "Logging level": "Full durable record", "Log artifacts": ["Briefs", "Plans", "Specifications", "Decisions", "Final deliverables"] };
-// [key, name, domain, summary, extra props]
 export const AREAS = [
   ["area:client-work", "Client work", "dom:studio", "Paid projects the studio builds for clients.", CONNECTED],
   ["area:studio-ops", "Studio operations", "dom:studio", "Running the studio itself: tools, site, money and people.", { Workflow: "Standard", "Work type": "General", "Logging level": "Tasks + final outputs", "Log artifacts": ["Decisions", "Final deliverables"] }],
@@ -97,12 +84,10 @@ export const AREAS = [
   ["area:health", "Health", "dom:personal", "Running, the knee and check-ups.", {}],
   ["area:finances", "Finances", "dom:personal", "Tax, pension and insurance.", { Workflow: "Standard", "Work type": "General", "Logging level": "Custom", "Log artifacts": ["Plans"] }],
   ["area:makers", "Makers workshop", "dom:community", "Courses and Saturday sessions at Riverside Makers.", {}],
-  // Planted gap: an Area with no Domain.
   ["area:reading", "Reading and courses", null, "Books and courses Sam means to get to.", {}],
   ["area:teaching", "Freelance teaching", "dom:old-agency", "Evening classes Sam stopped giving in 2025.", { archived: true }],
 ];
 
-// [key, name, area, status, deadlineOffset, summary, why, extra]
 export const GOALS = [
   ["goal:two-retainers", "Two clients on a monthly retainer", "area:client-work", "Active", 75, "Velmor and Tandrel both on a support retainer after their launches.", "Retainers pay the fixed costs, so new projects can be chosen, not needed."],
   ["goal:studio-site", "A studio site that brings one enquiry a month", "area:studio-ops", "Active", -12, "Relaunch the site with case studies of Harbor and Orbit.", "Every client so far came by word of mouth."],
@@ -112,11 +97,9 @@ export const GOALS = [
   ["goal:emergency-fund", "Six months of costs set aside", "area:finances", "Achieved", -40, "The savings account covers six months.", "The studio's income is uneven."],
   ["goal:kitchen", "A finished kitchen before the summer", "area:home", "Active", null, "New units, worktop and wiring.", "The old wiring failed its inspection."],
   ["goal:teach-course", "Teach the winter course twice", "area:makers", "Dropped", -60, "Run the beginners' course in two terms.", "Gwen asked for a second term.", { archived: true }],
-  // Planted gap: a goal with no Area, no Why and no key results.
   ["goal:write-more", "Write more", null, "Not Started", null, "", ""],
 ];
 
-// [goal, name, kind, start, current, target, unit, done, dueOffset]
 export const KEY_RESULTS = [
   ["goal:two-retainers", "Velmor signs the support retainer", "Milestone", null, null, null, "", true, -20],
   ["goal:two-retainers", "Tandrel signs the support retainer", "Milestone", null, null, null, "", false, 60],
@@ -136,15 +119,12 @@ export const KEY_RESULTS = [
   ["goal:kitchen", "Units fitted", "Milestone", null, null, null, "", false, 45],
   ["goal:kitchen", "Budget spent", "Number", 0, 9400, 14000, "EUR", false, null],
   ["goal:teach-course", "Terms taught", "Number", 0, 1, 2, "terms", false, -60],
-  // Edge cases for the Progress formula: target equals start, current above target, no numbers, no goal.
   ["goal:pipeline", "Clients lost", "Number", 0, 0, 0, "clients", false, null],
   ["goal:half-marathon", "Stretching sessions", "Number", 0, 30, 20, "sessions", false, null],
   ["goal:kitchen", "Worktop chosen", "Number", null, null, null, "", false, null],
   [null, "Newsletter subscribers", "Number", 310, 402, 500, "subscribers", false, 120],
 ];
 
-// A project: its row, the tasks, meetings, captures and documents the generators spread over every state.
-// topics: [subject, gist, decided, open] feed minutes and documents.
 export const PROJECTS = [
   {
     key: "prj:harbor", name: "Harbor booking platform", area: "area:client-work", status: "Active", priority: "High", dates: [-150, 110], goal: "goal:two-retainers", client: "org:velmor",
@@ -226,7 +206,6 @@ export const PROJECTS = [
     meetings: ["Tax return call with Adaeze"], topics: [["Missing papers", "Two papers are missing for the return.", "Adaeze files as soon as the statement arrives", "whether the home office counts for the whole year"]], docs: ["Tax return papers list"], captures: ["Email from Adaeze: what is still missing"],
   },
   {
-    // Planted neglect: Active, with nothing done for six weeks.
     key: "prj:pension", name: "Pension consolidation", area: "area:finances", status: "Active", priority: "Low", dates: [-120, 40], goal: null, client: null, people: [], settings: {},
     summary: "Bring three old pension pots into one.", facts: { providers: "three" },
     tasks: ["Request transfer values from the three providers", "Compare the fees of the receiving fund"], meetings: [], topics: [["Transfer", "Three old pots could move into one.", "nothing yet", "whether an exit fee applies"]], docs: [], captures: [],
@@ -246,10 +225,7 @@ export const PROJECTS = [
     key: "prj:shed", name: "Garden shed for Rosa", area: "area:home", status: "Done", priority: "Low", dates: [-80, -50], goal: null, client: null, people: ["per:rosa"], settings: {},
     summary: "Build a small shed in Rosa's garden.", facts: { built_in: "two weekends" }, tasks: ["Buy the timber", "Treat the wood", "Fit the door"], meetings: [], topics: [["Shed", "A small shed for garden tools.", "done", "nothing"]], docs: ["Shed cutting list"], captures: ["Photo: the finished shed"],
   },
-  // Planted gap: a project with no Area, Priority, Dates, people or work.
   { key: "prj:podcast", name: "Loose idea: a podcast about small studios", area: null, status: "Planned", priority: null, dates: null, goal: null, client: null, people: [], settings: {}, summary: "", facts: {}, tasks: [], meetings: [], topics: [], docs: [], captures: [] },
-  // Cancelled (0119 §3, migration 0032): closed without finishing, with open tasks and an end date still ahead, so its Countdown is
-  // empty and its tasks' project is closed. Its tasks are made last in seed.mjs, so no other row's generated state moves.
   {
     key: "prj:fair-kiosk", name: "Makers fair booking kiosk", area: "area:makers", status: "Cancelled", priority: "Low", dates: [-40, 12], goal: null, client: null, people: [], settings: {},
     summary: "A booking kiosk for the Makers winter fair, cancelled when the fair was called off.", facts: {},
@@ -257,7 +233,6 @@ export const PROJECTS = [
   },
 ];
 
-// [key, name, area, projects, workflow, overviewOffset, archived]
 export const FACTORIES = [
   ["fac:harbor-api", "harbor-api", "area:client-work", ["prj:harbor"], "Connected", -1, false],
   ["fac:harbor-web", "harbor-web", "area:client-work", ["prj:harbor"], "Connected", -3, false],
@@ -268,7 +243,6 @@ export const FACTORIES = [
   ["fac:castellan-export", "castellan-export", "area:client-work", ["prj:castellan-handover"], "Standard", -330, true],
 ];
 
-// Tasks that belong to no project: personal errands, an Area only, or nothing at all.
 export const LOOSE_TASKS = [
   ["Renew the liability insurance with Leon", "area:studio-ops"], ["Back up the studio's shared drive", "area:studio-ops"], ["Review Felix's pay", "area:studio-ops"],
   ["Follow up with the second reference for Kessel", "area:pipeline"], ["Update the price list", "area:pipeline"],

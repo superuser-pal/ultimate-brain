@@ -40,36 +40,61 @@ function dateText(attrs) {
 
 /**
  * A page's Markdown read (`GET /pages/{id}/markdown`) converted as the brain-sync skill converts a Document's body
- * (accepted-wording.md step 3): blocks joined with one blank line, the items of one list on consecutive lines, a toggle
- * as `<details><summary>` with its children, a date mention as its text, a page mention as `[title](notion-page:<id>)`,
- * the two proposal toggles left out and reported. Ends with exactly one newline; an empty page is "". A tag the list
- * doesn't name makes the body unconvertible (`body_markdown: null`), never guessed.
+ * (spec/cli/page-body-markdown.md, §5.14.14): blocks joined with one blank line, the items of one list on consecutive
+ * lines, a toggle as `<details><summary>` with its children, v1's escapes undone, a date mention as its text, a page or
+ * database mention as `[title](notion-page:<id>)`, the two proposal toggles left out and reported. Ends with exactly one
+ * newline; an empty page is "". What §5.14.14 sends to the block read, which this run doesn't make, is unconvertible.
  */
 export function convertMarkdown(markdown) {
   const flags = { pending_revision: false, pending_refresh: false };
   let unconvertible = false;
-  const inline = (line) => line
+  const escaped = new Set([..."\\*~`$[]<>{}|^"]);
+  const unescape = (text) => text.replace(/\\(.)|`[^`]*`/g, (whole, c) => (c !== undefined && escaped.has(c) ? c : whole));
+  const inline = (line) => unescape(line
+    .replace(/ \{color="[a-z_]+"\}$/, "")
+    .replace(/<span (?:color="[a-z_]+"|underline="true")>|<\/span>/g, "")
+    .replace(/<br\s*\/?>/g, "\n")
     .replace(/<(?:mention-date|date)\s+([^>]*?)\/>/g, (whole, attrs) => { const t = dateText(attrs); if (t === null) unconvertible = true; return t ?? whole; })
-    .replace(/<mention-page\s+url="([^"]*)"\s*(?:\/>|>([\s\S]*?)<\/mention-page>)/g, (_, url, title) => `[${title ?? ""}](notion-page:${dashed(/([0-9a-f]{32}|[0-9a-f-]{36})(?:[?#].*)?$/.exec(url)?.[1] ?? url)})`);
+    .replace(/<mention-(page|database)\s+url="([^"]*)"\s*(?:\/>|>([\s\S]*?)<\/mention-\1>)/g, (whole, _, url, title) => {
+      const id = /([0-9a-f]{32})(?:[?#].*)?$/.exec(url)?.[1];
+      if (!id || title === undefined) { unconvertible = true; return whole; }
+      return `[${title}](notion-page:${dashed(id)})`;
+    }));
+  const item = (line) => line.replace(/^(\t*)\d+\. /, "$11. ").replace(/^\t+/, (t) => "  ".repeat(t.length));
   const lines = String(markdown ?? "").replace(/\r\n/g, "\n").split("\n");
-  const blocks = []; // { text, list }
+  const blocks = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.trim() === "" || /^<empty-block\s*\/>$/.test(line.trim())) continue;
-    if (line === "<details>") {
+    if (/^```[^`]*$/.test(line)) {
+      const end = lines.indexOf("```", i + 1);
+      if (end === -1) { unconvertible = true; break; }
+      blocks.push({ text: lines.slice(i, end + 1).join("\n"), list: false });
+      i = end;
+      continue;
+    }
+    if (/^<details(?: color="[a-z_]+")?>$/.test(line)) {
       const summary = /^<summary>([\s\S]*)<\/summary>$/.exec(lines[i + 1] ?? "")?.[1] ?? "";
       const children = [];
       let j = i + 2;
       for (; j < lines.length && lines[j] !== "</details>"; j++) children.push(lines[j].replace(/^\t/, ""));
       i = j;
       if (PROPOSAL_TOGGLES[summary]) { flags[PROPOSAL_TOGGLES[summary]] = true; continue; }
-      blocks.push({ text: `<details>\n<summary>${inline(summary)}</summary>\n${children.filter((c) => c.trim() !== "").map(inline).join("\n")}\n</details>`, list: true });
+      blocks.push({ text: `<details>\n<summary>${inline(summary)}</summary>\n${children.filter((c) => c.trim() !== "").map((c) => inline(item(c))).join("\n")}\n</details>`, list: true });
       continue;
     }
-    if (/^\s*<(?!details|summary|\/details|mention-|date\b)[a-z][\w-]*[\s>/]/i.test(line)) unconvertible = true; // a table, columns, an embed…
+    if (/^<callout(?:\s[^>]*)?>$/.test(line)) {
+      const end = lines.indexOf("</callout>", i + 1);
+      const icon = /\sicon="([^"]*)"/.exec(line)?.[1];
+      const inside = end === -1 ? [] : lines.slice(i + 1, end);
+      if (inside.length !== 1 || !/^\t[^\t]/.test(inside[0]) || (icon !== undefined && !/^\p{Extended_Pictographic}\uFE0F?$/u.test(icon))) { unconvertible = true; break; }
+      blocks.push({ text: `> ${icon === undefined ? "" : `${icon} `}${inline(inside[0].slice(1))}`, list: false });
+      i = end;
+      continue;
+    }
+    if (/^\s*<(?!details|summary|\/details|mention-|date\b|span\b|br\b)[a-z][\w-]*[\s>/]/i.test(line) || /\{toggle=|^#### |^!\[|^\$\$/.test(line)) unconvertible = true; // a table, columns, an embed…
     const list = /^(\t*)(?:[-*+] |\d+\. )/.test(line);
-    const text = inline(line.replace(/^\t+/, (t) => "  ".repeat(t.length)));
-    blocks.push({ text, list });
+    blocks.push({ text: inline(item(line)), list });
   }
   if (unconvertible) return { body_markdown: null, unconvertible: true, ...flags };
   let out = "";

@@ -62,7 +62,9 @@ export interface RunEnvironment {
   scheduler?: SchedulerProcess;
   agentProcess?: AgentProcess;
   secureStore?: SecureStore;
+  notionApi?: string;
   hostname?: string;
+  runDueHold?: (point: "stale-lock-seen" | "due-found") => Promise<void>;
   terminal?: boolean;
   stdin?: InputSource;
 }

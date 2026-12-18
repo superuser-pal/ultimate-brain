@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
+import { changeSerialized, createExclusive, removeIfStill } from "./file-lock.ts";
 import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { ID_ALPHABET } from "./ids.ts";
 import { isRecord } from "./input.ts";
@@ -31,6 +32,10 @@ export interface Run {
   open?: number;
   places?: string[];
   skill?: string;
+  check?: "passed" | "outside" | "unknown";
+  saved?: { commit: string; count: number };
+  why?: string;
+  review?: string;
 }
 
 export interface RunLog {
@@ -51,6 +56,7 @@ export interface Lock {
 
 export const runLogPath = (job: Job) => `${RUNS_DIR}/${job}.json`;
 export const LOCK_PATH = `${RUNS_DIR}/lock`;
+export const LOCK_CHANGE_PATH = `${LOCK_PATH}.change`;
 
 export function emptyRunLog(job: Job): RunLog {
   return { version: 1, job, bound: null, dismissed_to: null, runs: [] };
@@ -97,9 +103,22 @@ export function cutSays(text: string): string {
 }
 
 export async function readLock(root: string): Promise<Lock | null> {
+  const text = await lockText(root);
+  return text === null ? null : lockOf(text);
+}
+
+export async function lockText(root: string): Promise<string | null> {
+  try {
+    return await readFile(join(root, LOCK_PATH), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function lockOf(text: string): Lock | null {
   let value: unknown;
   try {
-    value = JSON.parse(await readFile(join(root, LOCK_PATH), "utf8"));
+    value = JSON.parse(text);
   } catch {
     return null;
   }
@@ -137,17 +156,14 @@ export function processAlive(pid: number): boolean {
   }
 }
 
-export async function createLock(root: string, lock: Lock): Promise<boolean> {
-  await mkdir(join(root, RUNS_DIR), { recursive: true });
-  try {
-    await writeFile(join(root, LOCK_PATH), `${JSON.stringify(lock, null, 2)}\n`, { flag: "wx" });
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-    throw error;
-  }
+export async function createLock(root: string, lock: Lock): Promise<string | null> {
+  return createExclusive(root, LOCK_PATH, `${JSON.stringify(lock, null, 2)}\n`);
 }
 
-export async function removeLock(root: string): Promise<void> {
-  await rm(join(root, LOCK_PATH), { force: true });
+export function changeOwner(root: string, now: Date, change: () => Promise<boolean>): Promise<boolean> {
+  return changeSerialized(root, LOCK_PATH, now, change);
+}
+
+export function removeLockIf(root: string, now: Date, text: string): Promise<boolean> {
+  return removeIfStill(root, LOCK_PATH, now, text);
 }

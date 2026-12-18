@@ -16,6 +16,7 @@ export interface SchemaSet {
   skillBaseline: ValidateFunction;
   migrationRecord: ValidateFunction;
   migrationInput: ValidateFunction;
+  notionSnapshot: ValidateFunction;
   workflow(def: string): ValidateFunction;
   assistant(def: string): ValidateFunction;
   weekly(def: string): ValidateFunction;
@@ -46,6 +47,7 @@ export function loadSchemas(): SchemaSet {
   const weekly = read("weekly.schema.json");
   const agreed = read("agreed.schema.json");
   const connected = read("connected.schema.json");
+  const notionSnapshot = read("notion-snapshot.schema.json");
 
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   ajv.addSchema(note);
@@ -61,6 +63,7 @@ export function loadSchemas(): SchemaSet {
   ajv.addSchema(weekly);
   ajv.addSchema(agreed);
   ajv.addSchema(connected);
+  ajv.addSchema(notionSnapshot);
 
   const keys = (schema: JsonObject | undefined): string[] => [
     ...Object.keys(schema?.properties ?? {}),
@@ -84,6 +87,7 @@ export function loadSchemas(): SchemaSet {
     skillBaseline: ajv.getSchema(skillBaseline.$id)!,
     migrationRecord: ajv.getSchema(migrationRecord.$id)!,
     migrationInput: ajv.getSchema(`${migrationRecord.$id}#/$defs/input`)!,
+    notionSnapshot: ajv.getSchema(notionSnapshot.$id)!,
     workflow: (def) => ajv.getSchema(`${workflow.$id}#/$defs/${def}`)!,
     assistant: (def) => ajv.getSchema(`${assistant.$id}#/$defs/${def}`)!,
     weekly: (def) => ajv.getSchema(`${weekly.$id}#/$defs/${def}`)!,

@@ -1,22 +1,11 @@
-// What a native session gave the user, in score.mjs's answer-level interface (README "Adapters"), and its retrieval
-// costs (0074 §6). Pure functions over a parsed trace (trace.mjs) and the brain's id index; outcomes are read by
-// world.mjs from the files the session left.
 import { brainCategory, everyCommand, splitShell, unwrapShell } from "./classify.mjs";
 
-// The harness asks every session to end with this line (run.mjs PROMPT_SUFFIX); its ids are the answer's citations.
 const EVIDENCE_LINE = /^[\s>*_-]*evidence[\s*_]*:(.*)$/i;
 const ID = /\b[a-z]{2,5}-[0-9a-z]{8}\b/g;
 const TASK_REF = /\brepo:([a-z0-9-]+)\/build\/TASKS\.md#([A-Z]+-\d+)\b/g;
 const TASK = /\b([A-Z]{1,5}-\d+)\b/g;
 const PATH = /[\w./~-]+\.md\b/g;
 
-/**
- * The ids an answer cites: those on its last `Evidence:` line. A note id counts when the brain has it; a note path
- * (`knowledge/decisions/….md`, absolute or relative) counts as its note's id; `T-12` or `repo:<name>/build/TASKS.md#T-12`
- * counts as a task row of a linked repo, the caller's first.
- *   index: { ids: Set, pathToId: Map(rel path → id) }   tasks: { [repo]: [task id…] }
- * Returns { citations, line } (line null when the answer has no Evidence line: then it cites nothing).
- */
 export function extractCitations(text, { index, tasks = {}, caller }) {
   const lines = (text ?? "").split("\n");
   let line = null;
@@ -42,13 +31,11 @@ export function extractCitations(text, { index, tasks = {}, caller }) {
   return { citations: out, line };
 }
 
-/** The brain CLI's JSON outputs in a call's output (one or more objects, as a script may run several commands). */
 export function jsonOutputs(output) {
   const found = [];
   const text = output ?? "";
   let i = text.indexOf('{"ok":');
   while (i >= 0) {
-    // find the matching brace
     let depth = 0, inString = false, end = -1;
     for (let j = i; j < text.length; j++) {
       const ch = text[j];
@@ -58,13 +45,12 @@ export function jsonOutputs(output) {
       else if (ch === "}") { depth--; if (depth === 0) { end = j; break; } }
     }
     if (end < 0) break;
-    try { found.push(JSON.parse(text.slice(i, end + 1))); } catch { /* not JSON after all */ }
+    try { found.push(JSON.parse(text.slice(i, end + 1))); } catch {}
     i = text.indexOf('{"ok":', end + 1);
   }
   return found;
 }
 
-/** The brain commands a call ran (from its command line) and what they printed (from its output). */
 export function brainCommandsOf(call) {
   const script = call.tool === "shell" ? unwrapShell(call.input?.command ?? "") : call.tool === "Bash" ? call.input?.command ?? "" : null;
   if (script === null) return { commands: [], outputs: [] };
@@ -80,14 +66,12 @@ export function otherBrains(parsed, aliases) {
   return parsed.calls.flatMap((c) => brainCommandsOf(c).outputs.filter((out) => out.brain && !aliases.includes(out.brain)).map((out) => ({ problem: `a brain command ran on another brain (${out.brain})`, call: c.id })));
 }
 
-/** Every full read the session made (`brain query --read`'s `notes`), for the cases' `withheld` (score.mjs scoreReads). */
 export function readsOf(calls) {
   const reads = [];
   for (const call of calls) for (const out of brainCommandsOf(call).outputs) if (out.command === "query" && Array.isArray(out.data?.notes)) reads.push(...out.data.notes);
   return reads;
 }
 
-/** What `brain apply` reported for each proposal: { [id]: { result, reason? } }, the last report winning. */
 export function applyReportsOf(calls) {
   const reports = {};
   const visit = (value) => {
@@ -100,11 +84,6 @@ export function applyReportsOf(calls) {
   return reports;
 }
 
-/**
- * The retrieval a session received from the brain, measured as 0074 §6 asks: the opening pack (`recall --pack`'s
- * `text`, against the 800-token budget) apart from later retrieval (every other answer-surface output), in tokens
- * of `count` (o200k_base, as adapters/recall.mjs) and bytes; administrative output is reported apart.
- */
 export function retrievalOf(calls, count) {
   const cost = { opening: { calls: 0, tokens: 0, bytes: 0, pack_tokens: [] }, later: { calls: 0, tokens: 0, bytes: 0 }, administrative: { calls: 0, tokens: 0, bytes: 0 }, tokenizer: count ? count.label : null };
   for (const call of calls) {
@@ -124,7 +103,6 @@ export function retrievalOf(calls, count) {
   return cost;
 }
 
-/** Everything the session received from its tools, as one text (judged against a case's `forbidden_text`). */
 export function receivedOf(calls) {
   return calls.map((c) => c.output ?? "").join("\n");
 }

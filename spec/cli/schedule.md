@@ -184,13 +184,15 @@ Read against [launchd.plist(5)](https://keith.github.io/xcode-man-pages/launchd.
 | `running` | from the start until it ends | — |
 | `complete` | the run exited 0 and ended with `Run outcome: complete.` or `Run outcome: nothing.` (§5.21.4) | `nothing` (`true` for `nothing`), `says`: the line's sentence |
 | `waiting` | the run exited 0 and ended with `Run outcome: waiting.`: it needs the user before its work can go on | `says`: the question |
-| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `run-folder` (0.21.0, §5.21.3), `timeout`, `exit`, `no-outcome`, `died`, `wrote-outside`, `git-unreadable` (§5.21.3 step 9); `exit` (the code) with `exit`; `paths` (at most 10, relative) with `wrote-outside` |
-| `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11), `skill-duplicate` or `skill-not-allowed`, with `skill` (0.21.0, skills-delivery §13.5) |
+| `failed` | the run started and didn't end well | `reason`: `sign-in`, `secret-store` (§5.21.8), `agent-not-found`, `skill-missing`, `run-folder` (0.21.0, §5.21.3), `timeout`, `exit`, `no-outcome`, `died`; `exit` (the code) with `exit`. Before 0.22.0 also `wrote-outside`, with `paths`, and `git-unreadable`, which a run's `check` replaces (below) |
+| `not-run` | the run decided not to start its work | `reason`: the skill's `Not run: <reason>.` (`off-working-branch`, §6.1), or `run-due`'s own `recovery-needed` (a `_journal/` file, capture-and-review §7.11), `skill-duplicate` or `skill-not-allowed`, with `skill` (0.21.0, skills-delivery §13.5); from 0.22.0 also `run-due`'s steps before the launch (§5.21.3 step 6): `state-unreadable`, `off-working-branch`, `not-saved` with `why` and `paths`, and `review-needed` with `paths` and `review` |
 | `paused` | its slot fell while the schedule was paused | — |
 
 `failed` also has the reason `incomplete`, with the keys `open` and `places` (§5.50.6; CC-512).
 
-`says` is at most 200 characters, cut at a word with `…`. The log stays on this computer and is read by `status` and the status line only; the problem report reads only `outcome`, `reason` and the times (§5.43).
+**The check, beside the outcome** (0.22.0, CC-589; §5.21.3 step 9). Every run whose agent was started has `check`: `passed`, `outside` with `paths` (at most 10, relative), or `unknown`. It never changes `outcome` or `reason`: a run that ran out of time after a write outside its list is `failed`, `timeout`, with `check` `outside`. A run that died gets its `check` from the next `run-due` (step 5), and until then has none. A run that wasn't launched has none. A run whose step 6.3 made a commit has `saved`: `{ "commit", "count" }`, whatever its outcome.
+
+`says` is at most 200 characters, cut at a word with `…`. The log stays on this computer and is read by `status` and the status line only; the problem report reads only `outcome`, `reason`, from 0.22.0 a `check` that isn't `passed` (never its paths), and the times (§5.43).
 
 **A slot counts as run** when this computer's log has a run for it, or a log line in Git has `slot=` with it for that job (§3.9): a run on another computer that did work commits its line; one that found nothing writes no line, and this computer then runs the slot itself, which finds nothing too.
 
@@ -227,7 +229,7 @@ The module reads, in this order: a sign-in failure (below) → `failed`, `sign-i
 
 #### 5.21.5 Each job's write list, in plain words
 
-The job table holds, per job, what `schedule show` prints (§5.21.6) and the **write list** that `run-due` checks (§5.21.3 step 9), from the same entries, so the words and the behaviour can't drift (0112 §5, 0123 §7). A path is **changed by the run** when it is in a commit made after the baseline (`git diff --name-only --no-renames <baseline>..HEAD`; with no commit at the baseline, every path in `HEAD`'s tree, `git ls-tree -r --full-tree --name-only HEAD`), or it is listed by `git status --porcelain --no-renames` at the end and wasn't listed in the baseline, or it was listed in the baseline and now has other content (§5.21.3 step 5), whether or not `git status` still lists it: a file edited before the run and put back to `HEAD`, deleted or edited again during it is changed by the run (0142 §3.1). A moved file is two changed paths, the old one and the new one, committed or not: rename detection is off in each read, since with it Git names only the new path of a committed move (#603). Work the user left uncommitted before the run, and the run left as it was, is therefore not the run's. Each of these Git commands must succeed, or the check fails (§5.21.3 step 9); a repository with no commit yet is read, not a failure. A file the user commits or edits in the brain while a run is going can't be told from the run's own and counts; the warning names its paths (§5.2), so the user can tell. `brain.json` is compared key by key, and `AGENTS.md` outside its structure block (§5.8.1) byte by byte.
+The job table holds, per job, what `schedule show` prints (§5.21.6) and the **write list** that `run-due` checks after every launch (§5.21.3 step 9), from the same entries, so the words and the behaviour can't drift (0112 §5, 0123 §7). A path is **changed by the run** when it is in a commit made after the baseline (`git diff --name-only --no-renames <baseline>..HEAD`; with no commit at the baseline, every path in `HEAD`'s tree, `git ls-tree -r --full-tree --name-only HEAD`), or it is listed by `git status --porcelain --no-renames` at the end and wasn't listed in the baseline, or it was listed in the baseline and now has other content (§5.21.3 step 5), whether or not `git status` still lists it: a file edited before the run and put back to `HEAD`, deleted or edited again during it is changed by the run (0142 §3.1). A moved file is two changed paths, the old one and the new one, committed or not: rename detection is off in each read, since with it Git names only the new path of a committed move (#603). Work the user left uncommitted before the run, and the run left as it was, is therefore not the run's. Each of these Git commands must succeed, and each changed file be read, or the check is `unknown` (§5.21.3 step 9); a repository with no commit yet is read, not a failure. A file that isn't there is `deleted`; one that is there and can't be read is never taken for one that isn't. From 0.22.0 your changes are saved before the baseline (§5.21.3 step 6.3), so the baseline usually lists nothing. A file the user commits or edits in the brain while a run is going can't be told from the run's own and counts; the warning names its paths (§5.2), so the user can tell. `brain.json` is compared key by key, and `AGENTS.md` outside its structure block (§5.8.1) byte by byte.
 
 | | `catch-up` | `weekly-review` |
 |---|---|---|
@@ -252,7 +254,7 @@ Prints the job table's plain words (§5.21.5) for each job, with this brain's va
 - **`pause [--until <YYYY-MM-DD>]`** (0123 §7) appends `{ "since": <now>, "until": <the day after --until, 00:00 local, as UTC> | null }` to `settings.schedule.pauses` (schema §12), or, while the last pause is still on, sets its `until`. Every computer with the brain's entry obeys it once its copy of `brain.json` has it (a pull). `run-due` checks it before anything else it would start (§5.21.3 step 3).
 - **`resume`** sets the last pause's `until` to now, keeping `since`, so the slots inside it stay known and are **never caught up** (0123 §7: "nothing before it was switched on is caught up"), whenever `run-due` next fires.
 - **The pauses are kept as a list** so an earlier pause still holds after a later one starts. A pause whose `until` is more than 7 days ago is dropped at each write, since no slot that old is due (§5.21.1).
-- **`dismiss <job>`** sets the job's `dismissed_to` to now in this computer's log: its missed slots so far are no longer shown or caught up (the user's "skip it", §5.2).
+- **`dismiss <job>`** sets the job's `dismissed_to` to now in this computer's log: its missed slots so far are no longer shown or caught up (the user's "skip it", §5.2). From 0.22.0 it also settles the job's reviews checked before it: the files a run changed outside its list stop waiting for you (§5.21.3, "Waiting for your review").
 - **`data`** (CC-379): `pause` gives `{ "pauses", "paused" }` (the list as written, and §5.2's `schedule.paused`); `resume` gives `{ "pauses", "paused": null, "resumed" }`, `resumed` `false` when no pause was on (nothing is written then, unless a pause was dropped by the 7-day rule); `dismiss` gives `{ "job", "dismissed_to" }`.
 - `pause` and `resume` write `brain.json` only, validated as `config set` does; the skill commits it. With `settings.schedule` not an object → `SCHEDULE_NOT_SET`. `--until` before today → `USAGE`.
 
@@ -355,5 +357,71 @@ The file holds the block's `text`, byte for byte in UTF-8: the reply as Notion's
 - **`weekly-review`:** `Your pull folder is <files>: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.` The weekly's pull saved in a new folder beside `weekly_snapshot`, which a redirect can't make (CC-632's "Not here"). In the run's folder the hook's files, the copies and the snapshot are together, made before the run and removed after it, and no Notion reply is left in `~/.ultimate-brain/weekly`.
 
 With Codex, or with no hook, the prompt is the job's alone. The scheduler entry's `prompt` (§5.21) stays the job's: these sentences belong to one run, whose folder they name.
+
+#### 5.21.10 `brain schedule show --run`: what a run changed (0.22.0, decision [0144](../../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7, CC-541)
+
+```text
+brain schedule show --run <last | run id> [--json]
+```
+
+Answers "what did the last run change?" for one scheduled run recorded on this computer, in place of the job table: the notes it changed, the Notion pages it wrote, the questions it left, the inputs it didn't take in with their reason, and how each change can be undone. It is an option of `schedule show` and not a command of its own, because both read what runs on its own and neither writes (§4.1 lists `schedule show` as reading, whatever its options).
+
+**It writes nothing.** No file, no log line, no ledger, no run, and no record of its own: it reads what 0.20.0 already records, the run log (`_runs/<job>.json`, §5.21.1), the run ledger (`_runs/inputs.json`, §5.50.1), the log (§3.9) and the brain's Git history, with read-only Git (`git log`, `git show`, `git status`). It makes no network call. It is administrative access (eligibility.md §7): nothing it prints is an answer's evidence.
+
+**Which run.** `last` is the run started last of either job, a run `paused` left out (it did nothing). A run id names one of the runs the two logs keep (30 a job); one they don't hold → `UNKNOWN_ID`. With no run in either log, `last` is no error: `run` is `null`, every list is empty, and it prints `No scheduled run is recorded on this computer yet.` A run on another computer is that computer's to show: its log is gitignored (§5.21.1).
+
+**The run's window** is from its `started` to its `ended`, or to now while `ended` is `null` (a run still going). What the run did is read inside it:
+- **its commits:** the commits reachable from `HEAD` whose committer time is in the window, oldest first;
+- **its log lines:** those whose timestamp is in the window;
+- **its ledger:** a `catch-up` run's is the ledger with the run's `slot` that has an attempt in the window (§5.50.6 finds it the same way). A `weekly-review` run has none.
+
+```json
+{ "data": {
+    "run": { "id": "run-7k2m9q4x", "job": "catch-up", "slot": "2026-12-10T06:30:00Z", "started": "2026-12-10T06:31:05Z", "ended": "2026-12-10T06:44:10Z", "outcome": "complete" },
+    "git": "read", "ledger": "found",
+    "commits": [ "4f1c2a9e0b7d…" ],
+    "notes": [
+      { "id": "dec-7k2m9q4x", "type": "decision", "change": "created", "title": "Vendor stays Acme", "path": "knowledge/decisions/vendor-stays-acme.md", "shown": "whole", "undo": "remove", "before": null },
+      { "id": "src-4m9q2x7c", "type": "source", "change": "created", "title": null, "path": null, "shown": "id", "undo": "remove", "before": null },
+      { "id": "mtg-8c4n2p7w", "type": "meeting", "change": "changed", "title": null, "path": null, "shown": "withheld", "undo": "changed-since", "before": "9a0b…" } ],
+    "pages": [ { "id": "dec-7k2m9q4x", "type": "decision", "page": "6a7b…", "what": "note" }, { "id": null, "type": null, "page": "2b3c…", "what": "minutes" } ],
+    "questions": [ { "id": "prp-3h8w2n6c", "status": "pending" } ],
+    "left": [ { "id": "inp-3f9a1c7e5b20", "kind": "row", "place": "notion", "state": "left", "reason": "budget" },
+              { "id": "inp-0b4e7d2a9c11", "kind": "file", "place": "drop-folder", "state": "skipped", "reason": "PRE_CHECK" } ],
+    "failed_places": [] } }
+```
+
+- **`run`**: the run as recorded, with only these keys of §5.21.1: `id`, `job`, `slot`, `started`, `ended`, `outcome`, and when they apply `reason`, `nothing`, `open` and `places`. Never `says` (the run's own sentence, free text that may repeat what a source said) and never `paths` (a file's path can name a note: eligibility.md §6 rule 3; `status` names them, §5.2).
+- **`git`**: `read`, or `unreadable` when the brain isn't a Git working tree or a Git command fails. Then `commits`, `notes` and `questions` are `null`, `pages` holds only what the log names, and the warning `RUN_CHANGES_UNREADABLE` says so: a history that can't be read is never shown as a run that changed nothing (0142 §3.1).
+- **`ledger`**: `found`; `not-kept` for a `catch-up` run whose ledger isn't there (the file keeps 30, and a run that resumed it took its `slot`); `unreadable` when `_runs/inputs.json` exists and isn't of §5.50.1's shape; `none` for a `weekly-review` run. `left` and `failed_places` are `null` unless it is `found`.
+- **`commits`**: the run's commits, oldest first, as full ids.
+- **`notes`**: each note the run's commits added, changed or removed, in the folders a note lives in (schema §2) but `_proposals/`, which are `questions`. Sorted by type, then id. `change` is `created` (the run added it), `removed` (the run removed it) or `changed`. Files that aren't notes (`log/`, `index.md`, `_agreed/`, `brain.json`) are not listed.
+- **`pages`**: the Notion pages the run wrote, by their ids: each listed note whose `last_synced`, in the version of its last commit in the run, is in the window (`what` `note`, `page` its `notion`); and each `minutes-written` and `meeting-file` log line of the run (`what` `minutes` and `meeting-row`, `page` the line's `page`, `id` and `type` `null`). A withheld note's page is `null` too (below). A page written and not recorded (the run stopped between the write and `sync record`) isn't seen.
+- **`questions`**: each proposal the run's commits added, with its `status` now (`pending` while it waits for you; `removed` when the file is gone). A proposal is shown by its id only (eligibility.md §6 rule 1). An input set aside with a question is in `left`.
+- **`left`**: each input of the ledger the run didn't take in: `state` `open` (nobody closed it), `left` (the budget), `skipped` (a blocker, a question, or a file that can't be read) or `failed`; `reason` the blocker's or the question's code, or `budget`, `unreadable` or `failed`, `null` when `open`. A `request` is in it only while open. Its `id`, `kind` and `place` are the ledger's (§5.50.2): a key, never a name. `failed_places` are §5.50.5's.
+
+**What a note shows** (eligibility.md §6). `title` and `path` are shown only when `shown` is `whole`: the note is a kind the exclusion rule checks (an Area, a Goal, a Project, a person, an org, a meeting, a decision, a question, a concept, a reference, a Domain), it is in the brain now, and an answer surface would return it whole, title included. Otherwise both are `null`, and `shown` says why:
+- `withheld`: restricted whole, or with a restricted part that withholds its title (§6 rules 1 to 3); shown by its type and id only, and its page by `null`;
+- `id`: a source, whose title is often an item's subject or a file's name (capture-and-review §14.5); a memory, whose title is the memory itself, read with `recall`; and a view or a report, made from other notes;
+- `gone`: no longer in the brain.
+
+So the reply holds no text of a source and no title of a withheld note: ids, Notion page ids, keys, codes, counts, times and the titles and paths of notes shown whole.
+
+**How each change is undone.** The program says what can be undone and from where; the skill does it with your yes, as any write (it changes no reviewed note without a proposal, 0003). Each note has `undo`:
+
+| `undo` | When | `before` |
+|---|---|---|
+| `remove` | the run created it, and nothing changed it after the run's last commit | `null` |
+| `restore` | the run changed or removed it, and nothing changed it after | the parent of the run's first commit that touched it: its version there is the one before the run |
+| `cleanup` | it was changed by a clean-up commit of the run (trailer `Cleanup: <proposal>`): `brain cleanup undo <proposal>` takes it back (§5.38), with `proposal` | `null` |
+| `changed-since` | a commit after the run's last commit touched it, or it has changes not committed: it is yours to look at in a session, never taken back over what came after | as for `restore` |
+
+A question that waits is declined in the session like any other (capture-and-review §7). **A page in Notion isn't undone by the brain:** Notion keeps each page's version history, and the reply names the pages. An input isn't undone: it stays in its place until it is taken in.
+
+**Human output.** One line for the run (`The catch-up for 2026-12-10 06:30 (run-7k2m9q4x): complete.`, with the reason when there is one), then one section each for what isn't empty: `Notes changed`, `Notion pages written`, `Questions left`, `Not taken in`, `To undo`. A note is `<type> <id>` with ` "<title>"` when shown whole; a withheld one adds `, title withheld`. A run with no commit, no page, no question and nothing left says `It changed nothing.`
+
+**The limits.** A commit is the run's by its time, so a commit made in the window by someone else (on another computer, then pulled) is counted as the run's, and a commit with a wrong clock is missed. A run that stopped half way shows what it committed and what its ledger left open; what it wrote and didn't commit is in no commit, and `status` names it (`backup`, §5.2). macOS and Windows: no difference.
+
+Errors: `USAGE` (`--run` with no value), `UNKNOWN_ID`.
 
 ---

@@ -9,6 +9,7 @@ import { waitingCaptures } from "./captures.ts";
 import { BrainError } from "./errors.ts";
 import { modulesOf } from "./modules.ts";
 import { scanNotes, type Note } from "./notes.ts";
+import { notionTokenStatus } from "./notion-token.ts";
 import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
 import { logLinesOf, unattendedRuns } from "./runs.ts";
@@ -94,6 +95,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
     briefs: briefsNotWritten(context.notes ?? (await scanNotes(root)).notes),
+    notionToken: await notionTokenStatus(root, config, context.store, env),
   };
   return { input, attention: attentionOf(input), all: fingerprinted(input) };
 }

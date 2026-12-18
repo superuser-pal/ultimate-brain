@@ -445,6 +445,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "token": { "description": "The name of the token the brain's program uses for its own Notion reads and property writes, in each computer's secure store (decision 0169, cli.md §5.57); never the token itself.", "const": "notion-token" },
         "template_version": {
           "description": "The number of the last Notion migration the user's space includes (decision 0078, spec/setup.md §9). Absent: unknown.",
           "type": "string",
@@ -514,6 +515,16 @@
         "review_sections": {
           "type": "boolean",
           "description": "Review has the Decided property (migration 0013 or a fresh setup, decision 0055): a Review row from a source is rendered as a page with one section per change. Absent or false: the row keeps the old layout (Proposed property with the detail, Your call, What to fix). A row published before keeps its layout either way."
+        },
+        "properties": {
+          "description": "The local binding of the product's properties to your space (spec/cli/notion-check.md §5.56.5): database key, then property key (notion/manifest.json), then the property's id in your space, so a field renamed or translated in Notion keeps its key and owner. Never in the manifest.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          }
         },
         "review_format": {
           "enum": [1, 2],

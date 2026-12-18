@@ -23,10 +23,13 @@ export const GMAIL_TOOLS = {
   label_thread: { write: true, props: { threadId: STRING, labelIds: { type: "array", items: STRING } }, description: "Adds labels to a thread" },
 };
 
-export const CREATE_DATABASE = "API-create-a-data-source";
+export const CREATE_DATABASE = "notion-create-database";
+export const CREATE_DATA_SOURCE = "API-create-a-data-source";
+export const NO_NEW_DATABASE = "400 validation_error: Creating new databases with data sources is not supported in this endpoint for API version 2025-09-03 and later. Use the Create Database API instead.";
 export const SYNTHETIC_NOTION_TOOLS = {
   ...TOOLS,
-  [CREATE_DATABASE]: { props: { parent: OBJECT, title: { type: "array" }, properties: OBJECT }, description: "Create a database with its data source under a page (parent: { page_id })" },
+  [CREATE_DATABASE]: { props: { parent: OBJECT, title: { type: "array" }, properties: OBJECT }, description: "Creates a new Notion database, initial data source, and initial view with the specified properties, under a page (parent: { page_id })" },
+  [CREATE_DATA_SOURCE]: { props: { parent: OBJECT, title: { type: "array" }, properties: OBJECT }, description: "Create a data source" },
   "API-query-data-source": { ...TOOLS["API-query-data-source"], props: { ...TOOLS["API-query-data-source"].props, filter_properties: { type: "array", items: STRING, description: "The ids of the properties to return" } } },
 };
 
@@ -250,8 +253,9 @@ const WRITES = new Set(["API-patch-page", "API-post-page", "API-move-page", "API
 const WAITING = new Set(["New", "Ready"]);
 const brainStatus = ({ properties }) => { const p = properties?.["Brain Status"]; return (p?.select ?? p?.status)?.name; };
 
-export function withDatabases(tools, { databases = [], nothingWaits = false }, record = () => {}) {
+export function withDatabases(tools, { databases = [], nothingWaits = false, create: failing = null, byHand = null }, record = () => {}) {
   const held = [...databases];
+  let creates = 0;
   const pageOf = (database, row, only = null) => {
     const names = only ?? Object.keys(database.properties);
     return {
@@ -269,6 +273,14 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
     record({ server: "notion", tool: CREATE_DATABASE, write: true, asked: { title, parent } });
     if (!parent) throw invalid("parent.page_id should be defined");
     await tools.call("API-retrieve-a-page", { page_id: parent });
+    creates += 1;
+    if (failing === "refused") {
+      if (byHand && !held.some((d) => d.id === byHand.id)) {
+        held.push({ ...byHand, title, parent, properties: { Name: { id: "title", type: "title" } }, rows: [] });
+        record({ server: "notion", tool: "by-hand", made: { id: byHand.id, title, parent } });
+      }
+      throw invalid("the database could not be made under this page.");
+    }
     const properties = Object.fromEntries(Object.entries(args.properties ?? {}).map(([name, p], i) => {
       const type = p?.type ?? Object.keys(p ?? {})[0] ?? "rich_text";
       return [name, { id: type === "title" ? "title" : `p${i}`, type }];
@@ -276,6 +288,7 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
     const made = { id: randomUUID(), source: randomUUID(), title, parent, properties, rows: [] };
     held.push(made);
     record({ server: "notion", tool: CREATE_DATABASE, created: { id: made.id, title, parent } });
+    if (failing === "late" && creates === 1) throw new Error("no reply in 60 s");
     return databaseOf(made);
   }
 
@@ -289,11 +302,20 @@ export function withDatabases(tools, { databases = [], nothingWaits = false }, r
   async function call(name, raw) {
     const args = parsed(raw);
     if (name === CREATE_DATABASE) return create(args);
+    if (name === CREATE_DATA_SOURCE) {
+      record({ server: "notion", tool: CREATE_DATA_SOURCE, write: true, asked: { title: plainTitle(args.title), parent: args.parent?.page_id ?? null } });
+      throw new Error(NO_NEW_DATABASE);
+    }
     if (name === "API-post-search") {
       const found = await tools.call(name, args);
       const words = String(args.query ?? "").toLowerCase();
       const own = args.filter?.value === "page" ? [] : held.filter((d) => d.title.toLowerCase().includes(words)).map(args.filter?.value === "data_source" ? sourceOf : databaseOf);
       return { ...found, results: [...found.results, ...own] };
+    }
+    if (name === "API-get-block-children") {
+      const reply = await tools.call(name, args);
+      const own = held.filter((d) => bare(d.parent) === bare(args.block_id)).map((d) => ({ object: "block", id: d.id, type: "child_database", child_database: { title: d.title }, parent: { type: "page_id", page_id: d.parent }, has_children: false, in_trash: false }));
+      return { ...reply, results: [...(reply.results ?? []), ...own] };
     }
     const ids = [args.page_id, args.block_id, args.database_id, args.data_source_id, args.parent?.database_id, args.parent?.data_source_id, args.parent?.page_id].filter(Boolean).map(bare);
     const database = held.find((d) => [d.id, d.source, ...d.rows.map((r) => r.id)].some((id) => ids.includes(bare(id))));
