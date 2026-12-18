@@ -219,7 +219,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **From [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §1 and §3 (2026-12-16):** the manifest also holds each view and page section the product ships, with a fixed key. What isn't in it is the user's. Tests: a view and a property of the user's are reported as theirs, never as drift; a migration that would remove or replace a view or tab names any the user added and asks first, with a check for 0031's step that deletes two Home tabs. What the connection in use can't read of a view is reported as not checked.
 **Acceptance:** the manifest equals today's design (a test); a property added to the manifest reaches every generated table in one command; the test that compares a skill's table with the spec's is replaced by the generated one; a snapshot with a missing property is reported by name; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-268 · Incremental pull: read only the Notion rows edited since the last pull · `todo`
+### CC-268 · Incremental pull: read only the Notion rows edited since the last pull · `in progress`
 **Release:** 0.22.0
 **Changelog:** a sync or catch-up reads only the Notion rows changed since the last pull, so a brain with many rows syncs faster and cheaper.
 **Moved:** from after 1.0 (0106 §9) to 0.22.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §9 (2026-12-10): the incremental pull is part of sync in code; it is built after CC-529's spike says which path reads Notion; this row's rules are unchanged. The Held line below is history.
