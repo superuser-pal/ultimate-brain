@@ -63,8 +63,9 @@ async function stopApply(b: Bench, planPath: string, verified: unknown, stop: (r
   const opened = await openBrain({ brainFlag: b.dir, env: {} });
   const workspace = await Workspace.open(opened);
   const plan = parsePlan(JSON.parse(await readFile(planPath, "utf8")));
-  const resumed = requireApplicable(plan.binding!, await readPull(opened.root), PLAIN, workspace);
-  const keep = planRunSaver(opened.root, plan.binding!.snapshot!);
+  const pulled = await readPull(opened.root);
+  const resumed = requireApplicable(plan.binding!, pulled, PLAIN, workspace);
+  const keep = planRunSaver(opened.root, plan.binding!.snapshot!, pulled, plan.binding!.id);
   let saves = 0;
   await assert.rejects(applyBoundPlan(workspace, {
     plan, id: plan.binding!.id, now: new Date(NOW), recordOnly: false, skipConflicted: false, dryRun: false, verified: parseVerified(verified), hold: [], resumed,

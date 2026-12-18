@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { hostname } from "node:os";
 import { join } from "node:path";
 
 import { BrainError } from "./errors.ts";
@@ -6,7 +8,8 @@ import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { isRecord } from "./input.ts";
 import { databaseId, modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { RUNS_DIR } from "./run-log.ts";
+import { withRecordsLock } from "./records-lock.ts";
+import { processAlive, RUNS_DIR } from "./run-log.ts";
 import { formatTimestamp, normalizeTimestamp } from "./time.ts";
 import { brainLabel, hashOf } from "./weekly-state.ts";
 import { textHash } from "./wording.ts";
@@ -17,6 +20,7 @@ export const PULL_LIMIT_MS = 3 * 3_600_000;
 
 export interface Outcome { result: string; reason?: string; proposal?: string }
 export interface ApplyOptions { record_only: boolean; skip_conflicted: boolean }
+export interface Attempt { id: string; pid: number; host: string }
 export interface PlanRun {
   id: string;
   options: ApplyOptions;
@@ -24,6 +28,7 @@ export interface PlanRun {
   finished: string | null;
   items: Record<string, Outcome>;
   notes: Record<string, string>;
+  attempt?: Attempt;
 }
 export interface CutOffDatabase { id: string; whole: string }
 export interface CutOff { at: string; databases: Record<string, CutOffDatabase> }
@@ -72,7 +77,8 @@ function isPlanRun(value: unknown): value is PlanRun {
   return isRecord(value) && isHash(value.id) && isRecord(value.options) && typeof value.options.record_only === "boolean" && typeof value.options.skip_conflicted === "boolean"
     && isTime(value.started) && (value.finished === null || isTime(value.finished))
     && isRecord(value.items) && Object.values(value.items).every(isOutcome)
-    && isRecord(value.notes) && Object.values(value.notes).every(isHash);
+    && isRecord(value.notes) && Object.values(value.notes).every(isHash)
+    && (value.attempt === undefined || (isRecord(value.attempt) && typeof value.attempt.id === "string" && Number.isInteger(value.attempt.pid) && typeof value.attempt.host === "string"));
 }
 
 function isCutOff(value: unknown): value is CutOff {
@@ -106,36 +112,58 @@ export async function writePull(root: string, pull: Pull): Promise<void> {
   await atomicWriteFile(root, PULL_PATH, `${JSON.stringify(pull, null, 2)}\n`);
 }
 
-export async function recordSnapshot(root: string, snapshot: { as_of: string; read_from: string; digest: string }): Promise<void> {
-  const before = await readPull(root);
-  await writePull(root, {
-    version: 1,
-    snapshot: { digest: snapshot.digest, as_of: snapshot.as_of, read_from: snapshot.read_from },
-    published_at: before.state === "read" ? before.pull.published_at : null,
-    plans: [],
-    ...(before.state === "read" && before.pull.cut_off !== undefined ? { cut_off: before.pull.cut_off } : {}),
+export function recordSnapshot(root: string, snapshot: { as_of: string; read_from: string; digest: string }): Promise<void> {
+  return withRecordsLock(root, PULL_PATH, async () => {
+    const before = await readPull(root);
+    await writePull(root, {
+      version: 1,
+      snapshot: { digest: snapshot.digest, as_of: snapshot.as_of, read_from: snapshot.read_from },
+      published_at: before.state === "read" ? before.pull.published_at : null,
+      plans: [],
+      ...(before.state === "read" && before.pull.cut_off !== undefined ? { cut_off: before.pull.cut_off } : {}),
+    });
   });
 }
 
-export async function recordPublication(root: string, now: Date): Promise<void> {
-  const before = await readPull(root);
-  if (before.state === "read") await writePull(root, { ...before.pull, published_at: formatTimestamp(now) });
+export function recordPublication(root: string, now: Date): Promise<void> {
+  return withRecordsLock(root, PULL_PATH, async () => {
+    const before = await readPull(root);
+    if (before.state === "read") await writePull(root, { ...before.pull, published_at: formatTimestamp(now) });
+  });
 }
 
 export type SavePlanRun = (run: PlanRun) => Promise<void>;
+
+const otherApply = () => new BrainError("PLAN_STALE", "Another sync apply is applying this plan: let it end, then run the same command to see its outcomes or resume it", { reason: "OTHER_APPLY" });
+const entryText = (pull: Pull, id: string): string | null => {
+  const entry = pull.plans.find((run) => run.id === id);
+  return entry === undefined ? null : JSON.stringify(entry);
+};
 
 export function appliedWhole(run: PlanRun): boolean {
   return run.finished !== null && Object.values(run.items).every((item) => item.result !== "skipped" && item.result !== "failed");
 }
 
-export function planRunSaver(root: string, digest: string, cutOff?: CutOff): SavePlanRun {
-  return async (run) => {
+export function planRunSaver(root: string, digest: string, pulled: PullState, id: string, cutOff?: CutOff): SavePlanRun {
+  const seenPlans = pulled.state === "read" ? pulled.pull.plans : [];
+  const seenLast = seenPlans.at(-1)?.id ?? null;
+  let last = pulled.state === "read" ? entryText(pulled.pull, id) : null;
+  const attempt: Attempt = { id: randomBytes(8).toString("hex"), pid: process.pid, host: hostname() };
+  return (run) => withRecordsLock(root, PULL_PATH, async () => {
     const before = await readPull(root);
     if (before.state !== "read" || before.pull.snapshot.digest !== digest) throw new BrainError("PLAN_OTHER_SNAPSHOT", `A newer pull replaced this plan's while it was being applied: ${PULL_AGAIN}`);
-    const known = before.pull.plans.some((entry) => entry.id === run.id);
-    const plans = known ? before.pull.plans.map((entry) => (entry.id === run.id ? run : entry)) : [...before.pull.plans, run];
-    await writePull(root, { ...before.pull, plans, ...(cutOff !== undefined && appliedWhole(run) ? { cut_off: cutOff } : {}) });
-  };
+    if (entryText(before.pull, run.id) !== last) throw otherApply();
+    if (last === null && (before.pull.plans.at(-1)?.id ?? null) !== seenLast) throw new BrainError("PLAN_STALE", "Another plan of the same pull was started while this one was checked: run brain sync plan again on the same snapshot", { reason: "BASELINE_CHANGED" });
+    const saved: PlanRun = { ...run, attempt };
+    const known = last !== null;
+    await writePull(root, { ...before.pull, plans: known ? before.pull.plans.map((entry) => (entry.id === run.id ? saved : entry)) : [...before.pull.plans, saved], ...(cutOff !== undefined && appliedWhole(run) ? { cut_off: cutOff } : {}) });
+    last = JSON.stringify(saved);
+  });
+}
+
+export function appliedElsewhere(run: PlanRun): boolean {
+  const attempt = run.attempt;
+  return attempt !== undefined && run.finished === null && attempt.host === hostname() && attempt.pid !== process.pid && processAlive(attempt.pid);
 }
 
 export function compactDatabaseId(id: string): string {
@@ -281,6 +309,7 @@ export function requireApplicable(binding: Binding, pulled: PullState, options: 
   const run = plans[at]!;
   if (fullyApplied(run)) throw new BrainError("PLAN_APPLIED", `This plan was fully applied at ${run.finished}: its outcomes stand, and a new edit needs a new pull`, { plan: run.id, finished: run.finished });
   if (at !== plans.length - 1) throw new BrainError("PLAN_STALE", "A later plan of the same pull was started: use that one", { reason: "OTHER_PLAN" });
+  if (appliedElsewhere(run)) throw otherApply();
   if (run.options.record_only !== options.record_only || run.options.skip_conflicted !== options.skip_conflicted) throw planInvalid("OTHER_OPTIONS", "This plan was started with other options: run it with the same --record-only and --skip-conflicted", { options: run.options });
   return run;
 }
