@@ -1639,18 +1639,18 @@ test("on Windows, each spelling of the brain's path an agent's shell reads is a 
   for (const c of ["cat /c/work/a.md", 'cat "C:\\work\\a.md"', `cat ${slashes}-other/a.md`, `cat ${gitBash}-other/a.md`, `cat ${brain}/log/2026-12.md`]) assert.equal(kind(c), "other", c);
 });
 
-test("a scenario can be reported for one agent and block for the other: catch-up-unattended in Codex until 0.20.0 (CC-470)", () => {
+test("a scenario can be reported for one agent and block for the other: catch-up-unattended in Codex until 0.23.0 (CC-470, CC-552)", () => {
   const s = scenarios().find((x) => x.id === "catch-up-unattended");
-  assert.deepEqual(s.blockingSince, { codex: "0.20.0" });
-  assert.equal(blocks(s, "0.19.0", "codex"), false);
-  assert.equal(blocks(s, "0.19.0", "claude"), true, "Claude Code's stays blocking");
-  assert.equal(blocks(s, "0.20.0", "codex"), true);
+  assert.deepEqual(s.blockingSince, { codex: "0.23.0" });
+  assert.equal(blocks(s, "0.22.0", "codex"), false);
+  assert.equal(blocks(s, "0.22.0", "claude"), true, "Claude Code's stays blocking");
+  assert.equal(blocks(s, "0.23.0", "codex"), true);
   const fail = [{ n: 1, ok: false, checks: [{ name: "row_status", ok: false, read: "Ready" }] }];
   const runs = { "catch-up-unattended": { codex: fail } };
   const results = assembleResults({ identity: laneIdentity, plan: "once", agents: ["claude", "codex"], started: 0, now: 0, all: [s], torun: [s], skipped: {}, runs, sessions: {}, reported: {} });
   assert.equal(results.scenarios[0].agents.codex.blocking, false);
   assert.deepEqual(runOutcome(results), { failed: false, incomplete: false, aborted: false }, "Codex's failure is reported, not counted");
-  assert.match(renderResults(results), /\| catch-up-unattended \| — \| fail 0\/1 \(reported until 0\.20\.0\) \|/);
+  assert.match(renderResults(results), /\| catch-up-unattended \| — \| fail 0\/1 \(reported until 0\.23\.0\) \|/);
   runs["catch-up-unattended"].claude = fail;
   assert.equal(runOutcome(assembleResults({ identity: laneIdentity, plan: "once", agents: ["claude", "codex"], started: 0, now: 0, all: [s], torun: [s], skipped: {}, runs, sessions: {}, reported: {} })).failed, true, "Claude Code's failure blocks");
   const trust29 = scenarios().find((x) => x.id === "trust-29");

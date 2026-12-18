@@ -258,7 +258,7 @@ export function requireNothingPublishedSince(pull: Pull, matched: readonly Note[
 export function baselineOf(workspace: Workspace, compared: readonly string[], plans: readonly PlanRun[]): string {
   const hashes = (notes: ReadonlyArray<readonly [string, Note | undefined]>) => Object.fromEntries(notes.map(([id, note]) => [id, note === undefined ? null : textHash(note.raw)]));
   const byId = new Map(workspace.notes.map((note) => [note.id, note]));
-  const pending = workspace.notes.filter((note) => note.type === "proposal" && ["notion_correction", "tracked_task"].includes(String(note.attributes.kind)) && note.attributes.status === "pending");
+  const pending = workspace.notes.filter((note) => note.type === "proposal" && ["notion_correction", "tracked_task", "orphan"].includes(String(note.attributes.kind)) && note.attributes.status === "pending");
   return jsonHash({ notes: hashes(compared.map((id) => [id, byId.get(id)] as const)), pending: hashes(pending.map((note) => [note.id, note] as const)), plan: plans.at(-1)?.id ?? null });
 }
 

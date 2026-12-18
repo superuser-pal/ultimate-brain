@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { assertNoProblems, escapePointer, isRecord, type InputProblem } from "./input.ts";
 import { compareCodePoints } from "./notes.ts";
+import { cappedReply } from "./notion-read.ts";
 import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
 import { propertyLabels } from "./notion-manifest.ts";
@@ -192,7 +193,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       continue;
     }
     if (!isReply(input.value)) { problems.push({ pointer: at, message: "is neither a Notion query reply (\"object\": \"list\" with results) nor a rows file ({ \"rows\": [...] } only)" }); continue; }
-    const more = input.value.has_more === true;
+    const more = input.value.has_more === true || cappedReply(input.value);
     const name = replyName(input.path);
     if (name !== undefined) reads.addNamed(name, more);
     if (input.modified < readFrom) readFrom = input.modified;

@@ -6,10 +6,11 @@ import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } f
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { interruptedWrite } from "../lib/journal.ts";
+import { notionAccess } from "../lib/notion-access.ts";
 import {
   changeOwner, createLock, LOCK_PATH, lockIsLive, lockOf, lockText, newRunId, readRunLog, removeLockIf, unreadableLockIsHeld, updateRunLog, type Lock, type Run, type RunLog,
 } from "../lib/run-log.ts";
-import { makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
+import { codexRunPrompt, makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
 import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
@@ -152,6 +153,8 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   }
 }
 
+export const CODEX_NEEDS_TOKEN = "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself.";
+
 async function markDied(root: string, lock: Lock, now: Date): Promise<void> {
   for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
   await updateRunLog(root, lock.job, (log) => ({
@@ -175,6 +178,7 @@ function recordOf(outcome: Ended): Partial<Run> {
     out.says = outcome.says ?? "";
   }
   if (outcome.outcome === "waiting") out.says = outcome.says ?? "";
+  if (outcome.reason === "notion-token") out.says = outcome.says ?? "";
   if (outcome.reason !== undefined) out.reason = outcome.reason;
   if (outcome.exit !== undefined) out.exit = outcome.exit;
   if (outcome.paths !== undefined) out.paths = outcome.paths;
@@ -230,6 +234,9 @@ async function preflight(context: CommandContext, setting: ScheduleObject, job: 
   if (notAllowed !== undefined) return { outcome: "not-run", reason: "skill-not-allowed", skill: notAllowed };
   const executable = await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH);
   if (executable === null) return { outcome: "failed", reason: "agent-not-found" };
+  if (setting.agent === "codex" && (await notionAccess(root, context.brain!.config as Record<string, unknown>, context.environment.secureStore, env)).path === "agent") {
+    return { outcome: "failed", reason: "notion-token", says: CODEX_NEEDS_TOKEN };
+  }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {
     const store = context.environment.secureStore ?? systemStore(platformOf(env), env);
@@ -253,7 +260,7 @@ async function launch(context: CommandContext, setting: ScheduleObject, job: Job
   const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
   if (folder === null) return null;
   const command = agentCommand({
-    agent: setting.agent, executable, model: setting.model, prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : JOBS[job].prompt, ...(budget === undefined ? {} : { budget }),
+    agent: setting.agent, executable, model: setting.model, prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), ...(budget === undefined ? {} : { budget }),
     limits: folder.limits, folders: [folder.files, weekly],
   });
   try {

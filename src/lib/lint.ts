@@ -484,7 +484,7 @@ function proposalStatusProblem(a: Record<string, unknown>): string | null {
   const stale = a.closed_reason === "stale";
   if (a.closed_reason !== undefined && status !== "closed") return "closed_reason is only allowed on a closed proposal";
   if (a.closed_reason === "withdrawn") {
-    if (a.kind !== "notion_correction" && a.kind !== "tracked_task") return "closed_reason withdrawn is only allowed on a notion_correction or a tracked_task";
+    if (a.kind !== "notion_correction" && a.kind !== "tracked_task" && a.kind !== "orphan") return "closed_reason withdrawn is only allowed on a notion_correction, a tracked_task or an orphan";
     return action === undefined ? null : `a withdrawn proposal has no decision, found ${String(action)}`;
   }
   if (a.closed_reason === "undone") {

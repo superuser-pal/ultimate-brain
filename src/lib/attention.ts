@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 
 import type { BackupFacts, BackupKey } from "./backup.ts";
+import { briefWarnings, type BriefNotWritten } from "./brief-failure.ts";
 import { isRecord } from "./input.ts";
 import type { Orphan } from "./kept-orphans.ts";
 import { leftOutWords } from "./inputs-counts.ts";
@@ -48,6 +49,7 @@ export interface AttentionInput {
   packs: readonly PackStatus[];
   captures: readonly string[] | null;
   orphanedTasks?: readonly Orphan[] | null;
+  briefs?: readonly BriefNotWritten[];
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
   notionToken?: NotionTokenStatus | null;
@@ -60,7 +62,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
 
 const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*|run-review:.*)$/;
 const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*|notion-token)$/;
-const FACTS_ONLY = /^backup-ahead$/;
+const FACTS_ONLY = /^(backup-ahead|brief-not-written:.*)$/;
 
 export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
 
@@ -74,6 +76,7 @@ const PROBLEM_WORDS: Record<string, string> = {
   "run-folder": "couldn't make its working folders on this computer, or ~/.ultimate-brain/weekly holds a .claude folder",
   "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
   "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
+  "notion-token": "didn't start: a scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself",
   "state-unreadable": "didn't start: it couldn't read the brain's state; check the brain in a session",
 };
 
@@ -221,6 +224,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
     const titles = orphans.slice(0, 3).map((orphan) => `"${orphan.title ?? "(no title)"}"`).join(", ") + (orphans.length > 3 ? ` and ${orphans.length - 3} more` : "");
     add("tasks-orphaned", `${orphans.length} task${orphans.length === 1 ? "" : "s"} the brain kept for Notion ${orphans.length === 1 ? "waits" : "wait"} for a note that was never saved (${titles}): in a session, say "drop it" to let ${orphans.length === 1 ? "it" : "them"} go.`, orphans.map((orphan) => orphan.key));
   }
+  for (const brief of briefWarnings(input.briefs ?? [])) add(brief.key, brief.message, brief.facts);
   return out;
 }
 

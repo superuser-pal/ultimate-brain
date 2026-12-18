@@ -58,6 +58,10 @@ export function limitsFor(files: string, launcher: Launcher = thisLauncher()): L
   return { permissions, hooks: { PostToolUse: [{ matcher: NOTION_TOOLS, hooks: [hook] }] } };
 }
 
+export const TOKEN_UNREADABLE = "If it stops with NOTION_TOKEN_NOT_IN_USE, read nothing through your agent, and end with Run outcome: waiting. Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set.";
+
+const DROP_FOLDER = "List the drop folder with brain inputs list, without --only or --file, never with ls.";
+
 export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "files" | "replies" | "hooked">): string {
   if (!folder.hooked) return prompt;
   const notion = pathsOf(folder.files).join(folder.files, "notion");
@@ -66,8 +70,19 @@ export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "fil
     `Copy each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>.`,
     "Never write a reply with the file tools.",
     job === "catch-up"
-      ? "List the drop folder with brain inputs list, without --only or --file, never with ls."
+      ? DROP_FOLDER
       : `Your pull folder is ${folder.files}: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.`,
+  ];
+  return `${prompt}. ${lines.join(" ")}`;
+}
+
+export function codexRunPrompt(job: Job, prompt: string, files: string): string {
+  const pull = pathsOf(files).join(files, "pull", "snapshot.json");
+  const lines = [
+    `Notion's databases are read by the product: run brain sync pull --output ${pull}${job === "catch-up" ? " --catch-up" : ""}, and never save, copy or retype a Notion reply yourself.`,
+    "If it stops with NOTION_READ_INCOMPLETE, nothing read in it counts: plan and publish nothing from it, and name the database in the run's report.",
+    TOKEN_UNREADABLE,
+    ...(job === "catch-up" ? [DROP_FOLDER] : []),
   ];
   return `${prompt}. ${lines.join(" ")}`;
 }

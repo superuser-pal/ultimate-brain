@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { attentionOf, fingerprinted, prerequisitesOf, type Attention, type AttentionInput, type AttentionWarning } from "./attention.ts";
 import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
+import { briefsNotWritten } from "./brief-failure.ts";
 import { waitingCaptures } from "./captures.ts";
 import { BrainError } from "./errors.ts";
 import { orphanedTasks } from "./kept-orphans.ts";
 import { modulesOf } from "./modules.ts";
-import { scanNotes } from "./notes.ts";
+import { scanNotes, type Note } from "./notes.ts";
 import { notionTokenStatus } from "./notion-token.ts";
 import { packsOf } from "./pack.ts";
 import { expandPath, linkedRepos, workTreeTop } from "./repos.ts";
@@ -37,7 +38,7 @@ export interface AttentionContext {
   branch?: Awaited<ReturnType<typeof branchCheck>>;
   schedule?: ScheduleFacts;
   version?: VersionResult;
-  noteIds?: ReadonlySet<string>;
+  notes?: readonly Note[];
 }
 
 export interface Collected {
@@ -74,6 +75,8 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
   const attempt = await weeklyAttempt(root);
   const unfinished = attempt !== null && now.getTime() - Date.parse(attempt.started) > 2 * 3_600_000 ? attempt : null;
   const repos = await Promise.all(linkedRepos(config).map(async (repo) => ({ name: repo.name, path: repo.path, found: (await workTreeTop(expandPath(repo.path, home))) !== null })));
+  const notes = context.notes ?? (await scanNotes(root)).notes;
+  const noteIds = new Set(notes.map((note) => note.id));
   const input: AttentionInput = {
     config,
     ...(context.host === undefined ? {} : { host: context.host }),
@@ -92,18 +95,12 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     tasksStatusNote: context.tasksStatusNote ?? null,
     packs: await packsOf({ root, config }, now),
     captures: await waitingCaptures(root, home),
-    orphanedTasks: modulesOf(config).tasks ? await orphanedTasks(root, await noteLookup(root, context.noteIds), now) : [],
+    orphanedTasks: modulesOf(config).tasks ? await orphanedTasks(root, async (id) => noteIds.has(id), now) : [],
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),
+    briefs: briefsNotWritten(notes),
     notionToken: await notionTokenStatus(root, config, context.store, env),
   };
   return { input, attention: attentionOf(input), all: fingerprinted(input) };
 }
 
-async function noteLookup(root: string, given: ReadonlySet<string> | undefined): Promise<(id: string) => Promise<boolean>> {
-  let ids = given;
-  return async (id) => {
-    ids ??= new Set((await scanNotes(root)).notes.map((note) => note.id));
-    return ids.has(id);
-  };
-}

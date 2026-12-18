@@ -10,7 +10,7 @@ import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
-import { limitsFor, runPrompt } from "../src/lib/run-folder.ts";
+import { codexRunPrompt, limitsFor, runPrompt, TOKEN_UNREADABLE } from "../src/lib/run-folder.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
@@ -21,6 +21,7 @@ const exec = promisify(execFile);
 const CLAUDE_MODEL = "claude-sonnet-5-5";
 const CODEX_MODEL = "gpt-5.2-codex";
 const HOST = "this-host";
+const PROGRAM_READS = "http://127.0.0.1:9/v1";
 
 const iso = (year: number, month: number, day: number, hour: number, minute: number) => new Date(year, month - 1, day, hour, minute).toISOString().replace(/\.\d{3}Z$/, "Z");
 const BOUND = iso(2026, 11, 20, 12, 0);
@@ -51,8 +52,8 @@ async function world(context: TestContext, options: { agent?: "claude" | "codex"
   for (const [key, value] of [["user.name", "Test"], ["user.email", "test@example.invalid"], ["commit.gpgsign", "false"]]) await git(dir, "config", key!, value!);
   await git(dir, "add", "-A");
   await git(dir, "commit", "-q", "-m", "start");
-  const w = { dir, home, bin, env: { PATH: bin, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents") } as NodeJS.ProcessEnv };
   const agent = options.agent ?? "claude";
+  const w = { dir, home, bin, env: { PATH: bin, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents"), ...(agent === "codex" ? { UB_TEST_NOTION_API: PROGRAM_READS } : {}) } as NodeJS.ProcessEnv };
   const installed = await cli(w, ["schedule", "install", options.job ?? "catch-up", "--agent", agent, "--model", agent === "claude" ? CLAUDE_MODEL : CODEX_MODEL, ...(options.extra ?? [])], { now: BOUND });
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   await git(dir, "add", "-A");
@@ -1050,8 +1051,8 @@ test("the run ledger: another failure keeps its reason, and a waiting run its qu
 test("codex gets every variable of the run's environment, and the weekly review's Claude Code budget comes from settings.weekly.max_usd", async (context) => {
   const codex = await world(context, { agent: "codex" });
   const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
-  await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
-  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", "catch up unattended"]);
+  const codexRun = await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", codexRunPrompt("catch-up", "catch up unattended", join(runFolderOf(codexRun.json.data.run.id), "files"))]);
 
   const weekly = await world(context, { job: "weekly-review", extra: ["--max-budget-usd", "1.5"] });
   const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
@@ -1072,7 +1073,7 @@ test("a real agent process reads UB_RUN_SLOT back from its environment, under ea
       await writeFile(join(bin, agentName), "#!/bin/sh\necho \"Run outcome: waiting. slot $UB_RUN_SLOT job $UB_RUN_JOB\"\n");
       await chmod(join(bin, agentName), 0o755);
     }
-    const env: NodeJS.ProcessEnv = { ...process.env, PATH: bin, UB_SCHEDULE_PLATFORM: windows ? "win32" : "darwin" };
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: bin, UB_SCHEDULE_PLATFORM: windows ? "win32" : "darwin", UB_TEST_NOTION_API: PROGRAM_READS };
     const ran = await runDue(w, iso(2026, 11, 21, 8, 0), { env });
     assert.equal(ran.json.data.run.outcome, "waiting", `${agentName}: ${JSON.stringify(ran.json)}`);
     assert.equal(ran.json.data.run.says, `slot ${SLOT_21} job catch-up`, agentName);
@@ -1185,4 +1186,51 @@ test("Notion unreachable, or a write left unsettled, earns the retry; an expired
   const checked = (await runLogOf(held)).runs.at(-1);
   assert.equal(checked.check, "outside");
   assert.equal((await runDue(held, iso(2026, 11, 21, 9, 15), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }).process })).json.data.done, "nothing-due", "held for your review");
+});
+
+test("a scheduled Codex job with no Notion token the program can use doesn't start, and says why once (CC-552)", async (context) => {
+  const sentence = "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself.";
+  const agent = fakeAgent({ stdout: "Run outcome: complete. Done.\n" });
+  const w = await world(context, { agent: "codex" });
+  const withoutToken = { ...w.env, UB_TEST_NOTION_API: "" };
+  const run = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process, env: withoutToken })).json.data.run;
+  assert.deepEqual([run.outcome, run.reason, run.says], ["failed", "notion-token", sentence]);
+  assert.equal(agent.calls.length, 0, "Codex isn't started");
+  await assert.rejects(access(join(w.dir, "_runs", "lock")), "the lock is released");
+  const runs = (await runLogOf(w)).runs;
+  assert.equal(runs.length, 1, "one run recorded for the job");
+  assert.deepEqual([runs[0].outcome, runs[0].reason, runs[0].says, typeof runs[0].ended], ["failed", "notion-token", sentence, "string"]);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5), env: withoutToken })).json.data;
+  const problems = status.attention.warnings.filter((warning: any) => warning.key === "run-problem:catch-up").map((warning: any) => warning.message);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^The catch-up at .+ didn't start: a scheduled run in Codex reads Notion with your token\. Without it, schedule with Claude Code, or say catch up yourself\.$/);
+
+  const saved = await world(context, { agent: "codex" });
+  const config = JSON.parse(await readFile(join(saved.dir, "brain.json"), "utf8"));
+  config.notion.token = "notion-token";
+  await writeFile(join(saved.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  const env = { ...saved.env, UB_TEST_NOTION_API: "" };
+  assert.equal((await runDue(saved, iso(2026, 11, 21, 8, 0), { agent: agent.process, env, store: store(null) })).json.data.run.reason, "notion-token", "a token named but not on this computer");
+  const ran = (await runDue(saved, iso(2026, 11, 22, 8, 0), { agent: agent.process, env, store: store(`ntn_${"a".repeat(46)}`) })).json.data.run;
+  assert.equal(ran.outcome, "complete", "a token in the store lets the run start");
+  assert.equal(agent.calls.length, 1);
+  assert.equal(agent.calls[0]!.env.UB_TEST_NOTION_API ?? "", "", "the token isn't handed to Codex");
+  assert.ok(!JSON.stringify(agent.calls[0]!.command).includes("ntn_"));
+
+  const claude = await world(context);
+  const claudeRun = (await runDue(claude, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.equal(claudeRun.outcome, "complete", "a Claude Code job needs no Notion token");
+});
+
+test("a scheduled Codex run whose pull can't read the token is told to read nothing and end waiting, and is recorded so (CC-552)", async (context) => {
+  const w = await world(context, { agent: "codex" });
+  const ending = "Run outcome: waiting. Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set.";
+  assert.ok(TOKEN_UNREADABLE.includes(`read nothing through your agent, and end with ${ending}`));
+  const agent = fakeAgent({ stdout: `${ending}\n` }, undefined, undefined);
+  const ran = (await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run;
+  assert.ok(agent.calls[0]!.command.at(-1)!.includes(TOKEN_UNREADABLE), "the prompt says how the run ends");
+  assert.deepEqual([ran.outcome, ran.says], ["waiting", "Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set."]);
+  const status = (await cli(w, ["status"], { now: iso(2026, 11, 21, 8, 5) })).json.data;
+  assert.ok(status.attention.warnings.some((warning: any) => warning.key === "run-waiting:catch-up" && warning.message.includes("Notion couldn't be read")));
+  await assert.rejects(access(join(w.dir, "_runs", "lock")), "the lock is released");
 });

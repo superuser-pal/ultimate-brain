@@ -75,10 +75,10 @@ Input keys are the proposal fields of schema §11 except `id`, `type`, `created`
 **`finding`** (any kind, optional): the Ultimate Assistant finding key the proposal comes from (assistant.md §3.3); stored as given. Every proposal Ultimate Assistant writes has the `source` `agent:ultimate-assistant/<session>`, with or without `finding`; it is decided in the session like any other proposal (capture-and-review §7), and no proposal is published to Notion (§5.14.4).
 
 **`proposal settle`** (0072, assistant.md §6.4) records what the skill did with the `notion_writes` of `apply` or `sync apply` (§5.7). Input: `{ "settled": [ { "proposal": "prp-…", "result": "applied" | "stale" } ] }`. Each item, atomic per item:
-- a `notion_change` whose `status` is `approved` or `edited` becomes `applied` (`applied`), or `closed` with `closed_reason: stale` (`stale`); `updated` = today; logs `apply <prp-id> "<title>" result=<applied|closed>`;
+- a `notion_change` whose `status` is `approved` or `edited`, or from 0.22.0 an `orphan` `no_note` fixed `{trash: true}` (§5.7), becomes `applied` (`applied`), or `closed` with `closed_reason: stale` (`stale`); `updated` = today; logs `apply <prp-id> "<title>" result=<applied|closed>`;
 - already `applied` or `closed` → `skipped`, `ALREADY_TERMINAL`;
 - a result that would fail lint → `failed`, `INVALID_RESULT`, proposal unchanged;
-- any other kind, or a `notion_change` that is `pending` or `rejected` → `failed`, `NOT_AWAITING`; an unknown id → `failed`, `UNKNOWN_ID`.
+- any other kind or decision, or a `notion_change` or `orphan` that is `pending` or `rejected` → `failed`, `NOT_AWAITING`; an unknown id → `failed`, `UNKNOWN_ID`.
 
 `data` = `{ "settled": [ { "proposal": "…", "result": "applied" | "closed" | "skipped" | "failed", "reason"?: "…", "changed": ["…"] } ], "dry_run": false }`. Exit 1 if any item failed.
 

@@ -383,6 +383,7 @@ From 0.16.0 there is no Review database. A proposal (schema §11) is a file in `
 | Anything flagged unsure: an item's `unsure` flags, a note's `note_flags`, two values for one field (0090 §6's flags, kept) | — | **asked** in its part, before its yes | waits |
 | An edit to a brain-owned value found in Notion (0101 §4) | `notion_correction`, written by `sync apply` | not the ingest's: **asked** with the session's waiting questions, every correction as one question (§7.5) | waits |
 | The task that tracks an open question is finished, in the trash or unreadable in Notion (0101 §6) | `tracked_task`, written by `sync apply` | not the ingest's: **asked** with the session's waiting questions (§7.5) | waits |
+| A note whose page is gone from Notion, or a page whose note is gone from the brain (0.22.0, 0142 §9) | `orphan`, written by `sync apply` | not the ingest's: **asked** once with the session's waiting questions (§7.5) | waits |
 
 **What changes in `proposal new` (cli §5.6).** Each part's `review_notes` (§7.3) folds only what goes in with the part's yes: its new notes, its `add_to_note` items, its `add_link` items and its `update_fact` items with no `before`, those of its own `subject`. An `update_fact` with `before` and an `update_body` are no longer folded. Each is a proposal of its own, as `contradiction`, `supersede`, `merge`, `new_item` and `answer` already are. A folded item keeps its `unsure` and `repeat`, and a note its `note_flags`, as in 0.15.0.
 
@@ -476,6 +477,22 @@ The user answers Q1 "a", Q2 "a", part 1 "yes", and part 2 "later". The ingest th
   ```
 
   A task whose title isn't the question's (you renamed it) is named too (The task "Ask Sam about go-live" for …). For a task set to the dropped status the first line says "is Won't Do" (its status as read) and b is recommended; for a task in Notion's trash, "is in Notion's trash", and c is recommended; for a task the brain can't find at all, the first line is "I can't see this task any more (deleted, or no access)", with the same three options and c recommended. **a** with the answer in the user's words is `fix` with `{answer}`: the answer is recorded, the user's yes being the one an answer needs (0096 §3); "a" alone makes the skill ask for the answer in the same turn. **b** is `fix` with `{drop: true}`: the question is dropped. **c** is `reject`: the question stays open, and it isn't asked again while the task stays as it is (its last edit unchanged); for a task in the trash, c also unlinks it, so "track it" can give the question a new task; for a task the brain can't see, c keeps the link, since it may only be out of the integration's reach (the author's answer of 2026-11-16), and it isn't asked again while the page stays unreadable. **"Later"** records nothing (schema §11.2, cli §5.7).
+- **An orphan (0.22.0, CC-531, 0142 §9)** is one question per `orphan`, in group 2 after the tracked tasks, with its note's subject when it has a note:
+
+  ```
+  The page of the project "Site relaunch" is gone from Notion, or the brain can no longer reach it (in the trash, deleted, moved, or no longer shared with the brain). Its note is still in the brain.
+    a) archive the note too
+    b) publish it again: a new page
+    c) keep the note as it is (recommended: nothing is lost either way, and I won't ask again)
+  ```
+
+  ```
+  The page "Ana Ruiz" in People names a note (per-7q2m4k9x) that is gone from the brain.
+    a) move the page to Notion's trash
+    c) keep the page (recommended: I won't ask again)
+  ```
+
+  The question never says the page was deleted: a page the brain lost access to looks the same in a read, so its first line names both, and **c** stays the recommendation. **a** on a missing page is `fix` with `{archive: true}` and **b** `fix` with `{publish_again: true}`, each taken only once the brain's latest read of Notion is applied (cli §5.7); **a** on a missing note is `fix` with `{trash: true}`, written to Notion by the skill only after it reads the page (cli §5.7). **c** is `reject`: nothing changes, and the same page isn't asked about again. **"Later"** records nothing. An unattended run never answers it: it writes the question, and the weekly row counts it among what waits (schema §11.2, cli §5.14.2).
 - **Subjects (0098 §3).** A question's subject is the proposal's `subject`. One without it (written before 0.16.0, or by work that records none) gets one by §7.3's rule when it is asked; that is not written back. A round keeps the order of importance, and within it the questions on the same subject come together: they follow the first of them, in their own order. The subject's short view (§7.3, step 1) is shown once, before the first question on it in the round. A source's question shows each of its parts' views and stays in its place, and so does the corrections question. A `tracked_task` has no `subject`: its subject is its question's, by the same rule.
 - **A round** is at most **five** questions, taken in that order (a source's question counts as one, and so does the corrections question). Each question says what changes, quotes its passages, gives lettered options with the recommended one marked and one line on why, and accepts letters or the user's own words. "More" asks the next round. "Enough" stops, and the rest keeps waiting.
 - **Answers.**
@@ -563,6 +580,7 @@ What an unattended run does in each of these cases is in [cli.md](cli.md) §6.1,
 | Proposals waiting from earlier runs | asked in rounds of at most five (§7.5) |
 | An edit to a brain-owned value made in Notion | written by sync as a pending correction, never applied by sync; asked with the others as one question (§7.5) |
 | A tracked question's task Done, Won't Do, in the trash or unreadable in Notion | written by sync as a pending `tracked_task`; asked once (§7.5) |
+| A page deleted in Notion whose note is in Git, or a note deleted in Git whose page is in Notion | written by sync as a pending `orphan`; asked once, nothing deleted or made without your answer (§7.5) |
 | Exclusion cleanup | proposed, then asked (§7.5) |
 | Tasks from excluded content | listed |
 | Lean minutes: an unticked follow-up with a `q` id, Tasks module on | named in the preview, created with the ingest's yes, once per `q` id (§6.3) |

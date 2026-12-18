@@ -122,19 +122,19 @@ for (const kind of ["capture", "task"]) {
 }
 
 test("a Document body recorded from the v1 text plans nothing when its page is read in v2, accepted or not, and no file changes", async (context) => {
-  const dir = await fixtureCopy(context);
   const body = summaryOf(fromV1(V1));
-  await approveNote(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
-  const created = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Garden call minutes", frontmatter: { summary: "The garden call's minutes.", origin: "promoted", promoted_from: "dec-7k2m9q4x" }, body }] });
-  assert.equal(created.code, 0, created.stdout);
-  const file = join(dir, created.json.data.created[0].path);
-  const document = parseFrontmatter(await readFile(file, "utf8"));
-  document.attributes.notion = DOCUMENT;
-  document.attributes.notion_published = { "@content": textHash(body), "@notion_body": textHash(body), "@git_body": textHash(body) };
-  await writeFile(file, serializeFrontmatter(document));
-  await ignoreRuns(dir);
-  const before = await tree(dir);
   for (const accepted of [false, true]) {
+    const dir = await fixtureCopy(context);
+    await approveNote(dir, "knowledge/decisions/2026-12-03-use-supabase-for-auth.md");
+    const created = await run(dir, ["note", "new"], { notes: [{ type: "reference", title: "Garden call minutes", frontmatter: { summary: "The garden call's minutes.", origin: "promoted", promoted_from: "dec-7k2m9q4x" }, body }] });
+    assert.equal(created.code, 0, created.stdout);
+    const file = join(dir, created.json.data.created[0].path);
+    const document = parseFrontmatter(await readFile(file, "utf8"));
+    document.attributes.notion = DOCUMENT;
+    document.attributes.notion_published = { "@content": textHash(body), "@notion_body": textHash(body), "@git_body": textHash(body) };
+    await writeFile(file, serializeFrontmatter(document));
+    await ignoreRuns(dir);
+    const before = await tree(dir);
     const wording = { accepted, accepted_at: accepted ? "2026-12-17T10:00:00Z" : null, page_edited_at: "2026-12-17T10:00:00Z", body_markdown: summaryOf(fromV2(V2)), unconvertible: false, pending_revision: false, pending_refresh: false };
     const planned = await run(dir, ["sync", "plan"], { as_of: NOW, rows: [{ database: "documents", page_id: DOCUMENT, last_edited: "2026-12-17T10:00:00Z", properties: {}, wording }] });
     assert.equal(planned.code, 0, planned.stdout);
@@ -143,6 +143,6 @@ test("a Document body recorded from the v1 text plans nothing when its page is r
     assert.equal(data.clear_accepted.length, accepted ? 1 : 0);
     const applied = await run(dir, ["sync", "apply"], data, LATER);
     assert.equal(applied.code, 0, applied.stdout);
+    assert.deepEqual(await tree(dir), before);
   }
-  assert.deepEqual(await tree(dir), before);
 });

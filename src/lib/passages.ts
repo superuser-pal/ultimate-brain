@@ -29,7 +29,7 @@ export function itemPassages(p: Record<string, unknown>, kind: "change" | "note"
 export function proposalWithheld(proposal: Note, workspace: Pick<Workspace, "get">, context: Context): Withheld {
   const a = proposal.attributes;
   const out: Withheld = { whole: false, changes: new Set(), notes: new Set(), links: new Set() };
-  if (context.suppressions.length === 0 || a.kind === "notion_change" || a.kind === "notion_correction" || a.kind === "tracked_task" || isRecord(a.cleanup)) return out;
+  if (context.suppressions.length === 0 || a.kind === "notion_change" || a.kind === "notion_correction" || a.kind === "tracked_task" || a.kind === "orphan" || isRecord(a.cleanup)) return out;
   if (a.kind !== "review_notes") {
     out.whole = withheldSupport({ source: a.source, passages: a.passages, text: proposedText(a) }, context);
     return out;
