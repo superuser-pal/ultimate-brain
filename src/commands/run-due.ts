@@ -11,7 +11,7 @@ import { notionAccess } from "../lib/notion-token.ts";
 import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
-import { makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
+import { codexRunPrompt, makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
 import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
@@ -190,7 +190,7 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
   const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
   if (folder === null) return { outcome: "failed", reason: "run-folder" };
   const command = agentCommand({
-    agent: setting.agent, executable, model: setting.model, prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : JOBS[job].prompt, ...(budget === undefined ? {} : { budget }),
+    agent: setting.agent, executable, model: setting.model, prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), ...(budget === undefined ? {} : { budget }),
     limits: folder.limits, folders: [folder.files, weekly],
   });
   try {

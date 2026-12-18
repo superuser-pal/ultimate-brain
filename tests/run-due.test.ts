@@ -10,7 +10,7 @@ import { runCli } from "../src/cli.ts";
 import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
-import { limitsFor, runPrompt } from "../src/lib/run-folder.ts";
+import { codexRunPrompt, limitsFor, runPrompt } from "../src/lib/run-folder.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { outsideWriteList, takeBaseline } from "../src/lib/write-list.ts";
@@ -825,8 +825,8 @@ test("the run ledger: another failure keeps its reason, and a waiting run its qu
 test("codex gets every variable of the run's environment, and the weekly review's Claude Code budget comes from settings.weekly.max_usd", async (context) => {
   const codex = await world(context, { agent: "codex" });
   const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
-  await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
-  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", "catch up unattended"]);
+  const codexRun = await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
+  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", codexRunPrompt("catch-up", "catch up unattended", join(runFolderOf(codexRun.json.data.run.id), "files"))]);
 
   const weekly = await world(context, { job: "weekly-review", extra: ["--max-budget-usd", "1.5"] });
   const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
