@@ -180,7 +180,7 @@ class Reader {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), this.timing.timeout); });
     try {
-      const answer = await Promise.race([this.send(method, path, body).catch((error: unknown) => { if (error instanceof BrainError) throw error; return null; }), late]);
+      const answer = await Promise.race([this.send(method, path, body).catch((error: unknown) => { if (error instanceof BrainError && error.code !== "NOTION_UNREACHABLE") throw error; return null; }), late]);
       if (answer !== null) this.calls += 1;
       return answer;
     } finally {
