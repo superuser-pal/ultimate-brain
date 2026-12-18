@@ -169,7 +169,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-629 | A database you keep can be corrected or removed | `spec/cli/database.md`, `src/`, `tests/`, the fork | any time | `done` (#755) |
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `done` (#767) |
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `done` (#783) |
-| CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `todo` |
+| CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `done` (#791) |
 | CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
 | CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `done` (#770) |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `done` (#761) |
@@ -432,7 +432,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 - The Output gives the package check's result on each platform, and names the Windows check of 0.21.0 as pending.
 - `node scripts/task.mjs check`, `npm run test:scripts`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-638 · The skills for 0.22.0, through the fork · `in progress`
+### CC-638 · The skills for 0.22.0, through the fork · `done` (#791)
 **Release:** 0.22.0
 **Changelog:** The brain's skills follow 0.22.0: they say what the last run changed, correct or remove a database you keep, read Notion's new Markdown form, leave to the program the steps it now checks, and hand Notion's reads and property writes to the program once you've saved your Notion token.
 **Output:** 0.22.0's one fork release (skills-delivery §9.5), as CC-381 was 0.20.0's: written in the fork's `brain/`, released once and vendored here with its lock, never edited here. Where a 0.22.0 row says CC-381's release, it means this one. The fork's release notes classify each change (skills-integration), and the snapshot's CLI range names 0.22.0. It carries:
