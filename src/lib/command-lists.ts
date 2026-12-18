@@ -35,6 +35,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "inputs list", "inputs close", "inputs finish", "inputs move",
   "skills own", "skills looked", "skills product", "skills check",
   "migration record",
+  "notion token set", "notion token remove",
 ];
 
 export const READING_COMMANDS: readonly string[] = [
@@ -91,4 +92,5 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "pack",
   "skills own", "skills looked", "skills product",
   "migration record",
+  "notion token set", "notion token remove",
 ];

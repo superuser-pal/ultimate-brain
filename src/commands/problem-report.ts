@@ -22,7 +22,7 @@ export const URL_LIMIT = 8000;
 const LOG_LINES = 20;
 
 const COUNT_KEYS = new Set(["inputs", "left", "skipped", "waiting", "failed", "notes_read", "seconds", "created", "proposals", "tasks", "actions", "doubtful", "cleaned", "targets", "queued", "changes", "applied", "declined", "open", "stale", "undone", "restored", "notes", "documents", "examples"]);
-const SETUP_STEPS = ["started", "prerequisites", "settings", "notion-mcp", "connect", "minutes-prompt", "brain-assistant", "identities", "seeding", "first-value", "schedule", "finished", "first-meeting"];
+const SETUP_STEPS = ["started", "prerequisites", "settings", "notion-mcp", "connect", "minutes-prompt", "brain-assistant", "identities", "seeding", "first-value", "schedule", "finished", "first-meeting", "notion-token"];
 const SETUP_REASONS = [
   "missing-prerequisite", "gh-missing", "gh-signed-out", "markitdown-missing", "schedule-unsupported", "schedule-not-loaded", "notion-ai-missing", "notion-unreachable",
   "brain-data-not-found", "database-missing", "shape-wrong", "transcript-missing", "assistant-reads-outside", "assistant-missing", "mentions-outside", "button-unbound",
