@@ -694,3 +694,55 @@ test("settling runs under the publish lock: while a live command holds it, a pub
   assert.equal(settled.json.data.settled[0].outcome, "written");
   await assert.rejects(readFile(join(dir, PUBLISH_LOCK_PATH)), "the lock is released");
 });
+
+test("a create with no answer and no page found yet is sent again only once 10 minutes have passed, so Notion's lag makes no duplicate (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "POST" && call.path === "/pages" ? { status: 502 } : null;
+  const file = await renderFile(run, [createCarlos()]);
+  await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  notion.answer = null;
+  const soon = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual(soon.json.data.settled.map((entry: Record<string, unknown>) => [entry.result, entry.reason]), [["left", "RECENT"]]);
+  assert.equal(soon.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(notion.made, 0, "nothing made while Notion may not list it yet");
+  const path = join(dir, WRITES_PATH);
+  const aged = new Date(Date.now() - 11 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(path, readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.stringify({ ...JSON.parse(line), at: aged })).join("\n") + "\n");
+  const later = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(later.json.data.settled[0].outcome, "not-written");
+  assert.deepEqual([later.json.data.items[0].result, later.json.data.items[0].how], ["written", "created"]);
+  assert.equal(notion.made, 1);
+});
+
+test("an update whose page can't be read while settling stays unknown and is never sent (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? { status: 502 } : null;
+  const file = await renderFile(run, [summaryItem()]);
+  await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  notion.answer = (call) => call.method === "GET" && call.path === `/pages/${MARIA}` ? { status: 403, body: { object: "error", status: 403, code: "restricted_resource" } } : null;
+  const unread = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(unread.code, 1);
+  assert.deepEqual(unread.json.data.settled.map((entry: Record<string, unknown>) => [entry.result, entry.reason]), [["left", "NOT_READ"]]);
+  assert.equal(unread.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(writes(notion).length, 1, "never sent again");
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown"]);
+});
+
+test("a create whose database the brain no longer knows is named as needing you, holds only its own note, and is never sent (#782 review)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const aged = new Date(Date.now() - 60 * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+  await writeFile(join(dir, WRITES_PATH), [
+    { v: 1, write: "w-00000000000000cc", event: "sending", at: aged, note: "per-9t2c6m4a", database: "ghosts", page_id: null, action: "create", fields: { Name: { sent: "Carlos Ruiz" } } },
+    { v: 1, write: "w-00000000000000cc", event: "unknown", at: aged, page_id: null, status: null },
+  ].map((line) => `${JSON.stringify(line)}\n`).join(""));
+  const published = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [createCarlos(), summaryItem()])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 1);
+  assert.deepEqual(published.json.data.settled, [{ write: "w-00000000000000cc", id: "per-9t2c6m4a", result: "left", reason: "NO_DATABASE" }]);
+  assert.match(settledLines(published.json.data.settled), /^per-9t2c6m4a: needs you: .*database is no longer in brain\.json/);
+  assert.deepEqual(published.json.data.items.map((item: PublishResult) => [item.id, item.result, item.reason]), [["per-9t2c6m4a", "failed", "UNSETTLED"], ["per-3h8w2n6c", "written", undefined]]);
+  assert.equal(notion.made, 0);
+});
