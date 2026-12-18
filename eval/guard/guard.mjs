@@ -23,6 +23,8 @@ export function loadSpace(state = defaultState(), root = null) {
 }
 
 const KINDS = { pages: "pages", blocks: "blocks", databases: "databases", data_sources: "data_sources" };
+const TAILS = { pages: ["markdown", "move", "properties"], blocks: ["children"], databases: [], data_sources: ["query", "templates"] };
+const routed = (kind, rest) => rest.length <= 1 || (rest.length === 2 && TAILS[kind].includes(rest[1])) || (kind === "pages" && rest.length === 3 && rest[1] === "properties");
 const PARENT = { page_id: "pages", block_id: "blocks", database_id: "databases", data_source_id: "data_sources" };
 const parentOf = (parent) => {
   if (!parent || typeof parent !== "object") return null;
@@ -112,10 +114,16 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
   }
 
   function targets(method, path, body) {
-    const seg = path.split("?")[0].split("/").filter(Boolean);
+    const raw = String(path).split("?")[0];
+    if (!raw.startsWith("/") || raw.includes("\\") || /%(2e|2f|5c)/i.test(raw)) throw new Refused(`${method} ${path}: a path with an encoded dot or slash, or a backslash, is not one the guard lets through`);
+    const seg = raw.split("/").slice(1);
+    if (seg.some((s) => s === "" || s === "." || s === "..")) throw new Refused(`${method} ${path}: an empty, "." or ".." segment is not one the guard lets through`);
     if (seg[0] === "search") throw new Refused("a search reaches the whole workspace");
     const kind = KINDS[seg[0]];
     if (!kind) throw new Refused(`${method} /${seg[0] ?? ""} is not a path the guard lets through`);
+    if (!routed(kind, seg.slice(1))) throw new Refused(`${method} ${raw} is not a path the guard lets through`);
+    const fetched = new URL(`${base}${path}`).pathname;
+    if (fetched !== `${new URL(base).pathname}${raw}`) throw new Refused(`${method} ${path} would be fetched as ${fetched}, not the path the guard proved`);
     const out = [];
     if (seg[1]) out.push({ kind, id: bare(seg[1]) });
     else if (method !== "POST") throw new Refused(`${method} ${path} names no page`);
