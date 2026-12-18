@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-11
+**Amended by:** [0169](0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) (2026-12-17; 0.22.0): the brain's program reads Notion and writes its properties, with your own token from the secure store; page bodies and every judgement stay with the agent, and a person who can't make the integration keeps this path
 
 ## Decision
 The agent (Claude Code / Codex) reads and writes Notion through the official **Notion MCP server**. No custom Notion API client in v1.
