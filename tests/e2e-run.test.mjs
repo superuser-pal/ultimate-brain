@@ -1783,12 +1783,12 @@ test("weekly passes with this week's row written and New, or with no row write, 
   assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", left)).ok, false, "the report not committed");
 });
 
-test("only r-program-pull's session runs brain sync pull outside the sandbox, and only as the whole command (CC-645)", (t) => {
+test("only the program's pull sessions run brain sync pull outside the sandbox, and only as the whole command (CC-645)", (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-program-pull-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const brain = join(root, "my brain");
   mkdirSync(brain, { recursive: true });
-  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull"]);
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull"]);
   const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
   const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
   const at = plain.indexOf("--settings") + 1;
