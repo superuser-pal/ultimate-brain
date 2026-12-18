@@ -409,7 +409,9 @@ test("with a cut-off the program asks Notion only for the rows edited since it, 
   assert.equal(properties.json.data.since.areas, CUT);
   const today = join(run, "today");
   await todaysPath(notion, config, join(today, "notion"), false, properties.json.data.since);
-  const made = await cli(dir, home, ["sync", "snapshot", "--input", join(today, "notion"), "--output", join(today, "snapshot.json"), "--since", CUT], {});
+  const sinceFile = join(today, "since.json");
+  await writeFile(sinceFile, JSON.stringify(properties.json));
+  const made = await cli(dir, home, ["sync", "snapshot", "--input", join(today, "notion"), "--output", join(today, "snapshot.json"), "--since", sinceFile], {});
   assert.equal(made.code, 0, made.text);
   assert.deepEqual(JSON.parse(await readFile(join(today, "snapshot.json"), "utf8")), snapshot);
 });

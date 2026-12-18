@@ -11,14 +11,18 @@ import { MARIA, MARIA_PAGE, NOW, PROJECT, at, bench, mariaRow, type Bench } from
 const CUT = at(-10);
 const UNKNOWN_PAGE = "c3000000-0000-4000-8000-000000000031";
 
-async function sinceSnapshot(b: Bench, rows: unknown[], readAt: string, since: string) {
+const CUT_DATABASES = ["areas", "documents", "domains", "inbox", "orgs", "people", "projects"];
+
+async function sinceSnapshot(b: Bench, rows: unknown[], readAt: string, since: string | Record<string, string | null>) {
   const folder = await mkdtemp(join(tmpdir(), "brain-since-"));
   try {
     const replies = await emptyReplies(b.dir, join(folder, "replies"), readAt);
     const rowsFile = join(folder, "rows.json");
     await writeFile(rowsFile, JSON.stringify({ rows }));
     const output = join(b.dir, "..", `since-${readAt.replaceAll(":", "")}.json`);
-    const result = await b.run(["sync", "snapshot", "--input", replies, "--input", rowsFile, "--output", output, "--since", since], readAt);
+    const sinceFile = join(folder, "since.json");
+    await writeFile(sinceFile, JSON.stringify(typeof since === "string" ? Object.fromEntries(CUT_DATABASES.map((database) => [database, since])) : since));
+    const result = await b.run(["sync", "snapshot", "--input", replies, "--input", rowsFile, "--output", output, "--since", sinceFile], readAt);
     return { result, output };
   } finally {
     await rm(folder, { recursive: true, force: true });
@@ -115,14 +119,13 @@ test("which databases are read whole: goals, key_results and tasks, one with no 
   const entry = (id: string, whole: string) => ({ id, whole });
   const people = "a1000000000040008000000000000006";
   const cut = (whole: string, id = people) => pulled({ at: CUT, databases: { people: entry(id, whole), goals: entry("a1000000000040008000000000000002", NOW) } });
-  const of = (state: PullState, database: string, readAt = NOW, lead = 0) => cutOffOf(config, state, database, readAt, lead);
+  const of = (state: PullState, database: string, readAt = NOW) => cutOffOf(config, state, database, readAt);
   const week = 7 * 24 * 60;
   assert.equal(of(cut(NOW), "people"), CUT);
   assert.equal(of(cut(at(-week)), "people"), CUT, "exactly 7 days before this read");
   assert.equal(of(cut(at(-week - 1)), "people"), null, "more than 7 days before this read");
   assert.equal(of(cut(at(-week + 1)), "people", at(1)), CUT);
   assert.equal(of(cut(at(-week + 1)), "people", at(2)), null, "the week is counted from this read, not from the cut-off");
-  assert.equal(of(cut(at(-week + 30)), "people", NOW, 3_600_000), null, "sync properties counts the week 1 hour shorter");
   assert.equal(of(cut(NOW, "a1000000000040008000000000000099"), "people"), null, "another database id");
   assert.equal(of(cut(NOW), "goals"), null);
   assert.equal(of(cut(NOW), "tasks"), null);
@@ -153,13 +156,32 @@ test("a recent applied pull with a last read in full more than 7 days before now
   const properties = await b.ok(["sync", "properties"], now);
   assert.equal(properties.since.people, null, "8 days since its last read in full, though the last applied pull is 40 minutes old");
   assert.equal(properties.since.projects, CUT);
-  const since = await sinceSnapshot(b, [], now, CUT);
+  const since = await sinceSnapshot(b, [], now, properties);
   assert.equal(since.result.code, 0, since.result.stdout);
   const reads = Object.fromEntries(since.result.json.data.reads.map((read: any) => [read.database, read.since ?? null]));
   assert.deepEqual([reads.people, reads.projects], [null, CUT]);
   const plan = await b.ok(["sync", "plan", "--input", since.output], now);
   assert.equal(plan.binding.cut_off.databases.people.whole, plan.binding.read_from, "the whole read resets the week");
   assert.equal(plan.binding.cut_off.databases.projects.whole, NOW);
+});
+
+test("a database given a cut-off is never recorded whole, even when the read comes more than 7 days after its last read in full", async (context) => {
+  const b = await bench(context);
+  await appliedInFull(b, []);
+  const given = await b.ok(["sync", "properties"], at(30));
+  assert.equal(given.since.people, CUT);
+  const late = at(30 + 8 * 24 * 60);
+  const since = await sinceSnapshot(b, [], late, given);
+  assert.equal(since.result.code, 0, since.result.stdout);
+  const reads = Object.fromEntries(since.result.json.data.reads.map((read: any) => [read.database, read.since ?? null]));
+  assert.equal(reads.people, CUT, "the snapshot takes sync properties' answer and doesn't count the week again");
+  assert.equal(reads.goals, null);
+  const plan = await b.ok(["sync", "plan", "--input", since.output], late);
+  assert.equal(plan.binding.cut_off.databases.people.whole, NOW, "a read from the cut-off keeps the last whole read");
+
+  const allNull = await sinceSnapshot(b, [], late, Object.fromEntries(Object.keys(given.since).map((key) => [key, null])));
+  assert.ok(allNull.result.json.data.reads.every((read: any) => read.since === undefined), "every value null is the same as no --since");
+  for (const bad of [{ people: "yesterday" }, ["people"]]) assert.equal((await sinceSnapshot(b, [], late, bad as never)).result.json.error.code, "USAGE");
 });
 
 test("a chain of --pending renders is held to its pull's read, and carries the first render's time", async (context) => {
