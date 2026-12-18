@@ -21,11 +21,11 @@ export interface PlannedOrphan {
   observed_at: string;
 }
 
-export interface OrphanHeld { database: string; reason: "FIRST_READ" | "DATABASE_CHANGED" }
+export interface OrphanHeld { database: string; reason: "DATABASE_CHANGED" }
 
 export interface OrphanReads {
   read_from: string;
-  reads: ReadonlyArray<{ database: string; since?: string }>;
+  reads: ReadonlyArray<{ database: string; finished?: boolean; since?: string }>;
   cutOff: CutOff | undefined;
 }
 
@@ -73,18 +73,19 @@ function trashedByTheBrain(note: Note): boolean {
 export function orphanScope(workspace: Workspace, reads: OrphanReads | undefined, out: OrphanOut): OrphanScope {
   const modules = modulesOf(workspace.config);
   const naming = new Set<string>();
+  const held = new Set<string>();
   for (const read of reads?.reads ?? []) {
-    if (read.since !== undefined || !ORPHAN_DATABASES.has(read.database)) continue;
+    if (read.since !== undefined || read.finished === false || !ORPHAN_DATABASES.has(read.database)) continue;
     const module = moduleForDatabase(read.database);
     if (module !== null && !modules[module]) continue;
     const id = compactDatabaseId(databaseId(workspace.config, read.database));
     const entry = reads!.cutOff?.databases[read.database];
     if (id === "") continue;
-    if (entry === undefined) out.orphans_held.push({ database: read.database, reason: "FIRST_READ" });
-    else if (compactDatabaseId(entry.id) !== id) out.orphans_held.push({ database: read.database, reason: "DATABASE_CHANGED" });
-    else naming.add(read.database);
+    if (entry !== undefined && compactDatabaseId(entry.id) === id) naming.add(read.database);
+    else held.add(read.database);
+    if (entry !== undefined && compactDatabaseId(entry.id) !== id) out.orphans_held.push({ database: read.database, reason: "DATABASE_CHANGED" });
   }
-  return { naming, held: new Set(out.orphans_held.map((item) => item.database)) };
+  return { naming, held };
 }
 
 export function planOrphans(workspace: Workspace, rows: readonly OrphanRow[], reads: OrphanReads | undefined, scope: OrphanScope, withdrawn: ReadonlySet<string>, out: OrphanOut): void {
@@ -133,8 +134,8 @@ export function writeOrphan(workspace: Workspace, item: PlannedOrphan, now: Date
   const held = heldOrphan(workspace, item);
   if (held !== undefined) return { ...head, result: "skipped", reason: "ASKED", proposal: held.id, changed: [] };
   const gone = item.orphan === "no_page";
-  const title = cut(gone ? `${item.title}: its page is gone from Notion` : `${item.title}: its note is gone from the brain`);
-  const why = gone ? `${item.title} is no longer in Notion, and its note is in the brain` : `${item.title} is in Notion, and its note ${String(item.brain_id)} is gone from the brain`;
+  const title = cut(gone ? `${item.title}: its page is gone from Notion or out of reach` : `${item.title}: its note is gone from the brain`);
+  const why = gone ? `${item.title} is no longer in Notion, or the brain can no longer reach it, and its note is in the brain` : `${item.title} is in Notion, and its note ${String(item.brain_id)} is gone from the brain`;
   const written = atomically(workspace, () => {
     const { id } = writeProposal(workspace, {
       kind: "orphan", title, orphan: item.orphan, ...(gone ? { target: item.note } : { brain_id: item.brain_id }),

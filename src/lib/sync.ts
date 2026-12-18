@@ -691,7 +691,7 @@ function waitingQuestionProblems(p: Record<string, unknown>): InputProblem[] {
     if (!isTimestamp(item.observed_at)) problems.push({ pointer: `${at}/observed_at`, message: "must be an ISO 8601 UTC timestamp" });
   });
   (Array.isArray(p.orphans_held) ? p.orphans_held : []).forEach((item, index) => {
-    if (!isRecord(item) || !ORPHAN_DATABASES.has(String(item.database)) || !["FIRST_READ", "DATABASE_CHANGED"].includes(String(item.reason)) || Object.keys(item).some((key) => key !== "database" && key !== "reason")) problems.push({ pointer: `/orphans_held/${index}`, message: "must be { database, reason } with reason FIRST_READ or DATABASE_CHANGED" });
+    if (!isRecord(item) || !ORPHAN_DATABASES.has(String(item.database)) || item.reason !== "DATABASE_CHANGED" || Object.keys(item).some((key) => key !== "database" && key !== "reason")) problems.push({ pointer: `/orphans_held/${index}`, message: "must be { database, reason } with reason DATABASE_CHANGED" });
   });
   return problems;
 }
