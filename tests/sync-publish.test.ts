@@ -527,8 +527,11 @@ for (const [who, env] of SESSIONS) {
     assert.match(carlos, /notion: c0000000-0000-4000-8000-000000000001/);
     assert.match(carlos, /Summary: Developer at Acme\./);
     assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown", "sending", "unknown", "settled", "settled"]);
-    const again = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [])], { UB_TEST_NOTION_API: notion.base, ...env });
+    const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base, ...env });
     assert.deepEqual(again.json.data.settled, [], "a settled write is read once");
+    assert.deepEqual(again.json.data.items.map((item: PublishResult) => [item.result, item.how]), [["written", "held"], ["written", "found"]]);
+    assert.equal(writes(notion).length, 2, "a write proven once is never sent a second time");
+    assert.equal(notion.made, 1);
   });
 
   test(`${who}: a partial publication records only what Notion applied and sends the rest again`, async (context) => {

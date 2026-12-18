@@ -44,7 +44,7 @@ export interface PublishResult {
   page_id: string | null;
   action: string;
   result: "written" | "kept" | "waiting" | "differs" | "unknown" | "failed";
-  how?: "updated" | "created" | "found";
+  how?: "updated" | "created" | "found" | "held";
   reason?: string;
   status?: number | null;
   code?: string | null;
@@ -337,6 +337,8 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
       return editedBefore(page, request.readFrom) ? { value: property.value, before: now } : "NO_BASELINE";
     });
     if (!staged.some((field) => field.name !== BRAIN_OWNED)) return { ...base, result: "kept", kept };
+    const owned = staged.filter((field) => field.name !== BRAIN_OWNED);
+    if (owned.every((field) => sameField(item.database, field.name, field.before, field.value, true))) return { ...base, result: "written", how: "held", fields: [], kept };
     return send_(item, "PATCH", `/pages/${item.page_id}`, { properties: payload(staged) }, staged, kept, "updated", recordable(published, kept));
   }
 
