@@ -286,8 +286,9 @@ test("a plan names its brain, snapshot and the notes it compared; planning again
   const b = await bench(context);
   const { plan, snapshot } = await b.planned([mariaRow(), projectRow()]);
   const read = JSON.parse(await readFile(snapshot, "utf8"));
-  const { id, baseline, ...rest } = plan.binding;
+  const { id, baseline, cut_off, ...rest } = plan.binding;
   assert.deepEqual(rest, { version: 1, brain: read.brain, snapshot: read.digest, read_from: NOW, compared: [MARIA, PROJECT], options: {} });
+  assert.equal(cut_off.at, at(-10));
   assert.match(`${id} ${baseline}`, /^sha256:[0-9a-f]{64} sha256:[0-9a-f]{64}$/);
   assert.deepEqual(await b.ok(["sync", "plan", "--input", snapshot]), plan);
   await b.edit(MARIA_PATH, (a) => { a.tags = ["pilot"]; });
