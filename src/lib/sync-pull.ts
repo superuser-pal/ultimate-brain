@@ -125,7 +125,7 @@ export async function recordPublication(root: string, now: Date): Promise<void> 
 export type SavePlanRun = (run: PlanRun) => Promise<void>;
 
 export function appliedWhole(run: PlanRun): boolean {
-  return run.finished !== null && Object.values(run.items).every((item) => ["applied", "already", "written"].includes(item.result));
+  return run.finished !== null && Object.values(run.items).every((item) => item.result !== "skipped" && item.result !== "failed");
 }
 
 export function planRunSaver(root: string, digest: string, cutOff?: CutOff): SavePlanRun {
