@@ -407,7 +407,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 
 ### CC-631 · A large Notion space is read in small steps (0167 §4) · `in progress`
 **Release:** 0.22.0
-**Changelog:** development only: a test shows that a sync of a Notion space with thousands of rows reads only what changed.
+**Changelog:** a Notion database of more than 10,000 rows is read to its last row, past the 10,000 Notion gives one query, or the read says it is incomplete; a test shows that a sync of a space with thousands of rows reads only what changed.
 **Output:** per [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §4: a synthetic space of 12,000 rows over the product's databases, one of them with more than 10,000 since Notion returns at most that many for one query, served by a stand-in, never written to the test space (0118). Measured: a first full read, and a later one with 20 changed rows.
 **Acceptance:** the first read misses no row and repeats none, past the 10,000 of one query included, or says which database is incomplete and changes nothing for the rows it didn't get; the later read asks for the 20 changed rows and no unread row is taken as removed; a read that stops halfway is not taken as complete; the PR gives the time and the characters the agent reads for both, and a later run fails when the second is more than twice the recorded figure; `npm test`, the leak and PR format checks pass.
 
