@@ -465,6 +465,31 @@ test("on the agent's path, --end with the page gives back the body to write", as
   assert.deepEqual((await cli(dir, home, ["sync", "sends"])).json.data.bodies.map((entry: any) => [entry.page_id, entry.notes]), [[PAGE, "Short version"]]);
 });
 
+test("a task create whose send time can't be read stays unknown, is never looked for with a broken window and is never sent again", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+  notion.answer = (call) => call.path === "/pages" && call.method === "POST" ? { status: 502 } : null;
+  await publish(dir, home, notion, {});
+  notion.answer = null;
+  await age(dir, notion, 60);
+  const lines = recordLines(dir);
+  const venue = lines.filter((line) => line.event === "sending")[1]!.write;
+  const broken = lines.filter((line) => !(line.write === venue && line.event === "unknown")).map((line) => (line.event === "sending" ? { ...line, at: "not a time" } : line));
+  await writeFile(join(dir, WRITES_PATH), broken.map((line) => `${JSON.stringify(line)}\n`).join(""));
+  const queries = notion.calls.filter((call) => call.path.endsWith("/query")).length;
+  for (const env of [{}, SESSIONS[1]![1]]) {
+    const again = await publish(dir, home, notion, env);
+    assert.equal(again.code, 1, again.text);
+    assert.deepEqual(again.json.data.tasks.settled.map((entry: any) => [entry.outcome, entry.reason]), [["left", "RECENT"], ["left", "RECENT"]]);
+  }
+  assert.equal(creates(notion).length, 2, "nothing is sent again");
+  assert.equal(notion.calls.filter((call) => call.path.endsWith("/query")).length, queries, "no window is built from a time that can't be read");
+  assert.deepEqual(sends(dir).map((entry) => entry.state), ["sending", "sending"]);
+  const listed = await cli(dir, home, ["sync", "sends"]);
+  assert.ok(listed.json.data.sends.every((entry: any) => entry.look === undefined));
+});
+
 test("a task whose Area isn't in Notion yet waits for it and is made with its Area (#718)", async (context) => {
   const notion = await standIn(context);
   const { dir, home, run } = await brainCopy(context);
