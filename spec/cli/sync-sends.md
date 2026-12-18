@@ -51,7 +51,8 @@ Which to-dos become tasks is the agent's reading, held only in the session. So t
 | What the query finds, among its rows that no note or write of this brain already holds | Outcome (the record's `settled` line) | Then |
 |---|---|---|
 | one row with the same backlink and the same title | `written` | recorded in the note, as a create answered with its page; the entry removed |
-| no row with the same backlink | `not-written` | the entry is `ready` again, and sent again by this or the next publication |
+| no row with the same backlink, and the send is at least 10 minutes old | `not-written` | the entry is `ready` again, and sent again by this or the next publication |
+| no row with the same backlink, and the send is less than 10 minutes old | none: no line | Notion's query can lag behind a page just made, so the write stays unknown and the entry `sending` until it is 10 minutes old (`left`, `RECENT`) |
 | a row with the same backlink and another title (a task you renamed), or more than one with the same title | `unsure` | the entry is `unsure` with its `candidates`; nothing is made for it until you answer (below) |
 | a page of results that isn't the last and can't be read on, or a reply that isn't `2xx` | none: no line | the write stays unsettled, the entry `sending`, and the next command tries again |
 
