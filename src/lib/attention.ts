@@ -72,6 +72,7 @@ const PROBLEM_WORDS: Record<string, string> = {
   "run-folder": "couldn't make its working folders on this computer, or ~/.ultimate-brain/weekly holds a .claude folder",
   "recovery-needed": "didn't run: a write was interrupted; say \"recover\"",
   "off-working-branch": "didn't run: the brain isn't on its working branch; say \"fix my backup\"",
+  "notion-token": "didn't start: a scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself",
   "state-unreadable": "didn't start: it couldn't read the brain's state; check the brain in a session",
 };
 

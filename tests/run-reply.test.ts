@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
-import { limitsFor, makeRunFolder, removeRunFolder, runPrompt, thisLauncher } from "../src/lib/run-folder.ts";
+import { codexRunPrompt, limitsFor, makeRunFolder, removeRunFolder, runPrompt, thisLauncher } from "../src/lib/run-folder.ts";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const BRAIN_JS = join(import.meta.dirname, "..", "bin", "brain.js");
@@ -109,6 +109,20 @@ test("the prompt names the replies folder, says the replies are there, and lists
   assert.equal(runPrompt("catch-up", "catch up unattended", { ...folder, hooked: false }), "catch up unattended");
   const windows = runPrompt("catch-up", "catch up unattended", { files: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files", replies: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion\\replies", hooked: true });
   assert.ok(windows.includes("in C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion, with brain run-due reply --name"), windows);
+});
+
+test("a scheduled Codex run is told the product reads Notion with brain sync pull into a new folder, and that a read cut short counts for nothing (CC-552)", () => {
+  const catchUp = codexRunPrompt("catch-up", "catch up unattended", "/T/ultimate-brain-run-a1b2c3d4/files");
+  assert.equal(catchUp, "catch up unattended. Notion's databases are read by the product: run brain sync pull --output /T/ultimate-brain-run-a1b2c3d4/files/pull/snapshot.json --catch-up, and never save, copy or retype a Notion reply yourself. If it stops with NOTION_READ_INCOMPLETE, nothing read in it counts: plan and publish nothing from it, and name the database in the run's report. If it stops with NOTION_TOKEN_NOT_IN_USE, read nothing through your agent, and end with Run outcome: waiting. Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set. List the drop folder with brain inputs list, without --only or --file, never with ls.");
+  const weekly = codexRunPrompt("weekly-review", "weekly review unattended", "/T/ultimate-brain-run-a1b2c3d4/files");
+  assert.ok(weekly.includes("brain sync pull --output /T/ultimate-brain-run-a1b2c3d4/files/pull/snapshot.json, and never"), weekly);
+  assert.ok(!weekly.includes("--catch-up") && !weekly.includes("brain inputs list"));
+  const windows = codexRunPrompt("catch-up", "catch up unattended", "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files");
+  assert.ok(windows.includes("--output C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\pull\\snapshot.json --catch-up"), windows);
+  for (const prompt of [catchUp, weekly, windows]) {
+    assert.ok(!/[\r\n"%]/.test(prompt), "one line, nothing cmd.exe reads specially");
+    assert.ok(!prompt.includes("jq") && !prompt.includes("run-due reply"), "no copy of a reply by hand");
+  }
 });
 
 test("the hook command saves each reply word for word, in call order, under its own name, and says where (CC-636)", async (context) => {
