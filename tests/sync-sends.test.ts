@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
@@ -10,6 +11,7 @@ import { runCli } from "../src/cli.ts";
 import { WRITES_PATH } from "../src/lib/notion-write.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { PUBLISH_LOCK_PATH } from "../src/lib/records-lock.ts";
 import { SENDS_PATH } from "../src/lib/task-sends.ts";
 import { agreeAllNotes, fixtureCopy, testPackageRoot } from "./helpers.ts";
 
@@ -377,6 +379,25 @@ test("with no token the agent takes the kept tasks, reports each end, and settle
   assert.deepEqual(sends(dir), []);
   const outside = await cli(dir, home, ["sync", "sends"]);
   assert.equal(outside.json.data.sends.length, 0);
+});
+
+test("while another command holds the publish lock, the agent's start and a keep are refused at once and change nothing", { timeout: 30_000 }, async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }]);
+  const before = await readFile(join(dir, SENDS_PATH), "utf8");
+  const live = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+  context.after(() => live.kill());
+  const held = `${JSON.stringify({ pid: live.pid, host: hostname(), started: new Date().toISOString() })}\n`;
+  await writeFile(join(dir, PUBLISH_LOCK_PATH), held);
+  const started = await cli(dir, home, ["sync", "sends", "--start"]);
+  assert.deepEqual([started.json.error?.code, started.json.error?.details?.record], ["WRITE_CONFLICT", PUBLISH_LOCK_PATH], started.text);
+  const kept = await cli(dir, home, ["sync", "tasks", "--meeting", MTG, "--input", await input(run, { items: [{ title: "Other" }] }), "--keep"]);
+  assert.equal(kept.json.error?.code, "WRITE_CONFLICT", kept.text);
+  const listed = await cli(dir, home, ["sync", "sends"]);
+  assert.equal(listed.code, 0, listed.text);
+  assert.equal(await readFile(join(dir, SENDS_PATH), "utf8"), before, "the send list is as it was");
+  await assert.rejects(readFile(join(dir, WRITES_PATH)), "nothing is noted");
+  assert.equal(await readFile(join(dir, PUBLISH_LOCK_PATH), "utf8"), held, "the live lock stays");
 });
 
 test("the agent's rows: a renamed task is unsure, a backlink it couldn't read is never written, and a reply not read whole settles nothing", async (context) => {
