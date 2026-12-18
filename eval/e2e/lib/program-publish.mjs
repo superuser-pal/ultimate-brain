@@ -63,9 +63,8 @@ export async function preparePublish({ brain, cli, guard, git, serve }) {
   mkdirSync(folder, { recursive: true });
   const server = await serve();
   try {
-    const env = { UB_TEST_NOTION_API: server.base };
     const snapshot = join(folder, "snapshot.json");
-    ok(cli(["sync", "pull", "--output", snapshot], undefined, env), "brain sync pull");
+    ok(await server.cli(["sync", "pull", "--output", snapshot]), "brain sync pull");
     const plan = join(folder, "plan.json");
     writeFileSync(plan, `${JSON.stringify(ok(cli(["sync", "plan", "--input", snapshot]), "brain sync plan"), null, 2)}\n`);
     ok(cli(["sync", "apply", "--input", plan]), "brain sync apply");

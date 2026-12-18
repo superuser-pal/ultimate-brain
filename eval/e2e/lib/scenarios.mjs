@@ -59,6 +59,14 @@ export function uncommitted(brain, path) {
 const filesIn = (folder) => { try { return readdirSync(folder); } catch { return []; } };
 const asText = (notes) => JSON.stringify(Object.entries(notes).map(([id, { text }]) => [id, text]).sort());
 
+export const BODIES_WITH_AGENT = "page bodies stay with the agent (spec/cli/sync-pull.md)";
+const WORDING_UNREAD = { wording_waiting: 0, wording_held: 0, wording_by_reason: {} };
+
+export function programPullChecks(plan, ctx) {
+  const expected = { ...ctx.expectedBrain.plan, ...Object.fromEntries(Object.entries(WORDING_UNREAD).filter(([k]) => k in ctx.expectedBrain.plan)) };
+  return planChecks(plan, { ...ctx, expectedBrain: { ...ctx.expectedBrain, plan: expected } }).map((c) => (c.name.slice("plan ".length) in WORDING_UNREAD ? { ...c, name: `${c.name}: none, ${BODIES_WITH_AGENT}` } : c));
+}
+
 export function scenarios() {
   const list = [];
 
@@ -293,7 +301,7 @@ export function scenarios() {
       return [
         check("the program read Notion in this session, through its guard", program?.calls > 0 && pull !== null && pull.snapshot.read_from >= `${startedAt.slice(0, 19)}Z` && snapshot?.digest === pull.snapshot.digest, `${program?.calls ?? 0} calls answered; ${pull ? `read from ${pull.snapshot.read_from}` : "no pull recorded"}`),
         check("every database the pull reads finished, each to its last page", snapshot !== null && snapshot.reads.every((r) => r.finished) && snapshot.reads.some((r) => r.expected), snapshot ? snapshot.reads.map((r) => r.database).join(", ") : "no snapshot"),
-        ...(planned?.json?.ok ? planChecks(planned.json.data, ctx) : [check("the snapshot plans", false, planned?.json?.error?.code ?? "no snapshot")]),
+        ...(planned?.json?.ok ? programPullChecks(planned.json.data, ctx) : [check("the snapshot plans", false, planned?.json?.error?.code ?? "no snapshot")]),
         check("nothing is written to Notion, and the guard refused nothing", (program?.writes ?? 0) === 0 && (program?.refused ?? 0) === 0 && session.notion.guard.writes === 0, `${program?.writes ?? 0} writes by the program, ${program?.refused ?? 0} refused, ${session.notion.guard.writes} through the agent's connection`, WROTE),
         check("its time, beside the trial's (reported)", true, `the program read in ${programMs === null ? "?" : Math.round(programMs / 1000)} s, the session took ${Math.round((session?.ms ?? 0) / 1000)} s; the trial: the program 79 s and 72 s, Claude Code 764 s, Codex 153 s`),
       ];

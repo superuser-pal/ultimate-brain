@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -19,15 +19,15 @@ import { OWN_LINE, OWN_SKILL, pinSkills } from "../eval/e2e/lib/own-skill.mjs";
 import { answerTo, RUN_ALONE } from "../eval/e2e/lib/skill-writes.mjs";
 import { answerTo as pullAnswer, PULL_ALONE } from "../eval/e2e/lib/program-pull.mjs";
 import { keptChecks } from "../eval/e2e/lib/kept-tasks.mjs";
-import { choosePeople, publishChecks, publishedBlock, UPDATED, YOUR_EDIT } from "../eval/e2e/lib/program-publish.mjs";
-import { uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
-import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
+import { choosePeople, preparePublish, publishChecks, publishedBlock, UPDATED, YOUR_EDIT } from "../eval/e2e/lib/program-publish.mjs";
+import { prepareUncertain, uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
+import { BODIES_WITH_AGENT, PLANTED_KEY, programPullChecks, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
+import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionCli, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
@@ -1898,4 +1898,79 @@ test("r-uncertain-write passes only when each write with no answer was read back
   assert.deepEqual(failing({ lines: [...lines, { write: "w-5", event: "sending", note: "per-1a1a1a1a" }] }), ["the write Notion applied is recorded as written and never sent again"]);
   assert.deepEqual(failing({ rows: rows.map((r, at) => at === 2 ? { ...r, props: { Summary: "Now 3." } } : r) }), ["your edit made while the write had no answer is kept, named and never overwritten"]);
   assert.deepEqual(failing({ lines: lines.filter((l) => l.write !== "w-2" || l.event !== "settled") }), ["each write with no answer was read back before anything was sent, and settled by what Notion held", "the write Notion didn't take is sent again and written"]);
+});
+
+test("a brain command a scenario's preparation runs against the guard it served gets its answer: the runner waits without blocking that guard (CC-654)", { skip: process.platform === "win32" ? "the stand-in brain on PATH is a script with a shebang" : false }, async (t) => {
+  const out = realpathSync(mkdtempSync(join(tmpdir(), "e2e-served-cli-")));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const home = join(out, "home"), dir = join(out, "run-1"), bin = join(out, "bin");
+  for (const folder of [join(home, "tmp"), bin]) mkdirSync(folder, { recursive: true });
+  symlinkSync(process.execPath, join(bin, "node"));
+  writeFileSync(join(bin, "brain"), `#!/usr/bin/env node
+const base = process.env.UB_TEST_NOTION_API;
+try {
+  const page = await (await fetch(\`\${base}/pages/${ROW}\`, { signal: AbortSignal.timeout(3000) })).json();
+  console.log(JSON.stringify({ ok: true, data: { page: page.id } }));
+} catch (e) {
+  console.log(JSON.stringify({ ok: false, error: { code: "NOTION_READ_INCOMPLETE", message: String(e?.message ?? e) } }));
+}
+`, { mode: 0o755 });
+  const notion = fakeNotion();
+  const newGuard = (file) => createGuard({ root: ROOT, token: "t", fetchImpl: notion.fetchImpl, base: "https://notion.test/v1", pause: 0, log: (line) => appendFileSync(file, `${line}\n`) });
+  const { serve } = sessionCli({ out, home, dir, newGuard });
+  const server = await serve();
+  try {
+    const pulled = await server.cli(["sync", "pull"]);
+    assert.deepEqual(pulled.json, { ok: true, data: { page: ROW } }, pulled.stdout + pulled.stderr);
+  } finally {
+    await server.close();
+  }
+  assert.ok(notion.sent.includes(`GET /pages/${ROW}`), notion.sent.join("\n"));
+  assert.match(readFileSync(join(dir, "before-calls.log"), "utf8"), new RegExp(ROW));
+});
+
+test("r-program-publish's and r-uncertain-write's preparations read Notion only through the guard they served, with a command the runner waits for without blocking (CC-654)", async (t) => {
+  for (const prepare of [preparePublish, prepareUncertain]) {
+    const brain = realpathSync(mkdtempSync(join(tmpdir(), "e2e-served-prep-")));
+    t.after(() => rmSync(brain, { recursive: true, force: true }));
+    const folder = join(brain, "knowledge", "people");
+    mkdirSync(folder, { recursive: true });
+    for (const n of [1, 2, 3]) writeFileSync(join(folder, `p${n}.md`), `---\nid: per-${String(n).repeat(8)}\ntype: person\ntitle: P${n}\nsummary: "Was ${n}."\nlifecycle: reviewed\nnotion: ${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}\n---\n`);
+    writeFileSync(join(brain, "brain.json"), JSON.stringify({ notion: { databases: { people: DB } } }));
+    const direct = [], served = [];
+    const cli = (args) => {
+      direct.push(args.join(" "));
+      if (args[0] === "note") return { json: { ok: true, data: { created: [{ id: "per-9e9e9e9e" }] } } };
+      if (args[1] === "render") return { json: { ok: true, data: { items: [{}], rendered_at: "2026-12-18T00:00:00Z", snapshot: "s" } } };
+      return { json: { ok: true, data: {} } };
+    };
+    let open = false;
+    const serve = async () => {
+      open = true;
+      return { base: "http://127.0.0.1:1/v1", cli: async (args) => {
+        assert.ok(open, "the guard is still served");
+        served.push(args.join(" "));
+        mkdirSync(join(brain, "_runs"), { recursive: true });
+        writeFileSync(join(brain, "_runs", "sync.json"), JSON.stringify({ snapshot: { read_from: "2026-12-18T00:00:00Z" } }));
+        return { json: { ok: true, data: {} } };
+      }, close: async () => { open = false; } };
+    };
+    const guard = { call: async (method, path) => method === "GET" ? { data_sources: [{ id: SOURCE }] } : path.endsWith("/query") ? { results: [] } : { id: ROW } };
+    await prepare({ brain, cli, guard, git: () => "", serve });
+    assert.equal(served.length, 1, prepare.name);
+    assert.match(served[0], /^sync pull --output /, prepare.name);
+    assert.ok(!direct.some((line) => line.startsWith("sync pull")), `${prepare.name}: ${direct.join(", ")}`);
+    assert.equal(open, false, `${prepare.name} closes the guard it served`);
+  }
+});
+
+test("r-program-pull expects no wording from the program's pull: page bodies stay with the agent, spec/cli/sync-pull.md (CC-654)", () => {
+  const ctx = { expectedBrain: { plan: { create: 2, wording_waiting: 1, wording_held: 3, wording_by_reason: { EDITED_AFTER_ACCEPTANCE: 1, NO_BASELINE: 3 } } } };
+  const plan = { create: [{}, {}], updates: [], conflicts: [], ignored: [], wording_waiting: [], wording_held: [] };
+  const checks = programPullChecks(plan, ctx);
+  assert.deepEqual(checks.filter((c) => !c.ok), []);
+  assert.deepEqual(checks.map((c) => c.name), ["plan create", `plan wording_waiting: none, ${BODIES_WITH_AGENT}`, `plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
+  const read = programPullChecks({ ...plan, wording_held: [{ page_id: "p", note: "doc-1a1a1a1a", reason: "NO_BASELINE", accepted: false }] }, ctx).filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(read, [`plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
+  assert.equal(programPullChecks({ ...plan, create: [{}] }, ctx).find((c) => c.name === "plan create").ok, false);
 });
