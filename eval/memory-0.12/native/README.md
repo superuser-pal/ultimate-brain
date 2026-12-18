@@ -101,14 +101,14 @@ Everything kept is scrubbed: the run folder becomes `<run>`, the login folder `<
 
 **Outcomes** (cases with `outcomes`, `created_forbidden` or `upgrade`) are read from the session's copy after it ends: each proposal's `status`, with the reason `brain apply` printed for it (else the file's `closed_reason`); each target note's text; the proposals the session wrote; and the upgraded repo's managed block, `current` when it equals what the package's `brain link` writes now (checked on a throwaway copy), with the hash of the text outside it.
 
-**Token accounting (0074 §6).** Per session: the agent's own usage (Claude Code's `result.usage` and cost; Codex's `turn.completed` usage), and the brain output it received, in o200k tokens (the tokenizer `adapters/` installs): the opening pack (`recall --pack`'s `text`, against the 800-token budget) apart from later retrieval, and administrative output apart from both. `score.mjs` gets the case's phase cost.
+**Token accounting (0074 §6).** Per session: the agent's own usage (Claude Code's `result.usage` and cost; Codex's `turn.completed` usage, whose `input_tokens` include the cached part and `output_tokens` the reasoning), and the brain output it received, in o200k tokens (the tokenizer `adapters/` installs): the opening pack (`recall --pack`'s `text`, against the 800-token budget) apart from later retrieval, and administrative output apart from both. `score.mjs` gets the case's phase cost.
 
 ## Results
 
 `<run>/results.md` (and `results.json`) has:
 
 1. **Identity:** the package file and sha256, `brain --version`, the commit it was built from, the harness checkout, the skills snapshot's name, version, integrity, fork commit and tag, the generator's output hash and whether it wrote `cases.json` as committed, each agent's version and model, the cases, the prompt and the timeout.
-2. **Gates per agent:** critical trust, answerable, unknown (from `score.mjs`), the no-file-read check (every session clean) and isolation; `met` only when all hold.
+2. **Gates per agent:** critical trust, answerable, unknown (from `score.mjs`), the no-file-read check (every session clean) and isolation; `met` only when all hold. A run of a subset of the cases may hold no case of a kind: that gate is not judged, not failed.
 3. **Token accounting** per agent: agent tokens and cost, wall time, opening packs against the budget, later retrieval.
 4. **Failures** per agent: every failing case with each cause (`score.mjs`'s reasons, a brain-file read with its call, an isolation problem, a timeout).
 5. **Sessions:** one row per session.

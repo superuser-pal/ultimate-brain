@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } from "../lib/agent-start.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
-import { JOB_TABLE } from "../lib/job-table.ts";
 import { interruptedWrite } from "../lib/journal.ts";
 import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
@@ -19,7 +18,9 @@ import { systemStore, tokenItem } from "../lib/secure-store.ts";
 import { LOOKBACK_DAYS, dueSlots, latestSlotTime, pauseNow, slotStamp, type Pause } from "../lib/slots.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
-import { takeBaseline, outsideWriteList } from "../lib/write-list.ts";
+import { checkEarlierLaunch, checkRun, keepPending, removeCheck } from "../lib/run-check.ts";
+import { saveYourChanges } from "../lib/save-first.ts";
+import { takeBaseline, type Baseline } from "../lib/write-list.ts";
 import { which } from "./schedule.ts";
 
 type Done = "nothing-scheduled" | "paused" | "locked" | "nothing-due" | "ran";
@@ -54,7 +55,9 @@ export const runDueCommand: Command = {
 function lineOf(data: RunDueData): string {
   if (data.done !== "ran") return LINES[data.done];
   const run = data.run!;
-  return `Ran the ${data.job} for ${data.slot}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.`;
+  const saved = run.saved === undefined ? "" : " Saved your changes first.";
+  const checked = run.check === "outside" ? ` It changed files it may not: ${(run.paths ?? []).join(", ")}.` : run.check === "unknown" ? " What it changed couldn't be checked." : "";
+  return `Ran the ${data.job} for ${data.slot}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.${saved}${checked}`;
 }
 
 interface Bound {
@@ -118,19 +121,14 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     const id = newRunId();
     const running: Run = { id, slot, started, ended: null, outcome: "running" };
     await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: [...log.runs, running] }));
-    const baseline = await takeBaseline(root);
     const ended = await attempt(context, setting, chosen.job, slot, id);
-    let outcome = ended;
-    if (outcome.outcome === "complete" || outcome.outcome === "waiting" || (outcome.outcome === "failed" && (outcome.reason === "exit" || outcome.reason === "no-outcome"))) {
-      const outside = await outsideWriteList(root, JOB_TABLE[chosen.job].writeList, baseline);
-      if (outside === null) outcome = { outcome: "failed", reason: "git-unreadable" };
-      else if (outside.length > 0) outcome = { outcome: "failed", reason: "wrote-outside", paths: outside };
-    }
-    if (chosen.job === "catch-up" && outcome.outcome === "complete") {
+    let outcome = ended.outcome;
+    const checked = ended.baseline === undefined ? null : await checkRun(root, chosen.job, id, ended.baseline, slot, formatTimestamp(clock()));
+    if (chosen.job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
       const leftOut = await leftOutBy(root, running);
       if (leftOut !== null) outcome = { outcome: "failed", reason: "incomplete", ...leftOut };
     }
-    const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome) };
+    const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome), ...(checked ?? {}), ...(ended.saved === null ? {} : { saved: ended.saved }) };
     await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));
     return { done: "ran", job: chosen.job, slot, run: finished };
   } finally {
@@ -138,7 +136,13 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   }
 }
 
-type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string };
+type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string; why?: string; review?: string };
+
+interface Attempted {
+  outcome: Ended;
+  baseline?: Baseline;
+  saved: { commit: string; count: number } | null;
+}
 
 function recordOf(outcome: Ended): Partial<Run> {
   const out: Partial<Run> = { outcome: outcome.outcome };
@@ -153,10 +157,44 @@ function recordOf(outcome: Ended): Partial<Run> {
   if (outcome.open !== undefined) out.open = outcome.open;
   if (outcome.places !== undefined) out.places = outcome.places;
   if (outcome.skill !== undefined) out.skill = outcome.skill;
+  if (outcome.why !== undefined) out.why = outcome.why;
+  if (outcome.review !== undefined) out.review = outcome.review;
   return out;
 }
 
-async function attempt(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string): Promise<Ended> {
+async function attempt(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string): Promise<Attempted> {
+  const root = context.brain!.root;
+  const unreadable: Ended = { outcome: "not-run", reason: "state-unreadable" };
+  if ((await checkEarlierLaunch(root, formatTimestamp(context.now)).catch(() => "unreadable" as const)) === "unreadable") return { outcome: unreadable, saved: null };
+  const stopped = await preflight(context, setting, job);
+  if ("outcome" in stopped) return { outcome: stopped, saved: null };
+  const before = await saveYourChanges(root, job, context.brain!.config);
+  if (!before.go) {
+    const { go, saved, ...refusal } = before;
+    return { outcome: { outcome: "not-run", ...refusal }, saved };
+  }
+  const { saved } = before;
+  const baseline = await takeBaseline(root);
+  if (baseline === null) return { outcome: unreadable, saved };
+  try {
+    await keepPending(root, job, runId, baseline);
+  } catch {
+    return { outcome: unreadable, saved };
+  }
+  const launched = await launch(context, setting, job, slot, runId, stopped);
+  if (launched === null) {
+    await removeCheck(root).catch(() => undefined);
+    return { outcome: { outcome: "failed", reason: "run-folder" }, saved };
+  }
+  return { outcome: launched, baseline, saved };
+}
+
+interface Ready {
+  executable: string;
+  token: string | null;
+}
+
+async function preflight(context: CommandContext, setting: ScheduleObject, job: Job): Promise<Ended | Ready> {
   const root = context.brain!.root;
   const env = context.environment.env ?? process.env;
   if (interruptedWrite(root) !== "none") return { outcome: "not-run", reason: "recovery-needed" };
@@ -178,10 +216,18 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
     }
     if (token === null || token === "") return { outcome: "failed", reason: "secret-store" };
   }
+  return { executable, token };
+}
+
+async function launch(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string, ready: Ready): Promise<Ended | null> {
+  const root = context.brain!.root;
+  const env = context.environment.env ?? process.env;
+  const { executable } = ready;
+  let { token } = ready;
   const budget = job === "weekly-review" && setting.agent === "claude" ? weeklySettings(context.brain!.config).max_usd : undefined;
   const weekly = dirname(weeklySnapshotPath(root, context.environment.homeDirectory ?? homedir()));
   const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
-  if (folder === null) return { outcome: "failed", reason: "run-folder" };
+  if (folder === null) return null;
   const command = agentCommand({
     agent: setting.agent, executable, model: setting.model, prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : JOBS[job].prompt, ...(budget === undefined ? {} : { budget }),
     limits: folder.limits, folders: [folder.files, weekly],
