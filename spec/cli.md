@@ -229,7 +229,7 @@ Failure:
 | `BRAIN_CLI_NOT_FOUND` | 3 | `schedule install` from 0.20.0 found no `brain` executable on `PATH` for the one entry to run (§5.21.1) |
 | `NOT_ACKNOWLEDGEABLE` | 4 | `ack` on a warning that is never silenced: trust, data loss, recovery, a failed or missed run, the agent's sign-in (§5.2, §5.41; 0.20.0) |
 | `UNKNOWN_WARNING` | 4 | `ack` on a key that is no current warning of `status`'s `attention` (§5.41; 0.20.0) |
-| `NOTION_UNREACHABLE` | 3 | `notion token set`: Notion didn't answer the check (a `429`, a `5xx`, no answer in 10 seconds, no network); nothing was saved and a token saved before stays in use (§5.57.2; 0.22.0) |
+| `NOTION_UNREACHABLE` | 3 | `notion token set`: Notion didn't answer the check (a `429`, a `5xx`, no answer in 10 seconds, no network); nothing was saved and a token saved before stays in use (§5.57.2). A command's `notionCall` with no answer at all: `details` `{ method, path }`, whether the call reached Notion unknown (§5.57.4) (0.22.0) |
 | `NOTION_TOKEN_REFUSED` | 3 | a command calling Notion with the brain's token got `401`: the refusal is recorded, no other call is made, and runs take today's path until `notion token set` (§5.57.4, §5.57.5; 0.22.0) |
 | `NOT_A_TERMINAL` | 2 | `notion token set` too (§5.57.2; 0.22.0); `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
 | `SECRET_STORE_UNAVAILABLE` | 3 | `notion token set` and `remove` as `schedule token`'s (§5.57; 0.22.0); `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or whose store didn't save or confirm the token (§5.21.8), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
