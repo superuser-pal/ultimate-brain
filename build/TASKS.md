@@ -159,7 +159,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-541 | "What did the last run change?" | `spec/cli/`, `src/`, `tests/`, the fork | after CC-528 | `done` (#762) |
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | part 1 after the spike's runs; part 2 after CC-646 | `todo` |
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `done` (#769) |
-| CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` if the CLI changes | after CC-645 (0144 §5, 0169) | `todo` |
+| CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` if the CLI changes | after CC-645 (0144 §5, 0169) | `done` (#778) |
 | CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `done` (#759) |
@@ -308,7 +308,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **The author's answers (2026-12-17):** a line a scan garbled is left out of the Notion page, which ends with one line saying how many and that the brain keeps them; a Document converted from a PDF by MarkItDown opens with one line saying that it doesn't keep the PDF's tables.
 **Acceptance:** synthetic PDFs (a long text, a table over several columns, a scan) give the expected page body; no marker shows; a citation made before the change still finds its passage; a Document already published changes only when it is refreshed; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-552 · Codex's unattended runs pass: Notion replies saved word for word, the ingest packs and the weekly finished: the rest of CC-487 · `in progress`
+### CC-552 · Codex's unattended runs pass: Notion replies saved word for word, the ingest packs and the weekly finished: the rest of CC-487 · `done` (#778)
 **Release:** 0.22.0
 **Changelog:** In Codex, a scheduled catch-up, an ingest nobody answers and a scheduled weekly review finish their work, as they do in Claude Code.
 **Split from CC-487 (2026-12-11, the author's answer):** CC-487's part (1) and part (3)'s fix that doesn't depend on part (2) shipped in #645; #667 closed CC-487 for them and moved the rest here, so 0.20.0 can be released. This row holds part (2), how Codex keeps Notion's replies, which waits for CC-529; the rest of part (3), built with 0.22.0's adapter (0144 §5); and part (4). CC-487's Output and Found by are this row's too.
