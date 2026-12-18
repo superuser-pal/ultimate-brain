@@ -171,7 +171,7 @@ export function scenarios() {
     },
   });
   list.push({
-    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain", prep: "every-input", blockingSince: { codex: "0.20.0" },
+    id: "catch-up-unattended", title: "An unattended catch-up takes every pack in and asks nothing", run: "agent", cwd: "brain", prep: "every-input", blockingSince: { codex: "0.23.0" },
     // Every pack in one session: Claude Code timed out at 1200 s on 0.19.0-rc.1 while still working correctly (N5).
     timeout: 3600,
     prompt: () => "catch up unattended",
