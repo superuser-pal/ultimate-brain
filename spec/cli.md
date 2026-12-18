@@ -44,6 +44,7 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | `brain lint` / index | CLI | `lint`, `index` |
 | `brain notion-change` | skill (CC-11) | none |
 | "check my Notion space", and before a migration deletes a view or a tab (0.22.0, 0167 §1, §3) | skill `brain-notion-change` (the skill's words are CC-638's) | `notion check` (§5.56), then `config set notion.properties` when its binding changed |
+| "set up my brain", step 4c, for the workspace's owner; "move my Notion token" (0.22.0, 0169) | skill `brain-setup` (the skill's words are CC-638's, [setup.md](setup.md) §17) | the user runs `notion token set` in a terminal of their own; the skill reads `status`'s `notion_token` and writes the `setup` line `step=notion-token` |
 | run work as standard or connected (0059) | skill `brain-workflow` (CC-104) | `workflow new`, `find`, `show`, `set`, `resolve`, `item put`, `item claim`, `artifact put`, `render`, `op state`, `reconcile`, `summary`, `publish-history`; `note new`, `proposal new`, `sync render`, `sync record` for artifacts (connected-workflows.md §6.3); from 0.18.0, in a Factory: `modules`, `factory add`, `factory set`, `factory read`, `factory overview`, `sync render`, `sync record` for its row, `sync tasks --direct` and `link` (connected-workflows.md §3.5, §15) |
 | adopt an existing project (0059) | skill `brain-workflow-adopt` (CC-104) | `workflow adopt preview`, `workflow adopt apply`, `repo tasks` (its parsing rules), `workflow reconcile` |
 | tidy the brain: contradictions, duplicates, stale facts, themes (0052, 0076) | skill `brain-reflect` (CC-67, §6.2; also loaded by the Ultimate Assistant sub-agent) | `status`, `reflect --candidates`, `proposal list`, `proposal new`, `apply`, `id new`, `note new`, `index`, `views`, `lint`, `sync render`, `sync record`, `log` |
@@ -228,8 +229,10 @@ Failure:
 | `BRAIN_CLI_NOT_FOUND` | 3 | `schedule install` from 0.20.0 found no `brain` executable on `PATH` for the one entry to run (§5.21.1) |
 | `NOT_ACKNOWLEDGEABLE` | 4 | `ack` on a warning that is never silenced: trust, data loss, recovery, a failed or missed run, the agent's sign-in (§5.2, §5.41; 0.20.0) |
 | `UNKNOWN_WARNING` | 4 | `ack` on a key that is no current warning of `status`'s `attention` (§5.41; 0.20.0) |
-| `NOT_A_TERMINAL` | 2 | `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
-| `SECRET_STORE_UNAVAILABLE` | 3 | `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or whose store didn't save or confirm the token (§5.21.8), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
+| `NOTION_UNREACHABLE` | 3 | `notion token set`: Notion didn't answer the check (a `429`, a `5xx`, no answer in 10 seconds, no network); nothing was saved and a token saved before stays in use (§5.57.2; 0.22.0) |
+| `NOTION_TOKEN_REFUSED` | 3 | a command calling Notion with the brain's token got `401`: the refusal is recorded, no other call is made, and runs take today's path until `notion token set` (§5.57.4, §5.57.5; 0.22.0) |
+| `NOT_A_TERMINAL` | 2 | `notion token set` too (§5.57.2; 0.22.0); `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
+| `SECRET_STORE_UNAVAILABLE` | 3 | `notion token set` and `remove` as `schedule token`'s (§5.57; 0.22.0); `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or whose store didn't save or confirm the token (§5.21.8), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
 | `PACK_NOT_SAFE` | 5 | `pack`: the private-content scan found something private in the pack; `details` names the note or rule and the kind, never the value; no file is written (§5.48; 0.20.0) |
 | `PACK_EDITED` | 5 | `pack`: a file it would replace holds an edit, or a text it has no record of writing; `details` `{ replace, files: [{ path, reason, saved }] }`; nothing is written until `--replace <sha256>` gives the user's yes (§5.48.4; 0.21.0) |
@@ -342,11 +345,14 @@ The rule for every secret the product holds: a token, a key or a password the CL
 - **Typed only by the user,** in a terminal of their own: the command that saves it refuses without a terminal (`NOT_A_TERMINAL`), and the store's own prompt reads the value, so neither the CLI's arguments nor the agent session ever hold it. From 0.21.0 the same command checks the value before it replaces the one in use ([0160](../decisions/0160-the-command-that-saves-the-scheduled-sign-in-checks-it-first.md)), and puts it on no command line and in no output. An agent sees a name and a state (saved, missing), never the value.
 - **Read only by the one command that uses it,** at the moment it is used, and passed only in the environment of the one process that needs it; dropped from memory once that process has started. Nothing else reads it, besides the check of the command that saves it: `status` checks that the item exists, without its value.
 - **A store that can't be read never falls back** to a file, to a value in the environment or to another sign-in: the use fails with a keyed problem (§5.2), which the next good use withdraws.
-- **Replaced** by saving again; **removed** by the feature's remove command, which also removes the name from the brain's settings, and on one computer by `brain schedule remove --here` for the brain's items there. When the store refuses the delete, the feature's remove command fails with `SECRET_STORE_UNAVAILABLE` and changes nothing; `schedule remove --here` still removes the entries and reports the item as `refused` (§5.21).
+- **Replaced** by saving again; **removed** by the feature's remove command, which also removes the name from the brain's settings, and on one computer by `brain schedule remove --here` for the schedule's item there (a `notion-token` stays: it isn't the schedule's, §5.57.3). When the store refuses the delete, the feature's remove command fails with `SECRET_STORE_UNAVAILABLE` and changes nothing; `schedule remove --here` still removes the entries and reports the item as `refused` (§5.21).
 
 | Secret | Its name in the brain | Saved, removed | Read by |
 |---|---|---|---|
 | `claude-token`, from `claude setup-token` (0.20.0) | `settings.schedule.token` | `brain schedule token set` and `remove` (§5.21.8) | `brain run-due`, for a scheduled Claude Code run |
+| `notion-token`, an internal integration's token that the workspace's owner makes (0.22.0, [0169](../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md)) | `notion.token` | `brain notion token set` and `remove` (§5.57) | `notionAccess`, for the program's own Notion reads and property writes, in the command that makes them (§5.57.4) |
+
+From 0.22.0 the program calls one service with a secret, Notion, with `notion-token` (0169 amends 0137's "the brain's program calls no service"). A token Notion refuses is kept no longer in use: the command stops, and runs take today's path, through the agent's own connection, until the user saves a new one (§5.57.5). That is the one case where a run goes on without the secret, since today's path needs none of the product's.
 
 A later secret adds a row here, in the decision or contract that brings it, and is built in the store module of §5.21.8.
 
@@ -560,6 +566,13 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.56.6 | Before a migration removes a view or a tab | [notion-check.md](cli/notion-check.md) |
 | 5.56.7 | Output | [notion-check.md](cli/notion-check.md) |
 | 5.56.8 | Tests | [notion-check.md](cli/notion-check.md) |
+| 5.57 | `brain notion token`: your Notion token, in the secure store | [notion-token.md](cli/notion-token.md) |
+| 5.57.1 | The item, and its name in the brain | [notion-token.md](cli/notion-token.md) |
+| 5.57.2 | `token set` | [notion-token.md](cli/notion-token.md) |
+| 5.57.3 | `token remove` | [notion-token.md](cli/notion-token.md) |
+| 5.57.4 | How another command reads the token | [notion-token.md](cli/notion-token.md) |
+| 5.57.5 | A token that stopped working, and `brain status` | [notion-token.md](cli/notion-token.md) |
+| 5.57.6 | Tests | [notion-token.md](cli/notion-token.md) |
 
 ## 6. Standard sequences (for skills)
 
