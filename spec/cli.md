@@ -32,7 +32,7 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | `brain connect-notion` | skill (CC-08) | `config set`, `modules` (the onboarding checklist, 0048) |
 | `brain ingest` | skill (CC-06) | `status`, `index`, `id new`, `note new`, `proposal new`, `views`, `lint`, `log`, `sync tasks`, `sync render`, `sync record`; the to-do tidy: `question drop` (0071); tracking a question or risk: `sync tasks --question`, `sync record` (0099, capture-and-review §6.4); a changed document checked before it goes in: `source check` (0098 §4, capture-and-review §12); from 0.17.0 (0101 §8), the minutes for a meeting with a transcript and none: `minutes check`, `log` (`minutes-written`), and a transcript file in the drop folder: `minutes row`, `log` (`meeting-file`) (capture-and-review §3.4.2, §3.4.3) |
 | `brain apply`, "what needs my decision" (0096) | skill (CC-09) | `proposal list --waiting`, `apply` (decisions given in chat, capture-and-review §7), `index`, `views`, `lint`, `sync render`, `sync record` |
-| `brain sync` | skill (CC-08) | `sync tracked` (the tracked tasks to read, 0101 §6), `sync wording` (the accepted-wording candidates and their `since`, §5.14.11), `sync properties` (the properties each query asks for, §5.14.12), `sync snapshot` (the snapshot from the saved query replies, §5.14.10), `sync plan`, `sync apply`, `index`, `views`, `sync render`, `sync record` |
+| `brain sync` | skill (CC-08) | `sync tracked` (the tracked tasks to read, 0101 §6), `sync wording` (the accepted-wording candidates and their `since`, §5.14.11), `sync properties` (the properties each query asks for, §5.14.12), `sync snapshot` (the snapshot from the saved query replies, §5.14.10), from 0.22.0 with the brain's Notion token `sync pull` (the program reads Notion and writes that snapshot itself, §5.14.15; 0169), `sync plan`, `sync apply`, `index`, `views`, `sync render`, `sync record` |
 | `brain query` | skill (CC-10) | `query --candidates`, `query --read`, `index`; report mode (0043, 0045): `report new` (with `refresh`), `report fix`, `sync render`, `sync record` |
 | refresh an area's brief (0.19.0, 0121 §3) | skill `brain-weekly-review` (weekly-review.md §16.3) | `status`, `area read`, `area brief --by session`, `sync render --ids`, `sync record` |
 | catch up | skill (0037) | from 0.18.0 with Factories on, `factory list`, `factory read` and `factory overview` (§6); the calls of ingest, apply and sync, plus `proposal backlog` (once, 0041), `repo changes` and `repo record` (0042), `source diff` (re-reads, 0045). (`source full-text`, 0043, is retired in 0.6.0, 0049) |
@@ -231,6 +231,8 @@ Failure:
 | `UNKNOWN_WARNING` | 4 | `ack` on a key that is no current warning of `status`'s `attention` (§5.41; 0.20.0) |
 | `NOTION_UNREACHABLE` | 3 | `notion token set`: Notion didn't answer the check (a `429`, a `5xx`, no answer in 10 seconds, no network); nothing was saved and a token saved before stays in use (§5.57.2; 0.22.0) |
 | `NOTION_TOKEN_REFUSED` | 3 | a command calling Notion with the brain's token got `401`: the refusal is recorded, no other call is made, and runs take today's path until `notion token set` (§5.57.4, §5.57.5; 0.22.0) |
+| `NOTION_TOKEN_NOT_IN_USE` | 3 | `sync pull`: `notionAccess` gave today's path (no token, none on this computer, no store, unreadable, or refused); `details` `{ reason }`; nothing is called, and the skill reads Notion through the agent (§5.14.15; 0.22.0) |
+| `NOTION_READ_INCOMPLETE` | 3 | `sync pull`: a database's read stopped before its last page (a `400`, `403` or `404`, or retries that ran out); `details` `{ database, query, pages, status }`; no snapshot is written and the pull record stays as it was (§5.14.15; 0.22.0) |
 | `NOT_A_TERMINAL` | 2 | `notion token set` too (§5.57.2; 0.22.0); `schedule token set` without a terminal on standard input and output: the token is typed only by the user, never through an agent's tool (§5.21.8; 0.20.0) |
 | `SECRET_STORE_UNAVAILABLE` | 3 | `notion token set` and `remove` as `schedule token`'s (§5.57; 0.22.0); `schedule token set` on a system with no secure store the product uses (neither macOS nor Windows), or whose store didn't save or confirm the token (§5.21.8), or `schedule token remove` whose delete the store refuses (§5.21.8; 0.20.0) |
 | `REPORT_NOT_SAFE` | 5 | `problem-report`: the private-content scan found something private after redaction; `details` lists `{ line, kind }`, never the value; nothing is offered for sending (§5.43; 0.20.0) |
@@ -471,6 +473,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.14.12 | `brain sync properties` | [sync-properties.md](cli/sync-properties.md) |
 | 5.14.13 | Notion's Markdown v2 | [notion-markdown.md](cli/notion-markdown.md) |
 | 5.14.14 | Page bodies read as Markdown | [page-body-markdown.md](cli/page-body-markdown.md) |
+| 5.14.15 | `brain sync pull`: the program reads Notion | [sync-pull.md](cli/sync-pull.md) |
 | 5.15 | `brain upgrade` | [upgrade.md](cli/upgrade.md) |
 | 5.15.1 | What needs your answer first | [upgrade.md](cli/upgrade.md) |
 | 5.16 | `brain repo` | [repo.md](cli/repo.md) |
