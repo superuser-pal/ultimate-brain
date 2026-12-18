@@ -22,7 +22,9 @@ import { requireMigration0027 } from "../lib/notion-migrations.ts";
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Brain } from "../lib/brain.ts";
-import { readNotion, type NotionSend } from "../lib/notion-read.ts";
+import { NOTION_PACE, readNotion, Reader, type NotionSend } from "../lib/notion-read.ts";
+import { settledLines, settleWrites, unsureSettlement, type Settlement } from "../lib/notion-settle.ts";
+import { databaseId } from "../lib/modules.ts";
 import { notionAccess, notionCall, type NotionAccess } from "../lib/notion-token.ts";
 import { parsePublishRender, publishItems, type PublishResult } from "../lib/notion-write.ts";
 
@@ -122,13 +124,43 @@ export const syncPullCommand: Command = {
     const modules = modulesOf(config);
     const tracked = modules.tasks ? trackedQuestions(await Workspace.open(brain!)) : [];
     const send: NotionSend = async (method, path, body) => notionCall(brain!.root, access, method, path, body);
+    const reader = new Reader(send, NOTION_PACE);
+    const settlement = await settleFirst(brain!, reader, now);
     const properties = pullProperties(config);
     const since = cutOffs(config, await readPull(brain!.root), Object.keys(properties), formatTimestamp(now));
-    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder });
+    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, NOTION_PACE, reader);
     const { target, built, data } = await writeSnapshot(brain!, [folder], output, now, since);
-    return { data: { ...data, replies: folder, notion }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n` };
+    return { data: { ...data, replies: folder, notion, settled: settlement.settled }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n${settledLines(settlement.settled)}` };
   },
 };
+
+function settleRecords(workspace: Workspace, settlement: Settlement, syncedAt: string) {
+  if (settlement.records.length === 0) return { records: [], warnings: [] };
+  return record(workspace, { records: settlement.records.map((entry) => ({ id: entry.id, ...(entry.notion === null ? {} : { notion: entry.notion }), synced_at: syncedAt, published: entry.published })) });
+}
+
+async function settleFirst(brain: Brain, reader: Reader, now: Date): Promise<Settlement> {
+  const settlement: Settlement = { settled: [], records: [] };
+  let stopped: unknown = null;
+  try {
+    await settleWrites(reader, { root: brain.root, now: () => new Date(), databaseIdOf: (database) => databaseIdOf(brain.config, database) }, settlement);
+  } catch (error) {
+    stopped = error;
+  }
+  if (settlement.records.length > 0) {
+    const workspace = await Workspace.open(brain);
+    const { records } = settleRecords(workspace, settlement, formatTimestamp(now));
+    await workspace.commit([], now);
+    if (records.some((item) => item.result === "recorded")) await recordPublication(brain.root, now);
+  }
+  if (stopped !== null) throw stopped;
+  return settlement;
+}
+
+function databaseIdOf(config: Record<string, unknown>, database: string): string | null {
+  const id = database === "tasks" ? (config.notion as { tasks?: { database?: unknown } } | undefined)?.tasks?.database : databaseId(config, database);
+  return typeof id === "string" && id !== "" ? id : null;
+}
 
 function programAccess(access: NotionAccess, verb: string, instead: string): Extract<NotionAccess, { path: "program" }> {
   if (access.path === "program") return access;
@@ -160,23 +192,31 @@ export const syncPublishCommand: Command = {
     requireSamePull(rendered, pulled, now);
     const workspace = await Workspace.open(brain!);
     const baseline = (id: string): Record<string, unknown> => {
-      const factory = factoryById(brain!.config, id) as { published?: unknown } | undefined;
+      const factory = factoryById(workspace.config, id) as { published?: unknown } | undefined;
       const published = factory !== undefined ? factory.published : workspace.get(id)?.attributes.notion_published;
       return isRecord(published) ? published : {};
     };
     const send: NotionSend = async (method, notionPath, body) => notionCall(brain!.root, access, method, notionPath, body);
+    const reader = new Reader(send, NOTION_PACE);
     const results: PublishResult[] = [];
+    const settlement: Settlement = { settled: [], records: [] };
     let stopped: unknown = null;
     let notion: Awaited<ReturnType<typeof publishItems>> | null = null;
+    const syncedAt = formatTimestamp(now);
+    let settledRecords: { records: Array<Record<string, unknown>>; warnings: Array<{ code: string; message: string; id: string }> } = { records: [], warnings: [] };
     try {
-      notion = await publishItems(send, { root: brain!.root, render: rendered, readFrom: pulled.state === "read" ? pulled.pull.snapshot.read_from : null, baseline, now: () => new Date() }, results);
+      await settleWrites(reader, { root: brain!.root, now: () => new Date(), databaseIdOf: (database) => databaseIdOf(brain!.config, database) }, settlement);
+      settledRecords = settleRecords(workspace, settlement, syncedAt);
+      notion = await publishItems(send, { root: brain!.root, render: rendered, readFrom: pulled.state === "read" ? pulled.pull.snapshot.read_from : null, baseline, now: () => new Date() }, results, NOTION_PACE, reader);
     } catch (error) {
+      if (settledRecords.records.length === 0 && settlement.records.length > 0) settledRecords = settleRecords(workspace, settlement, syncedAt);
       stopped = error;
     }
     const written = results.filter((item) => item.result === "written" && item.page_id !== null);
-    const syncedAt = formatTimestamp(now);
-    const { records, warnings } = written.length === 0 ? { records: [], warnings: [] } : record(workspace, { records: written.map((item) => ({ id: item.id, notion: item.page_id, synced_at: syncedAt, published: item.recorded ?? {} })) });
-    if (written.length > 0) {
+    const published = written.length === 0 ? { records: [], warnings: [] } : record(workspace, { records: written.map((item) => ({ id: item.id, notion: item.page_id, synced_at: syncedAt, published: item.recorded ?? {} })) });
+    const records = [...settledRecords.records, ...published.records];
+    const warnings = [...settledRecords.warnings, ...published.warnings];
+    if (records.length > 0) {
       await workspace.commit([], now);
       if (records.some((item) => item.result === "recorded")) await recordPublication(brain!.root, now);
     }
@@ -184,13 +224,13 @@ export const syncPublishCommand: Command = {
     const items = results.map(({ recorded: _recorded, ...item }) => item);
     const summary = Object.fromEntries(PUBLISH_COUNTS.map((name) => [name, items.filter((item) => item.result === name).length]));
     const { queries: _queries, ...counts } = notion!;
-    const failed = summary.differs! + summary.unknown! + summary.failed! + records.filter((item) => item.result === "failed").length;
+    const failed = summary.differs! + summary.unknown! + summary.failed! + records.filter((item) => item.result === "failed").length + settlement.settled.filter(unsureSettlement).length;
     const kept = items.reduce((sum, item) => sum + (item.kept ?? []).filter((entry) => entry.reason === "CHANGED_IN_NOTION" || entry.reason === "NO_BASELINE").length, 0);
     const waits = items.filter((item) => item.waiting !== undefined).length;
     return {
-      data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, items, summary, records, notion: counts },
+      data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, settled: settlement.settled, items, summary, records, notion: counts },
       warnings, exitCode: failed > 0 ? 1 : 0,
-      human: `${summary.written} pages written to Notion, ${kept} fields of yours kept, ${waits} pages wait for the agent; ${summary.unknown} writes not confirmed\n${publishedLines(items)}`,
+      human: `${summary.written} pages written to Notion, ${kept} fields of yours kept, ${waits} pages wait for the agent; ${summary.unknown} writes not confirmed\n${settledLines(settlement.settled)}${publishedLines(items)}`,
     };
   },
 };

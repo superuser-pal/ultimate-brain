@@ -278,8 +278,8 @@ function statusGroups(property: Schema[string] | undefined): Map<string, string 
   return out;
 }
 
-export async function readNotion(send: NotionSend, request: ReadRequest, timing: ReadTiming = NOTION_PACE): Promise<ReadSummary> {
-  const reader = new Reader(send, timing);
+export async function readNotion(send: NotionSend, request: ReadRequest, timing: ReadTiming = NOTION_PACE, shared?: Reader): Promise<ReadSummary> {
+  const reader = shared ?? new Reader(send, timing);
   const queries = readQueries(request);
   const counts: QueryCount[] = [];
   const schemas = new Map<string, { source: string; schema: Schema }>();

@@ -168,8 +168,11 @@ function editedBefore(page: Record<string, unknown>, readFrom: string | null): b
   return Number.isFinite(edited) && Number.isFinite(minute) && edited < minute;
 }
 
+export interface OpenWrite { write: string; note: string; event: string; at: string; page_id: string | null; sending: Record<string, unknown> | null }
+
 export interface WriteRecord {
   unsettled(note: string): string | null;
+  open(): OpenWrite[];
   add(line: Record<string, unknown>): Promise<void>;
 }
 
@@ -181,7 +184,16 @@ export async function openWriteRecord(root: string, now: () => Date): Promise<Wr
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  const last = new Map<string, { note: string; event: string }>();
+  const last = new Map<string, OpenWrite>();
+  const remember = (entry: Record<string, unknown>): void => {
+    const write = String(entry.write);
+    const known = last.get(write);
+    const pageId = typeof entry.page_id === "string" ? entry.page_id : known?.page_id ?? null;
+    last.set(write, {
+      write, note: typeof entry.note === "string" ? entry.note : known?.note ?? "", event: String(entry.event), at: typeof entry.at === "string" ? entry.at : known?.at ?? "",
+      page_id: pageId, sending: entry.event === "sending" ? entry : known?.sending ?? null,
+    });
+  };
   for (const line of text.split("\n")) {
     if (line.trim() === "") continue;
     let entry: unknown;
@@ -191,14 +203,17 @@ export async function openWriteRecord(root: string, now: () => Date): Promise<Wr
       continue;
     }
     if (!isRecord(entry) || typeof entry.write !== "string" || typeof entry.event !== "string") continue;
-    const note = typeof entry.note === "string" ? entry.note : last.get(entry.write)?.note ?? "";
-    last.set(entry.write, { note, event: entry.event });
+    remember(entry);
   }
+  const isOpen = (entry: OpenWrite): boolean => entry.event === "sending" || entry.event === "unknown";
   let ready = false;
   return {
     unsettled(note) {
-      for (const [write, entry] of last) if (entry.note === note && (entry.event === "sending" || entry.event === "unknown")) return write;
+      for (const [write, entry] of last) if (entry.note === note && isOpen(entry)) return write;
       return null;
+    },
+    open() {
+      return [...last.values()].filter(isOpen);
     },
     async add(line) {
       if (!ready) {
@@ -214,8 +229,7 @@ export async function openWriteRecord(root: string, now: () => Date): Promise<Wr
       } finally {
         await handle.close();
       }
-      const write = String(entry.write);
-      last.set(write, { note: typeof entry.note === "string" ? entry.note : last.get(write)?.note ?? "", event: String(entry.event) });
+      remember(entry);
     },
   };
 }
@@ -238,8 +252,8 @@ function holdBody(item: PublishItem): { properties: Record<string, RenderedPrope
   return { properties, published, bodyWaits };
 }
 
-export async function publishItems(send: NotionSend, request: PublishRequest, results: PublishResult[], timing: ReadTiming = NOTION_PACE): Promise<ReadSummary> {
-  const reader = new Reader(send, timing);
+export async function publishItems(send: NotionSend, request: PublishRequest, results: PublishResult[], timing: ReadTiming = NOTION_PACE, shared?: Reader): Promise<ReadSummary> {
+  const reader = shared ?? new Reader(send, timing);
   const record = await openWriteRecord(request.root, request.now);
   const sources = new Map<string, { source: string; schema: Schema } | null>();
 
@@ -271,7 +285,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     if (unsettled !== null) return { ...base, result: "failed", reason: "UNSETTLED", write: unsettled };
     const source = await sourceOf(item.database_id);
     if (source === null) return { ...base, result: "failed", reason: "NOT_READ" };
-    const done = item.action === "create" ? await create(item, properties, source) : await update(item, properties, source.schema);
+    const done = item.action === "create" ? await create(item, properties, source, published) : await update(item, properties, source.schema, published);
     if (done.result === "written") done.recorded = recordable(published, done.kept ?? []);
     if (bodyWaits && done.result === "written") done.waiting = "body";
     return done;
@@ -297,7 +311,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     return { staged, kept };
   }
 
-  async function update(item: PublishItem, properties: Record<string, RenderedProperty>, schema: Schema): Promise<PublishResult> {
+  async function update(item: PublishItem, properties: Record<string, RenderedProperty>, schema: Schema, published: Record<string, unknown>): Promise<PublishResult> {
     const base = { id: item.id, database: item.database, page_id: item.page_id, action: item.action };
     const answer = await reader.request("GET", `/pages/${item.page_id}`);
     const code = answer !== null && isRecord(answer.body) ? answer.body.code : undefined;
@@ -323,16 +337,16 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
       return editedBefore(page, request.readFrom) ? { value: property.value, before: now } : "NO_BASELINE";
     });
     if (!staged.some((field) => field.name !== BRAIN_OWNED)) return { ...base, result: "kept", kept };
-    return send_(item, "PATCH", `/pages/${item.page_id}`, { properties: payload(staged) }, staged, kept, "updated");
+    return send_(item, "PATCH", `/pages/${item.page_id}`, { properties: payload(staged) }, staged, kept, "updated", recordable(published, kept));
   }
 
-  async function create(item: PublishItem, properties: Record<string, RenderedProperty>, source: { source: string; schema: Schema }): Promise<PublishResult> {
+  async function create(item: PublishItem, properties: Record<string, RenderedProperty>, source: { source: string; schema: Schema }, published: Record<string, unknown>): Promise<PublishResult> {
     const base = { id: item.id, database: item.database, page_id: null, action: item.action };
     const brainId = source.schema["Brain ID"]?.type;
     if (brainId !== "rich_text" && brainId !== "title") return { ...base, result: "failed", reason: "NOT_READ" };
     const look = await reader.request("POST", `/data_sources/${source.source}/query`, { page_size: 10, filter: { property: "Brain ID", [brainId]: { equals: item.id } } });
     const lookStatus = look === null ? null : look.status;
-    if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results)) return { ...base, result: "failed", reason: "NOT_READ", status: lookStatus };
+    if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results) || (look.body as { has_more?: unknown }).has_more === true) return { ...base, result: "failed", reason: "NOT_READ", status: lookStatus };
     const pages = ((look.body as { results: unknown[] }).results).filter((page): page is Record<string, unknown> => isRecord(page) && page.in_trash !== true && page.archived !== true);
     const { staged, kept } = stage(properties, source.schema, (_name, property) => ({ value: property.value }));
     if (pages.length > 1) return { ...base, result: "failed", reason: "DUPLICATE_PAGES" };
@@ -346,14 +360,14 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
       await record.add({ write, event: "found", note: item.id, database: item.database, page_id: pageId, action: "create", rendered_at: request.render.rendered_at, snapshot: request.render.snapshot });
       return { ...base, page_id: pageId, result: "written", how: "found", write, fields: [], kept };
     }
-    return send_(item, "POST", "/pages", { parent: { type: "data_source_id", data_source_id: source.source }, properties: payload(staged) }, staged, kept, "created");
+    return send_(item, "POST", "/pages", { parent: { type: "data_source_id", data_source_id: source.source }, properties: payload(staged) }, staged, kept, "created", recordable(published, kept));
   }
 
-  async function send_(item: PublishItem, method: "POST" | "PATCH", path: string, body: unknown, staged: Staged[], kept: Array<{ property: string; reason: KeptReason }>, how: "created" | "updated"): Promise<PublishResult> {
+  async function send_(item: PublishItem, method: "POST" | "PATCH", path: string, body: unknown, staged: Staged[], kept: Array<{ property: string; reason: KeptReason }>, how: "created" | "updated", published: Record<string, unknown>): Promise<PublishResult> {
     const base = { id: item.id, database: item.database, page_id: item.page_id, action: item.action };
     const write = newWrite();
     const fields = Object.fromEntries(staged.map((field) => [field.name, { ...("before" in field ? { before: field.before ?? null } : {}), sent: field.value }]));
-    await record.add({ write, event: "sending", note: item.id, database: item.database, page_id: item.page_id, action: item.action, rendered_at: request.render.rendered_at, snapshot: request.render.snapshot, fields });
+    await record.add({ write, event: "sending", note: item.id, database: item.database, database_id: item.database_id, page_id: item.page_id, action: item.action, rendered_at: request.render.rendered_at, snapshot: request.render.snapshot, fields, published });
     let answer: NotionAnswer | null;
     try {
       answer = await reader.write(method, path, body);
