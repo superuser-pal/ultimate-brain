@@ -28,10 +28,18 @@ Before you make anything new, look for the smallest thing that already carries t
    (`--project <id>` in place of `--area`). `--write` says whether the brain may change its rows: `no` unless the user says yes. `--offered` records the offer you make in step 6: `brain database known` doesn't.
    - `PARENT_NOT_PUBLISHED`: the Area or Project has no page yet. Publish it (brain-sync references/publishing.md), then run the command again.
    - `DATABASE_EXISTS`: it is registered already. Use that entry (`brain database show <name>`).
-3. **Make it** through the Notion MCP under the page the reply gives as `parent.notion`, with that title.
+3. **Make it** under the page the reply gives as `parent.notion`, with that title, with `notion-create-database` on Notion's hosted connection. The local connection can't make a database: never use its `API-create-a-data-source` for one (Notion refuses it: "Use the Create Database API instead"). Go straight to "When it can't be made" and give the steps by hand. Nothing else: no call with a token of your own.
 4. **Record its id:** `brain database add reading-list --id <database id>`.
 5. Commit `brain.json` (`databases: add Reading list`), run `brain index`, and commit what it changed: "Your structure" now has its line.
 6. Make the offer below, in the same turn.
+
+### When it can't be made
+
+**No create tool, or an error that says nothing was made** (a 400 such as `validation_error`, a 401, 403 or 404, a refusal): say so in one line, in plain words, never Notion's text, and give the steps in the same turn: "Notion wouldn't let me make Reading list. To make it yourself: open Personal (<its link>), type /database, name it Reading list, and send me its link. Or shall I leave it?"
+- **They made it:** find it by the id in its link, or among the page's children by its title, and check it is under that page. Then steps 4 to 6. Found somewhere else: say where, and ask.
+- **They leave it, or move on:** `brain database remove reading-list`, then commit `brain.json` (`databases: remove Reading list`). No entry is left without an id.
+
+**The reply doesn't say whether it was made** (no reply in time, a dropped connection, a 409 or a 5xx): don't send it again yet. Look among the page's children (`API-get-block-children`; on the hosted connection, `notion-fetch` the page) for a database with that title. One there: it was made, so go to step 4. None: send it once more. If that fails the same way, handle it as above, and start the steps with "first look under Personal for a Reading list database".
 
 ## The one offer
 
@@ -62,6 +70,12 @@ After known or ignore, run `brain switch off database:<name>`. Commit `brain.jso
 **In source mode** the marked rows come in as brain-ingest references/pull.md says, at each catch-up.
 
 **"Stop reading my Clients database":** `brain switch off database:clients`, then commit `brain.json`. The mapping stays.
+
+## Correct or remove one
+
+**"Move my Clients database to Personal", "rename it", "the brain may write to it":** after the user's yes, `brain database change clients --area <area id>` (or `--project <id>`, `--title "<title>"`, `--purpose "<text>"`, `--write yes|no`). The mapping, the tag check and the switch stay, and nothing in Notion changes: a new title is the brain's name for it. Commit `brain.json` (`databases: change Clients`), run `brain index`, and commit what it changed. The next pull files its rows under the new Area.
+
+**"Take my Clients database off the list":** after the yes, `brain database remove clients`. Its switch goes with it. The captures, sources and notes it brought in stay, and nothing in Notion changes. Commit `brain.json` (`databases: remove Clients`), run `brain index`, and commit what it changed. A removed database may be offered again when you next meet it; when the user never wants it offered, use `brain database ignore` instead.
 
 ## Read one in reference mode
 

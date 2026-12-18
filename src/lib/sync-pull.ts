@@ -60,7 +60,7 @@ export const ALWAYS_WHOLE = new Set(["goals", "key_results", "tasks"]);
 export const WHOLE_READ_EVERY_MS = 7 * 24 * 3_600_000;
 const CUT_OFF_MARGIN_MS = 10 * 60_000;
 
-const PULL_AGAIN = "read Notion again (brain sync snapshot, then brain sync plan)";
+const PULL_AGAIN = "read Notion again (with your Notion token saved: brain sync pull, then brain sync plan; without it: brain sync snapshot, then brain sync plan)";
 
 export function jsonHash(value: unknown): string {
   return hashOf(JSON.parse(JSON.stringify(value)));

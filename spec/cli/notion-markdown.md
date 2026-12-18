@@ -40,7 +40,6 @@ The skills' text is the fork's (`.agents/skills/` is its snapshot). "Unchanged" 
 | brain-ingest references/minutes.md (§3 step 5, the drop-folder row of §3.4.3) | the minutes appended to a meeting; a Meetings row's Transcript toggle (`brain minutes row`'s `body`) | blocks through the block API; the row "with its paragraphs as children" | capture-and-review §3.4.2, §3.4.3; §5.37 | unchanged when written as blocks; a Markdown write follows "What a skill writes" below |
 | brain-ingest references/checked.md (step 3) | a checked row's page from `source check`'s `body` | "through the MCP" | capture-and-review §12 | plain Markdown, the same in both forms; "What a skill writes" below |
 | brain-workflow SKILL.md (step 9), references/notion.md, references/overview.md; brain-repos SKILL.md | the Workflow, Work record and Overview toggles, a repo's toggle | `toggle.markdown` appended as blocks | connected-workflows.md | unchanged: a block write of the CLI's text |
-| brain-sync references/review-transition.md | Review rows, read once | Markdown v1 | §5.14.8 | unchanged: retired with CC-347 |
 
 `src/` reads a Markdown form in four places, and none changes: the Scope and For the brain toggles (`extract-plan`, capture-and-review §4.1), the fingerprints (`@notion_body`, §5.14.7), a source's `content_hash` (§5.5) and an extract's `transcript_hash` (capture-and-review §4.2). Each reads the text in the brain's form, below.
 

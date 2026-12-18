@@ -24,7 +24,7 @@ Written by `brain sync snapshot` (SKILL.md step 3, spec/cli.md §5.14.10) from t
 }
 ```
 
-- `database`: the `brain.json` key: `domains`, `areas`, `goals`, `key_results`, `projects`, `people`, `orgs`, `documents`, `inbox` or `tasks` (the tracked tasks, the tasks kept as documents and the tasks with no Area only, below) (never `concepts`: retired in 0.9.1, `sync plan` refuses it) (`references` on a brain not yet upgraded is read as `documents`). `review`, `decisions` and `questions` are retired in 0.16.0: only the 0.16.0 Notion migration sends them, once, with `--review-transition` or `--questions-transition` ([review-transition.md](review-transition.md)); a plain plan ignores their rows. Send only the databases of modules that are on (brain-sync step 2). Meetings are never a snapshot database.
+- `database`: the `brain.json` key: `domains`, `areas`, `goals`, `key_results`, `projects`, `people`, `orgs`, `documents`, `inbox` or `tasks` (the tracked tasks, the tasks kept as documents and the tasks with no Area only, below) (never `concepts`: retired in 0.9.1, `sync plan` refuses it) (`references` on a brain not yet upgraded is read as `documents`). `review`, `decisions` and `questions` are retired in 0.16.0: a plan ignores their rows. Send only the databases of modules that are on (brain-sync step 2). Meetings are never a snapshot database.
 - **The rows the plan acts on,** each in exactly this shape (send the properties shown, with these names; a row of a space not yet migrated uses the old name given in brackets):
 
   ```json

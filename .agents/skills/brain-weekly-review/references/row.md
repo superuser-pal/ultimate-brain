@@ -4,7 +4,7 @@ How a run reads what the user ticked and wrote in a Weekly row (decision 0110 §
 
 ## What to read
 
-The row's body through the Notion tools (its page's content as Markdown, or its blocks). Only the to-dos whose text starts with a label count:
+The row's body through the Notion tools (its page's content as Markdown, or its blocks). Make the page's Markdown the v1 text first, by the brain-sync skill's references/notion-markdown.md. Only the to-dos whose text starts with a label count:
 
 ```text
 - [x] A1 · Add the next step "Draft the talk outline" to Conference talk proposal (no next step since 30 Oct)

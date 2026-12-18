@@ -31,14 +31,13 @@ The task title is the action as an imperative; its projects are the question's `
 ## 3. Apply, one item at a time
 
 For each **Convert** the user said yes to, in this order:
-1. `brain sync tasks --meeting <raised_in>` (or `--source <its source>` for a question from another input) with one item `{ "title", "projects", "due"? }` ([cli-inputs.md](cli-inputs.md) §4). No `item` with `--meeting`. **A source with `extract: true`** (a selected capture) needs one: take the `¶n` of the question's passage reference (`^[src-…#¶n:…]`), find the marker `<!-- passage ¶n item … -->` in that source's body as `brain query --read <src-id>` returns it, and when it names exactly **one** item, add `"item": "<that id>"`. When it names several or none, don't convert: offer Drop in step 2 instead ("I can't tell which line of the capture it came from").
-2. Create the task page through the Notion MCP, as references/notion.md says for tasks.
-3. `brain sync record` with the meeting's (or source's) record and `"tasks": ["<page id>"]`; for an extract source, also `"task_items": { "<item id>": "<page id>" }`.
-4. `brain question drop --input` with `{ "items": [ { "id": "<que-id>", "task": "<page id>" } ] }`.
+1. `brain sync tasks --meeting <raised_in> --keep` (or `--source <its source> --keep` for a question from another input) with one item `{ "title", "projects", "due"? }` ([cli-inputs.md](cli-inputs.md) §4). No `item` with `--meeting`. **A source with `extract: true`** (a selected capture) needs one: take the `¶n` of the question's passage reference (`^[src-…#¶n:…]`), find the marker `<!-- passage ¶n item … -->` in that source's body as `brain query --read <src-id>` returns it, and when it names exactly **one** item, add `"item": "<that id>"`. When it names several or none, don't convert: offer Drop in step 2 instead ("I can't tell which line of the capture it came from").
+2. Make it: `brain sync publish --tasks` with a saved token, else `brain sync sends --start`, create the `started` item through the MCP and report it with `brain sync sends --end` (references/notion.md, "Tasks", step 2). The program records the page in the meeting's (or source's) `tasks` and `task_items`; its page id is in the reply.
+3. `brain question drop --input` with `{ "items": [ { "id": "<que-id>", "task": "<page id>" } ] }`.
 
 For each **Drop**: `brain question drop` with `{ "items": [ { "id": "<que-id>" } ] }` (several at once is fine).
 
-If a step fails, stop that item and say which step failed. A task created and recorded but not dropped is safe to finish: run step 4 again (a repeated drop is `unchanged`). Never create a second task for an item whose page id is already in the meeting's `tasks` from this run.
+If a step fails, stop that item and say which step failed. A task created and recorded but not dropped is safe to finish: run step 3 again (a repeated drop is `unchanged`). Never create a second task for an item whose page id is already in the meeting's `tasks` from this run.
 
 Never delete a question, never set its Lifecycle yourself, and never edit its file: `question drop` archives it and records `dropped` and the task; it leaves the Brief at the next publish.
 
