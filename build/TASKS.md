@@ -780,7 +780,7 @@ It covers every row of this release and the review's findings to date. It also r
 - The token is in no output, log, error, command line or agent session.
 - The Windows CI job passes. `npm test`, the leak and PR format checks pass.
 
-### CC-653 · Record the 0.23.0 scope and 1.next backlog · `in progress`
+### CC-653 · Record the 0.23.0 scope and 1.next backlog · `done` (#792)
 **Release:** 0.23.0
 **Changelog:** development only: narrow 0.23.0 and move four features to the post-beta backlog.
 **Output:** record the author's choices in [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), the release summaries and the 1.next backlog. CC-534 orders the retained work after 0.22.0 releases.
