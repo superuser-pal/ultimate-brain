@@ -170,15 +170,19 @@ test("a waiting orphan whose page or note comes back is withdrawn, and archive w
   const proposal = applied.orphans.find((item: { page_id: string }) => item.page_id === MARIA_PAGE).proposal;
   const back = await b.planned([mariaRow()], at(60));
   assert.deepEqual(back.plan.withdrawn, [{ proposal, reason: "PAGE_BACK" }]);
-  const lifecycle = (await b.attributes(MARIA_PATH)).lifecycle;
-  const early = await decide(b, proposal, { action: "fix", note: "archive it", fixes: [{ archive: true }] }, at(61));
-  assert.deepEqual([early.decisions[0].result, early.decisions[0].reason], ["failed", "READ_NOT_APPLIED"], "a read not yet applied may show the page back, so archive waits for it");
-  assert.equal((await b.attributes(MARIA_PATH)).lifecycle, lifecycle);
+  const maria = await b.attributes(MARIA_PATH);
+  for (const fix of [{ archive: true }, { publish_again: true }]) {
+    const early = await decide(b, proposal, { action: "fix", note: "answer it", fixes: [fix] }, at(61));
+    assert.deepEqual([early.decisions[0].result, early.decisions[0].reason], ["failed", "READ_NOT_APPLIED"], `${JSON.stringify(fix)}: a read not yet applied may show the page back, so the answer waits for it`);
+    assert.deepEqual(await b.attributes(MARIA_PATH), maria, "the note keeps its page and its lifecycle, so no second page is made");
+  }
   const closed = await b.ok(["sync", "apply", "--input", back.path], at(60));
   assert.equal(closed.withdrawn[0].result, "withdrawn");
-  const late = await decide(b, proposal, { action: "fix", note: "archive it", fixes: [{ archive: true }] }, at(62));
-  assert.equal(late.decisions[0].result, "skipped", "a page that came back between two reads withdraws the question, and its note is never archived");
-  assert.equal((await b.attributes(MARIA_PATH)).lifecycle, lifecycle);
+  for (const fix of [{ archive: true }, { publish_again: true }]) {
+    const late = await decide(b, proposal, { action: "fix", note: "answer it", fixes: [fix] }, at(62));
+    assert.equal(late.decisions[0].result, "skipped", `${JSON.stringify(fix)}: a page that came back between two reads withdraws the question`);
+  }
+  assert.deepEqual(await b.attributes(MARIA_PATH), maria, "its note is never archived nor unlinked from the page");
   const gone = await b.planned([], at(90));
   assert.ok(named(gone.plan, MARIA_PAGE), "a withdrawn question is a new observation when the page goes again");
 });

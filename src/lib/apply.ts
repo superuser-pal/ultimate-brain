@@ -302,7 +302,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   if (cleanup) return applyCleanup(workspace, proposal, document, decision, today, action);
   const D = decision.decided_at.slice(0, 10);
   const V = decision.action === "edit" ? decision.value : fixed.value;
-  if (p.kind === "orphan" && isRecord(V) && V.archive === true && !latestReadApplied) throw new ItemFailure("READ_NOT_APPLIED", "Notion was read again and that read isn't applied yet: it may show the page back. Apply its plan (brain sync apply), then answer again");
+  if (p.kind === "orphan" && isRecord(V) && (V.archive === true || V.publish_again === true) && !latestReadApplied) throw new ItemFailure("READ_NOT_APPLIED", "Notion was read again and that read isn't applied yet: it may show the page back. Apply its plan (brain sync apply), then answer again");
   if (p.kind === "notion_correction" || p.kind === "tracked_task" || p.kind === "orphan") {
     const stale = p.kind === "notion_correction" ? applyNotionCorrection(workspace, p, V, today, decision.action === "fix" ? proposal.id : undefined) : p.kind === "orphan" ? applyOrphanAnswer(workspace, p, V as Record<string, unknown>, today) : applyTrackedAnswer(workspace, p, V as Record<string, unknown>, D, today);
     p.status = stale === null ? "applied" : "closed";
