@@ -53,7 +53,6 @@ export interface Binding {
 
 export const ALWAYS_WHOLE = new Set(["goals", "key_results", "tasks"]);
 export const WHOLE_READ_EVERY_MS = 7 * 24 * 3_600_000;
-export const PROPERTIES_LEAD_MS = 3_600_000;
 const CUT_OFF_MARGIN_MS = 10 * 60_000;
 
 const PULL_AGAIN = "read Notion again (brain sync snapshot, then brain sync plan)";
@@ -149,17 +148,17 @@ function configuredId(config: Record<string, unknown>, database: string): string
   return compactDatabaseId(database === "tasks" ? (typeof tasks.database === "string" ? tasks.database : "") : databaseId(config, database));
 }
 
-export function cutOffOf(config: Record<string, unknown>, pulled: PullState, database: string, readAt: string, lead = 0): string | null {
+export function cutOffOf(config: Record<string, unknown>, pulled: PullState, database: string, readAt: string): string | null {
   if (pulled.state !== "read" || pulled.pull.cut_off === undefined || ALWAYS_WHOLE.has(database)) return null;
   const { at, databases } = pulled.pull.cut_off;
   const entry = databases[database];
   const id = configuredId(config, database);
   if (entry === undefined || id === "" || compactDatabaseId(entry.id) !== id) return null;
-  return Date.parse(readAt) - Date.parse(entry.whole) > WHOLE_READ_EVERY_MS - lead ? null : at;
+  return Date.parse(readAt) - Date.parse(entry.whole) > WHOLE_READ_EVERY_MS ? null : at;
 }
 
-export function cutOffs(config: Record<string, unknown>, pulled: PullState, databases: readonly string[], readAt: string, lead = 0): Record<string, string | null> {
-  return Object.fromEntries(databases.map((database) => [database, cutOffOf(config, pulled, database, readAt, lead)]));
+export function cutOffs(config: Record<string, unknown>, pulled: PullState, databases: readonly string[], readAt: string): Record<string, string | null> {
+  return Object.fromEntries(databases.map((database) => [database, cutOffOf(config, pulled, database, readAt)]));
 }
 
 function wholeMinute(ms: number): string {

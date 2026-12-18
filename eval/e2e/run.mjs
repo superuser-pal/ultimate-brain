@@ -29,7 +29,7 @@ import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersi
 import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } from "./lib/state.mjs";
 import { agentsFor, atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
 import { prepConnected } from "./lib/connected.mjs";
-import { prepScheduled } from "./lib/scheduled.mjs";
+import { leaveYourChange, prepScheduled } from "./lib/scheduled.mjs";
 import { recordRun, table as instructionTable } from "./instructions.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -536,6 +536,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const cli = (args, input, env) => brainCli(out, w.home, args, { ...(input === undefined ? {} : { input }), ...(env === undefined ? {} : { env: sandboxEnv(out, w.home, env) }) });
     const serve = () => { mkdirSync(dir, { recursive: true }); return serveGuard({ guard: newGuard(join(dir, "before-calls.log")) }); };
     if (s.before) { await s.before({ brain: w.brain, cli, guard, ctx, dir, serve, git: (args) => git(w.brain, args) }); lastWrite = Date.now(); }
+    if (s.scheduled === "catch-up") leaveYourChange(w.brain);
     let connected = null;
     if (s.connected) {
       const folder = join(out, "connectors", agent, s.id, `run-${n}`);

@@ -1,16 +1,17 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { isRecord } from "./input.ts";
 import { allowedPath, type WriteList } from "./job-table.ts";
+import { sha } from "./restoration.ts";
+import { isMissing } from "./unreadable.ts";
 import { RUNS_IGNORE } from "./run-log.ts";
 import { STRUCTURE_END, STRUCTURE_START } from "./structure.ts";
 
 const exec = promisify(execFile);
-const MAX_PATHS = 10;
+export const MAX_PATHS = 10;
 
 export interface Baseline {
   head: string | null;
@@ -36,19 +37,35 @@ async function headCommit(root: string): Promise<{ commit: string | null } | nul
   }
 }
 
-async function readText(root: string, path: string): Promise<string | null> {
+class Unreadable extends Error {}
+
+async function bytesAt(root: string, path: string): Promise<Buffer | null> {
+  const full = join(root, path);
   try {
-    return await readFile(join(root, path), "utf8");
-  } catch {
-    return null;
+    const metadata = await lstat(full);
+    if (metadata.isSymbolicLink()) return Buffer.from(`link:${await readlink(full)}`);
+    return metadata.isDirectory() ? Buffer.from("folder") : await readFile(full);
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw new Unreadable(path);
   }
 }
 
+async function readText(root: string, path: string): Promise<string | null> {
+  return (await bytesAt(root, path))?.toString("utf8") ?? null;
+}
+
 async function contentHash(root: string, path: string): Promise<string> {
+  const bytes = await bytesAt(root, path);
+  return bytes === null ? "deleted" : sha(bytes);
+}
+
+async function seen<T>(read: () => Promise<T>): Promise<T | null> {
   try {
-    return createHash("sha256").update(await readFile(join(root, path))).digest("hex");
-  } catch {
-    return "deleted";
+    return await read();
+  } catch (error) {
+    if (error instanceof Unreadable) return null;
+    throw error;
   }
 }
 
@@ -61,7 +78,11 @@ async function dirtyPaths(root: string): Promise<string[] | null> {
   return output === null ? null : porcelainPaths(output).filter((path) => !path.startsWith(RUNS_IGNORE));
 }
 
-export async function takeBaseline(root: string): Promise<Baseline | null> {
+export function takeBaseline(root: string): Promise<Baseline | null> {
+  return seen(() => readBaseline(root));
+}
+
+async function readBaseline(root: string): Promise<Baseline | null> {
   const head = await headCommit(root);
   const paths = await dirtyPaths(root);
   if (head === null || paths === null) return null;
@@ -70,7 +91,11 @@ export async function takeBaseline(root: string): Promise<Baseline | null> {
   return { head: head.commit, dirty, brainJson: await readText(root, "brain.json"), agentsMd: await readText(root, "AGENTS.md") };
 }
 
-export async function changedSince(root: string, baseline: Baseline): Promise<string[] | null> {
+export function changedSince(root: string, baseline: Baseline): Promise<string[] | null> {
+  return seen(() => readChanged(root, baseline)).then((changed) => changed ?? null);
+}
+
+async function readChanged(root: string, baseline: Baseline): Promise<string[] | null> {
   const changed = new Set<string>();
   const now = await headCommit(root);
   const dirty = await dirtyPaths(root);
@@ -120,8 +145,17 @@ function brainJsonAllowed(list: WriteList, before: string | null, after: string 
 }
 
 export async function outsideWriteList(root: string, list: WriteList, baseline: Baseline | null): Promise<string[] | null> {
-  const changed = baseline === null ? null : await changedSince(root, baseline);
-  if (baseline === null || changed === null) return null;
+  return (await everyOutside(root, list, baseline))?.slice(0, MAX_PATHS) ?? null;
+}
+
+export async function everyOutside(root: string, list: WriteList, baseline: Baseline | null): Promise<string[] | null> {
+  if (baseline === null) return null;
+  return seen(() => readOutside(root, list, baseline));
+}
+
+async function readOutside(root: string, list: WriteList, baseline: Baseline): Promise<string[] | null> {
+  const changed = await readChanged(root, baseline);
+  if (changed === null) return null;
   const outside: string[] = [];
   for (const path of changed) {
     if (path === "AGENTS.md") {
@@ -134,5 +168,19 @@ export async function outsideWriteList(root: string, list: WriteList, baseline: 
     }
     if (!allowedPath(list, path)) outside.push(path);
   }
-  return outside.slice(0, MAX_PATHS);
+  return outside;
+}
+
+export interface StoredBaseline { head: string | null; dirty: Record<string, string>; brain_json: string | null; agents_md: string | null }
+
+export const storedBaseline = (baseline: Baseline): StoredBaseline =>
+  ({ head: baseline.head, dirty: Object.fromEntries(baseline.dirty), brain_json: baseline.brainJson, agents_md: baseline.agentsMd });
+
+export function baselineOf(value: unknown): Baseline | null {
+  if (!isRecord(value) || !isRecord(value.dirty)) return null;
+  const text = (field: unknown): field is string | null => field === null || typeof field === "string";
+  if (!text(value.head) || !text(value.brain_json) || !text(value.agents_md)) return null;
+  const dirty = Object.entries(value.dirty);
+  if (!dirty.every(([, hash]) => typeof hash === "string")) return null;
+  return { head: value.head, dirty: new Map(dirty as Array<[string, string]>), brainJson: value.brain_json, agentsMd: value.agents_md };
 }

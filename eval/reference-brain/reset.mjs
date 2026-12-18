@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-// Seeds the one test space with the reference brain, or returns it to the seed (CC-425, decision 0118 §4).
-//
-//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --root <page id of the test space> [--anchor YYYY-MM-DD]
-//       [--state <folder, default ~/.ub-test-space>] [--zone Europe/Madrid] [--dry-run] [--trial]
-//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --check
-//       reads only: the row counts, and 20 rows' properties, against the seed.
-//   NOTION_TOKEN=… node eval/reference-brain/reset.mjs --pull <folder>
-//       reads every row and saves each query reply as a file, for `brain sync snapshot --input <folder>`. It writes
-//       nothing to Notion.
-//
-// Every call goes through the guard (eval/guard/guard.mjs): it proves, by walking parents up to the root, that the
-// page or database a call names is inside the test space, and refuses a search. This script finds the databases by
-// walking down from the root, and changes or trashes only a row of one of them. Every call is written to the state
-// folder's calls.log. The token comes from the environment and is never printed. The state folder is outside this
-// repository: it holds the root's id (space.json, written from --root the first time, so later runs need no --root)
-// and the map from each seed key to its Notion page, which is how a reset knows a row again.
 
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -39,8 +23,6 @@ const LOG = join(STATE, "calls.log");
 const MAP = join(STATE, "map.json");
 const same = (a, b) => String(a).replace(/-/g, "") === String(b).replace(/-/g, "");
 
-// ---- The API: every call through the guard, every call logged ------------------------------------------------
-// A test points the script at a made-up Notion on this machine; no other address is taken.
 const LOCAL = /^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(process.env.UB_TEST_NOTION_API || "") ? { base: process.env.UB_TEST_NOTION_API, pause: 0 } : {};
 const guard = createGuard({ root: ROOT, token: TOKEN, dry: DRY, ...LOCAL, log: (line) => appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`) });
 const api = guard.call;
@@ -54,7 +36,6 @@ async function children(blockId) {
   }
 }
 
-// ---- The space's databases, found only by walking down from the root ---------------------------------------------
 async function discover() {
   const root = await api("GET", `/pages/${ROOT}`);
   if (root.in_trash) throw new Error("the root page is in the trash");
@@ -97,7 +78,6 @@ async function rowsOf(source) {
   }
 }
 
-// ---- A record as Notion wants it -------------------------------------------------------------------------------
 const text = (s) => { const out = []; for (let i = 0; i < s.length; i += 1900) out.push({ type: "text", text: { content: s.slice(i, i + 1900) } }); return out; };
 function properties(record, map, withRelations) {
   const out = {};
@@ -119,20 +99,13 @@ function properties(record, map, withRelations) {
   }
   return out;
 }
-// The seed writes a toggle as <details>; Notion's Markdown writes it as <toggle>, its title on the next line.
-// Each line inside a toggle is its own paragraph, as Notion AI writes the minutes.
 export const markdown = (body) => body.replace(/<details>\n<summary>(.*?)<\/summary>\n([\s\S]*?)<\/details>/g, (_, title, inner) => `<toggle>\n${title}\n\n${inner.trim().split("\n").join("\n\n")}\n</toggle>`);
-// These databases have a default page template that carries the page's views and layout (a Domain's home, a
-// Factory's page). A row there is created from that template and its body is left to it, the brain's sections
-// aside (sections.mjs): writing a whole body would replace the template's content.
-// A body names another row's page as {{page:<seed key>}}: here it becomes that page's address in the space.
 const withPages = (body, map) => body.replace(/\{\{page:([^}]+)\}\}/g, (_, key) => { if (!map[key]?.page) throw new Error(`a body names ${key}, which has no page yet`); return `https://www.notion.so/${map[key].page.replace(/-/g, "")}`; });
 const TEMPLATED = new Set(["Domains", "Areas", "Goals", "Projects", "People", "Orgs", "Factories"]);
 const hash = (record) => createHash("sha256").update(JSON.stringify(["2", record.properties, record.body])).digest("hex").slice(0, 16);
 const WORDING_ORIGINS = new Set(["Promoted", "Workflow", "Report"]);
 const readsBack = (record) => record.database === "Documents" && Boolean(record.brain_id) && WORDING_ORIGINS.has(record.properties.Origin?.value);
 const bodyHash = (text) => `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
-// On an update, a property the seed no longer sets is emptied, so a row returns to the seed and nothing lingers.
 const EMPTY = { text: { rich_text: [] }, select: { select: null }, status: null, multi_select: { multi_select: [] }, checkbox: { checkbox: false }, number: { number: null }, email: { email: null }, url: { url: null }, date: { date: null }, relation: { relation: [] } };
 function cleared(record) {
   const out = {};
@@ -143,16 +116,13 @@ function cleared(record) {
   return out;
 }
 
-// ---- Run ---------------------------------------------------------------------------------------------------------
 const { title, found, scratch, extraScratch } = await discover();
 console.log(`space: ${title} · ${Object.keys(found).length} databases found under the root · anchor ${ANCHOR} · zone ${ZONE}${DRY ? " · dry run" : ""}`);
 const sources = new Set(Object.values(found).map((f) => f.source.replace(/-/g, "")));
-// The database ids a brain's brain.json names (make-brain.mjs --databases), kept beside the map.
 if (!DRY && !arg("--pull") && !flag("--check")) writeFileSync(join(STATE, "databases.json"), JSON.stringify(Object.fromEntries(Object.entries(found).map(([name, f]) => [name.toLowerCase().replace(/ /g, "_"), f.database])), null, 1) + "\n");
 const inside = (page) => page.parent?.type === "data_source_id" && sources.has(page.parent.data_source_id.replace(/-/g, ""));
 
 if (arg("--pull")) {
-  // The databases `brain sync snapshot` takes (spec/cli.md §5.14.1); Meetings and Factories are not among them.
   const out = arg("--pull");
   mkdirSync(out, { recursive: true });
   let rows = 0;
@@ -171,7 +141,6 @@ if (arg("--pull")) {
 }
 
 if (flag("--trial")) {
-  // Three throwaway pages in the Inbox, to see how a body, a toggle and a to-do come back. Trashed at the end.
   const samples = ["## In one line\n---\nA trial page.\n\n## Quick follow-ups\n---\n- [ ] An open follow-up [q1]\n- [x] A ticked one [q2]\n\n- **Decided:** bold works [s1.i2]\n\n<details>\n<summary>For the brain</summary>\nAttendees: A, B\n[s1] Selection: Use in brain\n[s1.i1] \"A quote\"\n</details>\n", "Find out something [s1.i4]\n<details>\n<summary>Scope</summary>\nDone when: it is written down.\nDue:\nProject: Trial\nNotes:\n</details>\n", ""];
   for (const [i, body] of samples.entries()) {
     const page = await api("POST", "/pages", { parent: { type: "data_source_id", data_source_id: found.Inbox.source }, properties: { Name: { title: text(`TRIAL ${i + 1} · delete me`) }, "Brain Status": { select: { name: "New" } } }, ...(body ? { markdown: markdown(body), markdown_version: "v2" } : {}) }, "Inbox (trial)");
@@ -195,26 +164,23 @@ const sections = { set_back: 0, removed: 0, matched: 0, not_found: 0 };
 const TEMPLATE_READS = 7;
 const betweenTemplateReads = () => new Promise((r) => setTimeout(r, LOCAL.base ? 0 : 5000));
 
-// What is there now. A page the map does not know is not in the seed: it goes to the trash. So does a page the map
-// knows under a key the seed no longer has (a row an earlier seed wrote), and its key leaves the map.
 const seedKeys = new Set(records.rows.map((r) => r.key));
 const known = new Map(Object.entries(map).filter(([k]) => k !== "__root" && seedKeys.has(k)).map(([k, v]) => [v.page.replace(/-/g, ""), k]));
 const live = new Set();
-const edited = new Map(); // page → Notion's last edited time, as read now
+const edited = new Map();
 for (const [name, f] of Object.entries(found)) {
   for (const page of await rowsOf(f.source)) {
     if (!inside(page)) throw new Error(`a row of ${name} is not inside the space: ${page.id}`);
     const id = page.id.replace(/-/g, "");
     edited.set(id, page.last_edited_time);
     if (known.has(id)) live.add(id);
-    else if (flag("--check")) stats.trashed++; // counted, never trashed: a check only reads
+    else if (flag("--check")) stats.trashed++;
     else { await api("PATCH", `/pages/${page.id}`, { in_trash: true }, `${name} row not in the seed`); stats.trashed++; }
   }
 }
 for (const [key, v] of Object.entries(map)) if (key !== "__root" && !live.has(v.page.replace(/-/g, ""))) delete map[key];
 
 if (flag("--check")) {
-  // Reads only: each database's row count, and every property of 20 rows spread over the seed, against the seed.
   const plain = (p) => p.type === "title" || p.type === "rich_text" ? p[p.type].map((t) => t.plain_text).join("") || null
     : p.type === "select" || p.type === "status" ? p[p.type]?.name ?? null
     : p.type === "multi_select" ? p.multi_select.map((o) => o.name).sort()
@@ -248,15 +214,12 @@ const madeRow = (record, f) => async () => {
 };
 const madeScratch = async () => (await children(ROOT)).find((b) => b.type === "child_page" && b.child_page?.title === "Scratch") ?? null;
 
-// Create or update, database by database, so a relation's target is always there. A self relation waits.
 const later = [];
 for (const record of records.rows) {
   const f = found[record.database];
   const h = hash(record);
   const entry = map[record.key];
   const selfRelation = Object.entries(record.properties).some(([n, p]) => p.type === "relation" && DATABASES[record.database].properties[n].type === `relation:${record.database}`);
-  // A row is left alone when the seed still gives the same content and nothing has touched the page since the last
-  // reset: Notion's last edited time is the one this script read at the end of that run.
   const at = entry && edited.get(entry.page.replace(/-/g, ""));
   if (entry && entry.hash === h && (entry.edited === undefined || entry.edited === at)) { entry.edited = at; stats.unchanged++; continue; }
   if (entry) {
@@ -278,7 +241,6 @@ for (const record of records.rows.filter((r) => hasSections(r.database))) {
   const counts = await putSectionsBack({ api, children, page: map[record.key].page, record, tries: isNew ? TEMPLATE_READS : 1, wait: betweenTemplateReads });
   for (const name of Object.keys(sections)) sections[name] += counts[name];
 }
-// What Notion now gives as each row's last edited time (a write to one row can touch the row it links to).
 if (!DRY && stats.created + stats.updated + stats.trashed + sections.set_back + sections.removed > 0) {
   const pages = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([, v]) => [v.page.replace(/-/g, ""), v]));
   for (const f of Object.values(found)) for (const page of await rowsOf(f.source)) { const v = pages.get(page.id.replace(/-/g, "")); if (v) v.edited = page.last_edited_time; }
@@ -293,7 +255,6 @@ if (!DRY) for (const record of records.rows.filter(readsBack)) {
 }
 save();
 
-// Scratch: the one page for a fact check about Notion itself (0118 §2). A reset leaves it there and empty.
 let scratchLeft = 0;
 for (const extra of extraScratch) await api("PATCH", `/pages/${extra}`, { in_trash: true }, "Scratch, a second page of that name, trashed");
 if (extraScratch.length) console.log(`Scratch: ${extraScratch.length} more page${extraScratch.length === 1 ? "" : "s"} named Scratch trashed; the oldest kept`);
