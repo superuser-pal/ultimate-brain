@@ -29,7 +29,7 @@ Writes the snapshot of §5.14.1 from the Notion replies the skill saved, so the 
 
 No other database is expected: not a retired one, not Meetings or Factories, and not the Tasks query of a catch-up for tasks with no Area. The tasks read by id are pages, not a database: one that couldn't be read passes no row (§5.14.1) and doesn't make the read incomplete.
 
-**Each read finished.** A database's read is finished when every one of its queries is. A named query is finished when its files are pages 1 to n with none missing, each but the last with `has_more: true` and the last without. Files with no such name are one query of their database, finished when one of them has `has_more` other than `true`. Then:
+**Each read finished.** A database's read is finished when every one of its queries is. A named query is finished when its files are pages 1 to n with none missing, each but the last with `has_more: true` or a capped result's mark, and the last with neither. Files with no such name are one query of their database, finished when one of them has neither. **A capped result's mark** (0.22.0, CC-631) is `request_status.type` `incomplete`: Notion answers at most 10,000 results to one query, and every page of a result it cut there carries it, the last with `has_more: false` (§5.14.15, "Past Notion's 10,000"). Such a page is never a query's last: the read goes on past it, in the pages after it, or it didn't finish. Then:
 - a query that didn't finish → `INPUT_INVALID`, with `INCOMPLETE_READ` in the message, the database and the query, whether the database was expected or not;
 - an expected database with no reply at all → `SNAPSHOT_INCOMPLETE`, `details` `{ "missing": ["orgs"] }`.
 
