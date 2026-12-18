@@ -170,7 +170,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-630 | Creating a database is shown on Notion, and a failure leaves nothing half-done | the fork, `spec/capture-and-review.md`, `eval/e2e/` | after CC-629 | `done` (#767) |
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `done` (#783) |
 | CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `todo` |
-| CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
+| CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `done` (#788) |
 | CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `done` (#770) |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `done` (#761) |
 | CC-643 | No code comments in eval/, the folders left after CC-468 | `eval/` | 0.22.0's sweep (0132), after CC-468's first part | `done` (#774) |
@@ -445,7 +445,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 - **CC-645 to CC-647 (0169):** brain-sync, brain-catch-up and the setup skill call the program for reads and property writes when a token is saved, and keep today's path when none is; page bodies, templates, every question and every judgement stay with the agent; an unattended run names the page bodies that wait for a session; setup offers the token to the workspace's owner only. A row that leaves 0.22.0 takes its text with it.
 **Acceptance:** a table in the PR: each part above → the fork file and line, or "not needed" and why; `grep -rn "review-transition" .agents/skills spec` finds nothing; the instruction baseline is lower than at the release's start; the vendored snapshot equals the fork's tag (`vendor-skills.mjs --check --online`); the scenarios of 0.22.0's rows pass in Claude Code at the short check; `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-639 · Guides and template text for 0.22.0 · `todo`
+### CC-639 · Guides and template text for 0.22.0 · `done` (#788)
 **Release:** 0.22.0
 **Changelog:** The guides explain what 0.22.0 changes for you: asking what the last run changed, correcting or removing a database you keep, what happens when a database can't be made, a scheduled catch-up in Claude Code that finishes again, and giving the brain your own Notion token.
 **Output:** words only, as CC-382 was 0.20.0's: the README, `docs/setup.md`, the Everyday Guide and How it works gain what a user needs for each user-facing row of 0.22.0, by its trigger words and one example each (CC-541, CC-629, CC-630, CC-531, CC-542, CC-589, CC-592, CC-636, CC-645 to CC-647). The line that a scheduled run in Codex isn't ready stays until 0.23.0 (0144 §5). CC-647's step for the workspace's owner (one internal integration in Notion, shared with the brain's top page, and its token pasted once: about five minutes, once) goes here with what it costs (0104 §4), what anyone else keeps, and the same steps on macOS and Windows. English only: 0.24.0 translates. A row that leaves 0.22.0 takes its guide lines with it.
