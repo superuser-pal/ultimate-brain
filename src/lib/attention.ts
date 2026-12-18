@@ -10,6 +10,7 @@ import { logLinesOf } from "./runs.ts";
 import { JOB_NAMES, scheduleSetting, type Job } from "./schedule.ts";
 import type { ScheduleFacts } from "./schedule-status.ts";
 import type { ChangedHook } from "./secret-scan.ts";
+import type { NotionTokenStatus } from "./notion-token.ts";
 import type { StatusSkills } from "./skills-pin.ts";
 import { dayMonth, whenOf } from "./slots.ts";
 import type { VersionResult } from "./version-check.ts";
@@ -47,6 +48,7 @@ export interface AttentionInput {
   captures: readonly string[] | null;
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
+  notionToken?: NotionTokenStatus | null;
 }
 
 export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
@@ -55,7 +57,7 @@ export const JOB_WORDS: Record<Job, { name: string; say: string }> = {
 };
 
 const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*)$/;
-const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*)$/;
+const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*|notion-token)$/;
 const FACTS_ONLY = /^backup-ahead$/;
 
 export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
@@ -114,6 +116,15 @@ function signInWarning(input: AttentionInput): string | null {
   return "Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set.";
 }
 
+export function notionTokenWarning(token: NotionTokenStatus | null): { message: string; facts: string[] } | null {
+  if (token === null || token.name === null) return null;
+  if (token.refused !== null) {
+    return { message: "Notion stopped accepting the brain's token, so the brain reads and writes Notion through your agent until it is fixed: in Notion, make a new secret for your integration, then in a terminal run brain notion token set.", facts: ["refused", token.refused] };
+  }
+  if (token.state === "missing") return { message: "Your Notion token isn't saved on this computer, so the brain reads and writes Notion through your agent here: in a terminal, run brain notion token set.", facts: ["missing"] };
+  return null;
+}
+
 function backupWarnings({ backup, setupFinished }: AttentionInput): Array<{ key: BackupKey; message: string; facts: string[] }> {
   if (backup === null) return [];
   const out: ReturnType<typeof backupWarnings> = [];
@@ -134,6 +145,8 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   const { block } = input.schedule;
   const signIn = signInWarning(input);
   if (signIn !== null) add("agent-sign-in", signIn);
+  const notion = notionTokenWarning(input.notionToken ?? null);
+  if (notion !== null) add("notion-token", notion.message, notion.facts);
   for (const job of JOB_NAMES) {
     const problem = problemWords(job, input);
     if (problem !== null) add(`run-problem:${job}`, `The ${JOB_WORDS[job].name} at ${whenOf(problem.when)} ${problem.words}.`, [problem.when]);
