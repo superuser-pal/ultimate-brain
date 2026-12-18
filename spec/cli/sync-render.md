@@ -14,7 +14,7 @@ Builds Notion payloads; writes nothing. From 0.22.0, with the brain's Notion tok
 
 **Which pull a publication needs (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.3).** A render whose payloads will be written to Notion needs the run's pull: `--plan` with a plan made from the pull record's snapshot (§5.14), whose `read_from` is **at most 3 hours** before now and not after it (the **pull limit**, one constant). The plan need not be applied, but when a plan of that snapshot was started, the one given is the last started, and its apply reached its end (`finished`; a `failed` item doesn't stop a publication). One pull serves every publication made within the limit, in any flow and for any number of notes. This holds wherever a contract or a skill names `sync render` for a publication, also where it shows no `--plan`.
 
-Anything else is refused with `PULL_REQUIRED`, nothing is rendered, and the message says to pull again, or to finish the apply:
+Anything else is refused with `PULL_REQUIRED`, nothing is rendered, and the message says to pull again (§5.14.15, "A message that says to read Notion again"), or to finish the apply:
 
 | `details.reason` | When |
 |---|---|
