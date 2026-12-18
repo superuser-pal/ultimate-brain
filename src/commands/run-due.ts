@@ -6,7 +6,7 @@ import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } f
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { interruptedWrite } from "../lib/journal.ts";
-import { notionAccess } from "../lib/notion-token.ts";
+import { notionAccess } from "../lib/notion-access.ts";
 import {
   createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
 } from "../lib/run-log.ts";
