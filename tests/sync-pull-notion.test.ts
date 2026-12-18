@@ -445,3 +445,24 @@ test("with a cut-off the program asks Notion only for the rows edited since it, 
   assert.equal(made.code, 0, made.text);
   assert.deepEqual(JSON.parse(await readFile(join(today, "snapshot.json"), "utf8")), snapshot);
 });
+
+test("a write the last run never heard back from is read back before the pull reads, and recorded, so the plan sees no edit of yours", async (context) => {
+  const notion = await standIn(context);
+  const { dir, run, home } = await brainCopy(context);
+  const maria = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+  notion.tracked[maria] = { object: "page", id: maria, last_edited_time: EDITED, in_trash: false, archived: false, parent: { type: "data_source_id", data_source_id: notion.tables.people!.source }, properties: { Name: title("Maria López"), Role: text("rol", "Head of product") } };
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const lines = [
+    { v: 1, write: "w-00000000000000aa", event: "sending", at: "2026-12-10T06:48:10Z", note: "per-3h8w2n6c", database: "people", database_id: DB.people, page_id: maria, action: "update", fields: { Role: { before: "Lead", sent: "Head of product" } }, published: { Role: "Head of product" } },
+    { v: 1, write: "w-00000000000000aa", event: "unknown", at: "2026-12-10T06:48:40Z", page_id: maria, status: null },
+  ];
+  await writeFile(join(dir, "_runs", "notion-writes.jsonl"), lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+  const pulled = await cli(dir, home, ["sync", "pull", "--output", join(run, "pull", "snapshot.json")], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(pulled.code, 0, pulled.text);
+  assert.deepEqual(pulled.json.data.settled.map((entry: Record<string, unknown>) => [entry.id, entry.outcome]), [["per-3h8w2n6c", "written"]]);
+  const reads = notion.calls.map((call) => call.url);
+  assert.ok(reads.findIndex((url) => url.includes(`/pages/${maria}`)) < reads.findIndex((url) => url.includes("/query")), "settled before the first query");
+  assert.match(await readFile(join(dir, "knowledge", "people", "maria-lopez.md"), "utf8"), /notion_published:[\s\S]*Role: Head of product/);
+  const record = (await readFile(join(dir, "_runs", "notion-writes.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  assert.deepEqual(record.map((line) => line.event), ["sending", "unknown", "settled"]);
+});

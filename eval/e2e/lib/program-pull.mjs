@@ -3,12 +3,12 @@ import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PROGRAM_COMMANDS = ["brain sync pull *", "brain sync publish *"];
-export const PULL_ALONE = "Nothing ran. In this session brain sync pull and brain sync publish run only as the whole command, with nothing before it, after it or piped: brain sync pull --output <file> [--catch-up | --ready] [--brain .] [--json], or brain sync publish --render <file> [--brain .] [--json]. Run it alone from the brain's folder, then go on. To search for these words, use the Grep tool.";
+export const PULL_ALONE = "Nothing ran. In this session brain sync pull and brain sync publish run only as the whole command, with nothing before it, after it or piped: brain sync pull --output <file> [--catch-up | --ready] [--brain .] [--json], or brain sync publish (--render <file> [--tasks] | --tasks) [--brain .] [--json]. Run it alone from the brain's folder, then go on. To search for these words, use the Grep tool.";
 
 const WORD = /"[^"$`\\\n]*"|'[^'\n]*'|[\w./:@%+=,-]+/.source;
 const ALONE = new RegExp(`^brain sync (pull|publish)(?: (?:${WORD}))+$`);
 const FILE_OPTION = { pull: "--output", publish: "--render" };
-const FLAGS = { pull: ["--json", "--catch-up", "--ready"], publish: ["--json"] };
+const FLAGS = { pull: ["--json", "--catch-up", "--ready"], publish: ["--json", "--tasks"] };
 const realOf = (path) => { try { return realpathSync(path); } catch { return path; } };
 const names = (command) => /sync\s+pu(ll|blish)/i.test(command.replace(/\\\r?\n/g, "").replace(/["'\\]/g, ""));
 
@@ -26,7 +26,7 @@ function alone(command, cwd, brain) {
     else if (word === FILE_OPTION[which]) { const file = words[++i]; if (file === undefined || file.startsWith("-") || /[$`]/.test(file)) return false; output++; }
     else return false;
   }
-  return output === 1;
+  return output === 1 || (which === "publish" && output === 0 && words.includes("--tasks"));
 }
 
 export function allowProgramPull(settings, brain) {
