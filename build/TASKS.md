@@ -170,7 +170,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-631 | A large Notion space is read in small steps | `tests/`, `eval/` | after CC-268 | `todo` |
 | CC-638 | The skills for 0.22.0, through the fork | the fork, `.agents/skills/`, `spec/cli/`, `eval/e2e/instructions-baseline.json` | after the rows its skills rely on | `todo` |
 | CC-639 | Guides and template text for 0.22.0 | `README.md`, `docs/`, `templates/brain/` | after CC-638 | `todo` |
-| CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `todo` |
+| CC-640 | Locks around the run's records | `spec/cli/`, `src/`, `tests/` | after CC-590, on the same worker | `done` (#770) |
 | CC-641 | `brain source check` sends no `reach: local` note's id or path | `spec/cli/`, `src/`, `tests/` | after CC-528 | `done` (#761) |
 | CC-643 | No code comments in eval/, the folders left after CC-468 | `eval/` | 0.22.0's sweep (0132), after CC-468's first part | `done` (#774) |
 | CC-637 | Close 0.21.0: its section to HISTORY.md, U-60 added, U-55 noted, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.21.0 is released | `done` (#752) |
@@ -443,7 +443,7 @@ Complete replies are CC-552's, and both rows share one record of what was read.
 **Output:** words only, as CC-382 was 0.20.0's: the README, `docs/setup.md`, the Everyday Guide and How it works gain what a user needs for each user-facing row of 0.22.0, by its trigger words and one example each (CC-541, CC-629, CC-630, CC-531, CC-542, CC-589, CC-592, CC-636, CC-645 to CC-647). The line that a scheduled run in Codex isn't ready stays until 0.23.0 (0144 §5). CC-647's step for the workspace's owner (one internal integration in Notion, shared with the brain's top page, and its token pasted once: about five minutes, once) goes here with what it costs (0104 §4), what anyone else keeps, and the same steps on macOS and Windows. English only: 0.24.0 translates. A row that leaves 0.22.0 takes its guide lines with it.
 **Acceptance:** each user-facing row of 0.22.0 is findable in the guides by its trigger words (a table in the PR); no guide promises what the contracts don't define or names a later release's feature as present; a template change reaches an existing brain through `brain upgrade` without touching the user's own lines (a test or the upgrade's dry run in the PR); relative links resolve; the leak and PR format checks pass.
 
-### CC-640 · Locks around the run's records (#688, #646, #640) · `todo`
+### CC-640 · Locks around the run's records (#688, #646, #640) · `done` (#770)
 **Release:** 0.22.0
 **Changelog:** Two brain commands that write the same run record at the same moment no longer lose one of the writes.
 **Output:** from three review findings of one family, beside CC-590 and on its worker, contract first in the spec of each record. Placed by CC-528's scope review (2026-12-17).
