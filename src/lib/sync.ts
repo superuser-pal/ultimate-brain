@@ -1208,11 +1208,13 @@ function digestBody(note: Note): string {
 
 interface TaskPayloads { items: Array<Record<string, unknown>>; warnings: Array<{ code: string; message: string }> }
 
-function putArea(workspace: Workspace, put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string> }, found: { area?: string; differ: boolean }, warnings: TaskPayloads["warnings"], index: number, title: string): void {
+function putArea(workspace: Workspace, put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string> }, found: { area?: string; differ: boolean }, warnings: TaskPayloads["warnings"], index: number, title: string, pending: Array<Record<string, unknown>>): void {
   if (typeof config.properties.area !== "string" || config.properties.area === "") return;
   if (found.differ) warnings.push({ code: "TASK_AREA_NOT_SET", message: `Item ${index + 1} "${title}": its Projects are in different Areas, so no Area is set (cli §5.14.5)` });
-  const pages = found.area === undefined ? [] : publishedPages([found.area], workspace);
+  if (found.area === undefined) return;
+  const pages = publishedPages([found.area], workspace);
   if (pages.length > 0) put("area", "relation", pages);
+  else if (workspace.get(found.area) !== undefined) pending.push({ property: config.properties.area, ids: [found.area] });
 }
 
 function putMeeting(put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string> }, meeting: Note, pending: Array<Record<string, unknown>>): void {
@@ -1295,7 +1297,7 @@ export function renderTasks(brain: Workspace, targetId: string | undefined, inpu
       if (unpublished.length > 0) pending_relations.push({ property: projectProperty, ids: unpublished });
       put("project", "relation", publishedPages(projects, workspace));
     }
-    putArea(workspace, put, config, newTaskArea(workspace, projects, sourceMode ? undefined : target.attributes.area), warnings, index, item.title);
+    putArea(workspace, put, config, newTaskArea(workspace, projects, sourceMode ? undefined : target.attributes.area), warnings, index, item.title, pending_relations);
     if (sourceMode) {
       if (typeof config.properties.source === "string" && config.properties.source !== "" && target.attributes.kind !== "row") {
         if (typeof target.attributes.notion !== "string") pending_relations.push({ property: config.properties.source, ids: [target.id] });
@@ -1361,7 +1363,7 @@ function renderDirectTasks(workspace: Workspace, items: unknown[]): TaskPayloads
       put("project", "relation", publishedPages(projects, workspace));
     }
     if (factory !== undefined) { if (typeof factory.notion === "string") put("factory", "relation", [factory.notion]); else pending_relations.push({ property: config.properties.factory, ids: [factory.id] }); }
-    putArea(workspace, put, config, area !== undefined ? { area, differ: false } : newTaskArea(workspace, projects, undefined, factory === undefined ? [] : [factory]), warnings, index, item.title);
+    putArea(workspace, put, config, area !== undefined ? { area, differ: false } : newTaskArea(workspace, projects, undefined, factory === undefined ? [] : [factory]), warnings, index, item.title, pending_relations);
     return { database_id: config.database, properties, pending_relations };
   });
   return { items: tasks, warnings };
@@ -1412,7 +1414,7 @@ export function renderQuestionTask(brain: Workspace, questionId: string, input: 
     if (unpublished.length > 0) pending_relations.push({ property: config.properties.project, ids: unpublished });
     put("project", "relation", publishedPages(projects, workspace));
   }
-  putArea(workspace, put, config, newTaskArea(workspace, projects, a.area), warnings, 0, String(a.title));
+  putArea(workspace, put, config, newTaskArea(workspace, projects, a.area), warnings, 0, String(a.title), pending_relations);
   const meeting = typeof a.raised_in === "string" ? workspace.get(a.raised_in) : undefined;
   if (meeting !== undefined) {
     putMeeting(put, config, meeting, pending_relations);
