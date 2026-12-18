@@ -32,7 +32,7 @@ Which to-dos become tasks is the agent's reading, held only in the session. So t
 - **`form`** is `meeting`, `source` or `question`: the form of `sync tasks` that renders it again (§5.14.5); `asked` is `--asked`. `item` is the input item as given, the only text in the file with `candidates[].title`.
 - **`state`**: `ready` (kept, not sent), `sending` (sent, its end not proven: its write is in the write record, §5.14.16) or `unsure` (a row was found that may be it, and only you can tell). There is no "done": a task proven in Notion is recorded in its note and its entry removed, so on a good day the list is empty at the end of a run.
 - **A missing file** is an empty list. A file that can't be read, or isn't this shape, is never taken for an empty one: every form of this command, `sync tasks --keep` and `sync publish --tasks` stop with `INPUT_UNREADABLE` naming it and change nothing.
-- **One command at a time.** A command that changes the list holds `_runs/sends.lock` while it works (created only when absent; one older than 10 minutes is taken over, since its command is gone). Another one waits up to 10 seconds, then stops with `BRAIN_BUSY`, changing nothing.
+- **One command at a time.** Every command that changes the list (`sync tasks --keep`, `sync publish --tasks`, and `sync sends` with `--start`, `--end`, `--settle` or `--answer`) holds `_runs/publish.lock`, the lock of `sync publish` (§5.14.16, "One publish at a time"), from before it reads the list to its end, so task creates, property writes and every settling are one at a time. One that finds it held stops with `WRITE_CONFLICT` at once, changing nothing. The publish lock is never taken while the records lock is held. `sync sends` with no option reads only and takes no lock.
 
 **Kept** by `sync tasks --keep` (§5.14.5). An entry is sent only when its note is in the brain (its input was committed); until then it waits (`waiting: "note"`).
 
@@ -46,13 +46,12 @@ Which to-dos become tasks is the agent's reading, held only in the session. So t
 
 **Recorded in the note**, through `sync record`'s steps (§5.14.6): a meeting's or a source's `tasks` gains the page; a source's `task_items` maps the item's `item` or `follow_up` to it; a question's `task` is set to it. Recording the same page twice changes nothing, so an entry proven twice is still one task.
 
-**Settled by reading** ([docs/staged-publication.md](../../docs/staged-publication.md) §3.4, with the rules CC-649 fixed: the backlink settles, a title alone never does). A task has no id of its own in Notion, and its Brain ID is its note's, which its sibling tasks share. So a create whose end is unknown (its write's last line `sending` and at least 10 minutes old, or `unknown`) is settled by one query of Tasks for the rows **created from the minute of the send until 10 minutes after it**. That window is only a filter; what settles is the row's backlink and title:
+**Settled by reading** ([docs/staged-publication.md](../../docs/staged-publication.md) §3.4, with the rules CC-649 fixed: the backlink settles, a title alone never does). A task has no id of its own in Notion, and its Brain ID is its note's, which its sibling tasks share. So a create whose end is unknown (its write's last line `sending` and no longer left for now under §5.14.16's "Left for now", or `unknown`) is settled by one query of Tasks for the rows **created from the minute of the send until 10 minutes after it**. That window is only a filter; what settles is the row's backlink and title:
 
 | What the query finds, among its rows that no note or write of this brain already holds | Outcome (the record's `settled` line) | Then |
 |---|---|---|
 | one row with the same backlink and the same title | `written` | recorded in the note, as a create answered with its page; the entry removed |
-| no row with the same backlink, and the send is at least 10 minutes old | `not-written` | the entry is `ready` again, and sent again by this or the next publication |
-| no row with the same backlink, and the send is less than 10 minutes old | none: no line | Notion's query can lag behind a page just made, so the write stays unknown and the entry `sending` until it is 10 minutes old (`left`, `RECENT`) |
+| no row with the same backlink | `not-written`, under §5.14.16's rule for a create with no page ("once its `sending` is at least 10 minutes old"); before that, no line (`left`, `RECENT`) | the entry is `ready` again, and sent again by this or the next publication |
 | a row with the same backlink and another title (a task you renamed), or more than one with the same title | `unsure` | the entry is `unsure` with its `candidates`; nothing is made for it until you answer (below) |
 | a page of results that isn't the last and can't be read on, or a reply that isn't `2xx` | none: no line | the write stays unsettled, the entry `sending`, and the next command tries again |
 
@@ -73,7 +72,7 @@ Which to-dos become tasks is the agent's reading, held only in the session. So t
 
 **An unattended run asks nothing.** `--answer` with `UB_RUN_JOB` set stops with `NOT_IN_A_JOB` and changes nothing (§6.1). A scheduled run's publication reports each `unsure` task, by its note, makes nothing for it and leaves it for your next session, which asks.
 
-**Exit 1** when a task is left unsettled, is `unsure` or `dropped`, or a record failed; `--answer`, `--end` and `--settle` exit 0 when they recorded what they were given. Errors: `USAGE` (no or two forms, `--end` without one end, `--answer` without `--yes` or `--no`), `MODULE_OFF` (Tasks off), `UNKNOWN_ID` (a key not in the list), `INPUT_INVALID`, `INPUT_UNREADABLE`, `BRAIN_BUSY`, `NOT_IN_A_JOB`.
+**Exit 1** when a task is left unsettled, is `unsure` or `dropped`, or a record failed; `--answer`, `--end` and `--settle` exit 0 when they recorded what they were given. Errors: `USAGE` (no or two forms, `--end` without one end, `--answer` without `--yes` or `--no`), `MODULE_OFF` (Tasks off), `UNKNOWN_ID` (a key not in the list), `INPUT_INVALID`, `INPUT_UNREADABLE`, `WRITE_CONFLICT` (the publish lock held), `NOT_IN_A_JOB`.
 
 **No token, no header and no page body** is in the list, the write record or any output. On the program's path every Notion call goes through `notionCall` (§5.57.4); `run-due` and the local server read neither the token nor this list's Notion calls.
 
