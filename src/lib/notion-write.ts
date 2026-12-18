@@ -117,29 +117,45 @@ export function readValue(property: unknown): unknown {
   if (!isRecord(property)) return undefined;
   let cut = false;
   const value = normalize(property, () => { cut = true; });
-  return cut ? undefined : value;
+  if (cut) return undefined;
+  const zone = property.type === "date" && isRecord(property.date) && typeof property.date.time_zone === "string" ? property.date.time_zone : null;
+  return isRecord(value) && zone !== null ? { ...value, time_zone: zone } : value;
 }
 
 const compact = (id: string): string => id.replaceAll("-", "").toLowerCase();
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const OFFSET = /(?:Z|[+-]\d{2}:\d{2})$/i;
+const nothing = (value: unknown): boolean => value === undefined || value === null || value === "";
 
-function instant(value: unknown): unknown {
-  if (typeof value !== "string") return value ?? null;
-  const time = Date.parse(value);
-  return Number.isNaN(time) ? value : time;
+function sameMoment(a: unknown, b: unknown, readBack: boolean): boolean {
+  if (nothing(a) || nothing(b)) return nothing(a) && nothing(b);
+  if (typeof a !== "string" || typeof b !== "string") return isDeepStrictEqual(a, b);
+  if (DATE_ONLY.test(a) || DATE_ONLY.test(b)) return a === b;
+  const zoned = (time: string): string | null => OFFSET.test(time) ? time : readBack ? `${time}Z` : null;
+  const left = zoned(a);
+  const right = zoned(b);
+  if (left === null || right === null) return a === b;
+  const at = Date.parse(left);
+  return Number.isFinite(at) && at === Date.parse(right);
 }
 
+const isDate = (value: unknown): value is Record<string, unknown> => isRecord(value) && "start" in value;
+
 function fold(database: string, name: string, value: unknown): unknown {
-  if (value === undefined || value === null || value === "") return null;
+  if (nothing(value)) return null;
   if (typeof value === "string") {
     const renamed = renamedValue(database, name, value);
     return name === "Lifecycle" ? String(renamed).toLowerCase() : renamed;
   }
   if (Array.isArray(value)) return value.map((entry) => typeof entry === "string" && UUID.test(entry) ? compact(entry) : String(entry)).sort();
-  if (isRecord(value) && "start" in value) return { start: instant(value.start), end: instant(value.end) };
   return value;
 }
 
-export function sameField(database: string, name: string, a: unknown, b: unknown): boolean {
+export function sameField(database: string, name: string, a: unknown, b: unknown, readBack = false): boolean {
+  if (isDate(a) || isDate(b)) {
+    if (!isDate(a) || !isDate(b)) return false;
+    return sameMoment(a.start, b.start, readBack) && sameMoment(a.end, b.end, readBack) && (a.time_zone ?? null) === (b.time_zone ?? null);
+  }
   return isDeepStrictEqual(fold(database, name, a), fold(database, name, b));
 }
 
@@ -324,7 +340,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
       const page = pages[0]!;
       const pageId = String(page.id);
       const held = isRecord(page.properties) ? page.properties : {};
-      const differs = staged.filter((field) => field.name !== BRAIN_OWNED && !sameField(item.database, field.name, readValue(held[field.name]), field.value));
+      const differs = staged.filter((field) => field.name !== BRAIN_OWNED && !sameField(item.database, field.name, readValue(held[field.name]), field.value, true));
       if (differs.length > 0) return { ...base, page_id: pageId, result: "failed", reason: "FOUND", fields: differs.map((field) => field.name) };
       const write = newWrite();
       await record.add({ write, event: "found", note: item.id, database: item.database, page_id: pageId, action: "create", rendered_at: request.render.rendered_at, snapshot: request.render.snapshot });
@@ -345,9 +361,9 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
       if (error instanceof BrainError && error.code === "NOTION_TOKEN_REFUSED") await record.add({ write, event: "refused", page_id: item.page_id, status: 401, code: "unauthorized" });
       throw error;
     }
-    if (answer === null || answer.status >= 500) {
+    if (answer === null || answer.status >= 500 || answer.status === 409) {
       await record.add({ write, event: "unknown", page_id: item.page_id, status: answer?.status ?? null });
-      return { ...base, result: "unknown", reason: answer === null ? "NO_ANSWER" : "SERVER_ERROR", status: answer?.status ?? null, write };
+      return { ...base, result: "unknown", reason: answer === null ? "NO_ANSWER" : answer.status === 409 ? "CONFLICT" : "SERVER_ERROR", status: answer?.status ?? null, write };
     }
     if (answer.status < 200 || answer.status >= 300) {
       const code = isRecord(answer.body) && typeof answer.body.code === "string" ? answer.body.code : null;
@@ -362,7 +378,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     }
     const held = isRecord((back.body as { properties?: unknown }).properties) ? (back.body as { properties: Record<string, unknown> }).properties : {};
     const after = Object.fromEntries(staged.map((field) => [field.name, readValue(held[field.name]) ?? null]));
-    const differs = staged.filter((field) => !sameField(item.database, field.name, after[field.name], field.value)).map((field) => field.name);
+    const differs = staged.filter((field) => !sameField(item.database, field.name, after[field.name], field.value, true)).map((field) => field.name);
     await record.add({ write, event: differs.length === 0 ? "written" : "differs", page_id: pageId, status: answer.status, fields: Object.fromEntries(Object.entries(after).map(([name, value]) => [name, { after: value }])) });
     const names = staged.map((field) => field.name);
     if (differs.length > 0) return { ...base, page_id: pageId, result: "differs", fields: differs, kept, write };

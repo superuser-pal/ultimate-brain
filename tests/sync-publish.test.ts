@@ -8,7 +8,9 @@ import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
 import { notionCall } from "../src/lib/notion-token.ts";
-import { publishItems, WRITES_PATH, type PublishResult } from "../src/lib/notion-write.ts";
+import { publishItems, sameField, WRITES_PATH, type PublishResult } from "../src/lib/notion-write.ts";
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import type { ReadTiming } from "../src/lib/notion-read.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
@@ -36,12 +38,19 @@ interface Page { object: "page"; id: string; last_edited_time: string; in_trash:
 interface Call { method: string; path: string; body: any; authorization: string | undefined }
 interface StandIn { base: string; pages: Map<string, Page>; calls: Call[]; answer: ((call: Call) => "drop" | { status: number; body?: unknown } | null) | null; onWrite: ((call: Call) => void) | null; made: number }
 
-const peopleSchema = { Name: { id: "title", type: "title" }, Summary: { id: "sum", type: "rich_text" }, Role: { id: "rol", type: "rich_text" }, Lifecycle: { id: "lif", type: "select" }, "Brain ID": { id: "bid", type: "rich_text" }, "Last Synced": { id: "ls", type: "date" }, Org: { id: "org", type: "relation" } };
+const peopleSchema = { Name: { id: "title", type: "title" }, Summary: { id: "sum", type: "rich_text" }, Role: { id: "rol", type: "rich_text" }, Lifecycle: { id: "lif", type: "select" }, "Brain ID": { id: "bid", type: "rich_text" }, "Last Synced": { id: "ls", type: "date" }, Due: { id: "due", type: "date" }, Org: { id: "org", type: "relation" } };
 const meetingsSchema = { Name: { id: "title", type: "title" }, Project: { id: "prj", type: "relation" }, Attendees: { id: "att", type: "relation" }, Area: { id: "ara", type: "relation" }, "Brain Status": { id: "bst", type: "status" }, "Brain ID": { id: "bid", type: "rich_text" } };
+
+function notionsDate(date: any): unknown {
+  if (date === null || date === undefined) return null;
+  const form = (time: string | null) => typeof time === "string" && time.includes("T") ? new Date(/(Z|[+-]\d{2}:\d{2})$/.test(time) ? time : `${time}Z`).toISOString().replace("Z", "+00:00") : time;
+  return { start: form(date.start), end: form(date.end ?? null), time_zone: null };
+}
 
 function value(type: string, given: any): Record<string, unknown> {
   if (type === "title" || type === "rich_text") return { [type]: (given?.[type] ?? []).map((part: any) => ({ ...part, plain_text: part.text?.content ?? "" })) };
   if (type === "relation") return { relation: given?.relation ?? [], has_more: false };
+  if (type === "date") return { date: notionsDate(given?.date) };
   return { [type]: given?.[type] ?? null };
 }
 
@@ -55,7 +64,7 @@ function maria(edited = BEFORE_PULL): Page {
     properties: {
       Name: { id: "title", type: "title", title: rt("Maria López") }, Summary: { id: "sum", type: "rich_text", rich_text: rt("Product lead at Acme.") },
       Role: { id: "rol", type: "rich_text", rich_text: rt("Product Manager") }, Lifecycle: { id: "lif", type: "select", select: { name: "Reviewed" } },
-      "Brain ID": { id: "bid", type: "rich_text", rich_text: rt("per-3h8w2n6c") }, "Last Synced": { id: "ls", type: "date", date: null },
+      "Brain ID": { id: "bid", type: "rich_text", rich_text: rt("per-3h8w2n6c") }, "Last Synced": { id: "ls", type: "date", date: null }, Due: { id: "due", type: "date", date: { start: "2026-03-01T10:00:00.000+00:00", end: null, time_zone: null } },
       Org: { id: "org", type: "relation", relation: [{ id: ACME }], has_more: false },
     },
   };
@@ -439,4 +448,57 @@ test("a 429 on a write is waited out and the write sent again, and the token is 
   assert.ok(notion.calls.every((call) => call.authorization === `Bearer ${TOKEN}`));
   assert.doesNotMatch(JSON.stringify(results), new RegExp(TOKEN));
   assert.doesNotMatch(readFileSync(join(dir, WRITES_PATH), "utf8"), new RegExp(TOKEN));
+});
+
+test("a date with no time in the baseline doesn't match a date with a time in Notion: your added time is kept and named", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  const md = join(dir, "knowledge", "people", "maria-lopez.md");
+  await writeFile(md, (await readFile(md, "utf8")).replace("  Brain ID: per-3h8w2n6c\n", "  Brain ID: per-3h8w2n6c\n  Due:\n    start: \"2026-03-01\"\n    end: null\n"));
+  const file = await renderFile(run, [update({ Due: { type: "date", value: { start: "2026-03-05", end: null } } }, { Due: { start: "2026-03-05", end: null } })]);
+  const published = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  assert.equal(published.json.data.items[0].result, "kept");
+  assert.deepEqual(published.json.data.items[0].kept, [{ property: "Due", reason: "CHANGED_IN_NOTION" }]);
+  assert.equal(writes(notion).length, 0);
+  assert.equal(notion.pages.get(MARIA)!.properties.Due.date.start, "2026-03-01T10:00:00.000+00:00");
+});
+
+test("the ownership comparison holds dates strictly, and the read-back takes Notion's own form", () => {
+  const same = (a: unknown, b: unknown, readBack = false) => sameField("people", "Due", a, b, readBack);
+  assert.equal(same({ start: "2026-03-01", end: null }, { start: "2026-03-01T00:00:00.000+00:00", end: null }), false);
+  assert.equal(same({ start: "2026-03-01", end: null }, { start: "2026-03-01T00:00:00.000+00:00", end: null }, true), false);
+  assert.equal(same({ start: "2026-03-01", end: null }, { start: "2026-03-01", end: null }), true);
+  assert.equal(same({ start: "2026-03-01T09:00:00Z", end: null }, { start: "2026-03-01T10:00:00.000+01:00", end: null }), true);
+  assert.equal(same({ start: "2026-03-01T09:00:00Z", end: null }, { start: "2026-03-01T09:00:00Z", end: "2026-03-02" }), false);
+  assert.equal(same({ start: "2026-03-01T09:00:00Z", end: null }, { start: "2026-03-01T09:00:00Z", end: null, time_zone: "Europe/Madrid" }), false);
+  assert.equal(same({ start: "2026-03-01T09:00:00", end: null }, { start: "2026-03-01T09:00:00.000+00:00", end: null }), false, "no offset: only the same text matches");
+  assert.equal(same({ start: "2026-12-10T09:00:00Z", end: null }, { start: "2026-12-10T09:00:00.000+00:00", end: null }, true), true);
+  assert.equal(same({ start: "2026-12-10T09:00:00", end: null }, { start: "2026-12-10T09:00:00.000+00:00", end: null }, true), true);
+  assert.equal(same([], null), false, "an empty list and no value count as different");
+});
+
+test("a time with no offset is never read in the computer's zone", () => {
+  const module = pathToFileURL(join(import.meta.dirname, "..", "src", "lib", "notion-write.ts")).href;
+  const code = `const { sameField } = await import(${JSON.stringify(module)});
+const same = (a, b, readBack = false) => sameField("people", "Due", { start: a, end: null }, { start: b, end: null }, readBack);
+console.log(JSON.stringify([same("2026-03-01T09:00:00", "2026-03-01T14:00:00Z"), same("2026-03-01T09:00:00", "2026-03-01T09:00:00"), same("2026-03-01T09:00:00", "2026-03-01T09:00:00.000+00:00", true), same("2026-03-01T09:00:00", "2026-03-01T14:00:00.000+00:00", true)]));`;
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8", env: { ...process.env, TZ: "America/New_York" } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim()), [false, true, true, false]);
+});
+
+test("a 409 to a write is unknown, since part of it may have applied, and is never sent again here", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  notion.answer = (call) => call.method === "PATCH" ? { status: 409, body: { object: "error", status: 409, code: "conflict_error" } } : null;
+  const file = await renderFile(run, [update({ Summary: { type: "rich_text", value: "New" } }, { Summary: "New" })]);
+  const conflict = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(conflict.code, 1);
+  assert.deepEqual([conflict.json.data.items[0].result, conflict.json.data.items[0].reason, conflict.json.data.items[0].status], ["unknown", "CONFLICT", 409]);
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown"]);
+  notion.answer = null;
+  const again = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(again.json.data.items[0].reason, "UNSETTLED");
+  assert.equal(writes(notion).length, 1);
 });
