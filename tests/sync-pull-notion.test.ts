@@ -228,7 +228,7 @@ test("sync pull reads every database to its last page, waits out a 429, and writ
   assert.equal(limited, true);
   assert.equal(pulled.json.data.notion.retries, 1);
   assert.ok(pulled.json.data.notion.waited_ms >= 1000);
-  assert.deepEqual(pulled.json.data.notion.queries.find((q: any) => q.database === "areas"), { database: "areas", query: null, pages: 3, results: 5 });
+  assert.deepEqual(pulled.json.data.notion.queries.find((q: any) => q.database === "areas"), { database: "areas", query: null, pages: 3, results: 5, windows: 1 });
   assert.equal(pulled.json.data.examples_left_out, 1);
   assert.ok(notion.calls.every((call) => call.authorization === undefined && call.version === "2026-03-11"));
   assert.ok(notion.calls.every((call) => call.method === "GET" || /\/query(\?|$)/.test(call.url)));

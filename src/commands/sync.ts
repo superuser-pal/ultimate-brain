@@ -124,7 +124,7 @@ export const syncPullCommand: Command = {
     const send: NotionSend = async (method, path, body) => notionCall(brain!.root, access, method, path, body);
     const properties = pullProperties(config);
     const since = cutOffs(config, await readPull(brain!.root), Object.keys(properties), formatTimestamp(now));
-    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder });
+    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, environment.notionPace);
     const { target, built, data } = await writeSnapshot(brain!, [folder], output, now, since);
     return { data: { ...data, replies: folder, notion }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n` };
   },
