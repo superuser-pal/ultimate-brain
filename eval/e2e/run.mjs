@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createGuard, defaultState } from "../guard/guard.mjs";
+import { serveGuard } from "../guard/serve.mjs";
 import { runCase } from "../memory-0.12/native/run.mjs";
 import { scoreAgent } from "../memory-0.12/native/results.mjs";
 import { brainCli, copyWorld, indexBrain, installPackage, proposalsOf, tasksOf, worldAt } from "../memory-0.12/native/lib/world.mjs";
@@ -551,8 +552,11 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const startedAt = new Date().toISOString();
     const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
     let session, checks, lost = [];
+    mkdirSync(dir, { recursive: true });
+    const program = s.programGuard ? await serveGuard({ guard: newGuard(join(dir, "program-calls.log")) }) : null;
     try {
-      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills) }));
+      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null }));
+      await program?.close();
       sessions[agent]++;
       for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
       const rows = (await readRows(guard, ctx.state)).rows;
@@ -561,11 +565,11 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       lost = lostNotes(pristine, after);
       const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli };
+      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli, program: program?.seen ?? null };
       checks = await s.judge(state);
     } catch (e) {
       checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }];
-    }
+    } finally { await program?.close(); }
     const run = { n, ok: runOk({ checks, session }), checks, ...(lost.length ? { lost } : {}), error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : {}), violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
     say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
     if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
