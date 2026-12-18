@@ -342,12 +342,21 @@ for (const [label, env] of SESSIONS) {
     const rewrite = (entries: Array<Record<string, any>>) => writeFile(join(dir, SENDS_PATH), `${JSON.stringify({ version: 1, sends: entries }, null, 2)}\n`);
     await rewrite([{ ...kept[0], note: lost, kept: old }, { ...kept[1], note: lost }]);
     const first = await publish(dir, home, notion, env);
-    assert.equal(first.code, 1);
+    assert.equal(first.code, 0, "a wait for a note is a warning, never a failure");
     assert.deepEqual(first.json.data.tasks.items.map((item: any) => item.result), ["orphaned", "waiting"]);
+    assert.deepEqual(first.json.warnings.map((warning: any) => [warning.code, warning.id]), [["TASK_ORPHANED", lost]]);
+    assert.match(first.json.warnings[0].message, /Send Ana the deck.*drop it/);
+    const started = await cli(dir, home, ["sync", "sends", "--start"], env);
+    assert.equal(started.code, 0, started.text);
+    assert.deepEqual(started.json.data.waiting.map((item: any) => item.orphaned ?? false), [true, false]);
+    assert.deepEqual(started.json.warnings.map((warning: any) => warning.code), ["TASK_ORPHANED"]);
     assert.equal(creates(notion).length, 0);
     const listed = await cli(dir, home, ["sync", "sends"], env);
+    assert.equal(listed.code, 0);
     assert.deepEqual(listed.json.data.sends.map((entry: any) => entry.orphaned ?? false), [true, false]);
+    assert.deepEqual(listed.json.warnings.map((warning: any) => warning.code), ["TASK_ORPHANED"]);
     const again = await publish(dir, home, notion, env);
+    assert.equal(again.code, 0);
     assert.deepEqual(again.json.data.tasks.items.map((item: any) => item.result), ["orphaned", "waiting"], "named every time, never dropped on its own");
     if (env.UB_RUN_JOB !== undefined) {
       const refused = await cli(dir, home, ["sync", "sends", "--drop", `task/${MTG}/1`], env);
@@ -366,6 +375,36 @@ for (const [label, env] of SESSIONS) {
     assert.equal(creates(notion).length, 1);
   });
 }
+
+test("status names the kept tasks whose note was never saved in one warning you can acknowledge, and says when the list can't be read", async (context) => {
+  const { dir, home, run } = await brainCopy(context);
+  const status = async () => (await cli(dir, home, ["status"])).json;
+  const warningOf = (json: any) => json.data.attention.warnings.find(({ key }: { key: string }) => key === "tasks-orphaned");
+  assert.deepEqual((await status()).data.kept_tasks, { orphaned: [] });
+  await keep(dir, home, run, [{ title: "Send Ana the deck" }, { title: "Book the venue" }]);
+  const fresh = sends(dir);
+  const old = new Date(Date.parse(NOW) - 25 * 60 * 60 * 1000).toISOString();
+  const lost = "mtg-2z2z2z2z";
+  const rewrite = (entries: Array<Record<string, any>>) => writeFile(join(dir, SENDS_PATH), `${JSON.stringify({ version: 1, sends: entries }, null, 2)}\n`);
+  await rewrite([{ ...fresh[0], note: lost, kept: old }, { ...fresh[1], note: lost }]);
+  const one = await status();
+  assert.deepEqual(one.data.kept_tasks.orphaned, [{ key: `task/${MTG}/1`, note: lost, title: "Send Ana the deck", kept: old }]);
+  assert.equal(warningOf(one).message, "1 task the brain kept for Notion waits for a note that was never saved (\"Send Ana the deck\"): in a session, say \"drop it\" to let it go.");
+  assert.equal(warningOf(one).acknowledgeable, true);
+  assert.equal((await cli(dir, home, ["ack", "tasks-orphaned"])).code, 0);
+  const acked = await status();
+  assert.equal(warningOf(acked), undefined);
+  assert.ok(acked.data.attention.acknowledged.some(({ key }: { key: string }) => key === "tasks-orphaned"));
+  await rewrite([{ ...fresh[0], note: lost, kept: old }, { ...fresh[1], note: lost, kept: old }]);
+  const two = await status();
+  assert.equal(warningOf(two).message, "2 tasks the brain kept for Notion wait for a note that was never saved (\"Send Ana the deck\", \"Book the venue\"): in a session, say \"drop it\" to let them go.", "another orphaned task speaks again");
+  await rewrite([{ ...fresh[0], kept: old }, { ...fresh[1], kept: old }]);
+  assert.equal(warningOf(await status()), undefined, "a note in the brain is no orphan, however old the entry");
+  await writeFile(join(dir, SENDS_PATH), "not json");
+  const unreadable = await status();
+  assert.deepEqual(unreadable.data.kept_tasks, { orphaned: null });
+  assert.ok(unreadable.warnings.some(({ code }: { code: string }) => code === "SENDS_UNREADABLE"));
+});
 
 test("a task whose Area isn't in Notion yet waits for it and is made with its Area (#718)", async (context) => {
   const notion = await standIn(context);
