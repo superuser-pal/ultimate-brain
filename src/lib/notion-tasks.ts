@@ -3,7 +3,7 @@ import { isRecord } from "./input.ts";
 import { ok, type Reader } from "./notion-read.ts";
 import { isTaskWrite, notionValue, openWriteRecord, WRITABLE, type OpenWrite, type WriteRecord } from "./notion-write.ts";
 import {
-  heldPages, judgeAll, judgingOf, lookWindow, noteSending, readSends, reconcile, recordInNotes, renderEntry, rowFromPage, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, withSendsLock, writeSends,
+  heldPages, judgeAll, judgingOf, lookWindow, noteSending, readSends, reconcile, recordInNotes, renderEntry, rowFromPage, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
   type Judging, type Rendered, type SendEntry, type TaskOutcome, type TaskRow,
 } from "./task-sends.ts";
 import type { Workspace } from "./workspace.ts";
@@ -99,45 +99,42 @@ function payloadOf(rendered: Rendered, schema: Schema): Record<string, unknown> 
 }
 
 export async function publishTasks(reader: Reader, root: string, workspace: Workspace, config: Record<string, unknown>, now: () => Date): Promise<TasksReply> {
-  return withSendsLock(root, async (touch) => {
-    const writes = await openWriteRecord(root, now);
-    const sources: SourceCache = new Map();
-    const mapping = tasksMapping(config);
-    const reply: TasksReply = { settled: [], items: [], records: [] };
-    let entries = await readSends(root);
-    const finish = async (): Promise<void> => {
-      const done = reconcile(workspace, entries, writes);
-      reply.records.push(...await recordInNotes(workspace, done.records, now()));
-      entries = done.entries;
-      await writeSends(root, entries);
-    };
-    try {
-      reply.settled = await settleTaskWrites(reader, workspace, writes, now, sources);
-    } finally {
-      await finish();
+  const writes = await openWriteRecord(root, now);
+  const sources: SourceCache = new Map();
+  const mapping = tasksMapping(config);
+  const reply: TasksReply = { settled: [], items: [], records: [] };
+  let entries = await readSends(root);
+  const finish = async (): Promise<void> => {
+    const done = reconcile(workspace, entries, writes);
+    reply.records.push(...await recordInNotes(workspace, done.records, now()));
+    entries = done.entries;
+    await writeSends(root, entries);
+  };
+  try {
+    reply.settled = await settleTaskWrites(reader, workspace, writes, now, sources);
+  } finally {
+    await finish();
+  }
+  const dropped = new Set<string>();
+  try {
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]!;
+      const base = { key: entry.key, note: entry.note };
+      if (entry.state === "unsure") { reply.items.push({ ...base, result: "unsure" }); continue; }
+      if (entry.state === "sending") { reply.items.push({ ...base, result: "left", ...(entry.write === null ? {} : { write: entry.write }) }); continue; }
+      const rendered = renderEntry(workspace, entry);
+      if ("dropped" in rendered) { dropped.add(entry.key); reply.items.push({ ...base, result: "dropped", code: rendered.dropped.code, message: rendered.dropped.message }); continue; }
+      if ("waiting" in rendered) { reply.items.push({ ...base, result: "waiting", waiting: rendered.waiting }); continue; }
+      const source = await sourceOf(reader, sources, rendered.rendered.database_id);
+      if (source === null) { reply.items.push({ ...base, result: "left" }); continue; }
+      const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping), now());
+      reply.items.push(await createOne(reader, writes, source.source, payloadOf(rendered.rendered, source.schema), base, write));
     }
-    const dropped = new Set<string>();
-    try {
-      for (let index = 0; index < entries.length; index += 1) {
-        const entry = entries[index]!;
-        const base = { key: entry.key, note: entry.note };
-        if (entry.state === "unsure") { reply.items.push({ ...base, result: "unsure" }); continue; }
-        if (entry.state === "sending") { reply.items.push({ ...base, result: "left", ...(entry.write === null ? {} : { write: entry.write }) }); continue; }
-        const rendered = renderEntry(workspace, entry);
-        if ("dropped" in rendered) { dropped.add(entry.key); reply.items.push({ ...base, result: "dropped", code: rendered.dropped.code, message: rendered.dropped.message }); continue; }
-        if ("waiting" in rendered) { reply.items.push({ ...base, result: "waiting", waiting: rendered.waiting }); continue; }
-        const source = await sourceOf(reader, sources, rendered.rendered.database_id);
-        if (source === null) { reply.items.push({ ...base, result: "left" }); continue; }
-        const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping), now());
-        await touch();
-        reply.items.push(await createOne(reader, writes, source.source, payloadOf(rendered.rendered, source.schema), base, write));
-      }
-    } finally {
-      entries = entries.filter((entry) => !dropped.has(entry.key));
-      await finish();
-    }
-    return reply;
-  });
+  } finally {
+    entries = entries.filter((entry) => !dropped.has(entry.key));
+    await finish();
+  }
+  return reply;
 }
 
 async function createOne(reader: Reader, writes: WriteRecord, source: string, properties: Record<string, unknown>, base: { key: string; note: string }, write: string): Promise<TaskItem> {

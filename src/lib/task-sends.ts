@@ -1,4 +1,4 @@
-import { mkdir, open, readFile, rm, stat, utimes } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { ensureIgnored } from "../commands/schedule.ts";
@@ -12,9 +12,6 @@ import { formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const SENDS_PATH = `${RUNS_DIR}/sends.json`;
-const LOCK_PATH = `${RUNS_DIR}/sends.lock`;
-const LOCK_STALE_MS = 10 * 60_000;
-const LOCK_PATIENCE_MS = 10_000;
 const RECENT_MS = 10 * 60_000;
 const WINDOW_MS = 10 * 60_000;
 const DROPPED_CODES = new Set(["INPUT_INVALID", "UNKNOWN_ID"]);
@@ -72,32 +69,6 @@ export async function writeSends(root: string, entries: readonly SendEntry[]): P
   await ensureIgnored(root, `${RUNS_DIR}/`);
   await mkdir(join(root, RUNS_DIR), { recursive: true });
   await atomicWriteFile(root, SENDS_PATH, `${JSON.stringify({ version: 1, sends: entries }, null, 2)}\n`);
-}
-
-export async function withSendsLock<T>(root: string, work: (touch: () => Promise<void>) => Promise<T>, sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<T> {
-  await mkdir(join(root, RUNS_DIR), { recursive: true });
-  await ensureIgnored(root, `${RUNS_DIR}/`);
-  const file = join(root, LOCK_PATH);
-  let waited = 0;
-  for (;;) {
-    try {
-      await (await open(file, "wx", 0o600)).close();
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const age = await stat(file).then((info) => Date.now() - info.mtimeMs, () => 0);
-      if (age > LOCK_STALE_MS) { await rm(file, { force: true }); continue; }
-      if (waited >= LOCK_PATIENCE_MS) throw new BrainError("BRAIN_BUSY", `Another command holds the send list (${LOCK_PATH}): run this one again in a moment`, { lock: "sends" });
-      await sleep(250);
-      waited += 250;
-    }
-  }
-  const touch = async (): Promise<void> => { const now = new Date(); await utimes(file, now, now).catch(() => undefined); };
-  try {
-    return await work(touch);
-  } finally {
-    await rm(file, { force: true });
-  }
 }
 
 export function keepEntries(existing: readonly SendEntry[], note: string, form: Form, asked: boolean, items: readonly unknown[]): { entries: SendEntry[]; kept: string[] } {

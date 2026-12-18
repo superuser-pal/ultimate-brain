@@ -4,9 +4,10 @@ import type { Command, CommandResult } from "../lib/command.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { isTaskWrite, openWriteRecord, type WriteRecord } from "../lib/notion-write.ts";
 import {
-  heldPages, judgeAll, judgingOf, listing, noteSending, parseRows, readSends, reconcile, recordInNotes, renderEntry, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, withSendsLock, writeSends,
+  heldPages, judgeAll, judgingOf, listing, noteSending, parseRows, readSends, reconcile, recordInNotes, renderEntry, sendingLine, settleable, settledLine, tasksMapping, tooSoonToResend, writeSends,
   type SendEntry,
 } from "../lib/task-sends.ts";
+import { withPublishLock } from "../lib/records-lock.ts";
 import { Workspace } from "../lib/workspace.ts";
 
 const START_GROUP = 10;
@@ -68,7 +69,7 @@ export const syncSendsCommand: Command = {
         : `${String(entry.note)}: "${String(entry.title)}" was sent and isn't confirmed yet`);
       return { data: { sends, summary: summaryOf(entries) }, human: `${entries.length} tasks kept\n${lines.map((line) => `${line}\n`).join("")}` };
     }
-    return withSendsLock(root, async () => {
+    return withPublishLock(root, async () => {
       const workspace = await Workspace.open(brain!);
       const writes = await openWriteRecord(root, clock);
       const entries = await readSends(root);
