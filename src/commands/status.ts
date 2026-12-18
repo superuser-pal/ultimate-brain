@@ -122,6 +122,7 @@ export const statusCommand: Command = {
       packs: input.packs,
       key_layer: await keyLayerSummary(brain!, now),
       captures: { waiting: input.captures?.length ?? null },
+      notion_token: input.notionToken,
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
     };

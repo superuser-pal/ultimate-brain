@@ -362,7 +362,7 @@ export const scheduleTokenSetCommand: Command = {
     }
     const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft);
     if (pasted.problem !== null) {
-      throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
+      throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem as TokenProblem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
     }
     const next = orderObject({ ...object, token: TOKEN_NAME });
     validate(context.brain!.config, next);

@@ -14,7 +14,24 @@ export interface StoreItem {
   account: string;
   target: string;
   label: string;
+  secret?: SecretKind;
 }
+
+export interface SecretKind {
+  name: string;
+  service: string;
+  label: string;
+  guide: { darwin: string; win32: string };
+  windowsPrompt: string;
+  rules: readonly { problem: string; pattern: string }[];
+}
+
+export interface Refusal {
+  reason: string;
+  details?: Record<string, unknown>;
+}
+
+export type Confirm = (value: string) => Promise<Refusal | null>;
 
 export type Presence = "saved" | "missing" | "unavailable";
 export type Removal = true | false | "refused";
@@ -22,21 +39,26 @@ export type Removal = true | false | "refused";
 export type TokenProblem = "empty" | "characters" | "api-key" | "too-short";
 
 export interface PromptResult {
-  problem: TokenProblem | null;
+  problem: string | null;
+  details?: Record<string, unknown>;
   copyLeft: string | null;
 }
 
 export interface SecureStore {
   readonly available: boolean;
-  prompt(item: StoreItem): Promise<PromptResult>;
+  prompt(item: StoreItem, confirm?: Confirm): Promise<PromptResult>;
   read(item: StoreItem): Promise<string | null>;
   presence(item: StoreItem): Promise<Presence>;
   remove(item: StoreItem): Promise<{ removed: Removal; message: string }>;
 }
 
 export function tokenItem(root: string): StoreItem {
+  return secretItem(root, CLAUDE_TOKEN);
+}
+
+export function secretItem(root: string, secret: SecretKind): StoreItem {
   const account = brainLabel(root);
-  return { service: TOKEN_SERVICE, account, target: `eu.ultimate-brain/claude-token/${account}`, label: TOKEN_LABEL };
+  return { service: secret.service, account, target: `eu.ultimate-brain/${secret.name}/${account}`, label: secret.label, secret };
 }
 
 export function systemStore(platform: "darwin" | "win32" | "other", env: NodeJS.ProcessEnv = process.env): SecureStore {
@@ -67,11 +89,19 @@ export interface StoreProcess {
 
 const SYSTEM_PROCESS: StoreProcess = { say: (text) => { process.stderr.write(text); }, interactive, run };
 const STILL_IN_USE = "A sign-in you saved before is still the one in use";
+const NOTION_STILL_IN_USE = "A token you saved before is still the one in use";
+
+const isNotion = (item?: StoreItem) => item?.secret !== undefined && item.secret.name !== TOKEN_NAME;
+const commandOf = (item?: StoreItem) => isNotion(item) ? "brain notion token" : "brain schedule token";
+export const stillInUse = (item?: StoreItem) => isNotion(item) ? NOTION_STILL_IN_USE : STILL_IN_USE;
+const unconfirmed = (item: StoreItem, store: string) => isNotion(item)
+  ? `The ${store} didn't confirm the new token, so it isn't known which one is in use. Run brain notion token set again`
+  : `The ${store} didn't confirm the new sign-in, so it isn't known which one is in use. Run brain schedule token set again`;
 
 export class SignInUnconfirmed extends Error {}
 
-export const copyLeftMessage = (item: string): string =>
-  `A copy of what you pasted may still be in the Keychain, as ${item}: the next brain schedule token set or brain schedule token remove deletes it`;
+export const copyLeftMessage = (left: string, item?: StoreItem): string =>
+  `A copy of what you pasted may still be in the ${left.includes("/") ? "Credential Manager" : "Keychain"}, as ${left}: the next ${commandOf(item)} set or ${commandOf(item)} remove deletes it`;
 
 function run(file: string, args: readonly string[], options: { input?: string } = {}): Promise<Ran> {
   return new Promise((resolve) => {
@@ -105,7 +135,8 @@ export function keychainArgs(item: StoreItem): { prompt: string[]; read: string[
 }
 
 export function checkedItem(item: StoreItem): StoreItem {
-  return { ...item, service: `${item.service}.new`, label: `${item.label} (being checked)` };
+  const name = item.secret?.name ?? TOKEN_NAME;
+  return { ...item, service: `${item.service}.new`, target: item.target.replace(`/${name}/`, `/${name}.new/`), label: `${item.label} (being checked)` };
 }
 
 const WHAT_TO_PASTE = "Paste the token that claude setup-token printed: all of it, on one line. It is not your computer's password.\n";
@@ -125,8 +156,16 @@ const NOT_A_TOKEN: readonly { problem: TokenProblem; pattern: string }[] = [
 ];
 const FIRST_PROBLEM_EXIT = 20;
 
+export const CLAUDE_TOKEN: SecretKind = { name: TOKEN_NAME, service: TOKEN_SERVICE, label: TOKEN_LABEL, guide: PASTE_GUIDE, windowsPrompt: WINDOWS_PROMPT, rules: NOT_A_TOKEN };
+
+const rulesOf = (item: StoreItem) => item.secret?.rules ?? NOT_A_TOKEN;
+
 export function tokenProblem(value: string): TokenProblem | null {
-  return NOT_A_TOKEN.find(({ pattern }) => new RegExp(pattern).test(value))?.problem ?? null;
+  return shapeProblem(NOT_A_TOKEN, value) as TokenProblem | null;
+}
+
+export function shapeProblem(rules: SecretKind["rules"], value: string): string | null {
+  return rules.find(({ pattern }) => new RegExp(pattern).test(value))?.problem ?? null;
 }
 
 export function keychain(system: StoreProcess = SYSTEM_PROCESS): SecureStore {
@@ -140,34 +179,36 @@ export function keychain(system: StoreProcess = SYSTEM_PROCESS): SecureStore {
     if (result.code === NOT_FOUND) return { removed: false, message: "" };
     return { removed: "refused", message: result.stderr.trim() || `security delete-generic-password ended with ${result.code}` };
   };
-  const checkAndSave = async (item: StoreItem): Promise<TokenProblem | null> => {
+  const checkAndSave = async (item: StoreItem, confirm?: Confirm): Promise<Refusal | null> => {
     const checked = checkedItem(item);
     const code = await system.interactive(SECURITY, keychainArgs(checked).prompt);
-    if (code !== 0) throw new Error(`the two pastes were different, or the Keychain refused it (security ended with ${code}). ${STILL_IN_USE}`);
+    if (code !== 0) throw new Error(`the two pastes were different, or the Keychain refused it (security ended with ${code}). ${stillInUse(item)}`);
     const pasted = await read(checked);
-    if (pasted === null) throw new Error(`the Keychain didn't give back what was pasted, so it couldn't be checked. ${STILL_IN_USE}`);
+    if (pasted === null) throw new Error(`the Keychain didn't give back what was pasted, so it couldn't be checked. ${stillInUse(item)}`);
     const value = pasted.trim();
-    const problem = tokenProblem(value);
-    if (problem !== null) return problem;
+    const problem = shapeProblem(rulesOf(item), value);
+    if (problem !== null) return { reason: problem };
+    const refused = confirm === undefined ? null : await confirm(value);
+    if (refused !== null) return refused;
     await system.run(SECURITY, ["-i"], { input: `${keychainArgs(item).prompt.map((arg) => `"${arg}"`).join(" ")} "${value}"\n` });
-    if (await read(item) !== value) throw new SignInUnconfirmed("The Keychain didn't confirm the new sign-in, so it isn't known which one is in use. Run brain schedule token set again");
+    if (await read(item) !== value) throw new SignInUnconfirmed(unconfirmed(item, "Keychain"));
     return null;
   };
   return {
     available: true,
-    async prompt(item) {
-      system.say(PASTE_GUIDE.darwin);
+    async prompt(item, confirm) {
+      system.say((item.secret?.guide ?? PASTE_GUIDE).darwin);
       const checked = checkedItem(item);
       const copyLeft = async () => (await remove(checked)).removed === "refused" ? checked.service : null;
-      let problem: TokenProblem | null;
+      let refused: Refusal | null;
       try {
-        problem = await checkAndSave(item);
+        refused = await checkAndSave(item, confirm);
       } catch (error) {
         const left = await copyLeft();
-        if (left !== null && error instanceof Error) error.message += `. ${copyLeftMessage(left)}`;
+        if (left !== null && error instanceof Error) error.message += `. ${copyLeftMessage(left, item)}`;
         throw error;
       }
-      return { problem, copyLeft: await copyLeft() };
+      return { problem: refused?.reason ?? null, ...(refused?.details === undefined ? {} : { details: refused.details }), copyLeft: await copyLeft() };
     },
     async read(item) {
       return (await read(item)) || null;
@@ -230,16 +271,23 @@ public static class UbCred {
 
 const psQuote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
-export function windowsScripts(item: StoreItem): { prompt: string; read: string; remove: string; presence: string[] } {
+export function windowsScripts(item: StoreItem): { prompt: string; read: string; remove: string; presence: string[]; write: string } {
   return {
     prompt: [
       "$ErrorActionPreference = 'Stop'",
       CRED_TYPE,
-      `$secure = Read-Host -AsSecureString -Prompt ${psQuote(WINDOWS_PROMPT)}`,
+      `$secure = Read-Host -AsSecureString -Prompt ${psQuote(item.secret?.windowsPrompt ?? WINDOWS_PROMPT)}`,
       "$pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)",
       "try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }",
       "$plain = ([string]$plain).Trim()",
-      ...NOT_A_TOKEN.map(({ pattern }, index) => `if ($plain -cmatch ${psQuote(pattern)}) { exit ${FIRST_PROBLEM_EXIT + index} }`),
+      ...rulesOf(item).map(({ pattern }, index) => `if ($plain -cmatch ${psQuote(pattern)}) { exit ${FIRST_PROBLEM_EXIT + index} }`),
+      `[UbCred]::Write(${psQuote(item.target)}, ${psQuote(item.label)}, ${psQuote(item.account)}, $plain)`,
+      "$plain = $null",
+    ].join("\n"),
+    write: [
+      "$ErrorActionPreference = 'Stop'",
+      CRED_TYPE,
+      "$plain = ([Console]::In.ReadToEnd()).Trim()",
       `[UbCred]::Write(${psQuote(item.target)}, ${psQuote(item.label)}, ${psQuote(item.account)}, $plain)`,
       "$plain = $null",
     ].join("\n"),
@@ -263,28 +311,60 @@ export function credentialManager(env: NodeJS.ProcessEnv, system: StoreProcess =
   const windows = env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows";
   const powershell = join(windows, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const encoded = (script: string) => Buffer.from(script, "utf16le").toString("base64");
+  const read = async (item: StoreItem): Promise<string | null> => {
+    const result = await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).read)]);
+    return result.code === 0 && result.stdout !== "" ? result.stdout : null;
+  };
+  const remove = async (item: StoreItem): Promise<{ removed: Removal; message: string }> => {
+    const result = await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).remove)]);
+    if (result.code === 0 && result.stdout.trim() === "deleted") return { removed: true, message: "" };
+    if (result.code === 0 && result.stdout.trim() === "none") return { removed: false, message: "" };
+    return { removed: "refused", message: result.stderr.trim() || `PowerShell ended with ${result.code}` };
+  };
+  const promptInto = async (item: StoreItem, target: StoreItem): Promise<string | null> => {
+    const code = await system.interactive(powershell, ["-NoProfile", "-EncodedCommand", encoded(windowsScripts(target).prompt)]);
+    const problem = rulesOf(item)[code - FIRST_PROBLEM_EXIT]?.problem ?? null;
+    if (code !== 0 && problem === null) throw new Error(`the Credential Manager didn't save it (PowerShell ended with ${code}). ${stillInUse(item)}`);
+    return problem;
+  };
+  const checkAndSave = async (item: StoreItem, confirm: Confirm): Promise<Refusal | null> => {
+    const checked = checkedItem(item);
+    const problem = await promptInto(item, checked);
+    if (problem !== null) return { reason: problem };
+    const value = (await read(checked))?.trim() ?? null;
+    if (value === null) throw new Error(`the Credential Manager didn't give back what was pasted, so it couldn't be checked. ${stillInUse(item)}`);
+    const refused = await confirm(value);
+    if (refused !== null) return refused;
+    await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).write)], { input: value });
+    if (await read(item) !== value) throw new SignInUnconfirmed(unconfirmed(item, "Credential Manager"));
+    return null;
+  };
   return {
     available: true,
-    async prompt(item) {
-      system.say(PASTE_GUIDE.win32);
-      const code = await system.interactive(powershell, ["-NoProfile", "-EncodedCommand", encoded(windowsScripts(item).prompt)]);
-      const problem = NOT_A_TOKEN[code - FIRST_PROBLEM_EXIT]?.problem ?? null;
-      if (code !== 0 && problem === null) throw new Error(`the Credential Manager didn't save it (PowerShell ended with ${code}). ${STILL_IN_USE}`);
-      return { problem, copyLeft: null };
+    async prompt(item, confirm) {
+      system.say((item.secret?.guide ?? PASTE_GUIDE).win32);
+      if (confirm === undefined) return { problem: await promptInto(item, item), copyLeft: null };
+      const checked = checkedItem(item);
+      const copyLeft = async () => (await remove(checked)).removed === "refused" ? checked.target : null;
+      let refused: Refusal | null;
+      try {
+        refused = await checkAndSave(item, confirm);
+      } catch (error) {
+        const left = await copyLeft();
+        if (left !== null && error instanceof Error) error.message += `. ${copyLeftMessage(left, item)}`;
+        throw error;
+      }
+      return { problem: refused?.reason ?? null, ...(refused?.details === undefined ? {} : { details: refused.details }), copyLeft: await copyLeft() };
     },
-    async read(item) {
-      const result = await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).read)]);
-      return result.code === 0 && result.stdout !== "" ? result.stdout : null;
-    },
+    read,
     async presence(item) {
       const result = await system.run(join(windows, "System32", "cmdkey.exe"), windowsScripts(item).presence);
       return result.code === 0 && result.stdout.includes(item.target) ? "saved" : "missing";
     },
     async remove(item) {
-      const result = await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).remove)]);
-      if (result.code === 0 && result.stdout.trim() === "deleted") return { removed: true, message: "" };
-      if (result.code === 0 && result.stdout.trim() === "none") return { removed: false, message: "" };
-      return { removed: "refused", message: result.stderr.trim() || `PowerShell ended with ${result.code}` };
+      if (!isNotion(item)) return remove(item);
+      const copy = await remove(checkedItem(item));
+      return copy.removed === "refused" ? copy : remove(item);
     },
   };
 }

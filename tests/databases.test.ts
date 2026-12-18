@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
-import { join } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { brain, fixtureCopy, type CliRun } from "./helpers.ts";
@@ -343,7 +343,26 @@ test("the registry's commands open no connection, and no file of src/ imports a 
   const network = /["'](?:node:)?(?:http|https|http2|net|tls|dns|dgram|undici)(?:\/[a-z]+)?["']|\bfetch\(|\bnew (?:WebSocket|EventSource)\b/;
   const files = (await readdir(root, { recursive: true })).filter((file) => file.endsWith(".ts"));
   assert.ok(files.length > 100);
-  for (const file of files) assert.doesNotMatch(await readFile(join(root, file), "utf8"), network, file);
+  const reader = join("lib", "notion-token.ts");
+  assert.ok(files.includes(reader), "the one module that opens a connection is where the contract names it");
+  for (const file of files.filter((name) => name !== reader)) assert.doesNotMatch(await readFile(join(root, file), "utf8"), network, file);
+  assert.match(await readFile(join(root, reader), "utf8"), network, "the Notion calls are made in that module");
+
+  const reaches = async (start: string): Promise<string[]> => {
+    const seen = new Set<string>();
+    const queue = [resolve(root, start)];
+    while (queue.length > 0) {
+      const file = queue.pop()!;
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const text = await readFile(file, "utf8");
+      for (const match of text.matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+\.ts)["']/g)) queue.push(resolve(dirname(file), match[1]!));
+    }
+    return [...seen].map((file) => relative(root, file));
+  };
+  const offline = [...files.filter((file) => file.startsWith(`mcp${sep}`)), join("commands", "run-due.ts")];
+  assert.ok(offline.length > 1);
+  for (const start of offline) assert.ok(!(await reaches(start)).includes(reader), `${start} reaches ${reader}`);
 });
 
 const PERSONAL = "area-7k2m9q4x";
