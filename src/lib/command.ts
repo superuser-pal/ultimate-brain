@@ -64,6 +64,7 @@ export interface RunEnvironment {
   secureStore?: SecureStore;
   notionApi?: string;
   hostname?: string;
+  runDueHold?: (point: "stale-lock-seen" | "due-found") => Promise<void>;
   terminal?: boolean;
   stdin?: InputSource;
 }

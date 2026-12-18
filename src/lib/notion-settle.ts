@@ -14,7 +14,7 @@ export interface SettledWrite {
   fields: Partial<Record<Placement, string[]>>;
 }
 
-export interface LeftWrite { write: string; id: string; result: "left"; reason: "RECENT" | "NOT_READ" }
+export interface LeftWrite { write: string; id: string; result: "left"; reason: "RECENT" | "NOT_READ" | "NO_DATABASE" }
 
 export interface SettleRecord { id: string; notion: string | null; published: Record<string, unknown> }
 
@@ -107,7 +107,7 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
     if (sending === null) { left("NOT_READ"); continue; }
     if (open.event === "sending" && request.now().getTime() - Date.parse(open.at) < RECENT_MS) { left("RECENT"); continue; }
     const done = await settleOne(open, sending);
-    if (done === null) { left("NOT_READ"); continue; }
+    if (typeof done === "string") { left(done); continue; }
     const { outcome, pageId, placed } = done;
     await record.add({ write: open.write, event: "settled", page_id: pageId, outcome, fields: placed });
     const database = String(sending.database ?? "");
@@ -118,17 +118,18 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
     if (recordable && Object.keys(published).length > 0) settled.records.push({ id: open.note, notion: pageId, published });
   }
 
-  async function settleOne(open: OpenWrite, sending: Record<string, unknown>): Promise<{ outcome: Outcome; pageId: string | null; placed: Record<string, { now: unknown; is: Placement }> } | null> {
+  async function settleOne(open: OpenWrite, sending: Record<string, unknown>): Promise<{ outcome: Outcome; pageId: string | null; placed: Record<string, { now: unknown; is: Placement }> } | LeftWrite["reason"]> {
     const database = String(sending.database ?? "");
     const fields = sentFields(sending);
     if (open.page_id === null) {
       const databaseId = typeof sending.database_id === "string" ? sending.database_id : request.databaseIdOf(database);
-      if (databaseId === null) return null;
+      if (databaseId === null) return "NO_DATABASE";
       const source = await sourceOf(databaseId);
-      if (source === null) return null;
+      if (source === null) return "NOT_READ";
       const look = await reader.request("POST", `/data_sources/${source.source}/query`, { page_size: 10, filter: { property: "Brain ID", [source.brainId]: { equals: open.note } } });
-      if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results) || (look.body as { has_more?: unknown }).has_more === true) return null;
+      if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results) || (look.body as { has_more?: unknown }).has_more === true) return "NOT_READ";
       const pages = ((look.body as { results: unknown[] }).results).filter((page): page is Record<string, unknown> => isRecord(page) && page.in_trash !== true && page.archived !== true);
+      if (pages.length === 0 && request.now().getTime() - Date.parse(String(sending.at ?? open.at)) < RECENT_MS) return "RECENT";
       if (pages.length === 0) return { outcome: "not-written", pageId: null, placed: Object.fromEntries(Object.keys(fields).map((name) => [name, { now: null, is: "before" as const }])) };
       if (pages.length > 1) return { outcome: "duplicate", pageId: null, placed: {} };
       const page = pages[0]!;
@@ -138,7 +139,7 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
     const answer = await reader.request("GET", `/pages/${open.page_id}`);
     const code = answer !== null && isRecord(answer.body) ? answer.body.code : undefined;
     if (answer !== null && (answer.status === 404 || (answer.status === 400 && code === "object_not_found"))) return { outcome: "gone", pageId: open.page_id, placed: {} };
-    if (!ok(answer)) return null;
+    if (!ok(answer)) return "NOT_READ";
     const page = answer.body as Record<string, unknown>;
     if (page.in_trash === true || page.archived === true) return { outcome: "gone", pageId: open.page_id, placed: {} };
     const placed = placeAll(database, fields, isRecord(page.properties) ? page.properties : {});
@@ -153,7 +154,7 @@ function placeAll(database: string, fields: Record<string, SentField>, propertie
 export function settledLines(settled: ReadonlyArray<SettledWrite | LeftWrite>): string {
   const lines: string[] = [];
   for (const entry of settled) {
-    if ("result" in entry) { lines.push(`${entry.id}: a write not confirmed is left for the next run (${entry.reason === "RECENT" ? "sent less than 10 minutes ago" : "Notion couldn't be read"})`); continue; }
+    if ("result" in entry) { lines.push(entry.reason === "NO_DATABASE" ? `${entry.id}: needs you: a page made for it may be in Notion, but its database is no longer in brain.json, so it can't be looked up; set the database again` : `${entry.id}: a write not confirmed is left for the next run (${entry.reason === "RECENT" ? "sent less than 10 minutes ago" : "Notion couldn't be read"})`); continue; }
     if (entry.outcome === "written" || entry.outcome === "not-written" || entry.outcome === "part-written") continue;
     const named = [...(entry.fields.other ?? []).map((name) => `${name} is yours`), ...(entry.fields.absent ?? []).map((name) => `${name} is absent`), ...(entry.fields.unreadable ?? []).map((name) => `${name} can't be read whole`)];
     lines.push(`${entry.id}: a write not confirmed was read back: ${entry.outcome}${named.length > 0 ? `, ${named.join(", ")}, kept` : ""}`);
