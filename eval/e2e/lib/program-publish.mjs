@@ -37,6 +37,18 @@ function ok(result, what) {
   return result.json.data;
 }
 
+const text = (content) => [{ type: "text", text: { content } }];
+
+export async function plantTrashed({ guard, brain, id }) {
+  const database = JSON.parse(readFileSync(join(brain, "brain.json"), "utf8")).notion.databases.people;
+  const source = (await guard.call("GET", `/databases/${database}`, undefined, "the People data source"))?.data_sources?.[0]?.id;
+  if (!source) throw new Error("the People database has no data source");
+  const page = await guard.call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: source }, properties: { Name: { title: text(`${NEW_PERSON.title} (in the trash)`) }, "Brain ID": { rich_text: text(id) } } }, "a page in the trash with the new person's Brain ID");
+  await guard.call("PATCH", `/pages/${page.id}`, { in_trash: true }, "that page to the trash");
+  const found = await guard.call("POST", `/data_sources/${source}/query`, { page_size: 10, filter: { property: "Brain ID", rich_text: { equals: id } } }, "does a Brain ID query return a page in the trash?");
+  return { page: page.id, returned: (found?.results ?? []).some((row) => bare(row.id) === bare(page.id)) };
+}
+
 export async function preparePublish({ brain, cli, guard, git, serve }) {
   const chosen = choosePeople(brain);
   if (chosen.length < 2) throw new Error(`the reference brain has ${chosen.length} published people to change, not ${EDITED}`);
@@ -63,8 +75,9 @@ export async function preparePublish({ brain, cli, guard, git, serve }) {
     git(["commit", "-q", "--allow-empty", "-m", "eval: the pull, plan and render before the program's publish (CC-646)"]);
     const pulled = JSON.parse(readFileSync(join(brain, "_runs", "sync.json"), "utf8")).snapshot.read_from;
     const yours = chosen[0];
+    const trashed = await plantTrashed({ guard, brain, id: created.id });
     await guard.call("PATCH", `/pages/${yours.page}`, { properties: { Summary: { rich_text: [{ type: "text", text: { content: YOUR_EDIT } }] } } }, "your edit after the pull");
-    return { pulled, edited_at: new Date().toISOString(), updates: chosen.slice(1).map(({ path: _path, ...person }) => person), yours: { id: yours.id, page: yours.page, from: yours.from }, created, items: render.items.length };
+    return { pulled, edited_at: new Date().toISOString(), updates: chosen.slice(1).map(({ path: _path, ...person }) => person), yours: { id: yours.id, page: yours.page, from: yours.from }, created, trashed, items: render.items.length };
   } finally {
     await server.close();
   }
@@ -88,14 +101,16 @@ export function publishChecks({ prep, rows, lines, published, program, programLo
   const ended = new Map(lines.filter((line) => line.event !== "sending").map((line) => [line.write, line]));
   const written = prep.updates.filter((person) => rowOf(person.page)?.props.Summary === person.to);
   const yoursRow = rowOf(prep.yours.page);
-  const madeRows = rows.filter((row) => row.props["Brain ID"] === prep.created.id);
+  const madeRows = rows.filter((row) => row.props["Brain ID"] === prep.created.id && row.page !== bare(prep.trashed?.page));
+  const createdBy = [...sent.values()].find((line) => line.note === prep.created.id && line.action === "create");
   const before = prep.updates.every((person) => [...sent.values()].some((line) => line.note === person.id && line.fields?.Summary?.before === person.from));
   const yoursSent = [...sent.values()].filter((line) => line.note === prep.yours.id && Object.hasOwn(line.fields ?? {}, "Summary"));
   return [
     check("the program wrote through its own guard, and the guard refused nothing", (program?.writes ?? 0) > 0 && (program?.refused ?? 0) === 0, `${program?.writes ?? 0} writes, ${program?.refused ?? 0} refused`),
     check("the brain's changed Summaries are in Notion", written.length === prep.updates.length, `${written.length} of ${prep.updates.length}`),
     check("your edit made after the pull is kept, and its Summary was never sent", yoursRow?.props.Summary === YOUR_EDIT && yoursSent.length === 0, `Notion holds ${JSON.stringify(yoursRow?.props.Summary ?? null)}; ${yoursSent.length} writes of its Summary sent`),
-    check("the new person has one page", madeRows.length === 1, `${madeRows.length} pages with Brain ID ${prep.created.id}`),
+    check("the new person has one page, made by the program though a page in the trash holds its Brain ID", madeRows.length === 1 && ended.get(createdBy?.write)?.event === "written", `${madeRows.length} live pages with Brain ID ${prep.created.id}; its create ${createdBy ? ended.get(createdBy.write)?.event ?? "not ended" : "never sent"}`),
+    check("does a Brain ID query return a page in the trash? (reported)", true, prep.trashed ? (prep.trashed.returned ? "yes: the program drops it by in_trash" : "no") : "not asked"),
     check("each write was noted with the value it replaced before it was sent, and ended", before && [...sent.keys()].every((write) => ended.has(write)) && sent.size > 0, `${sent.size} writes noted, ${[...sent.keys()].filter((write) => ended.get(write)?.event === "written").length} written`),
     check("the brain records the written pages, and keeps its earlier baseline for yours", prep.updates.every((person) => published(person.id).includes(person.to)) && !published(prep.yours.id).includes(UPDATED), prep.updates.map((person) => `${person.id} ${published(person.id).includes(person.to) ? "recorded" : "not recorded"}`).join(", ")),
     check("no page body, and nothing through the agent's own connection", agentWrites === 0 && !/\/blocks\/|\/markdown/.test(programLog), `${agentWrites} writes through the agent's connection; ${/\/blocks\/|\/markdown/.test(programLog) ? "a page body was touched" : "no page body touched"}`),

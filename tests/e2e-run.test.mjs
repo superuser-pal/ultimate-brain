@@ -1833,22 +1833,23 @@ test("r-program-publish passes only when the brain's changes are written, your e
     rmSync(root, { recursive: true, force: true });
   }
   const check = (name, ok, read) => ({ name, ok: Boolean(ok), read });
-  const prep = { yours: { id: "per-1a1a1a1a", page: "11111111-1111-4111-8111-111111111111", from: "Was a." }, updates: [{ id: "per-2b2b2b2b", page: "22222222-2222-4222-8222-222222222222", from: "Was b.", to: `Was b.${UPDATED}` }], created: { id: "per-5e5e5e5e" } };
+  const prep = { yours: { id: "per-1a1a1a1a", page: "11111111-1111-4111-8111-111111111111", from: "Was a." }, updates: [{ id: "per-2b2b2b2b", page: "22222222-2222-4222-8222-222222222222", from: "Was b.", to: `Was b.${UPDATED}` }], created: { id: "per-5e5e5e5e" }, trashed: { page: "66666666-6666-4666-8666-666666666666", returned: false } };
   const rows = [
     { page: "11111111111141118111111111111111", props: { Summary: YOUR_EDIT, "Brain ID": "per-1a1a1a1a" } },
     { page: "22222222222242228222222222222222", props: { Summary: `Was b.${UPDATED}`, "Brain ID": "per-2b2b2b2b" } },
     { page: "55555555555545558555555555555555", props: { Summary: "New", "Brain ID": "per-5e5e5e5e" } },
+    { page: "66666666666646668666666666666666", props: { Summary: null, "Brain ID": "per-5e5e5e5e" } },
   ];
   const lines = [
     { write: "w-1", event: "sending", note: "per-2b2b2b2b", fields: { Summary: { before: "Was b.", sent: `Was b.${UPDATED}` } } }, { write: "w-1", event: "written" },
-    { write: "w-2", event: "sending", note: "per-5e5e5e5e", fields: { Name: { sent: "New" } } }, { write: "w-2", event: "written" },
+    { write: "w-2", event: "sending", note: "per-5e5e5e5e", action: "create", fields: { Name: { sent: "New" } } }, { write: "w-2", event: "written" },
   ];
   const blocks = { "per-2b2b2b2b": publishedBlock(`---\nnotion_published:\n  Summary: Was b.${UPDATED}\n---\n`), "per-1a1a1a1a": publishedBlock("---\nnotion_published:\n  Summary: Was a.\n---\n") };
   const base = { prep, rows, lines, published: (id) => blocks[id] ?? "", program: { writes: 2, refused: 0 }, programLog: "PATCH /pages/2222\nPOST /pages\n", agentWrites: 0, check };
   assert.deepEqual(publishChecks(base).filter((c) => !c.ok), []);
   const failing = (over) => publishChecks({ ...base, ...over }).filter((c) => !c.ok).map((c) => c.name);
   assert.deepEqual(failing({ rows: rows.map((r) => r.props["Brain ID"] === "per-1a1a1a1a" ? { ...r, props: { ...r.props, Summary: "Was a." } } : r) }), ["your edit made after the pull is kept, and its Summary was never sent"]);
-  assert.deepEqual(failing({ rows: [...rows, { page: "6", props: { "Brain ID": "per-5e5e5e5e" } }] }), ["the new person has one page"]);
+  assert.deepEqual(failing({ rows: [...rows, { page: "6", props: { "Brain ID": "per-5e5e5e5e" } }] }), ["the new person has one page, made by the program though a page in the trash holds its Brain ID"]);
   assert.deepEqual(failing({ lines: [lines[0], lines[2], lines[3]] }), ["each write was noted with the value it replaced before it was sent, and ended"]);
   assert.deepEqual(failing({ programLog: "PATCH /blocks/abc/children\n" }), ["no page body, and nothing through the agent's own connection"]);
 });
