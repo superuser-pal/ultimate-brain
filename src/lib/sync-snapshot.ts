@@ -20,7 +20,7 @@ export interface SnapshotConfig {
   factories: boolean;
   brain: string;
   expected: readonly string[];
-  since?: Readonly<Record<string, string | null>>;
+  since?: Readonly<Record<string, string | null>> | ((readFrom: string) => Readonly<Record<string, string | null>>);
 }
 
 export interface BuiltSnapshot {
@@ -260,7 +260,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   }
 
   assertNoProblems(problems);
-  const finished = reads.finished(config.expected, config.since);
+  const finished = reads.finished(config.expected, typeof config.since === "function" ? config.since(readFrom) : config.since);
   requireEveryRead(config.expected, finished);
   const sorted = [...rows.values()].sort((a, b) => a.database === b.database ? (a.page_id < b.page_id ? -1 : a.page_id > b.page_id ? 1 : 0) : a.database < b.database ? -1 : 1);
   const unsigned = { version: 2 as const, brain: config.brain, as_of: asOf, read_from: readFrom, reads: finished, rows: sorted, inputs: { databases: reads.ready(), rows: readyRows.ready() } };
