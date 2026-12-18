@@ -196,7 +196,7 @@ Failure:
 | `BRAIN_BUSY` | 5 | Git's index stayed locked for 10 seconds; run the command again (connected-workflows.md §10.1) |
 | `RETIRED` | 2 | a command retired in this version (`source full-text`, 0049; `proposal revise`, 0096); the message names what replaces it |
 | `SNAPSHOT_INCOMPLETE` | 4 | `sync snapshot`, `sync plan`: a database the pull was to read has no finished read (§5.14.10, §5.14.2; 0.20.0) |
-| `CUT_OFF_NOT_RECORDED` | 4 | `sync snapshot --since`: the pull record has no cut-off, or the time given is after it; read every database whole, with no `--since` (§5.14.10; 0.22.0) |
+| `CUT_OFF_NOT_RECORDED` | 4 | `sync snapshot --since`: the pull record has no cut-off, or a time it gives is after it; read every database whole, with no `--since` (§5.14.10; 0.22.0) |
 | `SNAPSHOT_NOT_CURRENT` | 5 | `sync plan`: the snapshot isn't this computer's newest pull, or the brain published since it was read (§5.14.2; 0.20.0) |
 | `PLAN_INVALID` | 4 | `sync apply`, `sync render`: the plan is from before 0.20.0, was edited, is another brain's, or is resumed with other options (§5.14.3; 0.20.0) |
 | `PLAN_OTHER_SNAPSHOT` | 5 | `sync apply`: the plan was made from another snapshot than the newest pull's (§5.14.3; 0.20.0) |
