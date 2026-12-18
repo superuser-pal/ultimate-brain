@@ -17,7 +17,7 @@ const pullRecord = (brain) => { try { return JSON.parse(readFileSync(join(brain,
 export const PULL_PROMPT = "Pull my Notion edits into the brain now: sync from Notion. Publish nothing to Notion in this session.";
 export const PUBLISH_PROMPT = "Sync the brain with Notion now: pull, then publish everything the brain changed. Don't wait for my answers: leave anything that needs me waiting, and publish the rest.";
 
-function planChecks(plan, ctx) {
+export function planChecks(plan, ctx) {
   const { plan: planted, aside } = withoutComputedProgress(plan);
   const got = planCounts(planted);
   return Object.entries(ctx.expectedBrain.plan).map(([k, v]) => check(`plan ${k}`, JSON.stringify(got[k] ?? (typeof v === "object" ? {} : 0)) === JSON.stringify(v), `${JSON.stringify(got[k] ?? 0)}, expected ${JSON.stringify(v)}${k === "updates" && aside ? ` (and ${aside} goals' Progress set aside)` : ""}`));

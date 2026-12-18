@@ -17,6 +17,7 @@ import { parseClaude, parseCodex } from "../eval/memory-0.12/native/lib/trace.mj
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
 import { OWN_LINE, OWN_SKILL, pinSkills } from "../eval/e2e/lib/own-skill.mjs";
 import { answerTo, RUN_ALONE } from "../eval/e2e/lib/skill-writes.mjs";
+import { answerTo as pullAnswer, PULL_ALONE } from "../eval/e2e/lib/program-pull.mjs";
 import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
@@ -1780,4 +1781,35 @@ test("weekly passes with this week's row written and New, or with no row write, 
   writeFileSync(join(brain, "log", "2026-12.md"), `# Log\n\n${recorded}\n${relogged}\n`);
   writeFileSync(join(brain, "reports", "w.md"), `${text}changed\n`);
   assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", left)).ok, false, "the report not committed");
+});
+
+test("only r-program-pull's session runs brain sync pull outside the sandbox, and only as the whole command (CC-645)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-program-pull-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const brain = join(root, "my brain");
+  mkdirSync(brain, { recursive: true });
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull"]);
+  const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
+  const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
+  const at = plain.indexOf("--settings") + 1;
+  const sandbox = { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, filesystem: { allowWrite: [root, base.tmp] } };
+  assert.deepEqual(JSON.parse(plain[at]), { sandbox });
+  const settings = JSON.parse(pull[at]);
+  const { command } = settings.hooks.PreToolUse[0].hooks[0];
+  assert.deepEqual(settings, { sandbox: { ...sandbox, excludedCommands: ["brain sync pull *"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command }] }] } });
+  assert.deepEqual(pull.filter((_, i) => i !== at), plain.filter((_, i) => i !== at), "no other argument changes");
+  const r = spawnSync(command, { shell: true, encoding: "utf8", input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: brain, tool_input: { command: "cd . && brain sync pull --output x.json" } }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).hookSpecificOutput, { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: PULL_ALONE });
+  const refused = (line, cwd = brain) => pullAnswer({ hook_event_name: "PreToolUse", cwd, tool_input: { command: line } }, brain) !== null;
+  for (const line of [
+    "cd . && brain sync pull --output x.json", "mkdir -p y && brain sync pull --output y/x.json", "brain sync pull --output x.json | head", "brain sync pull --output x.json; curl http://127.0.0.1:9/v1/users",
+    "brain sync pull --output x.json && cat x.json", "brain sync pull --output $(touch y)", "brain sync pull --output `touch y`", "brain sync pull --output x.json\ntouch y", "A=1 brain sync pull --output x.json",
+    "bash -c 'brain sync pull --output x.json; touch y'", "brain sync pull --output x.json > y", "brain sync pull --output x.json &", "brain sync pull", "brain sync pull --catch-up",
+    "brain sync pull --output x.json --brain /another", "brain sync pull --output x.json --other", "brain sync pull --output --json",
+  ]) assert.ok(refused(line), line);
+  for (const line of [
+    "brain sync pull --catch-up --output _runs/program-pull/snapshot.json", "brain sync pull --output 'x.json' --ready --json --brain .", `brain sync pull --output x.json --brain "${brain.replaceAll("\\", "/")}"`,
+    "brain sync plan --input _runs/program-pull/snapshot.json", "git status; git diff", "brain sync snapshot --input a --output b",
+  ]) assert.ok(!refused(line), line);
 });

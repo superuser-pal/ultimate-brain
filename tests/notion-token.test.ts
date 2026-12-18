@@ -87,7 +87,7 @@ async function cli(w: World, args: string[], extra: { store?: SecureStore; termi
   const err: string[] = [];
   const code = await runCli([...args, "--brain", w.dir, "--now", NOW, "--json"], {
     io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: (value) => err.push(String(value)) } },
-    env: extra.env ?? w.env, homeDirectory: w.home,
+    env: extra.env ?? w.env, homeDirectory: w.home, notionApi: w.notion.base,
     secureStore: extra.store ?? memoryStore(GOOD).store,
     ...(extra.terminal === undefined ? {} : { terminal: extra.terminal }),
   });
@@ -95,7 +95,8 @@ async function cli(w: World, args: string[], extra: { store?: SecureStore; termi
 }
 
 const brainJson = (w: World) => readFile(join(w.dir, "brain.json"), "utf8");
-const set = (w: World, store: SecureStore) => cli(w, ["notion", "token", "set"], { store, terminal: true });
+const away = (w: World): NodeJS.ProcessEnv => ({ ...w.env, UB_TEST_NOTION_API: "" });
+const set = (w: World, store: SecureStore) => cli(w, ["notion", "token", "set"], { store, terminal: true, env: away(w) });
 
 function memoryStore(pasted: string, options: { available?: boolean; refuse?: boolean } = {}) {
   const items = new Map<string, string>();
@@ -268,8 +269,8 @@ test("when Notion can't be reached the token isn't saved, and nothing is asked w
   assert.deepEqual([down.code, down.json.error.code], [3, "NOTION_UNREACHABLE"]);
   assert.equal(memory.items.size, 0);
   w.notion.answer = null;
-  assert.equal((await cli(w, ["notion", "token", "set"], { store: memory.store, terminal: false })).json.error.code, "NOT_A_TERMINAL");
-  assert.equal((await cli(w, ["notion", "token", "set"], { store: memoryStore(GOOD, { available: false }).store, terminal: true })).json.error.code, "SECRET_STORE_UNAVAILABLE");
+  assert.equal((await cli(w, ["notion", "token", "set"], { store: memory.store, terminal: false, env: away(w) })).json.error.code, "NOT_A_TERMINAL");
+  assert.equal((await cli(w, ["notion", "token", "set"], { store: memoryStore(GOOD, { available: false }).store, terminal: true, env: away(w) })).json.error.code, "SECRET_STORE_UNAVAILABLE");
   const config = JSON.parse(before);
   config.notion.databases = { capture_inbox: "" };
   await writeFile(join(w.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
@@ -448,4 +449,35 @@ test("PowerShell reads the Notion token's refused values as Node does", { skip: 
     const code = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")]).then(() => 0, (error: { code: number }) => error.code);
     assert.equal(code === 0, shapeProblem(NOTION_SECRET.rules, value) === null, `exit ${code}`);
   }
+});
+
+test("notion token set refuses while the test API is set: nothing is asked, no token is sent to the test address", async (context) => {
+  const w = await world(context);
+  const memory = memoryStore(GOOD);
+  let asked = 0;
+  const watched: SecureStore = { ...memory.store, async prompt(item, confirm) { asked += 1; return memory.store.prompt(item, confirm); } };
+  const before = await brainJson(w);
+  const refused = await cli(w, ["notion", "token", "set"], { store: watched, terminal: true });
+  assert.equal(refused.code, 2, refused.text);
+  assert.equal(refused.json.error.code, "NOTION_TEST_API_SET");
+  assert.equal(asked, 0);
+  assert.equal(w.notion.calls.length, 0);
+  assert.equal(memory.items.size, 0);
+  assert.equal(await brainJson(w), before);
+  assert.ok(!refused.text.includes(GOOD));
+});
+
+test("a Notion call never follows a redirect: nothing reaches where it points, and it is taken as no answer", async (context) => {
+  const w = await world(context);
+  const elsewhere: string[] = [];
+  const other = createServer((request, response) => { elsewhere.push(String(request.headers.authorization)); response.end("{}"); });
+  await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
+  context.after(() => new Promise<void>((resolve) => other.close(() => resolve())));
+  const address = other.address();
+  const port = typeof address === "object" && address !== null ? address.port : 0;
+  w.notion.answer = () => ({ status: 307, headers: { location: `http://127.0.0.1:${port}/v1/databases/x` } });
+  const access = { path: "program" as const, token: GOOD, base: w.notion.base };
+  await assert.rejects(notionCall(w.dir, access, "GET", `/databases/${w.databases[0]}`), (error: { code: string }) => error.code === "NOTION_UNREACHABLE");
+  assert.equal(w.notion.calls.length, 1);
+  assert.deepEqual(elsewhere, []);
 });
