@@ -86,7 +86,7 @@ export function createGuard({ root, token, log = () => {}, fetchImpl = globalThi
         return { id, archived: true };
       }
       const said = failure ? `no reply (${causeOf(failure)})` : `${res.status}${codeOf(text) ? ` ${codeOf(text)}` : ""}`;
-      const fail = () => failure ?? new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`);
+      const fail = () => failure ?? Object.assign(new Error(`${method} ${path}: ${res.status} ${text.slice(0, 600)}`), { status: res.status, reply: text });
       const transient = failure ? true : RETRIED.has(res.status);
       if (!transient || attempt >= RETRIES) {
         log(`FAILED ${method} ${path}: ${said}${attempt ? ` after ${attempt} retries` : ""}`);

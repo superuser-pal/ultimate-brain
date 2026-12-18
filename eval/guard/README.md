@@ -34,6 +34,22 @@ NOTION_TOKEN=… node eval/guard/guard.mjs PATCH /pages/<id> --body change.json
 
 A refused call prints `refused: <why>` and exits 3.
 
+## As a local server, for the brain's program (CC-645)
+
+`brain sync pull` (spec/cli/sync-pull.md) calls Notion's API itself. In the end-to-end run it reaches the test space through this guard, never with the token: `serve.mjs` listens on `127.0.0.1` and puts each call it receives through `createGuard`'s `call`, with the same proofs (inside the space, a search refused, a create never sent twice), adding the token itself. The CLI's test API (`UB_TEST_NOTION_API`, spec/cli/notion-token.md §5.57.4) takes its address and sends no `Authorization` header, so the CLI never holds the token.
+
+```sh
+NOTION_TOKEN=… node eval/guard/serve.mjs [--state <folder>] [--port <n>]
+# prints UB_TEST_NOTION_API=http://127.0.0.1:<port>/v1
+```
+
+- It serves `/v1/…` paths only, and a JSON body of 4 MiB at most.
+- A call it refuses is answered `403` with `code: "refused_by_guard"` and is never sent. Notion's own answer other than `2xx` comes back with its status and body, after the guard's own retries; no answer at all is a `504`.
+- A caller's `Authorization` header is never passed on: the guard's token is the only one sent.
+- From a script, `serveGuard({ guard })` gives `{ base, seen, close }`; `seen` counts the calls answered, the writes, the refusals and the failures, with the times of the first and last call (the run's scenario reads them).
+
 ## Tests
 
 `node --test tests/guard.test.mjs` runs the offline cases on a made-up workspace: a read and a write inside the space, a read and a write outside it, a search, a moved page, a create and a move, and the retries: a hang past the timeout, a network error, a 503 that never stops, and a create that may have reached Notion.
+
+`node --test tests/guard-serve.test.mjs` runs the local server's cases: its address, a read with the guard's own token and the query string kept, a refusal never sent, Notion's own refusal passed back, a path or body it won't take, and the token in no answer.
