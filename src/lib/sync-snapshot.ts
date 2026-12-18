@@ -56,7 +56,7 @@ const optionName = (value: unknown): string | null => isRecord(value) && typeof 
 const stringOrNull = (value: unknown): string | null => typeof value === "string" && value !== "" ? value : null;
 const relationIds = (value: unknown): string[] => (Array.isArray(value) ? value : []).filter(isRecord).map((item) => String(item.id));
 
-function normalize(property: Record<string, unknown>, truncated: () => void): unknown {
+export function normalize(property: Record<string, unknown>, truncated: () => void): unknown {
   const type = property.type;
   switch (type) {
     case "title": case "rich_text": return text(property[type]);

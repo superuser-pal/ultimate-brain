@@ -9,6 +9,7 @@ import { Workspace } from "../lib/workspace.ts";
 import { factoriesOf, factoriesOn, factoryById, readFactories } from "../lib/factories.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { BrainError } from "../lib/errors.ts";
+import { withPublishLock } from "../lib/records-lock.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 import { trackedQuestions } from "../lib/tracked-tasks.ts";
 import { buildSnapshot, type SnapshotInput } from "../lib/sync-snapshot.ts";
@@ -23,7 +24,8 @@ import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Brain } from "../lib/brain.ts";
 import { readNotion, type NotionSend } from "../lib/notion-read.ts";
-import { notionAccess, notionCall } from "../lib/notion-token.ts";
+import { notionAccess, notionCall, type NotionAccess } from "../lib/notion-token.ts";
+import { parsePublishRender, publishItems, type PublishResult } from "../lib/notion-write.ts";
 
 export const syncTrackedCommand: Command = {
   name: "sync tracked", usage: "brain sync tracked [--json]", summary: "List the tracked questions and their tasks' page ids, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
@@ -114,8 +116,7 @@ export const syncPullCommand: Command = {
     if (output === undefined) throw new BrainError("USAGE", "sync pull needs --output");
     if (args.options.ready === true && args.options["catch-up"] === true) throw new BrainError("USAGE", "Pass --ready or --catch-up, not both: a catch-up reads what is Ready too");
     const config = brain!.config as Record<string, unknown>;
-    const access = await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env);
-    if (access.path === "agent") throw new BrainError("NOTION_TOKEN_NOT_IN_USE", access.reason === "not-set" ? "No Notion token is saved for this brain, so the program doesn't read Notion: read it through your agent, then brain sync snapshot." : `${access.says} Read Notion through your agent this time, then brain sync snapshot; to fix it, run brain notion token set in a terminal of your own.`, { reason: access.reason });
+    const access = programAccess(await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env), "read", "read it through your agent, then brain sync snapshot");
     const folder = join(dirname(resolve(output)), "notion");
     await mkdir(folder, { recursive: true });
     if ((await readdir(folder)).length > 0) throw new BrainError("USAGE", `Pass an --output in a new folder: ${folder} already holds files, and a reply from an earlier read is never taken as this one's`);
@@ -127,6 +128,73 @@ export const syncPullCommand: Command = {
     const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, environment.notionPace);
     const { target, built, data } = await writeSnapshot(brain!, [folder], output, now, since);
     return { data: { ...data, replies: folder, notion }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n` };
+  },
+};
+
+function programAccess(access: NotionAccess, verb: string, instead: string): Extract<NotionAccess, { path: "program" }> {
+  if (access.path === "program") return access;
+  const Instead = `${instead[0]!.toUpperCase()}${instead.slice(1)}`;
+  throw new BrainError("NOTION_TOKEN_NOT_IN_USE", access.reason === "not-set" ? `No Notion token is saved for this brain, so the program doesn't ${verb} Notion: ${instead}.` : `${access.says} ${Instead} this time; to fix it, run brain notion token set in a terminal of your own.`, { reason: access.reason });
+}
+
+const PUBLISH_COUNTS = ["written", "kept", "waiting", "differs", "unknown", "failed"] as const;
+
+function publishedLines(items: readonly PublishResult[]): string {
+  const lines: string[] = [];
+  for (const item of items) {
+    for (const kept of item.kept ?? []) if (kept.reason === "CHANGED_IN_NOTION" || kept.reason === "NO_BASELINE") lines.push(`${item.id}: ${kept.property} kept as Notion holds it (${kept.reason})`);
+    if (item.result === "unknown" || item.result === "failed" || item.result === "differs") lines.push(`${item.id}: ${item.result}${item.reason === undefined ? "" : ` (${item.reason})`}${item.fields !== undefined && item.result === "differs" ? `: ${item.fields.join(", ")}` : ""}`);
+    if (item.waiting !== undefined) lines.push(`${item.id}: waits for the agent (${item.waiting})`);
+  }
+  return lines.map((line) => `${line}\n`).join("");
+}
+
+export const syncPublishCommand: Command = {
+  name: "sync publish", usage: "brain sync publish --render <render.json> [--json]", summary: "Write a publication render's properties to Notion with the brain's token, each page read first and read back, and record them.", options: { render: "string" }, maxPositionals: 0, needsBrain: true,
+  async run({ brain, args, now, environment }) {
+    const path = args.options.render as string | undefined;
+    if (path === undefined) throw new BrainError("USAGE", "sync publish needs --render");
+    const config = brain!.config as Record<string, unknown>;
+    const access = programAccess(await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env), "write", "write the render through your agent, then brain sync record");
+    const rendered = parsePublishRender(await readJsonInput(path, "sync publish"));
+    const pulled = await readPull(brain!.root);
+    requireSamePull(rendered, pulled, now);
+    return withPublishLock(brain!.root, async () => {
+      const workspace = await Workspace.open(brain!);
+      const baseline = (id: string): Record<string, unknown> => {
+        const factory = factoryById(brain!.config, id) as { published?: unknown } | undefined;
+        const published = factory !== undefined ? factory.published : workspace.get(id)?.attributes.notion_published;
+        return isRecord(published) ? published : {};
+      };
+      const send: NotionSend = async (method, notionPath, body) => notionCall(brain!.root, access, method, notionPath, body);
+      const results: PublishResult[] = [];
+      let stopped: unknown = null;
+      let notion: Awaited<ReturnType<typeof publishItems>> | null = null;
+      try {
+        notion = await publishItems(send, { root: brain!.root, render: rendered, readFrom: pulled.state === "read" ? pulled.pull.snapshot.read_from : null, baseline, now: () => new Date() }, results);
+      } catch (error) {
+        stopped = error;
+      }
+      const written = results.filter((item) => item.result === "written" && item.page_id !== null);
+      const syncedAt = formatTimestamp(now);
+      const { records, warnings } = written.length === 0 ? { records: [], warnings: [] } : record(workspace, { records: written.map((item) => ({ id: item.id, notion: item.page_id, synced_at: syncedAt, published: item.recorded ?? {} })) });
+      if (written.length > 0) {
+        await workspace.commit([], now);
+        if (records.some((item) => item.result === "recorded")) await recordPublication(brain!.root, now);
+      }
+      if (stopped !== null) throw stopped;
+      const items = results.map(({ recorded: _recorded, ...item }) => item);
+      const summary = Object.fromEntries(PUBLISH_COUNTS.map((name) => [name, items.filter((item) => item.result === name).length]));
+      const { queries: _queries, ...counts } = notion!;
+      const failed = summary.differs! + summary.unknown! + summary.failed! + records.filter((item) => item.result === "failed").length;
+      const kept = items.reduce((sum, item) => sum + (item.kept ?? []).filter((entry) => entry.reason === "CHANGED_IN_NOTION" || entry.reason === "NO_BASELINE").length, 0);
+      const waits = items.filter((item) => item.waiting !== undefined).length;
+      return {
+        data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, items, summary, records, notion: counts },
+        warnings, exitCode: failed > 0 ? 1 : 0,
+        human: `${summary.written} pages written to Notion, ${kept} fields of yours kept, ${waits} pages wait for the agent; ${summary.unknown} writes not confirmed\n${publishedLines(items)}`,
+      };
+    });
   },
 };
 
