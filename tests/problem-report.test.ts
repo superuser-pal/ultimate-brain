@@ -87,6 +87,16 @@ async function cli(home: string, args: string[]) {
   return { code, json: JSON.parse(out.join("")) };
 }
 
+test("problem-report names a check that didn't pass beside the outcome, never its paths (CC-589)", async (context) => {
+  const { dir, home } = await brain(context);
+  await mkdir(join(dir, "_runs"), { recursive: true });
+  const run = { id: "run-7k2m9q4x", slot: "2026-12-06T06:30:00Z", started: "2026-12-06T06:31:00Z", ended: "2026-12-06T08:31:00Z", outcome: "failed", reason: "timeout", check: "outside", paths: ["private-plan.txt"] };
+  await writeFile(join(dir, "_runs", "catch-up.json"), JSON.stringify({ version: 1, job: "catch-up", bound: null, dismissed_to: null, runs: [run] }));
+  const text: string = (await cli(home, ["problem-report", "--agent", "claude", "--brain", dir])).json.data.text;
+  assert.match(text.split("\n").find((line) => line.startsWith("Runs: "))!, /^Runs: catch-up failed \d+ Dec \d\d:\d\d \(timeout\) check outside · weekly-review none · missed 0$/);
+  assert.equal(text.includes("private-plan"), false);
+});
+
 test("problem-report builds the fields from status, keeps only fixed-grammar log pairs, and gives a link without a label", async (context) => {
   const { dir, home } = await brain(context);
   await appendFile(join(dir, "log", "2026-12.md"), [

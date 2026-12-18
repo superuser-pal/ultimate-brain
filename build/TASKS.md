@@ -160,7 +160,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-542 | The Brief toggles written or named, and the block tools' faults in the skills (#574, #579) | the fork; `spec/cli/`, `src/`, `tests/` if sync's record changes | part 1 after the spike's runs; part 2 after CC-646 | `todo` |
 | CC-543 | A PDF's full text reads as a document in Notion (#575) | `spec/`, `src/`, `tests/`, the fork | after CC-270, on the same worker | `done` (#769) |
 | CC-552 | The rest of CC-487: Codex keeps Notion's replies word for word, and its unattended runs pass | the fork; `spec/cli/` if the CLI changes | after CC-645 (0144 §5, 0169) | `todo` |
-| CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `todo` |
+| CC-589 | A scheduled run starts from a saved state and is checked after every launch (AR-01) | `spec/cli/`, `src/`, `tests/` | after CC-528, before CC-592 | `done` (#764) |
 | CC-590 | Two schedulers that find one abandoned lock start one run (AR-03) | `tests/`, `src/` if the race is confirmed | with CC-589 | `todo` |
 | CC-591 | One rule says when an Inbox title is empty (AR-05) | `spec/capture-and-review.md`, `src/`, `tests/` | after CC-528; its list of names reaches CC-530's manifest later | `done` (#759) |
 | CC-592 | An uncertain write to Notion is read back before it is sent again (AR-02) | `spec/cli/`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-646 and CC-589, on CC-646's worker | `todo` |
@@ -333,7 +333,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 - A test holds a scheduled weekly review's `limits.json` with the same hook and its prompt naming the run's folder as its pull folder, and the hook command writes the weekly's reply there.
 - At 0.22.0's short check, `r-scheduled-catch-up` passes in Claude Code: the drop-folder file is taken in and moved to `processed/`, and what was taken in has its Inbox row.
 
-### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `todo`
+### CC-589 · A scheduled run starts from a saved state and is checked after every launch (AR-01) · `done` (#764)
 **Release:** 0.22.0
 **Changelog:** A scheduled run saves your unsaved changes first, doesn't start when it can't read your brain's state, and checks what it changed even when it fails or runs out of time.
 **Output:** Mandatory for 0.22.0. Contract first in `spec/cli/run-due.md` and `spec/cli/schedule.md`, then `src/commands/run-due.ts` and `src/lib/write-list.ts`. Today the agent is launched even when the baseline can't be read, and a timed-out run skips the check of what it wrote.

@@ -10,7 +10,9 @@ export const DROPPED = { file: "harbour-lighting-quote.md", text: "# Harbour lig
 const PROMPTS = { "catch-up": "catch up unattended", "weekly-review": "weekly review unattended" };
 const stamp = (time) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
 
+export const YOURS = { file: "notes-of-mine.txt", text: "Left uncommitted the evening before the scheduled run.\n" };
 export const scheduledPrompt = (job) => PROMPTS[job];
+export const leaveYourChange = (brain) => writeFileSync(join(brain, YOURS.file), YOURS.text);
 export const dropFolder = (home) => join(home, "Drop folder");
 
 export function prepScheduled({ job, brain, home, now }) {
@@ -100,6 +102,15 @@ function replyCheck(check, replies, calls, notion) {
   const saved = replies === null ? null : replies.length;
   const ok = saved !== null && answered >= 1 && saved >= answered && byHand.length === 0;
   return check("each Notion reply is saved by the product, none written by hand", ok, `${saved ?? "no replies folder,"} saved by the hook for ${answered} answered Notion calls; ${byHand.length} written with the file tools`);
+}
+
+export function savedChecks(check, { session, world }) {
+  const run = session?.scheduled?.due?.run ?? null;
+  const kept = existsSync(join(world.brain, YOURS.file)) && readFileSync(join(world.brain, YOURS.file), "utf8") === YOURS.text;
+  return [
+    check("your uncommitted change is saved in a commit of its own before the launch (0146 §1)", run?.saved?.count === 1 && kept, run === null ? "no run" : `${run.saved ? `saved ${run.saved.count} in ${run.saved.commit.slice(0, 7)}` : "nothing saved"}; ${kept ? "the file is as you left it" : "the file changed"}`),
+    check("what the run changed is checked after the launch and passes", run?.check === "passed", run === null ? "no run" : `check ${run.check ?? "none"}`),
+  ];
 }
 
 export function dropChecks(check, { world, diff, rows }) {
