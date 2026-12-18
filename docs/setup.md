@@ -123,11 +123,11 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
 
 From 0.22.0. Setup asks one question after it connects the brain to Notion: "Do you own your Notion workspace?" Say "set up my Notion token" to be asked again later.
 
-**What it gives you.** The brain's own program reads your Notion databases and updates the properties of its pages itself, with a token of yours. A catch-up's read is faster, and nothing is copied through your agent. Before it changes a field, it reads the page, and an edit you made in Notion since the last read is kept and named, never overwritten. A change of formatting alone, such as bold text, isn't seen as an edit. Your agent keeps its own Notion connection for everything else: the text of pages, templates, and every question it asks you. A page whose text waits for your agent is written in your next session; a scheduled run says how many wait.
+**What it gives you.** The brain's own program reads your Notion databases and updates the properties of its pages itself, with a token of yours. A catch-up's read is faster, and nothing is copied through your agent. Before it changes a field, it reads the page, and an edit you made in Notion since the last read is kept and named, never overwritten. A change of formatting alone, such as bold text, isn't seen as an edit: if the brain changes that field, its value replaces yours. Your agent keeps its own Notion connection for everything else: the text of pages, templates, and every question it asks you. A page whose text waits for your agent is written in your next session; a scheduled run says how many wait.
 
 **Who can do it.** Only the owner of the Notion workspace can make the integration the token comes from. If that isn't you, or you'd rather not, say no: your agent keeps reading and writing Notion for the brain, as it did before 0.22.0, and nothing else is asked or shown. Nothing is missing. The one difference: a scheduled run in Codex needs the token (the settings, item 12).
 
-**What it costs.** About five minutes, once, in Notion and in a terminal. On each other computer that runs your brain, you paste the token once more. Nothing to pay: Notion's internal integrations are on every plan, Free included.
+**What it costs.** About five minutes, once, in Notion and in a terminal. On each other computer that runs your brain, you paste the token once more.
 
 **The steps,** the same on a Mac and on Windows:
 
@@ -577,7 +577,7 @@ When a note you had reviewed changes some other way than through the brain, for 
 
 From 0.22.0. When you delete a page in Notion whose note is still in your brain, or a note goes from your brain while its page is still in Notion, a catch-up within the week asks you once, with your other questions:
 
-> The page of the project "Site relaunch" is gone from Notion, or the brain can no longer reach it. Its note is still in the brain.
+> The page of the project "Site relaunch" is gone from Notion, or the brain can no longer reach it (in the trash, deleted, moved, or no longer shared with the brain). Its note is still in the brain.
 > a) archive the note too · b) publish it again: a new page · c) keep the note as it is
 
 Nothing is deleted, and nothing is made again, without your answer. "Keep it" is never asked again. A scheduled run only reports it, for your next session.
@@ -588,14 +588,12 @@ From 0.22.0. An Area's or a Project's page in Notion has a toggle the brain writ
 
 ### When the brain isn't sure Notion got a change
 
-From 0.22.0. A change to Notion can be sent and the answer lost, for example when the connection drops. Before it sends that change again, the brain reads the page:
+From 0.22.0. A change to Notion can be sent and its answer lost, for example when the connection drops. The brain doesn't send it again blind.
 
-- **It arrived:** it is recorded, and nothing is sent twice.
-- **It didn't:** it is sent again at the next publish.
-- **You changed that field in Notion since:** your value stays, and the next catch-up asks you about it.
-- **A task it made:** when it can't tell which task in Notion is the one it made, for example because you renamed it, your next session asks: "Is "Deck for Ana" the task I made from the Acme meeting?". Nothing is made again until you answer. A scheduled run only names it.
-
-A task a catch-up found waits on your computer until it is in Notion. If its note never arrives, `brain status` names it after a day, and it is dropped only on your word in a session.
+- **A page's properties, with [your Notion token](#your-notion-token-for-the-workspaces-owner):** the brain notes each change before it sends it. When the answer was lost, the next sync or catch-up reads the page first. What arrived is recorded and not sent twice; what didn't is sent again at the next publish. A field you changed in Notion since is kept and named, never overwritten, and the next catch-up asks you about it. A page you deleted isn't made again.
+- **The tasks a catch-up finds,** with or without the token: each is kept on your computer until it is in Notion. With the token the brain makes them in your Tasks database itself; without it, your agent does, and tells the brain how each one ended. When the answer was lost, the brain looks in Tasks for the row by its link back to its note, never by its title alone. When it can't tell, for example because you renamed the task, your next session asks: "Is 'Venue booked?' the task I made from the Acme meeting?". Nothing is made for it until you answer. A scheduled run only names it.
+- **A task's Done when and Notes** are written by your agent, in a session. A scheduled run makes the task and leaves those for your next session, which writes them once.
+- **A task whose note never arrived,** because a run stopped before it saved its note: after a day, `brain status` says "1 task the brain kept for Notion waits for a note that was never saved". It is never dropped on its own, since it holds what you said. In a session, say "drop it" to let it go.
 
 ### Warnings, and "I know"
 
@@ -736,7 +734,7 @@ brain schedule remove --here
 
 The older version can't run the entry 0.20.0 installed, and can't remove it either. This also deletes the saved sign-in, if you had one, and keeps your times in your brain. On Linux, delete the line yourself with `crontab -e`. Already went back? [Update](../README.md#update) again, `brain upgrade` included, run the command, then go back once more.
 
-**Going back to a version before 0.22.0 with your Notion token saved?** First, with this version, run `brain notion token remove` in your brain folder, on each computer that has it, then say "save my changes": an older version can't read your brain's settings while they name the token. Your agent then reads and writes Notion for the brain, as it did before.
+**Going back to a version before 0.22.0 with your Notion token saved?** First, with this version, run `brain notion token remove`, on each computer that has it (with more than one brain, add `--brain` and the brain's folder), then say "save my changes": an older version can't read your brain's settings while they name the token. Your agent then reads and writes Notion for the brain, as it did before.
 
 Then, for any version:
 
@@ -783,7 +781,7 @@ Setup put things in these places outside your brain folder. Remove the ones you 
 |---|---|---|
 | The scheduled runs | On a Mac, `~/Library/LaunchAgents/eu.ultimate-brain.*.plist`. On Windows, Task Scheduler tasks named `eu.ultimate-brain.*`, with copies in `%LOCALAPPDATA%\ultimate-brain\tasks`. On Linux, lines you added to your crontab. | On a Mac or Windows, in your brain folder: `brain schedule remove --here` (every run of this brain on this computer). On Linux, delete the lines with `crontab -e`. |
 | The sign-in for scheduled runs, if you saved one (the token that `claude setup-token` makes) | On a Mac, the Keychain: an item named `Ultimate Brain: scheduled Claude Code runs`. On Windows, the Credential Manager, under Windows Credentials: `eu.ultimate-brain/claude-token/…`. | `brain schedule remove --here`, the row above, deletes it too. If it says the token couldn't be deleted, run `brain schedule token remove` in a terminal. Do it before you remove the `brain` command, and on each computer where you saved one. |
-| Your Notion token, if you saved one (0.22.0) | On a Mac, the Keychain: an item named `Ultimate Brain: your Notion token`. On Windows, the Credential Manager, under Windows Credentials: `eu.ultimate-brain/notion-token/…`. | In your brain folder: `brain notion token remove`, on each computer where you saved it, before you remove the `brain` command. `brain schedule remove --here` leaves it. In Notion, delete the integration you made for the brain. |
+| Your Notion token, if you saved one (0.22.0) | On a Mac, the Keychain: an item named `Ultimate Brain: your Notion token`. On Windows, the Credential Manager, under Windows Credentials: `eu.ultimate-brain/notion-token/…`. | `brain notion token remove` (with more than one brain, add `--brain` and the brain's folder), on each computer where you saved it, before you remove the `brain` command. `brain schedule remove --here` leaves it. In Notion, delete the integration you made for the brain. |
 | The `brain` command | npm's global folder | `npm uninstall -g ultimate-brain` |
 | The default brain setting | `~/.config/ultimate-brain/` | Delete the folder. |
 | Run state and logs | `~/.ultimate-brain/`; on a Mac, `~/Library/Logs/ultimate-brain/`; on Windows, `%LOCALAPPDATA%\ultimate-brain\` | Delete the folders. |
