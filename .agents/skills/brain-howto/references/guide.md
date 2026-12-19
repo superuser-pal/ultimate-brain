@@ -433,13 +433,17 @@ Two jobs can run on their own: a **catch-up** every day (07:30 unless you choose
 
 **Use Claude Code for the schedule.** A scheduled run in Codex isn't ready yet. If you work in Codex, you can still have Claude Code run the schedule. A schedule you already set up with Codex is left as it is.
 
+From 0.22.0, a scheduled run in Codex doesn't start unless the brain has your Notion token on that computer (**Your Notion token**, below): it says "didn't start: a scheduled run in Codex reads Notion with your token", and nothing is left half done.
+
 **On a Mac and on Windows,** your computer runs these while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back. Nothing wakes your computer. **Elsewhere** you get a line to add with `crontab -e`. The schedule runs on one computer at a time: to move it, say "schedule my brain" on the new one, and "stop scheduling the brain here" on the old one. With Claude Code, open Claude Code in your brain folder once and accept its trust dialog before the first run.
 
 **What a scheduled catch-up does.** It takes in what is waiting, up to 10 inputs a run, oldest first (change it with "raise the scheduled budget to 20"), and the rest waits for the next run. It applies what you ticked in a Ready weekly row; an item with a note waits for you. It decides nothing else: what it takes in waits for your yes, and so do your edits in Notion to the brain's values. Your next "catch up" (or "what needs my decision") asks them, one question per source. A What to fix on a report waits for your next "catch up" too, because turning words into changes is a judgment nobody would check. A meeting or capture that needs a question answered stays where it is (Ready). A run with nothing waiting writes nothing.
 
-**What a scheduled run may not change.** While a job runs, the brain refuses the commands that change how it works: its settings, what is switched on, its modules, the schedule, its linked folders and its version. It also writes no memory and no rule. If a run meets something like that, it leaves it for you and names it in its report. After each run, the files it changed are compared with the list you saw when you said yes, and any other file is named as a warning. These checks stop mistakes; they are not a lock.
+**What a scheduled run may not change.** While a job runs, the brain refuses the commands that change how it works: its settings, what is switched on, its modules, the schedule, its linked folders and its version. It also writes no memory and no rule. If a run meets something like that, it leaves it for you and names it in its report. Before it starts, it saves what you changed and hadn't saved, in a commit of its own ("Your changes, saved before the catch-up"). If that can't be done safely, or it can't read your brain's state, it doesn't start, and says why. It is checked after every launch, also one that ran out of time or stopped with an error. While the files it changed outside its list are still unsaved, no later run starts: look at them, then undo them, commit them or say "skip it". After each run, the files it changed are compared with the list you saw when you said yes, and any other file is named as a warning. These checks stop mistakes; they are not a lock.
 
 **A missed run** is named at your next session: "The weekly review didn't run on Mon 7 Dec at 08:00: say "weekly review" to run it now, or "skip it"." After several missed times, the job runs once, not once for each. A run that found nothing to do isn't missed.
+
+**A run cut short** (it ran out of time, stopped with an error or was stopped, couldn't reach Notion, or left a change to Notion unconfirmed) is tried once more about an hour later, when no other time of that job is due before then. A run that needs you, such as one that couldn't sign in, isn't. A retry that fails too waits for the job's next time.
 
 **Pause it** when you're away: "pause my schedule until 5 January", then "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
 
@@ -452,6 +456,8 @@ Two jobs can run on their own: a **catch-up** every day (07:30 unless you choose
 - With **Reports** on and **publish: auto**, a run that needs you or failed also adds one row to the Inbox, of Kind Catch-up ("Catch-up 29 Oct: 2 in, 1 needs you"). A run that went well adds nothing.
 - With publish **ask** (the default), a scheduled run saves your brain and backs it up (or reminds you to) but publishes nothing to Notion, so the weekly row waits for your next session too; your next catch-up publishes. Say "publish automatically" to change that.
 - A run's own output is kept on your computer: on a Mac in `~/Library/Logs/ultimate-brain/`, on Windows in `%LOCALAPPDATA%\ultimate-brain\logs\`.
+
+**What did the last run change?** Ask it, or name a run. Your agent lists the notes the scheduled run changed, the Notion pages it wrote, the questions it left, what it didn't take in and why, and how to undo each change, which it does with your yes. A note changed again since is yours to look at; a page in Notion isn't undone by the brain (Notion's page history has the earlier version). A note you excluded shows by its kind and id only. It writes nothing.
 
 **Check or stop it:** "what is scheduled?" or "what runs on its own?" lists the jobs and what each may do, "stop the scheduled catch-up" or "stop the weekly review" removes one, and asking again with other times replaces it. If your agent's login to Notion expires, scheduled runs can't read Notion: that shows as a failure in the summary, and signing in again fixes it.
 
@@ -643,8 +649,11 @@ Your own Notion databases (a reading list, a client list) stay yours. The brain 
 - **Connected, to look things up:** "what stage is Acme in?" reads the database at that moment and keeps nothing.
 - **Known only:** it is listed in your structure and never read. **Ignored:** it is never mentioned again.
 - **The brain writes to your database only if you allowed it,** and then only after your yes to the exact change: "Clients · Acme · Stage: Proposal → Won. Write it?"
+- **Correct one, or take it off the list.** "Move my Reading list database to the Learning area", "call it Books", "let the brain write to it". Only the brain's record changes: what came in before keeps its Area, and the database keeps its name in Notion until you rename it there. "Remove my Reading list database from the brain" takes it off the list and touches nothing in Notion. If your agent meets it again it may ask once more; "ignore it" means never.
 
 **Asking for a new database.** The agent may first offer something smaller that would do, such as a database you already have. If you still want it, it asks which Area or Project it belongs to and makes it there, never loose in your space.
+
+If your agent's Notion connection can't make it, it says so and gives you the steps in the same message: type `/database` on the page it names, give it the name, send the link back. If you'd rather not, it takes the entry back. When it isn't sure Notion made one, it looks under the page before trying again, so none is made twice. Notion's local connection can't make a database: with it you always get the steps.
 
 ---
 
@@ -735,6 +744,12 @@ From 0.21.0, in a session started in your brain, Claude Code's file reading refu
 
 ---
 
+## Your Notion token
+
+If you own your Notion workspace, the brain's own program can read your Notion databases and update its pages' properties itself, faster, with a token of yours kept in your computer's password store (the Keychain on a Mac, the Credential Manager on Windows). Your agent keeps its connection for page text, templates and every question. Say "set up my Notion token". It takes about five minutes, once, the same on a Mac and on Windows: make an internal integration in Notion with Read, Update and Insert content; on your brain's top page choose ••• › Connections and add it; copy its Internal Integration Secret and, in a terminal of your own (never the chat), run `brain notion token set --brain ~/brain` and paste it. On each other computer, run the command once more. If you don't own the workspace, or say no, your agent keeps doing this as before, and nothing is missing; only a scheduled run in Codex needs the token. `brain notion token remove` takes it away. Before going back to a version before 0.22.0, run it first.
+
+---
+
 ## When the brain needs you
 
 Your agent opens a session with what needs you, at most three lines, most urgent first. "Show my brain's warnings" lists the rest. Say **"I know"** and a warning stays quiet until the thing it names changes. A failed backup, a missed run and a sign-in that stopped working can't be silenced that way: fix it, or "skip it" for a missed run.
@@ -756,6 +771,14 @@ Your agent opens a session with what needs you, at most three lines, most urgent
 - **"The brain's secret scan couldn't run":** the message says how to fix it, usually by updating Ultimate Brain or saving from a terminal where `brain --version` works. If you can't wait, ask your agent to "pass this one commit". It runs `git config brain.secretScan pass-once` and saves again. The pass counts for one save, is recorded on your computer, and never lets a found key through.
 
 **A change without your yes.** When a note you had reviewed changes some other way than through the brain (you edited the file by hand, or a tool did), the weekly review names it once: "**Changed without your yes:** Use Supabase for auth (body)." If it was you, say "that change is mine". If it wasn't, ask your agent to show you the change. Nothing is undone or blocked on its own.
+
+**A page or a note that was deleted.** When you delete a page in Notion whose note is in your brain, or a note goes while its page stays, a catch-up within the week asks once. For a page that's gone: archive the note too, publish it again, or keep the note. For a note that's gone: move the page to Notion's trash, or keep the page. Keeping is recommended and isn't asked again. Nothing is deleted or made again without your answer.
+
+**A brief that couldn't be written.** "The brief on 1 Notion page wasn't written (Site relaunch): …" names the fix, most often a toggle to name **Project brief** or **Area brain brief**; then say "write the brief again". It isn't tried at every catch-up: only when the brief changes, or when you ask.
+
+**When the brain isn't sure Notion got a change,** it reads the page before sending it again: what arrived is recorded, what didn't is sent at the next publish, and a field you changed in Notion since is kept and asked about. For a task it can't tell apart, for example one you renamed, it asks: "Is "Deck for Ana" the task I made from the Acme meeting?", and makes nothing until you answer.
+
+**"Notion stopped accepting the brain's token"** or **"Your Notion token isn't saved on this computer":** the brain reads and writes Notion through your agent until you run `brain notion token set` in a terminal of your own.
 
 **Report a problem.** When Ultimate Brain itself goes wrong, say "report this problem". Your agent writes a short report of versions, settings, counts and error codes, with no names and nothing from your notes, and shows it to you whole. It is sent only after your yes, as a public issue under your GitHub name. If something private is still in it, there is nothing to send: your agent says which lines, and stops.
 

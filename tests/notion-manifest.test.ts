@@ -109,7 +109,7 @@ test("a property added to the manifest reaches every generated table", () => {
 test("brain-sync step 2's table in the vendored skills has a row for every database a snapshot carries, and once a fork release carries the generated table, it is that table", () => {
   const skill = read(".agents/skills/brain-sync/SKILL.md");
   const step2 = skill.slice(skill.indexOf("2. **Read**"), skill.indexOf("Meetings are not read here"));
-  const table = step2.split("\n").filter((line) => /^\s*\| /.test(line)).map((line) => line.trim());
+  const table = step2.split("\n").filter((line) => /^\s*\|/.test(line)).map((line) => line.trim());
   const firstCells = table.slice(1).map((line) => line.split("|")[1]!);
   for (const key of snapshotDatabases()) {
     if (key === "inbox") { assert.match(skill, /Of the Inbox, read only:/); continue; }

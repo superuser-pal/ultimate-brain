@@ -15,6 +15,7 @@ import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type Sc
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { gitSlotLines, pausesOf } from "../lib/schedule-status.ts";
+import { retryOf } from "../lib/run-retry.ts";
 import { systemStore, tokenItem } from "../lib/secure-store.ts";
 import { LOOKBACK_DAYS, dueSlots, latestSlotTime, pauseNow, slotStamp, type Pause } from "../lib/slots.ts";
 import { formatTimestamp } from "../lib/time.ts";
@@ -58,7 +59,7 @@ function lineOf(data: RunDueData): string {
   const run = data.run!;
   const saved = run.saved === undefined ? "" : " Saved your changes first.";
   const checked = run.check === "outside" ? ` It changed files it may not: ${(run.paths ?? []).join(", ")}.` : run.check === "unknown" ? " What it changed couldn't be checked." : "";
-  return `Ran the ${data.job} for ${data.slot}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.${saved}${checked}`;
+  return `Ran the ${data.job} for ${data.slot}${run.retry === true ? " once more" : ""}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.${saved}${checked}`;
 }
 
 interface Bound {
@@ -106,15 +107,19 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     if (!taken) return none("locked");
   }
 
-  const dueOf = async (item: Bound): Promise<Date | undefined> => {
+  const dueOf = async (item: Bound): Promise<{ time: Date; retry: boolean } | undefined> => {
     const log = await readRunLog(root, item.job);
-    const counted = [...log.runs.map((run) => run.slot), ...(await gitSlotLines(root, item.job)).map((line) => line.pairs.slot!)];
-    return dueSlots({ slot: item.slot, boundSince: log.bound!.since, dismissedTo: log.dismissed_to, pauses, counted }, now)[0];
+    const lines = await gitSlotLines(root, item.job);
+    const counted = [...log.runs.map((run) => run.slot), ...lines.map((line) => line.pairs.slot!)];
+    const latest = dueSlots({ slot: item.slot, boundSince: log.bound!.since, dismissedTo: log.dismissed_to, pauses, counted }, now)[0];
+    if (latest !== undefined) return { time: latest, retry: false };
+    const again = await retryOf(root, log, lines, now);
+    return again === null ? undefined : { time: again, retry: true };
   };
-  const due: Array<{ item: Bound; time: Date }> = [];
+  const due: Array<{ item: Bound; time: Date; retry: boolean }> = [];
   for (const item of bound) {
     const latest = await dueOf(item);
-    if (latest !== undefined) due.push({ item, time: latest });
+    if (latest !== undefined) due.push({ item, ...latest });
   }
   if (due.length === 0) return none("nothing-due");
   const chosen = due.reduce((first, item) => (item.time.getTime() < first.time.getTime() ? item : first));
@@ -124,14 +129,14 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   await context.environment.runDueHold?.("due-found");
   const own = await createLock(root, { job, slot, pid: process.pid, host, started }).catch(() => null);
   if (own === null) return none("locked");
-  if ((await dueOf(chosen.item))?.getTime() !== chosen.time.getTime()) {
+  if ((await dueOf(chosen.item))?.time.getTime() !== chosen.time.getTime()) {
     await removeLockIf(root, now, own).catch(() => false);
     return none("nothing-due");
   }
 
   try {
     const id = newRunId();
-    const running: Run = { id, slot, started, ended: null, outcome: "running" };
+    const running: Run = { id, slot, started, ended: null, outcome: "running", ...(chosen.retry ? { retry: true } : {}) };
     await updateRunLog(root, job, (log) => ({ ...log, runs: [...log.runs, running] }));
     const ended = await attempt(context, setting, job, slot, id);
     let outcome = ended.outcome;

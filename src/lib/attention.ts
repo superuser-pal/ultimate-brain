@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import type { BackupFacts, BackupKey } from "./backup.ts";
 import { briefWarnings, type BriefNotWritten } from "./brief-failure.ts";
 import { isRecord } from "./input.ts";
+import type { Orphan } from "./kept-orphans.ts";
 import { leftOutWords } from "./inputs-counts.ts";
 import type { ParsedLogLine } from "./log.ts";
 import { packOldMessage, type PackStatus } from "./pack.ts";
@@ -47,6 +48,7 @@ export interface AttentionInput {
   tasksStatusNote: string | null;
   packs: readonly PackStatus[];
   captures: readonly string[] | null;
+  orphanedTasks?: readonly Orphan[] | null;
   briefs?: readonly BriefNotWritten[];
   modules: Record<string, boolean>;
   prerequisites: Record<string, string> | null;
@@ -217,6 +219,11 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   for (const pack of input.packs) if (pack.old === true) add(`pack-old:${pack.destination}`, packOldMessage(pack), [pack.destination, pack.made ?? ""]);
   const waiting = input.captures?.length ?? 0;
   if (waiting > 0) add("captures-waiting", `${waiting} capture${waiting === 1 ? "" : "s"} from Claude Desktop ${waiting === 1 ? "waits" : "wait"} for you: say "show my captures".`, [...input.captures!]);
+  const orphans = input.orphanedTasks ?? [];
+  if (orphans.length > 0) {
+    const titles = orphans.slice(0, 3).map((orphan) => `"${orphan.title ?? "(no title)"}"`).join(", ") + (orphans.length > 3 ? ` and ${orphans.length - 3} more` : "");
+    add("tasks-orphaned", `${orphans.length} task${orphans.length === 1 ? "" : "s"} the brain kept for Notion ${orphans.length === 1 ? "waits" : "wait"} for a note that was never saved (${titles}): in a session, say "drop it" to let ${orphans.length === 1 ? "it" : "them"} go.`, orphans.map((orphan) => orphan.key));
+  }
   for (const brief of briefWarnings(input.briefs ?? [])) add(brief.key, brief.message, brief.facts);
   return out;
 }

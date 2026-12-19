@@ -12,6 +12,7 @@
 **Amended by:** [0167](0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16; 0.22.0): §9: 0.22.0 also repairs the databases you keep and tests a large Notion space, and the manifest holds views and page sections
 **Amended by:** [0169](0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) (2026-12-17; 0.22.0): §12: the program holds a Notion token, yours, in the secure store, and reads Notion and writes its properties
 **Amended by:** [0168](0168-where-the-product-s-skills-live.md) (2026-12-17; 0.22.0): §9: the brain's skills move into this repository (CC-642, 0.23.0) and the fork gets the standalone copy at each product release
+**Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): §6 and §10: 0170 sets the smaller 0.23.0 scope and the post-beta 1.next backlog.
 
 ## Context
 

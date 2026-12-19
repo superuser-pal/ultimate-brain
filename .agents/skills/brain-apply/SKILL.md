@@ -43,7 +43,7 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | Kind | Ask |
 |---|---|
 | `notion_correction` (all of them, one question) | `<n> corrections from Notion (the brain can't tell who made them):`, then one lettered line each, `<note title> · <property>: <the brain's value> → <Notion's value>`, then `Accept all, all except …, or reject?` Recommend "accept all", unless a correction contradicts what a source in the brain says (read the note with `brain query --read`): then "all except" it, naming the source. Say once that an edit that isn't the user's (Notion AI, an automation) can be turned down here |
-| `update_fact` with `before`, `contradiction` | `<note> · <field>: <before> → <after>`, both passages. Options: the new value, keep the old one, another value, later. A `contradiction` approved keeps both values as contested; a fix picks the one that holds. When `before` is a list, the brain holds the field only as contested: name each entry's value with its source (`quote_total: 12800 EUR (<source>) or 13900 EUR (<source>) → 14500 EUR`), and say that a yes to the `update_fact` makes the new value the current one and closes the others. A `contradiction` approved keeps them all contested |
+| `update_fact` with `before`, `contradiction` | `<note> · <field>: <before> → <after>`, both passages. Options: the new value, keep the old one, another value, later. A `contradiction` approved keeps both values as contested; a fix picks the one that holds. When `before` is a list, the brain holds the field only as contested: name each entry's value with its source (`quote_total: 12800 EUR (<source>) or 13900 EUR (<source>) → 14500 EUR`), and say that a yes to the `update_fact` makes the new value the current one and closes the others. |
 | `update_body` | the Document and the lines that change, `-` old and `+` new |
 | `replace_line`, a correction group (`review_notes` with `correction`) | each restated line, old and new, lettered |
 | `supersede` | the new decision replaces the older one, both named |
@@ -51,6 +51,7 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | `new_item` | the note that would be created, and why the brain is unsure (a possible duplicate) |
 | `answer` | the question and its answer, and the note that answers it. When the question is tracked (its id is in `brain sync tracked`, Tasks on), ask "An answer to a tracked question" below instead |
 | `tracked_task` | "A tracked question's finished task" below |
+| `orphan` | [references/orphan.md](references/orphan.md) |
 | `set_field` | the note's Area (or an Area's Domain), old → new |
 | `notion_change` | the Notion row and its field, old → new: `Send the revised quote (task): Status To Do → Done` |
 | a cleanup `review_notes` (`cleanup`) | each item lettered: Remove (the note's text without the excluded lines), Restore (a paragraph is back), Keep or Remove (a note that can't be tied to a passage; Remove is the default) |
@@ -127,7 +128,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
 ## 4. Finish
 
 1. **Read the results** of each item:
-   - **`applied`:** done. **`awaiting_notion`:** an approved `notion_change`; carry out its write ("Notion writes"). Without Notion reachable, leave it: the proposal stays `approved` and the next run carries it out.
+   - **`applied`:** done. **`awaiting_notion`:** an approved `notion_change`; carry out its write ("Notion writes").
    - **`closed`:** a rejection, `STALE_PROPOSAL` (the note changed since: tell the user its current value as `brain query --read` returns it; when the user excluded it, say so and never the value) or `SOURCE_EXCLUDED` (it rested on content the user excluded: say so without its wording).
    - **`review_notes`** results list `notes` (`reviewed`, `archived`, `kept_draft`, `unchanged`), `changes` (`applied`, `dropped`, `deferred`, `rejected`) and `deferred` (the new pending proposal holding what was left for later). Name the `kept_draft`, `unchanged`, dropped and deferred items once, under Check.
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
@@ -146,7 +147,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
 
 A `notion_change` changes a Notion-owned field (a task's Status, Due, Project or Area, a project's Status, an Area's Archived). The CLI can't write Notion, so `brain apply` records the decision and hands back the write in `data.notion_writes`; the skill that ran it carries out every item and settles it.
 
-For each item `{ proposal, database, page_id, property, payload, expect, value }`:
+An item with `action: trash` (an `orphan`): [references/orphan.md](references/orphan.md), "The trash write". For each other item `{ proposal, database, page_id, property, payload, expect, value }`:
 1. **Read** the page's `property` through the MCP and normalize it: a status or select its option name (`null` when empty), a date its first 10 characters, a relation its page ids sorted, a checkbox its boolean. Compare a status trimmed and case-insensitive. A page Notion reports as not found, in the trash or archived, or without the property, can never be written: its result is `stale` (`<title>: not changed: the page or its <property> is gone from Notion.`). Any other failed read is a failed write (step 3).
 2. **Equal to `value`:** nothing to write; `applied`. **Equal to `expect`:** update `page_id` with `{ <property>: payload }`; on success `applied`. **Anything else:** write nothing; `stale` (`<title>: not changed: it changed in Notion since I read it.`).
 3. **A failed write** settles nothing and isn't retried in this run: the proposal stays `approved`, the next run carries it out, and the report names it under Needs you.

@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, hostname, userInfo } from "node:os";
@@ -29,11 +29,29 @@ export function sandboxEnv(runDir, home, extra = {}) {
   };
 }
 
-export function brainCli(runDir, home, args, opts = {}) {
-  const r = spawnSync(join(runDir, "bin", "brain"), [...args, "--brain", worldAt(home).brain, "--json"], { encoding: "utf8", env: sandboxEnv(runDir, home), maxBuffer: 1 << 26, ...opts });
+const brainCall = (runDir, home, args) => [join(runDir, "bin", "brain"), [...args, "--brain", worldAt(home).brain, "--json"]];
+
+function brainReply(status, stdout, stderr) {
   let json = null;
-  try { json = JSON.parse(r.stdout); } catch {}
-  return { status: r.status, json, stdout: r.stdout, stderr: r.stderr };
+  try { json = JSON.parse(stdout); } catch {}
+  return { status, json, stdout, stderr };
+}
+
+export function brainCli(runDir, home, args, opts = {}) {
+  const r = spawnSync(...brainCall(runDir, home, args), { encoding: "utf8", env: sandboxEnv(runDir, home), maxBuffer: 1 << 26, ...opts });
+  return brainReply(r.status, r.stdout, r.stderr);
+}
+
+export function brainCliWaiting(runDir, home, args, { input, env = sandboxEnv(runDir, home) } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(...brainCall(runDir, home, args), { env, stdio: ["pipe", "pipe", "pipe"] });
+    const out = [], err = [];
+    child.stdout.on("data", (chunk) => out.push(chunk));
+    child.stderr.on("data", (chunk) => err.push(chunk));
+    child.on("error", (e) => resolve(brainReply(null, "", String(e?.message ?? e))));
+    child.on("close", (status) => resolve(brainReply(status, Buffer.concat(out).toString("utf8"), Buffer.concat(err).toString("utf8"))));
+    child.stdin.end(input ?? "");
+  });
 }
 
 export function installPackage(runDir, spec) {

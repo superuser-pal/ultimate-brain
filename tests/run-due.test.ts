@@ -258,8 +258,8 @@ test("the list offered allows brain inputs move, the drop-folder move (CC-576), 
   const offer = contract.split("\n").find((line) => line.includes("**The tools it may use**"))!;
   const prefixes = [...offer.matchAll(/`Bash\(([^`]+):\*\)`/g)].map((match) => match[1]!);
   const allowed = (command: string) => command.split(" && ").every((part) => prefixes.some((prefix) => part === prefix || part.startsWith(`${prefix} `)));
-  for (const command of ['brain inputs move "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u", "jq . notion.json"]) assert.ok(allowed(command), command);
-  for (const command of ["curl https://example.invalid", 'mkdir -p "/Users/jo doe/Drop/processed"', 'mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"', "mktemp -d", "rm -r notes"]) assert.equal(allowed(command), false, command);
+  for (const command of ['brain inputs move "/Users/jo doe/Drop/plan.pdf" --brain "/Users/jo doe/brain" --json', "brain status --json", "git push", "date -u"]) assert.ok(allowed(command), command);
+  for (const command of ["curl https://example.invalid", 'mkdir -p "/Users/jo doe/Drop/processed"', 'mv -n "/Users/jo doe/Drop/plan.pdf" "/Users/jo doe/Drop/processed/"', "mktemp -d", "rm -r notes", "jq . notion.json"]) assert.equal(allowed(command), false, command);
 });
 
 test("a scheduled catch-up moves the file it took in with brain inputs move, and not one it didn't (CC-576)", async (context) => {
@@ -1127,6 +1127,65 @@ test("your version of a skill the job doesn't use stops nothing", async (context
   const agent = fakeAgent({ stdout: "Run outcome: complete. Done.\n" });
   assert.equal((await cli(w, ["skills", "own", "brain-weekly-review"])).code, 0);
   assert.equal((await runDue(w, iso(2026, 11, 21, 8, 0), { agent: agent.process })).json.data.run.outcome, "complete");
+});
+
+test("a run cut short is tried once more about an hour later; a second failure waits for the next slot (0146 §3)", async (context) => {
+  const w = await world(context);
+  const slot = SLOT_21;
+  const late = fakeAgent({ code: null, timedOut: true });
+  const first = await runDue(w, iso(2026, 11, 21, 8, 0), { agent: late.process });
+  assert.deepEqual([first.json.data.run.outcome, first.json.data.run.reason], ["failed", "timeout"]);
+  assert.equal((await runDue(w, iso(2026, 11, 21, 8, 45), { agent: late.process })).json.data.done, "nothing-due", "not before an hour");
+  const again = await runDue(w, iso(2026, 11, 21, 9, 0), { agent: late.process });
+  assert.equal(again.json.data.slot, slot);
+  assert.equal(again.json.data.run.retry, true);
+  assert.equal(late.calls.length, 2);
+  assert.equal(late.calls[1]!.env.UB_RUN_SLOT, slot);
+  assert.equal((await cli(w, ["run-due"], { now: iso(2026, 11, 21, 10, 15), agent: late.process, env: w.env })).json.data.done, "nothing-due", "one retry only");
+  const human = await runCli(["run-due", "--brain", w.dir, "--now", iso(2026, 11, 22, 8, 0)], { io: { stdout: { write: () => undefined }, stderr: { write: () => undefined } }, env: w.env, homeDirectory: w.home, hostname: HOST, agentProcess: fakeAgent({ stdout: "Run outcome: complete. Done." }).process, secureStore: store() });
+  assert.equal(human, 0);
+  const runs = (await runLogOf(w)).runs;
+  assert.deepEqual(runs.map((run: any) => [run.slot, run.retry === true, run.outcome]), [[slot, false, "failed"], [slot, true, "failed"], [iso(2026, 11, 22, 7, 30), false, "complete"]]);
+
+  const died = await world(context);
+  await runDue(died, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ code: 1, stdout: "broken" }).process });
+  const retried = await runDue(died, iso(2026, 11, 21, 9, 15), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }).process });
+  assert.deepEqual([retried.json.data.run.retry, retried.json.data.run.outcome], [true, "complete"]);
+});
+
+test("Notion unreachable, or a write left unsettled, earns the retry; an expired sign-in, a Notion login, a question for you or a run held for review gets none", async (context) => {
+  const slot = SLOT_21;
+  const logged = (reason: "unreachable" | "login") => async (spawn: AgentSpawn) => {
+    await keepLedger(spawn.cwd, spawn.env.UB_RUN_SLOT!, NO_INPUTS, { notion: { state: "failed", reason } });
+    const line = ["log", "catch-up", "-", "mode=unattended", "inputs=0", "left=0", "skipped=0", "failed=1", "report=no", "notes_read=0", "seconds=40"];
+    const out = await runCli([...line, "--brain", spawn.cwd, "--now", iso(2026, 11, 21, 7, 50), "--json"], { io: { stdout: { write: () => undefined }, stderr: { write: () => undefined } }, env: { ...spawn.env }, homeDirectory: dirname(spawn.cwd) });
+    assert.equal(out, 0);
+  };
+  const unsettled = async (spawn: AgentSpawn) => {
+    await mkdir(join(spawn.cwd, "_runs"), { recursive: true });
+    await appendFile(join(spawn.cwd, "_runs", "notion-writes.jsonl"), `${JSON.stringify({ v: 1, write: "w-00000000000000bb", event: "sending", at: iso(2026, 11, 21, 8, 0), note: "per-3h8w2n6c", database: "people", page_id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", action: "update", fields: {} })}\n${JSON.stringify({ v: 1, write: "w-00000000000000bb", event: "unknown", at: iso(2026, 11, 21, 8, 1), status: null })}\n`);
+  };
+  const cases: Array<[string, Partial<{ code: number | null; stdout: string; stderr: string }>, ((spawn: AgentSpawn) => Promise<void>) | undefined, boolean]> = [
+    ["Notion unreachable", { stdout: "Run outcome: complete. Notion was away." }, logged("unreachable"), true],
+    ["a write left unsettled", { stdout: "Run outcome: complete. One write to check." }, unsettled, true],
+    ["a Notion login", { stdout: "Run outcome: complete. Notion login." }, logged("login"), false],
+    ["an expired sign-in", { code: 1, stderr: "Login expired" }, undefined, false],
+    ["a question for you", { stdout: "Run outcome: waiting. Which project?" }, undefined, false],
+    ["a run that went well", { stdout: "Run outcome: complete. Done." }, undefined, false],
+  ];
+  for (const [name, answer, effect, retried] of cases) {
+    const w = await world(context);
+    await runDue(w, iso(2026, 11, 21, 8, 0), { agent: fakeAgent(answer, effect).process });
+    const later = await runDue(w, iso(2026, 11, 21, 9, 15), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }).process });
+    assert.equal(later.json.data.done, retried ? "ran" : "nothing-due", name);
+    if (retried) assert.deepEqual([later.json.data.slot, later.json.data.run.retry], [slot, true], name);
+  }
+
+  const held = await world(context);
+  await runDue(held, iso(2026, 11, 21, 8, 0), { agent: fakeAgent({ code: null, timedOut: true }, async (spawn) => { await writeFile(join(spawn.cwd, "secret-plan.txt"), "outside\n"); }).process });
+  const checked = (await runLogOf(held)).runs.at(-1);
+  assert.equal(checked.check, "outside");
+  assert.equal((await runDue(held, iso(2026, 11, 21, 9, 15), { agent: fakeAgent({ stdout: "Run outcome: complete. Done." }).process })).json.data.done, "nothing-due", "held for your review");
 });
 
 test("a scheduled Codex job with no Notion token the program can use doesn't start, and says why once (CC-552)", async (context) => {

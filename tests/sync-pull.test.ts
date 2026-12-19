@@ -336,3 +336,11 @@ test("the whole flow opens no connection: snapshot, plan, apply, render, record 
   await b.ok(["sync", "render", "--changed", "--preview"], at(1));
   assert.deepEqual(opened, []);
 });
+
+test("a refusal that says to read Notion again names the token's pull and the agent's snapshot (0.22.0)", async (context) => {
+  const b = await bench(context);
+  const first = await b.planned([]);
+  const refused = await b.run(["sync", "render", "--changed", "--plan", first.path], at(181));
+  assert.equal(refused.json.error.code, "PULL_REQUIRED");
+  assert.match(refused.json.error.message, /with your Notion token saved: brain sync pull, then brain sync plan; without it: brain sync snapshot, then brain sync plan/);
+});

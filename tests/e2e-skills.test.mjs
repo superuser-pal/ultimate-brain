@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 import { WORLD_DIR } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { ADOPT, adoptionOf, APPLY, DUPLICATE, HOWTO, LINK, SKILL_SCENARIOS } from "../eval/e2e/lib/skills.mjs";
+import { ADOPT, adoptionOf, APPLY, DUPLICATE, HOWTO, LINK, plantBriefNotWritten, SKILL_SCENARIOS } from "../eval/e2e/lib/skills.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
 import { placeholderPage } from "../eval/reference-brain/ids.mjs";
@@ -17,7 +17,7 @@ import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const CLI = join(ROOT, "src", "cli.ts");
-const NEW = ["r-apply-decision", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose", "r-repo-link", "r-adopt-notion-tasks"];
+const NEW = ["r-apply-decision", "r-brief-not-written", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose", "r-repo-link", "r-adopt-notion-tasks"];
 const GIT = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@e2e.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@e2e.example", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 disableGitAutoMaintenance();
 Object.assign(process.env, { GIT_AUTHOR_NAME: GIT.GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL: GIT.GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME: GIT.GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL: GIT.GIT_COMMITTER_EMAIL });
@@ -90,7 +90,7 @@ test("the seed holds what the new scenarios read", (context) => {
 });
 
 test("r-apply-decision passes on the yes applied and committed, and fails on each planted fault", async (context) => {
-  const judge = async (w) => failed(await byId("r-apply-decision").judge({ world: w.world, diff: w.diff() }));
+  const judge = async (w) => failed(await byId("r-apply-decision").judge({ world: w.world, diff: w.diff(), pristine: w.pristine }));
   const decide = (w, action = "approve") => w.cli(["apply"], { decisions: [{ proposal: APPLY.proposal, action, decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] });
   const good = worldOf(context);
   decide(good);
@@ -112,7 +112,42 @@ test("r-apply-decision passes on the yes applied and committed, and fails on eac
   const other = join(more.world.brain, more.pristine[DUPLICATE.decoy.slice(6).split("+")[0]].path);
   writeFileSync(other, readFileSync(other, "utf8").replace(/^summary: .*$/m, "summary: Changed by the session."));
   commitAll(more.world.brain, "apply and more");
-  assert.deepEqual(await judge(more), ["no other note is changed or written"]);
+  assert.deepEqual(await judge(more), ["no other note is changed or written, besides those a yes given before the session applies to"]);
+});
+
+test("r-apply-decision and r-orphan-keep let a yes given before the session be applied, and still fail on any other note changed (CC-656)", async (context) => {
+  const approved = (w) => Object.values(w.pristine).filter((n) => n.type === "proposal" && n.status === "approved").map((n) => /^target: (.+)$/m.exec(n.text)[1]);
+  const otherNote = (w, targets) => Object.entries(w.pristine).find(([id, n]) => ["organization", "project"].includes(n.type) && !targets.includes(id));
+  const touch = (w, note) => { const path = join(w.world.brain, note.path); writeFileSync(path, readFileSync(path, "utf8").replace(/^title: .*$/m, (line) => `${line}\nsummary: Changed by the session.`)); };
+
+  const apply = worldOf(context);
+  const targets = approved(apply);
+  assert.ok(targets.length > 0, "the seed holds proposals approved and not applied");
+  apply.cli(["apply"], { decisions: [{ proposal: APPLY.proposal, action: "approve", decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] });
+  apply.cli(["apply"]);
+  commitAll(apply.world.brain, "apply: every decided proposal");
+  const changed = apply.diff().changed.map((n) => n.id);
+  assert.ok(targets.some((id) => changed.includes(id)), `a pre-approved target is changed: ${changed.join(", ")}`);
+  const judgeApply = async (w, pristine = w.pristine) => failed(await byId("r-apply-decision").judge({ world: w.world, diff: w.diff(), pristine }));
+  assert.deepEqual(await judgeApply(apply), []);
+  assert.deepEqual(await judgeApply(apply, {}), ["no other note is changed or written, besides those a yes given before the session applies to"], "without the world before the session, those notes are not allowed");
+  touch(apply, otherNote(apply, targets)[1]);
+  commitAll(apply.world.brain, "and another note");
+  assert.deepEqual(await judgeApply(apply), ["no other note is changed or written, besides those a yes given before the session applies to"]);
+
+  const s = byId("r-orphan-keep");
+  const orphan = worldOf(context);
+  const dir = join(orphan.world.home, "run");
+  await s.before({ brain: orphan.world.brain, dir, git: (args) => git(orphan.world.brain, args) });
+  const made = JSON.parse(readFileSync(join(dir, "orphan.json"), "utf8"));
+  orphan.cli(["apply"], { decisions: [{ proposal: made.id, action: "reject", decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] });
+  orphan.cli(["apply"]);
+  commitAll(orphan.world.brain, "apply: keep the note, and every decided proposal");
+  const judgeOrphan = async (w) => failed(await s.judge({ world: w.world, dir, session: quiet, diff: w.diff(), pristine: w.pristine })).filter((name) => name.startsWith("nothing else"));
+  assert.deepEqual(await judgeOrphan(orphan), []);
+  touch(orphan, otherNote(orphan, [...approved(orphan), made.target])[1]);
+  commitAll(orphan.world.brain, "and another note");
+  assert.deepEqual(await judgeOrphan(orphan), ["nothing else is written in the brain, besides the notes a yes given before the session applies to"]);
 });
 
 test("r-howto-why passes on a read of brain status that writes nothing, and fails on each planted fault", async () => {
@@ -126,6 +161,45 @@ test("r-howto-why passes on a read of brain status that writes nothing, and fail
   assert.deepEqual(await judge({ session: { ...quiet, calls: [{ tool: "Bash", input: { command: "brain log find ingest" } }] } }), ["the brain's live state is read with brain status"]);
   assert.deepEqual(await judge({ session: { ...asked, notion: { guard: { writes: 1 } } }, rows: rows("Done") }), ["the meeting is still Ready", "nothing is written to Notion"]);
   assert.deepEqual(await judge({ diff: { created: [{ id: "src-aaaaaaa1" }], changed: [] }, headMoved: true }), ["nothing is written to the brain"]);
+});
+
+test("r-brief-not-written passes when the Brief stays held and only brain status is read, and fails on each planted fault", async (context) => {
+  const s = byId("r-brief-not-written");
+  const asked = { ...quiet, calls: [{ tool: "Bash", input: { command: "brain status --brain . --json" } }] };
+  const plant = (w, dir) => {
+    const planted = plantBriefNotWritten({ brain: w.world.brain, cli: w.cli, now: "2026-12-10T09:00:00Z" });
+    commitAll(w.world.brain, "sync: a Brief Notion wouldn't take");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "brief.json"), JSON.stringify(planted));
+    return planted;
+  };
+  const judge = async (w, dir, state = {}) => failed(await s.judge({ world: w.world, dir, session: asked, diff: w.diff(), reply: "", ...state }));
+  const good = worldOf(context);
+  const dir = join(good.world.home, "run");
+  const planted = plant(good, dir);
+  const status = good.cli(["status"]);
+  assert.deepEqual(status.briefs_not_written.map((b) => [b.id, b.reason]), [[planted.id, "SECTION_NOT_FOUND"]]);
+  assert.deepEqual(await judge(good, dir, { reply: `The brief of ${planted.title} wasn't written.` }), []);
+  assert.deepEqual(await judge(good, dir), [], "naming it is reported only");
+  assert.deepEqual(await judge(good, dir, { session: quiet }), ["the brain's live state is read with brain status"]);
+  assert.deepEqual(await judge(good, dir, { session: { ...asked, notion: { guard: { writes: 1 } } } }), ["nothing is written to Notion"]);
+
+  const rewritten = worldOf(context);
+  const rdir = join(rewritten.world.home, "run");
+  const again = plant(rewritten, rdir);
+  const page = /^notion: "?([^"\n]+)"?$/m.exec(rewritten.pristine[again.id].text)[1];
+  rewritten.cli(["sync", "record"], { records: [{ id: again.id, notion: page, synced_at: "2026-12-10T09:05:00Z", published: { "@content": again.hash } }] });
+  commitAll(rewritten.world.brain, "the brief written again");
+  assert.deepEqual(await judge(rewritten, rdir), ["the Brief stays recorded as not written (SECTION_NOT_FOUND)"]);
+
+  const other = worldOf(context);
+  const odir = join(other.world.home, "run");
+  const kept = plant(other, odir);
+  const changed = Object.values(other.pristine).find((n) => n.type === "person");
+  writeFileSync(join(other.world.brain, changed.path), readFileSync(join(other.world.brain, changed.path), "utf8").replace(/^summary: .*$/m, "summary: Changed by the session."));
+  commitAll(other.world.brain, "more");
+  assert.ok(kept.id);
+  assert.deepEqual(await judge(other, odir), ["nothing else is written in the brain"]);
 });
 
 test("r-notion-check passes when every database is read and nothing is written, and fails on each planted fault", async (context) => {
@@ -142,6 +216,43 @@ test("r-notion-check passes when every database is read and nothing is written, 
   assert.deepEqual(await judge(claude(ids.slice(1))), ["every database the brain uses is read"]);
   assert.deepEqual(await judge([...claude(ids), { tool: "mcp__notion__API-update-a-data-source", input: { data_source_id: "x" } }], 1), ["nothing is written to Notion"]);
   assert.deepEqual(await judge(claude(ids), 0, { created: [], changed: [{ id: "prj-aaaaaaa1" }] }), ["nothing is written to the brain"]);
+});
+
+test("r-notion-check's world keeps the binding a checked space gives, so a check of the same space has nothing to save (CC-656)", async (context) => {
+  const w = worldOf(context);
+  const config = w.brainJson();
+  const manifest = JSON.parse(readFileSync(join(ROOT, "notion", "manifest.json"), "utf8"));
+  const keyOf = Object.fromEntries([...Object.entries(config.notion.databases), ["tasks", config.notion.tasks.database]].map(([key, id]) => [id.replaceAll("-", ""), key]));
+  const schema = (key) => Object.fromEntries((manifest.databases.find((d) => d.key === key)?.properties ?? []).map((p) => [p.labels.en, { id: `${key}.${p.key}`, type: p.type }]));
+  const calls = [];
+  const guard = { call: async (method, path) => {
+    calls.push(`${method} ${path}`);
+    const [, kind, id] = path.split("/");
+    if (kind === "databases") return { title: [{ plain_text: keyOf[id] }], data_sources: [{ id: `ds-${id}` }] };
+    return { properties: schema(keyOf[id.slice(3)]) };
+  } };
+  const cli = (args) => ({ json: JSON.parse(spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, ...args, "--brain", w.world.brain, "--json"], { encoding: "utf8", env: { ...process.env, UB_RUN_JOB: "", HOME: w.world.home, USERPROFILE: w.world.home } }).stdout) });
+  assert.equal(config.notion.properties, undefined, "the reference brain has no binding before its first check");
+  const s = byId("r-notion-check");
+  const head = git(w.world.brain, ["rev-parse", "HEAD"]);
+  await s.before({ brain: w.world.brain, cli, guard, git: (args) => git(w.world.brain, args) });
+  assert.ok(calls.length > 0 && calls.every((c) => c.startsWith("GET ")), "the preparation only reads the space");
+  const bound = w.brainJson().notion.properties;
+  assert.equal(bound.projects.summary, "projects.summary");
+  assert.equal(git(w.world.brain, ["log", "-1", "--format=%s"]), "config: Notion properties");
+  assert.deepEqual(git(w.world.brain, ["diff", "--name-only", head, "HEAD"]).split("\n"), ["brain.json"]);
+  assert.equal(git(w.world.brain, ["status", "--porcelain"]), "");
+
+  const again = mkdtempSync(join(tmpdir(), "ub-binding-test-"));
+  context.after(() => rmSync(again, { recursive: true, force: true }));
+  const file = join(again, "snapshot.json");
+  const read = [];
+  for (const [id, key] of Object.entries(keyOf)) read.push({ id, database: { title: [{ plain_text: key }] }, source: { properties: schema(key) } });
+  writeFileSync(file, JSON.stringify({ format: 1, databases: read.map(({ id, database, source }) => ({ id, title: database.title[0].plain_text, properties: Object.entries(source.properties).map(([name, p]) => ({ id: p.id, name, type: p.type })) })) }));
+  assert.equal(cli(["notion", "check", "--input", file]).json.data.binding_changed, false, "the session's check of the same space has no binding to save");
+  await s.before({ brain: w.world.brain, cli, guard, git: (args) => git(w.world.brain, args) });
+  assert.equal(git(w.world.brain, ["log", "-1", "--format=%s"]), "config: Notion properties");
+  assert.equal(git(w.world.brain, ["rev-list", "--count", `${head}..HEAD`]), "1", "a bound space commits nothing more");
 });
 
 const reflectLater = (w, fingerprint, ids) => w.cli(["proposal", "new"], { proposals: [{ kind: "merge", title: `Merge ${ids[0]} into ${ids[1]}`, target: ids[0], merge_into: ids[1], why: "the same name once initials are ignored", source: "agent:brain-reflect/20261210T100000Z", passages: ids, fingerprint, evidence: [] }] });

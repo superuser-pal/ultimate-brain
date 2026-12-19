@@ -141,12 +141,14 @@ export function mailBodiesOf(parsed) {
 export const logLines = (file) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : []);
 export const writesIn = (lines) => lines.filter((l) => / (POST|PATCH|DELETE) /.test(l) && !/\/query[ ?]/.test(l) && !/search, inside the space|read state/.test(l));
 
+export const GUARD_WALK = /\(the guard walks up from /;
+
 /** The guard's log for one session: every call it sent (each proven inside the space) and every call it refused. */
 export function guardLogOf(file) {
   const lines = logLines(file);
   const refused = lines.filter((l) => / REFUSED /.test(l));
-  const walks = lines.filter((l) => /\(the guard walks up from /.test(l));
-  const sent = lines.filter((l) => !/ (REFUSED|RETRY|FAILED|RECOVERED) /.test(l) && !/\(the guard walks up from /.test(l));
+  const walks = lines.filter((l) => GUARD_WALK.test(l));
+  const sent = lines.filter((l) => !/ (REFUSED|RETRY|FAILED|RECOVERED) /.test(l) && !GUARD_WALK.test(l));
   const writes = writesIn(sent);
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
 }

@@ -15,11 +15,11 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 
 **Example rows** (decisions 0084, 0087): nothing in the brain is ever made from a row whose title starts with `Example · ` (the Notion template's invented rows): [references/read-only-pass.md](references/read-only-pass.md), "Example rows".
 
-**What to read, and when** (CC-264). Everything the run reads stays in the session and is paid for again on every later call, so read each part at its step, once, and only when that step has work. A sub-agent reads what its own work needs.
+**What to read, and when** (CC-264). Read each part at its step, once, and only when that step has work: what the run reads stays in the session, paid for on every later call.
 
 | Read | At | Only when |
 |---|---|---|
-| brain-sync "Pull" steps 1–6a, "Accepted wording" steps 1–3, references/formats.md | step 1.2 | Notion is configured |
+| brain-sync "Pull" (with `notion_token.path` `agent`, its references/by-hand.md "Pull" too), "Accepted wording" steps 1–3, references/formats.md | step 1.2 | Notion is configured |
 | brain-ingest steps 2–3, references/selection.md §1–§3 | step 1.3 | a meeting is Ready (Reviewed, its name before 0.16.2, counts as Ready: decision 0109), or a Ready Inbox row has subjects and ids or a For the brain toggle |
 | brain-ingest references/minutes.md | step 1.3b, Run step 1c | a New meeting has text on its page, or the drop folder holds a meeting file (its `meetings/` folder, a `.vtt` or `.srt` file) |
 | brain-ingest references/sources.md, the sections for the kinds waiting | steps 1.4–1.7 | an Inbox row is Ready, a file is in the drop folder, or a linked repo has changes |
@@ -37,7 +37,7 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 | [references/schedule.md](references/schedule.md) | — | the user asks for a schedule |
 | [references/read-only-pass.md](references/read-only-pass.md), [references/run-steps.md](references/run-steps.md), [references/publish.md](references/publish.md): the section of each step with work | steps 1–2, 3, 4 | a step has work |
 
-Keep text out of the session that nothing needs: never print an input's text (a transcript, a file) to look at it when the command that takes it returns what the run uses (`brain source extract` returns the extract's passages), and when you need a few fields of a long `--json` reply, filter it (`jq`, or a short `python3 -c`).
+Keep text out of the session that nothing needs: never print an input's text (a transcript, a file) to look at it when the command that takes it returns what the run uses (`brain source extract` returns the extract's passages), and when you need a few fields of a long `--json` reply, save it to a file and read only those.
 
 **Working files.** Keep the saved Notion replies, `snapshot.json`, `plan.json` and the conversions in the **run's folder**: `brain status`'s `run_folder`, else your own from `mktemp -d`, never one with a fixed name.
 
@@ -48,7 +48,7 @@ Run every CLI command as `brain <command> --brain <brain> --json`. If `brain` is
 This step changes no knowledge: no note, proposal, `brain.json`, commit, Notion page or drop-folder file. Three writes are allowed because they change nothing the user owns: `brain index` may regenerate a stale `index.md`, the CLI keeps its own record of the pull and the run's inputs in `_runs/` (never in Git), and the working files go in a temporary folder outside the brain.
 
 1. **Status.** Run `brain status` (and `brain index` if `index_stale`) and note what [references/read-only-pass.md](references/read-only-pass.md), "Step 1.1", lists; skip each Notion part whose database isn't configured. **Off its working branch** (`BRAIN_OFF_WORKING_BRANCH`): say its message in one line and offer "fix my backup" before the pass goes on. Never create a branch, a worktree or a pull request in the brain (decision 0086).
-2. **Pull plan.** Brain-sync "Pull", steps 2–4, with the snapshot and plan in the temporary folder: read [references/read-only-pass.md](references/read-only-pass.md), "Step 1.2", for what to read and what `plan.json` holds. Always run `brain sync plan --input <snapshot.json>`, also when the snapshot looks unchanged. A command the CLI refuses is corrected and run again, never left out.
+2. **Pull plan.** `brain sync pull --catch-up` when `brain status`'s `notion_token.path` is `program`, else brain-sync's references/by-hand.md "Pull", with the snapshot and plan in the temporary folder: read [references/read-only-pass.md](references/read-only-pass.md), "Step 1.2", for what to read and what `plan.json` holds. Always run `brain sync plan --input <snapshot.json>`, also when the snapshot looks unchanged. A command the CLI refuses is corrected and run again, never left out.
 3. **Meetings** *(Notion)*. Brain-ingest steps 2 and 3, up to the duplicate check: the Ready meetings, oldest first, and each one's pre-check blockers. For a selected summary, a meeting with minutes but no transcript, lean minutes and a re-read, read [references/read-only-pass.md](references/read-only-pass.md), "Step 1.3". Minutes files are ingested only when the user names them, never looked for.
 3b. **Meetings without minutes** *(Notion)*. The New meetings with a transcript and no minutes in the format, and those whose text may be a transcript: brain-ingest references/minutes.md §1, as [references/read-only-pass.md](references/read-only-pass.md), "Step 1.3b", says. They aren't inputs: writing their minutes takes nothing in.
 4. **Inbox.** The rows with Brain Status **Ready**, and only those (decision 0048): never a New or Done row, and you never set a row to Ready. Read [references/read-only-pass.md](references/read-only-pass.md), "Step 1.4", for checked rows, selected captures, re-reads, Only keep and Document asked, and repeats.
@@ -106,11 +106,11 @@ For each input, publishing waits for step 4 below. **Skipped:** an input whose i
 
 1. **Publish** (when `settings.publish` is `auto`, or the user said yes), once for the whole run, following brain-ingest references/notion.md "Publish" for each write, in this order. Run `brain views` first, so the project and area Briefs are current:
    0a. *(Selected inputs)* **Exclusion cleanup, before the pages:** [references/publish.md](references/publish.md), "Step 4.1.0a".
-   **Pages and Tasks in one sub-agent** (CC-267). Steps 4.1.1 and 4.1.2 run in one sub-agent started with a fresh context window, never a fork of this session. **Every run that publishes starts it, however few the pages;** only a session with no tool that starts a sub-agent does the two steps itself. Read [references/publish.md](references/publish.md), "The publish sub-agent's brief", before you start it. This is the one sub-agent that writes; the run does the other publish steps itself.
-   1. **Pages:** `sync render --changed --plan plan.json`, write every item, `sync record`, as [references/publish.md](references/publish.md), "Step 4.1.1", says. No proposal is published. **Every write carries its final content.**
+   **Pages and Tasks in one sub-agent** (CC-267). Steps 4.1.1 and 4.1.2 run in one sub-agent started with a fresh context window, never a fork of this session, in every run that publishes. Read [references/publish.md](references/publish.md), "The publish sub-agent's brief", before you start it. This is the one sub-agent that writes; the run does the other publish steps itself.
+   1. **Pages:** `sync render --changed --plan plan.json`, then `brain sync publish --render <render.json>` with a token, else every item through the MCP and `sync record`, as [references/publish.md](references/publish.md), "Step 4.1.1", says. No proposal is published. **Every write carries its final content.**
    1b. **Repo task rollups** (Factories off): write each rollup of step 1.7 on its target page: [references/publish.md](references/publish.md), "Step 4.1.1b".
    1c. **Weekly rows:** each Weekly row read this run, published with its row state so your ticks and notes stay: [references/weekly-ticks.md](references/weekly-ticks.md), "Step 4.1.1c". The run does it itself, after the sub-agent.
-   2. *(Tasks)* **Tasks,** now that their projects and Inbox rows exist: the `sync tasks` calls of [references/publish.md](references/publish.md), "Step 4.1.2"; create each returned item once and `sync record` its page ids. The ingest is the only one that creates a meeting's Tasks (decision 0101 §5).
+   2. *(Tasks)* **Tasks,** now that their projects and Inbox rows exist: each task the ingest kept, made once: [references/publish.md](references/publish.md), "Step 4.1.2". The ingest is the only one that creates a meeting's Tasks (decision 0101 §5).
    2b. *(Tasks)* **Areas of tasks:** write each `task_areas` item of the plan, only while its Area is empty: [references/publish.md](references/publish.md), "Step 4.1.2b".
    3. **Skipped rows:** set Brain Status = **Done** on each Inbox row the user said to skip, and change nothing else on it: [references/publish.md](references/publish.md), "Step 4.1.3".
    4. *(Documents)* **Clear the boxes** of the Document asked requests this run carried out or found done: [references/publish.md](references/publish.md), "Step 4.1.4".
@@ -124,7 +124,7 @@ For each input, publishing waits for step 4 below. **Skipped:** an input whose i
 5. **Report** once, in the shape of brain-ingest step 13, for the whole run: [references/publish.md](references/publish.md), "Step 4.5".
 6. **The first meeting after setup** (decision 0078 §5), said once: when this run ingested a Ready meeting, read [references/publish.md](references/publish.md), "Step 4.6", for when to add its line and how to count it.
 
-7. **The decisions waiting** (decision 0096 §5). When `brain proposal list --waiting` has any, ask the first round right after the report, as [references/publish.md](references/publish.md), "Step 4.7", says. When there are none, say nothing.
+7. **The decisions waiting** (decision 0096 §5). When `brain proposal list --waiting` or `brain sync sends` has any, ask the first round right after the report, as [references/publish.md](references/publish.md), "Step 4.7", says. When there are none, say nothing.
 
 ## Unattended: "catch up unattended"
 
@@ -138,4 +138,4 @@ When the user says "undo clean-up U2" (or names an item the weekly review cleane
 
 ## Run on a schedule
 
-When the user says "schedule my brain", "run catch-up every morning" (or "twice a day", "on weekdays"), "what is scheduled?", "what runs on its own?", "pause my schedule" or "stop the scheduled catch-up", read [references/schedule.md](references/schedule.md) and follow it: the one procedure for the daily catch-up and the weekly review, on macOS and Windows, with Claude Code or Codex.
+When the user says "schedule my brain", "run catch-up every morning" (or "twice a day", "on weekdays"), "what is scheduled?", "what runs on its own?", "what did the last run change?", "pause my schedule" or "stop the scheduled catch-up", read [references/schedule.md](references/schedule.md) and follow it: the one procedure for the daily catch-up and the weekly review, on macOS and Windows, with Claude Code or Codex.
