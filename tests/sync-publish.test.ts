@@ -764,3 +764,55 @@ test("a write whose time is missing or can't be read stays unknown and is never 
   assert.equal(writes(notion).length, 0, "never sent again");
   assert.equal(notion.made, 0);
 });
+
+const SYNCED_WITH_SECONDS = { type: "date", value: { start: "2026-12-10T08:59:37Z", end: null } };
+const withSeconds = (item: ReturnType<typeof update> | ReturnType<typeof createCarlos>) => ({ ...item, properties: { ...item.properties, "Last Synced": SYNCED_WITH_SECONDS } });
+
+function readsLastSyncedToTheMinute(notion: StandIn, taken: (call: Call) => boolean = () => true): void {
+  notion.answer = (call) => {
+    if (!(call.method === "PATCH" || (call.method === "POST" && call.path === "/pages"))) return null;
+    if (!taken(call)) return { status: 500 };
+    const answer = handle(notion, call);
+    const page = isPage(answer.body) ? answer.body : null;
+    if (page !== null && page.properties["Last Synced"]?.date) page.properties["Last Synced"].date = { start: "2026-12-10T08:59:00.000+00:00", end: null, time_zone: null };
+    return answer;
+  };
+}
+
+const isPage = (body: unknown): body is Page => typeof body === "object" && body !== null && (body as { object?: unknown }).object === "page";
+
+test("Last Synced read back in another form than sent never makes a write differ: Notion's taking it is written and recorded (CC-655)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  readsLastSyncedToTheMinute(notion);
+  const file = await renderFile(run, [withSeconds(summaryItem()), withSeconds(createCarlos())]);
+  const published = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(published.code, 0, published.text);
+  assert.deepEqual(published.json.data.items.map((item: PublishResult) => [item.result, item.how]), [["written", "updated"], ["written", "created"]]);
+  assert.deepEqual(published.json.data.items[0].fields, ["Summary", "Last Synced"]);
+  const lines = recordLines(dir);
+  assert.deepEqual(lines.map((line) => line.event), ["sending", "written", "sending", "written"]);
+  assert.deepEqual(lines[1]!.fields["Last Synced"].after, { start: "2026-12-10T08:59:00.000+00:00", end: null }, "what Notion holds is still recorded");
+  assert.match(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /notion_published:[\s\S]*Summary: Product manager at Acme\./);
+  assert.match(await frontmatter(dir, "knowledge/people/carlos-ruiz.md"), /notion: c0000000-0000-4000-8000-000000000001/);
+  const again = await cli(dir, home, ["sync", "publish", "--render", await renderFile(run, [withSeconds(summaryItem())])], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(again.code, 0, again.text);
+  assert.deepEqual(again.json.data.items[0].kept, [], "the brain's own write is never taken for yours");
+});
+
+test("a write Notion didn't take is settled not-written, sent again, and its resend is written and recorded though Last Synced reads back in another form (CC-655)", async (context) => {
+  const notion = await standIn(context);
+  const { dir, home, run } = await brainCopy(context);
+  let patches = 0;
+  readsLastSyncedToTheMinute(notion, (call) => call.method !== "PATCH" || ++patches > 1);
+  const file = await renderFile(run, [withSeconds(summaryItem())]);
+  const first = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.deepEqual([first.json.data.items[0].result, first.json.data.items[0].reason], ["unknown", "SERVER_ERROR"]);
+  const second = await cli(dir, home, ["sync", "publish", "--render", file], { UB_TEST_NOTION_API: notion.base });
+  assert.equal(second.code, 0, second.text);
+  assert.equal(second.json.data.settled[0].outcome, "not-written");
+  assert.deepEqual([second.json.data.items[0].result, second.json.data.items[0].how], ["written", "updated"]);
+  assert.equal(writes(notion).length, 2);
+  assert.deepEqual(recordLines(dir).map((line) => line.event), ["sending", "unknown", "settled", "sending", "written"]);
+  assert.match(await frontmatter(dir, "knowledge/people/maria-lopez.md"), /notion_published:[\s\S]*Summary: Product manager at Acme\./);
+});
