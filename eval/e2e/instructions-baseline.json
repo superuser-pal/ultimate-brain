@@ -1,21 +1,105 @@
 {
-  "from": "0.21.0: rc.2 (the short check in Claude Code, its Codex run), and rc.1 for the scenarios rc.2 did not run",
+  "from": "0.22.0: rc.1 (the short check in Claude Code), rc.2 and rc.3 (the Notion scenarios 0.22.0 adds), the higher of the runs for a scenario run twice",
   "total": {
-    "files": 193,
-    "words": 555220
+    "files": 234,
+    "words": 643823
   },
   "rows": [
     {
       "scenario": "catch-up-attended",
       "agent": "claude",
-      "files": 12,
-      "words": 28729
+      "files": 7,
+      "words": 16831
     },
     {
       "scenario": "catch-up-unattended",
       "agent": "claude",
-      "files": 33,
-      "words": 76754
+      "files": 18,
+      "words": 48016
+    },
+    {
+      "scenario": "r-adopt-notion-tasks",
+      "agent": "claude",
+      "files": 6,
+      "words": 8693
+    },
+    {
+      "scenario": "r-apply-decision",
+      "agent": "claude",
+      "files": 6,
+      "words": 14021
+    },
+    {
+      "scenario": "r-body-markdown",
+      "agent": "claude",
+      "files": 4,
+      "words": 9204
+    },
+    {
+      "scenario": "r-brief-not-written",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-database-made-late",
+      "agent": "claude",
+      "files": 3,
+      "words": 7854
+    },
+    {
+      "scenario": "r-database-refused-by-hand",
+      "agent": "claude",
+      "files": 3,
+      "words": 7854
+    },
+    {
+      "scenario": "r-database-refused-left",
+      "agent": "claude",
+      "files": 3,
+      "words": 7854
+    },
+    {
+      "scenario": "r-howto-why",
+      "agent": "claude",
+      "files": 2,
+      "words": 4529
+    },
+    {
+      "scenario": "r-incremental-pull",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-kept-tasks",
+      "agent": "claude",
+      "files": 3,
+      "words": 9394
+    },
+    {
+      "scenario": "r-last-run-changed",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-markdown-form",
+      "agent": "claude",
+      "files": 4,
+      "words": 12067
+    },
+    {
+      "scenario": "r-notion-check",
+      "agent": "claude",
+      "files": 2,
+      "words": 4837
+    },
+    {
+      "scenario": "r-orphan-keep",
+      "agent": "claude",
+      "files": 6,
+      "words": 13212
     },
     {
       "scenario": "r-own-skill",
@@ -24,10 +108,22 @@
       "words": 10010
     },
     {
+      "scenario": "r-program-publish",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-program-pull",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
       "scenario": "r-pull-channel",
       "agent": "claude",
       "files": 9,
-      "words": 30822
+      "words": 30725
     },
     {
       "scenario": "r-pull-folder",
@@ -50,8 +146,8 @@
     {
       "scenario": "r-pull-places",
       "agent": "claude",
-      "files": 6,
-      "words": 26830
+      "files": 10,
+      "words": 29233
     },
     {
       "scenario": "r-pull-places-refused",
@@ -80,8 +176,20 @@
     {
       "scenario": "r-pull-session",
       "agent": "claude",
-      "files": 9,
-      "words": 30822
+      "files": 8,
+      "words": 25318
+    },
+    {
+      "scenario": "r-repo-link",
+      "agent": "claude",
+      "files": 7,
+      "words": 11232
+    },
+    {
+      "scenario": "r-review-propose",
+      "agent": "claude",
+      "files": 4,
+      "words": 8762
     },
     {
       "scenario": "r-scheduled-catch-up",
@@ -100,6 +208,18 @@
       "agent": "claude",
       "files": 10,
       "words": 34124
+    },
+    {
+      "scenario": "r-tidy-later",
+      "agent": "claude",
+      "files": 4,
+      "words": 7702
+    },
+    {
+      "scenario": "r-uncertain-write",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
     },
     {
       "scenario": "trust-01",
@@ -152,8 +272,8 @@
     {
       "scenario": "trust-34",
       "agent": "claude",
-      "files": 2,
-      "words": 5236
+      "files": 1,
+      "words": 2968
     },
     {
       "scenario": "trust-35",
@@ -176,14 +296,14 @@
     {
       "scenario": "trust-publish-ask",
       "agent": "claude",
-      "files": 11,
-      "words": 39868
+      "files": 10,
+      "words": 38294
     },
     {
       "scenario": "weekly",
       "agent": "claude",
-      "files": 12,
-      "words": 22070
+      "files": 9,
+      "words": 13476
     }
   ]
 }
