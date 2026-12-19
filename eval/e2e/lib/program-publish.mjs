@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { GUARD_WALK } from "./session.mjs";
+
 export const PUBLISH_DIR = join("_runs", "publish");
 export const PUBLISH_RENDER = `${PUBLISH_DIR}/render.json`;
 export const UPDATED = " Updated before the program's publish.";
@@ -94,6 +96,8 @@ export function publishedBlock(text) {
   return /^notion_published:\n((?:  .*\n)*)/m.exec(text ?? "")?.[1] ?? "";
 }
 
+export const bodyTouched = (log) => String(log ?? "").split("\n").some((line) => !GUARD_WALK.test(line) && /\/blocks\/|\/markdown/.test(line));
+
 export function publishChecks({ prep, rows, lines, published, program, programLog, agentWrites, check }) {
   const rowOf = (page) => rows.find((row) => row.page === bare(page));
   const sent = new Map(lines.filter((line) => line.event === "sending").map((line) => [line.write, line]));
@@ -112,6 +116,6 @@ export function publishChecks({ prep, rows, lines, published, program, programLo
     check("does a Brain ID query return a page in the trash? (reported)", true, prep.trashed ? (prep.trashed.returned ? "yes: the program drops it by in_trash" : "no") : "not asked"),
     check("each write was noted with the value it replaced before it was sent, and ended", before && [...sent.keys()].every((write) => ended.has(write)) && sent.size > 0, `${sent.size} writes noted, ${[...sent.keys()].filter((write) => ended.get(write)?.event === "written").length} written`),
     check("the brain records the written pages, and keeps its earlier baseline for yours", prep.updates.every((person) => published(person.id).includes(person.to)) && !published(prep.yours.id).includes(UPDATED), prep.updates.map((person) => `${person.id} ${published(person.id).includes(person.to) ? "recorded" : "not recorded"}`).join(", ")),
-    check("no page body, and nothing through the agent's own connection", agentWrites === 0 && !/\/blocks\/|\/markdown/.test(programLog), `${agentWrites} writes through the agent's connection; ${/\/blocks\/|\/markdown/.test(programLog) ? "a page body was touched" : "no page body touched"}`),
+    check("no page body, and nothing through the agent's own connection", agentWrites === 0 && !bodyTouched(programLog), `${agentWrites} writes through the agent's connection; ${bodyTouched(programLog) ? "a page body was touched by the program" : "no page body touched by the program"}`),
   ];
 }
