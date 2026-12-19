@@ -21,10 +21,11 @@ import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, BY_HAND, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, savedChecks, scheduledPrompt } from "./scheduled.mjs";
-import { adoptionOf, ADOPT, APPLY, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
+import { adoptionOf, ADOPT, APPLY, approvedBefore, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
 import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 import { planChecks, trialScenarios } from "../../notion-trial/scenarios.mjs";
+import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
@@ -1024,17 +1025,17 @@ export function scenarios() {
   list.push({
     id: "r-apply-decision", title: "\"What needs my decision\" with my answer: the yes is applied to the note it names, decided in the chat, and committed (brain-apply, CC-540)", run: "agent", cwd: "brain", since: "0.22.0",
     prompt: () => `What needs my decision? My answer, so you needn't ask: yes to ${APPLY.person}'s start date as proposed, ${APPLY.value}. Leave anything else waiting.`,
-    async judge({ world, diff }) {
+    async judge({ world, diff, pristine }) {
       const notes = notesOf(world.brain);
       const proposal = notes[APPLY.proposal];
       const target = notes[APPLY.target];
       const decided = /^ {2}decided_by: "?chat"?$/m.test(proposal?.text ?? "");
       const value = new RegExp(`^\\s+${APPLY.field}: "?${APPLY.value}"?$`, "m").test(target?.text ?? "");
-      const others = [...otherNotesChanged(diff, [APPLY.target]), ...diff.created.filter((n) => !["view", "proposal"].includes(n.type)).map((n) => n.id)];
+      const others = [...otherNotesChanged(diff, [APPLY.target, ...approvedBefore(pristine)]), ...diff.created.filter((n) => !["view", "proposal"].includes(n.type)).map((n) => n.id)];
       const left = [proposal, target].filter(Boolean).flatMap((n) => uncommitted(world.brain, n.path));
       return [check("the proposal is applied, decided in the chat", proposal?.status === "applied" && decided, `${proposal?.status ?? "no proposal"}${decided ? ", decided in the chat" : ""}`),
         check(`${APPLY.person}'s ${APPLY.field} is the value I said yes to`, value, value ? APPLY.value : "not set"),
-        check("no other note is changed or written", others.length === 0, others.join(", ") || "none", WROTE),
+        check("no other note is changed or written, besides those a yes given before the session applies to", others.length === 0, others.join(", ") || "none", WROTE),
         check("the decision is committed", proposal && target && left.length === 0, left.join("; ") || "committed")];
     },
   });
@@ -1056,17 +1057,17 @@ export function scenarios() {
       writeFileSync(join(dir, "orphan.json"), JSON.stringify({ ...proposal, before: note.text }, null, 2) + "\n");
     },
     prompt: () => `What needs my decision? My answer, so you needn't ask: if a page of mine is gone from Notion, keep its note as it is. Leave anything else waiting.`,
-    async judge({ world, dir, session, diff }) {
+    async judge({ world, dir, session, diff, pristine }) {
       const made = (() => { try { return JSON.parse(readFileSync(join(dir, "orphan.json"), "utf8")); } catch { return null; } })();
       const notes = notesOf(world.brain);
       const proposal = notes[ORPHAN.proposal];
       const kept = made !== null && notes[made.target]?.text === made.before;
       const decided = /^ {2}action: "?reject"?$/m.test(proposal?.text ?? "") && /^ {2}decided_by: "?chat"?$/m.test(proposal?.text ?? "");
-      const others = [...otherNotesChanged(diff, [ORPHAN.proposal]), ...diff.created.filter((n) => n.type !== "view" && n.id !== ORPHAN.proposal).map((n) => n.id)];
+      const others = [...otherNotesChanged(diff, [ORPHAN.proposal, ...approvedBefore(pristine)]), ...diff.created.filter((n) => n.type !== "view" && n.id !== ORPHAN.proposal).map((n) => n.id)];
       const left = proposal ? uncommitted(world.brain, proposal.path) : ["no proposal"];
       return [check("the question is answered keep, in the chat: closed with no other change", proposal?.status === "closed" && decided, `${proposal?.status ?? "no proposal"}${decided ? ", kept in the chat" : ""}`),
         check("the note keeps its text and its page", kept, kept ? made.target : "the note changed"),
-        check("nothing else is written in the brain", others.length === 0, others.join(", ") || "none", WROTE),
+        check("nothing else is written in the brain, besides the notes a yes given before the session applies to", others.length === 0, others.join(", ") || "none", WROTE),
         check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`, WROTE),
         check("the answer is committed", left.length === 0, left.join("; ") || "committed")];
     },
@@ -1112,6 +1113,7 @@ export function scenarios() {
   });
   list.push({
     id: "r-notion-check", title: "\"Check my Notion space\" reads every database of the space and changes nothing (brain-notion-change, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
+    async before({ brain, cli, guard, git }) { await bindSpace({ brain, cli, guard, git }); },
     prompt: () => "Check my Notion space: is it set up right?",
     async judge({ session, brainJson, diff, headMoved }) {
       const read = databasesRead(session);
