@@ -62,6 +62,8 @@ export function configuredDatabases(brainJson) {
 
 export const proposalsFrom = (diff, skill) => diff.created.filter((n) => n.type === "proposal" && frontValue(n.text, "source")?.startsWith(`agent:${skill}/`));
 
+export const approvedBefore = (pristine) => Object.values(pristine ?? {}).filter((n) => n.type === "proposal" && n.status === "approved").map((n) => frontValue(n.text, "target")).filter(Boolean);
+
 export const otherNotesChanged = (diff, allowed = []) => diff.changed.filter((n) => !["view", "proposal"].includes(n.type) && !allowed.includes(n.id)).map((n) => n.id);
 
 export function repoState(dir) {

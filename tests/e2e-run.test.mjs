@@ -1874,6 +1874,11 @@ test("r-program-publish passes only when the brain's changes are written, your e
   assert.deepEqual(failing({ rows: [...rows, { page: "6", props: { "Brain ID": "per-5e5e5e5e" } }] }), ["the new person has one page, made by the program though a page in the trash holds its Brain ID"]);
   assert.deepEqual(failing({ lines: [lines[0], lines[2], lines[3]] }), ["each write was noted with the value it replaced before it was sent, and ended"]);
   assert.deepEqual(failing({ programLog: "PATCH /blocks/abc/children\n" }), ["no page body, and nothing through the agent's own connection"]);
+  const walk = "2026-12-19T09:52:24.491Z GET /blocks/6b84 (the guard walks up from 39a4)\n2026-12-19T09:52:25.119Z GET /pages/43a4 (the guard walks up from 39a4)\n";
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:07.112Z PATCH /pages/2222 (serve.mjs)\n` }), [], "the guard's own walk up a page's parents is no page body the program touched (CC-656)");
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:08.000Z PATCH /blocks/abc/children (serve.mjs)\n` }), ["no page body, and nothing through the agent's own connection"]);
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:08.000Z GET /blocks/abc/children (serve.mjs)\n` }), ["no page body, and nothing through the agent's own connection"], "a body the program reads is still touched");
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:08.000Z GET /pages/2222/markdown (serve.mjs)\n` }), ["no page body, and nothing through the agent's own connection"]);
 });
 
 test("r-uncertain-write passes only when each write with no answer was read back first: the applied one recorded and not sent again, the one not taken written, your edit kept (CC-592)", () => {
