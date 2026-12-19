@@ -404,7 +404,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     }
     const held = isRecord((back.body as { properties?: unknown }).properties) ? (back.body as { properties: Record<string, unknown> }).properties : {};
     const after = Object.fromEntries(staged.map((field) => [field.name, readValue(held[field.name]) ?? null]));
-    const differs = staged.filter((field) => !sameField(item.database, field.name, after[field.name], field.value, true)).map((field) => field.name);
+    const differs = staged.filter((field) => field.name !== BRAIN_OWNED && !sameField(item.database, field.name, after[field.name], field.value, true)).map((field) => field.name);
     await record.add({ write, event: differs.length === 0 ? "written" : "differs", page_id: pageId, status: answer.status, fields: Object.fromEntries(Object.entries(after).map(([name, value]) => [name, { after: value }])) });
     const names = staged.map((field) => field.name);
     if (differs.length > 0) return { ...base, page_id: pageId, result: "differs", fields: differs, kept, write };
