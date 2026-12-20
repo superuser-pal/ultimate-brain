@@ -194,6 +194,25 @@ test("task clean removes merged task worktrees and keeps open, fresh and dirty o
   assert.match(run("task.mjs", ["clean", "CC-1"], { root }).stderr, /Usage/);
 });
 
+test("task start --codex makes a codex/ branch for a CC row, and done removes it once merged (decision 0171)", (t) => {
+  const { parent, root, path } = taskRepository("### CC-1 · Built by Codex · `todo`\n**Release:** 1.2.0\n");
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const started = run("task.mjs", ["start", "CC-1", "--codex"], { root, env: { PATH: path } });
+  assert.equal(started.status, 0, started.stderr);
+  const worktree = join(parent, "ub-CC-1");
+  assert.equal(command(worktree, ["branch", "--show-current"]).trim(), "codex/CC-1-built-by-codex");
+  assert.match(readFileSync(join(worktree, "build/TASKS.md"), "utf8"), /CC-1 · Built by Codex · `in progress`/);
+  command(worktree, ["commit", "-qam", "CC-1: work"]);
+  command(root, ["merge", "--no-ff", "-m", "Merge CC-1", "codex/CC-1-built-by-codex"]);
+  command(root, ["push", "origin", "main"]);
+  command(root, ["fetch", "-q", "origin"]);
+  const done = run("task.mjs", ["done", "CC-1"], { root, env: { PATH: path } });
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(existsSync(worktree), false);
+  assert.match(run("task.mjs", ["start", "CC-2", "--codex", "yes"], { root, env: { PATH: path } }).stderr, /Usage/);
+  assert.match(run("task.mjs", ["done", "CC-1", "--codex"], { root, env: { PATH: path } }).stderr, /Usage/);
+});
+
 test("task start --resume continues an in-progress task whose branch merged, and only that (CC-199)", (t) => {
   const { parent, root, path } = taskRepository("### CC-1 · Half built · `in progress`\n**Release:** 1.2.0\n\n### CC-2 · Fresh · `todo`\n**Release:** 1.2.0\n\n### CC-3 · Waiting · `review`\n**Release:** 1.2.0\n\n### CC-4 · Open · `in progress`\n**Release:** 1.2.0\n");
   t.after(() => rmSync(parent, { recursive: true, force: true }));
