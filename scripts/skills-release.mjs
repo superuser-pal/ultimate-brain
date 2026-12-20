@@ -206,7 +206,7 @@ export async function publishSkills({ dir, io }) {
     }
   }
   const missing = [];
-  if (!(await io.npmHas(record.product))) missing.push(`npm ultimate-brain@${record.product}`);
+  if (!(await io.npmHas(record.product))) missing.push(`npm ${io.packageName}@${record.product}`);
   if (!(await io.productTag(`v${record.product}`))) missing.push(`product tag v${record.product} on origin`);
   if ((await io.publicTag(record.tag)) !== record.target) missing.push(`public tag ${record.tag}`);
   const after = await io.release(record.tag);
@@ -214,7 +214,7 @@ export async function publishSkills({ dir, io }) {
   return { complete: missing.length === 0, steps, missing, record };
 }
 
-export function ghIo({ product, run, remote }) {
+export function ghIo({ product, packageName, run, remote }) {
   const owner = product.split("/")[0];
   const repo = `${owner}/${PUBLIC_NAME}`;
   const api = (path) => {
@@ -227,6 +227,7 @@ export function ghIo({ product, run, remote }) {
   };
   const decode = (content) => Buffer.from(content ?? "", "base64").toString("utf8");
   return {
+    packageName,
     remote: remote ?? `https://github.com/${repo}.git`,
     async releases() {
       const result = run("gh", ["api", "--paginate", "--slurp", `repos/${repo}/releases?per_page=100`]);
@@ -273,7 +274,7 @@ export function ghIo({ product, run, remote }) {
       if (!result.ok) throw new Error(result.message);
     },
     async npmHas(version) {
-      return run("npm", ["view", `ultimate-brain@${version}`, "version"]).stdout === version;
+      return run("npm", ["view", `${packageName}@${version}`, "version"]).stdout === version;
     },
     async productTag(tag) {
       const result = run("git", ["ls-remote", "--tags", "origin", `refs/tags/${tag}`]);

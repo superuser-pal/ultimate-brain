@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { changeKind, chooseVersion, nameClashes, publicReleases, publishSkills } from "../scripts/skills-release.mjs";
+import { changeKind, chooseVersion, ghIo, nameClashes, publicReleases, publishSkills } from "../scripts/skills-release.mjs";
 
 const SOURCE = "c".repeat(40);
 const product = (version) => `Product: ultimate-brain ${version} at ${SOURCE}`;
@@ -77,6 +77,7 @@ function fakeIo(world = {}) {
   const state = { tag: null, release: null, npm: true, productTag: true, writes: [], ...world };
   return {
     state,
+    packageName: "ultimate-brain",
     async publicTag() { return state.tag; },
     async pushTag({ tag }) { if (state.pushFails) throw new Error("push refused"); state.writes.push(`push ${tag}`); state.tag = RECORD.target; },
     async release() { return state.release; },
@@ -134,4 +135,18 @@ test("a retry refuses a record whose tarball is gone or changed", async (t) => {
   await assert.rejects(publishSkills({ dir, io: fakeIo() }), /the prepared tarball ultimate-brain-skills-1\.19\.0-rc\.1\.tar\.gz is missing or changed/);
   rmSync(join(dir, "record.json"));
   await assert.rejects(publishSkills({ dir, io: fakeIo() }), /no prepared skills release at/);
+});
+
+test("publication reads npm under the package name it is given", async (t) => {
+  const calls = [];
+  const run = (program, args) => {
+    calls.push([program, ...args].join(" "));
+    if (program === "npm") return { ok: true, stdout: args[1] === "example-brain@0.23.0-rc.1" ? "0.23.0-rc.1" : "", message: "" };
+    return { ok: true, stdout: "", message: "" };
+  };
+  const io = ghIo({ product: "example/ultimate-brain", packageName: "example-brain", run, remote: "unused" });
+  assert.equal(await io.npmHas("0.23.0-rc.1"), true);
+  assert.deepEqual(calls, ["npm view example-brain@0.23.0-rc.1 version"]);
+  const result = await publishSkills({ dir: prepared(t), io: { ...fakeIo({ npm: false }), packageName: "example-brain" } });
+  assert.ok(result.missing.includes("npm example-brain@0.23.0-rc.1"), result.missing.join("; "));
 });
