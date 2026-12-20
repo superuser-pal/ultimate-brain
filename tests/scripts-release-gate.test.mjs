@@ -88,10 +88,11 @@ test("the release gate refuses an unavailable source as status unknown", async (
   assert.match(result.stderr, /skills integration status unknown \(GET \/repos\/example\/ultimate-brain-skills\/commits\/main: HTTP 503\)/);
 });
 
-test("the release gate refuses a package snapshot that is invalid or whose range excludes the version", async (t) => {
+test("the release gate refuses a package snapshot that is invalid, whose range excludes the version, or that is the development build", async (t) => {
   for (const [snapshot, broken, message] of [
     [VENDORED, true, /the package snapshot is invalid \(manifest-missing\)/],
     [{ name: "ultimate-brain-skills", version: "1.0.0", cli: ">=0.8.0 <0.9.0", commit: sha("m1") }, false, /the package snapshot ultimate-brain-skills 1\.0\.0 excludes 0\.9\.0 \(>=0\.8\.0 <0\.9\.0\)/],
+    [{ name: "ultimate-brain-skills", version: "0.0.0-local", cli: ">=0.9.0 <0.10.0", commit: sha("m1") }, false, /the package snapshot is the development build ultimate-brain-skills 0\.0\.0-local: a release publishes a build of brain\//],
   ]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -84,6 +84,7 @@ export function releaseSnapshotProblems(root, version) {
   if (check.reason !== null) return [`the package snapshot is invalid (${check.reason})`];
   const { name, version: snapshotVersion, cli } = check.manifest;
   if (!satisfies(version, cli)) return [`the package snapshot ${name} ${snapshotVersion} excludes ${version} (${cli})`];
+  if (snapshotVersion === "0.0.0-local") return [`the package snapshot is the development build ${name} ${snapshotVersion}: a release publishes a build of brain/ (spec/skills-delivery.md §10.7)`];
   return [];
 }
 
