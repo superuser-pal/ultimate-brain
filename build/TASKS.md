@@ -140,7 +140,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 |---|---|---|---|---|
 | CC-534 | Plan 0.23.0 after its scope review | this plan, roadmap, decision 0172 | first, after 0.22.0 is released | `done` (#799) |
 | CC-664 | Specify the product-owned skills delivery before moving its source | `spec/skills-delivery.md`, this plan | after CC-534, before CC-642 | `done` (#800) |
-| CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md`, `eval/e2e/` | after CC-664 merges, before any 0.23.0 row changes a skill | `todo` |
+| CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `todo` |
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `todo` |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
 | CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `todo` |
