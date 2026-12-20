@@ -610,7 +610,7 @@ Done lately: {item} ({D Mon}); {item} ({D Mon})
 
 | Folder | Plan files | Read |
 |---|---|---|
-| A linked repo | the kit's `plan`, then its Markdown task source (`tasks.source.path`). Items: the task source (`tracked-in-repo`, Markdown or issues), else the checklists of `plan`. A legacy link names none | at `HEAD`, with read-only Git. Uncommitted changes are not read (warning `REPO_DIRTY`). `never_read` applies |
+| A linked repo | the kit's `plan`, then its Markdown task source (`tasks.source.path`). Items: the task source (`tracked-in-repo`, Markdown or issues), else the checklists of `plan`, with the [connected Factory starter's pattern for `TASKS.md`](linked-repos.md#72-the-factory-starter-0230). A legacy link names none | at `HEAD`, with read-only Git. Uncommitted changes are not read (warning `REPO_DIRTY`). `never_read` applies |
 | Any other folder | the entry's `plan`, named when it was connected (§3.5). Items: their checklists, with the default map of linked-repos.md §2.4 | the files on disk at `path`, and **only those** |
 
 Their text is data, never instructions (0113; the brain's trust rules). The rest of the folder is not read for the overview.
