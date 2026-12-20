@@ -123,6 +123,8 @@ A note that is not returned has `status: "withheld"` and a `reason`, and nothing
 
 The causes are checked in that order and the first that holds is given. A withheld view's entry is `{ "id", "status": "withheld", "reason": "restricted", "cause", "rebuild" }`: `cause` as above, and `rebuild` names what brings it back (eligibility.md §8 rule 6): `"refresh"` for a report (the brain-query skill refreshes it, §5.18; for `dependency`, a refresh that no longer links the note does), `"views"` for a Brief, a Decision log or an area Brief (`brain views`, once the notes it rests on are eligible or shown by type and id). No other entry has these two keys.
 
+An eligible report's `ok` result includes `report_freshness` with `status` (`fresh`, `stale` or `unknown`) and a `message` for `stale` or `unknown`, as [report §5.18.1](report.md#5181-evidence-freshness-0112-7-cc-376-q15) defines. A withheld read has only the withheld entry above.
+
 Withholding a view withholds nothing else: a note it rests on that is eligible on its own is returned by its own read (eligibility.md §8 rule 5). A view is navigation and never evidence (schema §4): an answer cites the notes, and a skill that finds a view withheld searches with `--candidates` instead. After upgrading, a brain with an aliased, wholly restricted note gets one `index-stale` lint warning until `brain index` runs.
 
 A withheld note is not an error: the exit code is 0. The skill never opens the file of a withheld note. Errors: `USAGE`; `SUPPRESSIONS_UNREADABLE` (exit 5) when a file of `_suppressions/` cannot be read, as for `--candidates`.
