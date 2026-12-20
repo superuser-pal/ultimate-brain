@@ -257,10 +257,11 @@ export function guardPath(root, after, review) {
   });
 }
 
-export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n", body = "- [x] checked", review = '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]', base = "main", history = "", checks = "test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\ntest-macos\\tcompleted\\tsuccess\\n" } = {}) {
+export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n", body = "- [x] checked", review = '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]', base = "main", history = "", checks = "test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\ntest-macos\\tcompleted\\tsuccess\\n", branch = "codex/CX-1-one" } = {}) {
+  const id = /^\w+\/(\w+-\d+)-/.exec(branch)[1];
   return fakeCommands(root, {
     gh: `case "$1 $2" in
-      "pr view") printf '%s' '{"baseRefName":"${base}","headRefName":"codex/CX-1-one","headRefOid":"abcdef0","title":"CX-1: One","body":"${body}"}' ;;
+      "pr view") printf '%s' '{"baseRefName":"${base}","headRefName":"${branch}","headRefOid":"abcdef0","title":"${id}: One","body":"${body}"}' ;;
       "repo view") printf owner/repo ;;
       "api repos/owner/repo/contents/build/TASKS.md?ref=abcdef0") printf '%s' '${taskRows(task)}' ;;
       "api repos/owner/repo/contents/build/HISTORY.md?ref=abcdef0") ${history === "" ? "echo 'gh: Not Found (HTTP 404)' >&2; exit 1" : `printf '%s' '${taskRows(history)}'`} ;;
