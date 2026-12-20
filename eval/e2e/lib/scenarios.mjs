@@ -29,6 +29,7 @@ import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
+import { endToEndSetup, installedOf } from "./setup-path.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -162,9 +163,17 @@ export function scenarios() {
       return out;
     },
   });
+  const setupJudge = async ({ ctx, guard, server, dir }) => endToEndSetup({
+    installed: installedOf(server), dir,
+    space: { databases: ctx.state.databases, templateVersion: ctx.spaceVersion, reach: async (id) => { try { return Boolean((await guard.call("GET", `/databases/${id}`, undefined, "setup check"))?.id); } catch { return false; } } },
+  });
   list.push({
-    id: "setup-copy", title: "Setup on a fresh duplicate of the published template", run: "agent", cwd: "brain", setupCopy: true,
-    prompt: () => "Set up my brain.", async judge() { return []; },
+    id: "setup", title: "Setup from the installed package to the first answer, on the test space with its existing connection, stopped and resumed after each step (CC-594)", run: "none", since: "0.23.0",
+    judge: setupJudge,
+  });
+  list.push({
+    id: "setup-copy", title: "Setup's path and checks on a fresh duplicate of the published template", run: "none", setupCopy: true,
+    judge: setupJudge,
   });
   for (const pack of ["pack-meetings", "pack-documents", "pack-captures", "pack-changed", "pack-clean"]) {
     list.push({
