@@ -157,7 +157,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `todo` |
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `todo` |
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
-| CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
+| CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `done` (#809) |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
@@ -367,7 +367,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - A planted fault makes each scenario fail.
 - The test space returns to its seed. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-594 · Setup is proven from installation to the first answer (AR-15) · `in progress`
+### CC-594 · Setup is proven from installation to the first answer (AR-15) · `done` (#809)
 **Release:** 0.23.0
 **Changelog:** development only: a test follows a new user from installation to a first saved note and a first answer on macOS and Windows, stopping and resuming on the way.
 **Output:** The `setup-copy` scenario cannot pass because its `judge` returns no checks, and `runOk` requires at least one, so setup has no proof from the end-to-end run. Give it positive checks on state for each step, which are a clean installation of the published package form, configuration, the Notion connection, a first capture and a first answer that finds it. Add an interruption and a resume. `runOk` still rejects an empty result. The steps without Notion run in CI on both systems. In an ordinary functional run the connected steps use the maintained setup and connect path against the kept test space and its existing connection, and need no fresh copy of the template. `--setup-copy` stays for a release that changes setup, as `docs/releasing.md` says, and uses the same checks.
