@@ -359,8 +359,8 @@ Claude Code and Codex both ran the four read commands through isolated native se
 
 ### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `done` (#806)
 **Release:** 0.23.0
-**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session and on a schedule, and checks that nothing is lost or made twice.
-**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents. The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
+**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session with you and in one told nobody is there to answer, and checks that nothing is lost or made twice.
+**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents; unattended is a session told nobody is there to answer, as `catch-up-unattended` runs it, not a launch by the scheduler (`brain run-due`), which this row doesn't exercise. Whether unattended Codex is validated is decided from the functional test (AR-09, CC-534). The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
 **Acceptance:**
 - The PR has a table of the sixteen combinations, each with its scenario.
 - On 0.23.0's candidate each combination ends with no duplicate, no overwritten newer value and no false completion, and the attended and unattended results agree.
