@@ -379,7 +379,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - The path runs on macOS and Windows. Any help a person gave is recorded with the step, and a step that wasn't run on one system is named.
 - `npm test`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
 
-**Questions for the owner (from the build):** (1) a declined setup report leaves nothing on state, since spec/setup.md §3 step 5 offers it "if it was never offered" and no `setup` line records the offer: a `report=declined|sent` key on the `finished` line (recommended), a `report` step, or the skill's wording alone. (2) An agent-driven "set up my brain" can't pass in the run's sandbox, which has no signed-in `gh` for the backup, and a bare duplicate fails the seed check: `setup-copy` runs the no-model path for 0.23.0 (recommended), and a session that answers the whole setup in one prompt with a pre-made private backup is proposed at the next planning session.
+**Decided (the coordinator, 2026-12-20, from the build's two questions):** (1) the answer to the setup report's offer goes on the `finished` line as `report=sent` or `report=declined`, which `brain status` gives as `setup.report`, and a set answer is not offered again in that setup (spec/setup.md §3 step 5, §4.1, §12; cli.md §5.2). (2) 0.23.0 proves setup with the no-model path; an agent-driven "set up my brain" isn't part of this proof, since the run's sandbox has no signed-in `gh` for the backup and a bare duplicate fails the seed check.
 
 ### CC-595 · Each supported connector works from first pull to recovery in both agents (AR-18) · `todo`
 **Release:** 0.23.0
