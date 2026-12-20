@@ -144,7 +144,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `todo` |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
 | CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `done` (#802) |
-| CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `todo` |
+| CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `done` (#805) |
 | CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `todo` |
 | U-50 | The factory starter in your next repo | a new repo of yours | after 0.23.0 is released | author's task |
 | CC-473 | Where things go: the contract, the rules block, the migration and the skills | `spec/`, `docs/notion-space-design.md`, `notion/`, `templates/brain/AGENTS.md`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-534 | `todo` |
@@ -273,7 +273,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 
 **Author answers (2026-12-20).** Heading and statuses — “Use the recommended format and statuses” (`FT-1`-style id, title and backticked status in a level-three heading, with `todo`, `in progress`, `review`, `done` and `dropped`). PR template — “Use that template” (`.github/pull_request_template.md`, Output and Acceptance, one evidence-backed tick per criterion). Connected workflow — “Keep intent in Notion and the detailed plan in TASKS.md” (connected kit with the Notion source and `TASKS.md` in `plan`). Existing repos — “Keep the link flow and document the format”.
 
-### CC-416 · The factory starter: the CLI, its files and the guide lines (0117 §1 to §3) · `in progress`
+### CC-416 · The factory starter: the CLI, its files and the guide lines (0117 §1 to §3) · `done` (#805)
 **Release:** 0.23.0
 **Changelog:** `brain repo new --starter factory` starts a repo where agents build, with a task file that says what each task produces, how it is accepted and where work stopped.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
