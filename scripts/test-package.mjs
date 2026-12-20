@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
+import { checkSetupPath } from "./package-setup-path.mjs";
 import { checkUpgradeGit } from "./package-upgrade-git.mjs";
 
 const run = promisify(execFile);
@@ -129,6 +130,7 @@ try {
   assert.deepEqual(JSON.parse(started.stdout).data.files, [".gitignore", "AGENTS.md", "CLAUDE.md", "README.md", "TASKS.md", "brain-kit.json", "decisions/_template.md", "docs/README.md"]);
   assert.equal(await readFile(join(temp, "starter", "brain-kit.json"), "utf8"), written);
   for (const line of await checkUpgradeGit(installed, join(temp, "upgrade-git"))) process.stdout.write(`${line}\n`);
+  for (const line of await checkSetupPath(installed, join(temp, "setup-path"), packedVersion)) process.stdout.write(`${line}\n`);
   process.stdout.write("Packed CLI initializes, pins, lints and upgrades a brain successfully.\n");
   process.stdout.write(`Checked ${published === undefined ? "this checkout's" : "the published"} ultimate-brain@${packedVersion} on ${process.platform} (${packed.integrity}).\n`);
 } finally {
