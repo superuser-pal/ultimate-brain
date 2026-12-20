@@ -396,6 +396,7 @@ It covers every row of this release and the review's findings to date. It also r
 - Relative links resolve from TASKS.md and HISTORY.md.
 - `eval/e2e/history/0.22.0.json` is the output of `history.mjs` for the three runs the release used, oldest first, and holds no path, id or reply.
 - The Output says what the runs measured of CC-636's fix, gives the package check's result on each platform, and names the Windows check of 0.22.0 as pending.
+- `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
