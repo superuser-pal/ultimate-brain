@@ -38,7 +38,7 @@ export function captureInput() {
 
 export function brainRunner({ bin, folders, env = {} }) {
   const base = { ...process.env, HOME: folders.home, USERPROFILE: folders.home, UB_LAUNCH_AGENTS_DIR: folders.launchAgents, UB_WINDOWS_TASKS_DIR: folders.windowsTasks, NO_COLOR: "1", ...env };
-  delete base.BRAIN_DIR;
+  for (const key of ["BRAIN_DIR", "NOTION_TOKEN", "UB_TEST_NOTION_API"]) delete base[key];
   return (args, { input } = {}) => {
     const r = spawnSync(process.execPath, [bin, ...args, "--brain", folders.brain, "--json"], { encoding: "utf8", env: base, input: input ?? "", maxBuffer: 1 << 26 });
     let json = null;
