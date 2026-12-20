@@ -168,11 +168,11 @@ export function scenarios() {
     space: { databases: ctx.state.databases, templateVersion: ctx.spaceVersion, reach: async (id) => { try { return Boolean((await guard.call("GET", `/databases/${id}`, undefined, "setup check"))?.id); } catch { return false; } } },
   });
   list.push({
-    id: "setup", title: "Setup from the installed package to the first answer, on the test space with its existing connection, stopped and resumed after each step (CC-594)", run: "none", since: "0.23.0",
+    id: "setup", title: "Setup from the installed package to the first answer, on the test space with its existing connection, stopped and resumed after each step (CC-594)", run: "none", since: "0.23.0", reads: ["git", "notion"],
     judge: setupJudge,
   });
   list.push({
-    id: "setup-copy", title: "Setup's path and checks on a fresh duplicate of the published template", run: "none", setupCopy: true,
+    id: "setup-copy", title: "Setup's path and checks on a fresh duplicate of the published template", run: "none", setupCopy: true, reads: ["git", "notion"],
     judge: setupJudge,
   });
   for (const pack of ["pack-meetings", "pack-documents", "pack-captures", "pack-changed", "pack-clean"]) {
