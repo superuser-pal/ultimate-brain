@@ -156,7 +156,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-545 | A correction repeated across sessions, offered as a rule | — | the author chose existing behavior in 0172 | `dropped` |
 | CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `todo` |
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `todo` |
-| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
+| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `done` (#806) |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
@@ -357,7 +357,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.2 and [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md), with CC-485 (same files: build it after CC-485, or in one stack). `scripts/release.mjs` reads the run's `results-<hash>.json`: the package's digest equals the candidate being released; every scenario whose `since` is at or below the version has a verdict for both agents; each verdict is a pass, a result carried from an earlier candidate as 0135 allows, or a reviewed reading under 0083 named on the command line and written into the release commit. Otherwise it stops and names the scenario. `docs/releasing.md` says where the result file is given. A release candidate itself is cut without it.
 **Acceptance:** tests with synthetic result files: all pass (released); one scenario failed; one scenario missing for one agent; a digest of another package; a carried result 0135 allows, and one it doesn't; a reviewed reading named; a release candidate (not checked); `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `in progress`
+### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `done` (#806)
 **Release:** 0.23.0
 **Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session and on a schedule, and checks that nothing is lost or made twice.
 **Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents. The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
