@@ -249,6 +249,23 @@ The answer to the check `memory-old` (cli/key-layer.md §5.55.2) when nothing ch
 - **What it leaves:** the memory's `summary`, body, reach, `sources` and `confidence`. Confirming changes no word and, as approval, no `confidence` (§2.2). An `add_to_note` isn't used: it would add a line to the memory's own text at each yes.
 - **Committed** as §3.3 says, with the message `memory: still true: <title>`.
 
+### 6.5 Retirement review (0.23.0)
+
+Decision [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) amends [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. Weekly's aggregate (§19) and “review my memories” in an attended session use the same local check over current eligible memories (§2) from the brain's own caller. A narrower caller never gains access to memories outside its reach. A memory is one candidate when either condition holds:
+
+- **No delivery recorded for at least 90 days.** Use this computer's delivery history (§9). Both the history and the memory's original creation date must go back at least 90 days. Use the latest recorded load or search day across both kinds. When the file covers the period and names neither kind for the memory, no delivery was recorded in that period. New, missing, unreadable or reset tracking, or a memory too new to have the required coverage, gives no inactivity candidate. Say “no delivery recorded”, since the counter never establishes actual use or lack of use.
+- **An explicit review date has passed.** The date belongs to the memory and only the user sets it. There is no default. This condition is evaluated even if no delivery history exists. Compare UTC calendar dates, as in §9.
+
+A project's archival, when known and eligible to mention, is context for the session, distinct from either qualifying reason. Archive status alone creates no retirement candidate. A memory meeting both conditions appears once, with both reasons. A keep pause suppresses both reasons for 30 calendar days unless the user initiates a separate explicit decision about that memory.
+
+Only the eligible count goes to the weekly plan and [row](weekly-review.md#19-memories-to-review-0230-0172-cc-544). No candidate list is stored by an unattended run, published, or written as a pending proposal. In the session, retrieve candidate information through the governed memory read. Show each eligible candidate's wording and reason, and ask which to retire, keep or leave for later. The delivery file remains out of agent output as in §9.2. The session can describe the reason without showing telemetry records. The user may set, change or remove their explicit review date there. Each mutation follows the attended version check below.
+
+- **Retire:** only the user's explicit agreement for that version archives the memory. Reuse §6.2's attended memory-write, commit and archive path, leaving its ID, file, content and reach intact. Record the retirement date and set `lifecycle: archived`. There is no successor relation for retirement. Current recall excludes it immediately. An explicit historical read can return it with its retirement label, subject to the same reach and exclusion rules. The memory stays private and in Git.
+- **Keep:** record a private pause until the UTC date 30 days after the decision. It affects reminders only. The memory stays eligible and the explicit review date stays as the user set it.
+- **Later or no answer:** write nothing.
+
+Before recording a decision, re-read eligibility and the memory version and recheck the candidate and any keep pause against current state. If the version changed, show the current eligible memory and ask for fresh agreement. If it is no longer a candidate, say so and make no retirement write. Apply the mutation against the checked version so a concurrent edit cannot inherit that agreement. A retry of an already recorded decision adds no second retirement or extended pause. The path never writes a memory or its details to Notion and never changes “My rules”.
+
 ## 7. Agents and opt-in
 
 | | Claude Code | Codex |
