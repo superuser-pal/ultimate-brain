@@ -7,6 +7,9 @@ import { test } from "node:test";
 
 import { buildSnapshot, checkCopy, readSource, replaceCopy, resolveInput } from "../scripts/skills-snapshot.mjs";
 import { computeIntegrity, serializeManifest, sha256 } from "../src/lib/skills-snapshot.ts";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const REPO = join(import.meta.dirname, "..");
 const SCRIPT = join(REPO, "scripts", "skills-snapshot.mjs");
