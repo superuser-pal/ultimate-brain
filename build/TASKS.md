@@ -367,7 +367,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - A planted fault makes each scenario fail.
 - The test space returns to its seed. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-594 · Setup is proven from installation to the first answer (AR-15) · `todo`
+### CC-594 · Setup is proven from installation to the first answer (AR-15) · `in progress`
 **Release:** 0.23.0
 **Changelog:** development only: a test follows a new user from installation to a first saved note and a first answer on macOS and Windows, stopping and resuming on the way.
 **Output:** The `setup-copy` scenario cannot pass because its `judge` returns no checks, and `runOk` requires at least one, so setup has no proof from the end-to-end run. Give it positive checks on state for each step, which are a clean installation of the published package form, configuration, the Notion connection, a first capture and a first answer that finds it. Add an interruption and a resume. `runOk` still rejects an empty result. The steps without Notion run in CI on both systems. In an ordinary functional run the connected steps use the maintained setup and connect path against the kept test space and its existing connection, and need no fresh copy of the template. `--setup-copy` stays for a release that changes setup, as `docs/releasing.md` says, and uses the same checks.
