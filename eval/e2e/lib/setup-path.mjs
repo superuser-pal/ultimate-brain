@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-export const SETUP_STEPS = ["install", "configure", "connect", "capture", "answer", "schedule"];
+export const SETUP_STEPS = ["install", "configure", "connect", "capture", "answer", "schedule", "report"];
 export const NEEDS_NOTION = new Set(["connect"]);
 export const NOT_IN_CI = "not run: it needs Notion, so only the end-to-end run proves it, against the kept test space";
 
@@ -126,6 +126,10 @@ export function setupPath({ folders, run, installed, version, space = null }) {
       await must(run(["log", "setup", "-", "step=schedule", "result=declined"]), "brain log setup schedule");
       commit(folders, "setup: no schedule");
     },
+    async report() {
+      await must(run(["log", "setup", "-", "step=finished", "result=done", "report=declined"]), "brain log setup finished");
+      commit(folders, "setup: finished, the report not sent");
+    },
   };
 
   const checks = {
@@ -203,6 +207,14 @@ export function setupPath({ folders, run, installed, version, space = null }) {
     },
   };
 
+  checks.report = async () => {
+    const s = existsSync(folders.brain) ? await status() : null;
+    const lines = linesOf(folders.brain, "finished");
+    return [
+      check("the declined setup report is recorded once, on the finished line", lines.length === 1 && / report=declined/.test(lines[0]), `${lines.length} finished lines`),
+      check("a resumed setup doesn't offer the setup report again", s?.setup?.report === "declined" && s?.setup?.finished === true, `report ${s?.setup?.report ?? "?"}, finished ${s?.setup?.finished ?? "?"}`),
+    ];
+  };
   const passes = async (step, given) => (await checks[step](given)).every((c) => c.ok);
   return { acts, checks, passes, status };
 }

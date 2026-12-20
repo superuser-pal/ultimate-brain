@@ -74,7 +74,7 @@ test("the connect step's writes are taken for every database the test space has 
   assert.equal((await path.status()).setup.next, "owner_person");
 });
 
-test("stopped after each step and resumed, setup ends with one note, one declined schedule and nothing scheduled", async () => {
+test("stopped after each step and resumed, setup ends with one note, one declined schedule, nothing scheduled and one declined report", async () => {
   for (const stopAfter of SETUP_STEPS.filter((s) => !NEEDS_NOTION.has(s))) {
     const out = await stopAndResume({ make: make(), stopAfter, skip: NEEDS_NOTION });
     assert.ok(out.length > 0, stopAfter);
