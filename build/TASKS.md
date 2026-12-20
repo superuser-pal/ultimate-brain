@@ -493,7 +493,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Reproduce the actual Markdown reader response with synthetic text, including the leaked toggle, and clarify the portable-text conversion contract or skill reference. Keep readable content and required blank lines, and preserve the original source path and permissions. Reuse the existing conversion step before considering another parser. Only a fact requiring hosted Notion uses the existing guarded Scratch path.
 **Acceptance:** A fixture and the existing scenario keep the toggle's text while excluding the renderer tag; no content is ingested or written by this read. A regular Markdown page still reads correctly. Script, leak and PR format checks pass.
 
-### CC-663 · Recover a rollback to 0.21.0 after saving 0.22.0 Notion settings · `todo`
+### CC-663 · Recover a rollback to 0.21.0 after saving 0.22.0 Notion settings · `in progress`
 **Release:** 0.23.0
 **Changelog:** The rollback guide shows how to safely return to 0.21.0 after saving Notion settings that version cannot read.
 **Found by:** [#787](https://github.com/superuser-pal/ultimate-brain/issues/787). The published 0.21.0 schema rejects the `notion.token` and `notion.properties` settings written by 0.22.0. Removing the token alone can leave a workspace with a saved properties mapping unable to start.
