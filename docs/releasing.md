@@ -168,7 +168,7 @@ On macOS the run keeps the Mac from idle-sleeping while it lives (`caffeinate -i
 
 The whole run takes about 1.8 hours of wall time. Add `--setup-copy` only when the release changes setup (spec/setup.md, the setup skill or the template's First things first; 0118 §7): setup's scenario then runs on one fresh duplicate of the published template, made once on the candidate and trashed after. No other copy is made.
 
-*Reading it.* Exit 0 means every scenario passed in both agents: go to step 5. Exit 1 means at least one failed: step 4. The results are `results-<hash>.md` and `.json` in `--out`, one per package hash: every scenario with its verdict per agent, every run's checks, each failure with the state it read, and what is reported. The no-file-read and isolation checks (spec/eligibility.md §12) run on every agent session and are part of each scenario's verdict. **Reported, never a gate:** memory-0.12's scorer, with CC-413's `LEADS_ABSENT` rule and the CC-223 denial cue; `--memory-native`, the native harness on the same package; and a scenario on a package older than the version it blocks from (`blockingSince`): `memory-before-nothing` blocks from 0.19.0, and on an older package it is listed only. Keep the run folder: nothing of it is committed, and [the history file](#the-history) is written from it.
+*Reading it.* On a release's first candidate, which always gets the whole run (0135 §1), exit 0 means every scenario passed in both agents: go to step 5. On a later candidate, run with `--after` ([step 4](#step-4)), exit 0 means every scenario of the plan has a pass in each agent, either on this candidate or carried from the earlier candidate its verdict names, and that no fix since then touches a carried one: go to step 5. Exit 1 means at least one failed, or a scenario that had to run again didn't: step 4. The results are `results-<hash>.md` and `.json` in `--out`, one per package hash: every scenario with its verdict per agent, every run's checks, each failure with the state it read, and what is reported. The no-file-read and isolation checks (spec/eligibility.md §12) run on every agent session and are part of each scenario's verdict. **Reported, never a gate:** memory-0.12's scorer, with CC-413's `LEADS_ABSENT` rule and the CC-223 denial cue; `--memory-native`, the native harness on the same package; and a scenario on a package older than the version it blocks from (`blockingSince`): `memory-before-nothing` blocks from 0.19.0, and on an older package it is listed only. Keep the run folder: nothing of it is committed, and [the history file](#the-history) is written from it.
 
 `release.mjs` doesn't read the results file, so never run step 5 before the run has passed on the candidate. A check of the results file by `release.mjs` is a follow-up, not built.
 
@@ -206,7 +206,34 @@ On Windows, the same options with the paths and the token of step 3's command. I
 
 **The list.** Any other failure doesn't stop the release. Add one comment per release to [the list, issue #605](https://github.com/superuser-pal/ultimate-brain/issues/605), with a line for each failure: its scenario, its package (version and hash) and the state it read. The results give each line in that form. The issue is public: take out every Notion id, link, local path and account name first. CC-534 triages the list before 0.23.0's first candidate: each line becomes a task of 0.23.0 or is closed with its reason (0144 §4).
 
-*After the whole run.* Each failure is a task in the same release, named by its scenario and the state it read. Once it is merged, cut the next candidate (`0.19.0-rc.2`) and do step 3 again on it (part *a* only for a migration step the fix changed). A failure is never released on a reading, and running the same package again doesn't count: it has the same hash and the same results.
+*After the whole run* (decision [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md), from 0.23.0). Each failure is a task in the same release, named by its scenario and the state it read. A failure is never released on a reading. Once its fix is merged, cut the next candidate (`0.23.0-rc.2`) and do step 3 on it (part *a* only for a migration step the fix changed), but the run itself takes three sets, not the whole run (0135 §2):
+
+- every scenario without a model;
+- every scenario a fix since the last candidate touches: one that runs a skill, a command or a part of the run the fix changed. Name each before the run, with the fix it follows; it runs in both agents;
+- every scenario that failed or didn't finish on the last candidate, in the agent where it did.
+
+Give the runner the last candidate's run folder and the touched scenarios, each after its fix:
+
+```sh
+NOTION_TOKEN=… node eval/e2e/run.mjs --package 0.23.0-rc.2 --out ~/ub-e2e-runs/0.23.0-rc.2 \
+  --after ~/ub-e2e-runs/0.23.0-rc.1 --touched CC-701=catch-up-attended+weekly,CC-702=trust-publish-ask \
+  --claude-config ~/ub-assess-agents/claude --codex-home ~/ub-assess-agents/codex
+```
+
+On Windows, the same options with the paths and the token of step 3's command. The runner reads the last candidate's `results-<hash>.json`, adds its failed and unfinished scenarios and the ones without a model to those you name, and runs them by the plan's pass rules: a trust scenario still runs three times and passes at 3 of 3. Every other verdict is carried. It refuses (exit 3) a first candidate (`-rc.1`) given `--after`, a folder whose record isn't a whole run's (a part of a run, a short check), a record of another plan or another release, and a candidate that doesn't come after the one it follows.
+
+**The release's record** is the latest candidate's `results-<hash>.json` (and its `.md`), in its `--out`: it holds every scenario, not only those that ran. In the JSON, beside what step 3 lists:
+
+- `whole: true`: a whole run's record, the first candidate's or one carried forward; a run narrowed by `--scenarios`, `--only`, `--no-space` or `--break` has `whole: false` and carries nothing;
+- `after`: `{ "version", "hash", "results" }` of the candidate's record it continued, and `touched`: `{ "<task>": ["<scenario>", …] }`, the fixes and the scenarios each touches, as named;
+- per scenario and agent, a verdict with `carried_from: { "version", "hash" }` passed on that earlier candidate and was not run again; a verdict without it was judged on this record's own package (`identity.package`). A carried verdict keeps the candidate it was judged on, through every later candidate;
+- a scenario that had to run again and didn't (named, or failed before) is `incomplete`, never carried.
+
+The release passes when each scenario has passed in each agent on the latest candidate it ran on, and no fix after that candidate touches it (0135 §3). Keep every candidate's run folder.
+
+**A fix outside the package** (the runner, its checks, the reference brain) leaves the package's hash as it was, so it needs no new candidate (0135 §5): once it is merged, run the same candidate again with `--after` its own last run folder and a new `--out`, naming with `--touched` every scenario the fix touches. Its failed and unfinished scenarios run with them; the scenarios without a model don't, since the package didn't change. 0.19.0-rc.5's rerun after CC-483 was one. Running the same package again with nothing changed counts for nothing: the runner refuses `--after` on the same hash without `--touched`.
+
+A fault a fix brings into a scenario nobody named is found only by a later whole run: name generously, and the scenarios without a model run on every new candidate.
 
 *When the failure is a check's misreading.* Fix the check in its task, then read the saved run again with it: `node eval/e2e/rejudge.mjs <the run's folder>`, with no session and no call to Notion ([what it judges and what it keeps as recorded](../eval/e2e/README.md#judge-a-saved-run-again)). The new reading is evidence that the fix does what it should. It clears nothing: the scenario still runs on the next candidate.
 
