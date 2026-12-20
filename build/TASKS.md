@@ -134,6 +134,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 **Added by [0168](../decisions/0168-where-the-product-s-skills-live.md) (the author, 2026-12-17):** after CC-534, CC-664 specifies how the product delivers its own skills. CC-642 moves the brain's skills into this repository after CC-664 merges and before any row here changes a skill. From CC-642, those rows edit `brain/` where they say "the fork".
 
+**Changed by [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md) (the author, 2026-12-20).** Codex built #799 to #802 under 0171 and builds nothing more here. Claude Code builds every remaining row on a `claude/` branch, and the `pr-reviewer` passes each PR before it merges (0063, 0143). The end review before the first candidate (0171 §4) covers only those four Codex-built PRs.
+
 **Added by the architecture review (CC-579, 2026-12-16).** CC-593 to CC-597 join the functional test and its handoff. They stay in the release if the features above shrink.
 
 | Task | Work | Files | When | Status |
@@ -168,6 +170,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `todo` |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
+| CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -499,6 +502,12 @@ It covers every row of this release and the review's findings to date. It also r
 **Found by:** [#787](https://github.com/superuser-pal/ultimate-brain/issues/787). The published 0.21.0 schema rejects the `notion.token` and `notion.properties` settings written by 0.22.0. Removing the token alone can leave a workspace with a saved properties mapping unable to start.
 **Output:** Contract first. Define an attended preflight or documented recovery path, with the current compatible CLI used before downgrade and reinstalled first if the user has already downgraded. Treat both newer settings explicitly while keeping the older binary’s strict validation and preserving the backup and other configuration. Keep secrets in the existing secure store. Reuse CC-596’s rollback and restore guidance; change the CLI only if needed for a supported path.
 **Acceptance:** Synthetic fixtures prove each setting alone, both together and neither; the recovered config passes 0.21.0 validation, still has the prior supported settings, and exposes no secret. A rollback recovery scenario, `since` 0.23.0, exercises the documented path. The guide covers macOS and Windows, with native coverage recorded separately. Script, leak and PR format checks pass.
+
+### CC-665 · Claude Code builds the rest of 0.23.0 alone, with a review of each PR · `done` (#803)
+**Release:** 0.23.0
+**Changelog:** development only: Claude Code builds the rest of 0.23.0 on `claude/` branches with a `pr-reviewer` pass on each PR, and the end review covers only the four PRs Codex built (decision 0173).
+**Output:** planning only, from the author's answers of 2026-12-20 evening: decision [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md), amending 0171 §1, §3 and §4, and 0171's "Amended by" line; the "Current phase" bullets and the branch, review and PR lines of `AGENTS.md`, the "Changed by 0173" paragraph of this section, `docs/releasing.md` and `.claude/agents/pr-reviewer.md` say Claude Code builds the rest of 0.23.0. `docs/orca.md` and the PR template already agree and are unchanged. No code changes: `reviewersFor` in `scripts/common.mjs` keeps 0171 §2's rule for a `codex/` branch.
+**Acceptance:** 0173 quotes the author's answers and states that Codex builds nothing more in 0.23.0, that Claude Code builds every remaining task on a `claude/` branch with a `pr-reviewer` pass on each PR and only serious findings blocking (0063, 0143), that 0171 §2's rule stays in code with no `codex/` branch in use, and that the end review (0171 §4) covers only #799 to #802, #801 with commit 99548b56. The files 0173 names say the same, and 0171 carries the "Amended by" line. Only Markdown files change; 0.23.0's rows other than CC-665 and its release line are unchanged. `node scripts/task.mjs check`, the leak check and `npm run test:scripts` pass.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
