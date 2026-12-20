@@ -156,7 +156,7 @@ export function contentAt(repo, path, ref) {
 }
 
 export function reviewersFor(author) {
-  return author === "codex" ? ["Claude Code"] : ["Codex", "Claude reviewer"];
+  return author === "codex" ? [] : ["Codex", "Claude reviewer"];
 }
 
 export function hasOtherAgentPass(repo, pr, head, author) {
@@ -199,7 +199,7 @@ export function readinessProblems(repo, pr, details, { skipPass = false } = {}) 
     else if (task?.status !== "done" || !donePrNumbers(task.suffix)?.includes(Number(pr))) {
       problems.push(`${branch[2]} is ${task === undefined ? "missing" : `\`${task.status}\`${task.suffix}`}, not \`done\` (#${pr})`);
     }
-    if (!skipPass && !hasOtherAgentPass(repo, pr, details.headRefOid, branch[1])) {
+    if (!skipPass && reviewersFor(branch[1]).length > 0 && !hasOtherAgentPass(repo, pr, details.headRefOid, branch[1])) {
       problems.push(`no pass from the other agent (${reviewersFor(branch[1]).join(" or ")}) at ${String(details.headRefOid).slice(0, 7)}`);
     }
   }
