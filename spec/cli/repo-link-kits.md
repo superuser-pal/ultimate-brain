@@ -11,7 +11,7 @@ brain repo show <name>
 brain repo health [<name>] [--input <file|->] [--rollup-as-of <timestamp>]
 brain repo tasks <name> [--input <file|->]
 brain repo unlink <name>
-brain repo new --path <path> --starter generic --input <file|-> --confirm <sha256>
+brain repo new --path <path> [--starter generic|factory] --input <file|-> --confirm <sha256>
 ```
 
 The model, the kit's fields and their checks, the rollup text and the health checks are in [linked-repos.md](../linked-repos.md); this section holds the commands. They read linked repos with read-only Git commands (as §5.16), and they write only `brain.json` `repos`, except for `kit write` and `new`, which also write in a linked repo. Every command that reads a kit validates it against `spec/schemas/link-kit.schema.json` and runs the checks of linked-repos.md §2.2 (`KIT_INVALID`, exit 4; `details` lists every problem as `{pointer, message}`, and the message names the first). Hashes in `--confirm`, `--replace` and `data` are written `sha256:<64 hex>`.
@@ -69,11 +69,11 @@ It exits 0 even with problems: this is the command the skill uses to show them. 
 
 **`repo unlink <name>`** removes the entry from `repos` (the `repos` key stays, even when empty). It changes no source, note or file in the repo (linked-repos.md §9). `data` = `{ name, removed: <the entry>, sources: <the number of sources with this repo>, workflow: <as in repo show>, factory: <fac id or null> }`. Logs `repo-unlink - "<name>"`. **Its Factory (0.18.0, 0113 §1),** if it has one, is archived in the same write, with the module on or off: `archived: true`, with the link's Area and Projects copied in as `area` and `projects` (schema §12; linked-repos.md §9). Its `overview`, `notion` and `published` stay.
 
-**`repo new`** creates a new repo from the generic starter (linked-repos.md §7).
-- `--input` is the kit, with `starter` left out (the command sets it, replacing any given). `--starter` accepts only `generic` (`USAGE`).
+**`repo new`** creates a new repo from one of the [repo starters](../linked-repos.md#7-repo-starters).
+- `--starter` accepts `generic` or `factory` (`USAGE` otherwise). Omit it to use `generic`. `--input` is the kit with `starter` left out. The command sets `starter.name` to the chosen starter and `starter.version` to the installed package's version, replacing any input `starter`.
 - `path` is absolute or starts with `~/` (`INPUT_INVALID`). It must not exist, or must be an empty folder (`TARGET_NOT_EMPTY`), and must not be inside the brain (`OUTSIDE_ROOT`, compared after resolving symbolic links).
-- The kit is checked as for `kit write`, including `--confirm` on the bytes of the kit file it writes (with `starter` set), plus the source rule of linked-repos.md §7.
-- It writes the starter's files of linked-repos.md §7 and the kit, runs `git init`, and commits everything with `Start from the Ultimate Brain generic starter`. A commit that fails (no Git identity) gives the warning `GIT_COMMIT_SKIPPED` and keeps the files.
+- The kit is checked as for `kit write`, including `--confirm` on the bytes of the kit file it writes (with `starter` set), plus the chosen starter's kit rules in linked-repos.md §7. Use `repo kit check` on the proposed kit with the chosen starter name and version to get that confirmation hash.
+- It writes the starter's files of linked-repos.md §7 and the kit, runs `git init`, and commits everything with `Start from the Ultimate Brain generic starter` or `Start from the Ultimate Brain factory starter` according to the choice. A commit that fails (no Git identity) gives the warning `GIT_COMMIT_SKIPPED` and keeps the files.
 - It doesn't link the repo: the skill runs `repo add --kit` next.
 - `data` = `{ path_abs, files: [path], sha256, commit }`, with `files` sorted by path (code points) and `commit` the short hash (`git rev-parse --short`), or `null` when the commit was skipped.
 - Logs `repo-new - "<name>"`.

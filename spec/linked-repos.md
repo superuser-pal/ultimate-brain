@@ -158,7 +158,7 @@ Where the CLI matches without Git (a recorded `repo_path` for `NEVER_READ_INGEST
 | `tasks.status_map` | — | `tracked-in-repo` only (on `connected` it is `KIT_INVALID`). Maps a raw status in the source to one of the six **status meanings** of connected-workflows.md §5.1: `todo`, `in_progress`, `waiting`, `review`, `done`, `dropped`. Each source kind has a default (§2.4), and the kit's entries are added to it, a kit entry winning on the same key. |
 | `methodology.summary` | ✔ | At most 600 characters: how work is done in the repo, in plain words. The brain assistant and adoption read it; it is not ingested as knowledge. |
 | `methodology.files` | — | Repo-relative paths of the documents that hold the methodology (e.g. `AGENTS.md`). They are read only when a pattern also matches them. |
-| `starter` | — | `{ name, version }` of the starter that created the repo (§7). Informational. |
+| `starter` | — | `{ name, version }` of the starter that created the repo (§7). `name` is `generic` or `factory`. A connected Factory starter uses this name to select the parser for `TASKS.md` (§7.2). |
 
 **Checks beyond the JSON Schema.** `brain repo kit check` reports them as problems, and every other command that reads a kit refuses with `KIT_INVALID`. Each one has a JSON Pointer:
 - `/tasks/source/pattern`: the pattern doesn't compile as a JavaScript regular expression with the flag `u`, or has no named group `title`;
@@ -325,9 +325,13 @@ The machine's `path` and the ingest state in `commit` stay in `brain.json` only;
 
 The exit code is 1 when any check is an error, as for `lint`.
 
-## 7. The generic starter
+## 7. Repo starters
 
-`brain repo new` (cli.md §5.29) starts a new repo from `templates/repo/generic/` in the product package (0066); the package's `files` list gains `templates/repo`. The generic starter is the only one in 0.9.0. CC-102 adds the folder with exactly the files below. `{name}`, `{summary}` and `{tasks}` are replaced when the repo is created; every file ends with one newline.
+[`brain repo new`](cli/repo-link-kits.md) uses the selected starter from `templates/repo/` in the product package. Starter files are written once when the repo is created. Existing repos keep their files through upgrades and use the link flow of §3 and §8. `{name}` comes from the kit's `name` and `{summary}` from `methodology.summary`. Each file ends with one newline.
+
+### 7.1 The generic starter
+
+`templates/repo/generic/` holds these files. `{tasks}` is replaced from the kit as described below.
 
 **`README.md`**
 ```text
@@ -354,7 +358,7 @@ The exit code is 1 when any check is an error, as for `lint`.
 - connected: `Tasks are in Notion, through the connected workflow.`
 - no `tasks`: `This repo tracks no tasks.`
 
-The line about the block (0.18.0) agrees with the Factory paragraph `brain link` writes (§8): a starter repo whose work is connected has both, and the block says how a session starts. The starter is written once, by `repo new`; a later release doesn't change a repo already made.
+The line about the block (0.18.0) agrees with the Factory paragraph `brain link` writes (§8): a starter repo whose work is connected has both, and the block says how a session starts.
 
 **`CLAUDE.md`**
 ```text
@@ -393,9 +397,94 @@ secrets/
 
 **`brain-kit.json`:** the input kit, with `starter` set to `{ "name": "generic", "version": <the installed package's version> }` (the package of cli.md §5.15), written as §2.1 says.
 
-`{name}` is the kit's `name` and `{summary}` its `methodology.summary`. With tracked-in-repo, `repo new` requires the source to be `{ "kind": "markdown", "path": "TASKS.md", "format": "checklist" }` (`KIT_INVALID` otherwise), because that is the file it writes.
+With tracked-in-repo, `repo new` requires the source to be `{ "kind": "markdown", "path": "TASKS.md", "format": "checklist" }` (`KIT_INVALID` otherwise), because that is the file it writes.
 
 **The kit the skill proposes**, which the user may change before the write: `patterns` `["decisions/**", "docs/**", "README.md"]`, `never_read` `[".env*", "secrets/**"]`, `tasks` tracked-in-repo with the TASKS.md checklist source, and `methodology.summary` "Record decisions in decisions/ before acting on them; plans in docs/; tasks in TASKS.md." (the end changed to match the mode).
+
+### 7.2 The Factory starter (0.23.0)
+
+Decision [0117](../decisions/0117-a-factory-starter-for-repo-new-in-0-19-0.md) adds `templates/repo/factory/`. It uses §7.1's `README.md`, `CLAUDE.md`, `decisions/_template.md`, `docs/README.md` and `.gitignore` with the same contents. The ignore file is packaged as `gitignore`. It also writes the files below. This list is complete. Knowledge belongs in the brain (§1). The repo owns its detailed task sections and their statuses in `TASKS.md`. Notion owns the user's intent tasks and their statuses ([connected-workflows.md §3.5](connected-workflows.md#35-a-factory-as-the-destination-0180-0113-4)). The Factory starter uses the existing Factories database and overview.
+
+**`TASKS.md`**
+
+```text
+# Tasks
+
+### FT-1 · Deliver the first change · `todo`
+
+**Output:** Describe what the task produces.
+**Acceptance:** List the criteria that show the output is complete.
+**Stopped:** Next, agree on the first task.
+```
+
+Each task has one section headed ``### <id> · <title> · `<status>` ``. The id is stable and unique within the repo. Choose an uppercase letter prefix and a number, as in `FT-1`. The fields are an `**Output:**` line, an `**Acceptance:**` line with checkable criteria, and one `**Stopped:**` line while the task is open. The Stopped line follows [memory.md §4.1](memory.md#41-the-records) and records where work stopped and the next step.
+
+| Heading status | Meaning | When to use it |
+|---|---|---|
+| `todo` | `todo` | The task is open and work has yet to start. |
+| `in progress` | `in_progress` | Work has started. |
+| `review` | `review` | The work is ready for acceptance checks and the task is still open. |
+| `done` | `done` | Every acceptance criterion has evidence and the task is closed. |
+| `dropped` | `dropped` | The task was closed without delivery. |
+
+**`.github/pull_request_template.md`**
+
+```text
+## Output
+
+Describe what the task produces.
+
+## Acceptance
+
+Copy each acceptance criterion from TASKS.md. Add a test name or a command and its output before checking the box.
+
+- [ ] Criterion — evidence
+```
+
+**`AGENTS.md`**
+
+```text
+# How work is done here
+
+{summary}
+
+- Record a decision in decisions/ (copy decisions/_template.md) before acting on it.
+- Plans and notes go in docs/.
+- Start from the Factory's open tasks. When the Ultimate Brain block connects this Factory, follow it to agree which task to take. Notion says what is wanted next. The detailed plan lives in TASKS.md.
+- Give each task a section in TASKS.md before work starts. Record what it produces and how to check it, then set the status to in progress when you take it.
+- When a session ends with the task still open, replace its Stopped line with where work stopped and the next step.
+- For a pull request, copy the acceptance criteria into its template. Add a test name or a command and its output for each criterion. Mark the task done when each criterion has evidence. Remove the Stopped line when the task closes.
+- Never put secrets in this repo: .env files and secrets/ are ignored.
+```
+
+**`brain-kit.json`** holds the approved input kit and `starter: { "name": "factory", "version": <the installed package's version> }`. `repo new` requires one of these two modes for Factory kits, in addition to the checks in §2.2. A missing `tasks` is `KIT_INVALID` at `/tasks`.
+
+- **Tracked in the repo.** The input `tasks` uses exactly the Markdown source and status map below. A different source or map is `KIT_INVALID` at `/tasks/source` or `/tasks/status_map`, respectively. The §4 rollup and Factory overview read the source at `HEAD`. [Recall §5.1](memory.md#51-selection-normative) reads it in the working tree. Output can inform the agent-written Plan summary. Stopped is part of the recall work items. The rollup and the overview's item lists use headings for their structured items.
+
+  ```json
+  {
+    "mode": "tracked-in-repo",
+    "source": {
+      "kind": "markdown",
+      "path": "TASKS.md",
+      "format": "pattern",
+      "pattern": "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$"
+    },
+    "status_map": {
+      "todo": "todo",
+      "in progress": "in_progress",
+      "review": "review",
+      "done": "done",
+      "dropped": "dropped"
+    }
+  }
+  ```
+
+- **Connected workflow.** The input uses `tasks: { "mode": "connected", "source": { "kind": "notion" } }` and names `TASKS.md` in `plan`. A plan that omits that file is `KIT_INVALID` at `/plan`. `factory read` and `factory overview` use the pattern and map above for that plan file when the kit names the `factory` starter. The existing checklist rules still apply to other named plan files. The Factory presents the local plan alongside the taken workflow tasks under the existing overview rules. The repo rollup and recall follow their existing connected-mode rules. Workflow connection and Notion updates still follow the user's opt-in (§1.2).
+
+The plan uses the existing read permission, `never_read` and `REPO_DIRTY` rules. Factory `plan.files` includes the permitted plan text for the agent to read, including Output and Stopped within the text cap. The overview keeps its existing fields, lists, hashes, write and retry rules in [connected-workflows.md §9.1](connected-workflows.md#91-the-overview-on-the-factorys-page-0180-0113-6). Corrections to the plan belong in the repo. Both agents read the same instructions (`CLAUDE.md` imports `AGENTS.md`), and the Markdown format and Git behavior are the same on macOS and Windows, including CRLF handling in §2.4.
+
+The guide shows how to copy this task format using §2.4's `pattern` source. The existing link flow uses the task source proposed for the repo it inspects.
 
 ## 8. Offering `brain link` the other way
 
@@ -425,7 +514,7 @@ After a link (or `repo new`), the skill asks once: "Let this repo read the brain
 - **A moved repo:** ask for the new path, and `repo refresh --path <new path>` (CC-118).
 - **Unlink:** §9.
 - **Health check:** `repo health`; for each error and warning, the fix in one line.
-- **New repo:** ask for the name, folder, placement and mode; show the kit and the file list; `repo new`; `repo add --kit`; offer §8.
+- **New repo:** ask for the name, folder, placement and mode. Offer the Factory starter (§7.2) for a repo where agents will build. Show its kit, including its starter name and version, and the file list. Then use `repo new`, `repo add --kit` and offer §8.
 
 ## 11. Acceptance (0.9.0's fourth scenario)
 
