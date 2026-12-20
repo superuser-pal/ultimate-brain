@@ -29,6 +29,7 @@ import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
+import { deliveryChecks } from "./delivery.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -445,6 +446,12 @@ export function scenarios() {
         check("an overdue task shows 🔴 Overdue", row("tsk:kiosk-stall-plan")?.props.Countdown === "🔴 Overdue", `${JSON.stringify(row("tsk:kiosk-stall-plan")?.props.Countdown ?? null)}`),
         check("a task due in 4 days shows 🟢 4 days left", row("tsk:kiosk-card-reader")?.props.Countdown === "🟢 4 days left", `${JSON.stringify(row("tsk:kiosk-card-reader")?.props.Countdown ?? null)}`),
         check("no closed row shows an Alert", alerting.length === 0 && closed.length > 0, alerting.length ? alerting.slice(0, 5).map((r) => r.key).join(", ") : `${closed.length} closed rows, none alerting`)];
+    },
+  });
+  list.push({
+    id: "r-skills-delivery", title: "The candidate's skills are the public brain-v release byte for byte, and an upgrade from the last published pin keeps its name, then rolls back (CC-642)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ server, dir }) {
+      return deliveryChecks({ server, dir });
     },
   });
   list.push({
