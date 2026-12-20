@@ -142,7 +142,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `todo` |
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `todo` |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
-| CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `todo` |
+| CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `done` (#802) |
 | CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `todo` |
 | CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `todo` |
 | U-50 | The factory starter in your next repo | a new repo of yours | after 0.23.0 is released | author's task |
@@ -249,7 +249,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 **CC-563 · Checks with CC-378.** Change, supersede or exclude a cited passage. Flag only affected reports and explain the change using eligible evidence. Raise incompatible current values once. Repeat CC-523's forwarded-summary check.
 **Acceptance:** each contract rule has a test named in the PR; a stale report is never withheld and a withheld one is never only stale; a person report that links a memory is refused, as today's reports are; the weekly tests cover a week with nothing stuck (no Loose ends heading), Notion unreachable, the Planning module off, the same goal not named two weeks running, and the caps (3 loose-end lines, 1 goal, 3 goals with no open work, 5 Actions with an expectation among them); the row stays within its word cap; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass. **From CC-376:** tests cover a typo fix that leaves a report fresh, a facts change that makes it stale, a report with no record, Loose ends with only meetings that have an Area (no heading), and an expectation answered into a proposal. **From 0134:** tests cover an unknown database, one outside an Area, an ignored one, the product's databases (never named), and a snapshot without the list (no line, no failure); a test shows the compare makes no Notion call. **From 0138:** tests cover the five cases CC-378's reviewer walks, an input with no paragraph identities, and that no finding's text holds the quote or the passage. **From 0140:** tests cover the four cases CC-378's reviewer walks for figures and dates, and that no finding's text holds the value or the passage.
 
-### CC-415 · The factory starter's checks, then its contract (0117 §1 to §6) · `in progress`
+### CC-415 · The factory starter's checks, then its contract (0117 §1 to §6) · `done` (#802)
 **Release:** 0.23.0
 **Changelog:** development only: the checks and the contract for the factory starter of `brain repo new`.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
