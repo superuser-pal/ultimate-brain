@@ -342,15 +342,14 @@ Publish the task through the existing Notion connection and include its link in 
 
 Outstanding manual Windows acceptance produces a visible warning in the release handoff identifying the untested version/features and linking the task (or identifying its pending publication). It does **not** block publication, change the end-to-end run's gates or close the follow-up. Record results on the same task and link any defect work; close the testing task when its requirements and findings are resolved. Publishing the release does not establish platform parity or close the separate parity epic.
 
-## Vendoring the skills (spec/skills-delivery.md §9)
+## The skills (spec/skills-delivery.md §9.12, §9.13)
 
-The brain skills are written in the ultimate-brain-skills fork (`brain/<name>/`), never in this repo. `.agents/skills/` holds one released fork snapshot, committed whole and never edited: `npm test`, `npm run build` and the pre-commit hook run `vendor-skills.mjs --check`, and CI adds `--check --online`.
+The brain skills are written in this repo's `brain/<name>/` (decision 0168), with their range and linked skills in `snapshot.config.json` and their attribution in `skills-provenance/`. `.agents/skills/` is their build, never edited by hand: `npm test`, `npm run build` and the pre-commit hook check it (`scripts/skills-snapshot.mjs check`), and `npm test` also runs the style check (`scripts/skills-style.mjs`).
 
-- **A skill change** is a fork PR (branch `claude/<task-id>-<slug>`), reviewed with the product PR that names it on a `Fork:` line. Once the user merges it and the fork's CI passed on the merge commit, an annotated tag `brain-v<version>` on that commit, pushed only on the user's yes, publishes the release (§9.5).
-- **Vendoring:** `node --experimental-strip-types scripts/vendor-skills.mjs <version>` writes the release `brain-v<version>` into `.agents/skills/` after checking its notes, its tarball's hash, its members and its snapshot, and prints what it added, changed and retired. Commit `.agents/skills/` in one commit `<task id>: vendor ultimate-brain-skills <version>`.
-- **The version rule** (§9.4): the vendored snapshot is compatible with `package.json`'s version at every commit. When a release's range starts above it, set `package.json` to the release it lands in (`npm version <x.y.z> --no-git-tag-version`) in the vendoring commit; `main` then carries that unpublished version until it is released.
-- **Unreleased skill text** in a product branch: `vendor-skills.mjs --local <fork checkout> [--commit <ref>]` builds the fork's committed `brain/` as `0.0.0-local`. It passes `npm test` but never the online check, so it can't reach `main`.
-- **An edited copy** fails the check with its reason; restore with `git checkout -- .agents/skills` and `git clean -fdx .agents/skills`, or vendor a release.
+- **A skill change** is one product PR: edit `brain/<name>/` (and the spec and CLI it needs), stage it, run `npm run skills`, and commit `.agents/skills/` with it. The copy is `ultimate-brain-skills 0.0.0-local`, for source checkouts and tests only. When it raises an operation's word count, run `node scripts/word-budget.mjs update` and name the reason in the PR (0139 §2). When it needs a new CLI interface, moves `snapshot.config.json`'s range, or renames or retires a skill, the PR says so.
+- **The range:** `snapshot.config.json`'s `cli` must admit the release being cut and its candidates; move it in the PR that needs it, never just to run tests.
+- **An edited copy** fails the check with its reason; rebuild it with `npm run skills`, or restore it with `git checkout -- .agents/skills` and `git clean -fdx .agents/skills`.
+- **The public repository** ultimate-brain-skills keeps the general skills and its upstream sync; its `brain/` is the copy each product release publishes (§10.6, §10.7). Never open a PR there for a brain skill.
 
 ## What the scripts rely on
 

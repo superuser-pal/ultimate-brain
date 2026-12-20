@@ -1,4 +1,4 @@
 {
-  "cli": ">=0.22.0-0 <0.23.0",
+  "cli": ">=0.23.0-0 <0.24.0",
   "linked_repo": ["brain-query", "brain-workflow", "brain-workflow-adopt"]
 }

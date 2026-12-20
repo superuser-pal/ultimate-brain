@@ -7,7 +7,6 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 
 import { validateSnapshot } from "../src/lib/skills-snapshot.ts";
 import { comparePrecedence, satisfies } from "../src/lib/skills-range.ts";
-import { checkVendored } from "./vendor-skills.mjs";
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const LABEL = "skills-integration";
@@ -76,19 +75,16 @@ export function testedRevision(root) {
   const check = validateSnapshot(join(root, ".agents", "skills"));
   if (check.reason !== null) throw new Unknown(`package snapshot invalid (${check.reason})`);
   const { name, version, source, integrity } = check.manifest;
-  return { manifest: check.manifest, tested: { name, version, ...(source.commit === undefined ? {} : { commit: source.commit }), integrity } };
+  const fromFork = source.commit !== undefined && source.repository.endsWith(`/${FORK_NAME}`);
+  return { manifest: check.manifest, tested: { name, version, ...(fromFork ? { commit: source.commit } : {}), integrity } };
 }
 
-export async function releaseSnapshotProblems(root, version, { fork, request }) {
+export function releaseSnapshotProblems(root, version) {
   const check = validateSnapshot(join(root, ".agents", "skills"));
   if (check.reason !== null) return [`the package snapshot is invalid (${check.reason})`];
   const { name, version: snapshotVersion, cli } = check.manifest;
   if (!satisfies(version, cli)) return [`the package snapshot ${name} ${snapshotVersion} excludes ${version} (${cli})`];
-  const problems = [];
-  const vendored = await checkVendored({ root, fork, online: true, request });
-  if (vendored !== null) problems.push(`vendored skills: ${vendored}`);
-  if (snapshotVersion.includes("-") && !version.includes("-")) problems.push("a release ships released skills: vendor a brain-v release without a prerelease part");
-  return problems;
+  return [];
 }
 
 export function github({ api = process.env.UB_GITHUB_API ?? "https://api.github.com", token, timeoutMs = 15000 }) {
@@ -349,10 +345,9 @@ async function main(args) {
   const result = token === undefined
     ? { status: "unknown", error: "no credential (set GH_TOKEN or run gh auth login)", block: null, issue: null, written: false }
     : await runCheck({ root, repo, request, write: !args.includes("--dry-run") });
-  const fork = /^[^/\s]+\/[^/\s]+$/.test(repo ?? "") ? `${repo.split("/")[0]}/${FORK_NAME}` : undefined;
   const { problems, warnings } = release === undefined
     ? { problems: [], warnings: [] }
-    : releaseRules(result, await releaseSnapshotProblems(root, release, { fork, request }));
+    : releaseRules(result, releaseSnapshotProblems(root, release));
   if (args.includes("--json")) process.stdout.write(`${JSON.stringify({ ...result, summary: summary(result), problems, warnings })}\n`);
   else process.stdout.write(`${summary(result)}\n${problems.map((problem) => `refused: ${problem}\n`).join("")}${warnings.map((warning) => `warning: ${warning}\n`).join("")}`);
   if (result.status !== "ok" || problems.length > 0) process.exitCode = 1;

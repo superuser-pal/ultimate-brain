@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { buildSnapshot, readSource, resolveInput } from "../scripts/skills-snapshot.mjs";
+import { buildSnapshot, checkCopy, readSource, replaceCopy, resolveInput } from "../scripts/skills-snapshot.mjs";
+import { computeIntegrity, serializeManifest, sha256 } from "../src/lib/skills-snapshot.ts";
 
 const REPO = join(import.meta.dirname, "..");
+const SCRIPT = join(REPO, "scripts", "skills-snapshot.mjs");
 const IDENTITY = { GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.com", GIT_CONFIG_NOSYSTEM: "1" };
 const HEX = (character) => character.repeat(40);
 
@@ -69,14 +71,6 @@ function folderBytes(folder, relative = "") {
 
 const sameFiles = (a, b) => a.size === b.size && [...a].every(([path, bytes]) => b.get(path)?.equals(bytes) === true);
 
-test("the imported brain/ builds the vendored brain-v1.18.0 byte for byte (skills-delivery §9.12)", () => {
-  const source = readSource(REPO);
-  const built = buildSnapshot(source, { version: "1.18.0", cli: source.config.cli, source: source.imported });
-  assert.equal(built.manifest.integrity, "sha256-3a246a9ccbe2d68f8425b7d4860d4878e42559e9533b9a3520ad86a141dd3c4c");
-  assert.equal(built.manifest.skills.flatMap((entry) => entry.files).length, 88);
-  assert.ok(sameFiles(built.files, folderBytes(join(REPO, ".agents", "skills"))), "the build differs from .agents/skills");
-});
-
 test("a build from the index and from a commit of the same source is byte-identical, twice (skills-delivery §9.13)", (t) => {
   const root = sourceRepo(t);
   const fromIndex = buildSnapshot(readSource(root));
@@ -123,4 +117,108 @@ test("the build refuses what §10.2 refuses", (t) => {
   const blob = git(root, ["hash-object", "-w", "--stdin"], "SKILL.md").trim();
   git(root, ["update-index", "--add", "--cacheinfo", `120000,${blob},brain/brain-apply/link.md`]);
   assert.throws(() => readSource(root), /brain\/brain-apply\/link\.md: a symbolic link can't be part of a snapshot/);
+});
+
+function withCopy(t, extra = {}) {
+  const root = sourceRepo(t, extra);
+  replaceCopy(root, buildSnapshot(readSource(root)).files);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "--quiet", "-m", "copy"]);
+  return root;
+}
+
+const reasons = (root) => [checkCopy(root).reason, checkCopy(root, { staged: true }).reason, checkCopy(root, { commit: "HEAD" }).reason];
+
+function rewriteManifest(root, edit) {
+  const path = join(root, ".agents", "skills", "snapshot.json");
+  const manifest = JSON.parse(readFileSync(path, "utf8"));
+  edit(manifest);
+  manifest.integrity = computeIntegrity(manifest.skills);
+  writeFileSync(path, serializeManifest(manifest));
+}
+
+test("the development copy passes the check from the working tree, the index and a commit", (t) => {
+  const root = withCopy(t);
+  assert.deepEqual(reasons(root), [null, null, null]);
+});
+
+test("a hand edit of .agents/skills fails the check, even when it rewrites the manifest to match (skills-delivery §9.13)", (t) => {
+  const edited = withCopy(t);
+  writeFileSync(join(edited, ".agents", "skills", "brain-apply", "SKILL.md"), skill("brain-apply", "Edited by hand.\n"));
+  git(edited, ["add", "-A"]);
+  assert.deepEqual(reasons(edited).slice(0, 2), ["file-mismatch: brain-apply/SKILL.md", "file-mismatch: brain-apply/SKILL.md"]);
+  const matched = withCopy(t);
+  const text = skill("brain-apply", "Edited by hand.\n");
+  writeFileSync(join(matched, ".agents", "skills", "brain-apply", "SKILL.md"), text);
+  rewriteManifest(matched, (manifest) => { manifest.skills[0].files[0] = { path: "SKILL.md", sha256: sha256(text), bytes: Buffer.byteLength(text) }; });
+  git(matched, ["add", "-A"]);
+  git(matched, ["commit", "--quiet", "-m", "hand"]);
+  assert.deepEqual(reasons(matched), ["manifest differs: integrity", "manifest differs: integrity", "manifest differs: integrity"]);
+  const extra = withCopy(t);
+  writeFileSync(join(extra, ".agents", "skills", "brain-apply", "notes.md"), "x\n");
+  assert.equal(checkCopy(extra).reason, "unlisted-entry: brain-apply/notes.md");
+  const readme = withCopy(t);
+  writeFileSync(join(readme, ".agents", "skills", "README.md"), "x\n");
+  git(readme, ["add", "-A"]);
+  assert.deepEqual(reasons(readme).slice(0, 2), ["extra: README.md", "extra: README.md"]);
+  const notice = withCopy(t);
+  writeFileSync(join(notice, ".agents", "skills", "NOTICE.md"), "# Edited\n");
+  assert.equal(checkCopy(notice).reason, "changed: NOTICE.md");
+});
+
+test("a skill edit passes once the copy is rebuilt, and fails while it is unstaged or the copy is stale", (t) => {
+  const root = withCopy(t);
+  writeFileSync(join(root, "brain", "brain-apply", "SKILL.md"), skill("brain-apply", "Changed.\n"));
+  assert.equal(checkCopy(root).reason, "unstaged: brain/brain-apply/SKILL.md");
+  git(root, ["add", "-A"]);
+  assert.equal(checkCopy(root).reason, "manifest differs: integrity");
+  assert.equal(checkCopy(root, { staged: true }).reason, "manifest differs: integrity");
+  const built = spawnSync(process.execPath, ["--experimental-strip-types", SCRIPT, "build"], { cwd: root, encoding: "utf8", env: { ...process.env, UB_ROOT: root } });
+  assert.equal(built.status, 0, built.stderr);
+  assert.match(built.stdout, /^built ultimate-brain-skills 0\.0\.0-local \(sha256-[0-9a-f]{64}\): 2 skills\n$/);
+  assert.equal(checkCopy(root).reason, null);
+  git(root, ["add", "-A"]);
+  assert.equal(checkCopy(root, { staged: true }).reason, null);
+  write(root, { "brain/brain-new/SKILL.md": skill("brain-new") });
+  assert.equal(checkCopy(root).reason, "unstaged: brain/brain-new/SKILL.md");
+});
+
+test("a failed build leaves the copy as it was, and the command's usage is strict", (t) => {
+  const root = withCopy(t);
+  const before = folderBytes(join(root, ".agents", "skills"));
+  write(root, { "brain/notes.md": "x\n" });
+  git(root, ["add", "-A"]);
+  const run = (args) => spawnSync(process.execPath, ["--experimental-strip-types", SCRIPT, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, UB_ROOT: root } });
+  const failed = run(["build"]);
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stderr, "skills-snapshot: brain/notes.md: only skill folders belong directly in brain/\n");
+  assert.ok(sameFiles(before, folderBytes(join(root, ".agents", "skills"))));
+  const refused = run(["check"]);
+  assert.equal(refused.status, 1);
+  assert.equal(refused.stderr, ".agents/skills is not the build of brain/ (brain/notes.md: only skill folders belong directly in brain/). Skills are written in brain/<name>/: stage your change, then run npm run skills\n");
+  for (const args of [[], ["check", "--staged", "--commit", "HEAD"], ["build", "--staged"], ["check", "--online"]]) assert.equal(run(args).status, 2, args.join(" "));
+});
+
+test("a copy from a product release stays valid while it is the build of the current source (skills-delivery §9.12)", (t) => {
+  const root = sourceRepo(t);
+  const source = readSource(root);
+  const release = { version: "1.19.0", cli: source.config.cli, source: { repository: "https://github.com/example/ultimate-brain", commit: HEX("c") } };
+  replaceCopy(root, buildSnapshot(source, release).files);
+  git(root, ["add", "-A"]);
+  git(root, ["commit", "--quiet", "-m", "release"]);
+  assert.deepEqual(reasons(root), [null, null, null]);
+  for (const [edit, reason] of [
+    [(manifest) => { manifest.cli = ">=0.23.0 <0.24.0"; }, "manifest differs: cli"],
+    [(manifest) => { manifest.source.repository = "https://github.com/example/ultimate-brain-skills"; }, "manifest differs: source"],
+    [(manifest) => { manifest.upstream.commit = HEX("d"); }, "manifest differs: upstream"],
+    [(manifest) => { manifest.skills[1].targets = ["brain"]; }, "manifest differs: skills"],
+  ]) {
+    const copy = sourceRepo(t);
+    replaceCopy(copy, buildSnapshot(readSource(copy), release).files);
+    rewriteManifest(copy, edit);
+    assert.equal(checkCopy(copy).reason, reason);
+  }
+  write(root, { "snapshot.config.json": '{\n  "cli": ">=0.24.0-0 <0.25.0",\n  "linked_repo": ["brain-query"]\n}\n' });
+  git(root, ["add", "-A"]);
+  assert.equal(checkCopy(root).reason, "manifest differs: cli");
 });

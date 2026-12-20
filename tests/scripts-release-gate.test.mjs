@@ -104,45 +104,6 @@ test("the release gate refuses a package snapshot that is invalid or whose range
   }
 });
 
-test("the release gate refuses a phase A snapshot: a release ships the fork's (skills-delivery §9.8)", async (t) => {
-  const root = temporaryRoot();
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = gateDryRun(root, "0.9.0", { version: "0.8.1", cli: ">=0.8.1 <0.10.0" });
-  const { env } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /vendored skills: name ultimate-brain/);
-});
-
-test("the release gate refuses a vendored snapshot the fork's release doesn't match, or that has no release (skills-delivery §9.8)", async (t) => {
-  for (const [edit, message] of [
-    [(state) => { state.fork.releases[0].body = releaseNotes(VENDORED.cli, `sha256-${"0".repeat(64)}`); }, /vendored skills: differs from brain-v1\.0\.0: integrity/],
-    [(state) => { state.fork.releases[0].body = releaseNotes(">=0.9.0 <0.10.0"); }, /vendored skills: differs from brain-v1\.0\.0: cli/],
-    [(state) => { state.fork.releases[0].version = "1.0.1"; }, /vendored skills: no release brain-v1\.0\.0/],
-  ]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root);
-    const { env } = await integrationMock(t, edit);
-    const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, 1, result.stdout);
-    assert.match(result.stderr, message);
-  }
-});
-
-test("a release ships released skills: a prerelease vendored snapshot refuses a release without a prerelease part (skills-delivery §9.8)", async (t) => {
-  for (const [version, status] of [["0.9.0", 1], ["0.9.0-rc.1", 0]]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root, version, { ...VENDORED, version: "1.1.0-rc.1" });
-    const { env } = await integrationMock(t, (state) => { state.fork.releases.push({ version: "1.1.0-rc.1", at: "m1", commit: sha("m1"), body: releaseNotes(VENDORED.cli) }); });
-    const result = await runAsync("release.mjs", [version, "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, status, result.stderr);
-    if (status === 1) assert.match(result.stderr, /a release ships released skills: vendor a brain-v release without a prerelease part/);
-    else assert.match(result.stdout, /Skills: ultimate-brain-skills 1\.1\.0-rc\.1 \(/);
-  }
-});
-
 test("a release before 0.9.0 has no skills gate", async (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
