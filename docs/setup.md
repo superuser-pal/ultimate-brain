@@ -680,6 +680,23 @@ A **Factory** is a working folder where agents build: a repo you linked, or any 
 - **What you answer.** Linking shows the file it would write, `brain-kit.json`, and one message in parts: link it, show it in Notion, connect its work. Answer "all", "1", "1, 2" or "no".
 - **What is written in your folder,** after your yes: `brain-kit.json` in a linked repo; and when you connect its work, `.brain-workflow.json`, `.brain`, the brain's skills and a block in `AGENTS.md`, which tells a session there to start from your tasks. You commit them. `brain upgrade` refreshes the block and the skills, and leaves every other line of yours as it is.
 - **What you want next** is a Task in Notion with that Factory. Example: a task *Speed up login* with the Factory *acme-api*. The next session in the folder lists it, agrees with you how to do it, and builds. The folder's detailed plan stays in the folder: none of its items becomes a task in Notion.
+- **A new repo where agents build** can start from the Factory starter. When you ask your agent for a new repo, it offers this starter for a repo where agents will build, and shows the kit and the files first. It is `brain repo new --starter factory`; without `--starter`, a new repo gets the plain starter as before. It writes, once, the plain starter's `README.md`, `CLAUDE.md`, `decisions/`, `docs/` and `.gitignore`, the kit `brain-kit.json`, and three files of its own. It never changes an existing repo.
+  - `TASKS.md`, one section per task, headed like ``### FT-1 · Deliver the first change · `todo` ``: a stable id, a title and the status. The statuses are `todo`, `in progress`, `review`, `done` and `dropped`. Each section has an `**Output:**` line (what the task produces), an `**Acceptance:**` line (how to check it) and, while the task is open, a `**Stopped:**` line (where work stopped and the next step).
+  - `.github/pull_request_template.md`, whose acceptance boxes are ticked with evidence: a test name, or a command and its output.
+  - `AGENTS.md`, which says how a session takes a task from the Factory's open tasks and closes it once every criterion has its evidence.
+
+  With its work connected to Notion, your tasks in Notion say what you want, and `TASKS.md` holds the detailed plan that the overview reads. With its tasks kept in the repo, the overview, the repo's task count and an agent's recall (`brain recall --pack`, and opening recall with setting 9 on) read `TASKS.md`. The recall includes the Stopped line of each task in progress or in review, even before you commit it.
+- **An existing repo** links as before. To use the same task format there, copy the sections into its `TASKS.md` and give its kit this task source:
+
+  ```json
+  "tasks": {
+    "mode": "tracked-in-repo",
+    "source": { "kind": "markdown", "path": "TASKS.md", "format": "pattern", "pattern": "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" },
+    "status_map": { "todo": "todo", "in progress": "in_progress", "review": "review", "done": "done", "dropped": "dropped" }
+  }
+  ```
+
+  `brain repo kit check --path <repo>` shows any problem in the kit. Commit both files: the overview and the task count read the repo's last commit.
 - **The overview** opens the Factory's page: the plan, what is being built, what is next, what was done lately. It is as fresh as the last session or catch-up, and its first line says which and when. A scheduled catch-up writes it only with Publish on `auto` (setting 7).
 - **It needs** the Tasks module to connect work. It works the same on a Mac and on Windows, with Claude Code and with Codex. In Codex you may be asked to approve a save in the brain, which is outside the folder it works in.
 - **Off again:** "unlink acme-api" archives its row, and "turn off factories" deletes nothing.
