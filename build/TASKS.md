@@ -139,7 +139,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
 | CC-534 | Plan 0.23.0 after its scope review | this plan, roadmap, decision 0172 | first, after 0.22.0 is released | `done` (#799) |
-| CC-664 | Specify the product-owned skills delivery before moving its source | `spec/skills-delivery.md`, this plan | after CC-534, before CC-642 | `in progress` |
+| CC-664 | Specify the product-owned skills delivery before moving its source | `spec/skills-delivery.md`, this plan | after CC-534, before CC-642 | `done` (#800) |
 | CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md`, `eval/e2e/` | after CC-664 merges, before any 0.23.0 row changes a skill | `todo` |
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `todo` |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
@@ -220,7 +220,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 
 **Acceptance:** the retained rows are ordered under 0170 and the four deferred features stay in 1.next; each answer is recorded with the author's words; the release has its skill and guide work and its comment-sweep row if comments remain (0132); only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-664 · Specify the product-owned skills delivery before moving its source · `in progress`
+### CC-664 · Specify the product-owned skills delivery before moving its source · `done` (#800)
 **Release:** 0.23.0
 **Changelog:** development only: specify how the product builds its operational skills and publishes the standalone copy.
 **Output:** Write the post-cutover contract in `spec/skills-delivery.md` §9 and §10 under [0168 §4](../decisions/0168-where-the-product-s-skills-live.md#4-the-authors-answer-b). Specify ownership, the initial byte comparison, deterministic generated output, publication and retry behavior, and the existing pin, upgrade and rollback rules. Merge this contract before CC-642. The fork workflow remains in force until that implementation merges.
