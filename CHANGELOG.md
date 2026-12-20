@@ -2,6 +2,54 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.22.0 — 2026-12-20
+
+- CC-528 (#760): development only: 0.22.0, sync in code and one manifest of the Notion space, is broken into tasks after its scope review.
+- CC-529 (#773): development only: a measured trial of a small program that reads and writes Notion, to decide whether the brain's program should ever do it.
+- CC-530 (#772): development only: the Notion space's databases, properties and who writes each are described in one file, and the tables kept by hand are generated from it.
+- CC-268 (#780): a sync or catch-up reads only the Notion rows changed since the last pull it applied in full, and each database whole at least once a week, so a brain with many rows syncs faster and cheaper.
+- CC-270 (#768): a sync reads a Document's or report's Notion text as Markdown, a fraction of the size of its blocks.
+- CC-404 (#765): The brain reads your Notion pages the same when Notion moves them to its new Markdown form.
+- CC-531 (#784): When a page you deleted in Notion still has its note, or a note is gone and its page remains, a catch-up within the week asks you once what to do, and nothing is deleted or made again without your answer.
+- CC-532 (#758): development only: each end-to-end scenario records which instruction files the agent read, and their total may only go down.
+- CC-533 (#771): development only: whether the brain's skills stay in their own repository or move into this one is decided, with the count of releases each way.
+- CC-347 (#753): `brain sync plan` no longer has `--review-transition` or `--questions-transition`; a brain that still has its Review or Questions database (migration 0027 not run) is told to run 0027 with 0.16.x before upgrading further.
+- CC-468 (#763): development only: the eval harnesses carry no comments.
+- CC-540 (#754): development only: every skill the brain ships has at least one end-to-end scenario.
+- CC-541 (#762): Ask "what did the last run change?" and the brain lists the notes and pages it wrote, the questions it left and what it didn't get to.
+- CC-542 (#786): The Brief on an Area's or a Project's page is written once, or the brain says why it can't be, where it was left empty and tried again on every sync.
+- CC-650 (#789): The skills that change Notion blocks warn about the update tool's faults, so a rename no longer fails or sends a block to the trash.
+- CC-543 (#769): The full text of a PDF kept as a Document reads as paragraphs and tables in Notion, without page markers.
+- CC-552 (#778): In Codex, a scheduled catch-up, an ingest nobody answers and a scheduled weekly review finish their work, as they do in Claude Code.
+- CC-636 (#756): A scheduled catch-up in Claude Code finishes again, and a scheduled weekly review saves its Notion part: the product saves each Notion reply in the run's own folder as it arrives, so the agent never copies one by hand.
+- CC-589 (#764): A scheduled run saves your unsaved changes first, doesn't start when it can't read your brain's state, and checks what it changed even when it fails or runs out of time.
+- CC-590 (#766): Two scheduled runs that find the same abandoned lock start the agent once, and neither removes the lock of the run that goes on, on macOS and Windows.
+- CC-591 (#759): An Inbox row with only a default title is treated the same when it is marked Ready, taken in and written as a note, whatever spaces its title holds.
+- CC-592 (#782): When the brain isn't sure a change to a Notion page arrived, it reads the page before sending anything again and keeps your edits, and a scheduled run that Notion or the computer cut short is tried once more about an hour later.
+- CC-628 (#747): development only: 0.22.0 gains the repairs to the databases you keep, and your own changes to your Notion space are placed after 1.0.0.
+- CC-629 (#755): You can change the Area, title, purpose or write setting of a database you registered, or take it off the list.
+- CC-630 (#767): When your agent can't make a database in Notion, it says so, tells you how to make it, and leaves nothing half-done.
+- CC-631 (#783): a Notion database of more than 10,000 rows is read to its last row, past the 10,000 Notion gives one query, or the read says it is incomplete; a test shows that a sync of a space with thousands of rows reads only what changed.
+- CC-637 (#752): development only: the 0.21.0 section moves to the build history, and the results of its runs are kept in the repository so later releases can be compared with it.
+- CC-638 (#791): The brain's skills follow 0.22.0: they say what the last run changed, correct or remove a database you keep, read Notion's new Markdown form, leave to the program the steps it now checks, and hand Notion's reads and property writes to the program once you've saved your Notion token.
+- CC-639 (#788): The guides explain what 0.22.0 changes for you: asking what the last run changed, correcting or removing a database you keep, what happens when a database can't be made, a scheduled catch-up in Claude Code that finishes again, and giving the brain your own Notion token.
+- CC-640 (#770): Two brain commands that write the same run record at the same moment no longer lose one of the writes.
+- CC-641 (#761): When a document's text names a note kept on your computer only, `brain source check` no longer sends that note's id or path to Notion.
+- CC-643 (#774): development only: the memory evaluation's and the reference brain's harnesses carry no comments.
+- CC-648 (#776): the brain says where your Notion space differs from the product's design, which writes that holds back, and what in it is yours.
+- CC-644 (#775): development only: decision 0169 is accepted, so the brain's program reads Notion and writes its properties with your own token, and 0.22.0's rows for it are planned.
+- CC-645 (#779): With your Notion token saved, a catch-up's pull reads every row of your Notion databases itself, faster, with nothing for the agent to copy by hand.
+- CC-646 (#781): With your Notion token saved, a catch-up's publish writes the brain's changes to your pages' properties itself, keeps an edit you made in Notion since the pull, and records what each field held before.
+- CC-647 (#777): At setup, the owner of your Notion workspace can give the brain its own Notion token, kept in your computer's secure store; anyone else keeps today's setup and is told why.
+- CC-652 (#796): development only: the instruction files a run reads are counted against 0.22.0's short check, lower for the main path and the trust scenarios, with a first row for each scenario 0.22.0 adds.
+- CC-649 (#785): The tasks a catch-up finds are kept on your computer until each one is in Notion, so a run that stops or doesn't publish no longer loses them, and a task whose arrival is unclear is looked for before it is made again, or asked about when you renamed it.
+- CC-651 (#790): The trial's interrupted-save test no longer fails now and then: the two people it adds have fixed ids, so the interruption always falls on the same update.
+- CC-654 (#793): The end-to-end run's publish scenarios now prepare their pull against their own guard without blocking it, so the short check's Notion lane runs past them, and the program's pull scenario expects no page wording, as the spec says.
+- CC-656 (#795): The end-to-end run's apply, orphan, Notion-check and program-publish scenarios now judge only what the session did, so a product that follows its spec passes them.
+- CC-655 (#794): A write Notion took is recorded as written though Notion gives Last Synced back in another form than the brain sent, so the brain's own writes are no longer taken for yours.
+
+Skills: ultimate-brain-skills 1.18.0 (sha256-3a246a9ccbe2d68f8425b7d4860d4878e42559e9533b9a3520ad86a141dd3c4c)
+
 ## 0.22.0-rc.3 — 2026-12-19
 
 
