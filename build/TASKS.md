@@ -138,7 +138,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
-| CC-534 | Plan 0.23.0 after its scope review | this plan, roadmap, decision 0172 | first, after 0.22.0 is released | `in progress` |
+| CC-534 | Plan 0.23.0 after its scope review | this plan, roadmap, decision 0172 | first, after 0.22.0 is released | `done` (#799) |
 | CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `todo` |
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `todo` |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
@@ -174,7 +174,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 **Output:** planning only, from the author's idea of 2026-12-16: decision [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md), its "Amended by" lines in 0100 and 0142, CC-624's row, and 0.23.0's line in `AGENTS.md`, this file and `docs/roadmap.md`.
 **Acceptance:** each of 0165's §1 to §9 is in CC-624's row; 0.23.0's line says the same in `AGENTS.md` and this file, and `docs/roadmap.md` names the feature; each decision 0165 amends has its "Amended by" line; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-534 · Plan 0.23.0 after its opening scope review (0142 §10) · `in progress`
+### CC-534 · Plan 0.23.0 after its opening scope review (0142 §10) · `done` (#799)
 **Release:** 0.23.0
 **Changelog:** development only: 0.23.0, the features moved out of 0.20.0 and the learning loop, is put in order after its scope review.
 **From [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 and §7 (2026-12-10):** the learning loop has its rows (CC-544, CC-545, a line in CC-378) and the evaluation history is CC-536's. CC-534 triages the list the short checks left. Each line becomes a task of 0.23.0 or is closed with its reason before the first candidate. Repeat the reading of 2026-12-10 beside the functional test if the author asks for it.
