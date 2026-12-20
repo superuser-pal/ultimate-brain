@@ -9,6 +9,7 @@
 **Amended by:** [0168](0168-where-the-product-s-skills-live.md) (2026-12-17; 0.22.0): §7: the skills can reach an agent as an Agent Plugin with no second source, the rules can't, and no row is made before 1.0.0
 **Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): §7: CC-534 orders the smaller 0.23.0 scope under 0170. §4 still governs the functional test.
 **Amended by:** [0171](0171-codex-builds-0-23-0-and-claude-code-reviews-and-tests-it-at-the-end.md) (2026-12-20; 0.23.0): §2: a `codex/` PR of 0.23.0 has no independent review of its own; Claude Code reviews the release's work before the first candidate. §4 keeps its role.
+**Amended by:** [0172](0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) (2026-12-20; 0.23.0): §7: memory retirement is reviewed in the session; correction offers keep their existing behavior.
 
 ## Context
 
