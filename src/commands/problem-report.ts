@@ -32,7 +32,7 @@ const CLOSED: Record<string, readonly string[]> = {
   mode: ["attended", "unattended"],
   complete: ["yes", "no"],
   coverage: ["complete", "partial"],
-  report: ["yes", "no"],
+  report: ["yes", "no", "sent", "declined"],
   published: ["yes", "no"],
   result: ["done", "failed", "declined", "applied", "closed", "added", "replaced", "removed", "unchanged"],
   step: SETUP_STEPS,

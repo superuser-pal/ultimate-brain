@@ -47,6 +47,10 @@ export type FirstValueOutcome = "pass" | "fail" | "unsuitable" | "skip" | null;
 
 export type FirstValue = { at: string } & Record<(typeof FIRST_VALUE_CHECKS)[number], FirstValueOutcome>;
 
+export type SetupReportAnswer = "sent" | "declined" | null;
+
+const REPORT_ANSWERS: readonly string[] = ["sent", "declined"];
+
 export interface SetupStatus {
   checks: SetupChecks;
   recorded: Record<(typeof RECORDED)[number], string | null>;
@@ -55,6 +59,7 @@ export interface SetupStatus {
   required: { done: number; total: number };
   next: string | null;
   finished: boolean;
+  report: SetupReportAnswer;
   drop_folder: DropFolderProposal;
 }
 
@@ -111,6 +116,7 @@ export async function setupStatus(root: string, config: Record<string, unknown>,
     required: { done: required.filter(doneOf).length, total: required.length },
     next: items.find((item) => !doneOf(item)) ?? null,
     finished: finishedBy(lines, config, checks.owner_person),
+    report: reportAnswer(latest.get("finished")?.pairs.report),
     drop_folder: await dropFolderProposal(root, home ?? homedir(), env),
   };
 }
@@ -118,6 +124,10 @@ export async function setupStatus(root: string, config: Record<string, unknown>,
 export async function setupFinished(root: string, config: Record<string, unknown>, lines: readonly ParsedLogLine[]): Promise<boolean> {
   const notes = lines.length === 0 && databasesConnected(config) ? (await scanNotes(root)).notes : [];
   return finishedBy(lines, config, ownerPerson(config, notes));
+}
+
+function reportAnswer(value: string | undefined): SetupReportAnswer {
+  return value !== undefined && REPORT_ANSWERS.includes(value) ? value as SetupReportAnswer : null;
 }
 
 function finishedBy(lines: readonly ParsedLogLine[], config: Record<string, unknown>, hasOwnerPerson: boolean): boolean {
