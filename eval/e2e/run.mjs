@@ -218,9 +218,9 @@ export function prepareReferenceBrain({ brain, gitignore, cli }) {
 
 export function sessionCli({ out, home, dir, newGuard }) {
   const cli = (args, input) => brainCli(out, home, args, input === undefined ? {} : { input });
-  const serve = async () => {
+  const serve = async ({ fault = (guard) => guard } = {}) => {
     mkdirSync(dir, { recursive: true });
-    const server = await serveGuard({ guard: newGuard(join(dir, "before-calls.log")) });
+    const server = await serveGuard({ guard: fault(newGuard(join(dir, "before-calls.log"))) });
     return { ...server, cli: (args, input) => brainCliWaiting(out, home, args, { input, env: sandboxEnv(out, home, { UB_TEST_NOTION_API: server.base }) }) };
   };
   return { cli, serve };
@@ -564,7 +564,8 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
     let session, checks, lost = [];
     mkdirSync(dir, { recursive: true });
-    const program = s.programGuard ? await serveGuard({ guard: newGuard(join(dir, "program-calls.log")) }) : null;
+    const programGuard = s.programGuard ? newGuard(join(dir, "program-calls.log")) : null;
+    const program = programGuard ? await serveGuard({ guard: s.programFault ? s.programFault({ guard: programGuard, dir }) : programGuard }) : null;
     try {
       ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null }));
       await program?.close();

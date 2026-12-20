@@ -58,10 +58,11 @@ export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader
  * (every Notion scenario's skill does) gets the brain's `.git` as a writable root of its own; it is inside the session's
  * folder, so nothing outside it becomes writable.
  */
-export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, others = {}, brain }) {
+export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, others = {}, brain, programApi = null }) {
   const base = codexCommand({ bin, sessionRoot, cwd, replyFile });
   const args = [...base.args];
   const toml = (v) => JSON.stringify(v);
+  if (programApi) args[args.indexOf("sandbox_workspace_write.network_access=false")] = "sandbox_workspace_write.network_access=true";
   if (brain) {
     const at = args.findIndex((a) => a.startsWith("sandbox_workspace_write.writable_roots="));
     args[at] = `sandbox_workspace_write.writable_roots=${toml([sessionRoot, join(brain, ".git")])}`;
@@ -217,7 +218,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const server = synthetic ?? guarded;
   const replyFile = join(dir, "reply.codex.md");
   const tmp = agent === "claude" ? claudeTmp() : null;
-  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, readerOut: connected ? JSON.parse(readFileSync(connected, "utf8")).readerOut : null, write, tmp, skillsOf: writesSkills ? world.brain : null, programApi, brain: world.brain }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain });
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, readerOut: connected ? JSON.parse(readFileSync(connected, "utf8")).readerOut : null, write, tmp, skillsOf: writesSkills ? world.brain : null, programApi, brain: world.brain }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain, programApi });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}), ...(programApi ? { UB_TEST_NOTION_API: programApi } : {}) };
