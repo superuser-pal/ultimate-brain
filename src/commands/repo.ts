@@ -11,7 +11,7 @@ import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { readJsonInput } from "../lib/input.ts";
 import { refuseInterruptedWrite } from "../lib/journal.ts";
-import { assertKitTarget, KIT_FILE, kitBytesIfAny, kitHash, kitInvalid, kitProblems, parseKitBytes, readKitFile, serializeKit, shortHash, validKit, type HubContext, type Kit, type KitRead } from "../lib/link-kit.ts";
+import { assertKitTarget, FACTORY_PLAN, FACTORY_STATUS_MAP, FACTORY_TASK_SOURCE, KIT_FILE, kitBytesIfAny, kitHash, kitInvalid, kitProblems, parseKitBytes, readKitFile, serializeKit, shortHash, STARTERS, validKit, type HubContext, type Kit, type KitProblem, type KitRead, type StarterName } from "../lib/link-kit.ts";
 import { factoriesOf, factoriesOn, linkFactory, readFactories, unlinkFactory, type Factory } from "../lib/factories.ts";
 import { appendLog } from "../lib/log.ts";
 import { scanNotes } from "../lib/notes.ts";
@@ -480,11 +480,17 @@ export const repoUnlinkCommand: Command = {
   },
 };
 
-const STARTER = new URL("../../templates/repo/generic/", import.meta.url);
-const STARTER_FILES: ReadonlyArray<readonly [string, string]> = [
-  [".gitignore", "gitignore"], ["AGENTS.md", "AGENTS.md"], ["CLAUDE.md", "CLAUDE.md"], ["README.md", "README.md"], ["TASKS.md", "TASKS.md"],
-  ["decisions/_template.md", "decisions/_template.md"], ["docs/README.md", "docs/README.md"],
-];
+const STARTER_FILES: Record<StarterName, ReadonlyArray<readonly [string, string]>> = {
+  generic: [
+    [".gitignore", "gitignore"], ["AGENTS.md", "AGENTS.md"], ["CLAUDE.md", "CLAUDE.md"], ["README.md", "README.md"], ["TASKS.md", "TASKS.md"],
+    ["decisions/_template.md", "decisions/_template.md"], ["docs/README.md", "docs/README.md"],
+  ],
+  factory: [
+    [".github/pull_request_template.md", ".github/pull_request_template.md"], [".gitignore", "gitignore"], ["AGENTS.md", "AGENTS.md"], ["CLAUDE.md", "CLAUDE.md"],
+    ["README.md", "README.md"], ["TASKS.md", "TASKS.md"], ["decisions/_template.md", "decisions/_template.md"], ["docs/README.md", "docs/README.md"],
+  ],
+};
+const starterFolder = (starter: StarterName): URL => new URL(`../../templates/repo/${starter}/`, import.meta.url);
 
 const TASK_LINES: Record<string, string> = {
   "tracked-in-repo": 'Tasks are in TASKS.md: one line "- [ ] title" each; "[x]" when done.',
@@ -500,17 +506,39 @@ async function assertOutsideBrain(brain: Brain, target: string): Promise<void> {
   if (real === root || real.startsWith(`${root}${sep}`)) throw new BrainError("OUTSIDE_ROOT", `${target} is inside the brain; start the repo elsewhere`);
 }
 
+function genericKitProblems(kit: Kit): KitProblem[] {
+  if (kit.tasks?.mode !== "tracked-in-repo") return [];
+  const source = kit.tasks.source as Record<string, unknown>;
+  if (source.kind === "markdown" && source.path === "TASKS.md" && source.format === "checklist") return [];
+  return [{ pointer: "/tasks/source", message: 'must be { "kind": "markdown", "path": "TASKS.md", "format": "checklist" }: the starter writes that file' }];
+}
+
+const sameEntries = (a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>): boolean =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => Object.hasOwn(b, key) && b[key] === value);
+
+function factoryKitProblems(kit: Kit): KitProblem[] {
+  if (kit.tasks === undefined) return [{ pointer: "/tasks", message: "the factory starter needs tasks: tracked in the repo with its TASKS.md source, or connected" }];
+  if (kit.tasks.mode === "connected") {
+    return (kit.plan ?? []).includes(FACTORY_PLAN) ? [] : [{ pointer: "/plan", message: `must name ${FACTORY_PLAN}: the factory starter writes the detailed plan there` }];
+  }
+  const problems: KitProblem[] = [];
+  if (!sameEntries(kit.tasks.source as Record<string, unknown>, FACTORY_TASK_SOURCE)) problems.push({ pointer: "/tasks/source", message: `must be ${JSON.stringify(FACTORY_TASK_SOURCE)}: the factory starter writes that file` });
+  if (!sameEntries(kit.tasks.status_map ?? {}, FACTORY_STATUS_MAP)) problems.push({ pointer: "/tasks/status_map", message: `must be ${JSON.stringify(FACTORY_STATUS_MAP)}: the statuses the factory starter's TASKS.md uses` });
+  return problems;
+}
+
 export const repoNewCommand: Command = {
   name: "repo new",
-  usage: "brain repo new --path <path> --starter generic --input <file|-> --confirm <sha256> [--json]",
-  summary: "Start a new repo from the generic starter with its link kit, and make its first commit. Doesn't link it.",
+  usage: "brain repo new --path <path> [--starter generic|factory] --input <file|-> --confirm <sha256> [--json]",
+  summary: "Start a new repo from the generic or the factory starter with its link kit, and make its first commit. Doesn't link it.",
   options: { path: "string", starter: "string", input: "string", confirm: "string" },
   maxPositionals: 0,
   needsBrain: true,
   async run({ args, brain, now, environment }) {
     const path = args.options.path as string | undefined;
-    if (path === undefined || args.options.starter === undefined) throw new BrainError("USAGE", "brain repo new needs --path, --starter generic, --input and --confirm");
-    if (args.options.starter !== "generic") throw new BrainError("USAGE", `--starter ${String(args.options.starter)}: the only starter is generic`);
+    if (path === undefined) throw new BrainError("USAGE", "brain repo new needs --path, --input and --confirm");
+    const starter = (args.options.starter ?? "generic") as StarterName;
+    if (!STARTERS.includes(starter)) throw new BrainError("USAGE", `--starter ${String(args.options.starter)}: the starters are ${STARTERS.join(" and ")}`);
     const target = resolve(ensureAbsolute(path, environment.homeDirectory));
     await assertOutsideBrain(brain!, target);
     if (existsSync(target)) {
@@ -519,13 +547,10 @@ export const repoNewCommand: Command = {
     }
 
     const value = await inputKit(args.options.input as string | undefined, "repo new");
-    const kitValue: Record<string, unknown> = { ...value, starter: { name: "generic", version: installedProduct().version } };
+    const kitValue: Record<string, unknown> = { ...value, starter: { name: starter, version: installedProduct().version } };
     const problems = await kitProblems(kitValue, await hubOf(brain!, environment.homeDirectory), { forPath: target });
     const kit = kitValue as unknown as Kit;
-    if (problems.length === 0 && kit.tasks?.mode === "tracked-in-repo") {
-      const source = kit.tasks.source as Record<string, unknown>;
-      if (source.kind !== "markdown" || source.path !== "TASKS.md" || source.format !== "checklist") problems.push({ pointer: "/tasks/source", message: 'must be { "kind": "markdown", "path": "TASKS.md", "format": "checklist" }: the starter writes that file' });
-    }
+    if (problems.length === 0) problems.push(...(starter === "factory" ? factoryKitProblems(kit) : genericKitProblems(kit)));
     if (problems.length > 0) throw kitInvalid(problems);
     const bytes = serializeKit(kitValue);
     assertConfirmed(args.options.confirm as string | undefined, bytes);
@@ -533,10 +558,10 @@ export const repoNewCommand: Command = {
     const fill = (text: string) => text.replaceAll("{name}", kit.name).replaceAll("{summary}", kit.methodology.summary).replaceAll("{tasks}", TASK_LINES[kit.tasks?.mode ?? "none"]!);
     const written: string[] = [];
     await mkdir(target, { recursive: true });
-    for (const [file, template] of STARTER_FILES) {
-      if (file === "TASKS.md" && kit.tasks?.mode !== "tracked-in-repo") continue;
+    for (const [file, template] of STARTER_FILES[starter]) {
+      if (starter === "generic" && file === "TASKS.md" && kit.tasks?.mode !== "tracked-in-repo") continue;
       await mkdir(dirname(join(target, file)), { recursive: true });
-      await writeFile(join(target, file), fill(await readFile(new URL(template, STARTER), "utf8")));
+      await writeFile(join(target, file), fill(await readFile(new URL(template, starterFolder(starter)), "utf8")));
       written.push(file);
     }
     await writeFile(join(target, KIT_FILE), bytes);
@@ -549,7 +574,7 @@ export const repoNewCommand: Command = {
     let commit: string | null = null;
     try {
       await git("add", "--", ...written);
-      await git("commit", "-q", "-m", "Start from the Ultimate Brain generic starter");
+      await git("commit", "-q", "-m", `Start from the Ultimate Brain ${starter} starter`);
       commit = (await git("rev-parse", "--short", "HEAD")).stdout.trim();
     } catch (error) {
       warnings.push({ code: "GIT_COMMIT_SKIPPED", message: `The first commit failed (${error instanceof Error ? error.message.split("\n")[0] : String(error)}); the files are in place: commit them yourself` });

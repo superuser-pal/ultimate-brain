@@ -273,7 +273,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 
 **Author answers (2026-12-20).** Heading and statuses — “Use the recommended format and statuses” (`FT-1`-style id, title and backticked status in a level-three heading, with `todo`, `in progress`, `review`, `done` and `dropped`). PR template — “Use that template” (`.github/pull_request_template.md`, Output and Acceptance, one evidence-backed tick per criterion). Connected workflow — “Keep intent in Notion and the detailed plan in TASKS.md” (connected kit with the Notion source and `TASKS.md` in `plan`). Existing repos — “Keep the link flow and document the format”.
 
-### CC-416 · The factory starter: the CLI, its files and the guide lines (0117 §1 to §3) · `todo`
+### CC-416 · The factory starter: the CLI, its files and the guide lines (0117 §1 to §3) · `in progress`
 **Release:** 0.23.0
 **Changelog:** `brain repo new --starter factory` starts a repo where agents build, with a task file that says what each task produces, how it is accepted and where work stopped.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
