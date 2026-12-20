@@ -154,7 +154,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, `brain/` | after CC-642 and coordinated with CC-473 and CC-474 | `todo` |
 | CC-544 | A memory that is unused or past its review date, proposed for retirement | `spec/memory.md`, `spec/weekly-review.md`, `src/`, `tests/`, the fork | after CC-534 and CC-537; contract with CC-378 | `todo` |
 | CC-545 | A correction repeated across sessions, offered as a rule | — | the author chose existing behavior in 0172 | `dropped` |
-| CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `todo` |
+| CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `done` (#807) |
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `todo` |
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
@@ -342,7 +342,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **CC-563 · Scope decision.** Keep the author's choice here. Recommend leaving current behavior in place absent repeated friction. Check already approved corrections first. Revisit 0074 by decision before retaining unaccepted candidates. Respect declines and require agreement for every rule.
 **Acceptance:** the author's answer is recorded, and the row is dropped with its reason if it is to leave the rule as it is; otherwise: memory.md §3.3 and §3.4 say the new rule in one place; tests or a scenario cover the same correction in two sessions (one offer), two different ones (none) and an offer declined (not made again); nothing is written without a yes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-485 · A new candidate reruns what its fixes touch and what failed: the release steps (0135) · `in progress`
+### CC-485 · A new candidate reruns what its fixes touch and what failed: the release steps (0135) · `done` (#807)
 **Release:** 0.23.0
 **Changelog:** development only: from 0.23.0, a release's later candidates rerun the end-to-end scenarios without a model, those their fixes touch and those that failed, and the release's record names the candidate each scenario passed on.
 **Moved:** from 0.20.0 to 0.23.0 by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (2026-12-10): 0.23.0 is the first release that gets the whole end-to-end run; this row's rules are unchanged. Where the row says 0.20.0 for the release or its candidates, read 0.23.0.
