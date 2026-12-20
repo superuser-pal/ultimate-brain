@@ -342,7 +342,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **CC-563 · Scope decision.** Keep the author's choice here. Recommend leaving current behavior in place absent repeated friction. Check already approved corrections first. Revisit 0074 by decision before retaining unaccepted candidates. Respect declines and require agreement for every rule.
 **Acceptance:** the author's answer is recorded, and the row is dropped with its reason if it is to leave the rule as it is; otherwise: memory.md §3.3 and §3.4 say the new rule in one place; tests or a scenario cover the same correction in two sessions (one offer), two different ones (none) and an offer declined (not made again); nothing is written without a yes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-485 · A new candidate reruns what its fixes touch and what failed: the release steps (0135) · `todo`
+### CC-485 · A new candidate reruns what its fixes touch and what failed: the release steps (0135) · `in progress`
 **Release:** 0.23.0
 **Changelog:** development only: from 0.23.0, a release's later candidates rerun the end-to-end scenarios without a model, those their fixes touch and those that failed, and the release's record names the candidate each scenario passed on.
 **Moved:** from 0.20.0 to 0.23.0 by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (2026-12-10): 0.23.0 is the first release that gets the whole end-to-end run; this row's rules are unchanged. Where the row says 0.20.0 for the release or its candidates, read 0.23.0.
