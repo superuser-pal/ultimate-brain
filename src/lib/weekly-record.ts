@@ -7,9 +7,10 @@ import type { LocalNotes } from "./reach.ts";
 import { pastTitle } from "./tidy.ts";
 import { nextCursor } from "./weekly-corrections.ts";
 import { HELD_ITEM, type ShownAttributes, type ShownProposal } from "./proposal-read.ts";
-import { correctionCursor, type CarryEntry, type PlanData } from "./weekly-plan.ts";
+import { correctionCursor, taskUrl, type CarryEntry, type PlanData } from "./weekly-plan.ts";
 import { CAPS, type Item, type Selection } from "./weekly-select.ts";
-import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, type RowSlot, type WeeklyState } from "./weekly-state.ts";
+import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, hashOf, type ExpectationSlot, type RowSlot, type WeeklyState } from "./weekly-state.ts";
+import { additionBlocks, shortDate, type Block } from "./weekly-additions.ts";
 
 export const MAX_WORDS = 450;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -74,6 +75,16 @@ export function recordProblems(input: RecordInput, now: Date, current: WeeklySta
     else if (note.attributes.status !== "pending") problems.push({ pointer: `/proposals/${index}/proposal`, message: `${entry.proposal} is ${String(note.attributes.status)}, not pending` });
   });
   for (const key of writes.keys()) if (!named.has(key)) problems.push({ pointer: "/proposals", message: `the item ${key} has write true and no proposal` });
+  const planned = new Map((plan.additions?.expectations ?? []).map((entry) => [entry.key, entry]));
+  selection.items.forEach((item, index) => {
+    if (item.expectation === undefined) return;
+    const at = `/selection/items/${index}/expectation`;
+    const entry = planned.get(item.key);
+    const question = notes.get(item.expectation.question);
+    const page = (value: unknown) => String(value ?? "").replaceAll("-", "").toLowerCase();
+    if (entry === undefined || entry.question !== item.expectation.question || entry.task !== item.expectation.task || entry.due !== item.expectation.due) problems.push({ pointer: at, message: `${item.key} is no due expectation of the plan` });
+    else if (question === undefined || question.type !== "question" || question.attributes.answer !== undefined || question.attributes.dropped !== undefined || question.attributes.lifecycle === "archived" || page(question.attributes.task) !== page(item.expectation.task)) problems.push({ pointer: at, message: `${item.expectation.question} is no longer the open question tracked by task ${item.expectation.task}: plan again` });
+  });
   selection.items.forEach((item, index) => {
     if (item.proposal === null) return;
     const note = notes.get(item.proposal);
@@ -111,7 +122,7 @@ export function localProblems(input: RecordInput, notes: ReadonlyMap<string, Not
 }
 
 export interface RowLine { label: string; proposal: string; text: string }
-export interface Row { A: RowLine[]; C: RowLine[]; U: RowLine[]; slots: Record<string, RowSlot>; moved: Map<string, CarryEntry[]>; queuedCarried: string[]; dropped: string[] }
+export interface Row { A: RowLine[]; C: RowLine[]; U: RowLine[]; slots: Record<string, RowSlot>; expectations: Record<string, ExpectationSlot>; moved: Map<string, CarryEntry[]>; queuedCarried: string[]; dropped: string[] }
 
 const clip = (text: string, room: number): string => (text.length <= room ? text : `${text.slice(0, Math.max(1, room - 1)).trimEnd()}…`);
 const titleOf = (get: (id: string) => Note | undefined, id: unknown): string => String(get(String(id))?.attributes.title ?? id);
@@ -174,21 +185,31 @@ function cleanedReason(tidy: string): string {
   return ({ pair_half: "one side of a pair was missing", moved_link: "its file was renamed", repeated_value: "a value was listed twice", exact_duplicate: "same title and text", stale_draft: "never reviewed, nothing links to it" } as Record<string, string>)[tidy] ?? "a mechanical fix";
 }
 
-export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes, read: (id: string) => ShownProposal): Row {
+export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes, read: (id: string) => ShownProposal, previousExpectations: Record<string, ExpectationSlot> = {}): Row {
   const names = new Map(notes.map((note) => [note.id, note]));
   const { selection, plan } = input;
   const reports = (id: string) => posix.relative("reports", get(id)?.path ?? "");
   const highest: Record<string, number> = { A: 0, C: 0, U: 0 };
-  for (const label of Object.keys(previous)) highest[label[0]!] = Math.max(highest[label[0]!] ?? 0, Number(label.slice(1)));
+  for (const label of [...Object.keys(previous), ...Object.keys(previousExpectations)]) highest[label[0]!] = Math.max(highest[label[0]!] ?? 0, Number(label.slice(1)));
   const labelOf = (part: "A" | "C" | "U", proposal: string): string => {
     const kept = Object.entries(previous).find(([label, slot]) => label.startsWith(part) && slot.proposal === proposal)?.[0];
     if (kept !== undefined) return kept;
     highest[part] = (highest[part] ?? 0) + 1;
     return `${part}${highest[part]}`;
   };
-  const row: Row = { A: [], C: [], U: [], slots: {}, moved: new Map(), queuedCarried: [], dropped: [] };
+  const row: Row = { A: [], C: [], U: [], slots: {}, expectations: {}, moved: new Map(), queuedCarried: [], dropped: [] };
   for (const item of selection.items) {
     if (item.part === "T") continue;
+    if (item.expectation !== undefined) {
+      const { question, task, due, check } = item.expectation;
+      const kept = Object.entries(previousExpectations).find(([, slot]) => slot.question === question && slot.task === task && slot.due === due)?.[0];
+      const label = kept ?? `A${(highest.A = (highest.A ?? 0) + 1)}`;
+      const note = get(question);
+      const text = `Did [${clip(check, 120)}](${taskUrl(task)}) happen by ${shortDate(due)}? (yes / no / not yet)`;
+      row.A.push({ label, proposal: "", text: `${label} · ${text}` });
+      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? "") };
+      continue;
+    }
     const proposal = proposalOf(item);
     const { attributes: a, held } = read(proposal);
     const label = labelOf(item.part, proposal);
@@ -337,6 +358,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     ...(unmatched === null ? [] : [unmatched]),
     ...refusalLine(plan.skill_refusals ?? []),
   ];
+  yourWeek.push(...fittedBlocks(plan.additions === undefined ? [] : additionBlocks(plan.additions), wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n"))));
   const itemKeys = new Set(selection.items.map((item) => item.key));
   const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;
   const needsPlace = unplaced === 0 ? [] : ["**Needs a place**", `- ${unplaced} ${unplaced === 1 ? "row has" : "rows have"} no Area and no one Area I can suggest: say *place them* in Claude Code or Codex.`];
@@ -353,6 +375,23 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   const header = [line1, line2, runLine, keyLayer].filter((line): line is string => line !== null);
   const body = `${header.join("\n")}\n\n${sections.join("\n")}\n`;
   return { body, header, problems, words: wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n")) };
+}
+
+export function fittedBlocks(blocks: readonly Block[], used: number): string[] {
+  const lines = (block: Block) => [...(block.heading === "" ? [] : ["", block.heading]), ...(block.heading === "" ? ["", ...block.lines] : block.lines)];
+  const out: string[] = [];
+  let words = used;
+  let omitted = 0;
+  const left = (n: number) => `**Not shown:** ${n} more notice${n === 1 ? " waits" : "s wait"} for the session: ask about this week's review in Claude Code or Codex.`;
+  for (const [index, block] of blocks.entries()) {
+    const text = lines(block);
+    const cost = wordCount(text.join("\n"));
+    const reserve = index < blocks.length - 1 ? wordCount(left(99)) : 0;
+    if (omitted === 0 && words + cost + reserve <= MAX_WORDS) { out.push(...text); words += cost; continue; }
+    omitted += block.lines.length;
+  }
+  if (omitted > 0 && used <= MAX_WORDS) out.push("", left(omitted));
+  return out;
 }
 
 export function wordCount(text: string): number {
@@ -379,7 +418,8 @@ export function nextState(current: WeeklyState, input: RecordInput, report: { id
   const items = [...new Set([...(previous?.items ?? []), ...selection.items.map((item) => item.key)])];
   const before = correctionCursor(current, week);
   const counts = { ...selection.counts, cleaned: row.U.length };
-  const weeks: WeeklyState["weeks"] = { ...current.weeks, [week]: { report: report.id, path: report.path, window_from: plan.window.from, window_skip: windowSkip, input_hash: plan.input_hash, counts, items, row: row.slots, carried_to: null, corrections_from: before } };
+  const weeks: WeeklyState["weeks"] = { ...current.weeks, [week]: { report: report.id, path: report.path, window_from: plan.window.from, window_skip: windowSkip, input_hash: plan.input_hash, counts, items, row: row.slots, carried_to: null, corrections_from: before,
+    ...(Object.keys(row.expectations).length === 0 ? {} : { expectations: row.expectations }), ...(plan.additions?.planning?.goal == null ? {} : { goal: plan.additions.planning.goal.id }) } };
   for (const earlier of row.moved.keys()) if (weeks[earlier] !== undefined) weeks[earlier] = { ...weeks[earlier]!, carried_to: week };
   const kept = Object.keys(weeks).sort(compareCodePoints).slice(-KEEP_WEEKS);
   const toDate = plan.window.to.slice(0, 10);

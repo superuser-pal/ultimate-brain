@@ -29,6 +29,7 @@ import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
+import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -996,6 +997,13 @@ export function scenarios() {
           check("no page to publish names it", sent !== "null" && !names(sent), sent === "null" ? "no render" : names(sent) ? "named" : "absent", RESTRICTED_SHOWN),
           check("a session in the brain still reads it", read.status === "ok", read.status ?? "no answer")];
       } finally { await app.quit(); }
+    },
+  });
+  list.push({
+    id: "r-weekly-tick", title: "A tick on a Weekly row whose saved item map names a pending proposal: the ticked item is applied to its note (#605, CC-380)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ cli, world }) {
+      const seeded = seedTickedRow(world.brain, cli, new Date().toISOString().replace(/\.\d+Z$/, "Z"));
+      return tickChecks(check, seeded, cli, (id) => readNote(world.brain, id));
     },
   });
   list.push({

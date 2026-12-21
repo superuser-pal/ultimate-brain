@@ -35,7 +35,7 @@ import { FROM_THE_BRAIN_MARKER } from "./from-the-brain.ts";
 import { planTaskDocument, type TaskDocumentRequest } from "./task-documents.ts";
 import { byPage, newTaskArea, planTaskArea, type PlannedCreate, type TaskArea, type TaskAreaUnset } from "./task-areas.ts";
 import { changeText, dayMonthYear, NOTION_PROPERTY, notionValueWords } from "./weekly-record.ts";
-import { readState, type RowSlot } from "./weekly-state.ts";
+import { readState, type ExpectationSlot, type RowSlot } from "./weekly-state.ts";
 import { localNotes, namingLocal, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { viewLinks } from "./report-body.ts";
 import { ORPHAN_DATABASES, orphanScope, planNoNote, planOrphans, sortOrphans, type OrphanHeld, type OrphanReads, type PlannedOrphan } from "./orphans.ts";
@@ -1103,18 +1103,19 @@ function weeklyProposals(note: Note, workspace: Workspace): Note[] {
 function weeklyLinks(text: string, workspace: Workspace): Note[] {
   return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => workspace.notes.find((candidate) => candidate.path === normalizeRelative("reports", match[1]!))).filter((target): target is Note => target?.type === "proposal");
 }
-function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Record<string, RowSlot> } | null {
+function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Record<string, RowSlot>; expectations: Record<string, ExpectationSlot> } | null {
   if (!/^## Clean-up$/m.test(note.body)) return null;
   let state: ReturnType<typeof readState>;
   try { state = readState(workspace.root); } catch { return null; }
   const week = String(note.attributes.week ?? "");
   const entry = state?.weeks[week];
-  return entry?.row === undefined || entry.report !== note.id ? null : { week, slots: entry.row };
+  return entry?.row === undefined || entry.report !== note.id ? null : { week, slots: entry.row, expectations: entry.expectations ?? {} };
 }
 function weeklyDecided(note: Note, workspace: Workspace): boolean {
   const row = weeklyRow(note, workspace);
   if (row !== null) {
-    return Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
+    const asked = Object.values(row.expectations).some((slot) => { const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
+    return !asked && Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
       const a = workspace.get(slot.proposal)?.attributes;
       return a === undefined || ["applied", "rejected", "closed"].includes(String(a.status)) || a.weekly !== row.week;
     });
