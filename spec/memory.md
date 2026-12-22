@@ -40,7 +40,7 @@ Reach follows 0009, default deny:
 | `area` | the caller's `area` is in `areas`, or the caller's project's `area` is |
 | `stack` | the caller's `stacks` and the memory's `stacks` share one |
 
-A caller never widens the reach the writer declared. The brain itself, run with `--repo` naming the brain or with no `.brain`, is a caller with no project, area or stacks: only `general` memories reach it. So is Claude Desktop, through the local server (0.21.0, cli.md §5.54.1): it starts in no folder of yours, and no tool lets it name one.
+A caller never widens the reach the writer declared. The brain itself, run with `--repo` naming the brain or with no `.brain`, is a caller with no project, area or stacks: only `general` memories reach it. (One exception: the retirement review in the brain's own session, and Weekly's count of it, cover every memory whatever its reach, §6.5.) So is Claude Desktop, through the local server (0.21.0, cli.md §5.54.1): it starts in no folder of yours, and no tool lets it name one.
 
 ### 2.2 Labels
 
@@ -253,12 +253,12 @@ The answer to the check `memory-old` (cli/key-layer.md §5.55.2) when nothing ch
 
 ### 6.5 Retirement review (0.23.0)
 
-Decision [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) amends [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. Weekly's aggregate (§19) and “review my memories” in an attended session use the same local check over current eligible memories (§2) from the brain's own caller. A narrower caller never gains access to memories outside its reach. A memory is one candidate when either condition holds:
+Decision [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) amends [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7. Weekly's aggregate (§19) and “review my memories” in an attended session use the same local check over **every** memory in the brain that §2 rules 1, 2 and 4 leave eligible, whatever its reach: `general`, `project`, `area` and `stack` (the author's answer, 2026-12-22). The brain holds them all, so reviewing them there reveals nothing new. This is the one exception to rule 3, and it holds only for the brain's own review and Weekly's count: a narrower caller, such as a linked repo's session, never gains access to memories outside its reach. A memory is one candidate when either condition holds:
 
 - **No delivery recorded for at least 90 days.** Use this computer's delivery history (§9). Both the history and the memory's original creation date must go back at least 90 days. Use the latest recorded load or search day across both kinds. When the file covers the period and names neither kind for the memory, no delivery was recorded in that period. New, missing, unreadable or reset tracking, or a memory too new to have the required coverage, gives no inactivity candidate. Say “no delivery recorded”, since the counter never establishes actual use or lack of use.
 - **An explicit review date has passed.** The date belongs to the memory and only the user sets it. There is no default. This condition is evaluated even if no delivery history exists. Compare UTC calendar dates, as in §9.
 
-A project's archival, when known and eligible to mention, is context for the session, distinct from either qualifying reason. Archive status alone creates no retirement candidate. A memory meeting both conditions appears once, with both reasons. A keep pause suppresses both reasons for 30 calendar days unless the user initiates a separate explicit decision about that memory.
+A project's archival, when known and eligible to mention (the project note is archived, under `archive/` or archived in Notion, and the restricted-evidence rule leaves it in), is context for the session, given with a `project`-scope memory, distinct from either qualifying reason. Archive status alone creates no retirement candidate. A memory meeting both conditions appears once, with both reasons. A keep pause suppresses both reasons for 30 calendar days unless the user initiates a separate explicit decision about that memory.
 
 Only the eligible count goes to the weekly plan and [row](weekly-review.md#19-memories-to-review-0230-0172-cc-544). No candidate list is stored by an unattended run, published, or written as a pending proposal. In the session, retrieve candidate information through the governed memory read. Show each eligible candidate's wording and reason, and ask which to retire, keep or leave for later. The delivery file remains out of agent output as in §9.2. The session can describe the reason without showing telemetry records. The user may set, change or remove their explicit review date there. Each mutation follows the attended version check below.
 
@@ -266,7 +266,7 @@ Only the eligible count goes to the weekly plan and [row](weekly-review.md#19-me
 - **Keep:** record a private pause until the UTC date 30 days after the decision. It affects reminders only. The memory stays eligible and the explicit review date stays as the user set it.
 - **Later or no answer:** write nothing.
 
-**The commands** are [cli.md §5.58](cli/memory.md)'s: `brain memory review` lists the candidates with their reasons and each memory's version, and `memory retire`, `memory keep` and `memory review-on` record an answer against that version. The brain itself is a caller with no project, area or stacks (§2.1), so the candidates are among the `general` memories; the review date counts from today's UTC date when it is today or earlier.
+**The commands** are [cli.md §5.58](cli/memory.md)'s: `brain memory review` lists the candidates with their reasons and each memory's version, and `memory retire`, `memory keep` and `memory review-on` record an answer against that version. They run in the brain and cover every reach, as above; the review date counts from today's UTC date when it is today or earlier.
 
 Before recording a decision, re-read eligibility and the memory version and recheck the candidate and any keep pause against current state. If the version changed, show the current eligible memory and ask for fresh agreement. If it is no longer a candidate, say so and make no retirement write. Apply the mutation against the checked version so a concurrent edit cannot inherit that agreement. A retry of an already recorded decision adds no second retirement or extended pause. The path never writes a memory or its details to Notion and never changes “My rules”.
 
