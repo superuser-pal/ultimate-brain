@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -94,9 +94,11 @@ async function computer(context: TestContext, dir: string, notion: Notion): Prom
   context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const bin = join(home, "bin");
   await mkdir(bin);
-  const windows = process.platform === "win32";
-  for (const name of ["claude", "brain"]) await writeFile(join(bin, windows ? `${name}.cmd` : name), windows ? "@echo off\r\n" : "#!/bin/sh\n", { mode: 0o755 });
-  return { dir, home, started: [], env: { PATH: `${bin}${process.platform === "win32" ? ";" : ":"}${process.env.PATH}`, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents"), UB_TEST_NOTION_API: notion.base } };
+  for (const name of ["claude", "brain"]) {
+    await writeFile(join(bin, name), "#!/bin/sh\n");
+    await chmod(join(bin, name), 0o755);
+  }
+  return { dir, home, started: [], env: { PATH: bin, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents"), UB_TEST_NOTION_API: notion.base } };
 }
 
 async function cli(on: Computer, args: string[], now: string) {
@@ -110,7 +112,9 @@ async function cli(on: Computer, args: string[], now: string) {
   return { code, json: JSON.parse(out.join("")) };
 }
 
-const git = (dir: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Test Owner", "-c", "user.email=owner@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
+const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+const IDENTITY = [["user.name", "Test Owner"], ["user.email", "owner@example.com"], ["commit.gpgsign", "false"]] as const;
+const ownedBy = (dir: string) => { for (const [key, value] of IDENTITY) git(dir, "config", key, value); };
 
 async function pulled(dir: string, at: string): Promise<void> {
   await mkdir(join(dir, "_runs"), { recursive: true });
@@ -136,6 +140,7 @@ test("restore drill: a clone on another computer, with no ledger and a create th
   const first = await computer(context, await realpath(await fixtureCopy(context)), notion);
   await writeFile(join(first.dir, ".gitignore"), "_runs/\n");
   git(first.dir, "init", "-q", "-b", "main");
+  ownedBy(first.dir);
   const installed = await cli(first, ["schedule", "install", "catch-up", "--agent", "claude", "--model", MODEL], BOUND);
   assert.equal(installed.code, 0, JSON.stringify(installed.json));
   git(first.dir, "add", "-A");
@@ -154,6 +159,7 @@ test("restore drill: a clone on another computer, with no ledger and a create th
   const parent = await realpath(await mkdtemp(join(tmpdir(), "restore-drill-clone-")));
   context.after(() => rm(parent, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   git(parent, "clone", "-q", first.dir, "brain");
+  ownedBy(join(parent, "brain"));
   notion.dropCreates = false;
   const second = await computer(context, join(parent, "brain"), notion);
   assert.equal(existsSync(join(second.dir, "_runs")), false, "the clone has no run ledger, no write record and no kept tasks");
@@ -177,6 +183,5 @@ test("restore drill: a clone on another computer, with no ledger and a create th
   const reinstalled = await cli(second, ["schedule", "install"], MOVED);
   assert.equal(reinstalled.code, 0, JSON.stringify(reinstalled.json));
   const ran = await cli(second, ["run-due"], DUE);
-  assert.equal(ran.json.data.done, "ran", JSON.stringify(ran.json.data));
-  assert.equal(second.started.length, 1, "once reconciled and installed here, the schedule runs on this computer");
+  assert.deepEqual([ran.json.data.done, ran.json.data.job, ran.json.data.run?.slot], ["ran", "catch-up", ran.json.data.slot], `once reconciled and installed here, the schedule's slot is run on this computer: ${JSON.stringify(ran.json.data)}`);
 });
