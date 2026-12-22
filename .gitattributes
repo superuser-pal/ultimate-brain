@@ -1,1 +1,4 @@
 .agents/skills/** -text
+brain/** -text
+snapshot.config.json -text
+skills-provenance/** -text

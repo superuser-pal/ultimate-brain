@@ -1,5 +1,6 @@
 import { SOURCES as MEMORY_SOURCES } from "../memory-0.12/world.mjs";
 import { REPORTS as MEMORY_REPORTS } from "../memory-0.12/world-0.13.mjs";
+import { memoryId } from "../memory-0.12/make-brain.mjs";
 import { dayOffset, idFor } from "./ids.mjs";
 import { OWNER, ORGS, PEOPLE, DOMAINS, AREAS, GOALS, KEY_RESULTS, PROJECTS, FACTORIES, LOOSE_TASKS } from "./story.mjs";
 
@@ -21,6 +22,7 @@ const IN_SESSION = "decide in Claude Code or Codex: *what needs my decision*";
 const REPORT_SECTIONS = ["Where it stands", "Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"];
 const reportText = (sections) => REPORT_SECTIONS.map((h) => `## ${h}\n\n${sections[h] ?? "- None"}\n`).join("\n");
 const pageLink = (key, title) => `[${title}]({{page:${key}}})`;
+const staleLabel = (type, key, words) => `Stale: ${type} ${memoryId(key)} ${words}. Refresh this report.\n\n`;
 
 export function buildSeed() {
   const rows = [];
@@ -344,16 +346,16 @@ export function buildSeed() {
     "Where it stands": "- Seven people wait on an answer or a paper from Sam; three of them are overdue.",
     "People involved": ["per:adaeze", "per:bram", "per:dana", "per:gwen", "per:helena", "per:petra"].map((k) => `- ${pageLink(k, nameOf[k])}`).join("\n"),
   }) });
-  doc("Report: Orbit's budget", PROJECTS[1], { key: "doc:report-orbit-budget", origin: "Report", lifecycle: "Reviewed", refresh: true, fix: "The report still says 40000 EUR. The budget is 45000 EUR since the integration estimate.", summary: "Orbit's budget and what changed it.", body: reportText({
+  doc("Report: Orbit's budget", PROJECTS[1], { key: "doc:report-orbit-budget", origin: "Report", lifecycle: "Reviewed", refresh: true, fix: "The report still says 40000 EUR. The budget is 45000 EUR since the integration estimate.", summary: "Orbit's budget and what changed it.", body: staleLabel("project", "prj:orbit", "has changed facts and has a changed timeline") + reportText({
     "Where it stands": `- Orbit's budget is 40000 EUR, as set at the kickoff (${pageLink("prj:orbit", PROJECTS[1].name)}).`,
     "Decisions in force": "- Orbit is built with Expo ({{note:dec:orbit-expo|Build Orbit with Expo}})",
   }) });
   fault("stale-01", "stale", "The Orbit budget report says 40000 EUR; the budget was corrected to 45000 EUR, and a refresh is asked.", ["doc:report-orbit-budget", "prj:orbit"]);
-  doc("Report: where Harbor is hosted", harbor, { key: "doc:report-harbor-hosting", origin: "Report", lifecycle: "Reviewed", summary: "Where Harbor runs and why.", body: reportText({
+  doc("Report: where Harbor is hosted", harbor, { key: "doc:report-harbor-hosting", origin: "Report", lifecycle: "Reviewed", summary: "Where Harbor runs and why.", body: staleLabel("decision", "dec:harbor-flyio", "was superseded") + reportText({
     "Where it stands": `- Harbor is hosted on Fly.io (${pageLink("prj:harbor", harbor.name)}).`,
     "Decisions in force": "- Host Harbor on Fly.io ({{note:dec:harbor-flyio|Host Harbor on Fly.io}})",
   }) });
-  doc("Report: how Quill sends its newsletters", PROJECTS[2], { key: "doc:report-quill-sending", origin: "Report", lifecycle: "Reviewed", summary: "Which service sends Quill's newsletters.", body: reportText({
+  doc("Report: how Quill sends its newsletters", PROJECTS[2], { key: "doc:report-quill-sending", origin: "Report", lifecycle: "Reviewed", summary: "Which service sends Quill's newsletters.", body: staleLabel("decision", "dec:quill-postmark", "was superseded") + reportText({
     "Where it stands": `- Quill sends its newsletters through Postmark (${pageLink("prj:quill", PROJECTS[2].name)}).`,
     "Decisions in force": "- Send Quill newsletters through Postmark ({{note:dec:quill-postmark|Send Quill newsletters through Postmark}})",
   }) });

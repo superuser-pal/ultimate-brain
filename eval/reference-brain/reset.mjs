@@ -8,6 +8,7 @@ import { DATABASES } from "./schema.mjs";
 import { createGuard, defaultState, loadSpace } from "../guard/guard.mjs";
 import { convertMarkdown } from "../e2e/lib/pull.mjs";
 import { hasSections, putSectionsBack } from "./sections.mjs";
+import { comparedBody } from "./link.mjs";
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i === -1 ? null : process.argv[i + 1]; };
 const flag = (name) => process.argv.includes(name);
@@ -250,7 +251,7 @@ if (!DRY) for (const record of records.rows.filter(readsBack)) {
   if (!entry || (entry.notion_body !== undefined && !createdOrUpdatedKeys.has(record.key))) continue;
   const md = await api("GET", `/pages/${entry.page}/markdown`, undefined, `${record.database} ${record.key} body, read back`);
   const back = convertMarkdown(md.markdown);
-  entry.notion_body = back.unconvertible || md.truncated || (md.unknown_block_ids?.length ?? 0) > 0 ? null : bodyHash(back.body_markdown);
+  entry.notion_body = back.unconvertible || md.truncated || (md.unknown_block_ids?.length ?? 0) > 0 ? null : bodyHash(comparedBody(record, back.body_markdown));
   stats.read_back++;
 }
 save();

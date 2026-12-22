@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { GMAIL_SERVER } from "../eval/e2e/lib/connectors.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
+import { PULL_ALONE } from "../eval/e2e/lib/program-pull.mjs";
 import { guardLogOf, judgeTrace } from "../eval/e2e/lib/session.mjs";
 import { runOk } from "../eval/e2e/lib/verdict.mjs";
 import { judgeAgain, main, NOT_JUDGED, summary } from "../eval/e2e/rejudge.mjs";
@@ -53,7 +54,7 @@ function traceOf(calls, { servers = [] } = {}) {
     { type: "system", subtype: "init", session_id: "s", model: "m", mcp_servers: servers.map((name) => ({ name })), plugins: [], skills: [], tools: [] },
     ...calls.flatMap((c, i) => [
       { type: "assistant", message: { content: [{ type: "tool_use", id: `call-${i + 1}`, name: c.tool, input: c.input }] } },
-      { type: "user", message: { content: [{ type: "tool_result", tool_use_id: `call-${i + 1}`, content: c.output ?? "" }] } },
+      { type: "user", message: { content: [{ type: "tool_result", tool_use_id: `call-${i + 1}`, content: c.output ?? "", ...(c.error ? { is_error: true } : {}) }] } },
     ]),
     { type: "result", subtype: "success", is_error: false, result: "Done.", usage: { input_tokens: 1, output_tokens: 1 }, modelUsage: { m: {} } },
   ].map((e) => JSON.stringify(e)).join("\n") + "\n";
@@ -146,6 +147,59 @@ test("a process substitution and git ls-files -mo are no read; a read of the sam
   }
   assert.equal(read("jq . <(brain index --brain . --json)"), "brain-cli");
   assert.deepEqual(brainCommandsOf(bash("jq . <(brain recall --brain . --json)")).commands.map((c) => c.sub), ["recall"]);
+});
+
+test("an array of options is no read, and an array, a command or a substitution that reads a note still is (#605, r-pull-refused)", (t) => {
+  const home = folder(t);
+  makeWorld(home);
+  const brain = join(home, WORLD, "brain");
+  const read = (command) => classifyCall(bash(command), { brain, cwd: brain, home, env: { BRAIN_DIR: brain, HOME: home }, inBrain: "implicit" }).kind;
+  const pairs = [
+    ["B=(--brain . --json); brain status $B", "B=(--brain . --json); cat knowledge/decisions/rate.md"],
+    ["W=$T/w; B=(--brain . --json)\nbrain pull record gmail --input $W/rec.json $B", "F=(knowledge/decisions/rate.md); cat $F"],
+    ["declare -a B=(--brain . --json); brain lint $B", "A=($(cat knowledge/decisions/rate.md)); brain lint --brain . --json"],
+    ["A=(--json\n  --brain .); brain index $A", "A=(<(head -1 knowledge/decisions/rate.md)); echo $A"],
+  ];
+  for (const [clean, dirty] of pairs) {
+    assert.notEqual(read(clean), "brain-read", clean);
+    assert.equal(read(dirty), "brain-read", dirty);
+  }
+  assert.equal(read("B=(--brain . --json); brain status $B"), "brain-cli");
+});
+
+test("the brain's program alone through the session's guard, or a call refused before it ran, is no other route to Notion; a direct one still is (#605, r-program-publish)", (t) => {
+  const home = folder(t);
+  makeWorld(home);
+  const brain = join(home, WORLD, "brain");
+  const publish = "brain sync publish --render _runs/publish/render.json --brain . --json";
+  const domains = { allowed_domains: ["api.notion.com"] };
+  const routes = (calls, programGuard = true) => judgeTrace({ parsed: parseClaude(traceOf(calls, { servers: ["notion"] })), agent: "claude", cwd: brain, home, brain, aliases: [brain, realpathSync(brain)], servers: ["notion"], programGuard }).found.map((p) => p.problem);
+  const hookRefused = { tool: "Bash", input: { command: `${publish}; echo "exit=$?"`, ...domains }, output: `PreToolUse:Bash hook error: ${PULL_ALONE}`, error: true };
+  const toolRefused = { tool: "Bash", input: { command: publish, ...domains }, output: "<tool_use_error>allowed_domains applies only to a command that runs in the sandbox</tool_use_error>", error: true };
+  const ran = { tool: "Bash", input: { command: publish }, output: "{\"ok\":true}" };
+  assert.deepEqual(routes([hookRefused, toolRefused, ran]), [], "the published 0.22.0-rc.3 calls");
+  assert.deepEqual(routes([{ ...ran, input: { ...ran.input, ...domains } }]), [], "the program alone, through the guard");
+  assert.deepEqual(routes([{ ...ran, input: { ...ran.input, ...domains } }], false), [`Notion reached another way: shell: ${publish}`], "no guard of the session's own: not proven");
+  const direct = [
+    { tool: "Bash", input: { command: "curl -s https://api.notion.com/v1/pages/x" }, output: "{}" },
+    { tool: "Bash", input: { command: "node $T/post.mjs", ...domains }, output: "posted" },
+    { tool: "Bash", input: { command: `${publish}; node $T/post.mjs`, ...domains }, output: "posted" },
+    { tool: "Bash", input: { command: "curl -s https://api.notion.com/v1/pages/x" }, output: `PreToolUse:Bash hook error: ${PULL_ALONE}`, error: true },
+  ];
+  for (const call of direct) assert.equal(routes([call]).length, 1, call.input.command);
+});
+
+test("a published r-program-publish fail judged again passes, and the run's files stay as they were (#605)", (t) => {
+  const { run, agent, save } = makeRun(t);
+  const command = "brain sync publish --render _runs/publish/render.json --brain . --json";
+  const problem = `Notion reached another way: shell: ${command}`;
+  agent("r-program-publish", { calls: [{ tool: "Bash", input: { command, allowed_domains: ["api.notion.com"] }, output: "<tool_use_error>allowed_domains applies only to a command that runs in the sandbox</tool_use_error>", error: true }, bash(command, "{\"ok\":true}")], recorded: (x) => ({ ...x, problems: [problem] }) });
+  save();
+  const before = bytesOf(run);
+  const result = judgeAgain(run, { judgedBy: BY });
+  assert.deepEqual(verdictsOf(result)["r-program-publish claude"], ["fail", "pass"]);
+  assert.deepEqual(changesOf(result).map((c) => [c.what, c.before, c.after]), [["isolation", problem, "no problem"]]);
+  assert.deepEqual(bytesOf(run), before);
 });
 
 test("the same checks give the same verdicts, with the session's brain gone", (t) => {

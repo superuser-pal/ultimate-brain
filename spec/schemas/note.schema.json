@@ -2151,6 +2151,15 @@
         "origin": {
           "type": "string",
           "minLength": 1
+        },
+        "review_on": {
+          "$ref": "#/$defs/date"
+        },
+        "review_snoozed_until": {
+          "$ref": "#/$defs/date"
+        },
+        "retired_on": {
+          "$ref": "#/$defs/date"
         }
       },
       "allOf": [
