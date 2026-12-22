@@ -96,8 +96,8 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       | You're logged out | It runs at most about 15 minutes after you log in. |
 
       After several missed times, a job runs once, not once for each. More: [A missed run](#a-missed-run).
-    - **Trust the folder first.** A scheduled run never shows Claude Code's trust dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)). From 0.23.0 your agent checks whether the brain folder is trusted, and asks you to open Claude Code there once only when it isn't, or when it can't tell.
-    - **Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. From 0.23.0 it is one step: in a terminal of your own, not the chat with your agent, go to your brain's folder and run:
+    - **Trust the folder first.** A scheduled run never shows Claude Code's trust dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)). Your agent checks whether the brain folder is trusted, and asks you to open Claude Code there once only when it isn't, or when it can't tell.
+    - **Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. It is one step: in a terminal of your own, not the chat with your agent, go to your brain's folder and run:
 
       ```sh
       brain schedule sign-in

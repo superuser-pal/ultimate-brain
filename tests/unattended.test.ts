@@ -314,7 +314,7 @@ test("schedule install writes the one launchd agent that runs brain run-due in t
   assert.equal(data.path, join(agents, `${data.label}.plist`));
   assert.deepEqual([data.times, data.days, data.prompt, data.written, data.replaced, data.loaded, data.cron], [["07:00", "13:00"], ["mon", "fri"], "catch up unattended", true, false, false, null]);
   assert.deepEqual(data.command, [join(bin, "brain"), "run-due", "--brain", await realpath(dir)]);
-  assert.deepEqual(installed.json.warnings, [{ code: "FOLDER_TRUST", message: `Open Claude Code in ${await realpath(dir)} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` }]);
+  assert.deepEqual(installed.json.warnings, [{ code: "FOLDER_TRUST", message: `It couldn't be checked whether Claude Code trusts ${await realpath(dir)}: open Claude Code there once and accept the trust dialog if it asks, or the scheduled run can't use the brain's allow rules.` }]);
 
   const plist = await readFile(data.path, "utf8");
   assert.match(plist, new RegExp(`<key>Label</key>\\s*<string>${data.label.replaceAll(".", "\\.")}</string>`));
