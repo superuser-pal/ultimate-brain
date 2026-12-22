@@ -266,6 +266,8 @@ Only the eligible count goes to the weekly plan and [row](weekly-review.md#19-me
 - **Keep:** record a private pause until the UTC date 30 days after the decision. It affects reminders only. The memory stays eligible and the explicit review date stays as the user set it.
 - **Later or no answer:** write nothing.
 
+**The commands** are [cli.md §5.58](cli/memory.md)'s: `brain memory review` lists the candidates with their reasons and each memory's version, and `memory retire`, `memory keep` and `memory review-on` record an answer against that version. The brain itself is a caller with no project, area or stacks (§2.1), so the candidates are among the `general` memories; the review date counts from today's UTC date when it is today or earlier.
+
 Before recording a decision, re-read eligibility and the memory version and recheck the candidate and any keep pause against current state. If the version changed, show the current eligible memory and ask for fresh agreement. If it is no longer a candidate, say so and make no retirement write. Apply the mutation against the checked version so a concurrent edit cannot inherit that agreement. A retry of an already recorded decision adds no second retirement or extended pause. The path never writes a memory or its details to Notion and never changes “My rules”.
 
 ## 7. Agents and opt-in
@@ -317,7 +319,7 @@ The program counts, on this computer, how often it delivered each memory, so tha
 - **A search's results are counted as returned.** In a linked repo the context boost (§6.1) puts that project's and Area's memories among the results even when no word of the search matches them, so their number of searches also says how often that repo searched.
 - **Only what was delivered.** Not counted: a memory that is withheld, that the local server leaves out because it stays on this computer (`reach: local`, eligibility.md §18; a session that recalls it here is counted), out of the caller's reach, left out for the budget or the limit, stopped by the local server's private-content scan (cli.md §5.54.5), or returned as an id with no content (an awaiting-cleanup form with no title, text, summary or snippet). A replaced memory that a historical read returned is counted, since it was delivered.
 - **The caller makes no difference:** the brain's own folder, a linked repo, a Factory, any other folder and a scheduled run count alike, and nothing says which it was.
-- **Not counted:** `brain recall --list` (you are looking at what the brain holds), `brain reflect`, `brain pack` and `brain status` (neither delivers a memory to a session), and "My rules", which every session in the brain reads whole.
+- **Not counted:** `brain recall --list` and, from 0.23.0, `brain memory review` (you are looking at what the brain holds; a review that counted would reset the very inactivity it shows), `brain reflect`, `brain pack` and `brain status` (neither delivers a memory to a session), and "My rules", which every session in the brain reads whole.
 
 ### 9.2 The file
 
