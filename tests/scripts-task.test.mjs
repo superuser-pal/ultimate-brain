@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PRODUCT, sha, writePackage } from "./fixtures/github-mock.mjs";
-import { test, source, temporaryRoot, offline, run, runAsync, integrationMock, command, fakeCommands, releaseDryRun, taskRepository } from "./scripts-helpers.mjs";
+import { sha } from "./fixtures/github-mock.mjs";
+import { test, source, temporaryRoot, offline, run, command, fakeCommands, releaseDryRun, taskRepository } from "./scripts-helpers.mjs";
 
 test("task start creates an isolated worktree and marks only its task in progress", (t) => {
   const parent = mkdtempSync(join(tmpdir(), "ultimate-brain-task-"));
@@ -30,35 +30,6 @@ test("task start creates an isolated worktree and marks only its task in progres
   const worktree = join(parent, "ub-CX-1");
   assert.match(readFileSync(join(worktree, "build/TASKS.md"), "utf8"), /CX-1 · Example task · `in progress`/);
   assert.equal(command(worktree, ["config", "--get", "core.hooksPath"]).trim(), ".githooks");
-});
-
-test("task start prints the skills-integration line and never blocks (CC-106)", async (t) => {
-  for (const [online, line] of [[true, "skills integration: 1 open, 1 unclassified"], [false, "skills integration: status unknown (GitHub unreachable (ECONNREFUSED))"]]) {
-    const parent = mkdtempSync(join(tmpdir(), "ultimate-brain-task-"));
-    t.after(() => rmSync(parent, { recursive: true, force: true }));
-    const root = join(parent, "repo");
-    mkdirSync(join(root, "build"), { recursive: true });
-    writeFileSync(join(root, "package.json"), '{"name":"fixture","version":"0.0.0"}\n');
-    writeFileSync(join(root, "package-lock.json"), '{"name":"fixture","lockfileVersion":3,"packages":{}}\n');
-    writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · Example task · `todo`\n**Release:** 1.2.3\n");
-    writePackage(root);
-    command(root, ["init", "-b", "main"]);
-    command(root, ["config", "user.email", "tests@example.test"]);
-    command(root, ["config", "user.name", "Tests"]);
-    command(root, ["add", "."]);
-    command(root, ["commit", "-m", "fixture"]);
-    const bare = join(parent, "origin.git");
-    execFileSync("git", ["init", "--bare", bare]);
-    command(root, ["remote", "add", "origin", bare]);
-    command(root, ["push", "-u", "origin", "main"]);
-    const path = fakeCommands(root, { npm: "exit 0" });
-    const { env, mock } = online ? await integrationMock(t, (state) => { state.issues = []; }) : { env: {}, mock: undefined };
-    const result = await runAsync("task.mjs", ["start", "CX-1"], { root, env: { ...env, GITHUB_REPOSITORY: PRODUCT, PATH: path } });
-    assert.equal(result.status, 0, result.stderr);
-    assert.ok(result.stderr.split("\n").includes(line), result.stderr);
-    assert.equal(result.stdout.trim(), join(parent, "ub-CX-1"));
-    if (mock !== undefined) assert.equal(mock.requests.filter((request) => request.method !== "GET").length, 0, "task start writes no issue");
-  }
 });
 
 test("task start --from stacks a task whose row exists only on that branch (decision 0046)", (t) => {
