@@ -7,6 +7,7 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { passageHash } from "../src/lib/selection.ts";
 import { excludableDecision } from "./exclusion-fixture.ts";
 import { fixtureCopy } from "./helpers.ts";
+import { ask, refused, turnSwitch } from "./mcp-world.ts";
 import { brain } from "./pull-fixture.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -209,4 +210,42 @@ test("sync render puts the label above the report's body; a label-only change se
   assert.ok(changed !== undefined, "the label alone selects the report");
   assert.ok(String(changed.body).startsWith("Stale: person per-3h8w2n6c has changed facts. Refresh this report.\n\n## Where it stands"));
   assert.equal(changed.properties?.["Refresh asked"], undefined, "freshness alone doesn't clear Refresh asked");
+});
+
+test("the local server's read_note gives a report the same freshness as query --read: fresh, stale, unknown and withheld (CC-666)", async (context) => {
+  const dir = await fixtureCopy(context);
+  await turnSwitch(dir, "on");
+  const { note, exclude } = await excludableDecision(dir, "mtg-8c4n2p7w", "prj-9x4t1b7e");
+  const { id } = await newReport(dir);
+  const { id: other, path: otherPath } = await newReport(dir, { title: "Pricing: where we stand", body: BODY.replace("- Nothing on pricing.", `- Pricing ([call](../${note.path})).`) });
+  const same = async (report: string) => {
+    const served = await ask(dir, "read_note", { note_id: report });
+    assert.deepEqual(served.report_freshness, (await read(dir, report)).report_freshness);
+    assert.equal(served.kind, "view");
+    return served.report_freshness;
+  };
+  assert.deepEqual(await same(id), { status: "fresh" });
+  await edit(dir, MARIA, (text) => text.replace(/role: [^\n]+\n/, "role: Head of Product\n"));
+  assert.deepEqual(await same(id), { status: "stale", message: "Stale: person per-3h8w2n6c has changed facts. Refresh this report." });
+  await edit(dir, otherPath, (text) => text.replace(/report_inputs:\n(?: {2}[^\n]*\n)+/, ""));
+  assert.deepEqual(await same(other), { status: "unknown", message: "Can't tell; refresh to track." });
+  await exclude();
+  assert.equal((await read(dir, other)).status, "withheld");
+  const refusal = await refused(dir, "read_note", { note_id: other });
+  assert.equal(refusal.code, "NOTE_WITHHELD");
+  assert.equal(refusal.reason, "not_eligible");
+  assert.equal(refusal.report_freshness, undefined);
+  const found = await ask(dir, "search_brain", { question: "where we stand" });
+  assert.ok(!JSON.stringify(found).includes("vw-"), "search_brain never returns a report");
+});
+
+test("read_note withholds a report that rests on a note that stays on your computer (CC-666, eligibility.md §18)", async (context) => {
+  const dir = await fixtureCopy(context);
+  await turnSwitch(dir, "on");
+  const { id } = await newReport(dir);
+  assert.equal((await ask(dir, "read_note", { note_id: id })).report_freshness.status, "fresh");
+  await edit(dir, MARIA, (text) => text.replace("lifecycle: ", "reach: local\nlifecycle: "));
+  const refusal = await refused(dir, "read_note", { note_id: id });
+  assert.equal(refusal.code, "NOTE_WITHHELD");
+  assert.equal(refusal.reason, "not_eligible");
 });
