@@ -102,8 +102,8 @@ export function releaseDryRun(root, { npm = npmOwner, ci = "printf 'CI\\tpush\\t
 }
 
 export function releaseRepository(t, root, npm, moreTasks = "") {
-  writeFileSync(join(root, "CHANGELOG.md"), "## 1.2.3 — unreleased\n");
-  writeFileSync(join(root, "build/TASKS.md"), `### CX-1 · One · \`done\` (#1)\n**Release:** 1.2.3\n**Changelog:** One\n${moreTasks}`);
+  writeFileSync(join(root, "CHANGELOG.md"), "## 0.8.3 — unreleased\n");
+  writeFileSync(join(root, "build/TASKS.md"), `### CX-1 · One · \`done\` (#1)\n**Release:** 0.8.3\n**Changelog:** One\n${moreTasks}`);
   writePackage(root, VENDORED);
   const path = fakeCommands(root, {
     gh: `case "$1" in

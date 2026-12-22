@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 import { validateSnapshot } from "../src/lib/skills-snapshot.ts";
-import { comparePrecedence, satisfies } from "../src/lib/skills-range.ts";
+import { comparePrecedence } from "../src/lib/skills-range.ts";
 
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const LABEL = "skills-integration";
@@ -77,15 +77,6 @@ export function testedRevision(root) {
   const { name, version, source, integrity } = check.manifest;
   const fromFork = source.commit !== undefined && source.repository.endsWith(`/${FORK_NAME}`);
   return { manifest: check.manifest, tested: { name, version, ...(fromFork ? { commit: source.commit } : {}), integrity } };
-}
-
-export function releaseSnapshotProblems(root, version) {
-  const check = validateSnapshot(join(root, ".agents", "skills"));
-  if (check.reason !== null) return [`the package snapshot is invalid (${check.reason})`];
-  const { name, version: snapshotVersion, cli } = check.manifest;
-  if (!satisfies(version, cli)) return [`the package snapshot ${name} ${snapshotVersion} excludes ${version} (${cli})`];
-  if (snapshotVersion === "0.0.0-local") return [`the package snapshot is the development build ${name} ${snapshotVersion}: a release publishes a build of brain/ (spec/skills-delivery.md §10.7)`];
-  return [];
 }
 
 export function github({ api = process.env.UB_GITHUB_API ?? "https://api.github.com", token, timeoutMs = 15000 }) {
@@ -303,21 +294,6 @@ export function summary(result) {
   return `skills integration: ${changes.length} open, ${changes.filter((change) => change.classification === "unclassified").length} unclassified`;
 }
 
-export function releaseRules(result, snapshotProblems = []) {
-  const problems = [...snapshotProblems];
-  const warnings = [];
-  if (result.status !== "ok") return { problems: [...problems, `skills integration status unknown (${result.error})`], warnings };
-  const where = result.issue === null ? "" : ` in issue #${result.issue}`;
-  const unclassified = result.block.changes.filter((change) => change.classification === "unclassified");
-  const harmless = unclassified.filter((change) => change.impact === "compatible" || change.impact === "none");
-  const blocking = unclassified.length - harmless.length;
-  const errors = result.block.changes.filter((change) => change.error !== undefined);
-  if (blocking > 0) problems.push(`${blocking} skills change(s) that may be incompatible are unclassified${where}`);
-  if (errors.length > 0) problems.push(`skills change(s) with an error${where}: ${errors.map((change) => change.error).join("; ")}`);
-  if (harmless.length > 0) warnings.push(`${harmless.length} compatible skills change(s) unclassified${where}; classify them in a planning session`);
-  return { problems, warnings };
-}
-
 function option(args, name) {
   const index = args.indexOf(name);
   return index === -1 ? undefined : args[index + 1];
@@ -340,18 +316,14 @@ export function credential() {
 async function main(args) {
   const root = resolve(option(args, "--root") ?? process.env.UB_ROOT ?? SOURCE);
   const repo = option(args, "--repo") ?? productRepo(root);
-  const release = option(args, "--release");
   const token = credential();
   const request = github({ token });
   const result = token === undefined
     ? { status: "unknown", error: "no credential (set GH_TOKEN or run gh auth login)", block: null, issue: null, written: false }
     : await runCheck({ root, repo, request, write: !args.includes("--dry-run") });
-  const { problems, warnings } = release === undefined
-    ? { problems: [], warnings: [] }
-    : releaseRules(result, releaseSnapshotProblems(root, release));
-  if (args.includes("--json")) process.stdout.write(`${JSON.stringify({ ...result, summary: summary(result), problems, warnings })}\n`);
-  else process.stdout.write(`${summary(result)}\n${problems.map((problem) => `refused: ${problem}\n`).join("")}${warnings.map((warning) => `warning: ${warning}\n`).join("")}`);
-  if (result.status !== "ok" || problems.length > 0) process.exitCode = 1;
+  if (args.includes("--json")) process.stdout.write(`${JSON.stringify({ ...result, summary: summary(result) })}\n`);
+  else process.stdout.write(`${summary(result)}\n`);
+  if (result.status !== "ok") process.exitCode = 1;
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
