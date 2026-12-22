@@ -94,7 +94,7 @@ Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` is not 
 
 ## Accepted wording (Documents, Reports; decision 0054, spec/cli.md §5.14.7)
 
-Read [references/accepted-wording.md](references/accepted-wording.md) before any step that names "Accepted wording" (Pull steps 2 and 6, Push steps 10 to 12) and before any Document or report body is written: it holds the whole mechanism, steps 1 to 9, by which only text the user accepted in Notion comes back to Git, exactly. Never write a body to a page a wording row names (Rules). A page's text in Notion's newer Markdown form is made the brain's form first, by every skill that reads one, and a page's text given to the person is shown with no Notion tag: [references/notion-markdown.md](references/notion-markdown.md).
+Read [references/accepted-wording.md](references/accepted-wording.md) before any step that names "Accepted wording" (Pull steps 2 and 6, Push steps 10 to 12) and before any Document or report body is written: it holds the whole mechanism, steps 1 to 9, by which only text the user accepted in Notion comes back to Git, exactly. Never write a body to a page a wording row names (Rules). A page's text in Notion's newer Markdown form is made the brain's form first, by every skill that reads one: [references/notion-markdown.md](references/notion-markdown.md).
 
 ## Rules
 
