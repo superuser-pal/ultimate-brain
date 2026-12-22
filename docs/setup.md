@@ -403,6 +403,24 @@ A short line with what waits for you, such as `Brain: weekly missed · 3 decisio
 
 When you bring in a document you didn't write, your agent shows what it takes from it in three groups before your yes: facts, the author's conclusions and the author's recommendations. A recommendation never becomes your decision. If a report says "move the launch to April", your brain keeps it as a question, and later answers say "the report recommends…".
 
+### Reports that go out of date, and reports about a person
+
+A report remembers what the notes it cites said when it was written. When one of them changes its facts or its timeline, or a decision it cites is replaced, the report says so at the top, in Notion and when your agent opens it: "Stale: decision dec-7k2m9q4x was superseded. Refresh this report." A typo fixed in a note doesn't count. The report is still there to read; click **Refresh report** or tick **Refresh asked** to have it rewritten. A report written before this check existed says "Can't tell; refresh to track." until its first refresh.
+
+Ask your agent "report on Maria López" or "everything about Acme" for a report about a person or an organisation: who they are, what you agreed, what is open, what they said and when, your last contact, and what the brain doesn't know. It is made in the session, from your notes only, and goes to Documents like any report.
+
+### What else the weekly row tells you
+
+The weekly row can add a few lines of information under Your week. None of them needs a tick, and none changes anything:
+
+- **Loose ends:** "2 Inbox captures still New since 20 Oct", "3 meetings with no Area still waiting for Ready since 28 Oct". Only what has waited a week or more.
+- **Goal with no movement:** one goal, with Planning on, where nothing moved for three weeks: the goal, its projects or their tasks. Next week names another one if there is one. **Goals with no open work** lists up to three goals with no live project and no open task.
+- **Did it happen?** When you told your agent to "track that" Acme signs by 12 November, the week of that date has an Action: "Did Acme signed the contract happen by 12 Nov? (yes / no / not yet)". Ticking it tells your agent to ask you in the session; your answer is recorded there, never by the tick.
+- **Databases in your space:** a database the brain doesn't know ("connect or ignore?") or one that isn't under an Area. Say which in the session; an ignored one isn't named again.
+- **Knowledge upkeep:** a fact that stops being current this week, a note that cites an older version of a document, a note that has grown long. Ask your agent about any of them; nothing is changed on its own.
+
+When there are more lines than fit, the row says how many wait for you in the session.
+
 ### Mail you label in Gmail
 
 Your agent can bring in the emails you label. Your agent needs its own connection to Gmail; if it is missing or signed out, the agent says so.
@@ -680,6 +698,23 @@ A **Factory** is a working folder where agents build: a repo you linked, or any 
 - **What you answer.** Linking shows the file it would write, `brain-kit.json`, and one message in parts: link it, show it in Notion, connect its work. Answer "all", "1", "1, 2" or "no".
 - **What is written in your folder,** after your yes: `brain-kit.json` in a linked repo; and when you connect its work, `.brain-workflow.json`, `.brain`, the brain's skills and a block in `AGENTS.md`, which tells a session there to start from your tasks. You commit them. `brain upgrade` refreshes the block and the skills, and leaves every other line of yours as it is.
 - **What you want next** is a Task in Notion with that Factory. Example: a task *Speed up login* with the Factory *acme-api*. The next session in the folder lists it, agrees with you how to do it, and builds. The folder's detailed plan stays in the folder: none of its items becomes a task in Notion.
+- **A new repo where agents build** can start from the Factory starter. When you ask your agent for a new repo, it offers this starter for a repo where agents will build, and shows the kit and the files first. It is `brain repo new --starter factory`; without `--starter`, a new repo gets the plain starter as before. It writes, once, the plain starter's `README.md`, `CLAUDE.md`, `decisions/`, `docs/` and `.gitignore`, the kit `brain-kit.json`, and three files of its own. It never changes an existing repo.
+  - `TASKS.md`, one section per task, headed like ``### FT-1 · Deliver the first change · `todo` ``: a stable id, a title and the status. The statuses are `todo`, `in progress`, `review`, `done` and `dropped`. Each section has an `**Output:**` line (what the task produces), an `**Acceptance:**` line (how to check it) and, while the task is open, a `**Stopped:**` line (where work stopped and the next step).
+  - `.github/pull_request_template.md`, whose acceptance boxes are ticked with evidence: a test name, or a command and its output.
+  - `AGENTS.md`, which says how a session takes a task from the Factory's open tasks and closes it once every criterion has its evidence.
+
+  With its work connected to Notion, your tasks in Notion say what you want, and `TASKS.md` holds the detailed plan that the overview reads. With its tasks kept in the repo, the overview, the repo's task count and an agent's recall (`brain recall --pack`, and opening recall with setting 9 on) read `TASKS.md`. The recall includes the Stopped line of each task in progress or in review, even before you commit it.
+- **An existing repo** links as before. To use the same task format there, copy the sections into its `TASKS.md` and give its kit this task source:
+
+  ```json
+  "tasks": {
+    "mode": "tracked-in-repo",
+    "source": { "kind": "markdown", "path": "TASKS.md", "format": "pattern", "pattern": "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" },
+    "status_map": { "todo": "todo", "in progress": "in_progress", "review": "review", "done": "done", "dropped": "dropped" }
+  }
+  ```
+
+  `brain repo kit check --path <repo>` shows any problem in the kit. Commit both files: the overview and the task count read the repo's last commit.
 - **The overview** opens the Factory's page: the plan, what is being built, what is next, what was done lately. It is as fresh as the last session or catch-up, and its first line says which and when. A scheduled catch-up writes it only with Publish on `auto` (setting 7).
 - **It needs** the Tasks module to connect work. It works the same on a Mac and on Windows, with Claude Code and with Codex. In Codex you may be asked to approve a save in the brain, which is outside the folder it works in.
 - **Off again:** "unlink acme-api" archives its row, and "turn off factories" deletes nothing.
@@ -734,7 +769,7 @@ brain schedule remove --here
 
 The older version can't run the entry 0.20.0 installed, and can't remove it either. This also deletes the saved sign-in, if you had one, and keeps your times in your brain. On Linux, delete the line yourself with `crontab -e`. Already went back? [Update](../README.md#update) again, `brain upgrade` included, run the command, then go back once more.
 
-**Going back to a version before 0.22.0 with your Notion token saved?** First, with this version, run `brain notion token remove`, on each computer that has it (with more than one brain, add `--brain` and the brain's folder), then say "save my changes": an older version can't read your brain's settings while they name the token. Your agent then reads and writes Notion for the brain, as it did before.
+**Going back to a version before 0.22.0 with your Notion token saved, or after "check my Notion space"?** First follow [Going back before 0.22.0 after saving Notion settings](#going-back-before-0220-after-saving-notion-settings), with this version: an older version can't read your brain's settings while they name the token or your space's fields.
 
 Then, for any version:
 
@@ -750,6 +785,46 @@ npm install -g ultimate-brain@<the version you had>
 Installing the older version alone isn't enough: on a brain whose skills are newer, `brain lint` reports `skills-incompatible` and `brain upgrade` refuses, and both name the version the skills need.
 
 An upgrade also refreshes the rules and skills in each repository linked to your brain, without committing there. The revert doesn't reach them: in each linked repository, discard those changes with Git, or run `brain link` again once the older version is installed.
+
+### Going back before 0.22.0 after saving Notion settings
+
+From 0.22.0, your brain's settings file, `brain.json`, can hold two things a version before 0.22.0 doesn't know:
+
+- **`notion.token`:** the name of [your Notion token](#your-notion-token-for-the-workspaces-owner), saved with `brain notion token set`. The token itself is in your computer's password store, never in the file.
+- **`notion.properties`:** which field in your Notion space is which, saved when your agent checked your space ("check my Notion space").
+
+An older version refuses a settings file with either one, so every command stops with `BRAIN_CONFIG_INVALID`. Remove them with the version you have now, **before** you go back. To see whether you have them, in your brain folder:
+
+```sh
+brain config get notion
+```
+
+If neither `token` nor `properties` is listed, there's nothing to do here.
+
+**1. On each computer where you saved your Notion token,** remove it. The commands are the same in a Mac's Terminal and in Windows PowerShell:
+
+```sh
+cd ~/brain
+brain notion token remove
+```
+
+With more than one brain, add `--brain` and the brain's folder. On a Mac this deletes the Keychain item `Ultimate Brain: your Notion token`; on Windows, the Credential Manager entry `eu.ultimate-brain/notion-token/…` under Windows Credentials. The token is never shown or copied. The order of the computers doesn't matter: the command deletes this computer's item even after another computer removed the setting. Your agent then reads and writes Notion for the brain, as it did before 0.22.0.
+
+**2. Once, on one computer,** remove the record of your space's fields:
+
+```sh
+brain config unset notion.properties
+```
+
+**3. Say "save my changes".** Both changes go in one commit, and your backup gets it. Nothing earlier in your brain's history is changed.
+
+**4. Check:** `brain config get notion` lists neither `token` nor `properties`. Each step is safe to run again, and does nothing when there was nothing to remove. Your other settings stay as they were, and so does the saved sign-in for scheduled runs.
+
+Then go back as [above](#going-back-to-an-earlier-version): undo the upgrade commit and install the older version.
+
+**Already went back, and the older version says `BRAIN_CONFIG_INVALID`?** Don't edit `brain.json` by hand: the token would stay in your password store, and the older version can't remove it. Install the version you came from again (`npm install -g ultimate-brain@<that version>`). If you already undid the upgrade commit, run `brain upgrade` when the brain asks for it. Then do steps 1 to 4, and go back once more, undoing the newest upgrade commit.
+
+**Coming forward again later:** after `brain upgrade`, run `brain notion token set` in your own terminal on each computer that should use the token, and say "check my Notion space" so the agent records your space's fields again.
 
 ### Removing the check for keys
 

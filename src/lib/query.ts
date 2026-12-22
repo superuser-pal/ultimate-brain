@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
 import { bm25Scores } from "./bm25.ts";
+import { reportFreshness, type Freshness } from "./report-freshness.ts";
 import { readMarker } from "./brain-marker.ts";
 import type { CarriedText } from "./carried-text.ts";
 import { isCjkTerm, withCjkNgrams } from "./cjk.ts";
@@ -500,7 +501,16 @@ function around(text: string, terms: readonly string[], norm: (term: string) => 
 export type ReadNote =
   | { id: string; status: "withheld"; reason: "unknown" | "restricted" | "not_eligible"; cause?: WithheldView["cause"]; rebuild?: WithheldView["rebuild"] }
   | { id: string; status: "ok"; type: string; title: string | null; path: string | null; cite?: string; lifecycle: string | null; assessment: string | null; date: string | null;
-      restricted: boolean; superseded_by?: string; historical?: true; frontmatter: Record<string, unknown>; body: string };
+      restricted: boolean; superseded_by?: string; historical?: true; retired_on?: string; report_freshness?: { status: Freshness["status"]; message?: string }; frontmatter: Record<string, unknown>; body: string };
+
+function freshnessOf(report: Note, notes: readonly Note[]): { status: Freshness["status"]; message?: string } {
+  const freshness = reportFreshness(report, notes);
+  return freshness.message === null ? { status: freshness.status } : { status: freshness.status, message: freshness.message };
+}
+
+export function retiredMemory(note: Note): boolean {
+  return note.type === "memory" && note.attributes.lifecycle === "archived" && typeof note.attributes.retired_on === "string";
+}
 
 export function readIds(value: string): string[] {
   const ids = [...new Set(value.split(",").map((id) => id.trim()))];
@@ -528,6 +538,8 @@ export function readNotes(notes: readonly Note[], ids: readonly string[], eligib
       restricted: kept !== note,
       ...(target === null ? {} : { superseded_by: target }),
       ...(note.type === "memory" && target !== null ? { historical: true as const } : {}),
+      ...(target === null && retiredMemory(note) ? { historical: true as const, retired_on: String(note.attributes.retired_on) } : {}),
+      ...(note.type === "view" && note.attributes.view_kind === "report" ? { report_freshness: freshnessOf(note, notes) } : {}),
       frontmatter: kept.attributes, body: kept.body,
     };
   });

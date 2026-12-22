@@ -7,6 +7,8 @@ import { realpathSync } from "node:fs";
 import { casesText, generate, passageHash, sha, slug, writeFiles, yaml } from "../memory-0.12/make-brain.mjs";
 import { EXCLUDED_INPUT, SOURCES as MEMORY_SOURCES } from "../memory-0.12/world.mjs";
 import { REPORTS as MEMORY_REPORTS } from "../memory-0.12/world-0.13.mjs";
+import { parseNote } from "../../src/lib/notes.ts";
+import { reportInputs, withoutFreshnessLine } from "../../src/lib/report-freshness.ts";
 import { build } from "./build.mjs";
 import { dayOffset, idFor, placeholderPage } from "./ids.mjs";
 import { link, placeholderDatabases, remainderCounts } from "./link.mjs";
@@ -341,7 +343,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     const day = iso({ "doc:report-orbit-budget": -20, "doc:report-harbor-go-live": -2, "doc:report-waiting": -1 }[r.key] ?? -(2 + (-offsetOf(r.key)) % 18));
     const title = v(r, "Name");
     const projects = ids(v(r, "Project"));
-    const body = gitBody(raw.get(r.key).body);
+    const body = gitBody(withoutFreshnessLine(raw.get(r.key).body));
     const linked = [...new Set([...body.matchAll(/\]\(\.\.\/([^)]+)\)/g)].map((m) => [...where].find(([, p]) => p === m[1])?.[0]).filter(Boolean))].sort();
     note(`reports/${day}-${slug(title.replace(/^Report: /, ""))}.md`, clean({
       id: r.brain_id, type: "view", title, created: day, updated: day, view_kind: "report",
@@ -443,12 +445,40 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
       wording_by_reason: some({ EDITED_AFTER_ACCEPTANCE: counts.wording_waiting, NO_BASELINE: noBaseline.length }),
     };
   }
+  const beforeSupersession = ({ assessment, valid_until, relations, ...rest }) => {
+    const kept = (relations ?? []).filter((relation) => relation.type !== "superseded_by");
+    return { ...rest, ...(kept.length > 0 ? { relations: kept } : {}) };
+  };
+  const beforeBudgetCorrection = (a) => ({
+    ...a, facts: { ...a.facts, budget: "40000 EUR" },
+    timeline: a.timeline.filter((e) => !(e.field === "budget" && e.value !== "40000 EUR")).map(({ until, ...e }) => (e.field === "budget" ? { ...e, assessment: "accepted" } : e)),
+  });
+  recordReportInputs(files, {
+    [held("doc:report-orbit-budget")]: { [held("prj:orbit")]: beforeBudgetCorrection },
+    [held("doc:report-harbor-hosting")]: { [world.idOf("dec:harbor-flyio")]: beforeSupersession },
+    [held("doc:report-quill-sending")]: { [world.idOf("dec:quill-postmark")]: beforeSupersession },
+  });
   for (const [path, text] of files) if (path.split(/[\\/]/)[0] === "brain" && path.endsWith(".md")) {
     const type = /\ntype: (\w+)\n/.exec(text)?.[1];
     if (type) expected.notes[type] = (expected.notes[type] ?? 0) + 1;
   }
   expected.notes = Object.fromEntries(Object.entries(expected.notes).sort());
   return { files, cases: world.cases, expected, brainJson };
+}
+
+function recordReportInputs(files, earlier) {
+  const inBrain = [...files].filter(([path]) => path.split(/[\\/]/)[0] === "brain" && path.endsWith(".md")).map(([path, text]) => [path, path.split(/[\\/]/).slice(1).join("/"), text]);
+  const notes = inBrain.map(([, relative, text]) => parseNote(relative, text)).filter((note) => "id" in note && "attributes" in note);
+  const ids = new Set(notes.map((note) => note.id));
+  for (const [report, changes] of Object.entries(earlier)) for (const id of [report, ...Object.keys(changes)]) if (!ids.has(id)) throw new Error(`no note ${id} for an earlier report record`);
+  const asBefore = (report) => notes.map((note) => (earlier[report]?.[note.id] ? { ...note, attributes: earlier[report][note.id](note.attributes) } : note));
+  for (const [path, , text] of inBrain) {
+    if (!/\nview_kind: report\n/.test(text) || /\nreport_inputs:/.test(text)) continue;
+    const end = text.indexOf("\n---\n", 4);
+    const inputs = reportInputs(asBefore(/^---\nid: (\S+)\n/.exec(text)?.[1]), text.slice(end + 5), /\nsubject: (\S+)\n/.exec(text)?.[1]);
+    const record = Object.keys(inputs).length === 0 ? "report_inputs: {}" : yaml({ report_inputs: inputs });
+    files.set(path, `${text.slice(0, end)}\n${record}${text.slice(end)}`);
+  }
 }
 
 export function writeBrain({ out, anchor, map = null, databases }) {

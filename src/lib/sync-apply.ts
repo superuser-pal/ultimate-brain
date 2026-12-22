@@ -320,7 +320,7 @@ function importWording(workspace: Workspace, item: AcceptedWording, entry: Verif
   if (note.attributes.notion !== undefined && note.attributes.notion !== item.page_id) return fail("NOTION_ID_MISMATCH");
   if (entry === undefined || entry.fingerprint !== item.fingerprint || entry.page_edited_at !== item.page_edited_at || item.fingerprint !== textHash(item.markdown)) return fail("UNVERIFIED");
   if (textHash(gitBodyOf(note)) !== item.base) return fail("GIT_CHANGED");
-  if (item.kind === "report" && (!hasReportShape(item.markdown) || reportLinks(workspace, item.markdown, true).broken.length > 0)) return fail("INVALID_REPORT_SHAPE");
+  if (item.kind === "report" && (!hasReportShape(item.markdown, note.attributes.subject) || reportLinks(workspace, item.markdown, true).broken.length > 0)) return fail("INVALID_REPORT_SHAPE");
   const checkpoint = workspace.checkpoint();
   try {
     const doc = workspace.edit(note);

@@ -24,6 +24,7 @@ import { expectedDatabases } from "./sync-pull.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
 import { HELD_ITEM, namedNotes, shownProposal, type ShownProposal } from "./proposal-read.ts";
+import { freshnessLabel, reportFreshness } from "./report-freshness.ts";
 import { citeLabel, contextFor, publishableNote, publishedTitle, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
 import { importedItems } from "./selection.ts";
 import { chainOf, FOLLOW_UP } from "./extract.ts";
@@ -34,7 +35,7 @@ import { FROM_THE_BRAIN_MARKER } from "./from-the-brain.ts";
 import { planTaskDocument, type TaskDocumentRequest } from "./task-documents.ts";
 import { byPage, newTaskArea, planTaskArea, type PlannedCreate, type TaskArea, type TaskAreaUnset } from "./task-areas.ts";
 import { changeText, dayMonthYear, NOTION_PROPERTY, notionValueWords } from "./weekly-record.ts";
-import { readState, type RowSlot } from "./weekly-state.ts";
+import { readState, type ExpectationSlot, type RowSlot } from "./weekly-state.ts";
 import { localNotes, namingLocal, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { viewLinks } from "./report-body.ts";
 import { ORPHAN_DATABASES, orphanScope, planNoNote, planOrphans, sortOrphans, type OrphanHeld, type OrphanReads, type PlannedOrphan } from "./orphans.ts";
@@ -843,7 +844,8 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     if (isReport(note)) {
       const fixes = Array.isArray(note.attributes.fixes) ? note.attributes.fixes.length : 0;
       const stored = typeof published["@fixes"] === "number" ? published["@fixes"] : 0;
-      if (!isCreate && contentChanged && !noticeOnly) properties["Refresh asked"] = { type: "checkbox", value: false };
+      const proseChanged = typeof published["@git_body"] !== "string" || published["@git_body"] !== textHash(gitBodyOf(note));
+      if (!isCreate && contentChanged && proseChanged && !noticeOnly) properties["Refresh asked"] = { type: "checkbox", value: false };
       if (!isCreate && !contentChanged) content.body = null;
       if (fixes > stored) { properties["What to fix"] = { type: "rich_text", value: null }; reportDue = true; }
       rendered["@fixes"] = Math.max(fixes, stored);
@@ -1062,7 +1064,7 @@ export function renderedContent(note: Note, workspace: Workspace): { body: strin
     return { body: null, sections, hash: hash(JSON.stringify(sections)) };
   }
   if (note.type === "source") { if (!hasInboxBody(note)) return { body: null, sections: null }; const body = digestBody(note); return { body, sections: null, hash: hash(body) }; }
-  if (isReport(note)) { const body = notionMarkdown(note.body.replace(/^\n+/, ""), note, workspace); return { body, sections: null, hash: hash(body) }; }
+  if (isReport(note)) { const label = publishState(workspace).withheld.has(note.id) || outbound(workspace).resting.has(note.id) ? null : freshnessLabel(reportFreshness(note, workspace.notes)); const prose = notionMarkdown(note.body.replace(/^\n+/, ""), note, workspace); const body = label === null ? prose : `${label}\n\n${prose}`; return { body, sections: null, hash: hash(body) }; }
   if (isWeekly(note)) { const body = weeklyMarkdown(note, workspace); return { body, sections: null, hash: hash(body) }; }
   if (note.type === "reference" && note.attributes.origin === "whole") {
     const rows = note.body.split("\n"); const at = rows.indexOf(FROM_THE_BRAIN_MARKER);
@@ -1101,18 +1103,19 @@ function weeklyProposals(note: Note, workspace: Workspace): Note[] {
 function weeklyLinks(text: string, workspace: Workspace): Note[] {
   return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => workspace.notes.find((candidate) => candidate.path === normalizeRelative("reports", match[1]!))).filter((target): target is Note => target?.type === "proposal");
 }
-function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Record<string, RowSlot> } | null {
+function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Record<string, RowSlot>; expectations: Record<string, ExpectationSlot> } | null {
   if (!/^## Clean-up$/m.test(note.body)) return null;
   let state: ReturnType<typeof readState>;
   try { state = readState(workspace.root); } catch { return null; }
   const week = String(note.attributes.week ?? "");
   const entry = state?.weeks[week];
-  return entry?.row === undefined || entry.report !== note.id ? null : { week, slots: entry.row };
+  return entry?.row === undefined || entry.report !== note.id ? null : { week, slots: entry.row, expectations: entry.expectations ?? {} };
 }
 function weeklyDecided(note: Note, workspace: Workspace): boolean {
   const row = weeklyRow(note, workspace);
   if (row !== null) {
-    return Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
+    const asked = Object.values(row.expectations).some((slot) => { const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
+    return !asked && Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
       const a = workspace.get(slot.proposal)?.attributes;
       return a === undefined || ["applied", "rejected", "closed"].includes(String(a.status)) || a.weekly !== row.week;
     });

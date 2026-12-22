@@ -1,6 +1,10 @@
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { releaseProblems as commentProblems } from "./comments.mjs";
+import { packageHash } from "../eval/e2e/lib/verdict.mjs";
+import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
+import { verdictGate } from "./release-verdict.mjs";
 import { ghIo, prepareSkills, publishSkills, readRecord, recordDir } from "./skills-release.mjs";
 import { replaceCopy } from "./skills-snapshot.mjs";
 import { ciWorkflowState, command, donePrNumbers, fail, isPrerelease, ROOT, sleep, taskEntries, tryCommand } from "./common.mjs";
@@ -9,8 +13,8 @@ const CI_POLL_MS = Number(process.env.UB_CI_POLL_MS ?? 20000);
 const CI_POLLS = Number(process.env.UB_CI_POLLS ?? 30);
 
 const semver = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const { version, dryRun, partialReason, publishOnly, usage } = parseArguments(process.argv.slice(2));
-if (usage || !semver.test(version ?? "")) fail('Usage: node scripts/release.mjs <version> [--dry-run] [--allow-partial "<reason>"] | <version> --publish-skills');
+const { version, dryRun, partialReason, results, readings, publishOnly, usage } = parseArguments(process.argv.slice(2));
+if (usage || !semver.test(version ?? "")) fail('Usage: node scripts/release.mjs <version> [--dry-run] [--allow-partial "<reason>"] [--results <file>]… [--reading "<scenario>[/<agent>]=<record>"]… | <version> --publish-skills');
 else if (publishOnly) await finishSkills(version, skillsIo(), "");
 else {
   const failures = [];
@@ -44,6 +48,8 @@ else {
     if (donePrNumbers(task.suffix) === undefined) failures.push(`${task.id} has an invalid done suffix`);
   }
   failures.push(...npmProblems(), ...existingRelease(version), ...commentProblems(version));
+  const verdict = endToEndVerdict(version, results, readings);
+  failures.push(...verdict.problems);
   const repo = tryCommand("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
   const head = command("git", ["rev-parse", "HEAD"]);
   const ciState = () => {
@@ -69,6 +75,7 @@ else {
   if (failures.length > 0) fail(`Release refused: ${failures.join("; ")}`);
   else if (dryRun) {
     process.stdout.write(`${releaseSection(version, tasks, "YYYY-MM-DD", skills.line)}\n`);
+    if (verdict.lines.length > 0) process.stdout.write(`${verdict.lines.join("\n")}\n`);
     process.stdout.write(`Would release ${version}${isPrerelease(version) ? " to npm@next" : ""}${partial === undefined ? "" : `, partial (${ahead.map(described).join(", ")} stays out): ${partial}`}\n`);
   }
   else {
@@ -79,7 +86,7 @@ else {
     const publishArgs = ["publish", ...(isPrerelease(version) ? ["--tag", "next"] : [])];
     if (skills.files !== undefined) replaceCopy(ROOT, skills.files);
     const staged = tryCommand("git", ["add", "package.json", "package-lock.json", "CHANGELOG.md", ...(skills.files === undefined ? [] : [".agents/skills"])]);
-    const body = partial === undefined ? [] : ["-m", `Partial release: ${partial}\nOn main and not in it: ${ahead.map(described).join(", ")}`];
+    const body = [...(partial === undefined ? [] : ["-m", `Partial release: ${partial}\nOn main and not in it: ${ahead.map(described).join(", ")}`]), ...(verdict.lines.length > 0 ? ["-m", verdict.lines.join("\n")] : [])];
     const committed = staged.ok ? tryCommand("git", ["commit", "-m", version, ...body]) : staged;
     const tagged = committed.ok ? tryCommand("git", ["tag", "-a", `v${version}`, "-m", version]) : committed;
     if (!tagged.ok) {
@@ -129,7 +136,7 @@ async function finishSkills(version, io, before) {
 }
 
 function parseArguments(args) {
-  const parsed = { version: undefined, dryRun: false, partialReason: undefined, publishOnly: false, usage: false };
+  const parsed = { version: undefined, dryRun: false, partialReason: undefined, results: [], readings: [], publishOnly: false, usage: false };
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     const inline = /^--allow-partial=(.*)$/s.exec(arg);
@@ -140,11 +147,34 @@ function parseArguments(args) {
       if (reason === undefined || reason.trim() === "" || reason.startsWith("--")) parsed.usage = true;
       else parsed.partialReason = reason.trim();
     }
+    else if (arg === "--results" || arg === "--reading") {
+      const value = args[++index];
+      if (value === undefined || value.trim() === "" || value.startsWith("--")) parsed.usage = true;
+      else parsed[arg === "--results" ? "results" : "readings"].push(value.trim());
+    }
     else if (!arg.startsWith("--") && parsed.version === undefined) parsed.version = arg;
     else parsed.usage = true;
   }
-  if (parsed.publishOnly && (parsed.dryRun || parsed.partialReason !== undefined)) parsed.usage = true;
+  if (parsed.publishOnly && (parsed.dryRun || parsed.partialReason !== undefined || parsed.results.length > 0 || parsed.readings.length > 0)) parsed.usage = true;
   return parsed;
+}
+
+function endToEndVerdict(version, paths, readingTexts) {
+  const name = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")).name;
+  const hashOf = (candidate) => {
+    const folder = mkdtempSync(join(tmpdir(), "ub-release-candidate-"));
+    try {
+      const packed = tryCommand("npm", ["pack", `${name}@${candidate}`, "--pack-destination", folder, "--silent"], { cwd: folder });
+      if (!packed.ok) return { problem: `cannot fetch ${name}@${candidate} from npm to read its hash: ${packed.message.split("\n")[0]}` };
+      return { hash: packageHash(join(folder, packed.stdout.split("\n").pop())) };
+    }
+    catch (error) { return { problem: `cannot read the hash of ${name}@${candidate}: ${error.message.split("\n")[0]}` }; }
+    finally { rmSync(folder, { recursive: true, force: true }); }
+  };
+  const tags = tryCommand("git", ["tag", "--points-at", "HEAD"]);
+  const gate = verdictGate({ version, paths: paths.map((p) => resolve(p)), readingTexts, tags: tags.ok ? tags.stdout : "", hashOf, all: scenarios() });
+  for (const warning of gate.warnings) process.stderr.write(`Warning: ${warning}\n`);
+  return gate;
 }
 
 function laterWork(entries, base) {

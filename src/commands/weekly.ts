@@ -28,6 +28,7 @@ import { localNotes } from "../lib/reach.ts";
 import { reflectionNotes } from "../lib/reflect.ts";
 import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/weekly-corrections.ts";
 import { refusalsSince } from "../lib/skill-refusals.ts";
+import { readDeliveryHistory } from "../lib/memory-deliveries.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
 import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
@@ -82,7 +83,7 @@ export const weeklyPlanCommand: Command = {
     const titles = await titleChanges(brain!.root, titlesSince(state, now), scanned.notes);
     const loaded = requireSuppressions(brain!.root);
     const cleanup = await findTidyItems(brain!.root, scanned.notes, loaded, now, localDate(now), isoWeek(localDate(now)));
-    const planned = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup, agreed });
+    const planned = computePlan({ snapshot, notes: scanned.notes, loaded, config, dismissals: store.entries, state, now, titles, cleanup, agreed, deliveries: await readDeliveryHistory(brain!.root) });
     const data: PlanData = { ...planned, skill_refusals: await refusalsSince(brain!.root, planned.window.from) };
     const shown = data.findings.filter((finding) => finding.repetition.show).length;
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
@@ -163,7 +164,7 @@ export const weeklyRecordCommand: Command = {
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
     const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
-    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context));
+    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context), current?.weeks[input.plan.week]?.expectations ?? {});
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;
@@ -171,9 +172,10 @@ export const weeklyRecordCommand: Command = {
       if (value === null) delete document.attributes.weekly; else document.attributes.weekly = value;
       workspace.save(note.path, document);
     };
-    for (const line of [...row.A, ...row.C]) setWeekly(line.proposal, input.plan.week);
+    const proposed = [...row.A, ...row.C].filter((line) => line.proposal !== "");
+    for (const line of proposed) setWeekly(line.proposal, input.plan.week);
     for (const id of [...row.queuedCarried, ...row.dropped]) setWeekly(id, null);
-    for (const line of [...row.A, ...row.C]) row.slots[line.label]!.base = baseOf(workspace, line.proposal);
+    for (const line of proposed) row.slots[line.label]!.base = baseOf(workspace, line.proposal);
     const waiting = waitingProposals(workspace, undefined).counts.waiting;
     const { attention } = await collectAttention({
       root: brain!.root, config: brain!.config, env: environment.env ?? process.env, home: environment.homeDirectory ?? homedir(), now,

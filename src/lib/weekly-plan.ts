@@ -9,9 +9,12 @@ import { reflectCandidates, reflectionNotes } from "./reflect.ts";
 import { shownProposal, withShownProposals } from "./proposal-read.ts";
 import type { SkillRefusal } from "./skill-refusals.ts";
 import { contextFor, type Loaded } from "./suppressions.ts";
-import { formatTimestamp } from "./time.ts";
+import { formatDate, formatTimestamp } from "./time.ts";
+import type { DeliveryHistory } from "./memory-deliveries.ts";
+import { reviewCandidates } from "./memory-review.ts";
 import { computeClaims, type Claim, type Cursor, type TitleChange } from "./weekly-corrections.ts";
 import { cleanupSource, type TidyItem, type TidyPlan } from "./tidy.ts";
+import { computeAdditions, hasAdditions, type Additions } from "./weekly-additions.ts";
 import { addDays, hashOf, isoWeek, localDate, weeklySettings, ZERO, type Counts, type OldCounts, type WeeklyState } from "./weekly-state.ts";
 
 const DAY_MS = 86_400_000;
@@ -53,6 +56,7 @@ export interface PlanData {
   input_hash: string;
   quiet: boolean;
   skill_refusals?: SkillRefusal[];
+  additions?: Additions;
 }
 
 export interface UnmatchedNote { note: string; fields: Array<{ field: string; hash: string | null; week: string | null }> }
@@ -135,6 +139,7 @@ export interface PlanInput {
   titles?: readonly TitleChange[];
   cleanup?: TidyPlan;
   agreed?: AgreedNotes | null;
+  deliveries?: DeliveryHistory | null;
 }
 
 export function standingUnmatched(notes: readonly Note[], agreed: AgreedNotes | null, week: string): UnmatchedNote[] {
@@ -228,6 +233,13 @@ export function computePlan(input: PlanInput): PlanData {
     const dueSoon = task.due !== null && task.due >= local && task.due <= addDays(local, 7);
     if (inWindow(created, key) || dueSoon) add({ key, kind: "next", ref: `notion:${task.page_id}`, title: task.title, path: null, url: taskUrl(task.page_id), date: dueSoon ? task.due! : created! });
   }
+  const additions = computeAdditions({
+    snapshot, eligible, all: notes, config, state, dismissals: input.dismissals, now, local, week, window: { from: window.from, to: window.to },
+    taskOpen: (task) => { const s = stateOf(task.status); return s !== "done" && s !== "dropped"; }, leaves,
+    memoriesToReview: reviewCandidates(notes, input.loaded, input.deliveries ?? null, formatDate(now)).length,
+  });
+  const expected = new Set(additions.expectations.map((entry) => `next:notion:${entry.task}`));
+  for (let index = changes.length - 1; index >= 0; index -= 1) if (expected.has(changes[index]!.key)) changes.splice(index, 1);
   changes.sort((a, b) => b.weight - a.weight || compareCodePoints(b.date, a.date) || compareCodePoints(a.key, b.key));
   changes.forEach((change, index) => { change.bullet = index < BULLETS; });
 
@@ -348,12 +360,13 @@ export function computePlan(input: PlanInput): PlanData {
     corrections: corrections.map((claim) => ({ claim: claim.claim, old: claim.old, new: claim.new, targets: claim.targets.map(({ note, field, line, before_hash }) => ({ note, field, line, before_hash })) })),
     ...(cleanup.length + done.length + carry.length === 0 ? {} : { cleanup: cleanup.map((item) => item.fingerprint), done: done.map((entry) => [entry.url, entry.date]), carry: carry.map((entry) => entry.proposal) }),
     ...(unmatched.length === 0 ? {} : { unmatched: unmatched.map(({ note, fields }) => [note, fields.map(({ field, hash }) => [field, hash])]) }),
+    ...(hasAdditions(additions) ? { additions } : {}),
   });
   const critical = criticalPending(pending, new Map([...proposals, ...eligible].map((note) => [note.id, note])));
   const queuedTargets = corrections.some((claim) => claim.targets.some((target) => target.pending === null));
   const nothing = changes.length === 0 && !findings.some((finding) => finding.repetition.show && !leftAlone(finding)) && ordered.length === 0 && critical.length === 0 && !queuedTargets
     && cleanup.length === 0 && carry.length === 0 && done.length === 0
-    && !unmatched.some(({ fields }) => fields.some((entry) => entry.week === null));
+    && !unmatched.some(({ fields }) => fields.some((entry) => entry.week === null)) && !hasAdditions(additions);
   const unchanged = thisWeek !== undefined && thisWeek.input_hash === input_hash;
   const quiet = live && (nothing || unchanged);
 
@@ -363,7 +376,7 @@ export function computePlan(input: PlanInput): PlanData {
     report: thisWeek === undefined ? null : { id: thisWeek.report, path: thisWeek.path },
     changes, inputs, findings, skipped_signals: result.skipped_signals, task_analysis, clusters, clusters_left, corrections,
     pending, week_state, earlier_open, budget: { minutes: settings.minutes, max_judged: settings.max_judged }, input_hash, quiet,
-    source: cleanupSource(now), cleanup, cleanup_auto: cleanupSettings.auto !== "off", done, carry, unmatched,
+    source: cleanupSource(now), cleanup, cleanup_auto: cleanupSettings.auto !== "off", done, carry, unmatched, additions,
   };
 }
 

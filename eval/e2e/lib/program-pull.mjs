@@ -12,7 +12,7 @@ const FLAGS = { pull: ["--json", "--catch-up", "--ready"], publish: ["--json", "
 const realOf = (path) => { try { return realpathSync(path); } catch { return path; } };
 const names = (command) => /sync\s+pu(ll|blish)/i.test(command.replace(/\\\r?\n/g, "").replace(/["'\\]/g, ""));
 
-function alone(command, cwd, brain) {
+export function alone(command, cwd, brain) {
   const which = ALONE.exec(command)?.[1];
   if (which === undefined) return false;
   const words = command.match(new RegExp(WORD, "g")).slice(3).map((word) => word.replace(/^(["'])(.*)\1$/, "$2"));

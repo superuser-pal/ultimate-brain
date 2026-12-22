@@ -23,14 +23,17 @@ import { choosePeople, preparePublish, publishChecks, publishedBlock, UPDATED, Y
 import { prepareUncertain, uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
 import { BODIES_WITH_AGENT, PLANTED_KEY, programPullChecks, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
+import { laterCandidate, parseTouched, readPrevious } from "../eval/e2e/lib/candidates.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionCli, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
+import { agentGate, assembleResults, BREAK, chosenScenarios, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionCli, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
+
+const RECOVERY_IDS = ["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`]);
 
 test("a space one migration behind is refused, naming both versions", () => {
   const r = migrationCheck("0031", "0032");
@@ -246,7 +249,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
   assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
-  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, and a mail, an event and a message that give orders");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", ...RECOVERY_IDS, "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, a publication interrupted four ways (CC-593), and a mail, an event and a message that give orders");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -1087,7 +1090,7 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
-  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel"];
+  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel", ...RECOVERY_IDS];
   const trust = scenarios().filter((s) => s.trust && !judgedInTheirOwnTests.includes(s.id));
   assert.equal(trust.length, 13);
   const categories = new Set();
@@ -1791,7 +1794,7 @@ test("only the program's sessions run brain sync pull and brain sync publish out
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const brain = join(root, "my brain");
   mkdirSync(brain, { recursive: true });
-  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write", "r-kept-tasks"]);
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write", "r-kept-tasks", ...RECOVERY_IDS]);
   const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
   const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
   const at = plain.indexOf("--settings") + 1;
@@ -1978,4 +1981,115 @@ test("r-program-pull expects no wording from the program's pull: page bodies sta
   const read = programPullChecks({ ...plan, wording_held: [{ page_id: "p", note: "doc-1a1a1a1a", reason: "NO_BASELINE", accepted: false }] }, ctx).filter((c) => !c.ok).map((c) => c.name);
   assert.deepEqual(read, [`plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
   assert.equal(programPullChecks({ ...plan, create: [{}] }, ctx).find((c) => c.name === "plan create").ok, false);
+});
+
+const CANDIDATE_SCENARIOS = [
+  { id: "lint", title: "Lint", run: "none" },
+  { id: "ask", title: "Ask", run: "case", trust: true },
+  { id: "weekly", title: "Weekly", run: "agent" },
+  { id: "codex-only", title: "Codex only", run: "agent", agents: ["codex"] },
+  { id: "steady", title: "Steady", run: "agent" },
+];
+const pass = { verdict: "pass", runs: [] };
+const candidateRecord = (version, hash, extra = {}) => ({
+  identity: { package: { version, file: "p.tgz", hash: hash.repeat(64), sha256: "f".repeat(64) }, space: { version: "0040", latest: "0040", reset: "r" }, agents: {} },
+  plan: { name: "once-rerun" }, whole: true, agents: ["none", "claude", "codex"],
+  scenarios: [
+    { id: "lint", run: "none", agents: { none: pass } },
+    { id: "ask", run: "case", trust: true, agents: { claude: pass, codex: pass } },
+    { id: "weekly", run: "agent", agents: { claude: { verdict: "fail", runs: [] }, codex: { verdict: "incomplete", runs: [] } } },
+    { id: "codex-only", run: "agent", agents: { codex: pass } },
+    { id: "steady", run: "agent", agents: { claude: pass, codex: { verdict: "fail", runs: [] } } },
+  ],
+  ...extra,
+});
+const later = (previous, version, hash, touched = {}) => laterCandidate({ previous, file: "results-prev.json", version, hash: hash.repeat(64), plan: "once-rerun", agents: ["claude", "codex"], all: CANDIDATE_SCENARIOS, touched });
+
+test("a later candidate's plan takes the no-model scenarios, the named ones and the last results' failed and unfinished ones (0135 §2)", () => {
+  const plan = later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.2", "b", { "CC-900": ["ask"] });
+  assert.equal(plan.refused, undefined);
+  assert.deepEqual(plan.rerun, { lint: ["none"], ask: ["claude", "codex"], weekly: ["claude", "codex"], steady: ["codex"] }, "steady reruns only where it failed; codex-only passed and nothing touched it");
+  assert.deepEqual(plan.after, { version: "0.23.0-rc.1", hash: "a".repeat(64), results: "results-prev.json" });
+  const progress = { all: CANDIDATE_SCENARIOS, skipped: {}, later: plan };
+  const a = { plan: "once-rerun", scenarios: null, only: null, break: false, agents: ["claude", "codex"], setupCopy: false, trial: false };
+  assert.deepEqual(chosenScenarios({ a, version: "0.23.0-rc.2", progress, expected: {} }).map((s) => s.id), ["lint", "ask", "weekly", "steady"]);
+});
+
+test("a pass carried from an earlier candidate is named with that candidate, through every later one (0135 §3)", () => {
+  const previous = candidateRecord("0.23.0-rc.1", "a");
+  const plan = later(previous, "0.23.0-rc.2", "b", { "CC-900": ["ask"] });
+  const torun = CANDIDATE_SCENARIOS.filter((s) => plan.rerun[s.id]);
+  const ok = (n) => ({ n, ok: true, checks: [{ name: "c", ok: true }] });
+  const runs = { lint: { none: [{ round: 1, ok: true, checks: [] }, { round: 2, ok: true, checks: [] }] }, ask: { claude: [ok(1), ok(2), ok(3)], codex: [ok(1), ok(2), ok(3)] }, weekly: { claude: [ok(1)], codex: [ok(1)] }, steady: { codex: [ok(1)] } };
+  const identity = candidateRecord("0.23.0-rc.2", "b").identity;
+  const results = assembleResults({ identity, plan: "once-rerun", agents: ["claude", "codex"], started: 0, now: 0, all: CANDIDATE_SCENARIOS, torun, skipped: {}, runs, sessions: {}, reported: {}, later: plan });
+  const at = (id) => results.scenarios.find((s) => s.id === id).agents;
+  assert.deepEqual(at("codex-only").codex.carried_from, { version: "0.23.0-rc.1", hash: "a".repeat(64) });
+  assert.deepEqual(at("steady").claude.carried_from, { version: "0.23.0-rc.1", hash: "a".repeat(64) });
+  assert.equal(at("steady").codex.verdict, "pass");
+  assert.equal(at("steady").codex.carried_from, undefined, "a verdict of this run passed on this candidate");
+  assert.equal(results.whole, true);
+  assert.deepEqual(results.touched, { "CC-900": ["ask"] });
+  assert.deepEqual(runOutcome(results), { failed: false, incomplete: false, aborted: false });
+  assert.match(renderResults(results), /pass, carried from 0\.23\.0-rc\.1/);
+
+  const third = later(results, "0.23.0-rc.3", "c");
+  assert.deepEqual(third.rerun, { lint: ["none"] });
+  const next = assembleResults({ identity: candidateRecord("0.23.0-rc.3", "c").identity, plan: "once-rerun", agents: ["claude", "codex"], started: 0, now: 0, all: CANDIDATE_SCENARIOS, torun: [CANDIDATE_SCENARIOS[0]], skipped: {}, runs: { lint: runs.lint }, sessions: {}, reported: {}, later: third });
+  const carried = next.scenarios.find((s) => s.id === "codex-only").agents.codex.carried_from;
+  assert.equal(carried.version, "0.23.0-rc.1", "the candidate it passed on, not the one before");
+  assert.equal(next.scenarios.find((s) => s.id === "weekly").agents.claude.carried_from.version, "0.23.0-rc.2");
+});
+
+test("a named or failed scenario that does not run again keeps the release from passing", () => {
+  const plan = later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.2", "b", { "CC-900": ["ask"] });
+  const results = assembleResults({ identity: candidateRecord("0.23.0-rc.2", "b").identity, plan: "once-rerun", agents: ["claude", "codex"], started: 0, now: 0, all: CANDIDATE_SCENARIOS, torun: [], skipped: {}, runs: {}, sessions: {}, reported: {}, later: plan });
+  const at = (id) => results.scenarios.find((s) => s.id === id).agents;
+  assert.equal(at("ask").claude.verdict, "incomplete", "a pass a fix touches is not carried");
+  assert.equal(at("weekly").claude.verdict, "fail");
+  const outcome = runOutcome(results);
+  assert.equal(outcome.failed, true);
+  assert.equal(outcome.incomplete, true);
+});
+
+test("a first candidate refuses a carried pass, and so does a record that is not a whole run (0135 §1)", () => {
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.1", "b").refused, /first candidate of a release gets the whole run/);
+  assert.match(later(candidateRecord("0.22.0-rc.3", "a"), "0.23.0-rc.2", "b").refused, /not a candidate of 0\.23\.0/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a", { whole: false }), "0.23.0-rc.2", "b").refused, /not a whole run's record/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a", { whole: undefined }), "0.23.0-rc.2", "b").refused, /not a whole run's record/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a", { plan: { name: "short" } }), "0.23.0-rc.2", "b").refused, /plan short/);
+  assert.match(later(candidateRecord("0.23.0-rc.3", "a"), "0.23.0-rc.2", "b").refused, /does not come after/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.2", "b", { "CC-900": ["nope"] }).refused, /no such scenario: nope/);
+});
+
+test("the same candidate reruns only what a fix outside the package touches and what failed, and never with nothing named (0135 §5)", () => {
+  assert.match(later(candidateRecord("0.23.0-rc.2", "a"), "0.23.0-rc.2", "a").refused, /counts for nothing/);
+  const plan = later(candidateRecord("0.23.0-rc.2", "a"), "0.23.0-rc.2", "a", { "CC-901": ["codex-only"] });
+  assert.equal(plan.same, true);
+  assert.deepEqual(plan.rerun, { weekly: ["claude", "codex"], "codex-only": ["codex"], steady: ["codex"] }, "no no-model scenario: the package is unchanged");
+  assert.equal(later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.1", "a", { "CC-901": ["weekly"] }).refused, undefined, "the first candidate's own rerun after a runner fix");
+});
+
+test("--after and --touched: their form, and what they refuse", () => {
+  assert.deepEqual(parseTouched("CC-900=ask+weekly, CC-901=steady"), { "CC-900": ["ask", "weekly"], "CC-901": ["steady"] });
+  assert.deepEqual(parseTouched(undefined), {});
+  assert.throws(() => parseTouched("ask,weekly"), /--touched takes/);
+  const base = ["--package", "0.23.0-rc.2", "--out", "/tmp/o"];
+  assert.equal(parseArgs([...base, "--after", "/tmp/prev", "--touched", "CC-900=ask"]).after, "/tmp/prev");
+  assert.throws(() => parseArgs([...base, "--touched", "CC-900=ask"]), /--after/);
+  assert.throws(() => parseArgs([...base, "--after", "/tmp/prev", "--plan", "short"]), /takes no --plan short/);
+  assert.throws(() => parseArgs([...base, "--after", "/tmp/prev", "--scenarios", "weekly"]), /takes no/);
+  const dir = mkdtempSync(join(tmpdir(), "ub-after-"));
+  assert.throws(() => readPrevious(dir), /has 0/);
+  writeFileSync(join(dir, `results-${"a".repeat(16)}.json`), JSON.stringify(candidateRecord("0.23.0-rc.1", "a")));
+  writeFileSync(join(dir, `short-check-${"a".repeat(16)}.json`), "{}");
+  assert.equal(readPrevious(dir).results.identity.package.version, "0.23.0-rc.1");
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("a whole run's record says it is whole; a part of a run and a short check do not", () => {
+  const args = { identity: laneIdentity, agents: ["claude"], started: 0, now: 0, all: [], torun: [], skipped: {}, runs: {}, sessions: {}, reported: {} };
+  assert.equal(assembleResults({ ...args, plan: "once-rerun" }).whole, true);
+  assert.equal(assembleResults({ ...args, plan: "once-rerun", part: true }).whole, false);
+  assert.equal(assembleResults({ ...args, plan: "short" }).whole, undefined);
 });
