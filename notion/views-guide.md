@@ -85,6 +85,7 @@ A module that is off loses its button and its column.
 | 4 | Waiting On | What am I waiting on? | List | Status is Waiting On | Due, ascending | — | Name, People, Project, Due | Things that depend on someone else. Chase them, or set them back to To Do |
 | 5 | Someday | What could I do someday? | List | Status is Someday | — | Project | Name | Ideas you're not committing to yet |
 | 6 | Done | What did I finish? | List | Status is Done | Last edited time, descending | Last edited time (by week) | Name, Project | Easlo's logbook: what you got done, week by week |
+| 7 | For the brain | What have I given the brain? | List | Agent is Brain · Status is To Do or Doing | Status (Doing first), then Due, ascending | — | Name, Status, Project, Due | The tasks you gave the brain (0.23.0, [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §7): the next session in the brain lists them and does them with you. A finished one shows in Done, its Agent kept |
 
 All views use the Tasks database. Using your own Tasks database (0018)? Map the same filters to your own properties.
 
@@ -268,7 +269,7 @@ The name and the label differ, so the layout doesn't show the same text twice (#
 | Orgs | Relationship, Website, Archive | Panel · Meetings via projects, People, Projects, Summary, Archived | Brain ID, Last Synced | On hover | — |
 | Inbox | Alert, Keep, Tidy, Brain Status, Project, Area | Main · Domain, Document asked, Only keep, Kind, Changed from, What changed, Summary, Documents, People, Tasks, Report | Brain ID, Last Synced, Created | Off | What came in, and what the brain made from it. The body is the brain's digest, and the "Full text" toggle when you chose it (0043); on a changed version (Kind Changed), the text you check (0098 §4) |
 | Documents | Alert, Write, Update, Accept, Lifecycle, Project, Area, Sources | Panel · Domain, Accepted, Accepted at, Refresh asked, What to fix, Asked in, Task, Origin, Summary, Favorite | Brain ID, Last Synced, Created time, Last edited time | Show always | The body is brain-written, or yours on a promoted Document (0049) |
-| Tasks | Alert, Keep, Status, Due, Kind | Panel · Document asked, Countdown, Project, Area, Domain, Factory, People, Meeting, Source | Brain ID, Last edited time | Off | Only if you use the default Tasks database |
+| Tasks | Alert, Keep, Status, Due, Kind | Panel · Document asked, Countdown, Project, Area, Domain, Factory, Agent, People, Meeting, Source | Brain ID, Last edited time | Off | Only if you use the default Tasks database |
 | Factories | Workflow, Area, Projects | Panel · Domain, Tasks, Overview as of, Archived | Brain ID, Last Synced | Off | The Overview and your board are the page (§9b). Pause work there with Workflow |
 
 **Alert and Archive (0.19.0, decisions 0119 §1, §2, 0120 §3; [migration 0032](migrations/0032-alert-archive-cancelled-people-countdown-and-needs-a-place.md) A8).** Alert is the first pinned property wherever a database has it, and shows nothing once the row is complete, or closed (a project Done or Cancelled, a task Done or Won't Do, a goal Achieved or Dropped, an archived document). The Archive this button is pinned last on Goals, Projects and Orgs, after At a glance on Areas, and before Archived on Domains; Factories, People and Documents have none.

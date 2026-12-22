@@ -117,14 +117,14 @@ test("the Areas buttons: the design, the views guide, Prompt 6 and 0033's A5 nam
 test("the Spaces' tabs: no Questions or Risks in Tasks, Done and no Factories in Projects, no Inbox in Knowledge", async () => {
   const tasks = await read("notion/prompts/07g-tasks.md");
   assert.doesNotMatch(between(tasks, "```text", "\n```\n"), /Tab "Questions"|Tab "Risks"/);
-  assert.match(tasks, /add six tabs/);
+  assert.match(tasks, /add seven tabs/, "six until 0.23.0, when migration 0034 added For the brain");
   const projects = await read("notion/prompts/07c-projects.md");
   assert.match(projects, /5\. Tab "Done": List, named "What's finished\?": filter Status is Done;/);
   assert.doesNotMatch(projects, /Tab "Factories"/);
   assert.doesNotMatch(between(await read("notion/prompts/07f-knowledge.md"), "```text", "\n```\n"), /Tab "Inbox"/);
   const guide = await read("notion/views-guide.md");
   const tasksTabs = rows(between(between(guide, "## 2. Tasks", "## 3. Meetings"), "| # | Tab |", "\n\n")).map((r) => r[1]);
-  assert.deepEqual(tasksTabs, ["Today", "Upcoming", "No date", "Waiting On", "Someday", "Done"]);
+  assert.deepEqual(tasksTabs, ["Today", "Upcoming", "No date", "Waiting On", "Someday", "Done", "For the brain"]);
   const projectTabs = rows(between(between(guide, "## 4. Projects", "## 5. Plan"), "| # | Tab |", "\n\n")).map((r) => r[1]);
   assert.deepEqual(projectTabs, PROJECTS_TABS);
   const knowledgeTabs = rows(between(between(guide, "## 7. Knowledge", "## 7a. Sort"), "| Tab |", "\n\n")).map((r) => r[0]!.replace(/\s*\*\([^)]*\)\*/g, ""));
