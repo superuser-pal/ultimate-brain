@@ -5,11 +5,13 @@ import { readMarker } from "./brain-marker.ts";
 import { BrainError } from "./errors.ts";
 import { kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type TaskSource } from "./link-kit.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { queryTerms, queryTypes, queryWords, rankCandidates } from "./query.ts";
+import { queryTerms, queryTypes, queryWords, rankCandidates, retiredMemory } from "./query.ts";
 import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-tasks.ts";
 import { answerNote, citeLabel, contextFor, eligibleNote, nothingRestricted, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
 import type { LocalNotes } from "./reach.ts";
+
+type Exclusions = Parameters<typeof contextFor>[1];
 
 export interface RecallCaller { repo: string | null; project: string | null; area: string | null; stacks: string[] }
 
@@ -96,7 +98,7 @@ function sourcesAllLeftOut(note: Note, byId: ReadonlyMap<string, Note>, byKey: R
 
 interface Candidate { note: Note; original: Note; level: number; supersededBy: string | null; unrestricted: boolean }
 
-function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): Candidate[] {
+function memoriesInReach(notes: readonly Note[], loaded: Exclusions, caller: RecallCaller): Candidate[] {
   const context = contextFor(notes, loaded);
   const byId = new Map(notes.map((note) => [note.id, note]));
   const byKey = new Map<string, Note[]>();
@@ -118,10 +120,12 @@ function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallC
 }
 
 const isEligible = (candidate: Candidate): boolean => candidate.note.attributes.lifecycle === "reviewed" && candidate.supersededBy === null;
+const isRetired = (candidate: Candidate): boolean => candidate.supersededBy === null && retiredMemory(candidate.note);
+const isHistorical = (candidate: Candidate): boolean => (candidate.supersededBy !== null && candidate.note.attributes.lifecycle !== "draft") || isRetired(candidate);
 
-export function shownMemories(notes: readonly Note[], loaded: Loaded, caller: RecallCaller, superseded: boolean): Map<string, Note> {
+export function shownMemories(notes: readonly Note[], loaded: Exclusions, caller: RecallCaller, superseded: boolean): Map<string, Note> {
   return new Map(memoriesInReach(notes, loaded, caller)
-    .filter((candidate) => isEligible(candidate) || (superseded && candidate.supersededBy !== null && candidate.note.attributes.lifecycle !== "draft"))
+    .filter((candidate) => isEligible(candidate) || (superseded && isHistorical(candidate)))
     .map((candidate) => [candidate.note.id, candidate.note]));
 }
 
@@ -300,7 +304,7 @@ export function searchMemories(notes: readonly Note[], loaded: Loaded, caller: R
 
 export interface ListedMemory extends PackMemory { projects?: string[]; areas?: string[]; stacks?: string[] }
 
-export function listMemories(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): ListedMemory[] {
+export function listMemories(notes: readonly Note[], loaded: Exclusions, caller: RecallCaller): ListedMemory[] {
   return memoriesInReach(notes, loaded, caller)
     .filter(isEligible)
     .map(({ note }) => {
