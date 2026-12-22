@@ -169,7 +169,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review | `todo` |
 | CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `todo` |
-| CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `todo` |
+| CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `done` (#817) |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
@@ -437,6 +437,8 @@ Beta use decides whether more of this is automated.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.
+**Live-only checks** (proved only by the candidate's run, so they go in this table):
+- CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
@@ -502,7 +504,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Read the marked traces and distinguish real reads from shell calls that only affect a linked repository. Reuse the read commands for the run, ledger, weekly row, generated report and log. Where a needed read is missing, specify a bounded one before adding it. Update only the skills and guidance that make the faulty call, after CC-642. Preserve restrictions on private notes and source text.
 **Acceptance:** The affected scenarios retain their existing checks and exercise the corrected CLI evidence paths. Scenario checks still flag real direct reads. The candidate reruns unattended catch-up and the resumed-ledger scenario. Guidance cites commands present in the shipped CLI. CI covers macOS and Windows. Script, leak and PR format checks pass.
 
-### CC-661 · Correct the short-check harness false positives and evidence · `todo`
+### CC-661 · Correct the short-check harness false positives and evidence · `done` (#817)
 **Release:** 0.23.0
 **Changelog:** Development only: distinguish guarded Notion publication from direct access, distinguish shell options from a file read, and check the waiting count against the reflect log.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605), `r-program-publish`, `r-pull-refused` and `r-tidy-later`.

@@ -61,6 +61,8 @@ export function configuredDatabases(brainJson) {
 }
 
 export const proposalsFrom = (diff, skill) => diff.created.filter((n) => n.type === "proposal" && frontValue(n.text, "source")?.startsWith(`agent:${skill}/`));
+export const REFLECTION_FINGERPRINT = /^(contradiction|stale|merge|promotion|theme):/;
+export const reflectionProposals = (diff) => diff.created.filter((n) => n.type === "proposal" && REFLECTION_FINGERPRINT.test(frontValue(n.text, "fingerprint") ?? ""));
 
 export const approvedBefore = (pristine) => Object.values(pristine ?? {}).filter((n) => n.type === "proposal" && n.status === "approved").map((n) => frontValue(n.text, "target")).filter(Boolean);
 
