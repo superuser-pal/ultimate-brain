@@ -9,11 +9,13 @@ import { fileURLToPath } from "node:url";
 import { build } from "./build.mjs";
 import { idFor, pageUrls, placeholderPage } from "./ids.mjs";
 import { DATABASES, MIRRORS } from "./schema.mjs";
+import { withoutFreshnessLine } from "../../src/lib/report-freshness.ts";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "cli.ts");
 const sha = (text) => `sha256:${createHash("sha256").update(text).digest("hex")}`;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+export const comparedBody = (record, body) => (record.properties.Origin?.value === "Report" ? withoutFreshnessLine(body) : body);
 export const databaseKey = (name) => name.toLowerCase().replace(/ /g, "_");
 export const placeholderDatabases = () => Object.fromEntries(Object.keys(DATABASES).map((name) => [databaseKey(name), placeholderPage(`database:${databaseKey(name)}`)]));
 
@@ -161,7 +163,7 @@ export function compare({ items, records, page, map = null, now }) {
         const body = bodyOf(row, page);
         if (body.trimEnd() !== item.body.trimEnd()) { remainder.push({ kind: "body", id: item.id, key: row.key, database: item.database, notion: body, brain: item.body }); continue; }
         if (Object.hasOwn(item.published, "@git_body")) {
-          const notionBody = map ? map[row.key]?.notion_body : sha(body);
+          const notionBody = map ? map[row.key]?.notion_body : sha(comparedBody(row, body));
           if (!notionBody) { remainder.push({ kind: "no_read_back", id: item.id, key: row.key, database: item.database }); continue; }
           Object.assign(published, { [name]: b, "@git_body": item.published["@git_body"], "@notion_body": notionBody });
         } else published[name] = b;
