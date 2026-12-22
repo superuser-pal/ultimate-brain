@@ -247,7 +247,8 @@ export function ghIo({ product, packageName, run, remote }) {
       for (const entry of tree.tree.filter((item) => item.type === "blob" && item.path.endsWith("/SKILL.md") && !item.path.startsWith("brain/"))) {
         let name;
         try { name = parseFrontmatter(decode(api(`repos/${repo}/git/blobs/${entry.sha}`)?.content)).attributes.name; } catch {}
-        skills.push({ path: entry.path, name: typeof name === "string" ? name : undefined });
+        if (typeof name !== "string" || name === "") throw new Refusal(`general skill ${entry.path} has no readable name`);
+        skills.push({ path: entry.path, name });
       }
       return skills;
     },

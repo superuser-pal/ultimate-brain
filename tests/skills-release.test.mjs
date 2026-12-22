@@ -150,3 +150,22 @@ test("publication reads npm under the package name it is given", async (t) => {
   const result = await publishSkills({ dir: prepared(t), io: { ...fakeIo({ npm: false }), packageName: "example-brain" } });
   assert.ok(result.missing.includes("npm example-brain@0.23.0-rc.1"), result.missing.join("; "));
 });
+
+test("a general skill whose frontmatter has no readable name is refused, since its name can't be checked", async () => {
+  const blobs = {
+    a: "---\nname: tdd\ndescription: Test first.\n---\n# TDD\n",
+    b: "---\nname: [broken\n---\n# Broken\n",
+    c: "# No frontmatter\n",
+  };
+  const world = (paths) => (program, args) => {
+    const path = args.at(-1);
+    if (path.includes("/git/trees/main")) return { ok: true, stdout: JSON.stringify({ truncated: false, tree: paths.map(([file, sha]) => ({ type: "blob", path: file, sha })) }), message: "" };
+    const sha = /\/git\/blobs\/(\w+)$/.exec(path)?.[1];
+    return { ok: true, stdout: JSON.stringify({ content: Buffer.from(blobs[sha]).toString("base64") }), message: "" };
+  };
+  const general = (paths) => ghIo({ product: "example/ultimate-brain", packageName: "ultimate-brain", run: world(paths), remote: "unused" }).generalSkills();
+  assert.deepEqual(await general([["skills/misc/tdd/SKILL.md", "a"]]), [{ path: "skills/misc/tdd/SKILL.md", name: "tdd" }]);
+  for (const [file, sha] of [["skills/misc/broken/SKILL.md", "b"], ["skills/misc/bare/SKILL.md", "c"]]) {
+    await assert.rejects(general([["skills/misc/tdd/SKILL.md", "a"], [file, sha]]), { message: `general skill ${file} has no readable name` });
+  }
+});
