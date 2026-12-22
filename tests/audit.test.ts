@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 
 import { excludableDecision } from "./exclusion-fixture.ts";
@@ -37,7 +37,7 @@ async function fingerprint(folder: string): Promise<Record<string, string>> {
   const files = (await readdir(folder, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
   return Object.fromEntries(await Promise.all(files.map(async (entry) => {
     const path = join(entry.parentPath, entry.name);
-    return [path.slice(folder.length), createHash("sha256").update(await readFile(path)).digest("hex")] as const;
+    return [relative(folder, path).split(sep).join("/"), createHash("sha256").update(await readFile(path)).digest("hex")] as const;
   })));
 }
 
@@ -98,7 +98,7 @@ test("audit questions write writes test-questions.md and nothing else, and read 
   assert.equal(written.code, 0, written.stdout + written.stderr);
   assert.deepEqual(written.json.data, { path: "test-questions.md", questions: 2, written: "2026-12-14" });
   const after = await fingerprint(dir);
-  assert.deepEqual(Object.keys(after).filter((path) => after[path] !== before[path]), ["/test-questions.md"]);
+  assert.deepEqual(Object.keys(after).filter((path) => after[path] !== before[path]), ["test-questions.md"]);
   assert.equal(await readFile(join(dir, "test-questions.md"), "utf8"), [
     "# Test questions", "",
     "For: Plan the Acme website launch. Written on 2026-12-14 by \"Audit my knowledge\"; the next audit asks them again.", "",
