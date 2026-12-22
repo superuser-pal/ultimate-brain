@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-7a4cca51c61590c2f38e0fb359da4999caf0bfbe36124da2cdf0375e916fc3cb",
+  "integrity": "sha256-eb661ebe7abcc3ae60ffb61aea7e1b48c4cfae1c31a298e9abdcfe09e1f2b632",
   "skills": [
     {
       "name": "brain-apply",
@@ -49,8 +49,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a5a96cefa8f5851d7ee9ea5e56e96520415b0c522af3ad971bc0169e00dbac26",
-          "bytes": 24780
+          "sha256": "07e822908f04586ecbf81d729dd9ce5ab9bc42633cd486ef3009f2226f766d5e",
+          "bytes": 25410
+        },
+        {
+          "path": "references/closed-tasks.md",
+          "sha256": "0886fc2c42c03c8d5ef522e7ba01abb0a2526240d275a9bc459b376115e1246b",
+          "bytes": 5970
         },
         {
           "path": "references/publish.md",
@@ -74,8 +79,8 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "5b9bf9c2910d50563eb4e2fb88f7f917d661e0ce908405b7fe586c3f57307941",
-          "bytes": 25397
+          "sha256": "250a6aea422a46f47655e2dd163ae3917d39c5e02543de20fc6cac5c28e7a64b",
+          "bytes": 25637
         },
         {
           "path": "references/weekly-ticks.md",
@@ -125,8 +130,8 @@
         },
         {
           "path": "references/guide.md",
-          "sha256": "3bd19656e16737a36e2b716d856f37692101ddca2a3b3d3cb73e2bab8fb6a796",
-          "bytes": 111846
+          "sha256": "d3247a6f43c7bd2e3bcb5e0c8b88772d49df59038766946d6fb8120e44aa8058",
+          "bytes": 112465
         },
         {
           "path": "references/problem-report.md",

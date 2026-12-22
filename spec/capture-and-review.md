@@ -1257,7 +1257,7 @@ macOS and Windows: no difference. The rules are text both agents read; the Notio
 
 ## 18. What a finished task taught you (0.23.0, decision [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md); CC-624)
 
-A task often ends with something worth knowing: what someone answered, or why the work was dropped. With the Tasks module on, each attended catch-up looks at the tasks you set to Done or Won't Do since it last looked, and offers what they taught you, in one question. It takes in what a task taught you, never the task itself. The commands are cli/sync-closed.md (`sync closed`, `sync closed-question`, `sync closed-record`); the skill is brain-catch-up (its read-only pass, step 1.16, and Run step 1e).
+A task often ends with something worth knowing: what someone answered, or why the work was dropped. With the Tasks module on, each attended catch-up looks at the tasks you set to Done or Won't Do since it last looked, and offers what they taught you, in one question. It takes in what a task taught you, never the task itself. The commands are cli/sync-closed.md (`sync closed`, `sync closed-question`, `sync closed-record`); the skill is brain-catch-up (its read-only pass, step 6b, and Run step 1e, in its references/closed-tasks.md).
 
 ### 18.1 The closed tasks and what catch-up does (0165 §1)
 
