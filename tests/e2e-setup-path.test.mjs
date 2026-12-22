@@ -42,7 +42,7 @@ const make = ({ space = null, at = installed } = {}) => () => {
   roots.push(root);
   const folders = setupFolders(root);
   const run = inProcess(folders);
-  return { folders, run, path: setupPath({ folders, run, installed: at, version, space }) };
+  return { folders, run, path: setupPath({ folders, run, installed: at, version, space, brainCommand: [process.execPath, "--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts")] }) };
 };
 const failing = (checks) => checks.filter((c) => !c.ok).map((c) => `${c.name} (${c.read})`);
 

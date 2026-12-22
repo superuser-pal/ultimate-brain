@@ -10,7 +10,7 @@ export async function checkSetupPath(installed, folder, version) {
     const folders = setupFolders(join(folder, name));
     made.push(folders);
     const run = brainRunner({ bin, folders });
-    return { folders, run, path: setupPath({ folders, run, installed, version }) };
+    return { folders, run, path: setupPath({ folders, run, installed, version, brainCommand: [process.execPath, bin] }) };
   };
   try {
     const results = await walkSetup({ path: make("whole")().path, skip: NEEDS_NOTION });

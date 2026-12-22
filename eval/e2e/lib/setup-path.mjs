@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 export const SETUP_STEPS = ["install", "configure", "connect", "capture", "answer", "schedule", "report"];
 export const NEEDS_NOTION = new Set(["connect"]);
@@ -51,8 +51,16 @@ export function brainRunner({ bin, folders, env = {} }) {
   };
 }
 
-export function gitIn(folder, args) {
-  return execFileSync("git", args, { cwd: folder, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" } }).trim();
+export function gitIn(folder, args, env = {}) {
+  return execFileSync("git", args, { cwd: folder, encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", ...env } }).trim();
+}
+
+export function brainOnPathFor(folders, command) {
+  const bin = join(folders.root, "bin");
+  mkdirSync(bin, { recursive: true });
+  const words = command.map((word) => `"${word.replaceAll("\\", "/")}"`).join(" ");
+  writeFileSync(join(bin, "brain"), `#!/bin/sh\nexec ${words} "$@"\n`, { mode: 0o755 });
+  return { PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
 }
 
 const must = async (call, what) => {
@@ -60,9 +68,9 @@ const must = async (call, what) => {
   if (!r.json?.ok) throw new Error(`${what}: ${r.json?.error?.code ?? `exit ${r.status}`} ${r.json?.error?.message ?? r.stderr.slice(-300)}`);
   return r.json.data;
 };
-const commit = (folders, message) => {
+const commit = (folders, message, brainCommand) => {
   gitIn(folders.brain, ["add", "-A"]);
-  if (gitIn(folders.brain, ["status", "--porcelain"]) !== "") gitIn(folders.brain, ["commit", "-q", "-m", message]);
+  if (gitIn(folders.brain, ["status", "--porcelain"]) !== "") gitIn(folders.brain, ["commit", "-q", "-m", message], brainOnPathFor(folders, brainCommand));
 };
 const setupLines = (brain) => {
   const dir = join(brain, "log");
@@ -85,7 +93,7 @@ const notesWithId = (brain, id) => {
 };
 const entriesIn = (folder) => (existsSync(folder) ? readdirSync(folder) : []);
 
-export function setupPath({ folders, run, installed, version, space = null }) {
+export function setupPath({ folders, run, installed, version, space = null, brainCommand }) {
   const status = async () => (await run(["status"])).json?.data ?? null;
   const acts = {
     install() {},
@@ -100,12 +108,12 @@ export function setupPath({ folders, run, installed, version, space = null }) {
       if (!gitIn(folders.brain, ["remote"]).split("\n").includes("origin")) gitIn(folders.brain, ["remote", "add", "origin", folders.origin]);
       mkdirSync(folders.drop, { recursive: true });
       appendFileSync(join(folders.brain, "AGENTS.md"), `\nDrop folder: ${folders.drop}\nLanguage: ${LANGUAGE}\n`);
-      commit(folders, "rules: drop folder and language");
+      commit(folders, "rules: drop folder and language", brainCommand);
       for (const [path, value] of [["settings.markitdown", "on"], ["settings.gh", "on"], ["settings.publish", "ask"], ["settings.push", "auto"]]) await must(run(["config", "set", path, JSON.stringify(value)]), `brain config set ${path}`);
       if (!setupLines(folders.brain).length) await must(run(["log", "setup", "-", "step=started", "result=done"]), "brain log setup started");
       await must(run(["log", "setup", "-", "step=prerequisites", "result=done", "credits=no", "meetings=files"]), "brain log setup prerequisites");
       await must(run(["log", "setup", "-", "step=settings", "result=done"]), "brain log setup settings");
-      commit(folders, "setup: settings");
+      commit(folders, "setup: settings", brainCommand);
     },
     async connect() {
       if (!space) throw new Error(NOT_IN_CI);
@@ -113,7 +121,7 @@ export function setupPath({ folders, run, installed, version, space = null }) {
       if (space.templateVersion) await must(run(["config", "set", "notion.template_version", JSON.stringify(space.templateVersion)]), "brain config set notion.template_version");
       await must(run(["log", "setup", "-", "step=notion-mcp", "result=done"]), "brain log setup notion-mcp");
       await must(run(["log", "setup", "-", "step=connect", "result=done", "examples=0"]), "brain log setup connect");
-      commit(folders, "setup: connect the brain to Notion");
+      commit(folders, "setup: connect the brain to Notion", brainCommand);
     },
     async capture() {
       const input = join(folders.root, "capture.json");
@@ -121,7 +129,7 @@ export function setupPath({ folders, run, installed, version, space = null }) {
       writeFileSync(input, JSON.stringify(captureInput()));
       const r = await run(["note", "new", "--input", input]);
       if (r.json?.error?.code !== "ID_IN_USE") await must(r, "brain note new");
-      commit(folders, "capture: the first note");
+      commit(folders, "capture: the first note", brainCommand);
     },
     async answer() {
       return await must(run(["query", "--candidates", CAPTURE.question]), "brain query --candidates");
@@ -129,11 +137,11 @@ export function setupPath({ folders, run, installed, version, space = null }) {
     async schedule() {
       await must(run(["config", "set", "settings.schedule", JSON.stringify("off")]), "brain config set settings.schedule");
       await must(run(["log", "setup", "-", "step=schedule", "result=declined"]), "brain log setup schedule");
-      commit(folders, "setup: no schedule");
+      commit(folders, "setup: no schedule", brainCommand);
     },
     async report() {
       await must(run(["log", "setup", "-", "step=finished", "result=done", "report=declined"]), "brain log setup finished");
-      commit(folders, "setup: finished, the report not sent");
+      commit(folders, "setup: finished, the report not sent", brainCommand);
     },
   };
 
@@ -270,7 +278,7 @@ export async function endToEndSetup({ installed, dir, space }) {
     const folders = setupFolders(join(dir, name));
     removeSetupFolders(folders);
     const run = brainRunner({ bin, folders });
-    return { folders, run, path: setupPath({ folders, run, installed, version, space }) };
+    return { folders, run, path: setupPath({ folders, run, installed, version, space, brainCommand: [process.execPath, bin] }) };
   };
   const whole = make("setup")();
   const results = await walkSetup({ path: whole.path });
