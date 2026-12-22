@@ -513,7 +513,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Reuse the trace classifier and guard evidence. A literal `--brain` option in an argument array does not establish a read; retain detection when the command reads a protected path. Recognize publication by the guarded program only when the evidence proves that route. Compare the reflect check with the existing waiting-count contract and fix its expectation if that is the fault. Preserve the published historical verdicts.
 **Acceptance:** Tests distinguish a shell array and a direct file read, and a guarded program call and a direct Notion route. The waiting-count fixture includes both matching and mismatched evidence. Rerun the affected scenarios under 0144, with the original findings linked. Script, leak and PR format checks pass.
 
-### CC-662 · Keep Notion Markdown tags out of the prose the agent returns · `todo`
+### CC-662 · Keep Notion Markdown tags out of the prose the agent returns · `in progress`
 **Release:** 0.23.0
 **Changelog:** The agent gives you readable text when a connected Notion page uses a toggle or other Notion-specific Markdown.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) `r-markdown-form` and the format finding in [#757](https://github.com/superuser-pal/ultimate-brain/issues/757); CC-404 originally added the reader.

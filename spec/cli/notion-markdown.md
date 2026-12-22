@@ -91,6 +91,27 @@ A reply is **v1** when it holds a v1 form and no v2 form, and **v2** when it hol
 
 A page read before 0.22.0 holds its record in the v1 text, so a v2 reply made the v1 text by the table matches it when the page is unchanged: no second form is tried. §5.14.7's rule for a date (a record made with the tag) still applies after the table, as it does to a v1 reply. When neither matches, the page did change, as before. A record in neither form (a mix) reads as a change, §5.14.7's known limit.
 
+#### What you are shown (0.23.0, CC-662)
+
+The v1 text is the brain's form: what Git records, fingerprints and `extract-plan` read. It is not what a person reads. When a skill gives a page's text to the person in its reply (a meeting's summary, a toggle, a row's body, minutes), it gives the **shown text**, made from the v1 text (a v2 reply is made the v1 text first, by the table above), and no tag of either column reaches it:
+
+| In the v1 text | In the shown text |
+|---|---|
+| a toggle: `<details>`, `<summary>title</summary>`, its children one tab deeper, `</details>` | the title, then its children, each one tab less deep; the three tag lines are left out |
+| a toggle heading: `## title {toggle="true"}` and its children | `## title`, then its children, each one tab less deep |
+| a callout, a meeting-notes block and its `<summary>`, `<notes>` and `<transcript>` sections | what they hold, each one tab less deep; their tag lines are left out (as capture-and-review §3.4 reads them) |
+| `{color="c"}` at the end of a block, `<span color="c">x</span>`, `<span underline="true">x</span>` | the text alone (`x`) |
+| a page or database mention | its title |
+| a date mention | its text, by §5.14.7 (already so in the v1 text a skill reads) |
+| `<br>` | a line break in the same block |
+| `<empty-block/>` | an empty line |
+| a v1 escape outside code (`\[`, `\<`, `\*` …) | the character itself |
+| a tab of a list item left after the above | two spaces, so a nested list stays nested |
+| one line break between two blocks | a blank line, so each block reads as its own paragraph; two items of one list stay on consecutive lines |
+| headings, lists, to-dos, `**`, `*`, `~~`, links, code | as they are; inside code nothing changes, a tag included |
+
+A form not established (above) is never guessed: the reply says that part of the page can't be shown yet and names the page. The shown text is for the reply only: it is never written to the brain, a source, a run's temporary file or Notion, and reading a page to show it takes nothing in, changes no row and leaves the page and its record as they are. Outside the shown text, a reply that has to name a form names it in words ("a v2 toggle") or in code.
+
 #### What a skill writes
 
 The skills write a page's text as **blocks** (the table above): nothing they write changes. A write made as Markdown (a page created through an MCP that takes Markdown, such as `source check`'s row or `brain minutes row`'s Meetings row) sends only forms both versions read the same, plain Markdown (headings, lists, to-dos, paragraphs, `**`, `*`, links), and a toggle in the form of the version its tool writes: `<details>` with `<summary>` to a v1 write, `<toggle>` to a v2 one. A `deprecated_tag` warning in a write's reply means a v1 tag reached a v2 write: Notion converted it, so the page is right and the write is never sent again. The skill names it in the run's report ("<page>: Notion converted a v1 tag in what I wrote"). A write never adds anything this contract doesn't already allow (no new property, block or database).
