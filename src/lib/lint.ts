@@ -18,6 +18,7 @@ import { sourceFolder } from "./paths.ts";
 import { extractPassages, PASSAGE_REF, passageHash } from "./selection.ts";
 import { lineageOf } from "./eligibility.ts";
 import { reportLinks } from "./report-body.ts";
+import { reportFreshnessList } from "./report-freshness.ts";
 import { DISMISSALS_PATH, readDismissals } from "./assistant-dismissals.ts";
 import { STATE_PATH as WEEKLY_STATE_PATH, stateFileProblems } from "./weekly-state.ts";
 import { contextFor, eligibleNotes, indexNotes, loadSuppressions, restrictionOf } from "./suppressions.ts";
@@ -400,6 +401,11 @@ export function lintBrain(input: LintInput): Issue[] {
     add("warning", QUOTE_RULE, finding.path, bodyLineOffset(byPath.get(finding.path)!) + finding.bodyLine - 1, finding.id, citedTextMessage(finding));
   }
 
+  for (const entry of reportFreshnessList(input.notes, exists, loadSuppressions(input.root))) {
+    const note = byId.get(entry.id)!;
+    add("warning", entry.status === "stale" ? "report-stale" : "report-freshness-unknown", note.path, 1, note.id, entry.message);
+  }
+
   lintReflection(input, byId, add);
 
   if (input.indexMarkdown !== undefined && input.indexMarkdown !== buildIndex(indexNotes(input.notes, loadSuppressions(input.root))).markdown) {
@@ -439,6 +445,17 @@ function lintAgreed(input: LintInput, add: Add): void {
   }
 }
 
+export const NOTE_WORDS = 1_500;
+export const NOTE_BYTES = 10_240;
+
+export function noteSizeOver(body: string): string | null {
+  const bytes = Buffer.byteLength(body, "utf8");
+  const words = body.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
+  if (bytes > NOTE_BYTES) return `body is ${(bytes / 1024).toFixed(1)} KB, over 10 KB`;
+  if (words > NOTE_WORDS) return `body is ${words} words, over ${NOTE_WORDS.toLocaleString("en-US")}`;
+  return null;
+}
+
 function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: Add): void {
   const knowledge = input.notes.filter((note) => KNOWLEDGE.has(note.type));
   for (const note of input.notes) {
@@ -448,8 +465,8 @@ function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: 
   }
   for (const note of knowledge) {
     if (holdsWholeText(note)) continue;
-    const bytes = Buffer.byteLength(note.body, "utf8");
-    if (bytes > 10_240) add("warning", "note-size", note.path, bodyLineOffset(note), note.id, `body is ${(bytes / 1024).toFixed(1)} KB, over 10 KB`);
+    const over = noteSizeOver(note.body);
+    if (over !== null) add("warning", "note-size", note.path, bodyLineOffset(note), note.id, over);
   }
   const byPath = new Map(input.notes.map((note) => [note.path, note]));
   const pointedAt = new Set<string>();
