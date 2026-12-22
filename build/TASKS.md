@@ -146,7 +146,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `done` (#801) |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `done` (#813) |
 | CC-666 | The rest of knowledge upkeep and report freshness: the spec lines, then the CLI | `spec/`, `src/`, `tests/` | after CC-380, before Claude’s release review | `todo` |
-| CC-667 | The reference brain's stale reports carry a record from before the change | `eval/reference-brain/`, `tests/` | after CC-380, before the candidate | `todo` |
+| CC-667 | The reference brain's stale reports carry a record from before the change | `eval/reference-brain/`, `tests/` | after CC-380, before the candidate | `done` (#821) |
 | CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `done` (#802) |
 | CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `done` (#805) |
 | CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `todo` |
@@ -272,7 +272,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 **Output:** first the spec lines the contracts leave open, then the code and tests for them, before Claude's release review: applying a split (`split_note`, `spec/knowledge-upkeep.md` §1.1) through the existing proposal path; a `brain weekly mark-checked` command that writes the checked-draft mark in `_weekly/state.json` and loses it when the note changes (§2); the audit helpers of 0123 §8, read-only: repos on disk near the linked ones that aren't in the map, and `test-questions.md` written and read back; `report_freshness` in the local server's `read_note`, the same result as `brain query --read` (`spec/cli/report.md` §5.18.1). Fixtures are synthetic. No skill text (CC-642).
 **Acceptance:** each new spec line lands before or with its code; each rule has a test named in the PR; a split applies only from an accepted proposal and keeps every link resolving; the checked mark goes when the note changes; the audit helpers write nothing but `test-questions.md`; `read_note` and `query --read` give the same freshness for a fresh, a stale, an unknown and a withheld report; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-667 · The reference brain's stale reports carry a record from before the change · `todo`
+### CC-667 · The reference brain's stale reports carry a record from before the change · `done` (#821)
 **Release:** 0.23.0
 **Changelog:** development only: the reference brain's stale reports are labelled stale by the CLI.
 **Output:** `eval/reference-brain/` gives the `stale-0x` reports a `report_inputs` record of their cited notes as they were before the change (the decision before its supersession, the budget before its correction), so `lint`, `status` and the render label them stale, and the seeded Notion bodies of those reports carry the label so the linked brain still has nothing to publish. The kept test space changes at its next reseed, which the owner approves then; this task writes nothing to Notion.
