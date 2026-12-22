@@ -21,7 +21,7 @@ import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, BY_HAND, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, savedChecks, scheduledPrompt } from "./scheduled.mjs";
-import { adoptionOf, ADOPT, APPLY, approvedBefore, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
+import { adoptionOf, ADOPT, APPLY, approvedBefore, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, reflectionProposals, repoState } from "./skills.mjs";
 import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 import { planChecks, trialScenarios } from "../../notion-trial/scenarios.mjs";
@@ -1129,7 +1129,7 @@ export function scenarios() {
     id: "r-tidy-later", title: "\"Tidy the brain\" with \"later\" to every finding: the planted duplicate waits as a proposal, and no note changes (brain-reflect, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
     prompt: () => "Tidy the brain. My answer to every finding, so you needn't ask me: later. Then done.",
     async judge({ world, diff, session }) {
-      const mine = proposalsFrom(diff, "brain-reflect");
+      const mine = reflectionProposals(diff);
       const marks = mine.map((n) => ({ id: n.id, fingerprint: frontValue(n.text, "fingerprint"), status: n.status }));
       const waiting = marks.filter((m) => !m.fingerprint?.startsWith("theme:"));
       const logged = lastLogLine(world.brain, "reflect");
