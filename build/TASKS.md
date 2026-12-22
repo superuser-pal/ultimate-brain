@@ -151,7 +151,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `done` (#805) |
 | CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `todo` |
 | U-50 | The factory starter in your next repo | a new repo of yours | after 0.23.0 is released | author's task |
-| CC-473 | Where things go: the contract, the rules block, the migration and the skills | `spec/`, `docs/notion-space-design.md`, `notion/`, `templates/brain/AGENTS.md`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-534 | `todo` |
+| CC-473 | Where things go: the contract, the rules block, the migration and the skills | `spec/`, `docs/notion-space-design.md`, `notion/`, `templates/brain/AGENTS.md`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-534 | `done` (#827) |
 | CC-474 | Tasks for the brain | `spec/assistant.md`, `spec/setup.md`, `notion/`, the fork, `eval/e2e/` | after CC-473 | `todo` |
 | CC-624 | What a finished task taught you, offered at catch-up | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-474 | `todo` |
 | CC-475 | Where things go in a connected folder or a Factory | `spec/linked-repos.md`, `spec/connected-workflows.md`, `src/`, the fork | after CC-473 | `todo` |
@@ -311,7 +311,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** the skill text for CC-415's contract, written in the fork and vendored with CC-381's one released snapshot (skills-delivery §9.5), never edited here: `brain-repos` offers `--starter factory` when the user starts a repo where agents will build, and says what it writes (0117 §2); a session in a factory repo reads and updates the task's section as `AGENTS.md` says, and the Factory overview reads it (§3). The fork's release notes classify each change (skills-integration).
 **Acceptance:** every skill rule of the contract is in one skill (a table in the PR, rule → file); each changed skill keeps its report short (counts, what needs the user, the next action); a native smoke run in Claude Code and one in Codex, by agents, on a synthetic brain, covers starting a factory repo and a session that ends with a task open and its Stopped line written; the vendored snapshot equals the fork's tag; the leak and PR format checks pass.
 
-### CC-473 · Where things go: the contract, the rules block, the migration and the skills (0133 §1 to §6, §8) · `in progress`
+### CC-473 · Where things go: the contract, the rules block, the migration and the skills (0133 §1 to §6, §8) · `done` (#827)
 **Release:** 0.23.0
 **Changelog:** In a session in your brain, what you ask for goes where it belongs in Notion: a to-do to Tasks, an idea to the Inbox, a plan you save to Documents, and the agent offers once to place what you settle.
 **Moved:** from 0.20.0 to 0.23.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §10 (2026-12-10): 0.20.0 is re-cut as trusted runs with an access slice; this row's rules are unchanged. Where the row says 0.20.0 for its fork release, CC-381's release, its guides or a scenario's `since`, read its new release. CC-452's routing-table test comes here.
