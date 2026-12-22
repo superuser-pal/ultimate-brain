@@ -373,8 +373,8 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** The `setup-copy` scenario cannot pass because its `judge` returns no checks, and `runOk` requires at least one, so setup has no proof from the end-to-end run. Give it positive checks on state for each step, which are a clean installation of the published package form, configuration, the Notion connection, a first capture and a first answer that finds it. Add an interruption and a resume. `runOk` still rejects an empty result. The steps without Notion run in CI on both systems. In an ordinary functional run the connected steps use the maintained setup and connect path against the kept test space and its existing connection, and need no fresh copy of the template. `--setup-copy` stays for a release that changes setup, as `docs/releasing.md` says, and uses the same checks.
 **Acceptance:**
 - Every step has a check that fails when the step did nothing, and a scenario that returns no checks still fails.
-- The ordinary functional run proves the connected steps without `--setup-copy`, a new template copy or a new connection.
-- Resuming after a stop at each step creates no duplicate note, page or schedule.
+- The `setup` scenario (no model, `since` 0.23.0) runs every step, the connected step included, in the ordinary functional run against the kept test space and its existing connection, without `--setup-copy`, a new template copy or a new connection. Its connect checks are each stored database being the space's own and each one read through the guard. The live result of the candidate's run is recorded in CC-597's delivered-versus-verified table.
+- Resuming after a stop at each step creates no duplicate note or schedule, and the scenario checks it at the connected step too.
 - Declining scheduling or problem reports is respected and not asked again in the same setup.
 - The path runs on macOS and Windows. Any help a person gave is recorded with the step, and a step that wasn't run on one system is named.
 - `npm test`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
@@ -413,6 +413,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **CC-594's live items** (owner's decision of 2026-12-21): the `setup` scenario's result on the candidate. That covers the connected step against the kept test space with its existing connection and no copy or new token, and its stop and resume at that step with no duplicate. Until then they are delivered, not verified.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.
