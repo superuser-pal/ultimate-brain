@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createTools, guardFromEnv, listed, parsed, serve, TOOLS } from "./notion-mcp.mjs";
 
+const LIFECYCLE = join(dirname(fileURLToPath(import.meta.url)), "lifecycle.mjs");
 const OBJECT = { type: "object", additionalProperties: true };
 const STRING = { type: "string" };
 const bare = (id) => String(id ?? "").replaceAll("-", "").toLowerCase();
@@ -366,10 +367,12 @@ export function connectorServers({ fixture, callsFile, brain, notion }) {
   const env = { UB_E2E_CONNECTORS: fixture, UB_E2E_CONNECTOR_CALLS: callsFile, UB_E2E_BRAIN: brain };
   const server = (which, more = {}) => ({ command: process.execPath, args: [resolve(fileURLToPath(import.meta.url)), which], env: { ...more, ...env } });
   const has = JSON.parse(readFileSync(fixture, "utf8"));
+  const staged = has.lifecycle ? { [has.lifecycle.server]: { command: process.execPath, args: [LIFECYCLE, has.lifecycle.app], env: { ...(has.lifecycle.app === "notion" ? notion : {}), ...env } } } : {};
   return {
-    notion: server("notion", notion), [GMAIL_SERVER]: server("gmail"),
+    notion: server("notion", notion), ...(has.gmail ? { [GMAIL_SERVER]: server("gmail") } : {}),
     ...(has.drive ? { [DRIVE_SERVER]: server("drive") } : {}), ...(has.slack ? { [SLACK_SERVER]: server("slack") } : {}),
     ...(has.calendar ? { [CALENDAR_SERVER]: server("calendar") } : {}), ...(has.teams ? { [TEAMS_SERVER]: server("teams") } : {}),
+    ...staged,
   };
 }
 
