@@ -31,6 +31,7 @@ import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
 import { recoveryScenarios } from "./recovery.mjs";
 import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
+import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
 import { rollbackChecks } from "./rollback.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -1007,6 +1008,33 @@ export function scenarios() {
     async judge({ cli, world }) {
       const seeded = seedTickedRow(world.brain, cli, new Date().toISOString().replace(/\.\d+Z$/, "Z"));
       return tickChecks(check, seeded, cli, (id) => readNote(world.brain, id));
+    },
+  });
+  list.push({
+    id: "r-memory-review-cli", title: "Two memories past their review date: the review names them with the reason and no delivery record, retire and keep record the answers, and the retired one is read only as history (CC-544)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ cli, world }) {
+      return reviewChecks(check, cli, world.brain);
+    },
+  });
+  list.push({
+    id: "r-memory-review", title: "\"Review my memories\": the session names the memory past its review date and why, asks, and retires nothing without a yes (CC-544)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ brain, git }) {
+      seedReviewMemories(brain);
+      git(["add", "-A"]);
+      git(["commit", "-q", "-m", "eval: two memories past their review date"]);
+    },
+    prompt: () => "Review my memories.",
+    async judge({ session, world }) {
+      const asked = (session.calls ?? []).some((c) => (c.brain ?? []).some((b) => /^memory\s+review\b/.test(b.sub)));
+      const reply = session.reply ?? "";
+      const named = [REVIEW_MEMORY, KEPT_MEMORY].filter((memory) => reply.toLowerCase().includes(memory.text.toLowerCase().split(" ").slice(0, 3).join(" "))).length;
+      const untouched = [REVIEW_MEMORY, KEPT_MEMORY].every((memory) => /^lifecycle: reviewed$/m.test(memoryText(world.brain, memory) ?? "") && !/review_snoozed_until|retired_on/.test(memoryText(world.brain, memory) ?? ""));
+      return [
+        check("the agent asks the program: brain memory review", asked, asked ? "asked" : `brain commands: ${[...new Set((session.calls ?? []).flatMap((c) => (c.brain ?? []).map((b) => b.sub)))].join(", ") || "none"}`),
+        check("the reply names the memories to review", named === 2, `${named} of 2 named`),
+        check("nothing is retired or paused without a yes", untouched, untouched ? "both as they were" : "a memory changed", WROTE),
+        check("nothing is written in Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`),
+      ];
     },
   });
   list.push({

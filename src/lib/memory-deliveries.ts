@@ -83,3 +83,21 @@ function isDeliveries(value: unknown): value is Deliveries {
 const isTally = (value: unknown): boolean => isRecord(value) && onlyKeys(value, ["count", "last"]) && Number.isSafeInteger(value.count) && (value.count as number) > 0 && isDay(value.last);
 const isDay = (value: unknown): boolean => typeof value === "string" && DAY.test(value);
 const onlyKeys = (value: object, keys: readonly string[]): boolean => Object.keys(value).every((key) => keys.includes(key));
+
+export interface DeliveryHistory { since: string; last: ReadonlyMap<string, string> }
+
+export async function readDeliveryHistory(root: string): Promise<DeliveryHistory | null> {
+  let value: unknown;
+  try {
+    value = JSON.parse(await readFile(join(root, DELIVERIES_PATH), "utf8"));
+  } catch {
+    return null;
+  }
+  if (!isDeliveries(value)) return null;
+  const last = new Map<string, string>();
+  for (const [id, counted] of Object.entries(value.memories)) {
+    const days = KINDS.map((kind) => counted[kind]?.last).filter((day): day is string => day !== undefined).sort();
+    if (days.length > 0) last.set(id, days.at(-1)!);
+  }
+  return { since: value.since, last };
+}
