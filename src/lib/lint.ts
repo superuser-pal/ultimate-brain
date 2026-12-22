@@ -309,6 +309,7 @@ export function lintBrain(input: LintInput): Issue[] {
         const reference = typeof target === "string" ? byId.get(target) : undefined;
         if (reference !== undefined && reference.type !== "reference") err("update-body", lineOfKey(note, a.kind === "update_body" ? "target" : "changes"), `update_body targets ${reference.id}, a ${reference.type}; only a reference has its body replaced (0045)`);
         if (reference?.type === "reference" && reference.attributes.origin === "promoted") err("update-body", lineOfKey(note, a.kind === "update_body" ? "target" : "changes"), `update_body targets ${reference.id}, a promoted Document, whose body is yours (0049)`);
+        if (reference?.type === "reference" && reference.attributes.origin === "session") err("update-body", lineOfKey(note, a.kind === "update_body" ? "target" : "changes"), `update_body targets ${reference.id}, a Session Document, whose body is yours (0133 §3)`);
       }
     }
     if (note.type === "proposal" && a.item_decisions !== undefined && !Array.isArray(a.items)) err("proposal-items", lineOfKey(note, "item_decisions"), "item_decisions without items: a decision needs an item to name");

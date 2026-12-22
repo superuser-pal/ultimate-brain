@@ -834,7 +834,7 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     for (const [name, value] of Object.entries(rendered)) { if (name === "@content" || heldProperties.has(name) || (capturePage !== undefined && name === "Name")) continue; const encoded = notionProperty(name, value, shared.get(note.id)!, shared, pending); if (encoded !== undefined && (isCreate || moved || !Object.hasOwn(published, name) || !sameValue(value, renamedValue(database, name, published[name])))) properties[name] = encoded; }
     for (const name of heldProperties) delete rendered[name];
     const content = renderedContent(form, shared); if (content.hash !== undefined) rendered["@content"] = content.hash;
-    if (note.type === "reference" && note.attributes.origin === "promoted" && !isCreate) { content.body = null; delete rendered["@content"]; if (Object.hasOwn(published, "@content")) rendered["@content"] = published["@content"]; content.hash = undefined; }
+    if (note.type === "reference" && BODY_YOURS.has(String(note.attributes.origin)) && !isCreate) { content.body = null; delete rendered["@content"]; if (Object.hasOwn(published, "@content")) rendered["@content"] = published["@content"]; content.hash = undefined; }
     if (ids === undefined && content.sections !== null && sectionsHeld(published, content.hash)) { content.sections = null; content.hash = undefined; delete rendered["@content"]; }
     if (!isCreate && content.before !== undefined && content.hash !== published["@content"] && content.before === published["@content"]) { content.body = null; content.hash = content.before; rendered["@content"] = content.before; }
     const contentChanged = content.hash !== undefined && !isDeepStrictEqual(content.hash, published["@content"]);
@@ -955,7 +955,7 @@ function heldNames(names: Iterable<string>): Set<string> {
 }
 
 function databaseIdFor(workspace: Workspace, database: string): string { return databaseId(workspace.config, database); }
-const ORIGIN_LABEL: Readonly<Record<string, string>> = { whole: "Kept", part: "Kept", learned: "Learned", promoted: "Promoted", workflow: "Workflow", report: "Report" };
+const ORIGIN_LABEL: Readonly<Record<string, string>> = { whole: "Kept", part: "Kept", learned: "Learned", promoted: "Promoted", workflow: "Workflow", session: "Session", report: "Report" };
 function renderedBrainValues(note: Note, workspace: Workspace): Record<string, unknown> {
   const a = note.attributes; const values: Record<string, unknown> = {};
   const common = () => {
@@ -1536,6 +1536,8 @@ function recordQuestionTask(workspace: Workspace, entry: Record<string, unknown>
   if (workspace.newErrors().length > 0) { workspace.restore(checkpoint); return { id, result: "failed", reason: "INVALID_RESULT", changed: [] }; }
   return { id, result: "recorded", changed: workspace.changedSince(checkpoint) };
 }
+
+const BODY_YOURS: ReadonlySet<string> = new Set(["promoted", "session"]);
 
 function bodyWithoutReadBack(published: unknown): boolean {
   return isRecord(published) && Object.hasOwn(published, "@git_body") && !Object.hasOwn(published, "@notion_body");

@@ -223,7 +223,7 @@ test("decision 0136 is recorded, and the decisions it amends point at it", async
 
 test("brain upgrade names 0033 to a space at 0032", async () => {
   const at0032 = await notionMigrations(root, { notion: { template_version: "0032" } });
-  assert.equal(at0032.newer[0], FILE);
+  assert.equal(at0032.newer?.[0], FILE);
 });
 
 test("a Home button starts the left column of every Space and Archive, above the navigation, opening the top page", async () => {

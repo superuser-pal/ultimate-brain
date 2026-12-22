@@ -16,6 +16,7 @@ import { localNotes, type LocalNotes } from "./reach.ts";
 import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type PackMemory, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
 import { checkOf } from "./searchable.ts";
+import { isSessionDocument } from "./session-document.ts";
 import { guardPin } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import { styleLines } from "./style.ts";
@@ -209,6 +210,7 @@ function ruleFor(root: string, notes: readonly Note[], loaded: Loaded, caller: R
   const viewWithheld = (view: Note) => withheldView(view, dependencies, exclusions);
   let memories: ReadonlyMap<string, Note> | undefined;
   const eligible = (note: Note): Note | null => {
+    if (isSessionDocument(note)) return null;
     switch (checkOf(note.type)) {
       case "never": return null;
       case "approval-and-reach": return (memories ??= shownMemories(notes, loaded, caller, historical)).get(note.id) ?? null;

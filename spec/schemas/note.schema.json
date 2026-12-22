@@ -929,9 +929,10 @@
                 "part",
                 "learned",
                 "promoted",
-                "workflow"
+                "workflow",
+                "session"
               ],
-              "description": "whole: a source's converted text, verbatim; part: what Only keep named (not written since 0.16.0, decision 0098 §4: a part is a checked row); learned: an idea, method or definition the brain learned (a concept before 0.9.1, decision 0071); promoted: seeded from a decision (or, before 0.9.1, a concept); workflow: an artifact of a connected workflow. Absent: part (written before 0.6.0)."
+              "description": "whole: a source's converted text, verbatim; part: what Only keep named (not written since 0.16.0, decision 0098 §4: a part is a checked row); learned: an idea, method or definition the brain learned (a concept before 0.9.1, decision 0071); promoted: seeded from a decision (or, before 0.9.1, a concept); workflow: an artifact of a connected workflow; session: a plan, brief or draft saved from a session, its body the user's, never ingested or cited (0.23.0, decision 0133 §3). Absent: part (written before 0.6.0)."
             },
             "promoted_from": {
               "type": "string",
@@ -1018,7 +1019,8 @@
                 "origin": {
                   "enum": [
                     "workflow",
-                    "learned"
+                    "learned",
+                    "session"
                   ]
                 }
               }
