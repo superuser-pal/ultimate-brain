@@ -306,7 +306,8 @@ function judgeView(view: Note, dependencies: ViewDependencies, context: Context,
   const provenance = Array.isArray(from) && from.every((id) => typeof id === "string") ? from as string[] : null;
   const links = dependencies.links(view);
   if (links.gone) return "dependency";
-  for (const id of new Set([...(provenance ?? []), ...links.linked])) {
+  const subject = view.attributes.view_kind === "report" && typeof view.attributes.subject === "string" ? [view.attributes.subject] : [];
+  for (const id of new Set([...(provenance ?? []), ...links.linked, ...subject])) {
     const note = dependencies.byId.get(id);
     if (view.attributes.view_kind === "weekly_review" && note?.type === "proposal") continue;
     if (note === undefined || !dependencyEligible(note, dependencies, context, judging)) return "dependency";
