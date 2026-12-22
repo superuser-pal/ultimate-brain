@@ -357,6 +357,7 @@ Pages you keep to read and link from anywhere (0049; the References database of 
 - **A task kept as a document** (0.16.0, [0100](../decisions/0100-keep-a-task-as-a-document.md)): the Keep as document button on a task, or "keep the go-live task as a document" in the session. The task's page, word for word, arrives Reviewed, with its project or area and a link to the task (Task); the brain then offers what it already holds on the subject, added in one **From the brain** section at the end, one cited line each, after your yes. Your text above it never changes.
 - **Learned** (0071; a concept before 0.9.1): an idea, method or definition the brain learned from an input, in its own words. It comes with that input's other new notes and gets its page when you accept them.
 - **Promote to document**, asked in the agent session ("promote the decision on … to a document", 0099 §9; a button on Decisions until 0.16.0): a page seeded from the decision. From then on its body is **yours**; the brain never rewrites it. The decision has no row, so the Document keeps the link in Git only (`promoted_from`).
+- **Session** (0.23.0, [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §3): a plan, brief, write-up or draft the agent wrote with you in a session, saved when you said so ("save it"), with its Project or Area. From then on its body is **yours**: the brain wrote it once and never rewrites it. It is never ingested and never cited: the brain doesn't learn from its own prose (spec/capture-and-review.md §17.4).
 - **A report** (Reports module, 0071): the answer to an Ask row on the Inbox, one per subject, rewritten in place when you ask for a refresh. It is the brain's summary of what it knows, lines resting on notes you haven't reviewed marked *(not reviewed)*; it is never reviewed, has no Lifecycle and is never ingested back (0043, 0057).
 
 A new version of a kept file proposes the changed lines to its Documents (an `update_body` proposal, asked in the agent session, [0096](../decisions/0096-one-place-to-decide.md)).
@@ -366,7 +367,7 @@ A new version of a kept file proposes the changed lines to its Documents (an `up
 | Project | Relation → Projects (two-way with Documents) | Brain |
 | Area | Relation → Areas (two-way with Documents) | Brain |
 | Sources | Relation → Inbox (two-way with Documents) | Brain (filled from the Inbox side) |
-| Origin | Select: Kept, Learned, Report, Promoted, Workflow | Brain (0071): Kept for a whole or part Document, Learned for what the brain learned, Report for a report, Promoted, Workflow. Groups the Documents views; never read back |
+| Origin | Select: Kept, Learned, Report, Promoted, Workflow, Session (0.23.0, migration 0034) | Brain (0071): Kept for a whole or part Document, Learned for what the brain learned, Report for a report, Promoted, Workflow, Session for a plan or brief saved from a session (0133 §3). Groups the Documents views; never read back |
 | Task | Relation → Tasks (one-way) | Brain: on a Document kept from a task, the task (0.16.0, 0100). Never read back |
 | Asked in | Relation → Inbox (two-way with Report) | Brain: on a report, the Ask rows it answers (0071) |
 | Update | Button labelled **Refresh report**: sends a message to Notion Brain Assistant (§3.17) | You, on a report (Reports module) |
@@ -379,7 +380,7 @@ A new version of a kept file proposes the changed lines to its Documents (an `up
 | Favorite | Checkbox (0.19.0, [0122](../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md); the author's answer of 2026-11-30): a Document you want at hand, listed in Home's Documents tab, view **Favorites** (§5) | You (Notion-only: the brain never reads or writes it, and no sync, proposal or report uses it) |
 
 
-Plus the common properties (a report leaves Summary and Lifecycle empty). Page body: the kept text (brain-written), on a promoted Document yours after the first write, on a report the brain's six sections (Where it stands, Timeline, Decisions in force, Open questions and risks, People involved, Gaps). Accepted, Accepted at and the **Accept** button are in §3.17.
+Plus the common properties (a report leaves Summary and Lifecycle empty). Page body: the kept text (brain-written), on a promoted or Session Document yours after the first write, on a report the brain's six sections (Where it stands, Timeline, Decisions in force, Open questions and risks, People involved, Gaps). Accepted, Accepted at and the **Accept** button are in §3.17.
 
 ### 3.15 Buttons and page layouts (0048)
 

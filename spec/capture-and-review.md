@@ -1,6 +1,6 @@
 # Domains, selected capture and deciding in the session (contract, decisions 0055 and 0096)
 
-**Status:** contract for release 0.8.0 (CC-76 to CC-82); §4.1's Open questions note, §4.8 step 4's no-reclassification rule and §6.1–§6.2 are release 0.9.1 (decision 0071, CC-126); §3.3's lean minutes, §4.1's "Shapes" and "The lean shape", and §6.3 are release 0.14.0 (decision 0079, CC-195); §4.3's Markdown escapes are release 0.14.0 (CC-229); §7.1's empty properties and Status are release 0.14.0 (decision 0088, CC-239); §9.5's round trip is release 0.15.0 (decisions 0088 §2 and 0090, CC-240). **§7 is release 0.16.0 (decision [0096](../decisions/0096-one-place-to-decide.md), CC-295): deciding in the session replaces the Review database and its page; §7's earlier text (0055's editable Review, 0088 §2's page, 0090's grill) is retired, and §7.10 lists what went with it.** §6's "Only the ingest creates a meeting's Tasks" and §7.5's corrections from Notion and tracked-task questions are release 0.16.0 too (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §4 to §6, CC-323). §1's Domain rollups, Domain page views, Domains without Type and the meeting's or Document's Area from its projects are release 0.16.1 (decision [0105](../decisions/0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md), CC-342). §3.3's divided layout and §4.1's bare In one line heading, dividers and emphasis around a prefix are release 0.16.2 (decision [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §13, CC-356). **§3.4.1 to §3.4.3 are release 0.17.0** (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §8, moved to 0.17.0 by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §4; CC-326): one meetings contract from any tool, the minutes the agent writes, and a transcript file in the drop folder; built by CC-327 (the CLI) and CC-328 (the skills). **§1's Domain rollups on Tasks, Inbox and Goals, §1.5's Domain homes and §6.5 (a task's Area follows its Project) are release 0.18.0** (decisions [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §8 to §10 and [0114](../decisions/0114-a-task-with-only-a-factory-gets-the-factorys-area.md), CC-396). **§14 and §15 are release 0.20.0** (decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 and §2, [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) and [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10; CC-451): connected sources, the databases you keep, and the three marks at ingest; **§16 is release 0.20.0 too** (decision 0140 §3): a sub-agent that reads source text has reading tools only; all built by CC-452 (the databases you keep, the sub-agent's file), CC-549 (the pull), CC-548 (the end-to-end scenarios) and CC-381 (the skills). Written by Claude Code in CC-75. A fresh-context sub-agent reviewed the first draft and Codex reviewed the second (8 findings, 5 of them P1); both sets are folded in. Neither has seen this revision. **§9 records the user's tests T1 to T8 (2026-11-02, §9.4)**: what passed is marked verified there, T4 failed, and two parts were not run (the §4.2 repair in T6, the click-minute match in T3). Anything §9.4 does not list is still *planned*. A limitation that changes the agreed experience returns to the user before dependent work (CC-79, CC-80, CC-81) is built.
+**Status:** contract for release 0.8.0 (CC-76 to CC-82); §4.1's Open questions note, §4.8 step 4's no-reclassification rule and §6.1–§6.2 are release 0.9.1 (decision 0071, CC-126); §3.3's lean minutes, §4.1's "Shapes" and "The lean shape", and §6.3 are release 0.14.0 (decision 0079, CC-195); §4.3's Markdown escapes are release 0.14.0 (CC-229); §7.1's empty properties and Status are release 0.14.0 (decision 0088, CC-239); §9.5's round trip is release 0.15.0 (decisions 0088 §2 and 0090, CC-240). **§7 is release 0.16.0 (decision [0096](../decisions/0096-one-place-to-decide.md), CC-295): deciding in the session replaces the Review database and its page; §7's earlier text (0055's editable Review, 0088 §2's page, 0090's grill) is retired, and §7.10 lists what went with it.** §6's "Only the ingest creates a meeting's Tasks" and §7.5's corrections from Notion and tracked-task questions are release 0.16.0 too (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §4 to §6, CC-323). §1's Domain rollups, Domain page views, Domains without Type and the meeting's or Document's Area from its projects are release 0.16.1 (decision [0105](../decisions/0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md), CC-342). §3.3's divided layout and §4.1's bare In one line heading, dividers and emphasis around a prefix are release 0.16.2 (decision [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §13, CC-356). **§3.4.1 to §3.4.3 are release 0.17.0** (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §8, moved to 0.17.0 by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §4; CC-326): one meetings contract from any tool, the minutes the agent writes, and a transcript file in the drop folder; built by CC-327 (the CLI) and CC-328 (the skills). **§1's Domain rollups on Tasks, Inbox and Goals, §1.5's Domain homes and §6.5 (a task's Area follows its Project) are release 0.18.0** (decisions [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §8 to §10 and [0114](../decisions/0114-a-task-with-only-a-factory-gets-the-factorys-area.md), CC-396). **§14 and §15 are release 0.20.0** (decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 and §2, [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) and [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10; CC-451): connected sources, the databases you keep, and the three marks at ingest; **§16 is release 0.20.0 too** (decision 0140 §3): a sub-agent that reads source text has reading tools only; all built by CC-452 (the databases you keep, the sub-agent's file), CC-549 (the pull), CC-548 (the end-to-end scenarios) and CC-381 (the skills). **§17 is release 0.23.0** (decisions [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §1 to §3 and §6, [0175](../decisions/0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md); CC-473): where things go. Written by Claude Code in CC-75. A fresh-context sub-agent reviewed the first draft and Codex reviewed the second (8 findings, 5 of them P1); both sets are folded in. Neither has seen this revision. **§9 records the user's tests T1 to T8 (2026-11-02, §9.4)**: what passed is marked verified there, T4 failed, and two parts were not run (the §4.2 repair in T6, the click-minute match in T3). Anything §9.4 does not list is still *planned*. A limitation that changes the agreed experience returns to the user before dependent work (CC-79, CC-80, CC-81) is built.
 
 How this file fits: [schema.md](schema.md) holds field definitions, [cli.md](cli.md) command behavior; this file holds the cross-cutting lifecycle from a capture's selection to a decision in the session (§7) and points into both. "CC-nn builds" names the implementing task. The accepted-wording rules of cli.md §5.14.7 (the hashes, the baselines SN/SG, `clear_accepted`, the re-read before apply, the click-minute limit of decision 0058) are **reused** here by analogy and named where used.
 
@@ -696,7 +696,7 @@ After 0012. Who does each step: **agent** (API), **Notion AI**, **by hand**.
 | CC-452 (0.20.0) | `brain database`, the databases lines of "Your structure", lint's `database-registry`, the scheduled catch-up's entries, `brain-reader` and its test, and the PR template's line | §14.9, §16 |
 | CC-549 (0.20.0) | `brain pull`, the `app:` key, the `row` kind, `pulled_by` and `keys_removed`, the bound in `sync tasks`, lint's `connected-record`, and `stance` in `query --read` | §14, §15 |
 | CC-548 (0.20.0) | the end-to-end scenarios of 0.20.0 | §14, §15, §16 |
-| CC-473 (0.23.0) | the repository test of 0134 §7 | §14.9.7 |
+| CC-473 (0.23.0) | the repository test of 0134 §7; where things go: the routing table, the Origin Session, the Inbox's four uses, the cap test and the scenarios | §14.9.7, §17 |
 | CC-381 (0.20.0) | the skills' words: the pull, the source rule, the framing, the never lines, skim and depth, the batches, the offer, the one door, the mapping, reference reads, write-back, the three-way sort and the three marks' preview | §14, §15 |
 
 ## 12. A changed document is checked before it goes in (0.16.0, decision [0098](../decisions/0098-agree-by-subject-and-check-a-changed-document.md) §4 to §7, moved into 0.16.0 by [0102](../decisions/0102-one-release-for-0-16-0-and-0-17-0.md))
@@ -1181,3 +1181,76 @@ macOS and Windows: no difference; they are two files of the brain, with the same
 
 ### 16.4 Codex
 Codex can start helpers, and a custom agent's file can turn off the shell, apps and plugins (`features.shell_tool`, `features.apps`, `features.plugins`). But it keeps the parent's MCP servers and permissions, its instructions "don't create a separate read-only sandbox", and the page names no way to take file editing away ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents.md), read 2026-12-10). So the limit of §16.3 can't be stated there, and the brain ships no reader for Codex: the session reads each input itself, one after another, inside the framing and under trust rule 1. A labelled mail is read with `get_message` on the listed ids that still carry the label (§16.2), and the source's body is what the session found in it, as in §16.2. An instruction in a source is then refused by rule, not by missing tools, and no setting of the brain denies Codex the sign-in files (0153 §5). That is the difference (0104 §7).
+
+## 17. Where things go (0.23.0, decision [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §1 to §3 and §6, moved to 0.23.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6; the cap from [0175](../decisions/0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md))
+
+The brain's rules block (`templates/brain/AGENTS.md`) holds one section, **Where things go**: the table of §17.1 and four rule lines. This section is its source of truth; the block says it shortly, the Ultimate Assistant's skill says how (spec/assistant.md §14). How the agent acts on a request and when it offers a place is spec/assistant.md §14; what "Your structure" lists is cli/index.md ("Your structure", 0133 §2, CC-452).
+
+### 17.1 The routing table (normative)
+
+The block's table is this one, word for word. A repository test holds that both name the same databases (§17.7).
+
+| The user asks for or settles… | Goes to |
+|---|---|
+| a to-do of theirs | Tasks, with its Area or Project |
+| someone else's commitment | Tasks, Waiting On, the person in People |
+| a project, Area, Domain, Org, person or goal | its note (`brain note new`), then its page in Projects, Areas, Domains, Orgs, People or Goals |
+| a key result | a Key Results row |
+| an idea, a note, "read this later" | an Inbox capture: Ready, or New for later and read-later |
+| a pasted document, email, page or minutes | ingest: its Inbox row, or Meetings for minutes |
+| "keep this document" | ingest, then Documents, Origin Kept |
+| a plan, brief or draft written with the user, on "save it" | Documents, Origin Session |
+| a change to what exists, a decision | a proposal, or a decision note |
+| status, priority, dates | Notion only |
+| "remember that I…" | a memory |
+
+- **Tasks are read live,** through the Notion MCP, every time (0018): never from a list of an earlier session.
+- **A database you add or map** is not in the table: its line in "Your structure" names it, what it is for and whether the brain may write to it (cli/index.md, 0133 §2, §14.9 here). The agent writes to one only where its line says `may write`. The rules block names no database of yours.
+- **With a module off,** its row's database isn't there: a to-do or a commitment with Tasks off is offered as an Inbox capture (spec/assistant.md §11); a key result with Planning off is said to need the Planning module, and nothing is written; a Document with Documents off is not saved (the plan stays in the chat).
+
+### 17.2 Databases with no row
+
+Nothing in a session writes these, so the table has no row for them. A new database of the design goes in the table or here (§17.7).
+
+| Database | Why |
+|---|---|
+| Factories | written by `brain repos` when a folder is linked as a Factory (connected-workflows.md), never from a request in the brain folder |
+| Skills | Notion Brain Assistant's skills: product text, changed only by a Notion migration (spec/assistant.md §13) |
+| Decisions, Questions, Review | retired in 0.16.0 (0096, 0099) |
+
+### 17.3 Never a copy outside Notion, and the line between the Inbox and Documents
+
+- **Never a copy.** The agent keeps no substitute for Tasks, Projects or the Inbox: no `TODO.md`, no task lines in a note, a brief or a report. Two exceptions: a connected folder's own tracker and plans (brain-workflow), and a memory.
+- **The Inbox** is what comes in for the brain to learn from, with its history. **Documents** is what you keep to read and link. A Document always comes from something (an input, a task, a decision, a report, a session); it is never where a raw thought is dropped.
+- **Scope.** These rules hold in a session in the brain folder. A session in a connected folder or a Factory keeps brain-workflow's rules (0133 §9, CC-475).
+
+### 17.4 The Origin Session (0133 §3)
+
+- **Saved only on a yes.** A plan, brief, write-up or draft the agent wrote with the user in a session stays in the chat unless the user says to save it ("save it", "keep this plan"). Saved, it is a Document: a `reference` note with `origin: session` (schema §4 reference), written with `brain note new`, its body the text as agreed, placed with its Project (`projects`) or Area (`area`): asked when the session doesn't name one (0120). It has no `sources`, and arrives `reviewed`: the user's yes is the review. `brain sync render` publishes it to Documents with **Origin Session** (cli/sync-render.md).
+- **The body is the user's from then on.** It is sent once, when the page is created, and never again: an `update_body` or a `replace_line` on it is refused, and the user edits it in Notion, as with a promoted Document (schema §4 reference). Its file in Git keeps the text as saved.
+- **Never ingested, never cited.** The brain doesn't learn from its own prose (0043's rule for a report): `brain query` neither finds nor reads it (`--candidates` leaves it out, `--read` gives `withheld`, `not_eligible`, cli/query.md), and so neither do the answers of the local server, the context packs or the key layer, which read through the same rule; reflection leaves it out (`brain reflect`, the weekly corrections and additions); no note cites it in `sources`, since a source is a `src-` note. No catch-up or ingest reads a Documents row as an input, so its row is never taken in.
+- **A plan for a connected folder stays in the folder** (brain-workflow).
+
+### 17.5 The Inbox's four uses (0133 §6)
+
+- **The one door from outside a session.** Anything from a surface without the brain's Git (Notion's Quick capture, Notion Brain Assistant, the phone, an app through the local server's tools, a forwarded email) arrives as an Inbox row and nowhere else, so it is taken in and agreed like any input.
+- **Parking.** At a session's close, the items the session couldn't place (which project? later) are offered once, in one line, as Inbox captures, Brain Status New, each in the user's words (spec/assistant.md §14.4). A yes writes them; a no leaves them in the chat. No `Not placed` line ends the session instead.
+- **A session that gave facts leaves its trace.** The owner-ruling source of a session that gave facts (brain-ingest's extraction, 0031) is a source of kind `chat`: its Inbox row is published like any source's, Kind **Chat**, Brain Status Done, its Summary one line saying what the session settled (cli/sync-render.md). Only a session whose facts were written has one.
+- **Read later.** "Read this later: <link>" is an Inbox capture, Brain Status New: it is taken in only when the user sets it Ready, and becomes a Document only through Keep as document.
+
+### 17.6 Unattended
+
+An unattended run writes only what its own operation writes (trust rule 10): it never acts on a request, never offers a place (spec/assistant.md §14.3), never parks, and never saves a Session Document.
+
+### 17.7 How it is held
+
+| Rule | Held by |
+|---|---|
+| The block's table is §17.1's | `tests/where-things-go.test.ts`: the block's and §17.1's tables name the same databases |
+| Every database of the design has its line (0134 §7) | the same test: each database of `notion/manifest.json` that isn't retired is named in §17.1's table or in §17.2's |
+| The block holds at most 2,850 words (0175) | `tests/where-things-go.test.ts`, with `scripts/word-budget.mjs`'s count: it fails at 2,851 |
+| The block says each thing once | the reviewer: "Know where things go" and the Notion half of trust rule 7 are gone |
+| Behaviour in a session | the scenarios `r-where-task`, `r-where-keep`, `r-where-save`, `r-where-offer` and the restraint scenarios `r-where-later`, `r-where-nothing`, `r-where-maybe`, `r-where-mixed` (`since: "0.23.0"`, Claude Code and Codex) |
+| A Session Document is never read for an answer | `tests/session-document.test.ts` |
+
+macOS and Windows: no difference. The rules are text both agents read; the Notion writes go through the MCP in Claude Code and in Codex alike; the CLI's checks are the same on both (0104 §7).
