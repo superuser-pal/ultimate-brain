@@ -411,9 +411,9 @@ test("CI tests a PR's push once, whatever the PR's base, and every push to main 
   });
 });
 
-test("test-macos runs on a Mac exactly what test runs on Ubuntu (decision 0149)", () => {
+test("test-macos runs on a Mac exactly what test runs on Ubuntu (decisions 0149, 0174)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-  assert.equal(jobs["test-macos"]["runs-on"], "macos-latest");
+  assert.equal(jobs["test-macos"]["runs-on"], "macos-15-intel");
   assert.deepEqual(jobs["test-macos"].steps, jobs.test.steps);
 });
 

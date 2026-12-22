@@ -537,7 +537,7 @@ It covers every row of this release and the review's findings to date. It also r
 ### CC-670 · Run the macOS CI job on Intel runners while GitHub's arm64 macOS capacity is short · `done` (#819)
 **Release:** 0.23.0
 **Changelog:** The macOS CI job runs on GitHub's Intel macOS runners while the arm64 ones keep dropping queued jobs.
-**Output:** `.github/workflows/ci.yml`: `test-macos` runs on `macos-15-intel`; job name, steps and the `merge-ready` inputs unchanged. Switching back to `macos-latest` is a later one-line task once arm64 capacity returns.
+**Output:** `.github/workflows/ci.yml`: `test-macos` runs on `macos-15-intel` (decision 0174, amending 0149); job name, steps and the `merge-ready` inputs unchanged; `tests/scripts-pr.test.mjs` checks the new runner. Switching back to `macos-latest` is a later one-line task once arm64 capacity returns.
 **Acceptance:**
 - [ ] `test-macos` keeps its name, so `merge-ready` and the ruleset still read it.
 - [ ] `test-macos` passes on `macos-15-intel` on this PR's head.
