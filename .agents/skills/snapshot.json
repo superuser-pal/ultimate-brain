@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-24403728ef09231ab9c922b5ebce932ba7aab9dd73455811d8620bbb894da83e",
+  "integrity": "sha256-2791f009c4a565e74e1541cd66a601162a7e034e45dcf08bb6ff785e5bbb6535",
   "skills": [
     {
       "name": "brain-apply",
@@ -49,8 +49,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "eadcc1b07f73449e97c1444da602a30ce281a331edaa27186f2c18a3ad7df0df",
-          "bytes": 25493
+          "sha256": "22f4476f29391291af845ddf5038a49d575530c63c1423e919bbb76adf2449ac",
+          "bytes": 25464
         },
         {
           "path": "references/publish.md",
