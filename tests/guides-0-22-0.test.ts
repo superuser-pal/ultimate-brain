@@ -78,7 +78,11 @@ test("what the guide quotes of the token's messages is what the brain says", asy
 
 test("going back before 0.22.0 removes the Notion token first, and uninstalling names its item on both systems", async () => {
   const setup = await read("docs/setup.md");
-  assert.match(section(setup, "## Going back to an earlier version"), /Going back to a version before 0\.22\.0 with your Notion token saved\?\*\* First, with this version, run `brain notion token remove`/);
+  assert.match(section(setup, "## Going back to an earlier version"), /Going back to a version before 0\.22\.0 with your Notion token saved, or after "check my Notion space"\?\*\* First follow \[Going back before 0\.22\.0 after saving Notion settings\]\(#going-back-before-0220-after-saving-notion-settings\), with this version/);
+  const recovery = section(setup, "### Going back before 0.22.0 after saving Notion settings");
+  const steps = ["brain config get notion", "brain notion token remove", "brain config unset notion.properties", "\"save my changes\"", "Then go back as [above](#going-back-to-an-earlier-version)"].map((words) => recovery.indexOf(words));
+  assert.ok(steps.every((at, i) => at >= 0 && (i === 0 || at > steps[i - 1]!)), `in order: ${steps.join(", ")}`);
+  for (const words of ["`notion.token`", "`notion.properties`", "`BRAIN_CONFIG_INVALID`", "a Mac's Terminal and in Windows PowerShell", "`Ultimate Brain: your Notion token`", "`eu.ultimate-brain/notion-token/…`", "**Already went back", "Don't edit `brain.json` by hand", "brain upgrade", "brain notion token set", "\"check my Notion space\""]) assert.ok(recovery.includes(words), words);
   const uninstall = section(setup, "## Uninstalling");
   assert.match(uninstall, /`Ultimate Brain: your Notion token`/);
   assert.match(uninstall, /`eu\.ultimate-brain\/notion-token\/…`/);
