@@ -158,8 +158,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, `brain/` | after CC-642 and coordinated with CC-473 and CC-474 | `todo` |
 | CC-544 | A memory that is unused or past its review date, proposed for retirement | `spec/memory.md`, `spec/weekly-review.md`, `src/`, `tests/`, the fork | after CC-534 and CC-537; contract with CC-378 | `todo` |
 | CC-545 | A correction repeated across sessions, offered as a rule | — | the author chose existing behavior in 0172 | `dropped` |
-| CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `todo` |
-| CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `todo` |
+| CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `done` (#807) |
+| CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `done` (#810) |
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
@@ -174,6 +174,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
 | CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
+| CC-668 | Move CC-565 to 0.24.0, retire the skills integration workflow and close its issue | this plan, `.github/workflows/`; after #812: `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #811, before 0.23.0's rc.1 | `done` (#814) |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -362,7 +363,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **CC-563 · Scope decision.** Keep the author's choice here. Recommend leaving current behavior in place absent repeated friction. Check already approved corrections first. Revisit 0074 by decision before retaining unaccepted candidates. Respect declines and require agreement for every rule.
 **Acceptance:** the author's answer is recorded, and the row is dropped with its reason if it is to leave the rule as it is; otherwise: memory.md §3.3 and §3.4 say the new rule in one place; tests or a scenario cover the same correction in two sessions (one offer), two different ones (none) and an offer declined (not made again); nothing is written without a yes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-485 · A new candidate reruns what its fixes touch and what failed: the release steps (0135) · `todo`
+### CC-485 · A new candidate reruns what its fixes touch and what failed: the release steps (0135) · `done` (#807)
 **Release:** 0.23.0
 **Changelog:** development only: from 0.23.0, a release's later candidates rerun the end-to-end scenarios without a model, those their fixes touch and those that failed, and the release's record names the candidate each scenario passed on.
 **Moved:** from 0.20.0 to 0.23.0 by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (2026-12-10): 0.23.0 is the first release that gets the whole end-to-end run; this row's rules are unchanged. Where the row says 0.20.0 for the release or its candidates, read 0.23.0.
@@ -370,7 +371,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** (1) **`docs/releasing.md`**: step 4 says 0135 §1 to §5 (the first candidate's whole run, the three sets of a later one, each touched scenario named before the run with the fix it follows, when the release passes, and a fix outside the package rerun on the same candidate); its "running the same package again doesn't count" becomes: it counts for nothing when nothing changed, and a fix outside the package (the runner, its checks, the reference brain) reruns what it touches on the same candidate, as rc.5's rerun after CC-483 did (0135 §5, the author's answer of 2026-12-07); step 3's "Reading it" says what exit 0 means on a later candidate; the "For 0.19.0 only" paragraph is left as history. (2) **0135 §6, settled in the PR:** where the selection and the record are written, by the simplest way that serves (0104 §1): a list the releasing agent keeps beside the run's results, or a `eval/e2e/run.mjs` option that reads the last `results-<hash>.json`, reruns its failed and unfinished scenarios with the named ones, and writes one record naming the candidate each scenario passed on. No Notion change, no new tool; the runner's options are the same on macOS and Windows.
 **Acceptance:** `docs/releasing.md` step 4 holds 0135 §1 to §5, no longer says that rerunning the same package never counts, and step 3 still gives a release's first candidate the whole run; 0135 §6's line is answered in the PR; if the runner changes, tests in `tests/e2e-run.test.mjs` hold that a later candidate's plan takes the no-model scenarios, the named ones and the last results' failed and unfinished ones, that a pass carried from an earlier candidate is named with it, and that a first candidate refuses a carried pass; relative links resolve; `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-519 · `release.mjs` stops without the candidate's end-to-end verdict (0142 §4.2) · `todo`
+### CC-519 · `release.mjs` stops without the candidate's end-to-end verdict (0142 §4.2) · `done` (#810)
 **Release:** 0.23.0
 **Changelog:** development only: the release script reads the end-to-end run's result for the candidate's package and stops when it is missing or failed.
 **Moved:** from 0.20.0 to 0.23.0 by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (2026-12-10): 0.23.0 is the first release that gets the whole end-to-end run. Where the row says 0.20.0, read 0.23.0. **One rule is added:** the script knows each release's check (`docs/releasing.md`, CC-536). For 0.23.0 it asks for the whole run's verdict in both agents; for a release whose check is the short one (0.24.0) it asks for the plan `short`'s, and never takes the one for the other. A test covers both.
@@ -526,6 +527,13 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** planning only, from the author's answers of 2026-12-20 evening: decision [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md), amending 0171 §1, §3 and §4, and 0171's "Amended by" line; the "Current phase" bullets and the branch, review and PR lines of `AGENTS.md`, the "Changed by 0173" paragraph of this section, `docs/releasing.md` and `.claude/agents/pr-reviewer.md` say Claude Code builds the rest of 0.23.0. `docs/orca.md` and the PR template already agree and are unchanged. No code changes: `reviewersFor` in `scripts/common.mjs` keeps 0171 §2's rule for a `codex/` branch.
 **Acceptance:** 0173 quotes the author's answers and states that Codex builds nothing more in 0.23.0, that Claude Code builds every remaining task on a `claude/` branch with a `pr-reviewer` pass on each PR and only serious findings blocking (0063, 0143), that 0171 §2's rule stays in code with no `codex/` branch in use, and that the end review (0171 §4) covers only #799 to #802, #801 with commit 99548b56. The files 0173 names say the same, and 0171 carries the "Amended by" line. Only Markdown files change; 0.23.0's rows other than CC-665 and its release line are unchanged. `node scripts/task.mjs check`, the leak check and `npm run test:scripts` pass.
 
+### CC-668 · Move CC-565 to 0.24.0, retire the skills integration workflow and close its issue · `done` (#814)
+**Release:** 0.23.0
+**Changelog:** development only: the daily skills-integration check and its issue are retired now that the skills are written in this repository, and CC-565 moves to 0.24.0.
+**The author's answer (2026-12-21):** "Close #680 and retire its workflow; CC-565 moves to 0.24.0 (its text was meant to stay dormant until then) and is rebuilt on brain/ there. #687 closes with a pointer."
+**Output:** after CC-642 moves the skills source into `brain/` (#811, #812), the fork-release integration tracker has nothing left to track. In two parts, as `task.mjs start --resume` allows. (1) This PR: CC-565's row and block in 0.24.0's section, with a Moved line; `.github/workflows/skills-integration.yml` deleted; its PR closes #680, and its body gives the pointer comment for #687. (2) After #811 and #812 are on `main`, since they change the same files: `scripts/skills-integration.mjs`, `tests/skills-integration.test.mjs`, `spec/schemas/skills-integration.schema.json` and its entry in `tests/skills-delivery-schemas.test.ts`, `withBlock` and `parseBlockOf` in `tests/scripts-helpers.mjs`, `task.mjs start`'s skills-integration line and its test in `tests/scripts-task.test.mjs`, removed; `spec/skills-delivery.md` §11 and `docs/releasing.md` say the check is retired. Decisions and HISTORY.md rows that name the issue stay as history.
+**Acceptance:** (1) CC-565 is in 0.24.0's table and section, `todo`, with **Release:** 0.24.0 and a Moved line quoting the author; no workflow under `.github/workflows/` runs `skills-integration.mjs`; the PR says `Closes #680`. (2) No file outside decisions, `build/HISTORY.md` and `CHANGELOG.md` names `skills-integration.mjs`, the schema or the workflow; `task.mjs start` prints no skills-integration line. Both parts: `npm run test:scripts`, `node scripts/task.mjs check` and the leak check pass, and part 2 also `npm test`.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
@@ -540,6 +548,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
+| CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head | `todo` |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged | `todo` |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged | author's task |
 | CC-411 | The release-management and language discussion (0116 §8) | this plan, a decision if it changes 0106 §5 or how releases are cut | when the author opens it, before CC-354 | `todo` |
@@ -583,6 +592,13 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - If it can, tests cover another editor, an altered display, a stale proposal, a withdrawn one, a replayed receipt and simultaneous submissions. Each ends with at most one application, exactly one for a valid approval, and no unauthorized change.
 - If it can't, a test shows that a receipt applies nothing while the shortcut is disabled and that approval in the session still works, and the deferral names what would reopen it.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+
+### CC-565 · Save a prepared context edit once from its Inbox receipts · `todo`
+**Release:** 0.24.0
+**Changelog:** Save a prepared project fact correction once when its Inbox receipt arrives.
+**Moved:** to 0.24.0 by the author's answer of 2026-12-21 (CC-668): "CC-565 moves to 0.24.0 (its text was meant to stay dormant until then) and is rebuilt on brain/ there. #687 closes with a pointer." #687 built it against the vendored skills, before CC-642 moved their source into `brain/`; it closes unmerged. The rebuild starts from #687's head (c7173b86, branch `claude/CC-565-save-a-prepared-context-edit-once-from-its-inbox-receipts`), writes its skill text in `brain/` in place of `.agents/skills/`, and takes its decision number from `node scripts/task.mjs next-id` if 0159 is taken by then. CC-598 still decides whether the shortcut is enabled.
+**Output:** A locally bound proposal, receipt intake through sync, and replay checks under the prepared-edit decision of #687.
+**Acceptance:** Two receipts of one edit apply one proposal. A later pull and restart preserve its terminal state. Unknown receipts and changed facts cannot overwrite knowledge.
 
 ## 1.0.0 — Productisation, translation, funnel, the beta and launch (decisions 0061, 0144)
 
