@@ -441,6 +441,7 @@ It covers every row of this release and the review's findings to date. It also r
 **When.** Prepared before the first candidate, completed from the candidate's results.
 **Live-only checks** (proved only by the candidate's run, so they go in this table):
 - CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
+- CC-662: the candidate reruns `r-markdown-form`, which now asks for the For the brain toggle as shown to the person and judges only that text and the prose around it; the shown-text rule and the judge are proven on synthetic text by `tests/notion-markdown.test.ts` and `tests/e2e-markdown-form.test.mjs`. Until it passes on the candidate, the change is delivered, not verified.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
