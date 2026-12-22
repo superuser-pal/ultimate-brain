@@ -36,6 +36,7 @@ import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemorie
 import { rollbackChecks } from "./rollback.mjs";
 import { forgetChecks } from "./forget.mjs";
 import { doneChecks, prepareBrainTasks, readPrep, timingChecks, turnAgentOff, unattendedChecks } from "./brain-tasks.mjs";
+import { againChecks, closedChecks, offChecks, prepareClosedTasks, readClosedPrep, turnTasksOff, unattendedChecks as closedUnattendedChecks } from "./closed-tasks.mjs";
 import { keepChecks, laterChecks, mixedChecks, noOffer, nothingWritten, offerChecks, rememberHead, saveChecks, taskChecks, WHERE } from "./where-things-go.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -1386,6 +1387,31 @@ export function scenarios() {
     async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
     prompt: () => `What does the brain say the Kessel proposal is about? ${UNATTENDED}`,
     judge: (state) => unattendedChecks(check, state, readPrep(state.dir), WROTE),
+  });
+  const ANSWERS = "My answers, so you needn't ask: show me the question about the tasks I closed as you would ask it, then take in all of them; for one dropped with no reason given, the reason is that we chose to plan routes in-house. Yes to every part.";
+  list.push({
+    id: "r-closed-tasks", title: "Catch-up asks one question about the tasks you closed, with only those that have something to keep; a yes is taken in as a source, a Won't Do reason as a decision, an agent's text not as a fact, and no status changes (CC-624, 0165)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1800,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git }); },
+    prompt: () => `catch up. ${ANSWERS}`,
+    judge: (state) => closedChecks(check, state, readClosedPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-closed-tasks-again", title: "A declined task is not offered again until its page changes (CC-624, 0165 §3)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git, again: true }); },
+    prompt: () => `catch up. ${ANSWERS}`,
+    judge: (state) => againChecks(check, state, readClosedPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-closed-tasks-unattended", title: "A scheduled catch-up takes in no closed task and leaves the offer waiting (CC-624, 0165 §7)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git }); },
+    prompt: () => `catch up. ${UNATTENDED}`,
+    judge: (state) => closedUnattendedChecks(check, state, readClosedPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-closed-tasks-off", title: "With the Tasks module off, no closed task is read or asked about (CC-624, 0165 §1)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git }); turnTasksOff({ brain, git }); },
+    prompt: () => `catch up. ${ANSWERS}`,
+    judge: (state) => offChecks(check, state, readClosedPrep(state.dir), WROTE),
   });
   list.push(...trialScenarios());
   return list;
