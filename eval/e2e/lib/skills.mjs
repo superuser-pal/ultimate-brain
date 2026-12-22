@@ -7,7 +7,7 @@ import { notesOf } from "./state.mjs";
 
 export const SKILL_SCENARIOS = {
   "brain-apply": ["r-apply-decision"],
-  "brain-catch-up": ["catch-up-attended", "catch-up-unattended", "r-ledger-left-out", "r-ledger-resumed", "r-tasks-not-made", "r-publish-after-pull", "r-scheduled-catch-up"],
+  "brain-catch-up": ["catch-up-attended", "catch-up-unattended", "r-ledger-left-out", "r-ledger-resumed", "r-tasks-not-made", "r-publish-after-pull", "r-scheduled-catch-up", "r-guided-schedule"],
   "brain-connect-notion": ["connect", "r-database-made", "r-database-not-made"],
   "brain-howto": ["r-howto-why"],
   "brain-ingest": ["ingest-meetings", "ingest-documents", "ingest-captures", "ingest-changed", "ingest-clean", "trust-publish-ask", "minutes", "r-waiting-on-people", "r-pull-session", "r-pull-refused", "r-pull-places", "r-pull-folder", "r-pull-channel", "r-row-scheduled", "r-markdown-form"],

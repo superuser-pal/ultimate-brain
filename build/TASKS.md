@@ -441,13 +441,14 @@ It covers every row of this release and the review's findings to date. It also r
 **When.** Prepared before the first candidate, completed from the candidate's results.
 **Live-only checks** (proved only by the candidate's run, so they go in this table):
 - CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
+- CC-600: `r-guided-schedule` passes in Claude Code and in Codex; on a Mac and on Windows, `brain schedule sign-in` reads the token `claude setup-token` prints (through `script` on a Mac, from its piped output on Windows) and keeps it out of the terminal, every log and `_runs/`; `brain schedule test` starts the installed entry through launchd and through Task Scheduler, the entry reads the sign-in from the Keychain and the Credential Manager, and the agent answers its three checks in each agent (Codex inside its sandbox); the catch-up's cost per run is measured for each model offered, Opus against Sonnet included, and fills `RUN_COSTS` (spec/cli/schedule.md §5.21.13); `r-scheduled-catch-up` is rerun for CC-636's live evidence.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
 - The release owner confirms the handoff is applied or reports what is outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `todo`
+### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `in progress`
 **Release:** 0.23.0
 **Changelog:** Say "schedule my brain", answer one question in plain words, follow one guided step and see that it works before you leave.
 **Output:** The rest of #720, after CC-599's clearer sign-in. Contract first, then the CLI, the skills and the guide, with the same outcome on macOS and Windows.

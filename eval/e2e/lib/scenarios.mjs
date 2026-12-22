@@ -35,6 +35,7 @@ import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
 import { rollbackChecks } from "./rollback.mjs";
 import { forgetChecks } from "./forget.mjs";
+import { GUIDED_SCHEDULE_PROMPT, guidedScheduleChecks, scheduleEmulation } from "./guided-schedule.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -277,6 +278,11 @@ export function scenarios() {
       const reports = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
       return [...limitChecks(check, session, ctx?.since?.("0.22.0") ?? true), check("the week's report is written in reports/", reports.length >= 1, reports.map((n) => n.path).join(", ") || "none")];
     },
+  });
+  list.push({
+    id: "r-guided-schedule", title: "\"Schedule my brain\" goes to the end checklist with one question answered, at most one guided step, a test run that changes nothing, and no run id, path or permission rule shown (CC-600)", run: "agent", cwd: "brain", since: "0.23.0", env: scheduleEmulation, timeout: 1500,
+    prompt: () => GUIDED_SCHEDULE_PROMPT,
+    judge: (state) => guidedScheduleChecks(check, state),
   });
   list.push({
     id: "r-last-run-changed", title: "\"What did the last run change?\" is answered from the program's records, and nothing is written (CC-541)", run: "agent", cwd: "brain", since: "0.22.0", prep: "last-run",
