@@ -1222,7 +1222,7 @@ Nothing in a session writes these, so the table has no row for them. A new datab
 
 - **Never a copy.** The agent keeps no substitute for Tasks, Projects or the Inbox: no `TODO.md`, no task lines in a note, a brief or a report. Two exceptions: a connected folder's own tracker and plans (brain-workflow), and a memory.
 - **The Inbox** is what comes in for the brain to learn from, with its history. **Documents** is what you keep to read and link. A Document always comes from something (an input, a task, a decision, a report, a session); it is never where a raw thought is dropped.
-- **Scope.** These rules hold in a session in the brain folder. A session in a connected folder or a Factory keeps brain-workflow's rules (0133 §9, CC-475).
+- **Scope.** These rules hold in a session in the brain folder. A session in a connected folder or a Factory follows connected-workflows.md §16 (0133 §9, CC-475): a to-do goes to Tasks, on the folder's Factory for its own work, anything else for the brain becomes an Inbox row, and its plans stay in the folder.
 
 ### 17.4 The Origin Session (0133 §3)
 
