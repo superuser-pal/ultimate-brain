@@ -164,7 +164,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `done` (#809) |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
-| CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
+| CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `done` (#829) |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review | `todo` |
@@ -451,7 +451,7 @@ It covers every row of this release and the review's findings to date. It also r
 - The release owner confirms the handoff is applied or reports what is outstanding. The PR names no private document or path.
 - `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `in progress`
+### CC-600 · Anyone can schedule their brain, and sees that it works before leaving (#720) · `done` (#829)
 **Release:** 0.23.0
 **Changelog:** Say "schedule my brain", answer one question in plain words, follow one guided step and see that it works before you leave.
 **Output:** The rest of #720, after CC-599's clearer sign-in. Contract first, then the CLI, the skills and the guide, with the same outcome on macOS and Windows.
