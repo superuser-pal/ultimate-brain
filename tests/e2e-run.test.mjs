@@ -246,7 +246,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
   assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
-  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, and a mail, an event and a message that give orders");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session", "r-pull-places", "r-pull-channel", ...["notion", "gmail", "drive", "sheets", "teams", "calendar", "slack"].map((app) => `r-lifecycle-${app}`)], "0051's rule, in Notion, a mail, an event and a message that give orders, and each connector's lifecycle");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -1087,7 +1087,7 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
-  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel"];
+  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel", ...["notion", "gmail", "drive", "sheets", "teams", "calendar", "slack"].map((app) => `r-lifecycle-${app}`)];
   const trust = scenarios().filter((s) => s.trust && !judgedInTheirOwnTests.includes(s.id));
   assert.equal(trust.length, 13);
   const categories = new Set();
