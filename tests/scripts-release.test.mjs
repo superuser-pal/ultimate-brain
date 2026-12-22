@@ -3,8 +3,8 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { PACKAGE_INTEGRITY, PRODUCT, writePackage } from "./fixtures/github-mock.mjs";
-import { test, VENDORED, temporaryRoot, run, runAsync, integrationMock, command, fakeCommands, npmOwner, releaseDryRun, releaseRepository, gateDryRun } from "./scripts-helpers.mjs";
+import { PRODUCT, writePackage } from "./fixtures/github-mock.mjs";
+import { test, VENDORED, temporaryRoot, run, runAsync, githubMock, command, fakeCommands, npmOwner, releaseDryRun, releaseRepository, gateDryRun } from "./scripts-helpers.mjs";
 
 test("release refuses before any change when npm is not logged in as a package owner", (t) => {
   for (const [npm, message] of [
@@ -181,7 +181,7 @@ test("a prerelease counts the task rows of its release (#250)", (t) => {
 });
 
 test("usage refuses an invalid version, an unknown flag and an --allow-partial without a reason", (t) => {
-  for (const args of [["not-a-version"], ["0.4.0", "--force"], ["0.4.0", "--allow-partial"], ["0.4.0", "--allow-partial", "  "], ["0.4.0", "--dry-run", "--dry-run"]]) {
+  for (const args of [["not-a-version"], ["0.4.0", "--force"], ["0.4.0", "--allow-partial"], ["0.4.0", "--allow-partial", "  "], ["0.4.0", "--dry-run", "--dry-run"], ["0.4.0", "--publish-skills", "--dry-run"], ["0.4.0", "--publish-skills", "--publish-skills"]]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const result = run("release.mjs", args, { root });
@@ -193,8 +193,8 @@ test("usage refuses an invalid version, an unknown flag and an --allow-partial w
 test("release pushes its annotated tag through --follow-tags", async (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeFileSync(join(root, "CHANGELOG.md"), "## 1.2.3 — unreleased\n");
-  writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · One · `done` (#1)\n**Release:** 1.2.3\n**Changelog:** One\n");
+  writeFileSync(join(root, "CHANGELOG.md"), "## 0.8.3 — unreleased\n");
+  writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · One · `done` (#1)\n**Release:** 0.8.3\n**Changelog:** One\n");
   writePackage(root, VENDORED);
   const path = fakeCommands(root, {
     gh: `case "$1" in
@@ -213,19 +213,19 @@ test("release pushes its annotated tag through --follow-tags", async (t) => {
   execFileSync("git", ["init", "--bare", origin]);
   command(root, ["remote", "add", "origin", origin]);
   command(root, ["push", "-u", "origin", "main"]);
-  const { env } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["1.2.3"], { root, env: { ...env, PATH: path } });
+  const { env } = await githubMock(t);
+  const result = await runAsync("release.mjs", ["0.8.3"], { root, env: { ...env, PATH: path } });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(command(root, ["ls-remote", "--tags", "origin"]), /refs\/tags\/v1\.2\.3$/m);
-  assert.equal(command(root, ["cat-file", "-t", "v1.2.3"]).trim(), "tag");
-  assert.match(readFileSync(join(root, "CHANGELOG.md"), "utf8"), new RegExp(`- CX-1 \\(#1\\): One\n\nSkills: ultimate-brain-skills 1\\.0\\.0 \\(${PACKAGE_INTEGRITY}\\)\n`));
+  assert.match(command(root, ["ls-remote", "--tags", "origin"]), /refs\/tags\/v0\.8\.3$/m);
+  assert.equal(command(root, ["cat-file", "-t", "v0.8.3"]).trim(), "tag");
+  assert.match(readFileSync(join(root, "CHANGELOG.md"), "utf8"), /- CX-1 \(#1\): One\n/);
 });
 
 test("a failed publish keeps the commit and tag local and says how to finish", async (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  writeFileSync(join(root, "CHANGELOG.md"), "## 1.2.3 — unreleased\n");
-  writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · One · `done` (#1)\n**Release:** 1.2.3\n**Changelog:** One\n");
+  writeFileSync(join(root, "CHANGELOG.md"), "## 0.8.3 — unreleased\n");
+  writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · One · `done` (#1)\n**Release:** 0.8.3\n**Changelog:** One\n");
   writePackage(root, VENDORED);
   const path = fakeCommands(root, {
     gh: `case "$1" in
@@ -244,27 +244,27 @@ test("a failed publish keeps the commit and tag local and says how to finish", a
   execFileSync("git", ["init", "--bare", origin]);
   command(root, ["remote", "add", "origin", origin]);
   command(root, ["push", "-u", "origin", "main"]);
-  const { env } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["1.2.3"], { root, env: { ...env, PATH: path } });
+  const { env } = await githubMock(t);
+  const result = await runAsync("release.mjs", ["0.8.3"], { root, env: { ...env, PATH: path } });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /npm publish failed\. The commit 1\.2\.3 and the tag v1\.2\.3 exist only here/);
+  assert.match(result.stderr, /npm publish failed\. The commit 0\.8\.3 and the tag v0\.8\.3 exist only here/);
   assert.match(result.stderr, /npm publish && UB_RELEASE=1 git push --follow-tags/);
-  assert.equal(command(root, ["cat-file", "-t", "v1.2.3"]).trim(), "tag");
-  assert.doesNotMatch(command(root, ["ls-remote", "--tags", "origin"]), /v1\.2\.3/);
+  assert.equal(command(root, ["cat-file", "-t", "v0.8.3"]).trim(), "tag");
+  assert.doesNotMatch(command(root, ["ls-remote", "--tags", "origin"]), /v0\.8\.3/);
 });
 
 test("release refuses a version already tagged here, on origin or on npm, before any change", (t) => {
   for (const [setup, message] of [
-    [(root) => command(root, ["tag", "v1.2.3"]), /tag v1\.2\.3 already exists here/],
-    [(root) => { command(root, ["tag", "v1.2.3"]); command(root, ["push", "-q", "origin", "v1.2.3"]); command(root, ["tag", "-d", "v1.2.3"]); }, /tag v1\.2\.3 already exists on origin/],
-    [() => {}, /fixture@1\.2\.3 is already on npm/],
+    [(root) => command(root, ["tag", "v0.8.3"]), /tag v0\.8\.3 already exists here/],
+    [(root) => { command(root, ["tag", "v0.8.3"]); command(root, ["push", "-q", "origin", "v0.8.3"]); command(root, ["tag", "-d", "v0.8.3"]); }, /tag v0\.8\.3 already exists on origin/],
+    [() => {}, /fixture@0\.8\.3 is already on npm/],
   ]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const onNpm = message.source.includes("npm");
-    const { path } = releaseRepository(t, root, `case "$1" in whoami) printf tester ;; owner) printf "tester <t@example.test>\\n" ;; view) ${onNpm ? "printf 1.2.3" : "exit 1"} ;; esac`);
+    const { path } = releaseRepository(t, root, `case "$1" in whoami) printf tester ;; owner) printf "tester <t@example.test>\\n" ;; view) ${onNpm ? "printf 0.8.3" : "exit 1"} ;; esac`);
     setup(root);
-    const result = run("release.mjs", ["1.2.3"], { root, env: { PATH: path } });
+    const result = run("release.mjs", ["0.8.3"], { root, env: { PATH: path } });
     assert.equal(result.status, 1);
     assert.match(result.stderr, message);
     assert.equal(command(root, ["log", "-1", "--format=%s"]).trim(), "fixture");
@@ -278,24 +278,24 @@ test("a push that fails after the publish says the package is out and how to pus
   const { path, origin } = releaseRepository(t, root, npmOwner);
   writeFileSync(join(origin, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n");
   chmodSync(join(origin, "hooks", "pre-receive"), 0o755);
-  const { env } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["1.2.3"], { root, env: { ...env, PATH: path } });
+  const { env } = await githubMock(t);
+  const result = await runAsync("release.mjs", ["0.8.3"], { root, env: { ...env, PATH: path } });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /1\.2\.3 is published on npm, but the push failed\. .*UB_RELEASE=1 git push --follow-tags/);
+  assert.match(result.stderr, /0\.8\.3 is published on npm, but the push failed\. .*UB_RELEASE=1 git push --follow-tags/);
   assert.doesNotMatch(result.stderr, /\n\s+at /);
 });
 
 test("release refuses a version below package.json's, except a prerelease of that version (skills-delivery §9.4)", async (t) => {
-  for (const [version, refused] of [["0.9.1", true], ["0.9.2-rc.1", false]]) {
+  for (const [version, refused] of [["0.8.1", true], ["0.8.2-rc.1", false]]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const path = gateDryRun(root, version);
-    writeFileSync(join(root, "package.json"), '{"name":"fixture","version":"0.9.2"}\n');
-    const { env } = await integrationMock(t);
+    writeFileSync(join(root, "package.json"), '{"name":"fixture","version":"0.8.2"}\n');
+    const { env } = await githubMock(t);
     const result = await runAsync("release.mjs", [version, "--dry-run"], { root, env: { ...env, PATH: path } });
     if (refused) {
       assert.equal(result.status, 1);
-      assert.match(result.stderr, /Release refused: package\.json is already 0\.9\.2; release 0\.9\.2 or later/);
+      assert.match(result.stderr, /Release refused: package\.json is already 0\.8\.2; release 0\.8\.2 or later/);
     } else assert.equal(result.status, 0, `${version}: ${result.stderr}`);
   }
 });
@@ -313,40 +313,40 @@ test("release refuses a version below a done task of a later, unreleased release
   ]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root, "0.9.3");
+    const path = gateDryRun(root, "0.8.3");
     writeFileSync(join(root, "build/TASKS.md"), readFileSync(join(root, "build/TASKS.md"), "utf8") + extra);
     writeFileSync(join(root, "CHANGELOG.md"), changelog);
-    const { env } = await integrationMock(t);
-    const result = await runAsync("release.mjs", ["0.9.3", "--dry-run", ...args], { root, env: { ...env, PATH: path } });
+    const { env } = await githubMock(t);
+    const result = await runAsync("release.mjs", ["0.8.3", "--dry-run", ...args], { root, env: { ...env, PATH: path } });
     const label = `${extra.split("\n")[1]} | ${changelog.split("\n")[2] ?? ""} | ${args.join(" ")}`;
     if (refused) {
       assert.equal(result.status, 1, label);
       assert.ok(result.stderr.includes('done tasks of a later release are on main: CC-2 (0.10.0); release 0.10.0 or later, or pass --allow-partial "<reason>"'), `${label}: ${result.stderr}`);
     } else assert.equal(result.status, 0, `${label}: ${result.stderr}`);
-    if (args.length > 0) assert.match(result.stdout, /Would release 0\.9\.3, partial \(CC-2 \(0\.10\.0\) stays out\): a brain needs the fix today/);
+    if (args.length > 0) assert.match(result.stdout, /Would release 0\.8\.3, partial \(CC-2 \(0\.10\.0\) stays out\): a brain needs the fix today/);
   }
 });
 
 test("a partial release writes its reason and what it leaves out into the release commit (F-0001)", async (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const { path } = releaseRepository(t, root, npmOwner, "\n### CC-2 · Two · `done` (#13)\n**Release:** 1.3.0\n**Changelog:** Two\n");
-  const { env } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["1.2.3", "--allow-partial", "a brain needs the fix today"], { root, env: { ...env, PATH: path } });
+  const { path } = releaseRepository(t, root, npmOwner, "\n### CC-2 · Two · `done` (#13)\n**Release:** 0.8.4\n**Changelog:** Two\n");
+  const { env } = await githubMock(t);
+  const result = await runAsync("release.mjs", ["0.8.3", "--allow-partial", "a brain needs the fix today"], { root, env: { ...env, PATH: path } });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(command(root, ["log", "-1", "--format=%B"]).trim(), "1.2.3\n\nPartial release: a brain needs the fix today\nOn main and not in it: CC-2 (1.3.0)");
+  assert.equal(command(root, ["log", "-1", "--format=%B"]).trim(), "0.8.3\n\nPartial release: a brain needs the fix today\nOn main and not in it: CC-2 (0.8.4)");
   assert.doesNotMatch(readFileSync(join(root, "CHANGELOG.md"), "utf8"), /CC-2/);
 });
 
 test("releasing the version package.json already holds runs npm version with --allow-same-version (skills-delivery §9.4)", async (t) => {
-  for (const [held, expected] of [["1.2.3", "version 1.2.3 --no-git-tag-version --allow-same-version"], ["0.0.0", "version 1.2.3 --no-git-tag-version"]]) {
+  for (const [held, expected] of [["0.8.3", "version 0.8.3 --no-git-tag-version --allow-same-version"], ["0.0.0", "version 0.8.3 --no-git-tag-version"]]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
     writeFileSync(join(root, "package.json"), `{"name":"fixture","version":"${held}"}\n`);
     const log = join(root, "npm.log");
     const { path } = releaseRepository(t, root, `printf '%s\\n' "$*" >> ${log}; case "$1" in whoami) printf tester ;; owner) printf "tester <t@example.test>\\n" ;; view) exit 1 ;; esac`);
-    const { env } = await integrationMock(t);
-    const result = await runAsync("release.mjs", ["1.2.3"], { root, env: { ...env, PATH: path } });
+    const { env } = await githubMock(t);
+    const result = await runAsync("release.mjs", ["0.8.3"], { root, env: { ...env, PATH: path } });
     assert.equal(result.status, 0, result.stderr);
     assert.ok(readFileSync(log, "utf8").split("\n").includes(expected), readFileSync(log, "utf8"));
   }

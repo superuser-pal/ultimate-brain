@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test as nodeTest } from "node:test";
 
-import { withBlock } from "../scripts/skills-integration.mjs";
 import { forkState, PRODUCT, prBody, releaseNotes, sha, startMock, TOKEN, writePackage } from "./fixtures/github-mock.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
@@ -44,18 +43,10 @@ export function runAsync(script, args, { root, env = {} } = {}) {
   return new Promise((done) => child.on("close", (status) => done({ ...result, status })));
 }
 
-export async function integrationMock(t, edit = () => {}) {
-  const block = {
-    format: 1,
-    tested: { name: "ultimate-brain", version: "0.9.0", integrity: `sha256-${"0".repeat(64)}` },
-    seen: { head: sha("m1"), release: "1.0.0" },
-    assessed: { commit: sha("m1"), release: "1.0.0", at: "2026-11-03T06:00:00Z" },
-    changes: [],
-    last_check: { at: "2026-11-03T06:00:00Z", status: "ok" },
-  };
+export async function githubMock(t, edit = () => {}) {
   const state = {
     fork: forkState({ history: [{ label: "c1" }, { label: "m1", pull: { number: 1, body: prBody("none") } }], releases: [{ version: "1.0.0", at: "m1", body: releaseNotes(VENDORED.cli) }] }),
-    issues: [{ number: 1, title: "Skills integration: 0 open change(s)", body: withBlock("", block), labels: ["skills-integration"], state: "closed" }],
+    issues: [],
   };
   edit(state);
   const mock = await startMock(state);
@@ -102,8 +93,8 @@ export function releaseDryRun(root, { npm = npmOwner, ci = "printf 'CI\\tpush\\t
 }
 
 export function releaseRepository(t, root, npm, moreTasks = "") {
-  writeFileSync(join(root, "CHANGELOG.md"), "## 1.2.3 — unreleased\n");
-  writeFileSync(join(root, "build/TASKS.md"), `### CX-1 · One · \`done\` (#1)\n**Release:** 1.2.3\n**Changelog:** One\n${moreTasks}`);
+  writeFileSync(join(root, "CHANGELOG.md"), "## 0.8.3 — unreleased\n");
+  writeFileSync(join(root, "build/TASKS.md"), `### CX-1 · One · \`done\` (#1)\n**Release:** 0.8.3\n**Changelog:** One\n${moreTasks}`);
   writePackage(root, VENDORED);
   const path = fakeCommands(root, {
     gh: `case "$1" in
@@ -143,18 +134,6 @@ export function gateDryRun(root, version = "0.9.0", snapshot = VENDORED) {
     npm: npmOwner,
   });
 }
-
-export function forkChange(state, { body, release, changes, issues = [] }) {
-  const history = [{ label: "c1" }, { label: "m1", pull: { number: 1, body: prBody("none") } }, { label: "m2", pull: { number: 2, body } }];
-  state.fork = forkState({ history, releases: [{ version: "1.0.0", at: "m1", body: releaseNotes(VENDORED.cli) }, ...(release === undefined ? [] : [{ version: release, at: "m2" }])] });
-  state.issues.push(...issues);
-  if (changes === undefined) return;
-  const block = parseBlockOf(state.issues[0].body);
-  state.issues[0].state = "open";
-  state.issues[0].body = withBlock("", { ...block, changes });
-}
-
-export const parseBlockOf = (body) => JSON.parse(/<!-- skills-integration\n([\s\S]*?)\n-->/.exec(body)[1]);
 
 export function taskRepository(tasks) {
   const parent = mkdtempSync(join(tmpdir(), "ultimate-brain-task-"));

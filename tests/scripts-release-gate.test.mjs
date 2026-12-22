@@ -2,115 +2,14 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { PRODUCT, prBody, releaseNotes, sha } from "./fixtures/github-mock.mjs";
-import { test, VENDORED, temporaryRoot, runAsync, integrationMock, gateDryRun, forkChange, fakeCommands } from "./scripts-helpers.mjs";
+import { test, temporaryRoot, runAsync, githubMock, gateDryRun, fakeCommands } from "./scripts-helpers.mjs";
 
-test("the release gate passes a current integration and the section ends with the tested skills (CC-106)", async (t) => {
-  const root = temporaryRoot();
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = gateDryRun(root);
-  const { env, mock } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /## 0\.9\.0 — YYYY-MM-DD\n\n- CC-1 \(#12\): One\n\nSkills: ultimate-brain-skills 1\.0\.0 \(sha256-[0-9a-f]{64}\)\n/);
-  assert.equal(mock.requests.filter((request) => request.method !== "GET").length, 0, "a dry run writes no issue");
-});
-
-test("the release gate blocks only an unclassified change that may be incompatible (decision 0059)", async (t) => {
-  const refused = /Release refused: .*1 skills change\(s\) that may be incompatible are unclassified/;
-  const warned = /Warning: 1 compatible skills change\(s\) unclassified/;
-  for (const [change, status, message] of [
-    [{ body: prBody("compatible"), release: "1.1.0" }, 0, warned],
-    [{ body: prBody("coordinated", [`https://github.com/${PRODUCT}/issues/7`]), release: "2.0.0", issues: [{ number: 7, title: "Work", state: "open" }] }, 1, refused],
-    [{ body: prBody("none") }, 0, warned],
-    [{ body: prBody(undefined) }, 1, refused],
-  ]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root);
-    const { env } = await integrationMock(t, (state) => forkChange(state, change));
-    const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, status, result.stderr);
-    assert.match(result.stderr, message);
-  }
-});
-
-test("a release dry run writes no integration issue; a release records the change it saw", async (t) => {
-  for (const dry of [true, false]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root);
-    const { env, mock } = await integrationMock(t, (state) => forkChange(state, { body: prBody("compatible") }));
-    const result = await runAsync("release.mjs", ["0.9.0", ...(dry ? ["--dry-run"] : [])], { root, env: { ...env, PATH: path } });
-    const writes = mock.requests.filter((request) => request.method !== "GET");
-    if (dry) {
-      assert.equal(result.status, 0, result.stderr);
-      assert.deepEqual(writes, []);
-    }
-    else assert.deepEqual(writes.map((request) => [request.method, request.path]), [["POST", `/repos/${PRODUCT}/issues`]]);
-  }
-});
-
-test("the release gate refuses the fork's first release while it is unclassified: it has no impact to read", async (t) => {
-  const root = temporaryRoot();
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = gateDryRun(root);
-  const { env } = await integrationMock(t, (state) => { state.issues = []; });
-  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /1 skills change\(s\) that may be incompatible are unclassified/);
-});
-
-test("the release gate passes a classified incompatible change with a linked task and blocks a dead link", async (t) => {
-  const range = { from: sha("m1"), to: sha("m2") };
-  for (const [number, expected] of [[7, 0], [99, 1]]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root);
-    const link = `https://github.com/${PRODUCT}/issues/${number}`;
-    const { env } = await integrationMock(t, (state) => forkChange(state, {
-      body: prBody("coordinated", [link]), release: "2.0.0", issues: [{ number: 7, title: "Rename a skill", state: "open" }],
-      changes: [{ kind: "release", release: "2.0.0", ...range, impact: "coordinated", classification: "brain-work", links: [link] }],
-    }));
-    const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, expected, result.stderr);
-    if (expected === 1) assert.match(result.stderr, new RegExp(`skills change\\(s\\) with an error in issue #1: dead link ${link}`));
-  }
-});
-
-test("the release gate refuses an unavailable source as status unknown", async (t) => {
-  const root = temporaryRoot();
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = gateDryRun(root);
-  const { env } = await integrationMock(t, (state) => { state.forkDown = true; });
-  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /skills integration status unknown \(GET \/repos\/example\/ultimate-brain-skills\/commits\/main: HTTP 503\)/);
-});
-
-test("the release gate refuses a package snapshot that is invalid, whose range excludes the version, or that is the development build", async (t) => {
-  for (const [snapshot, broken, message] of [
-    [VENDORED, true, /the package snapshot is invalid \(manifest-missing\)/],
-    [{ name: "ultimate-brain-skills", version: "1.0.0", cli: ">=0.8.0 <0.9.0", commit: sha("m1") }, false, /the package snapshot ultimate-brain-skills 1\.0\.0 excludes 0\.9\.0 \(>=0\.8\.0 <0\.9\.0\)/],
-    [{ name: "ultimate-brain-skills", version: "0.0.0-local", cli: ">=0.9.0 <0.10.0", commit: sha("m1") }, false, /the package snapshot is the development build ultimate-brain-skills 0\.0\.0-local: a release publishes a build of brain\//],
-  ]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root, "0.9.0", snapshot);
-    if (broken) rmSync(join(root, ".agents", "skills", "snapshot.json"));
-    const { env } = await integrationMock(t);
-    const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, message);
-  }
-});
-
-test("a release before 0.9.0 has no skills gate", async (t) => {
+test("a release before 0.9.0 has no skills gate and reads nothing from GitHub", async (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = gateDryRun(root, "0.8.2");
   rmSync(join(root, ".agents", "skills", "snapshot.json"));
-  const { env, mock } = await integrationMock(t, (state) => { state.down = true; });
+  const { env, mock } = await githubMock(t, (state) => { state.down = true; });
   const result = await runAsync("release.mjs", ["0.8.2", "--dry-run"], { root, env: { ...env, PATH: path } });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /Skills:/);
@@ -174,7 +73,7 @@ test("the release gate refuses a planned release that lowers no comment since th
       "show v0.8.0:scripts/comments-baseline.json") printf '{"src/a.ts": 2}' ;;
     esac`,
   });
-  const { env } = await integrationMock(t);
+  const { env } = await githubMock(t);
   const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: `${git.split(":")[0]}:${path}` } });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Release refused: .*scripts\/comments-baseline\.json holds 2 comments, 2 at v0\.8\.0: a planned release lowers it \(decision 0132\)/);

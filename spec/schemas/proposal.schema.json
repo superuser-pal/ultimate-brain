@@ -54,7 +54,8 @@
         "orphan",
         "archive_draft",
         "fix_structure",
-        "new_task"
+        "new_task",
+        "split_note"
       ]
     },
     "target": {
@@ -87,6 +88,27 @@
     "merge_into": {
       "$ref": "note.schema.json#/$defs/id"
     },
+    "hub_body": { "description": "split_note (0.23.0, CC-666): the old note's whole new body, ending with its ## Split into list (spec/cli/proposal.md §5.6).", "type": "string", "minLength": 1 },
+    "split_into": {
+      "description": "split_note (0.23.0, CC-666): the new drafts, each a brain note new input item with its id and the file_date and path the CLI gave it.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "title", "file_date", "path", "frontmatter", "body"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "note.schema.json#/$defs/id" },
+          "type": { "enum": ["person", "meeting", "decision", "question", "reference"] },
+          "title": { "type": "string", "minLength": 1 },
+          "file_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "path": { "type": "string", "minLength": 1 },
+          "frontmatter": { "type": "object" },
+          "body": { "type": "string" }
+        }
+      }
+    },
+    "file_hash": { "description": "split_note (0.23.0, CC-666): the hash of the old note's whole file when the proposal was written.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "why": {
       "type": "string",
       "minLength": 1
@@ -683,6 +705,8 @@
     {"description": "line_before and line_after belong to replace_line, and from 0.17.0 to a moved_link fix_structure.", "if": {"anyOf": [{"required": ["line_before"]}, {"required": ["line_after"]}]}, "then": {"anyOf": [{"properties": {"kind": {"const": "replace_line"}}}, {"required": ["tidy"], "properties": {"kind": {"const": "fix_structure"}, "tidy": {"const": "moved_link"}}}]}},
     {"description": "archive_draft (0.17.0): a never-reviewed draft archived by the clean-up's stale_draft.", "if": {"properties": {"kind": {"const": "archive_draft"}}, "required": ["kind"]}, "then": {"required": ["target", "tidy"], "properties": {"tidy": {"const": "stale_draft"}}, "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["merge_into"]}]}}},
     {"description": "fix_structure (0.17.0): one structural fix; pair_half and repeated_value change field from before to after, moved_link replaces line_before with line_after.", "if": {"properties": {"kind": {"const": "fix_structure"}}, "required": ["kind"]}, "then": {"required": ["target", "tidy"], "properties": {"tidy": {"enum": ["pair_half", "moved_link", "repeated_value"]}}, "if": {"properties": {"tidy": {"const": "moved_link"}}}, "then": {"required": ["line_before", "line_after", "before_hash"], "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}]}}, "else": {"required": ["field", "after"]}}},
+    {"description": "split_note (0.23.0, CC-666): a long note split into a hub and new drafts.", "if": {"properties": {"kind": {"const": "split_note"}}, "required": ["kind"]}, "then": {"required": ["target", "hub_body", "split_into", "file_hash", "passages"], "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["merge_into"]}, {"required": ["supersedes"]}]}}},
+    {"description": "only a split_note holds hub_body, split_into and file_hash.", "if": {"properties": {"kind": {"not": {"const": "split_note"}}}, "required": ["kind"]}, "then": {"not": {"anyOf": [{"required": ["hub_body"]}, {"required": ["split_into"]}, {"required": ["file_hash"]}]}}},
     {"description": "new_task (0.17.0): a next-step task for its project, created in Notion on the user's tick; no passages.", "if": {"properties": {"kind": {"const": "new_task"}}, "required": ["kind"]}, "then": {"required": ["target", "task_title"], "properties": {"target": {"pattern": "^prj-"}}, "not": {"anyOf": [{"required": ["passages"]}, {"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}]}}},
     {"description": "tidy belongs to fix_structure, archive_draft and a merge (exact_duplicate).", "if": {"required": ["tidy"]}, "then": {"anyOf": [{"properties": {"kind": {"enum": ["fix_structure", "archive_draft"]}}}, {"properties": {"kind": {"const": "merge"}, "tidy": {"const": "exact_duplicate"}}}]}},
     {"description": "task_title belongs to new_task.", "if": {"required": ["task_title"]}, "then": {"properties": {"kind": {"const": "new_task"}}}},

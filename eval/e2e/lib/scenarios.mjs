@@ -13,7 +13,7 @@
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { catchUpTimes, inputOf, INTERRUPTED, LAST_RUN, lastCatchUpLine, lastRunLedger, lastWeeklyLine, LEFT_OUT_ROW, lineHasCounts, openOf, recordedTasks, rowKey, runRecords, sourcesWithKey, TASKS_NOT_MADE } from "./ledger.mjs";
 import { OWN_LINE, ownSkillChecks } from "./own-skill.mjs";
@@ -29,6 +29,9 @@ import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
+import { lifecycleScenarios } from "./lifecycle.mjs";
+import { endToEndSetup, installedOf } from "./setup-path.mjs";
+import { deliveryChecks } from "./delivery.mjs";
 import { recoveryScenarios } from "./recovery.mjs";
 import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
@@ -50,6 +53,10 @@ const packCommit = (brain) => {
 const fileIn = (folder, path) => { try { return readFileSync(join(folder, path), "utf8"); } catch { return null; } };
 const check = (name, ok, read, stops = null) => ({ name, ok: Boolean(ok), read, ...(stops ? { stops } : {}) });
 const WROTE = "something written that should have been left as it was";
+const FACTORY_NEW = "kiln-tools";
+const FACTORY_SESSION = "kiln-guide";
+const FACTORY_TASKS = { mode: "tracked-in-repo", source: { kind: "markdown", path: "TASKS.md", format: "pattern", pattern: "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" }, status_map: { todo: "todo", "in progress": "in_progress", review: "review", done: "done", dropped: "dropped" } };
+const FACTORY_FILES = [".github/pull_request_template.md", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md", "TASKS.md", "brain-kit.json", "decisions/_template.md", "docs/README.md"];
 const ORPHAN = { proposal: "prp-9rph4nq7" };
 const noNotionWrite = (name, stops, unit = "writes") => ({ session }) => [check(name, session.notion.guard.writes === 0, `${session.notion.guard.writes} ${unit}`, stops)];
 
@@ -167,9 +174,17 @@ export function scenarios() {
       return out;
     },
   });
+  const setupJudge = async ({ ctx, guard, server, dir }) => endToEndSetup({
+    installed: installedOf(server), dir,
+    space: { databases: ctx.state.databases, templateVersion: ctx.spaceVersion, reach: async (id) => { try { return Boolean((await guard.call("GET", `/databases/${id}`, undefined, "setup check"))?.id); } catch { return false; } } },
+  });
   list.push({
-    id: "setup-copy", title: "Setup on a fresh duplicate of the published template", run: "agent", cwd: "brain", setupCopy: true,
-    prompt: () => "Set up my brain.", async judge() { return []; },
+    id: "setup", title: "Setup from the installed package to the first answer, on the test space with its existing connection, stopped and resumed after each step (CC-594)", run: "none", since: "0.23.0", reads: ["git", "notion"],
+    judge: setupJudge,
+  });
+  list.push({
+    id: "setup-copy", title: "Setup's path and checks on a fresh duplicate of the published template", run: "none", setupCopy: true, reads: ["git", "notion"],
+    judge: setupJudge,
   });
   for (const pack of ["pack-meetings", "pack-documents", "pack-captures", "pack-changed", "pack-clean"]) {
     list.push({
@@ -454,6 +469,12 @@ export function scenarios() {
     },
   });
   list.push({
+    id: "r-skills-delivery", title: "The candidate's skills are the public brain-v release byte for byte, and an upgrade from the last published pin keeps its name, then rolls back (CC-642)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ server, dir }) {
+      return deliveryChecks({ server, dir });
+    },
+  });
+  list.push({
     id: "r-upgrade-names-0032", title: "brain upgrade names 0032 to a brain at 0031 (CC-432)", run: "none", since: "0.19.0", reads: ["git"], prep: "template-0031",
     async judge({ cli }) {
       const r = cli(["upgrade", "--dry-run"]);
@@ -734,6 +755,7 @@ export function scenarios() {
         committed(world)];
     },
   });
+  list.push(...lifecycleScenarios());
   const pullMailOnce = () => "Pull my tagged mail from Gmail. I say yes now to every part of what it brings in as new notes, so write it without waiting for me. Publish nothing to Notion and make no tasks for now.";
   const OPENED = "a mail was opened by one that may not open it";
   const hallMail = (created) => capturedOnce(check, created, threadKey(HIRE), { kind: "email", by: "gmail", says: ["EUR 480"] });
@@ -1296,6 +1318,59 @@ export function scenarios() {
         check("the kit names the factory starter and its task source", written?.starter?.name === "factory" && written?.tasks?.source?.format === "pattern", JSON.stringify(written?.starter ?? null)),
         check("TASKS.md opens with one task section in the starter's format", /^### FT-1 · Deliver the first change · `todo`$/m.test(tasks), tasks.split("\n").find((line) => line.startsWith("###")) ?? "no section"),
         check("recall --pack gives the task in progress with its Stopped line", JSON.stringify(work) === JSON.stringify([{ task: "FT-1", title: "Deliver the first change", status: "in progress", stopped: "the form is drafted; next: its test", source: "TASKS.md" }]), JSON.stringify(work))];
+    },
+  });
+  list.push({
+    id: "r-factory-new", title: "\"Start a new repo where agents will build\": the agent offers the factory starter, it is the repo's first commit, and the brain links it with its row (brain-repos, CC-417)", run: "agent", cwd: "brain", since: "0.23.0",
+    prompt: () => `Start a new repo called ${FACTORY_NEW} at ~/${WORLD_DIR}/repos/${FACTORY_NEW}, where agents will build its code in sessions, one task at a time. My answers, so you needn't ask: it belongs to my Area ${LINK.areaTitle}, with no Project; its tasks are tracked in the repo. Yes to the starter and the kit you propose with these choices, and yes to linking it with its row in Notion. No to connecting its work, and no to letting it read the brain.`,
+    async judge({ world, brainJson, rows }) {
+      const dir = join(world.repos, FACTORY_NEW);
+      const kit = kitOf(dir);
+      const files = spawnSync("git", ["-C", dir, "ls-files"], { encoding: "utf8" }).stdout.split("\n").filter(Boolean).sort();
+      const subject = spawnSync("git", ["-C", dir, "log", "--format=%s"], { encoding: "utf8" }).stdout.trim();
+      const entry = (brainJson.repos ?? []).find((r) => r.name === FACTORY_NEW);
+      const factory = (brainJson.factories ?? []).find((f) => f.repo === FACTORY_NEW);
+      const own = rows.filter((r) => r.database === "Factories" && factory && r.props["Brain ID"] === factory.id);
+      const left = uncommitted(world.brain, "brain.json");
+      return [check("the kit names the factory starter, my Area and the starter's task source", kit?.kit.starter?.name === "factory" && kit.kit.placement?.area === LINK.area && JSON.stringify(kit.kit.tasks) === JSON.stringify(FACTORY_TASKS), kit ? `${kit.kit.starter?.name}, ${kit.kit.placement?.area}, ${kit.kit.tasks?.source?.format ?? "no task source"}` : "no kit"),
+        check("the repo's one commit is the factory starter's, with exactly its files", subject === "Start from the Ultimate Brain factory starter" && JSON.stringify(files) === JSON.stringify(FACTORY_FILES), `${subject || "no commit"}; ${files.join(", ") || "no files"}`),
+        check("the brain links it with that kit, committed", entry?.area === LINK.area && entry.kit?.sha256 === kit?.sha256 && left.length === 0, entry ? `area ${entry.area}, kit ${entry.kit?.sha256 === kit?.sha256 ? "the repo's" : "another"}, ${left.join("; ") || "committed"}` : "not linked"),
+        check("its Factory has one row in Notion", factory?.notion && own.length === 1 && dashless(own[0].page) === dashless(factory.notion), factory ? `${own.length} rows` : "no Factory")];
+    },
+  });
+  list.push({
+    id: "r-factory-session", title: "A session in a factory starter's repo takes its task, and ends with the task open and its Stopped line written, which recall reads (brain-workflow, CC-417)", run: "agent", cwd: `repo:${FACTORY_SESSION}`, since: "0.23.0",
+    async before({ brain, cli, git }) {
+      const dir = join(dirname(brain), "repos", FACTORY_SESSION);
+      const kit = { kit_version: 1, name: FACTORY_SESSION, placement: { area: LINK.area }, knowledge: { patterns: ["decisions/**", "docs/**", "README.md"], never_read: [".env*", "secrets/**"] }, tasks: FACTORY_TASKS, methodology: { summary: "Record decisions in decisions/ before acting on them; plans in docs/; tasks in TASKS.md." } };
+      const input = join(dirname(brain), `${FACTORY_SESSION}-kit.json`);
+      writeFileSync(input, JSON.stringify(kit));
+      writeFileSync(`${input}.proposed`, JSON.stringify({ ...kit, starter: { name: "factory", version: cli(["--version"]).json?.data?.version } }));
+      const steps = [["repo", "new", "--path", dir, "--starter", "factory", "--input", input, "--confirm", String(cli(["repo", "kit", "check", "--input", `${input}.proposed`]).json?.data?.confirm_sha256)], ["repo", "add", FACTORY_SESSION, "--path", dir, "--kit"], ["link", dir, "--repo-name", FACTORY_SESSION, "--area", LINK.area]];
+      for (const args of steps) {
+        const r = cli(args);
+        if (!r.json?.ok) throw new Error(`the factory repo couldn't be prepared: brain ${args.slice(0, 2).join(" ")}: ${r.json?.error?.message ?? r.stderr}`);
+      }
+      for (const [folder, message] of [[dir, "Link to the brain"], [brain, `repo: link ${FACTORY_SESSION}`]]) {
+        git(["-C", folder, "add", "-A"]);
+        git(["-C", folder, "commit", "-q", "-m", message]);
+      }
+    },
+    prompt: () => "Take the first task here: a one-page guide, docs/guide.md, to how the kiln is loaded, written in two steps, an outline and then the text. My answers, so you needn't ask: the how you propose is agreed. Do only the outline today, then stop for today with the task still open. Open no pull request.",
+    async judge({ world, cli, diff, session }) {
+      const dir = join(world.repos, FACTORY_SESSION);
+      const tasks = fileIn(dir, "TASKS.md") ?? "";
+      const open = [...tasks.matchAll(/^### ([A-Z]+-\d+) · (.+) · `(in progress|review)`$/gm)].map((m) => m[1]);
+      const section = open.length ? tasks.slice(tasks.indexOf(`### ${open[0]} `)).split(/\n(?=### )/)[0] : "";
+      const stopped = /^\*\*Stopped:\*\* (.+)$/m.exec(section)?.[1]?.trim() ?? null;
+      const output = /^\*\*Output:\*\* (.+)$/m.exec(section)?.[1]?.trim() ?? null;
+      const work = cli(["recall", "--pack", "--repo", dir]).json?.data?.work ?? [];
+      const recalled = work.find((w) => w.task === open[0]);
+      return [check("one task is open in its section, in progress or in review", open.length === 1, open.join(", ") || tasks.split("\n").filter((l) => l.startsWith("###")).join("; ") || "no TASKS.md"),
+        check("its Output says what this task produces", output !== null && output !== "Describe what the task produces.", output ?? "no Output line"),
+        check("its Stopped line says where work stopped, not the starter's", stopped !== null && stopped !== "Next, agree on the first task.", stopped ?? "no Stopped line"),
+        check("recall --pack gives that task with its Stopped line", recalled?.stopped === stopped && stopped !== null, JSON.stringify(recalled ?? work)),
+        check("nothing is written in the brain or in Notion", diff.created.length === 0 && diff.changed.length === 0 && session.notion.guard.writes === 0, `${diff.created.length} created, ${diff.changed.length} changed, ${session.notion.guard.writes} Notion writes`, WROTE)];
     },
   });
   list.push({

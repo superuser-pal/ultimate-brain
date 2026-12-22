@@ -639,3 +639,13 @@ test("skills you tried to change are named in one line after the waiting line, a
   await recordRefusals(quiet, ["brain-ingest"], new Date(NOW));
   assert.equal((await plan(quiet, snapshot({ as_of: NOW }), NOW)).json.data.quiet, true);
 });
+
+test("weekly record keeps the checked marks of drafts in the state (CC-666, upkeep §2)", async (context) => {
+  const root = await busy(context);
+  const mark = { version: `sha256:${"a".repeat(64)}`, evidence: `sha256:${"b".repeat(64)}`, marked_at: "2026-11-08T09:00:00Z" };
+  await mkdir(join(root, "_weekly"), { recursive: true });
+  await writeFile(join(root, STATE), `${JSON.stringify({ version: 1, last_success: null, weeks: {}, shown: [], queued: [], carry: { clusters: [] }, corrections: { checked_on: null, done_on_date: [], open: [] }, checked: { [LENA]: mark } }, null, 2)}\n`);
+  const week = await runWeek(root, busySnapshot(), NOW, { judge });
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  assert.deepEqual((await state(root)).checked, { [LENA]: mark });
+});
