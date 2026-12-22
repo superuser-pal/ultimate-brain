@@ -288,6 +288,25 @@ test("r-tidy-later passes when the planted duplicate waits and nothing changed, 
   assert.deepEqual(await judge(open), ["the proposals are committed"]);
 });
 
+const PROMOTIONS = [["prj-4z086p0f", "mtg-qkg3vz90", "Every environment runs in Falkenstein (Harbor infrastructure review, 14 Nov 2026)."], ["prj-dvh69dp0", "mtg-3qs4np5r", "Issues go out on the first Tuesday (Quill planning, 7 Nov 2026)."]];
+const promoteLater = (w, [target, source, content]) => w.cli(["proposal", "new"], { proposals: [{ kind: "add_to_note", title: `Add a rule to ${target}`, target, content, why: `${source} states it`, source, passages: [source], fingerprint: `promotion:${target}:${source}`, evidence: [source] }] });
+
+test("r-tidy-later counts every reflection proposal a \"later\" wrote, whatever its source, against the log's waiting count (#605)", async (context) => {
+  const judge = async (w) => failed(await byId("r-tidy-later").judge({ world: w.world, diff: w.diff(), session: quiet }));
+  const pair = DUPLICATE.fingerprint.slice(6).split("+");
+  const later = (logged) => {
+    const w = worldOf(context);
+    reflectLater(w, DUPLICATE.fingerprint, pair);
+    for (const promotion of PROMOTIONS) assert.equal(promoteLater(w, promotion).created.length, 1);
+    logReflect(w, logged);
+    commitAll(w.world.brain, "reflect: later");
+    return w;
+  };
+  assert.deepEqual(await judge(later(3)), [], "the published 0.22.0-rc.2 shape: a merge and promotions whose source is the meeting");
+  assert.deepEqual(await judge(later(1)), ["the log line counts the waiting proposals"], "a log that counts only the merge");
+  assert.deepEqual(await judge(later(4)), ["the log line counts the waiting proposals"], "a log that counts one more than waits");
+});
+
 const proposeFinding = (w) => w.cli(["proposal", "new"], { proposals: [{ kind: "set_field", target: "prj-4z086p0f", field: "area", after: LINK.area, why: "its notes are in another Area", source: "agent:ultimate-assistant/20261210T100000Z", finding: "project_misplaced:prj-4z086p0f", passages: ["prj-4z086p0f"] }] });
 const logAssistant = (w, mode, proposals, applied = 0) => w.cli(["log", "assistant", "-", `mode=${mode}`, "scope=all", "findings=4", "shown=4", `applied=${applied}`, `proposals=${proposals}`, "dismissed=0", "tasks=0", "projects=0", "captures=0"]);
 

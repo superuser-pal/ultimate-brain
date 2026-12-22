@@ -560,6 +560,37 @@ Development copies are for source checkouts and tests. They cannot be released o
 
 **Installed brains.** Keep format 1, the name `ultimate-brain-skills`, and the §2.2 integrity calculation. Version, range and source can change between releases even when file integrity is the same. Never change any manifest field of a released version. Continue to install through the current `init`, `link` and `upgrade` paths, preserve personal overrides, and use §8's rollback to restore the previous lock and files with the previous CLI. No additional setup, agent plugin or Notion change follows from this move.
 
+### 9.13 The source, the builder and the check (CC-642)
+
+**Source layout.** CC-642 imports these paths byte for byte from the fork commit the last vendored snapshot names (brain-v1.18.0, `c2845eddc08f54b5751a41c9f98d15a3137b1397`):
+
+| Product path | Fork path | Use |
+|---|---|---|
+| `brain/<name>/` | `brain/<name>/` | the skill files, one folder per skill |
+| `snapshot.config.json` | `snapshot.config.json` | `cli` (the declared range) and `linked_repo`, the §10.1 keys only |
+| `skills-provenance/LICENSE`, `skills-provenance/NOTICE.md` | `LICENSE`, `NOTICE.md` | the snapshot's top-level attribution files |
+| `skills-provenance/upstream.json` | `upstream.json` | the manifest's `upstream` (§9.12), changed only by a PR that takes newer upstream text |
+
+After the import, and in a separate commit, `snapshot.config.json`'s `cli` moves from the fork's `>=0.22.0-0 <0.23.0` to `>=0.23.0-0 <0.24.0`, the release the moved source first ships in; `linked_repo` and every other imported byte stay as imported. `skills-provenance/import.json` is new: `{ "repository": "https://github.com/superuser-pal/ultimate-brain-skills", "commit": "<the fork commit above>" }`, the development `source` (§9.12). `.gitattributes` marks `brain/**`, `snapshot.config.json` and `skills-provenance/**` `-text`, as it does `.agents/skills/**`.
+
+**The builder.** `scripts/skills-snapshot.mjs`, a Node script with no new dependency, builds §2's folder from a Git input, never the working tree: the index (`--staged`, the default) or a commit (`--commit <ref>`). The files of a skill are the blobs under `brain/<name>/` that `git ls-files -s` (the index) or `git ls-tree -r` (a commit) lists, with §10.2's refusals: a symbolic link, a submodule, a file directly in `brain/`, a folder name that isn't lowercase kebab-case, a folder without `SKILL.md`, a `linked_repo` name with no folder. `snapshot.config.json` and the four `skills-provenance/` files come from the same input. The manifest is §2's, serialised as §2 says:
+
+| Field | Development copy | Release copy (§10.7) |
+|---|---|---|
+| `version` | `0.0.0-local` | the chosen skills version |
+| `cli` | phase A's rule on `package.json`'s version from the same input: `>=<v> <<major>.<minor + 1>.0` | `snapshot.config.json`'s `cli` |
+| `source` | `import.json` | `https://github.com/<owner>/<name>` from `package.json`'s `repository`, and the commit built |
+
+Commands:
+- `node scripts/skills-snapshot.mjs build [--commit <ref>]` writes the development copy to `.agents/skills/`, building in `.agents/skills.new/` and swapping the folder whole, as §9.2 step 7 does, so a failed build leaves `.agents/skills/` as it was. It prints `built ultimate-brain-skills 0.0.0-local (<integrity>): <n> skills`. `npm run skills` runs it. Stage `brain/` first: the index is the source.
+- `node scripts/skills-snapshot.mjs check [--staged | --commit <ref>]` writes nothing. Without a flag it compares the index's build with the working tree's `.agents/skills/` and fails when `brain/`, `snapshot.config.json` or `skills-provenance/` have unstaged changes; `--staged` compares the index's build with the index's `.agents/skills/` blobs; `--commit` compares a commit's build with that commit's blobs. It passes when the copy is the development build, byte for byte (its `snapshot.json` included), or a release copy: `version` SemVer other than `0.0.0-local`, `cli` equal to `snapshot.config.json`'s, `source.repository` the product's, `source.commit` 40 hex, and every other manifest field and every file equal to the build. The copy holds nothing else: §2.3 rule 6 on the folder, and no other path under `.agents/skills/` in the Git listing. On success it prints `skills OK: <name> <version>` on stderr; on failure it exits 1 with `.agents/skills is not the build of brain/ (<reason>). Skills are written in brain/<name>/: stage your change, then run npm run skills`. The reasons, in order: a refusal of the build, `unstaged: <path>`, §2.3's reason, `manifest differs: <field>`, `missing: <path>`, `extra: <path>`, `changed: <path>`.
+
+Where it runs: `npm test` (its `pretest`) and `npm run build` (so `prepack`) without a flag; `.githooks/pre-commit` with `--staged` when a staged path starts with `brain/`, `skills-provenance/` or `.agents/skills/`, or is `snapshot.config.json`; CI's `test-windows` also runs it in a second clone made with `core.autocrlf=true`, so a checkout that converts line endings builds the same bytes.
+
+**The style check.** `node scripts/skills-style.mjs` applies the fork's `skills` check (§10.3 item 1) to `brain/` unchanged, with its messages, and runs in `pretest`. The leak check scans `brain/` and `skills-provenance/` like any tracked path; `scripts/leak-allow.txt` holds the fork's `brain/` entries.
+
+**The old checks go.** `scripts/vendor-skills.mjs`, `tests/skills-vendor.test.ts` and CI's `vendor-skills.mjs --check --online` steps are removed. `skills-integration.mjs` keeps its daily check (§11.2) until the owner retires it (§9.12) and loses its `--release` gate; its `tested.commit` is set only while the package copy's `source.repository` is the fork's.
+
 ## 10. The fork: ultimate-brain-skills (CC-101)
 
 **What CC-101 delivers:**
@@ -693,6 +724,22 @@ The public repository remains the home of its general skills and upstream sync (
 **Cutover and recovery.** Use the product's established release approval and authorized publishing identity. Confirm that the public publication route is ready before the first product cut. Any necessary public workflow or branch-protection change follows the public repo's approval and PR rules. The old fork-only workflow cannot independently publish a tag belonging to this path. A dry run prepares and checks the inputs but performs no external writes. Reuse the product's existing npm and tag publication path, then complete standalone publication from those fixed inputs. Before any external write, retain the exact prepared archive or enough fixed inputs to reproduce it byte for byte, and record the target versions, source commit, expected tag target and archive digest. If a response is uncertain or one destination succeeds first, read back npm, product Git and the public release as applicable. Retry only missing steps using the originally prepared versions, commit and bytes. A matching existing release is complete. A conflicting tag, asset or release, or an unreadable publication state, stops the retry and reports the affected destination and version. Never replace a published tag, version or asset. Report a partially published release as incomplete until both npm and the public release have been verified.
 
 **CC-642 acceptance evidence.** Show the byte-for-byte import comparison and a deterministic staged and committed build on macOS and Windows, with line-ending conversion enabled in at least one checkout. Prove a single skill PR can change the source and build while an independently edited generated folder fails. Test release preparation, development snapshot refusal, candidate and stable version/range selection, and partial publication and retries with local fixtures or mocks. On the release candidate, compare the installed package snapshot with the verified public asset. Exercise the upgrade from the prior published pin and rollback in an isolated brain and check the same snapshot name, correct integrity and restored prior pin.
+
+### 10.7 How `release.mjs` publishes it (CC-642)
+
+**Preparation,** after `release.mjs`'s other checks pass and before any write, in a dry run too:
+1. `skills-snapshot.mjs check` passes on `HEAD`. Its range, `snapshot.config.json`'s `cli`, satisfies the product version (§2.1), else the refusal `skills range <cli> excludes <version>: set snapshot.config.json`.
+2. **The public releases.** `gh api repos/<owner>/ultimate-brain-skills/releases --paginate` lists every `brain-v` release, the owner being the product repository's. An unreadable list is the refusal `public skills releases unreadable (<error>)`.
+3. **The skills version.** The comparison base is the highest stable public release. Its skill names are the folders under `brain/` at its tag and its range is its `CLI:` line. Against the build: a base skill gone is major, a skill added or a changed range is minor, anything else is patch. The candidate base is the base bumped that way, raised to the highest core version of a prerelease whose notes name the same product core version (`Product: ultimate-brain <x.y.z>…`). A product prerelease takes `<base>-rc.<n>`, `n` one more than the highest published `<base>-rc.` number, else 1; a stable product release takes `<base>`. A version that isn't higher than every public release is refused, `skills version <v> is not above brain-v<w>`. A stable product release with a prerelease skills version can't arise.
+4. **Names.** The general skills of the public repository's `main` (each `SKILL.md` outside `brain/`, its folder name and its frontmatter `name`) don't take an operational name, else the refusal `general skill <path> takes the operational name <name>`.
+5. **The release copy.** `skills-snapshot.mjs` builds it from `HEAD` (§9.13) into a folder under `.git/ub-release/<version>/`, validates it (§2.3), and packs `ultimate-brain-skills-<skills version>.tar.gz` there with `tar -czf -C <folder> <entries>`. `record.json` holds the product version, the source commit, the skills version, the integrity, the tarball's SHA-256, the public tag's expected commit, and the commit's timestamp. A dry run prints `Skills: ultimate-brain-skills <skills version> (<integrity>)` and stops.
+
+**Publication,** from those fixed inputs:
+1. **The product.** The release copy replaces `.agents/skills/` and is committed with `package.json`, `package-lock.json` and `CHANGELOG.md`; the CHANGELOG's `Skills:` line names it. Then npm and the product tag, as before.
+2. **The public commit.** In a temporary bare clone of the public repository, its `main` tree with `brain/` replaced by the release's `brain/`, and `snapshot.config.json`, `LICENSE` and `NOTICE.md` by the product's, is committed with the parent `main`'s head, the author and committer `Ultimate Brain release`, and the recorded timestamp, so a retry makes the same commit. Only the annotated tag `brain-v<skills version>` is pushed, never a branch. Its message is `ultimate-brain <version>: the skills of <source commit>`.
+3. **The public release** `brain-v<skills version>`: the tarball, a prerelease when the version has one, and notes ending with `Product: ultimate-brain <version> at <source commit>`, then §10.2's `Integrity:`, `Tarball-SHA256:` and `CLI:` lines.
+
+**Retry.** `node scripts/release.mjs <version> --publish-skills` reads `record.json` and the tarball, and reads back npm, the product tag on `origin` and the public tag and release. A step already done with matching values is skipped; a missing one is done with the recorded bytes, an asset missing from a matching release included; a public tag on another commit, or a release whose `Integrity:`, `Tarball-SHA256:` or `CLI:` line differs is a conflict, reported with the destination and version, and nothing is replaced. Until npm, the product tag and the public release all read back, the release is reported `incomplete: <what is missing>` with this command.
 
 ## 11. Update awareness
 

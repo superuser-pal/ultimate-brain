@@ -28,7 +28,7 @@ export interface Expiring { note: string; title: string; path: string; field: st
 export interface ReplacedCitation { note: string; title: string; path: string; source: string; successor: string | null }
 export interface LongNote { note: string; title: string; path: string; size: string }
 export interface Upkeep { expiring: Expiring[]; replaced: ReplacedCitation[]; long: LongNote[] }
-export interface Additions { loose_ends: LooseEnd[]; planning: Planning | null; expectations: Expectation[]; databases: DatabaseNotice[]; upkeep: Upkeep }
+export interface Additions { loose_ends: LooseEnd[]; planning: Planning | null; expectations: Expectation[]; databases: DatabaseNotice[]; upkeep: Upkeep; memories?: number }
 
 export const NO_ADDITIONS: Additions = { loose_ends: [], planning: null, expectations: [], databases: [], upkeep: { expiring: [], replaced: [], long: [] } };
 
@@ -45,6 +45,7 @@ export interface AdditionsInput {
   window: { from: string; to: string };
   taskOpen: (task: TaskRow) => boolean;
   leaves: (value: unknown) => boolean;
+  memoriesToReview?: number;
 }
 
 const dateOf = (value: unknown): string | null => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value instanceof Date ? value.toISOString().slice(0, 10) : null);
@@ -222,12 +223,13 @@ function upkeep(input: AdditionsInput): Upkeep {
 }
 
 export function computeAdditions(input: AdditionsInput): Additions {
-  return { loose_ends: looseEnds(input), planning: planning(input), expectations: expectations(input), databases: databases(input), upkeep: upkeep(input) };
+  const memories = input.memoriesToReview ?? 0;
+  return { loose_ends: looseEnds(input), planning: planning(input), expectations: expectations(input), databases: databases(input), upkeep: upkeep(input), ...(memories > 0 ? { memories } : {}) };
 }
 
 export function hasAdditions(additions: Additions, previousGoal: string | null = null): boolean {
   const { upkeep: u, planning: p } = additions;
-  return additions.loose_ends.length + additions.expectations.length + additions.databases.length + u.expiring.length + u.replaced.length + u.long.length > 0
+  return additions.loose_ends.length + additions.expectations.length + additions.databases.length + u.expiring.length + u.replaced.length + u.long.length + (additions.memories ?? 0) > 0
     || (p !== null && ((p.goal !== null && p.goal.id !== previousGoal) || p.no_open_work.length > 0));
 }
 
@@ -264,5 +266,6 @@ export function additionBlocks(additions: Additions): Block[] {
     ...(u.long.length === 0 ? [] : [`- ${plural(u.long.length, "note is", "notes are")} long: ${named(u.long, (entry) => link(entry.title, entry.path))}.`]),
   ];
   if (upkeepLines.length > 0) blocks.push({ heading: "**Knowledge upkeep**", lines: upkeepLines });
+  if ((additions.memories ?? 0) > 0) blocks.push({ heading: "", lines: [`**Memories to review:** ${additions.memories}. Say “review my memories” in Claude Code or Codex.`] });
   return blocks;
 }

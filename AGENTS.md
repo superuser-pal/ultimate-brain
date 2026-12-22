@@ -61,7 +61,8 @@ Orca may launch and watch the agents; the rules above still decide branches, rol
 | `src/` | TypeScript CLI (`brain`) | Claude Code |
 | `tests/` | CLI tests and fixtures | Claude Code |
 | `templates/brain/` | Skeleton for a new user brain | Claude Code |
-| `.agents/skills/` | Vendored snapshot of the ultimate-brain-skills fork; never edited here (skills-delivery §9) | the fork, through fork PRs (§9.5) |
+| `brain/`, `snapshot.config.json`, `skills-provenance/` | The brain skills, their range and linked skills, and their attribution (skills-delivery §9.12, §9.13) | Claude Code |
+| `.agents/skills/` | The build of `brain/`, never edited by hand (`npm run skills`; skills-delivery §9.13) | `scripts/skills-snapshot.mjs` |
 | `notion/prompts/` | Notion AI prompts generated from the space design | Claude Code |
 | `build/TASKS.md` | Build plan and status of open work | Claude Code |
 | `build/HISTORY.md` | Done releases, moved from TASKS.md | Claude Code |
@@ -74,4 +75,4 @@ Orca may launch and watch the agents; the rules above still decide branches, rol
 - Test fixtures are synthetic; never use real personal or client data.
 - Small, reviewable changes. Never bulk-rewrite existing files.
 - Code carries no comments (0126): a reason goes in a name, a test, the spec or a decision, and a shortcut in an issue. `npm run lint:comments` holds each file to `scripts/comments-baseline.json`, which only goes down; `/delete-comment` clears a folder, and each planned release's plan holds one such task while comments remain (0132; `release.mjs` refuses a planned release that lowers nothing).
-- Skills are written in the fork's `brain/` and reach this repo as a released snapshot (spec/skills-delivery.md §9.5).
+- Skills are written in `brain/<name>/` (decision 0168): stage the edit, run `npm run skills` and commit `.agents/skills/` with it, in the same PR as any CLI change it needs. Each product release publishes the copy as a `brain-v` release of the public ultimate-brain-skills repository (spec/skills-delivery.md §9.12, §10.7).
