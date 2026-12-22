@@ -35,6 +35,7 @@ export interface WeeklyState {
   queued: Array<{ key: string; week: string }>;
   carry: { clusters: string[] };
   corrections: { checked_on: string | null; done_on_date: string[]; open: Array<{ claim: string; targets: string[]; old: Array<string | number>; new: string | number; date: string; source: string }> };
+  checked?: Record<string, { version: string; evidence: string; marked_at: string }>;
 }
 
 export const ZERO: Counts = { actions: 0, doubtful: 0, cleaned: 0, targets: 0, queued: 0 };
@@ -84,7 +85,8 @@ export function readState(root: string): WeeklyState | null {
 
 export function serializeState(state: WeeklyState): string {
   const weeks = Object.fromEntries(Object.keys(state.weeks).sort(compareCodePoints).map((week) => [week, state.weeks[week]!]));
-  const ordered = { version: 1, last_success: state.last_success, weeks, shown: state.shown, queued: state.queued, carry: state.carry, corrections: state.corrections };
+  const checked = state.checked === undefined ? {} : { checked: Object.fromEntries(Object.keys(state.checked).sort(compareCodePoints).map((id) => [id, state.checked![id]!])) };
+  const ordered = { version: 1, last_success: state.last_success, weeks, shown: state.shown, queued: state.queued, carry: state.carry, corrections: state.corrections, ...checked };
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 

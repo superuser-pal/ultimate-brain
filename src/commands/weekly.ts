@@ -9,6 +9,7 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { serializeNewFile } from "../lib/frontmatter.ts";
 import { generateId } from "../lib/ids.ts";
+import { CheckedDrafts, lostMarks } from "../lib/checked-drafts.ts";
 import { assertNoProblems, isRecord, readJsonInput } from "../lib/input.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { compareCodePoints, scanNotes } from "../lib/notes.ts";
@@ -358,4 +359,57 @@ export const weeklyCorrectionsDoneCommand: Command = {
   },
 };
 
-export const WEEKLY_COMMANDS = [weeklyPlanCommand, weeklySelectCommand, weeklyRecordCommand, weeklyCorrectionsListCommand, weeklyCorrectionsDoneCommand];
+async function checkedDrafts(root: string): Promise<CheckedDrafts> {
+  const loaded = requireSuppressions(root);
+  return new CheckedDrafts(root, (await scanNotes(root)).notes, loaded);
+}
+
+export const weeklyMarkCheckedCommand: Command = {
+  name: "weekly mark-checked",
+  usage: "brain weekly mark-checked --input <file|-> [--json]",
+  summary: "Record the checked mark of drafts the agent checked against their passages, and drop the marks that no longer hold.",
+  options: { input: "string" },
+  maxPositionals: 0,
+  needsBrain: true,
+  async run({ args, brain, now }) {
+    const input = validated<{ drafts: string[] }>("markCheckedInput", await readJsonInput(args.options.input as string | undefined, "weekly mark-checked"));
+    const state = readState(brain!.root) ?? emptyState();
+    const drafts = await checkedDrafts(brain!.root);
+    const { kept, lost } = lostMarks(drafts, state.checked ?? {});
+    const at = formatTimestamp(now);
+    const marked: string[] = [];
+    const refused: Array<{ id: string; reason: string }> = [];
+    for (const id of input.drafts) {
+      const reason = drafts.refusal(id);
+      if (reason === null) { kept[id] = drafts.mark(id, at); marked.push(id); } else refused.push({ id, reason });
+    }
+    const dropped = lost.filter(({ id }) => !marked.includes(id));
+    await ensureDirectory(brain!.root, "_weekly");
+    await atomicWriteFile(brain!.root, STATE_PATH, serializeState({ ...state, checked: kept }));
+    await appendLog(brain!.root, now, [{ op: "weekly-checked", id: "-", title: "", pairs: [["marked", marked.length], ["refused", refused.length], ["dropped", dropped.length]] as const }]);
+    return {
+      data: { marked, refused, dropped },
+      human: `${marked.length} draft${marked.length === 1 ? "" : "s"} marked checked${refused.length === 0 ? "" : `, ${refused.length} refused`}${dropped.length === 0 ? "" : `, ${dropped.length} mark${dropped.length === 1 ? "" : "s"} dropped`}.\n`,
+    };
+  },
+};
+
+export const weeklyCheckedCommand: Command = {
+  name: "weekly checked",
+  usage: "brain weekly checked [--json]",
+  summary: "The drafts whose checked mark still holds, and the marks lost since, with why. Writes nothing.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run({ brain }) {
+    const state = readState(brain!.root);
+    const { kept, lost } = lostMarks(await checkedDrafts(brain!.root), state?.checked ?? {});
+    const checked = Object.entries(kept).map(([id, mark]) => ({ id, marked_at: mark.marked_at }));
+    return {
+      data: { checked, lost },
+      human: checked.length === 0 && lost.length === 0 ? "No draft is marked checked.\n" : `${checked.length} checked draft${checked.length === 1 ? "" : "s"}${lost.length === 0 ? "" : `; ${lost.length} mark${lost.length === 1 ? "" : "s"} lost`}.\n`,
+    };
+  },
+};
+
+export const WEEKLY_COMMANDS = [weeklyPlanCommand, weeklySelectCommand, weeklyRecordCommand, weeklyCorrectionsListCommand, weeklyCorrectionsDoneCommand, weeklyMarkCheckedCommand, weeklyCheckedCommand];
