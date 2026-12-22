@@ -84,7 +84,7 @@ async function pullOwnScenes(w, app, fault) {
   return pulls;
 }
 
-test("every connector the CLI pulls from has its cases, and the spec's table names each, Slack in Codex as unverified", async () => {
+test("every connector the CLI pulls from has its cases, and the spec's table names each, Slack and Teams in Codex as unverified", async () => {
   assert.deepEqual(APPS.toSorted(), [...PULL_APPS, "sheets", "notion"].toSorted());
   assert.deepEqual(Object.keys(OWN).toSorted(), APPS.toSorted());
   const spec = await readFile(join(import.meta.dirname, "..", "spec", "capture-and-review.md"), "utf8");
@@ -92,7 +92,7 @@ test("every connector the CLI pulls from has its cases, and the spec's table nam
   const rows = table.split("\n").filter((line) => line.startsWith("| ")).slice(1).map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
   const status = new Map(rows.map(([connector, ...cells]) => [connector, cells.map((cell) => /^\W*(supported|unverified|no)\b/.exec(cell)?.[1])]));
   const inSession = ["supported", "supported", "no"];
-  for (const app of APPS) assert.deepEqual(status.get(CASES[app].label), { slack: ["supported", "unverified", "no"], notion: ["supported", "supported", "supported"] }[app] ?? inSession, app);
+  for (const app of APPS) assert.deepEqual(status.get(CASES[app].label), { slack: ["supported", "unverified", "no"], teams: ["supported", "unverified", "no"], notion: ["supported", "supported", "supported"] }[app] ?? inSession, app);
   assert.deepEqual([...status.values()].slice(APPS.length), [["no", "no", "no"]], "the rest is not read at all");
 });
 

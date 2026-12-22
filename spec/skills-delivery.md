@@ -4,7 +4,7 @@
 
 **0.23.0 transition.** CC-664 specifies product-owned delivery in §9.12 and §10.6 under [0168 §4](../decisions/0168-where-the-product-s-skills-live.md#4-the-authors-answer-b). The current fork workflow applies until CC-642 merges. Then the new sections govern product development and publication, and the existing phase B rules describe earlier products and releases. CC-638 and its 0.22.0 release keep the phase B workflow.
 
-How this file fits: [cli.md](cli.md) §5.28 holds the CLI rules every command follows (the pin guard, error codes, messages, `status` output); this file holds the formats and the changes to `init`, `link`, `upgrade`, `lint` and the package check. Sections of cli.md this file amends (§3.5, §5.1, §5.2, §5.10, §5.12, §5.15) are rewritten by the task that implements the change, in the same PR as its code. The JSON Schemas are [skills-snapshot.schema.json](schemas/skills-snapshot.schema.json), [skills-lock.schema.json](schemas/skills-lock.schema.json) and [skills-integration.schema.json](schemas/skills-integration.schema.json), with examples in `spec/examples/skills/`.
+How this file fits: [cli.md](cli.md) §5.28 holds the CLI rules every command follows (the pin guard, error codes, messages, `status` output); this file holds the formats and the changes to `init`, `link`, `upgrade`, `lint` and the package check. Sections of cli.md this file amends (§3.5, §5.1, §5.2, §5.10, §5.12, §5.15) are rewritten by the task that implements the change, in the same PR as its code. The JSON Schemas are [skills-snapshot.schema.json](schemas/skills-snapshot.schema.json) and [skills-lock.schema.json](schemas/skills-lock.schema.json), with examples in `spec/examples/skills/`.
 
 **Choices this contract makes that the user may veto** (each is the simplest reading of 0059; none contradicts it):
 1. The brain records its pin in a new product-owned file, `skills.lock.json`, not in `brain.json`, so the pin changes only through `brain upgrade` and `brain.json` stays the user's. (§3)
@@ -12,7 +12,7 @@ How this file fits: [cli.md](cli.md) §5.28 holds the CLI rules every command fo
 3. A pin that excludes the running CLI stops every brain command except `status`, `lint`, `upgrade` and `recover`. Drifted bytes in a skill file are a lint error, not a stop. (cli.md §5.28)
 4. Competing copies are reported and never deleted: an error inside the brain, a warning in the user's global skill folders. (§5)
 5. The CLI never installs general skills. They float globally and are never pinned. (§4)
-6. The assessed revision and the classified changes live in the one open integration issue, in a machine-readable block, so the daily check writes no commits. (§11.2)
+6. The assessed revision and the classified changes live in the one open integration issue, in a machine-readable block, so the daily check writes no commits. (§11; retired by CC-668 and CC-671)
 7. Until CC-105, the package keeps building its snapshot from the product's `skills/` folder, under the snapshot name `ultimate-brain`. (§9)
 8. The fork keeps merge commits only and keeps its own `.github/` on every upstream merge, so the upstream base stays an ancestor and upstream workflows never run in the fork. (§10.5)
 
@@ -377,7 +377,7 @@ Phase B (CC-105, 0.9.2) is §9.1 to §9.11, accepted by §12.5. It keeps the pac
 ### 9.1 Where skills are written (CC-105)
 
 - **The fork's `brain/<name>/`** is the one place operational skills are written, from the merge of CC-105's product PR on (0059, 0069). Every change reaches it through a fork PR (§9.5).
-- **The product repo has no `skills/` folder.** CC-105 deletes it, with `skills/README.md`, `scripts/build-skills.ts` and every use of that script: `npm run skills`, the `pretest` and `build` steps, `scripts/task.mjs start`'s step, the skills-integration workflow's step (§9.8), and `.githooks/pre-commit`'s `skills/` step, which §9.3 replaces. Its style rules (name = folder, only `name` and `description`, description length, references one level deep, no capitals for emphasis) are the fork's `skills` check (§10.3). `package.json` keeps no `skills` script. Tests of that script (`tests/skills.test.ts`, `tests/skills-phase-a.test.ts`) go with it; the new tests (§12.5 items 1 to 4) live in `tests/skills-vendor.test.ts`. "The skill checks" from then on are `vendor-skills.mjs --check` (in `pretest`) and the `tests/skills-*.test.ts` files; a test that needs a synthetic snapshot builds one with the fixtures' generator (`tests/skills-fixtures.ts`).
+- **The product repo has no `skills/` folder.** CC-105 deletes it, with `skills/README.md`, `scripts/build-skills.ts` and every use of that script: `npm run skills`, the `pretest` and `build` steps, `scripts/task.mjs start`'s step, the daily integration check's step (§9.8), and `.githooks/pre-commit`'s `skills/` step, which §9.3 replaces. Its style rules (name = folder, only `name` and `description`, description length, references one level deep, no capitals for emphasis) are the fork's `skills` check (§10.3). `package.json` keeps no `skills` script. Tests of that script (`tests/skills.test.ts`, `tests/skills-phase-a.test.ts`) go with it; the new tests (§12.5 items 1 to 4) live in `tests/skills-vendor.test.ts`. "The skill checks" from then on are `vendor-skills.mjs --check` (in `pretest`) and the `tests/skills-*.test.ts` files; a test that needs a synthetic snapshot builds one with the fixtures' generator (`tests/skills-fixtures.ts`).
 - **A product test fails when Git tracks anything under `skills`** at the repo root (`git ls-files -- skills` prints a line), with the message `skills are written in the fork ultimate-brain-skills (brain/<name>/), not here: spec/skills-delivery.md §9.1`.
 - **`.agents/skills/` is the vendored snapshot:** one released fork snapshot, committed whole (its `snapshot.json`, `LICENSE` and `NOTICE.md` included), written only by `scripts/vendor-skills.mjs` (§9.2) and never edited (§9.3). `.agents/skills/snapshot.json` leaves `.gitignore`, which gains `.agents/skills.new/` and `.agents/skills.old/` (§9.2 step 7). The phase A `README.md` there goes: the folder holds exactly the release's entries.
 - **`.gitattributes`** (created, since the repo has none) holds `.agents/skills/** -text`, so every checkout keeps the released bytes. No test checks the file: a checkout that rewrote line endings fails the offline check (§9.3) anyway.
@@ -403,9 +403,9 @@ node --experimental-strip-types scripts/vendor-skills.mjs --local <fork checkout
 node --experimental-strip-types scripts/vendor-skills.mjs --check [--online] [--repo <owner/name>]
 ```
 
-A Node script with no build step and no new dependency. It imports the product's validator and range functions from `src/lib/`, so it runs with `--experimental-strip-types`, as `scripts/skills-integration.mjs` does; `package.json`'s `pretest` and `build` call it that way. The text below shortens the command to `vendor-skills.mjs`.
+A Node script with no build step and no new dependency. It imports the product's validator and range functions from `src/lib/`, so it runs with `--experimental-strip-types`, as the daily integration check did (§11, retired); `package.json`'s `pretest` and `build` call it that way. The text below shortens the command to `vendor-skills.mjs`.
 
-**GitHub access.** The API base is `UB_GITHUB_API`, else `https://api.github.com`, as in `scripts/skills-integration.mjs` (tests point it at the mock of §12.4). JSON requests use the `github()` client that script exports. The token is §11.4's product row (`GH_TOKEN`, else `GITHUB_TOKEN`, else `gh auth token`); with none, requests go anonymous, since the fork is public. A rejected token, a network error or a 5xx answer is the reason `status unknown (<error>)`. `--repo` names the product repo, else `GITHUB_REPOSITORY`, else the `origin` remote, as in §11.3; the fork is `<that owner>/ultimate-brain-skills`. Credentials are §11.4's product row. Exit 0 on success, 1 on a refusal or a failed check (the reason on stderr), 2 on a usage error (an unknown or repeated flag, two modes at once, `--online` without `--check`, `--commit` without `--local`, `--repo` with `--local` or with an offline `--check`, or a `<version>` that isn't SemVer). A refusal of `<version>` or `--local` prints one line `vendor-skills: <reason>`, with the reasons below; a failed `--check` prints §9.3's message. A passing `--check` prints `vendored skills OK: <name> <version>` on stderr, so `npm pack --json`, whose `prepack` runs it, keeps a clean stdout. Tests run the script against a temporary product checkout named by `UB_ROOT`, as `scripts/release.mjs` does.
+**GitHub access.** The API base is `UB_GITHUB_API`, else `https://api.github.com`, as in the daily integration check (§11, retired; tests point it at the mock of §12.4). JSON requests use that check's `github()` client. The token is §11.4's product row (`GH_TOKEN`, else `GITHUB_TOKEN`, else `gh auth token`); with none, requests go anonymous, since the fork is public. A rejected token, a network error or a 5xx answer is the reason `status unknown (<error>)`. `--repo` names the product repo, else `GITHUB_REPOSITORY`, else the `origin` remote, as in §11.3; the fork is `<that owner>/ultimate-brain-skills`. Credentials are §11.4's product row. Exit 0 on success, 1 on a refusal or a failed check (the reason on stderr), 2 on a usage error (an unknown or repeated flag, two modes at once, `--online` without `--check`, `--commit` without `--local`, `--repo` with `--local` or with an offline `--check`, or a `<version>` that isn't SemVer). A refusal of `<version>` or `--local` prints one line `vendor-skills: <reason>`, with the reasons below; a failed `--check` prints §9.3's message. A passing `--check` prints `vendored skills OK: <name> <version>` on stderr, so `npm pack --json`, whose `prepack` runs it, keeps a clean stdout. Tests run the script against a temporary product checkout named by `UB_ROOT`, as `scripts/release.mjs` does.
 
 **`<version>`** writes the fork release `brain-v<version>` into `.agents/skills/`. The steps run in order, and the first failure writes nothing:
 1. **The release.** `GET /repos/<fork>/releases/tags/brain-v<version>`: it exists (else `no release brain-v<version>`) and is not a draft (`brain-v<version> is a draft`). Its body holds exactly one line matching each of `^Integrity: sha256-[0-9a-f]{64}$`, `^Tarball-SHA256: [0-9a-f]{64}$` and `^CLI: .+$` (§10.2), checked in that order (`release notes of brain-v<version>: need exactly one <Integrity|Tarball-SHA256|CLI>: line`), and it has an asset named `ultimate-brain-skills-<version>.tar.gz` (`brain-v<version> has no asset ultimate-brain-skills-<version>.tar.gz`).
@@ -450,7 +450,7 @@ A product task that changes a skill:
 4. **Fork merge and release.** Once the review has no findings left, the user merges the fork PR (a merge commit). After the fork's push CI succeeds on that merge commit, and only on the user's yes, Claude Code pushes an annotated tag `brain-v<version>` on it, with the message `<task id>: <the task's Changelog line>` (CC-105's message is §9.10's). The fork's release workflow publishes it (§10.2). The yes is needed because a released tag can never be moved or deleted.
    - **Version:** of higher precedence than every earlier release (§10.2). By convention: major when a skill is retired or renamed, minor when a skill is added or the range moves, patch otherwise.
 5. **Vendoring.** The product branch runs `node scripts/vendor-skills.mjs <version>` (and §9.4's version change when the range needs it) and commits `.agents/skills/`, with `package.json` and `package-lock.json` when §9.4 changed them, in one commit `<task id>: vendor ultimate-brain-skills <version>`. When the snapshot raises an operation's word count, the branch also runs `node scripts/word-budget.mjs update`, commits `scripts/word-budget-baseline.json`, and the product PR names the reason (0139 §2). The reviewer checks that the release's `source.commit` is the fork PR's merge commit and that `--check --online` passes; then come the done commit and the pass, as usual.
-6. **The integration issue.** The release appears as a change with its PRs' impact and their `Product:` links (§11.2). The session that vendors it classifies it `brain-work`, linked to the product PR, before the product release; it leaves the issue once the product's tested revision includes it.
+6. **The integration issue.** The release appears as a change with its PRs' impact and their `Product:` links (§11, retired). The session that vendors it classifies it `brain-work`, linked to the product PR, before the product release; it leaves the issue once the product's tested revision includes it.
 
 A product task with no skill change makes no fork PR. A fork change with no product task (an upstream sync, a general skill) follows the fork's rules (§10.4, §10.5) and reaches the product only when a product task vendors a release that includes it.
 
@@ -480,12 +480,12 @@ So the CLI's code changes only in `brain link`'s instruction block. The rest of 
   - brain-howto `references/guide.md`: the linked-repo paragraph's "(it adds `.brain`, a block in AGENTS.md and the brain-query skill there)" names the three skills the same way.
 - **The specs already say so:** CC-134 amended cli.md §5.12, linked-repos.md §8 and connected-workflows.md §3.1. CC-105 builds them and edits no spec for this.
 
-### 9.8 The release gate and the checks in phase B (CC-105; amends §11.3)
+### 9.8 The release gate and the checks in phase B (CC-105; amended §11.3, now retired)
 
-- `scripts/release.mjs` (through `skills-integration.mjs --release <version>`) also refuses, with the reason, when:
-  - the online check of §9.3 fails. `vendor-skills.mjs` exports it as `checkVendored({ root, fork, online, request })`: `root` is the product checkout, `fork` the fork's `owner/name`, `request` a GitHub request function of the shape `skills-integration.mjs`'s `github()` returns; `fork` and `request` are needed only when `online` is true, and the offline `--check` passes neither. It resolves to `null` when the check passes and to §9.3's reason string otherwise, `status unknown (<error>)` included; it never throws for a failed check. `skills-integration.mjs` imports it and calls it with its own GitHub client, so `--repo`, the token and the mock API (`UB_GITHUB_API`, §12.4) are the same for both. The refusal is `vendored skills: <reason>`, with §9.3's reason;
+- `scripts/release.mjs` (through the daily integration check's `--release` mode) also refuses, with the reason, when:
+  - the online check of §9.3 fails. `vendor-skills.mjs` exports it as `checkVendored({ root, fork, online, request })`: `root` is the product checkout, `fork` the fork's `owner/name`, `request` a GitHub request function of the shape the daily check's `github()` returns; `fork` and `request` are needed only when `online` is true, and the offline `--check` passes neither. It resolves to `null` when the check passes and to §9.3's reason string otherwise, `status unknown (<error>)` included; it never throws for a failed check. The daily check imports it and calls it with its own GitHub client, so `--repo`, the token and the mock API (`UB_GITHUB_API`, §12.4) are the same for both. The refusal is `vendored skills: <reason>`, with §9.3's reason;
   - the vendored snapshot's `version` is a prerelease and `<version>` is not: `a release ships released skills: vendor a brain-v release without a prerelease part`.
-- `releaseSnapshotProblem` in `skills-integration.mjs` loses its phase A branch, which let a snapshot named `ultimate-brain` pass, and becomes `releaseSnapshotProblems(root, version, { fork, request })`, which resolves to a list: an invalid snapshot or a range that excludes `<version>` is the only problem; otherwise the online check's refusal, then the prerelease one. The range check applies to every snapshot, and the online check runs after it, so a phase A manifest is refused on `name`.
+- `releaseSnapshotProblem` in the daily check loses its phase A branch, which let a snapshot named `ultimate-brain` pass, and becomes `releaseSnapshotProblems(root, version, { fork, request })`, which resolves to a list: an invalid snapshot or a range that excludes `<version>` is the only problem; otherwise the online check's refusal, then the prerelease one. The range check applies to every snapshot, and the online check runs after it, so a phase A manifest is refused on `name`.
 - Nothing regenerates the manifest any more: `npm test`, `task.mjs start` and the daily workflow read the committed `.agents/skills/snapshot.json`, so their `build-skills.ts --snapshot` steps go.
 - The CHANGELOG's line is `Skills: ultimate-brain-skills <version> (<integrity>)` (§11.1); `release.mjs` already takes the vendored `version` for any name other than `ultimate-brain`.
 
@@ -536,7 +536,7 @@ The changes it carries, from `git log --format='%h %s' 458a94e..<P> -- skills/` 
 
 **Changes after P.** Whether a further release is needed is CC-105's call at its last merge of `main`, by the rule below; its version is the next patch or minor (§9.5). A skill change merged to product `main` after P reaches the fork by another commit on the same fork PR while it is open, or by a further fork PR and release once it has merged, before CC-105's product PR merges. That PR merges only when its vendored skill files equal `skills/` on the `main` it last merged (its final merge of `main`, before the done commit), apart from §9.7's files. The evidence is `git archive <that main> skills | tar -x -C <empty temp>` and `diff -r <temp>/skills .agents/skills`, which may list only `README.md`, `snapshot.json`, `LICENSE`, `NOTICE.md` and §9.7's four files; in those four, the only differences are §9.7's edits (a change after P to one of them is carried with §9.7's edit on top). Once CC-105 has merged, `skills/` is gone: a branch that still edits it meets a modify/delete conflict when it merges `main`, re-adding it fails §9.1's test, and its change goes to the fork (§9.5).
 
-### 9.11 The skills-integration issue (#213)
+### 9.11 The integration issue (#213)
 
 - **Its open change,** the release `1.0.0` (to fork commit `5d450c2`), stays `ready`, as decision 0069 classified it. CC-105 never vendors 1.0.0: its range admits 0.9.2, but it lacks every change in §9.10, so its text doesn't match the 0.9.1 CLI's contracts (concepts became learned Documents, reports became Documents). brain-v1.1.0 is built on a fork commit after `5d450c2`, so once the product's tested revision is 1.1.0, the 1.0.0 change is at or before `tested.commit` and §11.2 drops it.
 - **brain-v1.1.0** enters the issue as a `release` change from `5d450c2`, with impact `coordinated` and CC-105's product PR in its `links`, `unclassified`. Unclassified, it blocks the 0.9.2 release (§11.3). CC-105 classifies it `brain-work` (its link is CC-105's PR) before the release. Once the product's tested revision is 1.1.0, the check drops both changes and closes the issue.
@@ -556,7 +556,7 @@ The changes it carries, from `git log --format='%h %s' 458a94e..<P> -- skills/` 
 
 Development copies are for source checkouts and tests. They cannot be released or installed over an existing published pin under §6.3. Test that upgrade path with a release-shaped fixture or a published candidate. At the move, preserve the original config for the import proof, then ensure the chosen range admits 0.23.0 and its candidates before CC-642 merges. A stable product release must ship a stable skills version.
 
-**Release gate.** Validate the generated folder and its compatibility before any external write. Prepare one snapshot for the product tag, the npm package and the public asset (§10.6). Compare the manifest and all extracted files across them and record the shipped version and integrity in the existing `Skills:` changelog line (§11.1). The old online vendoring check and separate fork integration gate in §11.2–§11.3 do not run for this path. Product PRs now carry the relevant operational compatibility work. During cutover, review and disposition any outstanding operational entries in the integration issue before retiring the product workflow. General skills and upstream-only work continue in the public repository.
+**Release gate.** Validate the generated folder and its compatibility before any external write. Prepare one snapshot for the product tag, the npm package and the public asset (§10.6). Compare the manifest and all extracted files across them and record the shipped version and integrity in the existing `Skills:` changelog line (§11.1). The old online vendoring check and separate fork integration gate (§11, retired) do not run for this path. Product PRs now carry the relevant operational compatibility work. During cutover, review and disposition any outstanding operational entries in the integration issue before retiring the product workflow. General skills and upstream-only work continue in the public repository.
 
 **Installed brains.** Keep format 1, the name `ultimate-brain-skills`, and the §2.2 integrity calculation. Version, range and source can change between releases even when file integrity is the same. Never change any manifest field of a released version. Continue to install through the current `init`, `link` and `upgrade` paths, preserve personal overrides, and use §8's rollback to restore the previous lock and files with the previous CLI. No additional setup, agent plugin or Notion change follows from this move.
 
@@ -589,7 +589,7 @@ Where it runs: `npm test` (its `pretest`) and `npm run build` (so `prepack`) wit
 
 **The style check.** `node scripts/skills-style.mjs` applies the fork's `skills` check (§10.3 item 1) to `brain/` unchanged, with its messages, and runs in `pretest`. The leak check scans `brain/` and `skills-provenance/` like any tracked path; `scripts/leak-allow.txt` holds the fork's `brain/` entries.
 
-**The old checks go.** `scripts/vendor-skills.mjs`, `tests/skills-vendor.test.ts` and CI's `vendor-skills.mjs --check --online` steps are removed. `skills-integration.mjs` keeps its daily check (§11.2) until the owner retires it (§9.12) and loses its `--release` gate; its `tested.commit` is set only while the package copy's `source.repository` is the fork's.
+**The old checks go.** `scripts/vendor-skills.mjs`, `tests/skills-vendor.test.ts` and CI's `vendor-skills.mjs --check --online` steps are removed. The daily integration check keeps running (§11) until the owner retires it (§9.12; CC-668 and CC-671 did) and loses its `--release` gate; its `tested.commit` is set only while the package copy's `source.repository` is the fork's.
 
 ## 10. The fork: ultimate-brain-skills (CC-101)
 
@@ -685,7 +685,7 @@ The PR's evidence is the output of `gh api repos/<owner>/ultimate-brain-skills/b
 
 The check also fails when the `Brain impact:` line is missing, appears twice, or has another value (including `unassessed`).
 
-It checks the link's form only. The product repo is private, and the fork's token can't read it. The product's daily check (§11.3) is where the link is followed.
+It checks the link's form only. The product repo is private, and the fork's token can't read it. The product's daily check followed the link until it was retired (§11).
 
 ### 10.5 Upstream changes
 
@@ -743,6 +743,8 @@ The public repository remains the home of its general skills and upstream sync (
 
 ## 11. Update awareness
 
+**Retired (CC-668, CC-671; decision [0168](../decisions/0168-where-the-product-s-skills-live.md)).** The daily check that tracked the fork's releases in one product issue, its workflow, its script and its schema are gone: since CC-642 the skills are written in this repository (§9.12), so a skills change is a product PR and there is no fork revision left to track. `task.mjs start` prints no skills line, and `release.mjs` reads no integration issue. What stays is below.
+
 ### 11.1 Revisions
 
 - **Tested revision under phases A and B:** the snapshot the product's `main` ships, i.e. its package `snapshot.json`.
@@ -750,61 +752,6 @@ The public repository remains the home of its general skills and upstream sync (
   - In phase B, the fork's `version` and `source.commit`.
   - Each product release from 0.9.0 on records it: the release's CHANGELOG section ends with one line `Skills: <name> <version> (<integrity>)`, which `release.mjs` writes (CC-106). In phase A `<version>` is the version being released: `prepack` regenerates the manifest with it, and the integrity covers the files only, so it is the same as on `main`.
 - **From CC-642:** the product release records the manifest it actually ships in the same `Skills:` line. The release tag's package snapshot is the record of what shipped (§9.12).
-- **Assessed revision:** the newest fork revision (a released snapshot, or an unreleased `main` commit) whose impact on the product has been classified. It lives in the integration issue (§11.2), never in the package.
-- **What the fork provides for these** (CC-101): its `brain-v` releases with the notes lines of §10.2, its `main` head, and its merged PRs' bodies. The product reads them with the GitHub REST API (§11.4): `GET /repos/<owner>/ultimate-brain-skills/releases`, `…/commits/main`, `…/compare/<base>...<head>` and `…/commits/<sha>/pulls`. The fork keeps the repository name and `main`; renaming either is a coordinated change.
-
-### 11.2 The one integration issue (CC-106)
-
-- **In the product repo** there is at most one open issue labelled `skills-integration`, titled `Skills integration: <N> open change(s)`.
-- **Its body** ends with one block:
-  ```text
-  <!-- skills-integration
-  { …JSON per skills-integration.schema.json… }
-  -->
-  ```
-  - The check rewrites only that block. Text above it is kept.
-  - `tested`: the tested revision (§11.1).
-  - `seen`: the fork head and latest release found by the last successful check.
-  - `assessed`: the newest revision whose changes are all classified.
-  - `changes`: one entry per fork release after `assessed` (`kind` `release`, with its `release` version), plus at most one `unreleased` entry for the commits after the latest release.
-    - `from`/`to` are the fork commits the entry covers.
-    - `impact` is the strongest declaration among its merged PRs (`coordinated` > `compatible` > `none`), or `undeclared` when a PR has no valid line.
-    - `links` holds the product issues or PRs, `note` the classifier's reason, and `error` a problem the check found (a dead link).
-    - When the check runs again, it extends the open `unreleased` entry's `to` instead of adding another. When those commits are released, it turns the entry into a `release` entry and keeps its classification.
-  - **How the check derives `changes`** on every run (CC-106):
-    - *At or before:* commit `a` is at or before `b` when they are equal or the fork's compare API (`compare/a...b`) reports `b` `ahead`.
-    - *Segments:* from `assessed.commit` (none before the first classification), one `release` segment per non-draft `brain-v` release whose commit is not at or before the previous boundary, in version order, then one `unreleased` segment to the fork's `main` head when the head is not at or before the last boundary. The fork's first release has no `from` and no `impact`: there is nothing earlier to compare.
-    - *Carrying classification:* a segment with the same `from` and `to` as an earlier entry keeps that entry's `classification`, `links` and `note`. A segment with the same `from` but a new `to` (more commits, or a release cut at another commit) keeps `links` and `note` but is `unclassified` again, because its new commits are unassessed. An earlier `ready` or `brain-work` entry that no segment matches stays as it was. Entries at or before `assessed` are kept as they are, subject to pruning.
-    - *Impact:* the merged PRs of a segment are those of its merge commits (`commits/<sha>/pulls`; the fork merges with merge commits only, §10.3). The compare API's commits are read page by page (100 per page); a segment whose commits can't all be listed is `unknown`, never a partial impact. With no merged PR the impact is `undeclared`. The `Product:` links of its `coordinated` PRs are added to the entry's `links`.
-    - *Errors* are recomputed on every run and cleared once their cause is gone: every `links` URL of the form `https://github.com/<owner>/<repo>/(issues|pull)/<n>` must name the product repo and resolve there, else `error` `dead link <url>`; and the vendored schema check (§11.3). An `unclassified` entry with an error becomes `brain-work`. A change with an `error` blocks a release (§11.3): its link is not a working linked task.
-- **Where the state lives between runs.** The open issue's block. With no open issue, the block of the most recently updated closed issue with the label, so `assessed` survives a closed issue. With neither, the check starts from `assessed` `null`. A block that doesn't parse or validate is `unknown` (error `integration block in #<n> is invalid: …`), and the check changes nothing.
-  - Each entry has a `classification`:
-    - `unclassified`: set by the check.
-    - `ready`: deliberate upgrade possible.
-    - `brain-work`: linked brain work required; needs `links`.
-    - `no-action`: reviewed, nothing to do.
-  - `last_check`: `{ "at", "status": "ok"|"unknown", "error" }`.
-- **Classifying.** Claude Code classifies changes in a planning session by editing the block. It moves `assessed` forward only when every change up to that revision has a classification other than `unclassified`.
-- **Seeing a change never dismisses it.** A `brain-work` change stays listed, with its links, until its task is `done` (every link is a closed issue, a merged PR or a commit URL, and the entry has no `error`) and the product's tested revision includes it (`to` at or before `tested.commit`; a phase A `tested` has no commit, so it includes no fork change). A `ready` change stays until the tested revision includes it. A `no-action` change is dropped once `assessed` moves past it.
-- **Closing.** The issue is closed (reason completed) when `changes` is empty after that pruning; the closed issue keeps the final block. Otherwise it stays open, and only one issue is used:
-  - a second open issue with the label makes the check report `unknown` (error `two integration issues`) and change nothing;
-  - with none open and a change to record, it opens one.
-
-### 11.3 When the check runs (CC-106)
-
-| When | How | On failure |
-|---|---|---|
-| **Daily** | product workflow `skills-integration`, 06:00 UTC and on manual dispatch | `last_check.status` `unknown` with the error, written to the open issue if there is one; the workflow fails, so GitHub notifies the owner |
-| **Start of product work** | `scripts/task.mjs start` runs the check without writing and prints one line to stderr: `skills integration: <n> open, <m> unclassified` or `skills integration: status unknown (<reason>)` | never blocks |
-| **Before a release** | `scripts/release.mjs`, for releases from 0.9.0 on (earlier ones predate the package snapshot), after `npm test` has regenerated the package snapshot; `--dry-run` runs the check without writing | refuses with the reason, when: the package snapshot is invalid or excludes the version being released (in phase A it never excludes it: `prepack` regenerates its range from the released version); the check status is `unknown`; a change that may be incompatible is `unclassified` (its `impact` is `coordinated` or `undeclared`, or it has none, as the fork's first release); or a change has an `error`. An unclassified `compatible` or `none` change only prints a warning: 0059 blocks incompatible releases, not unrelated skill development. A `brain-work` change with a linked task doesn't block. It is tracked, and blocking it would stop unrelated releases. Phase B adds two refusals (§9.8). |
-
-All three run `node --experimental-strip-types scripts/skills-integration.mjs` (`--dry-run` reads only; `--json`; `--release <version>` adds the release rules; `--repo <owner/name>`, else `GITHUB_REPOSITORY`, else the `origin` remote; `--root <dir>` for the package snapshot and `spec/`). It reads the tested revision from `<root>/.agents/skills/` (an invalid package snapshot is `unknown`), and it exits 1 when the status is `unknown` or the release rules refuse. The fork is `<product owner>/ultimate-brain-skills`.
-
-For each `coordinated` fork PR merged since `assessed`, the check verifies that every `Product:` link resolves to an issue or PR in the product repo. A link that doesn't resolve is recorded as a `brain-work` change with `error`, and is never silently dropped.
-
-The check also compares the fork's `schemas/skills-snapshot.schema.json` at its `main` head with the product's `spec/schemas/skills-snapshot.schema.json`, as parsed JSON (a missing copy differs). A difference is recorded as a `brain-work` change with `error` `vendored schema differs`, and the links point to the product commit that last changed the schema (`commits?path=…`). It goes on the entry whose `to` is the fork head; when every entry is at or before `assessed`, an `unreleased` entry with `from` and `to` both the head carries it.
-
-**No false current status:** a skill or report says the product is current only when `last_check.status` is `ok`, `seen.head` equals `assessed.commit`, and `changes` is empty.
 
 ### 11.4 Credentials
 
@@ -812,9 +759,9 @@ The check also compares the fork's `schemas/skills-snapshot.schema.json` at its 
 |---|---|---|
 | Fork: release, CI checks | the fork's `GITHUB_TOKEN` | its own repository |
 | Fork: upstream sync | `UPSTREAM_SYNC_TOKEN`, a fine-grained token or GitHub App installation | the fork only; contents, pull requests, issues and workflows write. Workflows write is needed because the pushed upstream commits may touch `.github/`, even though the merge keeps the fork's version. A PR opened with `GITHUB_TOKEN` would not start the fork's CI, so the impact check would never run on it. |
-| Product: daily check, release check | the product's `GITHUB_TOKEN` (`issues: write`, `contents: read`, `pull-requests: read`); locally, `GH_TOKEN`, else `GITHUB_TOKEN`, else `gh auth token` with the user's login, when run by `task.mjs` or `release.mjs` | the product repo; the public fork read with the same token (public data needs no permission, and anonymous requests share a 60-per-hour limit per address) |
+| Product: release | the user's `gh` login, through `release.mjs` | the product repo, and the public repository it publishes the skills to (§10.7) |
 
-Credentials live only in the repositories' Actions secrets or the user's `gh` login. They are never stored in a file, an issue, a snapshot or a log. A lost credential is recovered by reauthorising (a new token in the secret), never by committing one. A missing or rejected credential is a failed check (`unknown`), never a pass.
+Credentials live only in the repositories' Actions secrets or the user's `gh` login. They are never stored in a file, an issue, a snapshot or a log. A lost credential is recovered by reauthorising (a new token in the secret), never by committing one. A missing or rejected credential is a failed check, never a pass.
 
 ## 12. Acceptance tests
 
@@ -871,9 +818,7 @@ Then:
 
 ### 12.4 CC-106 (product repo, mocked GitHub API, no network)
 
-The update check against a compatible change, an incompatible change, an unreleased change and an unavailable source (migration plan step 7): one integration issue throughout, `unknown` on the unavailable source, and no change dropped before it is classified.
-
-Tests run the check against a mock GitHub API (`tests/fixtures/github-mock.mjs`: the product's issues, the fork's releases, history, PRs and vendored schema) and a synthetic package snapshot; the scripts' tests point every other run at a closed local port. `tests/skills-integration.test.mjs` covers §11.2 and §11.3's check; `tests/scripts-release-gate.test.mjs` covers the release gate and the `Skills:` line, and `tests/scripts-task.test.mjs` `task.mjs start`'s line.
+The update check is retired (§11), and its tests with it. `tests/fixtures/github-mock.mjs` still mocks the fork's releases, history and PRs for the release tests: `tests/scripts-release-gate.test.mjs` covers the release gate and the `Skills:` line.
 
 ### 12.5 CC-105 (both repos; product tests with a mocked GitHub API, no network)
 
