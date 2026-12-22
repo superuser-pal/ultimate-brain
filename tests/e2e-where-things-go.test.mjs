@@ -6,7 +6,10 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
+import { disableGitAutoMaintenance } from "./git-env.ts";
 import { keepChecks, laterChecks, mixedChecks, noOffer, nothingWritten, offerChecks, offersIn, rememberHead, taskChecks } from "../eval/e2e/lib/where-things-go.mjs";
+
+disableGitAutoMaintenance();
 
 const check = (name, ok, read, stops = null) => ({ name, ok: Boolean(ok), read, ...(stops ? { stops } : {}) });
 const STARTED = "2026-12-22T10:00:00.000Z";

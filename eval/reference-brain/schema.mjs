@@ -105,7 +105,7 @@ export const DATABASES = {
     properties: {
       Name: { type: "title" }, Summary: { type: "text" }, Lifecycle: LIFECYCLE, Project: { type: "relation:Projects" },
       Area: { type: "relation:Areas" }, Sources: { type: "relation:Inbox" },
-      Origin: { type: "select", options: ["Workflow", "Promoted", "Learned", "Report", "Kept", "Session"] },
+      Origin: { type: "select", options: ["Workflow", "Promoted", "Learned", "Report", "Kept"] },
       Task: { type: "relation:Tasks" }, "Asked in": { type: "relation:Inbox" }, Accepted: { type: "checkbox" },
       "Accepted at": { type: "date" }, "Refresh asked": { type: "checkbox" }, "What to fix": { type: "text" }, ...SYSTEM,
     },

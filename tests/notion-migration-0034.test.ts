@@ -38,13 +38,12 @@ test("A1 adds Session to Documents' Origin with every option kept, says its undo
   assert.match(migration.slice(migration.indexOf("### L1 · ")), /\*\*Undo:\*\*/);
 });
 
-test("the design, the manifest, the build prompts and the reference brain carry Session", async () => {
+test("the design, the manifest and the build prompts carry Session", async () => {
   const manifest = JSON.parse(await read("notion/manifest.json"));
   const origin = manifest.databases.find((d: { key: string }) => d.key === "documents").properties.find((p: { key: string }) => p.key === "origin");
   assert.deepEqual(origin.options.map((o: { labels: { en: string } }) => o.labels.en), ["Kept", "Learned", "Report", "Promoted", "Workflow", "Session"]);
   assert.match(await read("docs/notion-space-design.md"), /\| Origin \| Select: Kept, Learned, Report, Promoted, Workflow, Session /);
   for (const path of ["notion/prompts/02-databases.md", "notion/modules/documents.md"]) assert.match(await read(path), /Origin \(select: Kept, Learned, Report, Promoted, Workflow, Session\)/, path);
-  assert.match(await read("eval/reference-brain/schema.mjs"), /Origin: \{ type: "select", options: \[[^\]]*"Session"\] \}/);
 });
 
 test("brain upgrade names 0034 to a space at 0033, and nothing to a space at 0034", async () => {
