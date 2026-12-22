@@ -1,8 +1,6 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { command, fail, repeatedTableRowProblem, ROOT, sharedDecisionNumberProblem, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
 const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--codex] [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
@@ -114,7 +112,6 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
       const denylist = resolve(homedir(), ".config/ultimate-brain/denylist");
       if (!existsSync(denylist)) process.stderr.write(`Warning: denylist missing at ${denylist}\n`);
       if (title !== undefined) process.stderr.write(`Fill in the **Changelog:**, **Output:** and **Acceptance:** lines of ${id}\n`);
-      process.stderr.write(`${skillsIntegrationLine(path)}\n`);
       process.stdout.write(`${path}\n`);
     }
   } else {
@@ -130,12 +127,6 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
       }
     }
   }
-}
-
-function skillsIntegrationLine(worktree) {
-  const script = fileURLToPath(new URL("./skills-integration.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", script, "--dry-run", "--json", "--root", worktree], { cwd: worktree, encoding: "utf8" });
-  try { return JSON.parse(result.stdout).summary; } catch { return "skills integration: status unknown (the check did not run)"; }
 }
 
 function parseFlags(list) {
