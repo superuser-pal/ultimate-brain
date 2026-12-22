@@ -29,6 +29,7 @@ import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
+import { rollbackChecks } from "./rollback.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -1257,6 +1258,10 @@ export function scenarios() {
         check("TASKS.md opens with one task section in the starter's format", /^### FT-1 · Deliver the first change · `todo`$/m.test(tasks), tasks.split("\n").find((line) => line.startsWith("###")) ?? "no section"),
         check("recall --pack gives the task in progress with its Stopped line", JSON.stringify(work) === JSON.stringify([{ task: "FT-1", title: "Deliver the first change", status: "in progress", stopped: "the form is drafted; next: its test", source: "TASKS.md" }]), JSON.stringify(work))];
     },
+  });
+  list.push({
+    id: "r-rollback-notion-settings", title: "Going back before 0.22.0 after saving Notion settings: the token's name and the binding are removed with this version, the brain.json passes 0.21.0's schema, every other setting stays, and no token shows (CC-663)", run: "none", since: "0.23.0", reads: ["git"], prep: "notion-settings-0-22-0",
+    judge: ({ cli, world, git, brainJson }) => rollbackChecks({ check, cli, brain: world.brain, git, before: brainJson }),
   });
   list.push(...trialScenarios());
   return list;

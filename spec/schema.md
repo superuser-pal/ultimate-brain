@@ -383,6 +383,8 @@ Generated; never evidence (lint error if any note's `sources` cites a view).
 | `projects` | list of IDs | optional, `report` only |
 | `question` | string | ✔ for `report`: what you asked, as you asked it |
 | `asked_in` | the Ask row's Notion page id, or a list of them: every Ask row that asked for this report or refreshed it, oldest first (0043, 0045) | optional, `report` only |
+| `subject` | a person (`per-…`) or organisation (`org-…`) note ID | optional, `report` only; written by `report new`, kept on refresh |
+| `report_inputs` | map from cited note ID to its evidence fingerprints | `report` only, written at generation or refresh; optional on existing reports. [Report freshness](cli/report.md#5181-evidence-freshness-0112-7-cc-376-q15) defines the fingerprints |
 | `fixes` | list of `{text, received, proposals}`: each What to fix the user wrote on the Report row, when the brain read it (timestamp), and the proposals it became (system, cli.md §5.18, 0045) | optional, `report` only |
 | `generated_from` | list of IDs | ✔ |
 | `generated_at` | timestamp | ✔ |
@@ -394,13 +396,17 @@ Body of `brief`, `decision_log` and `area_brief`: `<!-- @generated:start -->` �
 
 **Reports (0043, 0045)** are the one view the CLI doesn't build: the brain-query skill writes the body, and `brain report new` (cli.md §5.18) stores it. A report is **living**: one report per subject, rewritten in place when the user asks for a refresh (`report new` with `refresh`), with a new `generated_at` (its "as of"). Git keeps every earlier version. It is never rebuilt by `brain views`, never edited otherwise, and never cited as a source, so the brain doesn't learn from its own summaries. Its body is the sections of §16.4. It is published as a **Documents** row with Origin = Report (0.9.1, decision 0071; an Inbox row with Kind = Report before), and it stays a view: never a source, never a proposal target (0057), never reviewed. It has no Lifecycle and goes out whatever the lifecycle of the notes it cites (their lines say *(not reviewed)*). The Ask rows it answers stay in the Inbox and link to it (§14).
 
-### memory · `memories/YYYY/MM/` · never published (0008, 0009; loop is v2)
+### memory · `memories/YYYY/MM/` · never published (0008, 0009)
 | Field | Type | Req |
 |---|---|---|
 | `scope` | `general`·`area`·`project`·`stack` | ✔ |
 | `areas` / `projects` / `stacks` | lists | exactly the list matching `scope`, non-empty; the other two must be absent |
 | `confidence` | `verified`·`inferred`·`unverified` | ✔ |
 | `origin` | string (repo identity from `.brain`) | ✔ |
+| `review_on` | date (`YYYY-MM-DD`) | optional, set explicitly by the user |
+| `review_snoozed_until` | date (`YYYY-MM-DD`) | optional, the private keep pause from [memory §6.5](memory.md#65-retirement-review-0230) |
+| `retired_on` | date (`YYYY-MM-DD`) | optional, present only for a memory archived by that attended retirement path |
+
 - **Reach is exclusive** (0009): `general` → none of `areas`, `projects`, `stacks`; `area` → only `areas`; `project` → only `projects`; `stack` → only `stacks`. A memory that should reach two levels is two memories.
 - Supersession via `relations` (`supersedes` / `superseded_by`, both persisted).
 - **Eligibility for recall** (0074, [memory.md](memory.md) §2): `reviewed`, not superseded, in the caller's reach, and not left out by the restricted-evidence rule. A `draft` memory is a candidate the user hasn't approved. Approval never changes `confidence`.
@@ -437,6 +443,7 @@ timeline:
 | `value` | string, number or date | ✔ | |
 | `from` | date or month | ✔ | when it became true (event time) |
 | `until` | date or month | | when it stopped being true |
+| `expires` | date (`YYYY-MM-DD`) | | when this assertion ceases to be current; [upkeep §3](knowledge-upkeep.md#3-facts-that-expire) governs weekly notices and reads |
 | `learned` | date | ✔ | when the brain learned it (transaction time) |
 | `source` | ID or source key | ✔ | evidence; `notion-edit` for your corrections in Notion, accepted in the session since 0.16.0 (0023, 0027, 0101 §4); `user-correction:<prp id>` for a value you gave in the session instead of the proposed one (0055, 0096; capture-and-review §7.7) |
 | `assessment` | enum §8 | ✔ | |
@@ -502,7 +509,7 @@ In bodies, a sentence or bullet not stated by a cited source ends with `^[inferr
 
 ## 10. Freshness (0011)
 
-Every stored fact is **timeless**, **dated** (inside a dated note, a timeline entry, `notion_fields`, or carrying `(as of YYYY-MM-DD)`), or a **pointer** ("see Notion tasks"). Lint warns (v1) on body lines in undated notes that contain time-relative words (`currently`, `now`, `at the moment`, `this week`, `latest`, `recently`, `soon`) without a date.
+Every stored fact is **timeless**, **dated** (inside a dated note, a timeline entry, `notion_fields`, or carrying `(as of YYYY-MM-DD)`), or a **pointer** ("see Notion tasks"). An explicit expiry follows [upkeep §3](knowledge-upkeep.md#3-facts-that-expire). Lint warns (v1) on body lines in undated notes that contain time-relative words (`currently`, `now`, `at the moment`, `this week`, `latest`, `recently`, `soon`) without a date.
 
 ---
 
@@ -599,6 +606,8 @@ notion: 7c6b…
 | `closed` + `closed_reason: withdrawn` | absent | a `notion_correction`, `tracked_task` or `orphan` that sync no longer reads in Notion (the edit was set back, the brain's value changed, the task was reopened, the page or the note came back), closed by `sync apply` before anyone decided it (cli.md §5.14.2); terminal |
 
 `brain apply` moves `approved`/`edited` → `applied` and `rejected` → `closed`. Applying a proposal already in a terminal state is a **no-op** (exit 0, reported as skipped). `fix` is allowed on every kind (0045; §11.3 gives the `fixes` each kind takes). A `tracked_task` or an `orphan` takes `fix` or `reject` only: `approve` names no answer, so it fails `INPUT_INVALID` and leaves the proposal unchanged. `edit` stays allowed only for `update_fact`, `contradiction`, `add_to_note`, `update_body`, `replace_line` (0.15.0, a one-line value) and `answer`; an `edit` on any other kind is an error (exit non-zero, proposal left unchanged).
+
+**A split proposal (0.23.0).** `split_note` uses the session's approval and apply path with the version and complete write set in [upkeep §1.1](knowledge-upkeep.md#11-a-proposed-split). It is never a mechanical clean-up item or a Weekly tick.
 
 ### 11.2 How each kind is applied (normative)
 
@@ -875,9 +884,9 @@ From 0.18.0 a kit's Projects are copied to **`projects`**, a list of `prj-` ids 
 
 An entry other than `ignored` that lacks its Area or Project, its purpose or its write setting fails the schema (0134 §7: `brain lint`'s `brain-config`, and `BRAIN_CONFIG_INVALID` where a command reads it). **Checks** (`brain lint`'s `database-registry`): `name` and (`app`, `id`, `sheet`) unique; `area` and `project` exist; a `database:<name>` switch names an entry in `source` or `reference` (a warning otherwise).
 
-**The binding of your space's properties** (0.22.0, CC-648): `notion.properties`, optional, maps a database's key, then a property's key in [notion/manifest.json](../notion/manifest.json), to that property's id in your space: `{ "projects": { "key_facts": "<the property's id>" } }`. A field you renamed or translated in Notion is then still found by its id, with its key and owner ([cli.md](cli.md) §5.56.5). `brain notion check` gives it, and the agent saves it with `brain config set`. The manifest never holds an id.
+**The binding of your space's properties** (0.22.0, CC-648): `notion.properties`, optional, maps a database's key, then a property's key in [notion/manifest.json](../notion/manifest.json), to that property's id in your space: `{ "projects": { "key_facts": "<the property's id>" } }`. A field you renamed or translated in Notion is then still found by its id, with its key and owner ([cli.md](cli.md) §5.56.5). `brain notion check` gives it, and the agent saves it with `brain config set`. The manifest never holds an id. A version before 0.22.0 refuses a `brain.json` that has it: going back, it is removed first ([skills-delivery.md](skills-delivery.md) §8.1).
 
-**Your Notion token's name** (0.22.0, decision [0169](../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md)): `notion.token` is the constant `"notion-token"`, the name of the token the brain's program uses for its own Notion reads and property writes, kept in each computer's secure store (cli.md §3.10, §5.57). Never the token itself. Written by `brain notion token set` and removed by `brain notion token remove`; absent means today's path, through the agent's own connection.
+**Your Notion token's name** (0.22.0, decision [0169](../decisions/0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md)): `notion.token` is the constant `"notion-token"`, the name of the token the brain's program uses for its own Notion reads and property writes, kept in each computer's secure store (cli.md §3.10, §5.57). Never the token itself. Written by `brain notion token set` and removed by `brain notion token remove`; absent means today's path, through the agent's own connection. A version before 0.22.0 refuses a `brain.json` that has it: going back, `brain notion token remove` runs first on each computer that saved one (skills-delivery.md §8.1).
 
 **Template version** (0078, from 0.14.0): `notion.template_version` is the four-digit number of the last Notion migration the user's space includes, as a string (`"0024"`), from the Template version line in the Notion template's System callout, on its top page (decision 0085); absent means unknown, never guessed. `brain upgrade` names the migrations with a higher number (cli.md §5.15, [setup.md](setup.md) §9). The JSON schema gains it, and the `markitdown`, `gh` and `schedule` settings above, with CC-190; `schedule`'s object and `cleanup` with CC-368 (0.17.0).
 
@@ -1084,7 +1093,7 @@ Clean-up: {n} cleaned · {n} wait for you in this week's review
 **Unchanged:** when the read has no `changes` (cli.md §5.40) and `inputs` equals the file's, the read is not rewritten, and keeps its text and date (0121 §3: an Area with nothing new keeps last week's read with its date).
 
 ### 16.4 `reports/YYYY-MM-DD-<slug>.md` (`view_kind: report`, 0043)
-Written by `brain report new` from the skill's text; no `@generated` markers. The body is exactly these six `##` sections, in this order, and nothing before the first:
+Written by `brain report new` from the skill's text; no `@generated` markers. The body has the exact `##` sections for its subject, in the order below, with nothing before the first. Without `subject`, use the existing general, Area or Project shape:
 
 1. `## Where it stands` — 3 to 5 lines, as of the report's date.
 2. `## Timeline` — one bullet per dated event, oldest first: `- <YYYY-MM-DD> · <what happened> ([<note title>](<path>))`.
@@ -1092,6 +1101,8 @@ Written by `brain report new` from the skill's text; no `@generated` markers. Th
 4. `## Open questions and risks`
 5. `## People involved`
 6. `## Gaps` — what the brain doesn't know.
+
+**Person** (0112 §8, CC-376 default 7): `Who` (recorded role and organisation), `Agreed`, `Open`, `What they said and when`, `Last contact`, `Gaps`. **Organisation:** the same sections with `People involved` after `Who`; `Who` describes the organisation. The names above are the heading text. Each substantive line states what the notes record, with its citation and a date for each dated statement, agreement or contact. Use the latest evidenced contact for Last contact. When little is recorded, keep the report short and say so under Gaps. No person score, inferred trait or invented detail. Attribution follows [capture-and-review §15.3](capture-and-review.md#153-before-the-yes-and-after).
 
 A section with nothing renders `- None`. Each line that rests on a `draft` note ends with ` *(not reviewed)*`. Links are relative to the report file, as for every view. `generated_from` lists every note the body links to, sorted.
 
