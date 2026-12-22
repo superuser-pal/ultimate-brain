@@ -81,6 +81,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _proposals/YYYY-MM-DD-<slug>.md      type: proposal
 ├── packs/<destination>.md, packs/chatgpt-short.md   GENERATED context packs (not notes; cli.md §5.48; 0.20.0)
 ├── _assistant/dismissals.json   Ultimate Assistant's skipped findings (JSON, not a note; assistant.md §8)
+├── _assistant/closed-tasks.json catch-up's bookmark and offers of the tasks you closed (JSON, not a note; cli.md §5.14.18, 0.23.0)
 ├── _weekly/state.json          the weekly review's coverage, shown findings and correction cursor (JSON, not a note; weekly-review.md §9.5; 0.15.0). `_weekly/attempt.json` beside it is gitignored
 ├── _agreed/state.json          the last agreed state of each reviewed note, as hashes (JSON, not a note; cli.md §5.10.1; 0.20.0)
 ├── _skills/<name>.json         the product's text of the version your own version of a skill started from (JSON, not a note; skills-delivery §13.2; 0.21.0)

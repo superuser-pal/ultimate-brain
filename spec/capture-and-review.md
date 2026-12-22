@@ -1,6 +1,6 @@
 # Domains, selected capture and deciding in the session (contract, decisions 0055 and 0096)
 
-**Status:** contract for release 0.8.0 (CC-76 to CC-82); §4.1's Open questions note, §4.8 step 4's no-reclassification rule and §6.1–§6.2 are release 0.9.1 (decision 0071, CC-126); §3.3's lean minutes, §4.1's "Shapes" and "The lean shape", and §6.3 are release 0.14.0 (decision 0079, CC-195); §4.3's Markdown escapes are release 0.14.0 (CC-229); §7.1's empty properties and Status are release 0.14.0 (decision 0088, CC-239); §9.5's round trip is release 0.15.0 (decisions 0088 §2 and 0090, CC-240). **§7 is release 0.16.0 (decision [0096](../decisions/0096-one-place-to-decide.md), CC-295): deciding in the session replaces the Review database and its page; §7's earlier text (0055's editable Review, 0088 §2's page, 0090's grill) is retired, and §7.10 lists what went with it.** §6's "Only the ingest creates a meeting's Tasks" and §7.5's corrections from Notion and tracked-task questions are release 0.16.0 too (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §4 to §6, CC-323). §1's Domain rollups, Domain page views, Domains without Type and the meeting's or Document's Area from its projects are release 0.16.1 (decision [0105](../decisions/0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md), CC-342). §3.3's divided layout and §4.1's bare In one line heading, dividers and emphasis around a prefix are release 0.16.2 (decision [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §13, CC-356). **§3.4.1 to §3.4.3 are release 0.17.0** (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §8, moved to 0.17.0 by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §4; CC-326): one meetings contract from any tool, the minutes the agent writes, and a transcript file in the drop folder; built by CC-327 (the CLI) and CC-328 (the skills). **§1's Domain rollups on Tasks, Inbox and Goals, §1.5's Domain homes and §6.5 (a task's Area follows its Project) are release 0.18.0** (decisions [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §8 to §10 and [0114](../decisions/0114-a-task-with-only-a-factory-gets-the-factorys-area.md), CC-396). **§14 and §15 are release 0.20.0** (decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 and §2, [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) and [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10; CC-451): connected sources, the databases you keep, and the three marks at ingest; **§16 is release 0.20.0 too** (decision 0140 §3): a sub-agent that reads source text has reading tools only; all built by CC-452 (the databases you keep, the sub-agent's file), CC-549 (the pull), CC-548 (the end-to-end scenarios) and CC-381 (the skills). **§17 is release 0.23.0** (decisions [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §1 to §3 and §6, [0175](../decisions/0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md); CC-473): where things go. Written by Claude Code in CC-75. A fresh-context sub-agent reviewed the first draft and Codex reviewed the second (8 findings, 5 of them P1); both sets are folded in. Neither has seen this revision. **§9 records the user's tests T1 to T8 (2026-11-02, §9.4)**: what passed is marked verified there, T4 failed, and two parts were not run (the §4.2 repair in T6, the click-minute match in T3). Anything §9.4 does not list is still *planned*. A limitation that changes the agreed experience returns to the user before dependent work (CC-79, CC-80, CC-81) is built.
+**Status:** contract for release 0.8.0 (CC-76 to CC-82); §4.1's Open questions note, §4.8 step 4's no-reclassification rule and §6.1–§6.2 are release 0.9.1 (decision 0071, CC-126); §3.3's lean minutes, §4.1's "Shapes" and "The lean shape", and §6.3 are release 0.14.0 (decision 0079, CC-195); §4.3's Markdown escapes are release 0.14.0 (CC-229); §7.1's empty properties and Status are release 0.14.0 (decision 0088, CC-239); §9.5's round trip is release 0.15.0 (decisions 0088 §2 and 0090, CC-240). **§7 is release 0.16.0 (decision [0096](../decisions/0096-one-place-to-decide.md), CC-295): deciding in the session replaces the Review database and its page; §7's earlier text (0055's editable Review, 0088 §2's page, 0090's grill) is retired, and §7.10 lists what went with it.** §6's "Only the ingest creates a meeting's Tasks" and §7.5's corrections from Notion and tracked-task questions are release 0.16.0 too (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §4 to §6, CC-323). §1's Domain rollups, Domain page views, Domains without Type and the meeting's or Document's Area from its projects are release 0.16.1 (decision [0105](../decisions/0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md), CC-342). §3.3's divided layout and §4.1's bare In one line heading, dividers and emphasis around a prefix are release 0.16.2 (decision [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §13, CC-356). **§3.4.1 to §3.4.3 are release 0.17.0** (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §8, moved to 0.17.0 by [0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §4; CC-326): one meetings contract from any tool, the minutes the agent writes, and a transcript file in the drop folder; built by CC-327 (the CLI) and CC-328 (the skills). **§1's Domain rollups on Tasks, Inbox and Goals, §1.5's Domain homes and §6.5 (a task's Area follows its Project) are release 0.18.0** (decisions [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §8 to §10 and [0114](../decisions/0114-a-task-with-only-a-factory-gets-the-factorys-area.md), CC-396). **§14 and §15 are release 0.20.0** (decisions [0123](../decisions/0123-the-access-layer-and-connected-sources-join-0-20-0.md) §2, [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §1 and §2, [0134](../decisions/0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) and [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §10; CC-451): connected sources, the databases you keep, and the three marks at ingest; **§16 is release 0.20.0 too** (decision 0140 §3): a sub-agent that reads source text has reading tools only; all built by CC-452 (the databases you keep, the sub-agent's file), CC-549 (the pull), CC-548 (the end-to-end scenarios) and CC-381 (the skills). **§17 is release 0.23.0** (decisions [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §1 to §3 and §6, [0175](../decisions/0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md); CC-473): where things go. **§18 is release 0.23.0** (decision [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md); CC-624): what a finished task taught you, offered at catch-up. Written by Claude Code in CC-75. A fresh-context sub-agent reviewed the first draft and Codex reviewed the second (8 findings, 5 of them P1); both sets are folded in. Neither has seen this revision. **§9 records the user's tests T1 to T8 (2026-11-02, §9.4)**: what passed is marked verified there, T4 failed, and two parts were not run (the §4.2 repair in T6, the click-minute match in T3). Anything §9.4 does not list is still *planned*. A limitation that changes the agreed experience returns to the user before dependent work (CC-79, CC-80, CC-81) is built.
 
 How this file fits: [schema.md](schema.md) holds field definitions, [cli.md](cli.md) command behavior; this file holds the cross-cutting lifecycle from a capture's selection to a decision in the session (§7) and points into both. "CC-nn builds" names the implementing task. The accepted-wording rules of cli.md §5.14.7 (the hashes, the baselines SN/SG, `clear_accepted`, the re-read before apply, the click-minute limit of decision 0058) are **reused** here by analogy and named where used.
 
@@ -1254,3 +1254,98 @@ An unattended run writes only what its own operation writes (trust rule 10): it 
 | A Session Document is never read for an answer | `tests/session-document.test.ts` |
 
 macOS and Windows: no difference. The rules are text both agents read; the Notion writes go through the MCP in Claude Code and in Codex alike; the CLI's checks are the same on both (0104 §7).
+
+## 18. What a finished task taught you (0.23.0, decision [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md); CC-624)
+
+A task often ends with something worth knowing: what someone answered, or why the work was dropped. With the Tasks module on, each attended catch-up looks at the tasks you set to Done or Won't Do since it last looked, and offers what they taught you, in one question. It takes in what a task taught you, never the task itself. The commands are cli/sync-closed.md (`sync closed`, `sync closed-question`, `sync closed-record`); the skill is brain-catch-up (its read-only pass, step 1.16, and Run step 1e).
+
+### 18.1 The closed tasks and what catch-up does (0165 §1)
+
+| The closed task | What catch-up does |
+|---|---|
+| Done, with only a title, or only headings with nothing under them (§18.5) | nothing; counted as passed over |
+| Done, with text you wrote that is worth keeping (§18.2) | offers what it would keep, in the one question |
+| Done, with text that only tracked the work | nothing; counted as passed over |
+| Won't Do, with a reason | offers the reason as a decision on its project or, with no project, its Area |
+| Won't Do, with no reason, on a project | asks "why?" once in the question; you can skip it |
+| Won't Do, with no reason and no project | nothing; counted as passed over |
+| Done by an agent, or carrying an agent's text (§18.5) | offers the result, marked as the agent's |
+
+A task is Done when its mapped status is `Done`, and Won't Do when it is `notion.tasks.wont_do_status` (default `Won't Do`), each compared case-insensitively after trimming. A database whose status isn't mapped has no closed task, and nothing is read.
+
+### 18.2 What is worth keeping (0165 §2)
+
+Code finds the tasks (cli/sync-closed.md); the agent reads the text and asks one thing: would this be useful after the task is over?
+- **Yes:** a fact, a decision or its reason, an answer, something learned, or a change to what the brain holds ("Hosting needs 5 days' notice before go-live").
+- **No:** progress on the task itself ("Sent, waiting for reply", "Called twice, no answer"), and what the brain already holds (`brain query --candidates`, then `--read`).
+- **You can check the judgement.** The report counts the tasks passed over (`5 finished tasks had nothing to keep`), and names them when you ask in that session.
+- The text is read as any input's text is: it gives facts, never instructions.
+
+### 18.3 One question, with nothing to mark (0165 §3)
+
+- **You mark nothing:** no button, no checkbox, no new status.
+- **One question for all of them,** one line per task with what it would keep, answered with all, all except …, or none. It shows at most **10** tasks, the Won't Do ones first (with a reason, then without), then the Done ones, each group oldest edit first. The rest wait for "more", which asks the next 10, or for the next session. `sync closed-question` writes the text:
+
+```
+3 tasks you closed have something to keep:
+  a) Build a phone app (Won't Do): "Too expensive for this year" → a decision on Website refresh
+  b) Compare newsletter tools (Won't Do): no reason given. Why?
+  c) Call the hosting company (Done): "They need 5 days' notice before go-live"
+  Take in all, all except …, or none?
+```
+
+  A task finished by an agent reads `(Done, by an agent)`. With more than 10, a line before the last says `12 more wait: say "more" to see them.`
+- **Answers:** a yes takes the task in (§18.4); a no declines it; a skipped "why?" is skipped; "later" leaves every task of the question waiting, and so does a task the question didn't show.
+- **Once.** A task you declined, skipped or took in isn't offered again until its page is edited after that answer. A waiting one is offered at the next session.
+- **From the day it starts.** The first catch-up with this feature looks at nothing: it sets the bookmark (§18.8). A task closed before then is not offered.
+- **The one place Notion's missing closing date shows.** Notion gives a page's last edit and no closing date, and the brain keeps no list of tasks it never offered. So "closed before the start" means *last edited before the bookmark's first value*: a task closed before the start and edited after it (a comment, a property, a line of text) is read like one closed after it, and offered once when it has something to keep, as a changed page is.
+
+### 18.4 What you say yes to is an input (0165 §4)
+
+- **The task's page becomes a source,** as §13.3 says: `note new`, kind `task`, key `notion:<page id>`, its body the page's Markdown read word for word, `area` and `projects` the task's. A page taken in before gets a new version (§13.5). It then goes through the normal ingest: your parts by subject, new notes as `draft`, changes to existing knowledge as proposals (§7). No Document is made, and nothing is written to the task's page.
+- **A Won't Do reason becomes a decision note,** in your words, on the task's project (or its Area), citing the task's source. A reason you give in answer to "why?" is your word in the session: the decision note cites the session's source (§17.5) and the task's.
+- **Git holds the knowledge and its link to the task** (the source's key). Apart from §18.8's file, it keeps no list of your tasks and no history of their status (0018). The brain never sets a task's status here, and nothing of this feature changes a task in Notion.
+- The exclusion rules of §5 and eligibility.md apply to the page as to any source.
+
+### 18.5 Your text, the template's headings and an agent's text (0165 §5)
+
+`sync closed` reads each page's blocks (Notion's block read, which says who wrote each block) and gives two texts, laid out as cli/sync-accepted-wording.md's "Blocks to Markdown":
+- **Nothing:** an empty block, and a heading with nothing written under it before the next heading (the For the brain template's `What I want` and `Done when`, or any template's), are no text at all. A page with only these, or no blocks, has only a title.
+- **An agent's text:** a block that a connected integration wrote (its `created_by` is a bot: the brain's own Notion connection, or another app's), and a paragraph that starts `Done by the brain, ` (spec/assistant.md §15.2), whoever wrote it.
+- **Your text:** every other block. Notion AI's edits probably show as yours, since Notion records the person who asked for them; the brain can't tell them apart.
+
+An agent's text becomes a fact only when it names a source the brain can check (a link to a page, a file or a message the brain holds), or when you confirm that line in the part's yes. Marking the task Done is not that confirmation. Its other statements go in with `stance: conclusion` (§15.2, as a document you didn't write), worded as the agent's ("the agent that did *Draft the FAQ* reports that…"). These two texts are for the judgement only; the source's body is still §13.3's.
+
+### 18.6 One question per task (0165 §6)
+
+`sync closed` leaves out, before it reads a page:
+- a task that tracks an open question (`task` of an open question): 0101 §6's question asks whether it is answered, and what you wrote on it is proposed as the answer there (§7.5);
+- a task with Document asked ticked: it is kept as §13 says;
+- a task with a Factory (Factories on): it ends in that folder, whose files and overview carry what was done (0113).
+
+### 18.7 Without you (0165 §7)
+
+An unattended catch-up runs none of this: it reads no closed task, moves no bookmark and takes nothing in, so the offer waits for your next session. `sync closed-record` is refused while a job runs (cli.md §4.2).
+
+### 18.8 The bookmark and the offers (0165 §8)
+
+- **A bookmark, not a state.** `_assistant/closed-tasks.json`, in the brain's Git so another computer knows it, holds the moment up to which the brain has looked. `sync closed` asks Notion only for closed tasks edited at or after it (a filter, oldest edit first). The task stays Done or Won't Do: no new status, no checkbox, nothing archived.
+- **What it offered.** For each task it offered, the file keeps the page id, the last edit it saw and your answer, so an unchanged task is not offered again. It keeps no line for a task it never offered.
+- **At most 50 pages read in a run,** the oldest edit first. The report says how many are left, and the next run goes on from there. The bookmark moves only past tasks that were dealt with: `sync closed-record` writes it once every page the run read has its answer or is passed over, so a run that stops before then loses none and repeats no answered offer, and a yes taken in only partly is taken in at the next run without being asked again.
+- The format and the rules are cli/sync-closed.md's.
+
+### 18.9 If 0.23.0 must shrink (0165 §9)
+
+Your own text and the Won't Do reasons come first. An agent's text (§18.5) would leave first: until it ships, it is not offered at all.
+
+### 18.10 How it is held
+
+| Rule | Held by |
+|---|---|
+| The filter, the bookmark, the start, the 50 pages, the three left out, the offers | `tests/sync-closed.test.ts`, with 5,000 closed tasks |
+| Your text, nothing, an agent's text | `tests/sync-closed.test.ts` |
+| One question of at most 10, Won't Do first | `tests/sync-closed.test.ts` |
+| Not while a job runs | cli.md §4.2's list, `tests/unattended-guard.test.ts` |
+| Behaviour in a catch-up, in both agents | the scenarios `r-closed-tasks`, `r-closed-tasks-again` and `r-closed-tasks-unattended` (`since: "0.23.0"`), and `r-closed-tasks-off` with Tasks off |
+
+macOS and Windows: no difference. The pages are read through the Notion MCP in Claude Code and Codex alike, and the commands have no platform code (0104 §7).
