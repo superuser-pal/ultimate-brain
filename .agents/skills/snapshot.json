@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-3a246a9ccbe2d68f8425b7d4860d4878e42559e9533b9a3520ad86a141dd3c4c",
+  "integrity": "sha256-24403728ef09231ab9c922b5ebce932ba7aab9dd73455811d8620bbb894da83e",
   "skills": [
     {
       "name": "brain-apply",
@@ -49,8 +49,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a5a96cefa8f5851d7ee9ea5e56e96520415b0c522af3ad971bc0169e00dbac26",
-          "bytes": 24780
+          "sha256": "eadcc1b07f73449e97c1444da602a30ce281a331edaa27186f2c18a3ad7df0df",
+          "bytes": 25493
         },
         {
           "path": "references/publish.md",
@@ -68,9 +68,14 @@
           "bytes": 10462
         },
         {
+          "path": "references/schedule-test.md",
+          "sha256": "fc79cd04f2eaeef96337735bd7169c57ee8dd3a57e5c6314a6e95d73b329ee0f",
+          "bytes": 1533
+        },
+        {
           "path": "references/schedule.md",
-          "sha256": "b51ebabdee76249dd95660fd6486d0c344e600412d07013a11b821f5189790cf",
-          "bytes": 14473
+          "sha256": "24e2031221be62c860c1c14ea5aa1b1618b204394bb0ccdc89ca91992973a9e1",
+          "bytes": 16834
         },
         {
           "path": "references/unattended.md",
@@ -120,13 +125,13 @@
         },
         {
           "path": "references/everyday-guide.md",
-          "sha256": "49582d6763b1a7c9f95e3861c082bc4a64acc10a96ae2e840e98f52b17d31bd5",
-          "bytes": 29358
+          "sha256": "c4371a2a443488fff55a130bfb7c11823a28044afe7571692ddb2e5c4c3adde0",
+          "bytes": 29532
         },
         {
           "path": "references/guide.md",
-          "sha256": "3bd19656e16737a36e2b716d856f37692101ddca2a3b3d3cb73e2bab8fb6a796",
-          "bytes": 111846
+          "sha256": "5727cdfafeff2e947879639a3ebf1235cc3f3d731b54f858410932d802a8f2a3",
+          "bytes": 112201
         },
         {
           "path": "references/problem-report.md",
@@ -354,8 +359,8 @@
         },
         {
           "path": "references/first-value.md",
-          "sha256": "f00b10660bf6269ea1957fe926e3aa4124b56453b94c5fd310893305a611c9eb",
-          "bytes": 10569
+          "sha256": "14e409a345cbb63a4d5ee2054cad7396919ece9e09a0ae305b5a771852fca866",
+          "bytes": 9695
         },
         {
           "path": "references/notion.md",
@@ -480,8 +485,8 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "cee374b1a3fbeac4855ff7853a9eaa247cd8c4eb742660053c73a5642c9b6775",
-          "bytes": 2344
+          "sha256": "f3d6257c9262f950e29fac7453173b905fc46a085629353c1f7f38f8cf996d61",
+          "bytes": 2504
         }
       ]
     },

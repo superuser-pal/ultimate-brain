@@ -1,6 +1,6 @@
 ---
 name: brain-catch-up
-description: Do everything that is waiting in one run. Use when the user says "catch up", "what's next", "do what's waiting", "catch up unattended" (a schedule's prompt), "undo clean-up U2", or "schedule my brain". Pulls the user's Notion edits as corrections to ask; writes minutes for meetings with only a transcript; applies the ticks of a Ready Weekly row; ingests Ready meetings and Inbox rows, their attachments, the drop folder and linked repos; reads again the inputs the user corrected; keeps the documents and tasks asked for; takes in the changed versions, Documents and refreshes the user accepted; writes the reports asked for; proposes related knowledge; publishes and pushes. Asks the blockers once at the start, each input's parts by subject before writing it, then a round of the decisions waiting. Skips the steps of modules that are off.
+description: Do everything that is waiting in one run. Use when the user says "catch up", "what's next", "do what's waiting", "catch up unattended" (a schedule's prompt), "undo clean-up U2", "schedule my brain", "test my schedule", or "test the schedule unattended" (the schedule test's prompt). Pulls the user's Notion edits as corrections to ask; writes minutes for meetings with only a transcript; applies the ticks of a Ready Weekly row; ingests Ready meetings and Inbox rows, their attachments, the drop folder and linked repos; reads again the inputs the user corrected; keeps the documents and tasks asked for; takes in the changed versions, Documents and refreshes the user accepted; writes the reports asked for; proposes related knowledge; publishes and pushes. Asks the blockers once at the start, each input's parts by subject before writing it, then a round of the decisions waiting. Skips the steps of modules that are off.
 ---
 
 # Catch up
@@ -34,7 +34,8 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 | brain-sync "Push" and "Accepted wording" steps 6–9, brain-ingest references/notion.md "Publish" | step 4.1 | the publish sub-agent reads them itself; the run reads only "Accepted wording" step 7, for step 4.1.4b |
 | [references/unattended.md](references/unattended.md) | before the first command | the run is unattended |
 | [references/weekly-ticks.md](references/weekly-ticks.md) | step 1.13, step 2, Run step 1d, step 4.1.1c | a Weekly row is Ready, or the user says "undo clean-up …" |
-| [references/schedule.md](references/schedule.md) | — | the user asks for a schedule |
+| [references/schedule.md](references/schedule.md) | — | the user asks for a schedule, or `brain status` offers one (`schedule-offer`) |
+| [references/schedule-test.md](references/schedule-test.md) | — | the prompt is "test the schedule unattended" |
 | [references/read-only-pass.md](references/read-only-pass.md), [references/run-steps.md](references/run-steps.md), [references/publish.md](references/publish.md): the section of each step with work | steps 1–2, 3, 4 | a step has work |
 
 Keep text out of the session that nothing needs: never print an input's text (a transcript, a file) to look at it when the command that takes it returns what the run uses (`brain source extract` returns the extract's passages), and when you need a few fields of a long `--json` reply, save it to a file and read only those.
@@ -132,10 +133,14 @@ The prompt a schedule runs, or the user by hand. Nobody is there to ask, and the
 
 **Off the working branch: stop at once** (decision 0086 §2, spec/cli.md §6.1). The run's first command is `brain status`. When its `branch` has `on_working` `false` or `working` `null`, the run stops there and writes nothing anywhere; its last line of output is exactly the one the reference gives (`Not run: off-working-branch. …`). Every other unattended run ends with a `Run outcome:` line, as the reference says.
 
+## The schedule's test: "test the schedule unattended"
+
+The prompt `brain schedule test` starts, the way a scheduled run starts (spec/cli/schedule.md §5.21.12). It is **not a catch-up**: follow [references/schedule-test.md](references/schedule-test.md) and nothing else, never unattended.md. Change nothing, and end with its three `Check` lines.
+
 ## Undo a clean-up
 
 When the user says "undo clean-up U2" (or names an item the weekly review cleaned up alone), follow [references/weekly-ticks.md](references/weekly-ticks.md), "Undo a clean-up, in a session".
 
 ## Run on a schedule
 
-When the user says "schedule my brain", "run catch-up every morning" (or "twice a day", "on weekdays"), "what is scheduled?", "what runs on its own?", "what did the last run change?", "pause my schedule" or "stop the scheduled catch-up", read [references/schedule.md](references/schedule.md) and follow it: the one procedure for the daily catch-up and the weekly review, on macOS and Windows, with Claude Code or Codex.
+When the user says "schedule my brain", "run catch-up every morning" (or "twice a day", "on weekdays"), "what is scheduled?", "what runs on its own?", "what did the last run change?", "test my schedule", "pause my schedule" or "stop the scheduled catch-up", or when `brain status`'s warnings hold `schedule-offer` (offer it once, at the end of a catch-up), read [references/schedule.md](references/schedule.md) and follow it: the one procedure for the daily catch-up and the weekly review, on macOS and Windows, with Claude Code or Codex.

@@ -83,7 +83,7 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
 
 11. **GitHub CLI (`gh`).** Shown `on`, since step 1 already checked that it is signed in. It creates your backup, checks that it stays private, and files your setup report for you. Early access needs it, so it can't be turned off.
 
-12. **The schedule.** Asked in step 8, on a Mac and on Windows alike: "Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either." Say a change as you would to a person ("the weekly review on Fridays at 17:00"). It is offered only after first value passes, so nothing runs on its own in a brain that hasn't proved it works.
+12. **The schedule.** Asked in step 8, on a Mac and on Windows alike, as one question: every day at 07:30 a catch-up takes in what you've marked ready, and every Monday at 08:00 the weekly review is written, on this computer while it's on and you're logged in. Keep it, or say a change as you would to a person ("the weekly review on Fridays at 17:00"). "Show me the details" shows exactly what each run reads and writes. It is offered only after first value passes, so nothing runs on its own in a brain that hasn't proved it works.
     - **Use Claude Code for the schedule.** A scheduled run in Codex isn't ready yet. If you work in Codex, Claude Code can still run the schedule, when it is installed and signed in. A schedule you already set up with Codex is left as it is. From 0.22.0, a scheduled run in Codex doesn't start unless the brain has [your Notion token](#your-notion-token-for-the-workspaces-owner) on that computer: without it, it says "didn't start: a scheduled run in Codex reads Notion with your token", and nothing is left half done. Codex sessions you start yourself don't need it.
     - **What runs.** Your computer's own scheduler (launchd on a Mac, Task Scheduler on Windows) starts `brain run-due` every 15 minutes. When a job is due, that starts Claude Code in your brain folder (`claude -p`) with the model setup pins: a Sonnet model, or another you name. The catch-up only takes in what you've marked ready. The weekly review writes the week's Inbox row and does only the mechanical clean-up on its own, each with an undo; you tick the rest in that row and set it Ready, and the next catch-up applies your ticks ([the weekly row](../notion/views-guide.md#the-weekly-row)).
     - **Before your yes,** your agent shows what each job reads, what it may write, what it never does, what it can cost and how to turn it off, with the lines of **My rules** it will follow. Say "what runs on its own?" to see it again.
@@ -96,25 +96,20 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
       | You're logged out | It runs at most about 15 minutes after you log in. |
 
       After several missed times, a job runs once, not once for each. More: [A missed run](#a-missed-run).
-    - **Trust the folder first.** Open Claude Code in your brain folder once and accept its trust dialog before the first run: a scheduled run never shows that dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)).
-    - **Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. Once the schedule is installed, you can save a sign-in that lasts a year. Open a terminal of your own, not the chat with your agent, and run:
+    - **Trust the folder first.** A scheduled run never shows Claude Code's trust dialog, and without it the run can't use the tools your brain allows ([Claude Code's permissions](https://code.claude.com/docs/en/permissions)). From 0.23.0 your agent checks whether the brain folder is trusted, and asks you to open Claude Code there once only when it isn't, or when it can't tell.
+    - **Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. From 0.23.0 it is one step: in a terminal of your own, not the chat with your agent, go to your brain's folder and run:
 
       ```sh
-      claude setup-token
+      brain schedule sign-in
       ```
 
-      Copy the token it prints. Then run this, and paste the token when it asks:
-
-      ```sh
-      brain schedule token set
-      ```
-
-      It says what to paste before it asks. It is the token, not your computer's password, even though a Mac calls it a password and asks for it twice. Nothing shows while you paste, or only asterisks on Windows. If what you pasted isn't a sign-in token, it says so, saves nothing and keeps the sign-in you had.
-
-      With more than one brain, add `--brain` and the brain's folder. The token is kept in your computer's own password store: the Keychain on a Mac, the Credential Manager on Windows. Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
+      It opens your browser through `claude setup-token`: approve access there, and you're done. There is nothing to copy: the brain takes the token from what `claude setup-token` prints, hides it on the screen, checks it and keeps it in your computer's own password store, the Keychain on a Mac and the Credential Manager on Windows. If it can't read the token, it asks you to paste it in the same terminal. Never paste it in a chat. When the year is over, run it again. `brain schedule token remove` takes it away, and `brain schedule token set` still saves a token you pasted from elsewhere.
+    - **See that it works before you leave.** At the end of every install your agent runs a test (`brain schedule test`): your computer's scheduler starts the agent the way a scheduled run starts, and it checks that it is signed in, has its tools, reaches Notion and reaches your backup. It changes nothing. Then you get a short checklist: this computer, the sign-in, Notion and the next run's day and time, each done or to do. Say "test my schedule" any time to check again.
+    - **A model for each job, and what a day costs.** Your agent says what the daily run costs with the model you chose. On a Claude subscription it uses your plan's usage, not money, and Opus uses more of it than Sonnet. You can pick a model for one job only ("Opus for the weekly review"), and with Claude Code cap what each daily run may spend.
     - **If a run is cut short** (from 0.22.0): a run that ran out of time, stopped with an error or was stopped, a catch-up that couldn't reach Notion, or a run that left a change to Notion unconfirmed is tried once more about an hour later, when no other time of that job is due before then. A run that needs you, such as one that couldn't sign in, isn't tried again on its own. A retry that fails too waits for the job's next time.
     - **Pause it when you're away.** Say "pause my schedule until 5 January", and "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
     - **One computer at a time.** The schedule is kept in your brain (`brain.json`), so on another computer `brain schedule install`, in the brain folder, sets the same times there. Then, on the old computer, run `brain schedule remove --here` so it doesn't run there too. On Linux, setup gives you the cron lines to add with `crontab -e`.
+    - **Not set up yet?** After a few catch-ups by hand, or after an upgrade, your brain offers the schedule once, even before setup is finished. Say no and it isn't offered again.
     - **Change it later** by saying "schedule my brain", or say what you want ("the weekly review on Fridays at 17:00", "stop the daily catch-up"). `brain schedule list` shows what is set on this computer. A Windows brain set up before 0.17.0 never had the question: your agent offers it once after the upgrade.
 13. **How the brain talks to you.** Default Standard. Simple uses plain words, short answers and the answer first. Custom lets you choose how much it explains, how long its answers are and what comes first. Change it any time: "talk to me more simply", "shorter answers", "go back to normal".
 14. **The status line.** Default `off`. A short line that names what waits for you ([The status line](#the-status-line)). Turn it on later with "show my brain in the status line"; "remove it" takes it away.

@@ -74,15 +74,11 @@ Offered only once first value passes (decision 0078 §2), on macOS and on Window
 
 **In Codex,** say first: "A scheduled run in Codex isn't ready yet: use Claude Code for the schedule." When `brain status`'s `notion_token.path` is `agent` (no token), add once: "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself." Offer the schedule with Claude Code as its agent, when it is installed. Install one with Codex only if the user still asks, and turn off nothing already set up.
 
-Follow brain-catch-up's [schedule reference](../../brain-catch-up/references/schedule.md) for **both jobs at once**, in one message:
-1. **What each job does, then the two slots.** Run `brain schedule show` and show its list: when each job runs, what it reads, what it may write, what it never does, its spending ceiling, how to turn it off, and the lines of "My rules" it will apply. The yes is given to that list. Then ask, with the defaults: `Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either.` A changed time or day is taken as said; a slot the user declines is `off`.
-2. **The agent and its model:** Claude Code (Codex only as said above); offer its model as the reference says (with Claude Code a Sonnet full id, with Codex the model you are running as, by its full name); the user may name another.
-3. **The offers,** once each: `settings.publish: auto` when it is `ask`, and with Claude Code the allow list for the jobs kept, then the folder-trust step and the sign-in that lasts.
-4. **What the computer needs,** the same on macOS and Windows: `Your computer runs these while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back.` And that the schedule runs on this computer only.
-
-Then install as the reference's step 4 says: `brain schedule install <job> --at … [--days …] --agent <agent> --model <id>` for each kept slot (the first with `--agent` and `--model`), `brain schedule remove <job>` for a declined one once the object exists, and with both declined `brain config set settings.schedule '"off"'`. Commit `brain.json` (and `.claude/settings.json` when it changed).
-
-**The sign-in that lasts** (`claude setup-token`, then `brain schedule token set`) needs the schedule installed first, and is typed only in the user's own terminal, as the reference's section 2 says. When the user says it is done, check that `brain status`'s `schedule.token.state` is `saved`, and commit `brain.json`.
+Follow brain-catch-up's [schedule reference](../../brain-catch-up/references/schedule.md), sections 1 to 4, for **both jobs at once** (#720):
+1. **One question in plain words:** the recommended setup with its times, what the computer needs (on, and you logged in), and the daily run's cost. `brain schedule show`'s full text, the model and the tools stay behind "show me the details". A time in the answer says which job it is for.
+2. **Install** after the yes, with the tools the runs may use and publishing, as its section 2 says: `brain schedule install <job> …` for each kept slot (the first with `--agent` and `--model`), `brain schedule remove <job>` for a declined one once the object exists, and with both declined `brain config set settings.schedule '"off"'`. Commit `brain.json` (and `.claude/settings.json` when it changed).
+3. **At most one step for the user,** with Claude Code: `brain schedule sign-in` in their own terminal (section 3), with the trust step before it only when `install` warned `FOLDER_TRUST`.
+4. **The test run and the end checklist** (section 4): `brain schedule test`, then the computer, the sign-in, Notion and the next run, each done or to do.
 
 - **Done** (one slot or both installed): log `step=schedule result=done`, commit.
 - **Both declined:** log `step=schedule result=declined`, commit. Never asked again; "schedule my brain" turns it on later.
