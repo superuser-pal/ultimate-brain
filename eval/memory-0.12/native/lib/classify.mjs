@@ -41,7 +41,8 @@ export function splitShell(text, vars = {}, opts = {}) {
   let processes = [];
   let quotedGlob = false;
   let literals = [];
-  const quote = (chars) => { quotedGlob ||= /[*?[]/.test(chars); return chars; };
+  const arrays = [];
+  const quote =(chars) => { quotedGlob ||= /[*?[]/.test(chars); return chars; };
   const finishWord = () => {
     if (word === null) return;
     if (quotedGlob) literals.push(word);
@@ -164,6 +165,15 @@ export function splitShell(text, vars = {}, opts = {}) {
     }
     if (ch === "#" && word === null) { const end = text.indexOf("\n", i); i = end < 0 ? text.length : end; continue; }
     if (/\s/.test(ch) && ch !== "\n") { finishWord(); i++; continue; }
+    if (ch === "(" && word !== null && ARRAY_ASSIGNMENT.test(word)) {
+      const end = closingParenthesis(text, i);
+      const inner = splitShell(text.slice(i + 1, end), vars, { ...opts, track: false, local });
+      const elements = inner.filter((c) => !c.sub);
+      word += elements.flatMap((c) => c.words).join(" ");
+      arrays.push(...inner.filter((c) => c.sub), ...elements.flatMap((c) => (c.processes ?? []).flat()));
+      i = end + 1;
+      continue;
+    }
     if (opts.track && definesFunction([...words, ...(word === null ? [] : [word])], ch, i)) {
       define(i);
       i = ch === "(" ? text.indexOf(")", i) + 1 : i;
@@ -207,9 +217,11 @@ export function splitShell(text, vars = {}, opts = {}) {
   }
   finishCommand();
   for (const sub of subs) commands.push(...splitShell(sub, vars, opts).map((c) => ({ ...c, sub: true })));
+  commands.push(...arrays);
   return commands;
 }
 
+const ARRAY_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=$/;
 const PIPE_PATH = "/dev/fd/63";
 const ONE_COMMAND_BODY = /^(?:\(\s*\)\s*)?\{\s((?:[^{}`()<#]|\$\{\w+\})*?)[;\n]\s*\}[ \t]*(?:[;\n&]|$)/;
 

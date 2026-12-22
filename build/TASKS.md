@@ -483,7 +483,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Read the marked traces and distinguish real reads from shell calls that only affect a linked repository. Reuse the read commands for the run, ledger, weekly row, generated report and log. Where a needed read is missing, specify a bounded one before adding it. Update only the skills and guidance that make the faulty call, after CC-642. Preserve restrictions on private notes and source text.
 **Acceptance:** The affected scenarios retain their existing checks and exercise the corrected CLI evidence paths. Scenario checks still flag real direct reads. The candidate reruns unattended catch-up and the resumed-ledger scenario. Guidance cites commands present in the shipped CLI. CI covers macOS and Windows. Script, leak and PR format checks pass.
 
-### CC-661 · Correct the short-check harness false positives and evidence · `todo`
+### CC-661 · Correct the short-check harness false positives and evidence · `in progress`
 **Release:** 0.23.0
 **Changelog:** Development only: distinguish guarded Notion publication from direct access, distinguish shell options from a file read, and check the waiting count against the reflect log.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605), `r-program-publish`, `r-pull-refused` and `r-tidy-later`.
