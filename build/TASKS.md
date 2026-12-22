@@ -441,6 +441,7 @@ It covers every row of this release and the review's findings to date. It also r
 **When.** Prepared before the first candidate, completed from the candidate's results.
 **Live-only checks** (proved only by the candidate's run, so they go in this table):
 - CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
+- CC-473: the eight where-things-go scenarios (`r-where-task`, `r-where-keep`, `r-where-save`, `r-where-offer` and the restraints `r-where-later`, `r-where-nothing`, `r-where-maybe`, `r-where-mixed`) pass in Claude Code and in Codex; migration 0034's Part A reads Session back on the test space; the published template is brought to 0034. Their judges, the Origin Session, the cap and the routing-table tests are proven by `tests/e2e-where-things-go.test.mjs`, `tests/session-document.test.ts`, `tests/where-things-go.test.mjs` and `tests/notion-migration-0034.test.ts`.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
