@@ -551,6 +551,14 @@ It covers every row of this release and the review's findings to date. It also r
 - The spec and the guide name what stays: the file and Git history, the app's copy, uploaded copies.
 - `npm test`, `npm run test:scripts`, `node scripts/task.mjs check`, the leak and PR format checks pass.
 
+### CC-670 · Run the macOS CI job on Intel runners while GitHub's arm64 macOS capacity is short · `done` (#819)
+**Release:** 0.23.0
+**Changelog:** The macOS CI job runs on GitHub's Intel macOS runners while the arm64 ones keep dropping queued jobs.
+**Output:** `.github/workflows/ci.yml`: `test-macos` runs on `macos-15-intel` (decision 0174, amending 0149); job name, steps and the `merge-ready` inputs unchanged; `tests/scripts-pr.test.mjs` checks the new runner. Switching back to `macos-latest` is a later one-line task once arm64 capacity returns.
+**Acceptance:**
+- [ ] `test-macos` keeps its name, so `merge-ready` and the ruleset still read it.
+- [ ] `test-macos` passes on `macos-15-intel` on this PR's head.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
