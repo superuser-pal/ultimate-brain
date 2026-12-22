@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 
@@ -5,7 +6,7 @@ import { heldOnlyAsContested } from "./contested.ts";
 import { loggedTitle, shownEntries, valueShown } from "./proposal-read.ts";
 import { contentLines, sectionLine, withSectionLines } from "./from-the-brain.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
-import type { NoteInput } from "./note-new.ts";
+import { stageNotes, type NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type PageWrite } from "./notion-change.ts";
 import { NO_LIFECYCLE_PROPERTY } from "./note-new.ts";
@@ -208,6 +209,8 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   } else if (recorded !== undefined) {
     decision = recorded;
   }
+  if (p.kind === "split_note" && decision.action !== "approve" && decision.action !== "reject") throw new ItemFailure("INPUT_INVALID", "a split_note takes approve or reject: a changed split is a fresh proposal (spec/cli/apply.md §5.7)");
+  if (p.kind === "split_note" && (decision.decided_by === "tick" || decision.decided_by === "cleanup")) throw new ItemFailure("INPUT_INVALID", "a split_note is decided in the session, never by a Weekly tick or the clean-up");
   if (decision.action === "edit" && !EDITABLE.has(String(p.kind))) {
     throw new ItemFailure("EDIT_NOT_ALLOWED", `edit is not allowed on a ${String(p.kind)} proposal (spec/schema.md §11.1); use fix`);
   }
@@ -351,7 +354,8 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     return { result: "closed", reason: "SOURCE_EXCLUDED", message: p.passages === undefined ? "the proposal was written before passages and its input has content you excluded: it can be proposed again from that input's current version" : "the proposal rests on evidence the user excluded from the brain", action, ...reproposal(workspace, p, p.passages === undefined) };
   }
   const sourceExcluded = own && withheldSupport({ source: p.source, passages: p.passages, text: proposed }, context);
-  const stale = applyKind(workspace, fixed.q, proposal.path, V, D, today, exclude as Array<{ field: string; value: unknown }>, own ? proposal.id : undefined, sourceExcluded);
+  const changedSince = p.kind === "split_note" && typeof decision.proposed_hash === "string" && decision.proposed_hash !== decisionFingerprint(p) ? "the split changed after it was decided" : null;
+  const stale = changedSince ?? applyKind(workspace, fixed.q, proposal.path, V, D, today, exclude as Array<{ field: string; value: unknown }>, own ? proposal.id : undefined, sourceExcluded);
   if (stale !== null) {
     p.status = "closed";
     p.closed_reason = "stale";
@@ -777,6 +781,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     return null;
   }
 
+  if (kind === "split_note") return applySplit(workspace, p, today);
   const target = existing(workspace, String(p.target));
   const document = workspace.edit(target);
   const a = document.attributes;
@@ -897,6 +902,27 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
   }
   a.updated = today;
   workspace.save(target.path, document, decidedWhole(kind, field));
+  return null;
+}
+
+function applySplit(workspace: Workspace, p: Record<string, unknown>, today: string): string | null {
+  const target = existing(workspace, String(p.target));
+  if (`sha256:${createHash("sha256").update(target.raw, "utf8").digest("hex")}` !== p.file_hash) return `${target.id} changed after the split was proposed`;
+  const drafts = list(p.split_into).map((entry) => record(entry));
+  const taken = drafts.find((entry) => workspace.get(String(entry.id)) !== undefined);
+  if (taken !== undefined) return `${String(taken.id)} is in use`;
+  const start = workspace.checkpoint();
+  const items = drafts.map((entry) => ({ id: String(entry.id), type: String(entry.type), title: String(entry.title), file_date: String(entry.file_date), frontmatter: record(entry.frontmatter), body: String(entry.body) }));
+  const staged = stageNotes(workspace, items, (index) => `/split_into/${index}`, { now: new Date(`${today}T00:00:00Z`), lifecycle: "draft" });
+  const moved = drafts.find((entry) => staged.created.find((note) => note.id === entry.id)?.path !== entry.path);
+  if (moved !== undefined) {
+    workspace.restore(start);
+    return `${String(moved.path)} is taken, so ${String(moved.id)} can't be written where the hub links it`;
+  }
+  const document = workspace.edit(target);
+  document.body = String(p.hub_body);
+  document.attributes.updated = today;
+  workspace.save(target.path, document, ["body"]);
   return null;
 }
 

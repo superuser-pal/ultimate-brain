@@ -14,6 +14,7 @@ export interface Withheld { whole: boolean; changes: Set<number>; notes: Set<str
 
 export function proposedText(p: Record<string, unknown>): string | null {
   for (const value of [p.content, p.answer, p.line_after, isRecord(p.note) ? p.note.body : undefined]) if (typeof value === "string") return value;
+  if (p.kind === "split_note") return [p.hub_body, ...(Array.isArray(p.split_into) ? p.split_into.map((item) => (isRecord(item) ? item.body : undefined)) : [])].filter((value): value is string => typeof value === "string").join("\n\n");
   return null;
 }
 
