@@ -44,12 +44,12 @@
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
       "skill": "brain-repos",
-      "words": 2429
+      "words": 2442
     },
     {
       "operation": "track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it",
       "skill": "brain-workflow",
-      "words": 2268
+      "words": 2379
     },
     {
       "operation": "take an existing project's plans and tasks (a Markdown plan, issues, Notion tasks) into a connected workflow",

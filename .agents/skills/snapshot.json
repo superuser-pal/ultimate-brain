@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-6b54179390b25b2e63a138025adf7adf61eb20c5bae54569be9cc6dff4fbd3a0",
+  "integrity": "sha256-9a855dcd4d7565e068658a04d30d0ad2a22dc39b585985fce3aaa32eb66d5c51",
   "skills": [
     {
       "name": "brain-apply",
@@ -321,8 +321,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "4273688fffb68ad0651f1438441692fe1a2af2fd656ce61d04c93ce20b161149",
-          "bytes": 14595
+          "sha256": "d90c6a5ead4a524b4154d13a195e9d22a9ece46b714012333172b49dfaa95062",
+          "bytes": 14671
         },
         {
           "path": "references/kit.md",
@@ -331,8 +331,8 @@
         },
         {
           "path": "references/linking.md",
-          "sha256": "75130b2498758fac92f7eaf0ba0cb828931933f7b38054d8ce77188b401655b5",
-          "bytes": 2604
+          "sha256": "6fc7972e78ae7d41f8131d938bc6d58a20ec67f067a78b770968cf965332bc4d",
+          "bytes": 3136
         }
       ]
     },
@@ -494,13 +494,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "2da7d4b9afea64201cccd58a5553ced9ff27c1aaba94ea4ac6a0fa8bc34037a1",
-          "bytes": 13863
+          "sha256": "4e71766f002e1ef2698d2b13fa82caf4bc738ac5d30cb6f00965bb1a1c5f2dc1",
+          "bytes": 14570
         },
         {
           "path": "references/factory.md",
-          "sha256": "6b3afc2058806e46b67dddef57c7449660f83dea8f2f9e29758546e54defd3cb",
-          "bytes": 11889
+          "sha256": "426450bdf065484c3ffd4fbfe86e9179402128e093965580d22fa0cf8a30b9cf",
+          "bytes": 12105
         },
         {
           "path": "references/notion.md",
@@ -516,6 +516,11 @@
           "path": "references/setup.md",
           "sha256": "80e3d1ba37e93b8ecb980103e95f2ba0a1b4516b1ca92995f49e5ab76ebb5dc3",
           "bytes": 7848
+        },
+        {
+          "path": "references/where-things-go.md",
+          "sha256": "912a20096813ea0db3035eb9eaca6e90a85ec6ee3c3b5afc2db08ad32d9b1cf4",
+          "bytes": 5175
         }
       ]
     },
