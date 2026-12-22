@@ -15,7 +15,7 @@ import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageN
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
 import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
 import { loadSchemas } from "./schemas.ts";
-import { lineageOf, restrictedSources } from "./eligibility.ts";
+import { forgottenInputs, lineageOf, restrictedSources } from "./eligibility.ts";
 import { citedPassages, linkRefs, proposalWithheld, proposedText } from "./passages.ts";
 import { citesPassage, contextFor, requireSuppressions, withheldSupport } from "./suppressions.ts";
 import { formatDate, normalizeTimestamp } from "./time.ts";
@@ -406,7 +406,8 @@ function withheldItems(workspace: Workspace, proposal: Note, exclude: Array<Reco
   const open = [...entries.values()].filter((entry) => !decided.has(String(entry.item_id)) && !deferred(entry));
   const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
   const found = proposalWithheld(proposal, workspace, context);
-  const sourceRestricted = typeof a.source === "string" && restrictedSources(context).has(a.source);
+  const forgottenCleanup = isRecord(a.cleanup) && forgottenInputs(context.suppressions).has(String(a.cleanup.input));
+  const sourceRestricted = typeof a.source === "string" && restrictedSources(context).has(a.source) && !forgottenCleanup;
   const excluded = (entry: Record<string, unknown>): boolean => (CLEANUP_KINDS as readonly unknown[]).includes(entry.kind) ? sourceRestricted
     : entry.kind === "note" ? found.notes.has(String(entry.ref)) : entry.kind === "link" ? linkRefs(entry.ref).some((ref) => found.links.has(ref)) : entry.kind === "change" ? found.changes.has(Number(entry.ref)) : false;
   for (const entry of entries.values()) {

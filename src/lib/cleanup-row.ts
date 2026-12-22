@@ -8,7 +8,7 @@ import { generateItemId } from "./ids.ts";
 import type { Note } from "./notes.ts";
 import { bodyOf, writeProposal } from "./proposals.ts";
 import { PASSAGE_REF } from "./selection.ts";
-import { contextFor, loadSuppressions, requireSuppressions, restrictionOf, type Loaded } from "./suppressions.ts";
+import { contextFor, inputSources, loadSuppressions, requireSuppressions, restrictionOf, suppressionFile, type Loaded } from "./suppressions.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const CLEANUP_KINDS = ["remove", "restore", "independence"] as const;
@@ -39,7 +39,7 @@ export function proposeCleanup(workspace: Workspace, input: string, today: strin
   }
   for (const entry of plan.documents) if (!items.some((item) => item.kind !== "restore" && item.ref === entry.note)) items.push({ item_id: fresh(), kind: "independence", ref: entry.note });
   if (items.length === 0) return { result: "NOTHING_TO_CLEAN" };
-  const source = plan.latest_extract ?? workspace.notes.find((note) => note.type === "source" && (note.attributes.extract_of === input || note.attributes.source_key === `notion:${input}`))?.id;
+  const source = plan.latest_extract ?? inputSources(workspace.notes, input).sort((a, b) => String(b.attributes.captured ?? "").localeCompare(String(a.attributes.captured ?? "")))[0]?.id;
   if (source === undefined) return { result: "NOTHING_TO_CLEAN" };
   const latest = workspace.get(source);
   const title = `Exclusion cleanup: ${String(latest?.attributes.title ?? input)}: ${items.length} ${items.length === 1 ? "item" : "items"}`;
@@ -95,7 +95,7 @@ function restoredAlready(workspace: Workspace, input: string, note: string, n: n
 }
 
 interface FileRecords { text: string; file: { input: string; records: Array<Record<string, unknown>> }; restores: Array<{ items: Array<{ note: string; n: number }> }> }
-const recordsPath = (input: string): string => `_suppressions/${input}.json`;
+const recordsPath = suppressionFile;
 
 function records(workspace: Workspace, input: string): FileRecords {
   const staged = workspace.stagedContent(recordsPath(input));
