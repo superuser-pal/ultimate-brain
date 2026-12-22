@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { agentsFor, atLeast, packageHash } from "../eval/e2e/lib/verdict.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { candidateAt, checkOf, judgeShort, judgeWhole, verdictGate } from "../scripts/release-verdict.mjs";
-import { test, temporaryRoot, runAsync, integrationMock, command, releaseRepository } from "./scripts-helpers.mjs";
+import { test, temporaryRoot, runAsync, command } from "./scripts-helpers.mjs";
+import { skillsRelease } from "./skills-release-fixture.mjs";
 
 const HASH = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -201,15 +202,15 @@ function realRecord(root, version, hash, edit = () => {}) {
   return out;
 }
 
-const packNpm = (tarball, log) => `printf '%s\\n' "$*" >> '${log}'; case "$1" in whoami) printf tester ;; owner) printf "tester <t@example.test>\\n" ;; view) exit 1 ;; pack) cp '${tarball}' "$4/fixture-0.23.0-rc.2.tgz"; printf 'fixture-0.23.0-rc.2.tgz\\n' ;; esac`;
+const packNpm = (tarball, log) => (published) => `printf '%s\\n' "$*" >> '${log}'; case "$1" in whoami) printf tester ;; owner) printf "tester <t@example.test>\\n" ;; view) [ -f '${published}' ] && printf 0.23.0 || exit 1 ;; publish) touch '${published}' ;; pack) cp '${tarball}' "$4/fixture-0.23.0-rc.2.tgz"; printf 'fixture-0.23.0-rc.2.tgz\\n' ;; esac`;
 
 test("release.mjs 0.23.0 reads the candidate's package from npm and the run's record, and writes the verdict and the reading into the release commit", async (t) => {
-  const root = temporaryRoot();
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const tarball = candidateTarball(`${root}-pkg`, "0.23.0-rc.2");
-  t.after(() => rmSync(`${root}-pkg`, { recursive: true, force: true }));
-  const log = join(`${root}-pkg`, "npm.log");
-  const { path } = releaseRepository(t, root, packNpm(tarball.file, log));
+  const work = temporaryRoot();
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const tarball = candidateTarball(`${work}-pkg`, "0.23.0-rc.2");
+  t.after(() => rmSync(`${work}-pkg`, { recursive: true, force: true }));
+  const log = join(`${work}-pkg`, "npm.log");
+  const { root, env } = skillsRelease(t, { npm: packNpm(tarball.file, log) });
   writeFileSync(join(root, "CHANGELOG.md"), "# Changelog\n");
   writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · One · `done` (#1)\n**Release:** 0.23.0\n**Changelog:** One\n");
   command(root, ["commit", "-am", "0.23.0-rc.2"]);
@@ -217,18 +218,17 @@ test("release.mjs 0.23.0 reads the candidate's package from npm and the run's re
   command(root, ["push", "origin", "main"]);
   const trust = scenarios().find((s) => s.trust && !s.agents).id;
   const out = realRecord(`${root}-pkg`, "0.23.0-rc.2", tarball.hash, (r) => { r.scenarios.find((s) => s.id === trust).agents.codex = failed(); });
-  const { env } = await integrationMock(t);
 
-  const refused = await runAsync("release.mjs", ["0.23.0", "--dry-run"], { root, env: { ...env, PATH: path } });
+  const refused = await runAsync("release.mjs", ["0.23.0", "--dry-run"], { root, env });
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /0\.23\.0's check is the whole end-to-end run: give its record with --results/);
 
-  const failing = await runAsync("release.mjs", ["0.23.0", "--dry-run", "--results", out], { root, env: { ...env, PATH: path } });
+  const failing = await runAsync("release.mjs", ["0.23.0", "--dry-run", "--results", out], { root, env });
   assert.equal(failing.status, 1);
   assert.match(failing.stderr, new RegExp(`${trust}, codex: failed`));
 
   const reading = `${trust}/codex=0.23.0-rc.2 FINDINGS, scorer fix CC-710`;
-  const result = await runAsync("release.mjs", ["0.23.0", "--results", out, "--reading", reading], { root, env: { ...env, PATH: path } });
+  const result = await runAsync("release.mjs", ["0.23.0", "--results", out, "--reading", reading], { root, env });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(command(root, ["log", "-1", "--format=%B"]).trim(), `0.23.0\n\nEnd-to-end verdict: results-${tarball.hash.slice(0, 16)}.json, 0.23.0-rc.2\nReviewed reading (0083): ${trust} (codex): 0.23.0-rc.2 FINDINGS, scorer fix CC-710`);
 });

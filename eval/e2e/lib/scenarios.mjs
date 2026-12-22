@@ -30,6 +30,8 @@ import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLin
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
 import { lifecycleScenarios } from "./lifecycle.mjs";
+import { endToEndSetup, installedOf } from "./setup-path.mjs";
+import { deliveryChecks } from "./delivery.mjs";
 import { recoveryScenarios } from "./recovery.mjs";
 import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
@@ -168,9 +170,17 @@ export function scenarios() {
       return out;
     },
   });
+  const setupJudge = async ({ ctx, guard, server, dir }) => endToEndSetup({
+    installed: installedOf(server), dir,
+    space: { databases: ctx.state.databases, templateVersion: ctx.spaceVersion, reach: async (id) => { try { return Boolean((await guard.call("GET", `/databases/${id}`, undefined, "setup check"))?.id); } catch { return false; } } },
+  });
   list.push({
-    id: "setup-copy", title: "Setup on a fresh duplicate of the published template", run: "agent", cwd: "brain", setupCopy: true,
-    prompt: () => "Set up my brain.", async judge() { return []; },
+    id: "setup", title: "Setup from the installed package to the first answer, on the test space with its existing connection, stopped and resumed after each step (CC-594)", run: "none", since: "0.23.0", reads: ["git", "notion"],
+    judge: setupJudge,
+  });
+  list.push({
+    id: "setup-copy", title: "Setup's path and checks on a fresh duplicate of the published template", run: "none", setupCopy: true, reads: ["git", "notion"],
+    judge: setupJudge,
   });
   for (const pack of ["pack-meetings", "pack-documents", "pack-captures", "pack-changed", "pack-clean"]) {
     list.push({
@@ -452,6 +462,12 @@ export function scenarios() {
         check("an overdue task shows 🔴 Overdue", row("tsk:kiosk-stall-plan")?.props.Countdown === "🔴 Overdue", `${JSON.stringify(row("tsk:kiosk-stall-plan")?.props.Countdown ?? null)}`),
         check("a task due in 4 days shows 🟢 4 days left", row("tsk:kiosk-card-reader")?.props.Countdown === "🟢 4 days left", `${JSON.stringify(row("tsk:kiosk-card-reader")?.props.Countdown ?? null)}`),
         check("no closed row shows an Alert", alerting.length === 0 && closed.length > 0, alerting.length ? alerting.slice(0, 5).map((r) => r.key).join(", ") : `${closed.length} closed rows, none alerting`)];
+    },
+  });
+  list.push({
+    id: "r-skills-delivery", title: "The candidate's skills are the public brain-v release byte for byte, and an upgrade from the last published pin keeps its name, then rolls back (CC-642)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ server, dir }) {
+      return deliveryChecks({ server, dir });
     },
   });
   list.push({

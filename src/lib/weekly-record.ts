@@ -442,5 +442,6 @@ export function nextState(current: WeeklyState, input: RecordInput, report: { id
     queued: selection.queued.map((entry) => ({ key: entry.key, week })),
     carry: { clusters: [...selection.omitted.clusters] },
     corrections: nextCursor(before, plan.corrections, new Map((selection.corrections ?? []).map((entry) => [entry.claim, entry.open])), plan.local_date),
+    ...(current.checked === undefined ? {} : { checked: current.checked }),
   };
 }
