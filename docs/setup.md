@@ -646,6 +646,64 @@ With "Back up after each run: remind me", the last line is instead `<n> changes 
 
 It ends with one line: `Backup fixed: <n> changes backed up.` or `Backup checked: nothing to fix.` Nothing is done through a pull request or on GitHub's website.
 
+## Taking something back out of your brain
+
+Four things look alike and do different jobs. Say which one you want:
+
+| You want | Say | What stays |
+|---|---|---|
+| Nothing more read from an app | "stop pulling Slack" (or Gmail, Drive, Teams, my calendar); "remove my Reading list database from the brain"; "switch off Claude Desktop" | what already came in |
+| What a meeting or a capture said left out | mark it **Meeting only**, then set the meeting or capture back to Ready, or tell your agent | the rest of the meeting, and the page in Notion |
+| A note kept off Notion, Claude Desktop and your packs | "keep this one on my computer" ([A note that stays on your computer](#a-note-that-stays-on-your-computer)) | the note, for your sessions |
+| A copy you uploaded replaced | "make my context pack for ChatGPT", then upload it again ([A context pack](#a-context-pack-for-chatgpt-or-claude)) | the old copy, until you delete it in the app |
+
+### Withdrawing something everywhere it went
+
+In this order, in a session in your brain:
+
+1. **Stop what reads it.** Switch off the app it came from (above). The switch is in your brain, so every computer with your brain obeys it.
+2. **Leave it out.** For a meeting or a capture, mark what you want gone **Meeting only** and set it back to Ready. From the next catch-up, answers, Claude Desktop, briefs and new packs leave it out. **An email, a file, a message, an event or a row** that already came in can't be left out yet: it stays a source your agent can answer from. The brain has no step for that today, so don't rely on switching the app off to remove it.
+3. **Decide what rests on it.** The next catch-up asks you, in one question, about each note built on it: remove the lines, keep the note, or put a paragraph back. A note you accepted doesn't change before your yes, and turning the question down changes nothing. Tasks made from it are listed for you to close in Notion: the brain never cancels one.
+4. **Refresh the reports.** A report written before is held back until it is written again: say "refresh the Acme launch report". The new one leaves it out.
+5. **Replace the copies.** Make your packs again and upload them, deleting the old files in the app first ([A context pack](#a-context-pack-for-chatgpt-or-claude)). Claude Desktop reads your brain each time, so it needs nothing. A Notion page shows a note with a part left out by its kind and id only, but Notion's page history still has the earlier text.
+6. **Know what Git keeps.** Every earlier version stays in your brain's history and in your backup. The brain never rewrites that history: leaving something out changes what the brain uses, not what it saved before.
+
+**If someone forwards it to you again,** in a summary or a copy, your agent doesn't take back in what the summary repeats and tells you so ([Messages you forward to a Slack channel](#messages-you-forward-to-a-slack-channel)). What the sender adds is new and comes in as usual.
+
+## Your brain on another computer
+
+Your backup holds your notes, your settings, your rules and the times of your schedule. Some things stay on the computer that made them:
+
+| Comes with the backup | Stays on the old computer |
+|---|---|
+| Notes, sources, reports, packs, `brain.json`, `AGENTS.md`, your switches, your schedule's times | The brain's run records in `_runs/`: what the last runs did, the changes to Notion it hasn't confirmed yet, the tasks it keeps until they are in Notion |
+| | The schedule itself, its saved sign-in and your Notion token, in that computer's password store |
+| | Your agent's connections to Notion and to your apps, `gh`'s sign-in, the drop folder and its files |
+
+**Before you leave the old computer,** if it still works:
+1. Say "catch up", and let it publish, so every change to Notion is sent and confirmed. When its report says a change or a task couldn't be confirmed in Notion, catch up again later, until it says none.
+2. Run `brain schedule remove --here` in the brain folder, so only one computer runs the schedule.
+
+**On the new computer:**
+1. Install what you need and the `brain` command: steps 1 and 3 of the README's [Get started](../README.md#get-started).
+2. Get your brain from the backup, in a terminal:
+
+   ```sh
+   gh repo clone <your GitHub name>/<your brain's name> ~/brain
+   cd ~/brain
+   brain upgrade
+   ```
+
+   `brain upgrade` installs the [check for keys](#a-save-that-was-stopped) in this copy. The commands are the same in a Mac's Terminal and in Windows PowerShell.
+3. Connect your agent to Notion and to your apps again, as at setup. If you used [your Notion token](#your-notion-token-for-the-workspaces-owner), run `brain notion token set` here too. Make the drop folder your rules name, if you use one.
+4. **Leave the schedule off for now.** A copy of your brain never runs the schedule until you install it on that computer, even though the times came with it.
+5. **Catch up once in a session.** Before the brain makes a page in Notion, it looks for one with the note's Brain ID and links it. So a page the old computer made, even one whose answer was lost, is never made twice. Let 10 minutes pass after the old computer's last run first: Notion can take a few minutes to find a new page.
+6. **Then schedule it here:** `brain schedule install` sets the same times on this computer ([the settings](#the-settings), item 12). Set the scheduled sign-in again with **Keep it signed in**.
+
+**If the old computer is gone,** what it hadn't confirmed can't be checked from here. A task it kept for Notion and hadn't made is on that computer only: look at the tasks of your latest meetings in Notion, and ask your agent for any that is missing. "What did the last run change?" shows only the runs of this computer.
+
+**Going back to an earlier version** on the new computer works as on the old one: [Going back to an earlier version](#going-back-to-an-earlier-version), and [Going back before 0.22.0 after saving Notion settings](#going-back-before-0220-after-saving-notion-settings) on each computer that saved your Notion token.
+
 ## Without Notion AI
 
 Since 0.17.0 Notion AI is optional (decision [0101](../decisions/0101-where-notion-ai-and-the-brain-each-write.md) §8). What works depends on your Notion plan:

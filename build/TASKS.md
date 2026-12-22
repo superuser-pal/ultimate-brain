@@ -393,7 +393,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - No document presents an unverified combination as supported.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `todo`
+### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `in progress`
 **Release:** 0.23.0
 **Changelog:** The guide explains how to withdraw something from your brain everywhere it went, and how to bring your brain back on another computer without making anything twice.
 **Output:** Guide text and two drills on synthetic brains, built from the commands that exist. A missing step that loses data or leaks text becomes its own task before the release.
@@ -415,6 +415,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **CC-596's live item** (owner's decision of 2026-12-21): a fresh agent session, in Claude Code and in Codex, completes the withdrawal drill and the restore drill from the guide alone (docs/setup.md, "Taking something back out of your brain" and "Your brain on another computer", with the brain-howto lines CC-642 carries), on macOS and on Windows, or the system not run is named. The drills' commands are proven on synthetic brains by `tests/withdrawal-drill.test.ts` and `tests/restore-drill.test.ts` in `test`, `test-windows` and `test-macos`; until the session is run, the item is delivered, not verified.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.
