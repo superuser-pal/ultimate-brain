@@ -134,6 +134,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 **Added by [0168](../decisions/0168-where-the-product-s-skills-live.md) (the author, 2026-12-17):** after CC-534, CC-664 specifies how the product delivers its own skills. CC-642 moves the brain's skills into this repository after CC-664 merges and before any row here changes a skill. From CC-642, those rows edit `brain/` where they say "the fork".
 
+**Changed by [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md) (the author, 2026-12-20).** Codex built #799 to #802 under 0171 and builds nothing more here. Claude Code builds every remaining row on a `claude/` branch, and the `pr-reviewer` passes each PR before it merges (0063, 0143). The end review before the first candidate (0171 §4) covers only those four Codex-built PRs.
+
 **Added by the architecture review (CC-579, 2026-12-16).** CC-593 to CC-597 join the functional test and its handoff. They stay in the release if the features above shrink.
 
 | Task | Work | Files | When | Status |
@@ -141,7 +143,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-534 | Plan 0.23.0 after its scope review | this plan, roadmap, decision 0172 | first, after 0.22.0 is released | `done` (#799) |
 | CC-664 | Specify the product-owned skills delivery before moving its source | `spec/skills-delivery.md`, this plan | after CC-534, before CC-642 | `done` (#800) |
 | CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `done` (#811) |
-| CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `todo` |
+| CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `done` (#801) |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `todo` |
 | CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `done` (#802) |
 | CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `todo` |
@@ -168,6 +170,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `todo` |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
+| CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -233,7 +236,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 **Output:** Implement CC-664's [delivery contract](../spec/skills-delivery.md#912-product-owned-operational-skills-from-cc-642) after it merges, per [0168](../decisions/0168-where-the-product-s-skills-live.md) §4. A skill change is one product PR. **Move:** the fork's `brain/` and `snapshot.config.json` at the commit of the last vendored release, with the checks that guard them (the skills style check, the leak check's coverage, the impact declaration where it still applies), byte for byte, so the first snapshot built here has the vendored release's integrity. **Retire:** `scripts/vendor-skills.mjs`, its tests and the vendored snapshot's never-edited check, replaced by a check that `.agents/skills/` is the build of `brain/`. **Release:** `release.mjs` builds the snapshot from `brain/` and publishes it as a `brain-v` release of the public repository, with its `Integrity:`, `Tarball-SHA256:` and `CLI:` lines, and writes its `brain/` there. A brain's pin keeps the name `ultimate-brain-skills` and its hash. The fork keeps the upstream general skills and its upstream sync. `AGENTS.md`'s Layout and Conventions lines, `docs/releasing.md` and the reviewer's fork-diff rule follow. The CC-638 release for 0.22.0 keeps the existing workflow.
 **Acceptance:** the contract is merged before the code; the first snapshot built from `brain/` has the same integrity as the last vendored release; a skill edit passes the applicable checks and an edit of `.agents/skills/` by hand still fails; `release.mjs` on a candidate publishes the `brain-v` release and the delivery scenario (`since` 0.23.0) compares it with the installed package and checks the previous pin, upgraded pin and rollback; fixtures or mocks cover conflicting and partial publications; no other 0.23.0 row edits a skill before this merges; macOS and Windows build the same snapshot bytes; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-378 · Contracts for reports, the ingest's three marks and the weekly row's new lines (0112 §7 to §13) · `todo`
+### CC-378 · Contracts for reports, the ingest's three marks and the weekly row's new lines (0112 §7 to §13) · `done` (#801)
 **Release:** 0.23.0
 **Changelog:** development only: the contracts for a report's stale label, reports about a person or an organisation, facts kept apart from conclusions and recommendations, and the weekly row's loose ends, slipping goal and expectations.
 **Scope review (CC-534):** The quote, number and date work from 0138 and 0140 shipped in CC-517, and the capture marks contract is in CC-451. Cite those contracts and evidence. Carry forward only applicable unfinished report, Weekly, upkeep and audit work and the skill use of the marks. Keep “Think it through” in 1.next under 0170.
@@ -499,6 +502,12 @@ It covers every row of this release and the review's findings to date. It also r
 **Found by:** [#787](https://github.com/superuser-pal/ultimate-brain/issues/787). The published 0.21.0 schema rejects the `notion.token` and `notion.properties` settings written by 0.22.0. Removing the token alone can leave a workspace with a saved properties mapping unable to start.
 **Output:** Contract first. Define an attended preflight or documented recovery path, with the current compatible CLI used before downgrade and reinstalled first if the user has already downgraded. Treat both newer settings explicitly while keeping the older binary’s strict validation and preserving the backup and other configuration. Keep secrets in the existing secure store. Reuse CC-596’s rollback and restore guidance; change the CLI only if needed for a supported path.
 **Acceptance:** Synthetic fixtures prove each setting alone, both together and neither; the recovered config passes 0.21.0 validation, still has the prior supported settings, and exposes no secret. A rollback recovery scenario, `since` 0.23.0, exercises the documented path. The guide covers macOS and Windows, with native coverage recorded separately. Script, leak and PR format checks pass.
+
+### CC-665 · Claude Code builds the rest of 0.23.0 alone, with a review of each PR · `done` (#803)
+**Release:** 0.23.0
+**Changelog:** development only: Claude Code builds the rest of 0.23.0 on `claude/` branches with a `pr-reviewer` pass on each PR, and the end review covers only the four PRs Codex built (decision 0173).
+**Output:** planning only, from the author's answers of 2026-12-20 evening: decision [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md), amending 0171 §1, §3 and §4, and 0171's "Amended by" line; the "Current phase" bullets and the branch, review and PR lines of `AGENTS.md`, the "Changed by 0173" paragraph of this section, `docs/releasing.md` and `.claude/agents/pr-reviewer.md` say Claude Code builds the rest of 0.23.0. `docs/orca.md` and the PR template already agree and are unchanged. No code changes: `reviewersFor` in `scripts/common.mjs` keeps 0171 §2's rule for a `codex/` branch.
+**Acceptance:** 0173 quotes the author's answers and states that Codex builds nothing more in 0.23.0, that Claude Code builds every remaining task on a `claude/` branch with a `pr-reviewer` pass on each PR and only serious findings blocking (0063, 0143), that 0171 §2's rule stays in code with no `codex/` branch in use, and that the end review (0171 §4) covers only #799 to #802, #801 with commit 99548b56. The files 0173 names say the same, and 0171 carries the "Amended by" line. Only Markdown files change; 0.23.0's rows other than CC-665 and its release line are unchanged. `node scripts/task.mjs check`, the leak check and `npm run test:scripts` pass.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
