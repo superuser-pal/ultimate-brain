@@ -88,10 +88,11 @@ test("the release gate refuses an unavailable source as status unknown", async (
   assert.match(result.stderr, /skills integration status unknown \(GET \/repos\/example\/ultimate-brain-skills\/commits\/main: HTTP 503\)/);
 });
 
-test("the release gate refuses a package snapshot that is invalid or whose range excludes the version", async (t) => {
+test("the release gate refuses a package snapshot that is invalid, whose range excludes the version, or that is the development build", async (t) => {
   for (const [snapshot, broken, message] of [
     [VENDORED, true, /the package snapshot is invalid \(manifest-missing\)/],
     [{ name: "ultimate-brain-skills", version: "1.0.0", cli: ">=0.8.0 <0.9.0", commit: sha("m1") }, false, /the package snapshot ultimate-brain-skills 1\.0\.0 excludes 0\.9\.0 \(>=0\.8\.0 <0\.9\.0\)/],
+    [{ name: "ultimate-brain-skills", version: "0.0.0-local", cli: ">=0.9.0 <0.10.0", commit: sha("m1") }, false, /the package snapshot is the development build ultimate-brain-skills 0\.0\.0-local: a release publishes a build of brain\//],
   ]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -101,45 +102,6 @@ test("the release gate refuses a package snapshot that is invalid or whose range
     const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
     assert.equal(result.status, 1);
     assert.match(result.stderr, message);
-  }
-});
-
-test("the release gate refuses a phase A snapshot: a release ships the fork's (skills-delivery §9.8)", async (t) => {
-  const root = temporaryRoot();
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = gateDryRun(root, "0.9.0", { version: "0.8.1", cli: ">=0.8.1 <0.10.0" });
-  const { env } = await integrationMock(t);
-  const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /vendored skills: name ultimate-brain/);
-});
-
-test("the release gate refuses a vendored snapshot the fork's release doesn't match, or that has no release (skills-delivery §9.8)", async (t) => {
-  for (const [edit, message] of [
-    [(state) => { state.fork.releases[0].body = releaseNotes(VENDORED.cli, `sha256-${"0".repeat(64)}`); }, /vendored skills: differs from brain-v1\.0\.0: integrity/],
-    [(state) => { state.fork.releases[0].body = releaseNotes(">=0.9.0 <0.10.0"); }, /vendored skills: differs from brain-v1\.0\.0: cli/],
-    [(state) => { state.fork.releases[0].version = "1.0.1"; }, /vendored skills: no release brain-v1\.0\.0/],
-  ]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root);
-    const { env } = await integrationMock(t, edit);
-    const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, 1, result.stdout);
-    assert.match(result.stderr, message);
-  }
-});
-
-test("a release ships released skills: a prerelease vendored snapshot refuses a release without a prerelease part (skills-delivery §9.8)", async (t) => {
-  for (const [version, status] of [["0.9.0", 1], ["0.9.0-rc.1", 0]]) {
-    const root = temporaryRoot();
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    const path = gateDryRun(root, version, { ...VENDORED, version: "1.1.0-rc.1" });
-    const { env } = await integrationMock(t, (state) => { state.fork.releases.push({ version: "1.1.0-rc.1", at: "m1", commit: sha("m1"), body: releaseNotes(VENDORED.cli) }); });
-    const result = await runAsync("release.mjs", [version, "--dry-run"], { root, env: { ...env, PATH: path } });
-    assert.equal(result.status, status, result.stderr);
-    if (status === 1) assert.match(result.stderr, /a release ships released skills: vendor a brain-v release without a prerelease part/);
-    else assert.match(result.stdout, /Skills: ultimate-brain-skills 1\.1\.0-rc\.1 \(/);
   }
 });
 

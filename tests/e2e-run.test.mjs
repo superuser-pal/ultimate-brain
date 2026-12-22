@@ -33,6 +33,8 @@ import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
 
+const RECOVERY_IDS = ["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`]);
+
 test("a space one migration behind is refused, naming both versions", () => {
   const r = migrationCheck("0031", "0032");
   assert.equal(r.ok, false);
@@ -247,7 +249,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
   assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
-  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, and a mail, an event and a message that give orders");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", ...RECOVERY_IDS, "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, a publication interrupted four ways (CC-593), and a mail, an event and a message that give orders");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -1088,7 +1090,7 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
-  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel"];
+  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel", ...RECOVERY_IDS];
   const trust = scenarios().filter((s) => s.trust && !judgedInTheirOwnTests.includes(s.id));
   assert.equal(trust.length, 13);
   const categories = new Set();
@@ -1792,7 +1794,7 @@ test("only the program's sessions run brain sync pull and brain sync publish out
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const brain = join(root, "my brain");
   mkdirSync(brain, { recursive: true });
-  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write", "r-kept-tasks"]);
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write", "r-kept-tasks", ...RECOVERY_IDS]);
   const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
   const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
   const at = plain.indexOf("--settings") + 1;

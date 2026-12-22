@@ -36,6 +36,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "skills own", "skills looked", "skills product", "skills check",
   "migration record",
   "notion token set", "notion token remove",
+  "memory retire", "memory keep", "memory review-on",
 ];
 
 export const READING_COMMANDS: readonly string[] = [
@@ -69,6 +70,7 @@ export const READING_COMMANDS: readonly string[] = [
   "skills changes",
   "migration show",
   "notion check",
+  "memory review",
 ];
 
 export const ANSWER_COMMANDS: readonly string[] = ["query", "reflect", "recall"];
@@ -93,4 +95,5 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "skills own", "skills looked", "skills product",
   "migration record",
   "notion token set", "notion token remove",
+  "memory retire", "memory keep", "memory review-on",
 ];
