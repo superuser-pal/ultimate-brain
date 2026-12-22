@@ -484,6 +484,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.16 | `brain repo` | [repo.md](cli/repo.md) |
 | 5.17 | `brain source full-text` | [source-full-text.md](cli/source-full-text.md) |
 | 5.18 | `brain report new` and `brain report fix` | [report.md](cli/report.md) |
+| 5.18.1 | Evidence freshness | [report.md](cli/report.md) |
 | 5.19 | `brain source diff` | [source-diff.md](cli/source-diff.md) |
 | 5.20 | `brain modules` | [modules.md](cli/modules.md) |
 | 5.21 | `brain schedule` | [schedule.md](cli/schedule.md) |

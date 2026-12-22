@@ -45,6 +45,8 @@ Read-only health summary; the first call of every skill.
 } }
 ```
 
+`report_freshness` is the list of eligible reports that [report §5.18.1](report.md#5181-evidence-freshness-0112-7-cc-376-q15) labels stale or unknown, sorted by report ID. Each entry has `id`, `status` (`stale` or `unknown`) and `message`. The human output shows those messages with the report's eligible label. Fresh and withheld reports add no entry.
+
 `skills` (always present, 0059) is the brain's skill pin, defined in §5.28. `status` is exempt from the pin guard, so it reports every state.
 
 `last_log` is the last line of the log, or `null` with none. When the line names a note by its id and the brain withholds that note's title now, the title is shown as the exclusion records leave it (0.21.0, CC-578): a proposal's as eligibility.md §9.4 says, empty when it is held, and any other note's as §6 rule 3's label. With a suppression record that can't be read the title is empty. The rest of the line, and the file in `log/`, stay as written.
