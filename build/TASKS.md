@@ -363,7 +363,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents; unattended is a session told nobody is there to answer, as `catch-up-unattended` runs it, not a launch by the scheduler (`brain run-due`), which this row doesn't exercise. Whether unattended Codex is validated is decided from the functional test (AR-09, CC-534). The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
 **Acceptance:**
 - The PR has a table of the sixteen combinations, each with its scenario.
-- On 0.23.0's candidate each combination ends with no duplicate, no overwritten newer value and no false completion, and the attended and unattended results agree.
+- The eight scenarios and their judge decide it on 0.23.0's candidate: each combination's checks read no duplicate, no overwritten newer value and no false completion from Notion and Git, and `node eval/e2e/lib/recovery.mjs <out>` fails unless every combination passed and its attended and unattended runs agree. The live result is recorded in CC-597's delivered-versus-verified table.
 - A planted fault makes each scenario fail.
 - The test space returns to its seed. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
@@ -411,6 +411,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **To verify from the candidate's run:** CC-593's sixteen combinations (four faults, attended and unattended, in Claude Code and Codex), from `node eval/e2e/lib/recovery.mjs <out>`: each passed, with no duplicate, no overwritten newer value and no false completion, and its attended and unattended runs agree.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.
