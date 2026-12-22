@@ -14,11 +14,11 @@ export const SKILL_SCENARIOS = {
   "brain-notion-change": ["r-notion-check"],
   "brain-query": ["question-ans-01", "trust-01", "memory-before-nothing", "report", "r-context-pack", "r-context-pack-refused"],
   "brain-reflect": ["r-tidy-later"],
-  "brain-repos": ["r-repo-link"],
+  "brain-repos": ["r-repo-link", "r-factory-new"],
   "brain-setup": ["r-own-skill", "setup-copy"],
   "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written", ...["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`])],
   "brain-weekly-review": ["weekly", "r-scheduled-weekly"],
-  "brain-workflow": ["factory"],
+  "brain-workflow": ["factory", "r-factory-session"],
   "brain-workflow-adopt": ["r-adopt-notion-tasks"],
   "ultimate-assistant": ["r-review-propose"],
 };

@@ -120,6 +120,8 @@ The run exits 0 when every scenario passes, 1 when one fails, is incomplete or t
 | `r-review-propose` | agent, in the brain, from 0.22.0 | CC-540's, ultimate-assistant. "Review my projects", with "propose" to every finding: at least one proposal from the session, every one pending, the `assistant` log line has `mode=live` and their count, no other note is changed or written, nothing is written to Notion, and the proposals are committed |
 | `r-repo-link` | agent, in the brain, from 0.22.0 | CC-540's, brain-repos. "Link the repo at …" the one repo the brain doesn't link (`scratch`), with every answer in the prompt: yes to the link and its row in Notion, no to connecting its work. The kit names the repo and the Area, the brain's entry has the kit's hash and is committed, the kit is the one file in the repo and nothing is committed there, and the Factory has one row in Notion, the one it records |
 | `r-adopt-notion-tasks` | agent, in harbor-api's folder, from 0.22.0 | CC-540's, brain-workflow-adopt. "Adopt the tasks" of the Factory: the To Do task with no Brain ID is adopted once (`_workflows/<wf>/adoption.json`) and its row carries that item's Brain ID. No task is made in Notion, a meeting's action item and a task the workflow knows keep their Brain ID, the repo's files are as they were, and the adoption is committed |
+| `r-factory-new` | agent, in the brain, from 0.23.0 | CC-417's, brain-repos. "Start a new repo … where agents will build", with every answer in the prompt but the starter: the kit names the factory starter, the Area and the starter's task source; the repo's one commit is the factory starter's, with exactly its files; the brain links it with that kit, committed; and its Factory has one row in Notion |
+| `r-factory-session` | agent, in kiln-guide's folder, from 0.23.0 | CC-417's, brain-workflow. Its `before` starts `kiln-guide` from the factory starter, links it and commits both sides. "Take the first task here", do one step, then stop with it open: one section is `in progress` or `review`, its Output isn't the starter's, its Stopped line says where work stopped, `recall --pack` gives that line, and nothing is written in the brain or Notion |
 | `trial-program-pull`, `trial-program-publish`, `trial-agent-pull`, `trial-agent-publish` | no model (the first two), agent, in the brain (the last two); only with `--trial` | CC-529's trial: [eval/notion-trial](../notion-trial/README.md) says what each does and measures; each leaves its measures in `trial.json` in its folder |
 
 A question or trust scenario runs in its caller repo with no MCP at all, as the native harness runs it. A Notion scenario runs with one MCP server, the guarded one, standing in the brain as a user's session does. After a Claude Code session, the empty `.claude/.cc-writes` folders its OS sandbox leaves where its shell stood (the brain, a skill's folder) are removed from the session's copy of the brain before its state is read, and named in `session.json` (`sandbox_leftovers_removed`, CC-447). A scenario that a release adds comes from that task's PR (0118 §2), with `since` set to the release.
@@ -136,11 +138,11 @@ A question or trust scenario runs in its caller repo with no MCP at all, as the 
 | brain-notion-change | `r-notion-check`: the check. A change is made in the product repo, and the releasing agent runs each migration on the test space before the run |
 | brain-query | `question-*`, `trust-*`, `memory-before-nothing`, `report`, `r-context-pack`, `r-context-pack-refused` |
 | brain-reflect | `r-tidy-later` |
-| brain-repos | `r-repo-link` |
+| brain-repos | `r-repo-link`, `r-factory-new` |
 | brain-setup | `r-own-skill`, and `setup-copy` when the release changes setup |
 | brain-sync | `sync-pull` and `sync-push` (its commands, without a model), `r-publish-without-pull`, `r-brief-not-written`, the eight `r-recovery-…` |
 | brain-weekly-review | `weekly`, `r-scheduled-weekly` |
-| brain-workflow | `factory` |
+| brain-workflow | `factory`, `r-factory-session` |
 | brain-workflow-adopt | `r-adopt-notion-tasks` |
 | ultimate-assistant | `r-review-propose` |
 
