@@ -176,7 +176,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
 | CC-668 | Move CC-565 to 0.24.0, retire the skills integration workflow and close its issue | this plan, `.github/workflows/`; after #812: `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #811, before 0.23.0's rc.1 | `done` (#814) |
 | CC-669 | Forget a pulled item from answers, reports and packs | `spec/`, `src/`, `tests/`, `docs/setup.md`, `eval/e2e/` | before 0.23.0's rc.1 | `done` (#822) |
-| CC-671 | Delete the retired skills-integration script, schema and helpers | `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #812, before 0.23.0's rc.1 | `in progress` |
+| CC-671 | Delete the retired skills-integration script, schema and helpers | `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #812, before 0.23.0's rc.1 | `done` (#823) |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -564,7 +564,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] `test-macos` keeps its name, so `merge-ready` and the ruleset still read it.
 - [ ] `test-macos` passes on `macos-15-intel` on this PR's head.
 
-### CC-671 · Delete the retired skills-integration script, schema and helpers (CC-668's second part) · `in progress`
+### CC-671 · Delete the retired skills-integration script, schema and helpers (CC-668's second part) · `done` (#823)
 **Release:** 0.23.0
 **Changelog:** development only: the retired skills-integration script, its schema, its examples and its test helpers are deleted, and `task.mjs start` no longer prints a skills-integration line.
 **Decisions:** [0168](../decisions/0168-where-the-product-s-skills-live.md) (the skills are written in this repository); CC-668 (#814), part (2), which this task carries because CC-668 was already `done`.
