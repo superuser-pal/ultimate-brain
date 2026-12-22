@@ -20,6 +20,7 @@ import { loadSchemas } from "../lib/schemas.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
+import { openQuestion, pageKey } from "../lib/weekly-additions.ts";
 import { localDate, readState } from "../lib/weekly-state.ts";
 import { Workspace } from "../lib/workspace.ts";
 
@@ -186,7 +187,7 @@ export const cleanupUndoCommand: Command = {
 
 type TickResult = "applied" | "declined" | "open" | "stale" | "waiting" | "ask" | "undone" | "kept" | "already" | "skipped" | "failed";
 interface TickItem { label: string; ticked: boolean; note: string }
-interface Outcome { label: string; proposal: string | null; result: TickResult; reason?: string; note?: string }
+interface Outcome { label: string; proposal: string | null; result: TickResult; reason?: string; note?: string; expectation?: { question: string; task: string; due: string } }
 
 const labelOrder = (label: string): [number, number] => ["A", "C", "U"].indexOf(label[0]!) === -1 ? [3, 0] : [["A", "C", "U"].indexOf(label[0]!), Number(label.slice(1))];
 
@@ -226,7 +227,18 @@ export const cleanupTicksCommand: Command = {
     const undoLog: LogEntry[] = [];
     const sorted = [...items].sort((a, b) => { const [x, y] = [labelOrder(a.label), labelOrder(b.label)]; return x[0] - y[0] || x[1] - y[1]; });
     const decide = (id: string, action: "approve" | "reject", note?: string) => applyAll(workspace, { decisions: [{ proposal: id, action, decided_at: decidedAt, decided_by: "tick", ...(note === undefined ? {} : { note }) }] }, { now, recordOnly: false });
+    const expectations = entry!.expectations ?? {};
     for (const item of sorted) {
+      const expected = expectations[item.label];
+      if (expected !== undefined) {
+        const saved = { question: expected.question, task: expected.task, due: expected.due };
+        const held = workspace.get(expected.question);
+        if (held === undefined || held.type !== "question" || pageKey(held.attributes.task) !== pageKey(expected.task)) { results.push({ label: item.label, proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: saved }); continue; }
+        if (!openQuestion(held)) { results.push({ label: item.label, proposal: null, result: "already", reason: "ANSWERED", expectation: saved }); continue; }
+        if (!item.ticked && item.note === "") results.push({ label: item.label, proposal: null, result: "kept", expectation: saved });
+        else results.push({ label: item.label, proposal: null, result: attended ? "ask" : "waiting", reason: "EXPECTATION", ...(item.note === "" ? {} : { note: item.note }), expectation: saved });
+        continue;
+      }
       const slot = row[item.label];
       if (slot === undefined) { results.push({ label: item.label, proposal: null, result: "skipped", reason: "UNKNOWN_LABEL" }); continue; }
       const proposal = workspace.get(slot.proposal);

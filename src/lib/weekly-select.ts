@@ -16,6 +16,7 @@ export interface Item {
   recommendation: { action: string; value: unknown; label: string } | null; finding: JudgedFinding | null;
   carried_from?: string;
   proposal_input?: Array<Record<string, unknown>>;
+  expectation?: { question: string; task: string; due: string; check: string };
 }
 export interface Selection {
   week: string; input_hash: string; items: Item[]; queued: Array<{ key: string; category: string; proposal?: string; carried_from?: string }>; counts: Counts; earlier_open: number;
@@ -43,6 +44,7 @@ interface Candidate {
   group_?: { claim: Claim; drafted: Target[]; uncertain: Target[] };
   link?: string;
   input?: Array<Record<string, unknown>>;
+  expectation?: true;
 }
 
 export function selectProblems(input: SelectInput, notes: ReadonlyMap<string, Note>): InputProblem[] {
@@ -108,6 +110,15 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     });
   });
   const carriedKeys = new Set(plan.carry.map((entry) => entry.key));
+
+  (plan.additions?.expectations ?? []).forEach((entry, index) => {
+    const repetition: Repetition = { show: true, because: thisWeek.has(entry.key) ? "this_week" : "due", shown: null, pending: null, evidence_hash: hashOf([entry.question, entry.task, entry.due]) };
+    candidates.push({
+      key: entry.key, part: "A", order: [index === 0 ? -1 : 0.5, index, 0], category: "expectation", repetition, expectation: true,
+      item: { part: "A", key: entry.key, stream: "work", kind: "Expectation", category: "expectation", subject: entry.title, decide: `Did ${entry.check} happen by ${entry.due}?`, targets: [entry.question], recommendation: null, finding: null,
+        expectation: { question: entry.question, task: entry.task, due: entry.due, check: entry.check } },
+    });
+  });
 
   for (const finding of plan.findings) {
     if (!finding.repetition.show || carriedKeys.has(finding.key) || otherRow(finding.repetition.pending)) continue;
@@ -237,6 +248,12 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       continue;
     }
     const again = thisWeek.has(candidate.key);
+    if (candidate.expectation === true) {
+      if (!again && counts.actions + 1 > CAPS.A) { queue(candidate); continue; }
+      if (!again) counts.actions += 1;
+      items.push({ ...candidate.item, n: items.length + 1, because: candidate.repetition.because!, evidence_hash: candidate.repetition.evidence_hash, write: false, proposal: null });
+      continue;
+    }
     const proposal = candidate.carried?.proposal ?? candidate.repetition.pending;
     if (again && proposal === null && candidate.carried === undefined) continue;
     const write = proposal === null;

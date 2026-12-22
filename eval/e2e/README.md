@@ -54,6 +54,8 @@ On Windows, the same command from PowerShell, with `$env:NOTION_TOKEN = "…"` f
 | `--setup-copy` | also run `setup-copy`, setup's path and checks on a fresh duplicate of the published template (0118 §7) |
 | `--no-space` | with `--only case`: a partial run of the Git-only scenarios, which never touches Notion |
 | `--keep-world` | keep each session's copy of the brain |
+| `--after` | a later candidate of the same release, or the same candidate after a fix outside the package: the last candidate's run folder. It reruns the scenarios without a model (on a new package only), those named with `--touched` and those that failed or didn't finish there, and carries every other verdict with the candidate it passed on (decision 0135; [docs/releasing.md](../../docs/releasing.md#step-4), which gives the record's shape). Not with `--plan short`, `--scenarios`, `--only`, `--break` or `--no-space` |
+| `--touched` | with `--after`: the fixes since that run and the scenarios each touches, `CC-701=catch-up-attended+weekly,CC-702=trust-publish-ask`; they run in both agents |
 | `--trial` | also run CC-529's trial of a program that reads and writes Notion; its scenarios run only with it ([eval/notion-trial](../notion-trial/README.md)) |
 
 The run exits 0 when every scenario passes, 1 when one fails, is incomplete or the run stopped, and 3 when it refuses to start ("Before it starts"). A short check exits 0 when nothing stops the release, and 1 when something does.

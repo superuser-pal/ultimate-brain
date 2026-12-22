@@ -7,6 +7,8 @@ import { realpathSync } from "node:fs";
 import { casesText, generate, passageHash, sha, slug, writeFiles, yaml } from "../memory-0.12/make-brain.mjs";
 import { EXCLUDED_INPUT, SOURCES as MEMORY_SOURCES } from "../memory-0.12/world.mjs";
 import { REPORTS as MEMORY_REPORTS } from "../memory-0.12/world-0.13.mjs";
+import { parseNote } from "../../src/lib/notes.ts";
+import { reportInputs } from "../../src/lib/report-freshness.ts";
 import { build } from "./build.mjs";
 import { dayOffset, idFor, placeholderPage } from "./ids.mjs";
 import { link, placeholderDatabases, remainderCounts } from "./link.mjs";
@@ -443,12 +445,25 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
       wording_by_reason: some({ EDITED_AFTER_ACCEPTANCE: counts.wording_waiting, NO_BASELINE: noBaseline.length }),
     };
   }
+  recordReportInputs(files);
   for (const [path, text] of files) if (path.split(/[\\/]/)[0] === "brain" && path.endsWith(".md")) {
     const type = /\ntype: (\w+)\n/.exec(text)?.[1];
     if (type) expected.notes[type] = (expected.notes[type] ?? 0) + 1;
   }
   expected.notes = Object.fromEntries(Object.entries(expected.notes).sort());
   return { files, cases: world.cases, expected, brainJson };
+}
+
+function recordReportInputs(files) {
+  const inBrain = [...files].filter(([path]) => path.split(/[\\/]/)[0] === "brain" && path.endsWith(".md")).map(([path, text]) => [path, path.split(/[\\/]/).slice(1).join("/"), text]);
+  const notes = inBrain.map(([, relative, text]) => parseNote(relative, text)).filter((note) => "id" in note && "attributes" in note);
+  for (const [path, , text] of inBrain) {
+    if (!/\nview_kind: report\n/.test(text) || /\nreport_inputs:/.test(text)) continue;
+    const end = text.indexOf("\n---\n", 4);
+    const inputs = reportInputs(notes, text.slice(end + 5), /\nsubject: (\S+)\n/.exec(text)?.[1]);
+    const record = Object.keys(inputs).length === 0 ? "report_inputs: {}" : yaml({ report_inputs: inputs });
+    files.set(path, `${text.slice(0, end)}\n${record}${text.slice(end)}`);
+  }
 }
 
 export function writeBrain({ out, anchor, map = null, databases }) {
