@@ -403,6 +403,24 @@ A short line with what waits for you, such as `Brain: weekly missed · 3 decisio
 
 When you bring in a document you didn't write, your agent shows what it takes from it in three groups before your yes: facts, the author's conclusions and the author's recommendations. A recommendation never becomes your decision. If a report says "move the launch to April", your brain keeps it as a question, and later answers say "the report recommends…".
 
+### Reports that go out of date, and reports about a person
+
+A report remembers what the notes it cites said when it was written. When one of them changes its facts or its timeline, or a decision it cites is replaced, the report says so at the top, in Notion and when your agent opens it: "Stale: decision dec-7k2m9q4x was superseded. Refresh this report." A typo fixed in a note doesn't count. The report is still there to read; click **Refresh report** or tick **Refresh asked** to have it rewritten. A report written before this check existed says "Can't tell; refresh to track." until its first refresh.
+
+Ask your agent "report on Maria López" or "everything about Acme" for a report about a person or an organisation: who they are, what you agreed, what is open, what they said and when, your last contact, and what the brain doesn't know. It is made in the session, from your notes only, and goes to Documents like any report.
+
+### What else the weekly row tells you
+
+The weekly row can add a few lines of information under Your week. None of them needs a tick, and none changes anything:
+
+- **Loose ends:** "2 Inbox captures still New since 20 Oct", "3 meetings with no Area still waiting for Ready since 28 Oct". Only what has waited a week or more.
+- **Goal with no movement:** one goal, with Planning on, where nothing moved for three weeks: the goal, its projects or their tasks. Next week names another one if there is one. **Goals with no open work** lists up to three goals with no live project and no open task.
+- **Did it happen?** When you told your agent to "track that" Acme signs by 12 November, the week of that date has an Action: "Did Acme signed the contract happen by 12 Nov? (yes / no / not yet)". Ticking it tells your agent to ask you in the session; your answer is recorded there, never by the tick.
+- **Databases in your space:** a database the brain doesn't know ("connect or ignore?") or one that isn't under an Area. Say which in the session; an ignored one isn't named again.
+- **Knowledge upkeep:** a fact that stops being current this week, a note that cites an older version of a document, a note that has grown long. Ask your agent about any of them; nothing is changed on its own.
+
+When there are more lines than fit, the row says how many wait for you in the session.
+
 ### Mail you label in Gmail
 
 Your agent can bring in the emails you label. Your agent needs its own connection to Gmail; if it is missing or signed out, the agent says so.
