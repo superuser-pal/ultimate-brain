@@ -94,7 +94,8 @@ async function computer(context: TestContext, dir: string, notion: Notion): Prom
   context.after(() => rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const bin = join(home, "bin");
   await mkdir(bin);
-  for (const name of ["claude", "brain"]) await writeFile(join(bin, name), "#!/bin/sh\n", { mode: 0o755 });
+  const windows = process.platform === "win32";
+  for (const name of ["claude", "brain"]) await writeFile(join(bin, windows ? `${name}.cmd` : name), windows ? "@echo off\r\n" : "#!/bin/sh\n", { mode: 0o755 });
   return { dir, home, started: [], env: { PATH: `${bin}${process.platform === "win32" ? ";" : ":"}${process.env.PATH}`, UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents"), UB_TEST_NOTION_API: notion.base } };
 }
 
@@ -160,6 +161,7 @@ test("restore drill: a clone on another computer, with no ledger and a create th
 
   const due = await cli(second, ["run-due"], DUE);
   assert.equal(due.code, 0, JSON.stringify(due.json));
+  assert.equal(due.json.data.done, "nothing-scheduled", JSON.stringify(due.json.data));
   assert.equal(second.started.length, 0, "no scheduled run starts on the new computer before you install the schedule there");
   const status = await cli(second, ["status"], DUE);
   assert.deepEqual(status.json.data.schedule.jobs["catch-up"].missed, [], "and none is counted missed");
@@ -174,6 +176,7 @@ test("restore drill: a clone on another computer, with no ledger and a create th
 
   const reinstalled = await cli(second, ["schedule", "install"], MOVED);
   assert.equal(reinstalled.code, 0, JSON.stringify(reinstalled.json));
-  await cli(second, ["run-due"], DUE);
+  const ran = await cli(second, ["run-due"], DUE);
+  assert.equal(ran.json.data.done, "ran", JSON.stringify(ran.json.data));
   assert.equal(second.started.length, 1, "once reconciled and installed here, the schedule runs on this computer");
 });
