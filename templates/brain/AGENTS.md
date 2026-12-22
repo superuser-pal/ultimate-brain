@@ -23,7 +23,7 @@ Each operation has a skill; follow it end to end:
 | link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo | `brain-repos` |
 | track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it | `brain-workflow` |
 | take an existing project's plans and tasks (a Markdown plan, issues, Notion tasks) into a connected workflow | `brain-workflow-adopt` |
-| put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once | `ultimate-assistant`, in this session |
+| put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once; list and do their tasks for the brain | `ultimate-assistant`, in this session |
 | review the structure of your work: what's overdue, stalled, missing a next step or misplaced | `ultimate-assistant` (delegated to the sub-agent: say `report only`) |
 | tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes | `brain-reflect` |
 | review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row ("weekly review"); the rest that waited, the notes that still say a corrected value, or its schedule | `brain-weekly-review` |
@@ -60,6 +60,7 @@ What the user asks for, or settles, goes to one place; place it with "Your struc
 - **No copy outside Notion:** no `TODO.md`, no task lines in a note or a brief; only a memory and a connected folder's own tracker hold such lines. Tasks are read live, never from an earlier session.
 - **A clear request is the yes:** write it, then confirm in one line (`Added to Tasks: Call Sam · Fri 4 Dec · Acme website`). Ask one question naming the choices first when the place is unclear or the request reads two ways (a task or a note; two projects). Several items: one numbered list, one yes.
 - **Offer what is settled, once:** when the user agrees on something or states it as theirs or someone else's, offer its place in one line (`→ Tasks: Send the invoice · Fri 4 Dec. Add it?`). Brainstorming, maybes and your own suggestions aren't settled; a no is final. Unattended runs never offer.
+- **Tasks for the brain** (`ultimate-assistant`; Agent Brain, To Do or Doing, no Factory): after your first reply, read them once; one line after an answer, the list when there was no request. Never unattended.
 
 ## How to reply
 
