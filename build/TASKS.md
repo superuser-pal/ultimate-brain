@@ -163,7 +163,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
-| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
+| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `done` (#818) |
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
@@ -410,7 +410,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - No document presents an unverified combination as supported.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `in progress`
+### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `done` (#818)
 **Release:** 0.23.0
 **Changelog:** The guide explains how to withdraw something from your brain everywhere it went, and how to bring your brain back on another computer without making anything twice.
 **Output:** Guide text and two drills on synthetic brains, built from the commands that exist. A missing step that loses data or leaks text becomes its own task before the release.
