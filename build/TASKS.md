@@ -149,7 +149,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-667 | The reference brain's stale reports carry a record from before the change | `eval/reference-brain/`, `tests/` | after CC-380, before the candidate | `done` (#821) |
 | CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `done` (#802) |
 | CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `done` (#805) |
-| CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `todo` |
+| CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `done` (#824) |
 | U-50 | The factory starter in your next repo | a new repo of yours | after 0.23.0 is released | author's task |
 | CC-473 | Where things go: the contract, the rules block, the migration and the skills | `spec/`, `docs/notion-space-design.md`, `notion/`, `templates/brain/AGENTS.md`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-534 | `todo` |
 | CC-474 | Tasks for the brain | `spec/assistant.md`, `spec/setup.md`, `notion/`, the fork, `eval/e2e/` | after CC-473 | `todo` |
@@ -303,7 +303,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** the code, tests and words for CC-415's contract, nothing it doesn't define: `--starter factory` in `repo new` (0117 §1); `templates/repo/factory/` with exactly the contract's files, and the package's `files` list keeping `templates/repo` (§2); the kit's task source as the contract says, read by the rollup, `brain recall --pack` and `factory read` (§3); the guide lines where `docs/` describes `repo new` and linked repos. Fixtures are synthetic. English only: 0.21.0 translates.
 **Acceptance:** each contract rule has a test named in the PR; tests cover `repo new --starter factory` (every file byte for byte as the contract, the kit valid against its schema), `repo new` with no `--starter` (unchanged), the rollup and `brain recall --pack` on a factory `TASKS.md` with one task open with a Stopped line and one done, and `factory read` on the same file; the guide promises nothing the contract doesn't define; relative links resolve; the Windows CI job passes; `npm test`, `npm run typecheck`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-417 · The factory starter: the skill text, in 0.20.0's fork release (0117 §2, §3) · `in progress`
+### CC-417 · The factory starter: the skill text, in 0.20.0's fork release (0117 §2, §3) · `done` (#824)
 **Release:** 0.23.0
 **Changelog:** When you start a repo with your agent, it offers the factory starter for a repo where agents build.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
