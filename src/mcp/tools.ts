@@ -70,7 +70,8 @@ export const TOOLS: readonly Tool[] = [
     },
     gives: object({
       ...NAMED, summary: text, ...ABOUT, supersedes: listOf(text), historical: yes, source_kind: text, captured: text, facts: FACTS, ...PROJECT,
-      text, sections: listOf(object({ heading: text, words: count, [CONTINUE_FROM]: text }, ["words", CONTINUE_FROM])), partly_withheld: yes, ...PAGED,
+      text, sections: listOf(object({ heading: text, words: count, [CONTINUE_FROM]: text }, ["words", CONTINUE_FROM])), partly_withheld: yes,
+      report_freshness: object({ status: { enum: ["fresh", "stale", "unknown"] }, message: text }, ["status"]), ...PAGED,
     }, ["note_id", "kind", "text"]),
     writes: false,
   },
