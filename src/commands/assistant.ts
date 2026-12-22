@@ -49,6 +49,8 @@ export function readSnapshot(value: unknown, tasksOn: boolean): Snapshot {
   };
   const result: Snapshot = { ...snapshot, as_of: seconds("/as_of", snapshot.as_of) };
   if (snapshot.tasks !== undefined) result.tasks = snapshot.tasks.map((task, index) => ({ ...task, created: seconds(`/tasks/${index}/created`, task.created), last_edited: seconds(`/tasks/${index}/last_edited`, task.last_edited) }));
+  if (snapshot.inbox_captures !== undefined) result.inbox_captures = snapshot.inbox_captures.map((row, index) => ({ ...row, created: seconds(`/inbox_captures/${index}/created`, row.created) }));
+  if (snapshot.goals !== undefined) result.goals = snapshot.goals.map((row, index) => ({ ...row, last_edited: seconds(`/goals/${index}/last_edited`, row.last_edited) }));
   if (snapshot.projects !== undefined) result.projects = snapshot.projects.map((row, index) => ({ ...row, last_edited: seconds(`/projects/${index}/last_edited`, row.last_edited) }));
   assertNoProblems(problems);
   return result;

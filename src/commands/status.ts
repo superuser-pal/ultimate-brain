@@ -9,7 +9,7 @@ import { branchCheck } from "../lib/branch.ts";
 import { buildIndex } from "../lib/index-builder.ts";
 import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { lintBrain } from "../lib/lint.ts";
-import { scanNotes } from "../lib/notes.ts";
+import { compareCodePoints, scanNotes } from "../lib/notes.ts";
 import { shownLogLine } from "../lib/proposal-read.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { isRecord, readJsonInput } from "../lib/input.ts";
@@ -73,6 +73,9 @@ export const statusCommand: Command = {
       agentsMarkdown: await readAgentsMarkdown(brain!.root),
     });
     const viewStale = issues.filter((issue) => issue.rule === "view-stale").map((issue) => issue.path);
+    const reportFreshness = issues.filter((issue) => issue.rule === "report-stale" || issue.rule === "report-freshness-unknown")
+      .map((issue) => ({ id: issue.id!, status: issue.rule === "report-stale" ? "stale" : "unknown", message: issue.message }))
+      .sort((a, b) => compareCodePoints(a.id, b.id));
 
     const notion = readNotion(brain!.config);
     const snapshotPath = args.options["tasks-schema"] as string | undefined;
@@ -111,6 +114,7 @@ export const statusCommand: Command = {
       repos,
       index_stale: currentIndex !== index || issues.some((issue) => issue.rule === "index-stale" && issue.path === "AGENTS.md"),
       views_stale: viewStale,
+      report_freshness: reportFreshness,
       suppressions,
       last_log: lastLog === null ? null : shownLogLine(lastLog, notes, loaded),
       skills,
@@ -133,7 +137,7 @@ export const statusCommand: Command = {
     const shown = attention.warnings.slice(0, 3).map((item) => item.message);
     const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
     const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
-    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : []), ...(input.orphanedTasks === null ? [SENDS_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
+    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : []), ...(input.orphanedTasks === null ? [SENDS_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${reportFreshness.map((entry) => `Report ${String(notes.find((note) => note.id === entry.id)?.attributes.title ?? entry.id)} (${entry.id}): ${entry.message}\n`).join("")}${taskNote === null ? "" : `${taskNote}\n`}` };
   },
 };
 
