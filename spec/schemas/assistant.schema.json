@@ -135,6 +135,31 @@
               },
               "last_edited": {
                 "$ref": "#/$defs/timestamp"
+              },
+              "kind": {
+                "description": "The task's Kind (Task, Question or Risk), null when empty or unmapped (0.23.0, spec/weekly-review.md §17.3). Optional.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "check": {
+                "description": "The check written in a tracked expectation's task text: how to verify it happened (0.23.0, spec/capture-and-review.md §6.4, weekly-review.md §17.3). Optional; null when the task text has none.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -324,6 +349,95 @@
               }
             ]
           }
+        },
+        "inbox_captures": {
+          "description": "The Inbox rows that are captures (not Weekly or Ask rows) with their Brain Status and Created time (0.23.0, spec/weekly-review.md §17.1): read by brain weekly plan for Loose ends. Optional, live only.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "page_id",
+              "brain_status",
+              "created"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "page_id": {
+                "$ref": "#/$defs/pageId"
+              },
+              "brain_status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          }
+        },
+        "goals": {
+          "description": "The Goals rows with their last edited time (0.23.0, spec/weekly-review.md §17.2): read by brain weekly plan for Planning's movement. Optional, live only.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "page_id",
+              "brain_id",
+              "last_edited"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "page_id": {
+                "$ref": "#/$defs/pageId"
+              },
+              "brain_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^gol-[0-9abcdefghjkmnpqrstvwxyz]{8}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "last_edited": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          }
+        },
+        "databases": {
+          "description": "The databases visible in your Notion space (0.23.0, decision 0134 §7, spec/weekly-review.md §17.4): id, title and the parent page id (empty when it has none). Optional, live only.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "parent"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "parent": {
+                "type": "string"
+              }
+            }
+          }
         }
       },
       "allOf": [
@@ -366,6 +480,21 @@
                 {
                   "required": [
                     "meetings_to_review"
+                  ]
+                },
+                {
+                  "required": [
+                    "inbox_captures"
+                  ]
+                },
+                {
+                  "required": [
+                    "goals"
+                  ]
+                },
+                {
+                  "required": [
+                    "databases"
                   ]
                 }
               ]

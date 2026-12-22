@@ -163,7 +163,7 @@ export const weeklyRecordCommand: Command = {
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
     const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
-    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context));
+    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context), current?.weeks[input.plan.week]?.expectations ?? {});
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;
@@ -171,9 +171,10 @@ export const weeklyRecordCommand: Command = {
       if (value === null) delete document.attributes.weekly; else document.attributes.weekly = value;
       workspace.save(note.path, document);
     };
-    for (const line of [...row.A, ...row.C]) setWeekly(line.proposal, input.plan.week);
+    const proposed = [...row.A, ...row.C].filter((line) => line.proposal !== "");
+    for (const line of proposed) setWeekly(line.proposal, input.plan.week);
     for (const id of [...row.queuedCarried, ...row.dropped]) setWeekly(id, null);
-    for (const line of [...row.A, ...row.C]) row.slots[line.label]!.base = baseOf(workspace, line.proposal);
+    for (const line of proposed) row.slots[line.label]!.base = baseOf(workspace, line.proposal);
     const waiting = waitingProposals(workspace, undefined).counts.waiting;
     const { attention } = await collectAttention({
       root: brain!.root, config: brain!.config, env: environment.env ?? process.env, home: environment.homeDirectory ?? homedir(), now,

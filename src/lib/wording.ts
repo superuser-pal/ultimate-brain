@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { lineDiff } from "./diff.ts";
 import { isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import type { Note } from "./notes.ts";
+import { withoutFreshnessLine } from "./report-freshness.ts";
 import { hasReportShape, reportLinks } from "./report-body.ts";
 import { normalizeTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
@@ -65,11 +66,11 @@ export function planWording(workspace: Workspace, asOf: string, pageId: string, 
   if (w.accepted && w.accepted_at === null) { waiting("ACCEPTANCE_UNDATED"); return; }
   if (pending !== undefined) { waiting(pending); return; }
   if (w.accepted && minute(w.page_edited_at) > minute(w.accepted_at!)) { waiting("EDITED_AFTER_ACCEPTANCE"); return; }
+  const markdown = kind === "report" ? withoutFreshnessLine(w.body_markdown) : w.body_markdown;
   if (w.accepted && kind === "report") {
-    const links = reportLinks(workspace, w.body_markdown, true);
-    if (!hasReportShape(w.body_markdown) || links.broken.length > 0) { waiting("INVALID_REPORT_SHAPE"); return; }
+    const links = reportLinks(workspace, markdown, true);
+    if (!hasReportShape(markdown, note.attributes.subject) || links.broken.length > 0) { waiting("INVALID_REPORT_SHAPE"); return; }
   }
-  const markdown = w.body_markdown;
   const n = textHash(markdown); const git = gitBodyOf(note); const g = textHash(git);
   const published = isRecord(note.attributes.notion_published) ? note.attributes.notion_published : {};
   const sn = typeof published["@notion_body"] === "string" ? published["@notion_body"] : undefined;

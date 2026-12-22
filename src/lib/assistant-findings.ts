@@ -40,7 +40,7 @@ const STOP_WORDS = new Set("a an and the of for to in on project de del la el lo
 const ACTIVITY_KINDS = ["task_done", "meeting", "note", "source", "project_note"] as const;
 type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
-export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; factories?: string[]; created: string; last_edited: string }
+export interface TaskRow { page_id: string; title: string; status: string | null; due: string | null; projects: string[]; areas: string[]; factories?: string[]; created: string; last_edited: string; kind?: string | null; check?: string | null }
 export interface ProjectRow { page_id: string; brain_id: string | null; title: string; status: string | null; archived: boolean; last_edited: string }
 export interface AreaRow { page_id: string; brain_id: string | null; title: string; archived: boolean }
 export interface RepoEntry { name: string; rollup?: { target?: { project?: string; area?: string }; counts?: Record<string, number> }; error?: string }
@@ -55,6 +55,9 @@ export interface Snapshot {
   repos: RepoEntry[];
   weekly_rows?: Array<{ page: string; week: string; brain_status: "New" | "Ready" | "Done" }>;
   meetings_to_review?: Array<{ page_id: string; title: string; date: string; areas: string[] }>;
+  inbox_captures?: Array<{ page_id: string; brain_status: string | null; created: string }>;
+  goals?: Array<{ page_id: string; brain_id: string | null; last_edited: string }>;
+  databases?: Array<{ id: string; title: string; parent: string }>;
 }
 
 export interface Recommendation { letter: string; action: string; value: unknown; label: string }
