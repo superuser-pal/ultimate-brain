@@ -175,7 +175,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
 | CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
 | CC-668 | Move CC-565 to 0.24.0, retire the skills integration workflow and close its issue | this plan, `.github/workflows/`; after #812: `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #811, before 0.23.0's rc.1 | `done` (#814) |
-| CC-669 | Forget a pulled item from answers, reports and packs | `spec/`, `src/`, `tests/`, `docs/setup.md`, `eval/e2e/` | before 0.23.0's rc.1 | `in progress` |
+| CC-669 | Forget a pulled item from answers, reports and packs | `spec/`, `src/`, `tests/`, `docs/setup.md`, `eval/e2e/` | before 0.23.0's rc.1 | `done` (#822) |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -536,7 +536,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** after CC-642 moves the skills source into `brain/` (#811, #812), the fork-release integration tracker has nothing left to track. In two parts, as `task.mjs start --resume` allows. (1) This PR: CC-565's row and block in 0.24.0's section, with a Moved line; `.github/workflows/skills-integration.yml` deleted; its PR closes #680, and its body gives the pointer comment for #687. (2) After #811 and #812 are on `main`, since they change the same files: `scripts/skills-integration.mjs`, `tests/skills-integration.test.mjs`, `spec/schemas/skills-integration.schema.json` and its entry in `tests/skills-delivery-schemas.test.ts`, `withBlock` and `parseBlockOf` in `tests/scripts-helpers.mjs`, `task.mjs start`'s skills-integration line and its test in `tests/scripts-task.test.mjs`, removed; `spec/skills-delivery.md` §11 and `docs/releasing.md` say the check is retired. Decisions and HISTORY.md rows that name the issue stay as history.
 **Acceptance:** (1) CC-565 is in 0.24.0's table and section, `todo`, with **Release:** 0.24.0 and a Moved line quoting the author; no workflow under `.github/workflows/` runs `skills-integration.mjs`; the PR says `Closes #680`. (2) No file outside decisions, `build/HISTORY.md` and `CHANGELOG.md` names `skills-integration.mjs`, the schema or the workflow; `task.mjs start` prints no skills-integration line. Both parts: `npm run test:scripts`, `node scripts/task.mjs check` and the leak check pass, and part 2 also `npm test`.
 
-### CC-669 · Forget a pulled item: an email, file, message, event or row taken in from a connected source leaves every answer, report and pack · `in progress`
+### CC-669 · Forget a pulled item: an email, file, message, event or row taken in from a connected source leaves every answer, report and pack · `done` (#822)
 **Release:** 0.23.0
 **Changelog:** You can tell your brain to forget an email, file, message, event or row it pulled from an app, or everything it pulled from one app: it leaves answers, reports and packs, and the next pull doesn't bring it back.
 **Found by:** CC-596 (#818), its "Open for the owner" question 1: switching an app off only stops new reads, and nothing takes out what already came in. The owner decided on 2026-12-22 that this task closes the gap before the release.
