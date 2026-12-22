@@ -49,7 +49,7 @@ const QUESTIONS = {
   ],
 };
 
-test("audit repos lists a repo beside a linked one that nothing maps, and never the linked repo, a Factory's folder, the brain, a plain folder or a link (§5.58.1)", async (context) => {
+test("audit repos lists a repo beside a linked one that nothing maps, and never the linked repo, a Factory's folder, the brain, a plain folder or a link (§5.60.1)", async (context) => {
   const dir = await fixtureCopy(context);
   const code = join(dir, "..", "code");
   await repoFolder(join(code, "acme-api"));
@@ -87,7 +87,7 @@ test("audit repos with no linked repo searches nothing, and the brain beside a l
   assert.deepEqual((await run(dir, ["audit", "repos"])).json.data.unmapped, []);
 });
 
-test("audit questions write writes test-questions.md and nothing else, and read gives the questions back the same (§5.58.2, §5.58.3)", async (context) => {
+test("audit questions write writes test-questions.md and nothing else, and read gives the questions back the same (§5.60.2, §5.60.3)", async (context) => {
   const dir = await fixtureCopy(context);
   assert.deepEqual((await run(dir, ["audit", "questions", "read"])).json.data, { file: false, questions: [] });
   const before = await fingerprint(dir);

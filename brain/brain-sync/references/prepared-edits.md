@@ -1,0 +1,7 @@
+# Prepared project fact edits
+
+When the user asks to prepare a project fact change for Save to brain, check that `brain sync properties` lists Submission ID for the configured, user-controlled Inbox. If the CLI or space lacks this capability, use the existing session proposal flow.
+
+In an attended session, show the project, fact, current value and proposed value on a fresh prepared page. Use the existing pending `update_fact` proposal for exactly that supported change, or create it with `brain proposal new` using eligible evidence. Bind it with `brain proposal bind-receipt <proposal-id> <prepared-page-uuid>`. Commit the preparation before the user clicks. Expose the prepared page's ID as the value the button copies into the Inbox text property **Submission ID**. The receipt carries only the ID. Keep its Brain ID empty and its Brain Status outside Ready. A different edit requires its own prepared page and proposal.
+
+At pull, include the receipt query from brain-sync step 2. At apply, report the receipt result against its prepared edit. Two receipt pages for one submission can yield one applied proposal. If its local baseline has moved, take the conflict to the session. A terminal proposal stays terminal on replay. A receipt with no local binding needs investigation. Never create a binding from an incoming receipt or infer its payload from its title. Leave receipt rows available for replay. If the journal requires a clean working tree, preserve and settle the current brain work before retrying.

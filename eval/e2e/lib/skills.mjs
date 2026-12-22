@@ -16,7 +16,7 @@ export const SKILL_SCENARIOS = {
   "brain-reflect": ["r-tidy-later"],
   "brain-repos": ["r-repo-link"],
   "brain-setup": ["r-own-skill", "setup-copy"],
-  "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written"],
+  "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written", ...["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`])],
   "brain-weekly-review": ["weekly", "r-scheduled-weekly"],
   "brain-workflow": ["factory"],
   "brain-workflow-adopt": ["r-adopt-notion-tasks"],
@@ -61,6 +61,8 @@ export function configuredDatabases(brainJson) {
 }
 
 export const proposalsFrom = (diff, skill) => diff.created.filter((n) => n.type === "proposal" && frontValue(n.text, "source")?.startsWith(`agent:${skill}/`));
+export const REFLECTION_FINGERPRINT = /^(contradiction|stale|merge|promotion|theme):/;
+export const reflectionProposals = (diff) => diff.created.filter((n) => n.type === "proposal" && REFLECTION_FINGERPRINT.test(frontValue(n.text, "fingerprint") ?? ""));
 
 export const approvedBefore = (pristine) => Object.values(pristine ?? {}).filter((n) => n.type === "proposal" && n.status === "approved").map((n) => frontValue(n.text, "target")).filter(Boolean);
 

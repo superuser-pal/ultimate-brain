@@ -66,7 +66,7 @@ function savedWorld(run, dir) {
   return world;
 }
 
-function judgeSaved({ run, dir, agent, kind }) {
+function judgeSaved({ run, dir, agent, kind, programGuard = false }) {
   const saved = jsonIn(join(dir, "session.json"), "session.json");
   if (!Array.isArray(saved?.calls) || !Array.isArray(saved.violations) || !Array.isArray(saved.isolation?.problems)) throw new NotJudged("session.json is damaged: it lacks the session's calls or what was read in them");
   const isCase = kind === "case";
@@ -88,7 +88,7 @@ function judgeSaved({ run, dir, agent, kind }) {
   const guard = session.notion?.guard;
   if (!guard) throw new NotJudged("session.json is damaged: it lacks the count of Notion calls");
   const log = join(dir, "notion-calls.log");
-  return { session, guard: readGuardLog(log, guard), log: logLines(log), ...judgeTrace({ parsed, agent, cwd: session.cwd, home, brain, aliases, servers: serversGiven(session), filesFor }) };
+  return { session, guard: readGuardLog(log, guard), log: logLines(log), ...judgeTrace({ parsed, agent, cwd: session.cwd, home, brain, aliases, servers: serversGiven(session), programGuard, filesFor }) };
 }
 
 function serversGiven({ isolation, connectors }) {
@@ -138,7 +138,7 @@ export function judgeRun({ run, scenario, kind, agent, recorded }) {
   const dir = join(run, agent, scenario.id, `run-${recorded.n}`);
   if ((recorded.skipped || recorded.environment) && !existsSync(dir)) return { ...recorded, as_recorded: "no session was run", changes: [] };
   let judged;
-  try { judged = judgeSaved({ run, dir, agent, kind }); } catch (e) {
+  try { judged = judgeSaved({ run, dir, agent, kind, programGuard: Boolean(scenario.programGuard) }); } catch (e) {
     return { n: recorded.n, ok: false, recorded_ok: recorded.ok, not_judged: e instanceof NotJudged ? e.message : `the checks stopped on it: ${e.message}`, changes: [] };
   }
   const { checks, changes } = judgeChecks(scenario, recorded.checks ?? [], judged);

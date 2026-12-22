@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -12,6 +12,8 @@ import { atLastSync, bodyOf, brainCli, compare, planCounts, planOf, syncedAt, wr
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { prepareReferenceBrain } from "../eval/e2e/run.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
+import { parseNote } from "../src/lib/notes.ts";
+import { reportFreshness } from "../src/lib/report-freshness.ts";
 
 disableGitAutoMaintenance();
 
@@ -128,6 +130,60 @@ test("reference brain (linked): prepared and committed as the end-to-end run doe
   assert.deepEqual(render.data.items.map((i) => `${i.id} ${Object.keys(i.sections ?? {}).join(",")}`), []);
   for (const args of [["index"], ["views"]]) assert.equal(cli(args).status, 0, args[0]);
   assert.equal(git("status", "--porcelain"), "");
+});
+
+const STALE = {
+  "stale-01": { groups: ["facts", "timeline"], words: "project {note} has changed facts and has a changed timeline" },
+  "stale-02": { groups: ["supersession"], words: "decision {note} was superseded" },
+  "stale-03": { groups: ["supersession"], words: "decision {note} was superseded" },
+};
+const staleReports = () => Object.entries(STALE).map(([id, s]) => {
+  const fault = expected.faults.find((f) => f.id === id);
+  const [report, changed] = fault.notes;
+  return { fault: id, report, changed, groups: s.groups, message: `Stale: ${s.words.replace("{note}", changed.id)}. Refresh this report.` };
+});
+
+test("reference brain (linked): each stale-0x report reads stale with the right note and group, and every other report reads fresh (CC-667)", () => {
+  const stale = staleReports();
+  assert.deepEqual(stale.map((s) => s.fault), ["stale-01", "stale-02", "stale-03"]);
+  const notes = tree(brain).filter(([path]) => path.endsWith(".md")).map(([path, text]) => parseNote(path.split(/[\\/]/).join("/"), text)).filter((note) => "id" in note && "attributes" in note);
+  const reports = notes.filter((note) => note.type === "view" && note.attributes.view_kind === "report");
+  assert.ok(reports.length > stale.length);
+  for (const report of reports) {
+    const planted = stale.find((s) => s.report.id === report.id);
+    const freshness = reportFreshness(report, notes);
+    if (planted) assert.deepEqual(freshness, { status: "stale", message: planted.message, changed: [{ id: planted.changed.id, type: planted.changed.id.split("-")[0] === "prj" ? "project" : "decision", groups: planted.groups }] }, planted.fault);
+    else assert.equal(freshness.status, "fresh", report.id);
+  }
+  const bySort = (a, b) => (a.id < b.id ? -1 : 1);
+  const status = brainCli(brain, today, ["status"]);
+  assert.deepEqual(status.data.report_freshness, stale.map((s) => ({ id: s.report.id, status: "stale", message: s.message })).sort(bySort));
+  const lint = brainCli(brain, today, ["lint"]).data.issues.filter((issue) => issue.rule.startsWith("report-"));
+  assert.deepEqual(lint.map((i) => [i.rule, i.id, i.path, i.message]), stale.map((s) => ["report-stale", s.report.id, s.report.path, s.message]).sort((a, b) => (a[1] < b[1] ? -1 : 1)));
+  const read = brainCli(brain, today, ["query", "--read", stale.map((s) => s.report.id).join(",")]).data.notes;
+  assert.deepEqual(read.map((n) => [n.id, n.report_freshness]), stale.map((s) => [s.report.id, { status: "stale", message: s.message }]));
+});
+
+test("reference brain (linked): the render labels each stale-0x report exactly as its seeded Notion body is labelled, so nothing waits to publish (CC-667)", () => {
+  const stale = staleReports();
+  const copy = join(temp("stale-render"), "brain");
+  cpSync(brain, copy, { recursive: true });
+  for (const s of stale) {
+    const file = join(copy, s.report.path);
+    writeFileSync(file, readFileSync(file, "utf8").replace(/\n {2}"@content": \S+/, ""));
+  }
+  const rendered = brainCli(copy, today, ["sync", "render", "--ids", stale.map((s) => s.report.id).join(","), "--preview"]);
+  assert.equal(rendered.ok, true, JSON.stringify(rendered.error));
+  for (const s of stale) {
+    const item = rendered.data.items.find((i) => i.id === s.report.id);
+    const seeded = records.rows.find((r) => r.brain_id === s.report.id);
+    assert.ok(item, s.fault);
+    assert.ok(item.body.startsWith(`${s.message}\n\n## Where it stands\n`), s.fault);
+    assert.equal(item.body.trimEnd(), bodyOf(seeded, placeholderPage).trimEnd(), s.fault);
+    assert.ok(!readFileSync(join(brain, s.report.path), "utf8").includes("Stale: "), `${s.fault}: the label stays out of the Git note`);
+  }
+  assert.deepEqual(expected.link.remainder, []);
+  assert.deepEqual(brainCli(brain, today, ["sync", "render", "--changed", "--preview"]).data.items, []);
 });
 
 test("reference brain (linked): two runs on one anchor give the same bytes on disk", () => {

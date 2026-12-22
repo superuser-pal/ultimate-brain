@@ -19,26 +19,34 @@ test("a commit in the release scripts' tests starts no background git maintenanc
   assert.doesNotMatch(commit.stderr, /maintenance run/);
 });
 
-test("the pre-commit hook refuses a staged edit of a vendored skill file and accepts a whole vendored release (skills-delivery §9.3)", (t) => {
+test("the pre-commit hook refuses a staged hand edit of .agents/skills and accepts a skill edit staged with its rebuilt copy (skills-delivery §9.13)", (t) => {
   const root = mkdtempSync(join(tmpdir(), "ultimate-brain-hook-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ["scripts", "src", "spec", ".githooks", "package.json"]) execFileSync("cp", ["-R", join(source, folder), join(root, folder)]);
+  for (const folder of ["scripts", "src", "spec", ".githooks", "package.json", "brain", "skills-provenance", "snapshot.config.json", ".agents", ".gitattributes"]) execFileSync("cp", ["-R", join(source, folder), join(root, folder)]);
   execFileSync("ln", ["-s", join(source, "node_modules"), join(root, "node_modules")]);
   command(root, ["init", "-q", "-b", "main"]);
   command(root, ["add", "-A"]);
   command(root, ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--no-verify", "-m", "base"]);
   const hook = () => spawnSync("sh", [".githooks/pre-commit"], { cwd: root, encoding: "utf8", env: { ...process.env, HOME: root } });
-  execFileSync("cp", ["-R", join(source, ".agents"), join(root, ".agents")]);
-  command(root, ["add", ".agents"]);
-  const accepted = hook();
-  assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
-  command(root, ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--no-verify", "-m", "vendor"]);
-  const skill = join(root, ".agents", "skills", "brain-howto", "SKILL.md");
-  writeFileSync(skill, `${readFileSync(skill, "utf8")}\nOne more line.\n`);
+  const copy = join(root, ".agents", "skills", "brain-howto", "SKILL.md");
+  writeFileSync(copy, `${readFileSync(copy, "utf8")}\nOne more line.\n`);
   command(root, ["add", ".agents"]);
   const refused = hook();
   assert.equal(refused.status, 1, refused.stdout);
-  assert.match(refused.stderr, /^\.agents\/skills is not a released ultimate-brain-skills snapshot \(file-mismatch: brain-howto\/SKILL\.md\)\. Skills are written in the fork; restore with git checkout -- \.agents\/skills/m);
+  assert.match(refused.stderr, /^\.agents\/skills is not the build of brain\/ \(file-mismatch: brain-howto\/SKILL\.md\)\. Skills are written in brain\/<name>\/: stage your change, then run npm run skills$/m);
+  command(root, ["checkout", "--", ".agents"]);
+  command(root, ["reset", "-q"]);
+  const skill = join(root, "brain", "brain-howto", "SKILL.md");
+  writeFileSync(skill, `${readFileSync(skill, "utf8")}\nOne more line.\n`);
+  command(root, ["add", "brain"]);
+  const stale = hook();
+  assert.equal(stale.status, 1, stale.stdout);
+  assert.match(stale.stderr, /\(manifest differs: integrity\)/);
+  const built = spawnSync(process.execPath, ["--experimental-strip-types", "scripts/skills-snapshot.mjs", "build"], { cwd: root, encoding: "utf8", env: { ...process.env, UB_ROOT: root } });
+  assert.equal(built.status, 0, built.stderr);
+  command(root, ["add", ".agents"]);
+  const accepted = hook();
+  assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
 });
 
 test("the pre-commit hook refuses a commit on a detached HEAD, but not during a rebase (CC-303)", (t) => {

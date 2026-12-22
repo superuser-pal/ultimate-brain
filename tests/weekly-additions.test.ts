@@ -7,7 +7,7 @@ import { area, areaRow, meeting, note, project, projectRow, snapshot, task, worl
 import { runCli } from "../src/cli.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
-import { testPackageRoot } from "./helpers.ts";
+import { agreeAllNotes, testPackageRoot } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 import { configure, homeOf, plan, readText, runWeek, withDatabases } from "./weekly-world.ts";
 
@@ -245,4 +245,29 @@ test("the extra lines count toward the 450 words: what doesn't fit waits for the
   const count = text.split("\n").filter((line) => !line.startsWith("- [ ] ")).join(" ").replace(/\]\([^)]*\)/g, "]").split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
   assert.ok(count <= 450, `${count} words`);
   assert.match(text, /\*\*Not shown:\*\* \d+ more notices? wait/);
+});
+
+test("Memories to review: a count only, in one line, and no line at zero; the plan names no memory, reason or date (CC-544)", async (context) => {
+  const root = await base(context);
+  const none = await plan(root, live(), NOW);
+  assert.equal(none.json.data.additions?.memories, undefined);
+  const write = async (id: string, extra: string) => {
+    const path = join(root, "memories", "2026", "07", `${id}.md`);
+    await import("node:fs/promises").then(({ mkdir }) => mkdir(dirname(path), { recursive: true }));
+    await writeFile(path, `---\nid: ${id}\ntype: memory\ntitle: Synthetic lesson ${id}\nsummary: Synthetic lesson ${id}\nlifecycle: reviewed\nscope: general\nconfidence: verified\norigin: brain\nsources:\n  - agent:brain-query/20260701T090000Z\ncreated: 2026-07-01\nupdated: 2026-07-01\n${extra}---\nLearned in a session.\n`);
+  };
+  await write("mem-wwww0001", "review_on: 2026-11-01\n");
+  await write("mem-wwww0002", "");
+  await write("mem-wwww0003", "review_on: 2026-11-01\nreview_snoozed_until: 2026-11-20\n");
+  await agreeAllNotes(root);
+  await import("node:fs/promises").then(({ mkdir }) => mkdir(join(root, "_runs"), { recursive: true }));
+  await writeFile(join(root, "_runs", "memory-deliveries.json"), JSON.stringify({ version: 1, since: "2026-07-01", memories: { "mem-wwww0001": { loads: { count: 3, last: "2026-10-27" } } } }));
+  const week = await runWeek(root, live(), NOW);
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  const planned = JSON.stringify(week.plan.json.data);
+  assert.equal(week.plan.json.data.additions.memories, 2);
+  for (const secret of ["mem-wwww0001", "mem-wwww0002", "Synthetic lesson", "review_date", "no_delivery", "2026-10-27"]) assert.equal(planned.includes(secret), false, `${secret}: ${planned.slice(Math.max(0, planned.indexOf(secret) - 300), planned.indexOf(secret) + 100)}`);
+  const text = await readText(root, REPORT);
+  assert.match(yourWeek(text), /\*\*Memories to review:\*\* 2\. Say “review my memories” in Claude Code or Codex\./);
+  for (const secret of ["mem-wwww", "Synthetic lesson"]) assert.equal(text.includes(secret), false, secret);
 });

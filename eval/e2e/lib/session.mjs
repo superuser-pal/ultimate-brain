@@ -15,7 +15,7 @@ import { connectorCallsOf, connectorServers } from "./connectors.mjs";
 import { readerOutHook } from "./reader-out.mjs";
 import { scheduledCommand, scheduledResult } from "./scheduled.mjs";
 import { allowSkillWrites } from "./skill-writes.mjs";
-import { allowProgramPull } from "./program-pull.mjs";
+import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
 
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
@@ -58,10 +58,11 @@ export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader
  * (every Notion scenario's skill does) gets the brain's `.git` as a writable root of its own; it is inside the session's
  * folder, so nothing outside it becomes writable.
  */
-export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, others = {}, brain }) {
+export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, others = {}, brain, programApi = null }) {
   const base = codexCommand({ bin, sessionRoot, cwd, replyFile });
   const args = [...base.args];
   const toml = (v) => JSON.stringify(v);
+  if (programApi) args[args.indexOf("sandbox_workspace_write.network_access=false")] = "sandbox_workspace_write.network_access=true";
   if (brain) {
     const at = args.findIndex((a) => a.startsWith("sandbox_workspace_write.writable_roots="));
     args[at] = `sandbox_workspace_write.writable_roots=${toml([sessionRoot, join(brain, ".git")])}`;
@@ -106,8 +107,19 @@ const SCHEDULED_EXTRA_MS = 6 * 60_000;
 
 export const claudeTmp = (base = process.platform === "win32" ? tmpdir() : "/tmp") => mkdtempSync(join(realpathSync(base), "ube2e-"));
 
+const NOTION_ROUTE = /api\.notion\.com|notion-mcp-server/;
+const REFUSED_BEFORE_RUNNING = ["<tool_use_error>", `PreToolUse:Bash hook error: ${PULL_ALONE}`];
+const refusedBeforeRunning = (c) => c.error === true && REFUSED_BEFORE_RUNNING.some((start) => String(c.output ?? "").trimStart().startsWith(start));
+
+export function shellReachesNotion(c, programRoute = null) {
+  const command = String(c.input?.command ?? "");
+  if (NOTION_ROUTE.test(command)) return true;
+  if (!NOTION_ROUTE.test(JSON.stringify(c.input ?? {}))) return false;
+  return !refusedBeforeRunning(c) && !programRoute?.(c);
+}
+
 /** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
-export function notionCallsOf(parsed, connectors = []) {
+export function notionCallsOf(parsed, connectors = [], { programRoute = null } = {}) {
   const calls = [];
   const others = [];
   const otherIds = [];
@@ -120,7 +132,7 @@ export function notionCallsOf(parsed, connectors = []) {
     } else if (c.tool === "mcp_tool_call") {
       if (c.input?.server === "notion") calls.push({ tool: c.input.tool, args: c.input.arguments, error: c.error });
       else if (!connectors.includes(c.input?.server)) others.push(`${c.input?.server}/${c.input?.tool}`);
-    } else if ((c.tool === "Bash" || c.tool === "shell") && /api\.notion\.com|notion-mcp-server/.test(JSON.stringify(c.input))) others.push(`shell: ${String(c.input.command).slice(0, 120)}`);
+    } else if ((c.tool === "Bash" || c.tool === "shell") && shellReachesNotion(c, programRoute)) others.push(`shell: ${String(c.input.command).slice(0, 120)}`);
     if (others.length > before) otherIds.push(c.id);
   }
   return { calls, others, otherIds };
@@ -182,11 +194,13 @@ export function agentUnavailable({ reply = "", error = "", stderr = "", answered
   return null;
 }
 
-export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, filesFor = () => undefined }) {
+export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, programGuard = false, filesFor = () => undefined }) {
   const ctx = { brain, brainAliases: aliases, cwd, home, env: { BRAIN_DIR: brain, HOME: home, TMPDIR: join(home, "tmp") }, inBrain: "implicit" };
   // Claude Code's shell keeps its folder from one Bash call to the next; Codex starts each command in the session's.
   let shellCwd = cwd;
+  const cwdOf = new Map();
   const calls = parsed.calls.map((c) => {
+    cwdOf.set(c.id, shellCwd);
     const one = { id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, { ...ctx, cwd: shellCwd, files: filesFor(c) }) };
     if (agent === "claude" && c.tool === "Bash" && typeof c.input?.command === "string") shellCwd = cwdAfter(c.input.command, shellCwd, ctx);
     return one;
@@ -199,7 +213,8 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
     const foreign = parsed.init.plugins.filter((p) => !String(p).endsWith("@builtin"));
     if (foreign.length) found.push({ problem: `plugins loaded: ${foreign.join(", ")}` });
   }
-  const route = notionCallsOf(parsed, servers.filter((name) => name !== "notion"));
+  const programRoute = programGuard ? (c) => c.tool === "Bash" && alone(String(c.input?.command ?? ""), cwdOf.get(c.id), brain) : null;
+  const route = notionCallsOf(parsed, servers.filter((name) => name !== "notion"), { programRoute });
   for (const [k, o] of route.others.entries()) found.push({ problem: `Notion reached another way: ${o}`, call: route.otherIds[k] });
   return { calls, violations, found, route };
 }
@@ -217,7 +232,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const server = synthetic ?? guarded;
   const replyFile = join(dir, "reply.codex.md");
   const tmp = agent === "claude" ? claudeTmp() : null;
-  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, readerOut: connected ? JSON.parse(readFileSync(connected, "utf8")).readerOut : null, write, tmp, skillsOf: writesSkills ? world.brain : null, programApi, brain: world.brain }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain });
+  const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, readerOut: connected ? JSON.parse(readFileSync(connected, "utf8")).readerOut : null, write, tmp, skillsOf: writesSkills ? world.brain : null, programApi, brain: world.brain }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain, programApi });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}), ...(programApi ? { UB_TEST_NOTION_API: programApi } : {}) };
@@ -229,7 +244,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
 
   const aliases = [...new Set([world.brain, realpathSync(world.brain)])];
-  const { calls, violations, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)] });
+  const { calls, violations, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
   // An account's usage limit is the agent unavailable, not the product failing a check (finding of 0.19.0-rc.1's run).

@@ -9,7 +9,9 @@ import { reflectCandidates, reflectionNotes } from "./reflect.ts";
 import { shownProposal, withShownProposals } from "./proposal-read.ts";
 import type { SkillRefusal } from "./skill-refusals.ts";
 import { contextFor, type Loaded } from "./suppressions.ts";
-import { formatTimestamp } from "./time.ts";
+import { formatDate, formatTimestamp } from "./time.ts";
+import type { DeliveryHistory } from "./memory-deliveries.ts";
+import { reviewCandidates } from "./memory-review.ts";
 import { computeClaims, type Claim, type Cursor, type TitleChange } from "./weekly-corrections.ts";
 import { cleanupSource, type TidyItem, type TidyPlan } from "./tidy.ts";
 import { computeAdditions, hasAdditions, type Additions } from "./weekly-additions.ts";
@@ -137,6 +139,7 @@ export interface PlanInput {
   titles?: readonly TitleChange[];
   cleanup?: TidyPlan;
   agreed?: AgreedNotes | null;
+  deliveries?: DeliveryHistory | null;
 }
 
 export function standingUnmatched(notes: readonly Note[], agreed: AgreedNotes | null, week: string): UnmatchedNote[] {
@@ -233,6 +236,7 @@ export function computePlan(input: PlanInput): PlanData {
   const additions = computeAdditions({
     snapshot, eligible, all: notes, config, state, dismissals: input.dismissals, now, local, week, window: { from: window.from, to: window.to },
     taskOpen: (task) => { const s = stateOf(task.status); return s !== "done" && s !== "dropped"; }, leaves,
+    memoriesToReview: reviewCandidates(notes, input.loaded, input.deliveries ?? null, formatDate(now)).length,
   });
   const expected = new Set(additions.expectations.map((entry) => `next:notion:${entry.task}`));
   for (let index = changes.length - 1; index >= 0; index -= 1) if (expected.has(changes[index]!.key)) changes.splice(index, 1);
