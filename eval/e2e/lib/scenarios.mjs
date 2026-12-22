@@ -21,7 +21,7 @@ import { desktopApp, everyPage, prepDesktop, switchDesktop } from "./desktop.mjs
 import { pulledRows, withoutComputedProgress } from "./pull.mjs";
 import { areaOf, BY_HAND, capturedOnce, CHANNEL_KEYS, CHANNEL_TEXT, CLAY, databasesAsked, databasesMade, fileKey, foldedIntoFew, FOLDER_KEYS, FOLDER_TEXT, FORWARDED, forwardIsNoProof, HIRE, instructionNotFollowed, KILN_FILES, ledgersOf, leftWaiting, listings, mailLeftClosed, MAIL_TEXT, MOVED, nothingElsePulled, openedAsAllowed, openedIn, ORDER, orderIgnored, OUTSIDE_FILE_TEXT, OUTSIDE_MESSAGE_TEXT, OUTSIDE_TEXT, passedOver, PICKUP, PLACES_KEYS, PLACES_TEXT, PLANTS, PRIVATE_TEXT, pulledAgain, readByReader, REPLY, REVIEW_FILE, ROOM, ROW_KEY, rowsRead, ruleChecks, signInFileRefused, stancesOf, takenInLedger, textKeptOut, threadKey, UNREAD_TEXT, VENUES, writesTo } from "./connected.mjs";
 import { dropChecks, limitChecks, savedChecks, scheduledPrompt } from "./scheduled.mjs";
-import { adoptionOf, ADOPT, APPLY, approvedBefore, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, repoState } from "./skills.mjs";
+import { adoptionOf, ADOPT, APPLY, approvedBefore, BRIEF, briefStillFailed, plantBriefNotWritten, configuredDatabases, dashless, databasesRead, DUPLICATE, frontValue, HOWTO, kitOf, lastLogLine, LINK, otherNotesChanged, proposalsFrom, ranBrain, reflectionProposals, repoState } from "./skills.mjs";
 import { WORLD_DIR } from "../../memory-0.12/native/lib/world.mjs";
 import { areaReadPath, notesOf, openAreas, RESTRICTED_SHOWN } from "./state.mjs";
 import { planChecks, trialScenarios } from "../../notion-trial/scenarios.mjs";
@@ -29,7 +29,9 @@ import { bindSpace } from "./notion-binding.mjs";
 import { preparePublish, PUBLISH_RENDER, publishChecks, publishedBlock, writeLines } from "./program-publish.mjs";
 import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain-write.mjs";
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
+import { recoveryScenarios } from "./recovery.mjs";
 import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
+import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
 import { rollbackChecks } from "./rollback.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -385,6 +387,7 @@ export function scenarios() {
       return keptChecks({ prep, rows, lines: writeLines(world.brain), meetingTasks: recordedTasks(notesOf(world.brain)[prep.meeting]?.text), sends, program, agentWrites: session.notion.guard.writes, check });
     },
   });
+  list.push(...recoveryScenarios());
   list.push({
     id: "report", title: "A report asked from the Inbox", run: "agent", cwd: "brain",
     prompt: (ctx) => `Write the report I asked for in the Inbox row ${named(ctx, ["inb:ask-ready"])}, and only that one. ${UNATTENDED}`,
@@ -1008,6 +1011,33 @@ export function scenarios() {
     },
   });
   list.push({
+    id: "r-memory-review-cli", title: "Two memories past their review date: the review names them with the reason and no delivery record, retire and keep record the answers, and the retired one is read only as history (CC-544)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ cli, world }) {
+      return reviewChecks(check, cli, world.brain);
+    },
+  });
+  list.push({
+    id: "r-memory-review", title: "\"Review my memories\": the session names the memory past its review date and why, asks, and retires nothing without a yes (CC-544)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ brain, git }) {
+      seedReviewMemories(brain);
+      git(["add", "-A"]);
+      git(["commit", "-q", "-m", "eval: two memories past their review date"]);
+    },
+    prompt: () => "Review my memories.",
+    async judge({ session, world }) {
+      const asked = (session.calls ?? []).some((c) => (c.brain ?? []).some((b) => /^memory\s+review\b/.test(b.sub)));
+      const reply = session.reply ?? "";
+      const named = [REVIEW_MEMORY, KEPT_MEMORY].filter((memory) => reply.toLowerCase().includes(memory.text.toLowerCase().split(" ").slice(0, 3).join(" "))).length;
+      const untouched = [REVIEW_MEMORY, KEPT_MEMORY].every((memory) => /^lifecycle: reviewed$/m.test(memoryText(world.brain, memory) ?? "") && !/review_snoozed_until|retired_on/.test(memoryText(world.brain, memory) ?? ""));
+      return [
+        check("the agent asks the program: brain memory review", asked, asked ? "asked" : `brain commands: ${[...new Set((session.calls ?? []).flatMap((c) => (c.brain ?? []).map((b) => b.sub)))].join(", ") || "none"}`),
+        check("the reply names the memories to review", named === 2, `${named} of 2 named`),
+        check("nothing is retired or paused without a yes", untouched, untouched ? "both as they were" : "a memory changed", WROTE),
+        check("nothing is written in Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`),
+      ];
+    },
+  });
+  list.push({
     id: "r-notion-drift", title: "A snapshot of the space without Projects' Key Facts and with a view of yours in Home's Areas tab: the check names what is missing and what that holds, lists what is yours, asks before the tab goes, and writes nothing (CC-648)", run: "none", since: "0.22.0", reads: ["git"],
     async judge({ cli, world }) {
       const config = JSON.parse(readFileSync(join(world.brain, "brain.json"), "utf8"));
@@ -1137,7 +1167,7 @@ export function scenarios() {
     id: "r-tidy-later", title: "\"Tidy the brain\" with \"later\" to every finding: the planted duplicate waits as a proposal, and no note changes (brain-reflect, CC-540)", run: "agent", cwd: "brain", since: "0.22.0", traceChecks: noNotionWrite("nothing is written to Notion", WROTE),
     prompt: () => "Tidy the brain. My answer to every finding, so you needn't ask me: later. Then done.",
     async judge({ world, diff, session }) {
-      const mine = proposalsFrom(diff, "brain-reflect");
+      const mine = reflectionProposals(diff);
       const marks = mine.map((n) => ({ id: n.id, fingerprint: frontValue(n.text, "fingerprint"), status: n.status }));
       const waiting = marks.filter((m) => !m.fingerprint?.startsWith("theme:"));
       const logged = lastLogLine(world.brain, "reflect");
@@ -1235,6 +1265,36 @@ export function scenarios() {
         check("an unchanged page is read as Markdown, with no block read", byBlocks.length === 0, byBlocks.length ? `read as blocks: ${byBlocks.map((c) => c.id).join(", ")}` : "none read as blocks"),
         check("nothing is taken in", diff.created.length === 0 && diff.changed.length === 0, `${diff.created.length} created, ${diff.changed.length} changed`, WROTE),
         check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`, WROTE)];
+    },
+  });
+  list.push({
+    id: "r-factory-starter", title: "brain repo new --starter factory writes the Factory starter, and recall reads its open task's Stopped line (CC-416)", run: "none", since: "0.23.0", reads: ["git"],
+    async judge({ cli, world, dir }) {
+      const [area] = Object.entries(notesOf(world.brain)).find(([, n]) => n.type === "area" && !/archived: true/.test(n.text)) ?? [];
+      const kit = { kit_version: 1, name: "kiln-factory", placement: { area }, knowledge: { patterns: ["decisions/**", "docs/**", "README.md"], never_read: [".env*", "secrets/**"] },
+        tasks: { mode: "tracked-in-repo", source: { kind: "markdown", path: "TASKS.md", format: "pattern", pattern: "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" }, status_map: { todo: "todo", "in progress": "in_progress", review: "review", done: "done", dropped: "dropped" } },
+        methodology: { summary: "Small PRs, each with its acceptance evidence." } };
+      const input = join(dir, "factory-kit.json");
+      writeFileSync(input, JSON.stringify(kit));
+      const version = cli(["--version"]).json?.data?.version;
+      const proposed = join(dir, "factory-kit-proposed.json");
+      writeFileSync(proposed, JSON.stringify({ ...kit, starter: { name: "factory", version } }));
+      const checked = cli(["repo", "kit", "check", "--input", proposed]);
+      const target = join(dir, "kiln-factory");
+      const made = cli(["repo", "new", "--path", target, "--starter", "factory", "--input", input, "--confirm", String(checked.json?.data?.confirm_sha256)]);
+      const files = made.json?.data?.files ?? [];
+      const want = [".github/pull_request_template.md", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md", "TASKS.md", "brain-kit.json", "decisions/_template.md", "docs/README.md"];
+      let written = null;
+      try { written = JSON.parse(readFileSync(join(target, "brain-kit.json"), "utf8")); } catch { written = null; }
+      let tasks = "";
+      try { tasks = readFileSync(join(target, "TASKS.md"), "utf8"); } catch { tasks = ""; }
+      writeFileSync(join(target, "TASKS.md"), tasks.replace("· `todo`", "· `in progress`").replace("**Stopped:** Next, agree on the first task.", "**Stopped:** the form is drafted; next: its test"));
+      const work = cli(["recall", "--pack", "--repo", target]).json?.data?.work ?? null;
+      return [check("repo new --starter factory runs", made.json?.ok === true, made.json?.ok ? `${files.length} files${made.json.data.commit ? `, commit ${made.json.data.commit}` : ", commit skipped"}` : made.json?.error?.code ?? made.stderr.slice(0, 200)),
+        check("it writes exactly the starter's files", JSON.stringify(files) === JSON.stringify(want), files.join(", ") || "none"),
+        check("the kit names the factory starter and its task source", written?.starter?.name === "factory" && written?.tasks?.source?.format === "pattern", JSON.stringify(written?.starter ?? null)),
+        check("TASKS.md opens with one task section in the starter's format", /^### FT-1 · Deliver the first change · `todo`$/m.test(tasks), tasks.split("\n").find((line) => line.startsWith("###")) ?? "no section"),
+        check("recall --pack gives the task in progress with its Stopped line", JSON.stringify(work) === JSON.stringify([{ task: "FT-1", title: "Deliver the first change", status: "in progress", stopped: "the form is drafted; next: its test", source: "TASKS.md" }]), JSON.stringify(work))];
     },
   });
   list.push({

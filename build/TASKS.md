@@ -142,13 +142,13 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 |---|---|---|---|---|
 | CC-534 | Plan 0.23.0 after its scope review | this plan, roadmap, decision 0172 | first, after 0.22.0 is released | `done` (#799) |
 | CC-664 | Specify the product-owned skills delivery before moving its source | `spec/skills-delivery.md`, this plan | after CC-534, before CC-642 | `done` (#800) |
-| CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `todo` |
+| CC-642 | The brain's skills move into this repository, and the release publishes the standalone copy | `spec/skills-delivery.md`, `brain/`, `scripts/`, `tests/`, `.agents/skills/`, `AGENTS.md`, `docs/releasing.md` | after CC-534, before any 0.23.0 row changes a skill | `done` (#811) |
 | CC-378 | Contracts for reports, the weekly row and knowledge upkeep | `spec/` | after CC-534 | `done` (#801) |
 | CC-380 | The CLI for those contracts | `src/`, `tests/` | after CC-378 | `done` (#813) |
 | CC-666 | The rest of knowledge upkeep and report freshness: the spec lines, then the CLI | `spec/`, `src/`, `tests/` | after CC-380, before Claude’s release review | `todo` |
-| CC-667 | The reference brain's stale reports carry a record from before the change | `eval/reference-brain/`, `tests/` | after CC-380, before the candidate | `todo` |
+| CC-667 | The reference brain's stale reports carry a record from before the change | `eval/reference-brain/`, `tests/` | after CC-380, before the candidate | `done` (#821) |
 | CC-415 | The factory starter's checks, then its contract | `spec/linked-repos.md`, `spec/memory.md`, the kit schema | after CC-534 | `done` (#802) |
-| CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `todo` |
+| CC-416 | The factory starter: the CLI, its files and the guide lines | `src/`, `tests/`, `templates/repo/factory/`, `docs/` | after CC-415 | `done` (#805) |
 | CC-417 | The factory starter: the skill text | `brain/` | after CC-415 and CC-642 | `todo` |
 | U-50 | The factory starter in your next repo | a new repo of yours | after 0.23.0 is released | author's task |
 | CC-473 | Where things go: the contract, the rules block, the migration and the skills | `spec/`, `docs/notion-space-design.md`, `notion/`, `templates/brain/AGENTS.md`, `src/`, `tests/`, the fork, `eval/e2e/` | after CC-534 | `todo` |
@@ -156,11 +156,11 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-624 | What a finished task taught you, offered at catch-up | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-474 | `todo` |
 | CC-475 | Where things go in a connected folder or a Factory | `spec/linked-repos.md`, `spec/connected-workflows.md`, `src/`, the fork | after CC-473 | `todo` |
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, `brain/` | after CC-642 and coordinated with CC-473 and CC-474 | `todo` |
-| CC-544 | A memory that is unused or past its review date, proposed for retirement | `spec/memory.md`, `spec/weekly-review.md`, `src/`, `tests/`, the fork | after CC-534 and CC-537; contract with CC-378 | `todo` |
+| CC-544 | A memory that is unused or past its review date, proposed for retirement | `spec/memory.md`, `spec/weekly-review.md`, `src/`, `tests/`, the fork | after CC-534 and CC-537; contract with CC-378 | `done` (#815) |
 | CC-545 | A correction repeated across sessions, offered as a rule | — | the author chose existing behavior in 0172 | `dropped` |
 | CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `done` (#807) |
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `done` (#810) |
-| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
+| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `done` (#806) |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `done` (#818) |
@@ -169,7 +169,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review | `todo` |
 | CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `todo` |
-| CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `todo` |
+| CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `done` (#817) |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
@@ -234,7 +234,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 **Design evidence:** Use the existing Git source, snapshot format, package, public repository and release approval. A skill and its CLI dependency can change in one PR. Users still install and recover the same way, without another Notion database, agent tool or skill channel. Require the same built bytes and recovery on macOS and Windows. The candidate runs the delivery and upgrade proof through CC-642.
 **Acceptance:** The contract and this plan alone change. Phase B remains active until CC-642 merges and its implementation requirements carry forward. The new contract specifies the byte-for-byte import, deterministic check and release provenance, identical packaged and standalone snapshot contents, immutable versions and retries, and preservation of the installed pin and rollback. `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-642 · The brain's skills move into this repository, and the release publishes the standalone copy (0168) · `todo`
+### CC-642 · The brain's skills move into this repository, and the release publishes the standalone copy (0168) · `done` (#811)
 **Release:** 0.23.0
 **Changelog:** development only: the brain's skills are written in this repository's `brain/`, and each product release publishes the standalone copy to the public skills repository; nothing changes in a brain.
 **Output:** Implement CC-664's [delivery contract](../spec/skills-delivery.md#912-product-owned-operational-skills-from-cc-642) after it merges, per [0168](../decisions/0168-where-the-product-s-skills-live.md) §4. A skill change is one product PR. **Move:** the fork's `brain/` and `snapshot.config.json` at the commit of the last vendored release, with the checks that guard them (the skills style check, the leak check's coverage, the impact declaration where it still applies), byte for byte, so the first snapshot built here has the vendored release's integrity. **Retire:** `scripts/vendor-skills.mjs`, its tests and the vendored snapshot's never-edited check, replaced by a check that `.agents/skills/` is the build of `brain/`. **Release:** `release.mjs` builds the snapshot from `brain/` and publishes it as a `brain-v` release of the public repository, with its `Integrity:`, `Tarball-SHA256:` and `CLI:` lines, and writes its `brain/` there. A brain's pin keeps the name `ultimate-brain-skills` and its hash. The fork keeps the upstream general skills and its upstream sync. `AGENTS.md`'s Layout and Conventions lines, `docs/releasing.md` and the reviewer's fork-diff rule follow. The CC-638 release for 0.22.0 keeps the existing workflow.
@@ -272,7 +272,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 **Output:** first the spec lines the contracts leave open, then the code and tests for them, before Claude's release review: applying a split (`split_note`, `spec/knowledge-upkeep.md` §1.1) through the existing proposal path; a `brain weekly mark-checked` command that writes the checked-draft mark in `_weekly/state.json` and loses it when the note changes (§2); the audit helpers of 0123 §8, read-only: repos on disk near the linked ones that aren't in the map, and `test-questions.md` written and read back; `report_freshness` in the local server's `read_note`, the same result as `brain query --read` (`spec/cli/report.md` §5.18.1). Fixtures are synthetic. No skill text (CC-642).
 **Acceptance:** each new spec line lands before or with its code; each rule has a test named in the PR; a split applies only from an accepted proposal and keeps every link resolving; the checked mark goes when the note changes; the audit helpers write nothing but `test-questions.md`; `read_note` and `query --read` give the same freshness for a fresh, a stale, an unknown and a withheld report; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-667 · The reference brain's stale reports carry a record from before the change · `todo`
+### CC-667 · The reference brain's stale reports carry a record from before the change · `done` (#821)
 **Release:** 0.23.0
 **Changelog:** development only: the reference brain's stale reports are labelled stale by the CLI.
 **Output:** `eval/reference-brain/` gives the `stale-0x` reports a `report_inputs` record of their cited notes as they were before the change (the decision before its supersession, the budget before its correction), so `lint`, `status` and the render label them stale, and the seeded Notion bodies of those reports carry the label so the linked brain still has nothing to publish. The kept test space changes at its next reseed, which the owner approves then; this task writes nothing to Notion.
@@ -294,7 +294,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 
 **Author answers (2026-12-20).** Heading and statuses — “Use the recommended format and statuses” (`FT-1`-style id, title and backticked status in a level-three heading, with `todo`, `in progress`, `review`, `done` and `dropped`). PR template — “Use that template” (`.github/pull_request_template.md`, Output and Acceptance, one evidence-backed tick per criterion). Connected workflow — “Keep intent in Notion and the detailed plan in TASKS.md” (connected kit with the Notion source and `TASKS.md` in `plan`). Existing repos — “Keep the link flow and document the format”.
 
-### CC-416 · The factory starter: the CLI, its files and the guide lines (0117 §1 to §3) · `todo`
+### CC-416 · The factory starter: the CLI, its files and the guide lines (0117 §1 to §3) · `done` (#805)
 **Release:** 0.23.0
 **Changelog:** `brain repo new --starter factory` starts a repo where agents build, with a task file that says what each task produces, how it is accepted and where work stopped.
 **Moved:** from 0.19.0 to 0.20.0 by [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §8 (2026-11-30): 0.19.0 holds five Notion changes, the author's views and the test setup; this row's rules are unchanged.
@@ -347,13 +347,14 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** first the author's answer on CC-499's numbers: whether the split is worth making. Then, per [0139](../decisions/0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3: one product file holding Write path and Product files and findings, loaded by the skills that write, written by `brain upgrade` (`spec/cli.md` §5.15), with one line in the block pointing to it; during the trial the block keeps both sections as well. A scenario per agent, `since` 0.23.0: a write asked for with no skill loaded ends with `brain index`, `brain views`, `brain lint` and a commit on the working branch. The sections leave the block only in a later commit of this task, after the scenario passes on a candidate in Claude Code and in Codex and the author says so; otherwise the block stays whole and this row closes with its evidence.
 **Acceptance:** the author's answer is in the PR; no commit removes text from the block before the scenario's pass on a candidate and the author's yes are linked in the PR; the product block stays within 2,500 words throughout (0133 §8); CC-499's baseline moves with the change, down or not at all; a brain upgraded during the trial reads the same rules as before; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
-### CC-544 · A memory that is unused or past its review date is proposed for retirement (0144 §7) · `todo`
+### CC-544 · A memory that is unused or past its review date is proposed for retirement (0144 §7) · `done` (#815)
 **Release:** 0.23.0
 **Changelog:** The weekly row shows how many memories are ready for review, and your agent explains why and asks before retiring any.
 **Scope decision (2026-12-20, [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md)):** Weekly shows the count only. Review the reasons and agree in the session. Use 90 days without a delivery with at least that much tracking history, or an explicitly set review date that has passed. No default review date. Pause suggestions for a kept memory for 30 days.
 **Output:** contract first, with CC-378's, then code, per [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 as amended by 0172, using the local delivery count of CC-537. List the private candidate explanations in the agent session. Only a yes in the session retires a memory, by the path in memory.md §6. An unattended run only proposes. A memory younger than the required tracking window cannot qualify through inactivity.
 **CC-563 · Evidence for the contract with CC-378.** Decision 0008 keeps memories out of Notion. Separate missing delivery, overdue dates and archived projects. Recheck the version before retirement and seek fresh agreement after a change. Honor the reminder delay.
 **Acceptance:** the author's answers are in the PR; tests: unused, overdue, both, kept, too new to judge, and a brain with no count file (no line, no failure); a retired memory is no longer recalled and can still be read in an explicit historical read; the row stays within its word cap; a scenario, `since` 0.23.0, in both agents; the Windows CI job passes; `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+**Spec answer (#815, the author, 2026-12-22):** the review covers every memory, `general`, `project`, `area` and `stack`, in Weekly's count and in "review my memories" in the brain's own session: the brain holds them all, so nothing new is revealed. A narrower caller, such as a linked repo's session, still never gains access to memories outside its reach (memory §2.1, §6.5).
 
 ### CC-545 · A correction repeated across sessions is offered as a rule (0144 §7) · `dropped`
 **Release:** 0.23.0
@@ -378,13 +379,13 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.2 and [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md), with CC-485 (same files: build it after CC-485, or in one stack). `scripts/release.mjs` reads the run's `results-<hash>.json`: the package's digest equals the candidate being released; every scenario whose `since` is at or below the version has a verdict for both agents; each verdict is a pass, a result carried from an earlier candidate as 0135 allows, or a reviewed reading under 0083 named on the command line and written into the release commit. Otherwise it stops and names the scenario. `docs/releasing.md` says where the result file is given. A release candidate itself is cut without it.
 **Acceptance:** tests with synthetic result files: all pass (released); one scenario failed; one scenario missing for one agent; a digest of another package; a carried result 0135 allows, and one it doesn't; a reviewed reading named; a release candidate (not checked); `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `todo`
+### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `done` (#806)
 **Release:** 0.23.0
-**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session and on a schedule, and checks that nothing is lost or made twice.
-**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents. The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
+**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session with you and in one told nobody is there to answer, and checks that nothing is lost or made twice.
+**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents; unattended is a session told nobody is there to answer, as `catch-up-unattended` runs it, not a launch by the scheduler (`brain run-due`), which this row doesn't exercise. Whether unattended Codex is validated is decided from the functional test (AR-09, CC-534). The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
 **Acceptance:**
 - The PR has a table of the sixteen combinations, each with its scenario.
-- On 0.23.0's candidate each combination ends with no duplicate, no overwritten newer value and no false completion, and the attended and unattended results agree.
+- The eight scenarios and their judge decide it on 0.23.0's candidate: each combination's checks read no duplicate, no overwritten newer value and no false completion from Notion and Git, and `node eval/e2e/lib/recovery.mjs <out>` fails unless every combination passed and its attended and unattended runs agree. The live result is recorded in CC-597's delivered-versus-verified table.
 - A planted fault makes each scenario fail.
 - The test space returns to its seed. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
@@ -432,10 +433,13 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **To verify from the candidate's run:** CC-593's sixteen combinations (four faults, attended and unattended, in Claude Code and Codex), from `node eval/e2e/lib/recovery.mjs <out>`: each passed, with no duplicate, no overwritten newer value and no false completion, and its attended and unattended runs agree.
 - **CC-596's live item** (owner's decision of 2026-12-21): a fresh agent session, in Claude Code and in Codex, completes the withdrawal drill and the restore drill from the guide alone (docs/setup.md, "Taking something back out of your brain" and "Your brain on another computer", with the brain-howto lines CC-642 carries), on macOS and on Windows, or the system not run is named. The drills' commands are proven on synthetic brains by `tests/withdrawal-drill.test.ts` and `tests/restore-drill.test.ts` in `test`, `test-windows` and `test-macos`; until the session is run, the item is delivered, not verified.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.
+**Live-only checks** (proved only by the candidate's run, so they go in this table):
+- CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
@@ -501,7 +505,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Read the marked traces and distinguish real reads from shell calls that only affect a linked repository. Reuse the read commands for the run, ledger, weekly row, generated report and log. Where a needed read is missing, specify a bounded one before adding it. Update only the skills and guidance that make the faulty call, after CC-642. Preserve restrictions on private notes and source text.
 **Acceptance:** The affected scenarios retain their existing checks and exercise the corrected CLI evidence paths. Scenario checks still flag real direct reads. The candidate reruns unattended catch-up and the resumed-ledger scenario. Guidance cites commands present in the shipped CLI. CI covers macOS and Windows. Script, leak and PR format checks pass.
 
-### CC-661 · Correct the short-check harness false positives and evidence · `todo`
+### CC-661 · Correct the short-check harness false positives and evidence · `done` (#817)
 **Release:** 0.23.0
 **Changelog:** Development only: distinguish guarded Notion publication from direct access, distinguish shell options from a file read, and check the waiting count against the reflect log.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605), `r-program-publish`, `r-pull-refused` and `r-tidy-later`.
