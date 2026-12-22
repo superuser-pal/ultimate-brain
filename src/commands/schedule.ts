@@ -1,21 +1,25 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { access, constants, lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { agentLabel, agentNames } from "../lib/agent-start.ts";
-import type { Command, CommandContext, RunEnvironment, SchedulerProcess, Warning } from "../lib/command.ts";
+import { folderTrust, type FolderTrust } from "../lib/claude-trust.ts";
+import type { Command, CommandContext, RunEnvironment, SchedulerProcess, SetupTokenProcess, Warning } from "../lib/command.ts";
+import { dropRequest, emptyResult, newTestId, readResult, runScheduleTest, testLines, TEST_POLL_MS, TEST_WAIT_MS, writeRequest, type TestResult } from "../lib/schedule-test.ts";
+import { SetupTokenOutput } from "../lib/setup-token-output.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { isRecord } from "../lib/input.ts";
-import { JOB_TABLE } from "../lib/job-table.ts";
+import { JOB_TABLE, jobCost, runsPerMonth } from "../lib/job-table.ts";
 import { readMyRules } from "../lib/my-rules.ts";
 import { runChanges, runChangesLines } from "../lib/run-changes.ts";
 import { workTreeTop } from "../lib/repos.ts";
 import { RUNS_IGNORE, readRunLog, updateRunLog, writeRunLog } from "../lib/run-log.ts";
 import {
-  AGENTS, DAYS, DAY_ORDER, JOBS, JOB_NAMES, RUN_DUE, RUN_DUE_EVERY, entryJson, entryMatches, entryOfJson, isRunDue, labelFor, launchAgentsDir, localAppData,
+  AGENTS, DAYS, DAY_ORDER, JOBS, JOB_NAMES, RUN_DUE, RUN_DUE_EVERY, entryJson, entryMatches, entryOfJson, isRunDue, jobModel, labelFor, launchAgentsDir, localAppData, ownModelOf,
   localEntries, rawPlatform, platformOf, scheduleSetting, slotOf, storedSlot, windowsTasksDir, xml,
   type Agent, type AnyEntry, type Day, type Job, type RunDueEntry, type ScheduleObject, type Slot,
 } from "../lib/schedule.ts";
@@ -33,9 +37,9 @@ const PER_JOB = (root: string) => JOB_NAMES.map((job) => labelFor(root, job));
 
 export const scheduleInstallCommand: Command = {
   name: "schedule install",
-  usage: "brain schedule install [<job>] [--at <HH:MM>[,<HH:MM>…]] [--days <day>[,<day>…]] [--agent claude|codex] [--model <id>] [--max-budget-usd <n>] [--dry-run] [--json]",
+  usage: "brain schedule install [<job>] [--at <HH:MM>[,<HH:MM>…]] [--days <day>[,<day>…]] [--agent claude|codex] [--model <id>] [--job-model <id>|same] [--max-budget-usd <n>] [--dry-run] [--json]",
   summary: "Keep a job's slot in settings.schedule and install this computer's one entry, which runs brain run-due every 15 minutes: a launchd agent on macOS, a Task Scheduler task on Windows, a printed cron line elsewhere. With no job, install from the schedule the brain holds.",
-  options: { at: "string", model: "string", agent: "string", days: "string", "max-budget-usd": "string", "dry-run": "boolean" },
+  options: { at: "string", model: "string", "job-model": "string", agent: "string", days: "string", "max-budget-usd": "string", "dry-run": "boolean" },
   maxPositionals: 1,
   needsBrain: true,
   async run(context) {
@@ -47,7 +51,7 @@ export const scheduleInstallCommand: Command = {
     const scheduler = schedulerFor(context, root);
 
     if (args.positionals[0] === undefined) {
-      if (["at", "model", "agent", "days", "max-budget-usd"].some((option) => args.options[option] !== undefined)) {
+      if (["at", "model", "job-model", "agent", "days", "max-budget-usd"].some((option) => args.options[option] !== undefined)) {
         throw new BrainError("USAGE", "brain schedule install with no job installs the schedule kept in the brain and takes only --dry-run");
       }
       if (current === null) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
@@ -79,10 +83,17 @@ export const scheduleInstallCommand: Command = {
     }
     const model = modelOption ?? (current !== null && agent === current.agent ? current.model : undefined);
     readModel(agent, model);
+    const jobModelOption = args.options["job-model"] as string | undefined;
+    if (jobModelOption !== undefined && jobModelOption !== "same") readModel(agent, jobModelOption, "--job-model");
+    const agentChanged = current !== null && agent !== current.agent;
+    const ownModel = (name: Job): string | null => {
+      if (name === job && jobModelOption !== undefined) return jobModelOption === "same" ? null : jobModelOption;
+      return agentChanged ? null : ownModelOf(current, name);
+    };
+    const ownModelsRemoved = agentChanged ? JOB_NAMES.filter((name) => ownModelOf(current, name) !== null && !(name === job && jobModelOption !== undefined && jobModelOption !== "same")) : [];
 
     const budgetOption = args.options["max-budget-usd"] as string | undefined;
     if (budgetOption !== undefined) {
-      if (job !== "weekly-review") throw new BrainError("USAGE", "--max-budget-usd is for the weekly-review job only");
       if (agent === "codex") throw new BrainError("USAGE", "--max-budget-usd is for Claude Code only: codex exec has no spend ceiling");
       if (!(/^\d+(\.\d+)?$/.test(budgetOption) && Number(budgetOption) > 0)) throw new BrainError("USAGE", "--max-budget-usd needs a positive number, e.g. 3");
     }
@@ -100,16 +111,16 @@ export const scheduleInstallCommand: Command = {
     const next: ScheduleObject = { runner: "system", agent, model: model! };
     for (const other of JOB_NAMES) {
       if (other === job) {
-        next[JOBS[job].key] = storedSlot(slot);
+        next[JOBS[job].key] = storedSlot(slot, ownModel(job));
         continue;
       }
       const otherSlot = current !== null ? slotOf(current, other) : entrySlot(entries, other) ?? "off";
-      if (otherSlot !== null) next[JOBS[other].key] = otherSlot === "off" ? "off" : storedSlot(otherSlot);
+      if (otherSlot !== null) next[JOBS[other].key] = otherSlot === "off" ? "off" : storedSlot(otherSlot, ownModel(other));
     }
     if (current?.pauses !== undefined) next.pauses = current.pauses;
     if (current?.token !== undefined) next.token = current.token;
     const ordered = orderObject(next);
-    const config = budgetOption === undefined ? brain!.config : withWeeklyBudget(brain!.config, Number(budgetOption));
+    const config = budgetOption === undefined ? brain!.config : job === "weekly-review" ? withWeeklyBudget(brain!.config, Number(budgetOption)) : withCatchUpBudget(brain!.config, Number(budgetOption));
     validate(config, ordered);
     const warnings: Warning[] = [];
     const entry = await plan(context, JOB_NAMES.filter((name) => isSlot(slotOf(ordered, name))), agent, warnings);
@@ -120,7 +131,7 @@ export const scheduleInstallCommand: Command = {
     const installed = await scheduler.install(entry, dryRun, context.now);
     if (!dryRun) await bindJobs(root, ordered, context.now);
     warnings.push(...installed.warnings);
-    const data = { ...result(context, job, slot, ordered, entry, installed, dryRun, !dryRun), reinstalled: [] as string[], removed };
+    const data = { ...result(context, job, slot, ordered, entry, installed, dryRun, !dryRun), reinstalled: [] as string[], removed, own_models_removed: ownModelsRemoved };
     return { data, warnings: dedupe(warnings), human: describe(data, dryRun) + (data.cron === null ? "" : `${data.cron.join("\n")}\n`) };
   },
 };
@@ -216,6 +227,11 @@ export const scheduleShowCommand: Command = {
     const values: Record<string, string> = {
       publish: settings.publish === "auto" ? "auto" : "ask",
       max_inputs: String(typeof unattended.max_inputs === "number" ? unattended.max_inputs : 10),
+      catch_up_ceiling: object?.agent === "codex"
+        ? "none with Codex"
+        : typeof unattended.max_usd === "number"
+          ? `Claude Code: ${unattended.max_usd} USD a run (--max-budget-usd)`
+          : "none (Claude Code can have one: --max-budget-usd)",
       weekly_ceiling: object?.agent === "codex"
         ? "Codex: none, its time and judgment budget only"
         : object?.agent === "claude"
@@ -233,6 +249,9 @@ export const scheduleShowCommand: Command = {
         when: fill(words.when), reads: fill(words.reads), writes: fill(words.writes), writes_elsewhere: fill(words.writes_elsewhere),
         never: fill(words.never), ceiling: fill(words.ceiling), off: fill(words.off),
         write_list: [...list.folders, ...list.files, ...(list.agentsStructure ? ["AGENTS.md (its structure block)"] : []), ...list.brainJson.map(([top, keys]) => `brain.json ${top}[].${keys.join("|")}`)],
+        model: object === null ? null : jobModel(object, job),
+        own_model: ownModelOf(setting, job) !== null,
+        cost: jobCost(job, object === null ? null : jobModel(object, job), runsPerMonth(isSlot(slot) ? slot : null)),
       };
     });
     const rules = await readMyRules(context.brain!.root);
@@ -245,12 +264,14 @@ export const scheduleShowCommand: Command = {
         `  May write, elsewhere: ${item.writes_elsewhere}`,
         `  Never: ${item.never}`,
         `  Spending ceiling: ${item.ceiling}`,
+        ...(item.model === null ? [] : [`  Model: ${item.model}${item.own_model ? " (this job's own)" : ""}; cost: ${item.cost.per_run_usd === null ? "not measured yet" : `about ${item.cost.per_run_usd} USD a run${item.cost.per_month_usd === null ? "" : `, ${item.cost.per_month_usd} USD in 30 days`}`}`]),
         `  To turn it off: ${item.off}`,
       ]),
       ...(rules.length === 0 ? [] : ["These rules from My rules apply to every run:", ...rules.map((rule) => `  - ${rule}`)]),
       ...(paused === null ? [] : [`Paused ${paused.until === null ? "until you resume" : `until ${paused.until}`}.`]),
     ];
-    return { data: { jobs, rules, paused }, human: `${human.join("\n")}\n` };
+    const plan = object?.token !== undefined ? "subscription" : "unknown";
+    return { data: { jobs, rules, paused, plan }, human: `${human.join("\n")}\n` };
   },
 };
 
@@ -393,9 +414,167 @@ export const scheduleTokenRemoveCommand: Command = {
   },
 };
 
+const SIGN_IN_INTRO = (store: string) => `This signs your scheduled runs in to Claude Code for a year. Your browser opens: approve access there. There is nothing to copy: the brain keeps the token in the ${store} on this computer.\n`;
+const NOT_READ = "The token couldn't be read from what claude setup-token printed. Copy the token it printed above, then paste it here.\n";
+const NOT_FINISHED = "claude setup-token didn't finish, so nothing was saved. A sign-in you saved before is still the one in use. Run brain schedule sign-in again when you are ready.";
+const FLUSH_MS = 300;
+
+export const scheduleSignInCommand: Command = {
+  name: "schedule sign-in",
+  usage: "brain schedule sign-in [--json]",
+  summary: "In a terminal of your own: run claude setup-token, take the token from what it prints and keep it in this computer's secure store, for scheduled Claude Code runs. One command, nothing to copy.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const root = context.brain!.root;
+    const object = requireObject(context);
+    if (object.agent !== "claude") throw new BrainError("USAGE", "The sign-in is for scheduled Claude Code runs; with Codex, run codex login");
+    const store = storeOf(context);
+    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): scheduled runs use your agent's own sign-in");
+    const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
+    if (!terminal) throw new BrainError("NOT_A_TERMINAL", "Run brain schedule sign-in in a terminal of your own, not through an agent: the token never passes through the session");
+    const env = envOf(context);
+    const platform = platformOf(env);
+    const claude = await which(agentNames("claude", platform === "win32"), env.PATH);
+    if (claude === null) throw new BrainError("AGENT_NOT_FOUND", "No claude on PATH: install Claude Code, then run brain schedule sign-in again");
+    const screen = context.environment.terminalOutput ?? process.stderr;
+    screen.write(SIGN_IN_INTRO(platform === "win32" ? "Credential Manager" : "Keychain"));
+
+    const output = new SetupTokenOutput();
+    let timer: NodeJS.Timeout | null = null;
+    const show = (text: string) => { if (text !== "") screen.write(text); };
+    let code: number | null;
+    try {
+      code = await (context.environment.setupToken ?? systemSetupToken(platform)).run(claude, env, (chunk) => {
+        show(output.push(chunk));
+        if (timer !== null) clearTimeout(timer);
+        timer = setTimeout(() => show(output.flush()), FLUSH_MS);
+      });
+    } catch {
+      code = null;
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      show(output.flush());
+    }
+    if (code !== 0) throw new BrainError("SIGN_IN_NOT_FINISHED", NOT_FINISHED);
+
+    const item = tokenItem(root);
+    let token = output.token();
+    if (token === null || store.save === undefined) {
+      screen.write(NOT_READ);
+      return savedFromPaste(context, object, store, "pasted");
+    }
+    try {
+      await store.save(item, token);
+    } catch (error) {
+      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}. A sign-in you saved before is still the one in use`);
+    } finally {
+      token = null;
+    }
+    return savedToken(context, object, "output", null);
+  },
+};
+
+async function savedFromPaste(context: CommandContext, object: ScheduleObject, store: SecureStore, read: "pasted" | null) {
+  let pasted: PromptResult;
+  try {
+    pasted = await store.prompt(tokenItem(context.brain!.root));
+  } catch (error) {
+    throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft);
+  if (pasted.problem !== null) {
+    throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem as TokenProblem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
+  }
+  return savedToken(context, object, read, copyLeft);
+}
+
+async function savedToken(context: CommandContext, object: ScheduleObject, read: "output" | "pasted" | null, copyLeft: string | null) {
+  const next = orderObject({ ...object, token: TOKEN_NAME });
+  validate(context.brain!.config, next);
+  await writeConfig(context.brain!.root, withSchedule(context.brain!.config, next));
+  const signIn = read !== null;
+  return {
+    data: { name: TOKEN_NAME, state: "saved", setting: next, ...(signIn ? { read } : {}) },
+    warnings: copyLeft === null ? [] : [{ code: "SIGN_IN_COPY_LEFT", message: copyLeft }],
+    human: `Saved. Scheduled Claude Code runs on this computer now sign in with it.${signIn ? ' Back in your chat, say "test my schedule".' : ""}\n`,
+  };
+}
+
+function systemSetupToken(platform: "darwin" | "win32" | "other"): SetupTokenProcess {
+  return {
+    run(claude, env, output) {
+      return new Promise((resolvePromise, reject) => {
+        const child = platform === "darwin"
+          ? spawn("/usr/bin/script", ["-q", "/dev/null", "/bin/sh", "-c", 'stty cols 1000 2>/dev/null; exec "$0" setup-token', claude], { env, stdio: ["inherit", "pipe", "inherit"] })
+          : platform === "win32" && /\.(cmd|bat)$/i.test(claude)
+            ? spawn(env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `""${claude}" setup-token"`], { env, stdio: ["inherit", "pipe", "inherit"], windowsVerbatimArguments: true })
+            : spawn(claude, ["setup-token"], { env, stdio: ["inherit", "pipe", "inherit"] });
+        child.stdout!.setEncoding("utf8");
+        child.stdout!.on("data", (chunk: string) => output(chunk));
+        child.on("error", reject);
+        child.on("close", (code) => resolvePromise(code));
+      });
+    },
+  };
+}
+
+export const scheduleTestCommand: Command = {
+  name: "schedule test",
+  usage: "brain schedule test [--result] [--json]",
+  summary: "Start the brain's agent the way the schedule does, through the computer's scheduler, and say whether it signs in, has its tools, reaches Notion and reaches the backup. It changes nothing. With --result, read the last test's answer.",
+  options: { result: "boolean" },
+  maxPositionals: 0,
+  needsBrain: true,
+  async run(context) {
+    const root = context.brain!.root;
+    const env = envOf(context);
+    const object = requireObject(context);
+    if (!JOB_NAMES.some((job) => isSlot(slotOf(object, job)))) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
+    const answer = (result: TestResult, warnings: Warning[] = []) => ({ data: result, warnings, human: `${testLines(result).join("\n")}\n` });
+    if (context.args.options.result === true) return answer((await readResult(home(context), root)) ?? emptyResult({ id: "", asked: "" }, "scheduler", "none"));
+
+    const request = { id: newTestId(), asked: formatTimestamp(context.now) };
+    const platform = platformOf(env);
+    const emulated = env.UB_LAUNCH_AGENTS_DIR !== undefined || env.UB_WINDOWS_TASKS_DIR !== undefined;
+    if (platform === "other" || emulated) {
+      const result = await runScheduleTest({
+        root, config: context.brain!.config, setting: object, env, request, context: "direct", clock: () => context.now, output: { write: () => undefined },
+        executable: await which(agentNames(object.agent, platform === "win32"), env.PATH), store: storeOf(context),
+        ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
+        ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),
+      });
+      return answer(result, [{ code: "TEST_NOT_THROUGH_SCHEDULER", message: "This test ran from here, not through your computer's scheduler: it shows the sign-in, the tools, Notion and the backup, not that the scheduler starts it." }]);
+    }
+
+    const scheduler = schedulerFor(context, root);
+    const label = labelFor(root, RUN_DUE);
+    if (!(await scheduler.find(label))) throw new BrainError("SCHEDULE_NOT_INSTALLED", 'The schedule isn\'t installed on this computer yet: say "schedule my brain".');
+    await writeRequest(home(context), root, request);
+    try {
+      await scheduler.fire(label);
+    } catch (error) {
+      await dropRequest(home(context), root);
+      const refused = emptyResult(request, "scheduler", "not-started", "not-started");
+      refused.checks["sign-in"].says = messageOf(error);
+      return answer(refused);
+    }
+    const waitMs = Number(env.UB_SCHEDULE_TEST_WAIT_MS ?? TEST_WAIT_MS);
+    const deadline = Date.now() + (Number.isFinite(waitMs) && waitMs >= 0 ? waitMs : TEST_WAIT_MS);
+    for (;;) {
+      const result = await readResult(home(context), root);
+      if (result !== null && result.id === request.id) return answer(result);
+      if (Date.now() >= deadline) break;
+      await sleep(Math.min(TEST_POLL_MS, Math.max(0, deadline - Date.now())));
+    }
+    return answer(emptyResult(request, "scheduler", "waiting", "waiting"));
+  },
+};
+
 export const SCHEDULE_COMMANDS: readonly Command[] = [
   scheduleInstallCommand, scheduleListCommand, scheduleRemoveCommand, scheduleShowCommand, schedulePauseCommand, scheduleResumeCommand, scheduleDismissCommand,
-  scheduleTokenSetCommand, scheduleTokenRemoveCommand,
+  scheduleTokenSetCommand, scheduleTokenRemoveCommand, scheduleSignInCommand, scheduleTestCommand,
 ];
 
 interface EntryPlan {
@@ -403,6 +582,7 @@ interface EntryPlan {
   entry: RunDueEntry;
   command: string[];
   path: string[];
+  trust: FolderTrust | null;
 }
 
 function isSlot(value: Slot | "off" | null): value is Slot {
@@ -433,17 +613,19 @@ async function plan(context: CommandContext, jobs: readonly Job[], agent: Agent,
   }
   const brainBin = await which(windows ? ["brain.cmd", "brain.exe"] : ["brain"], env.PATH);
   if (brainBin === null) throw new BrainError("BRAIN_CLI_NOT_FOUND", "Install the brain command first: npm install -g ultimate-brain.");
-  if (agent === "claude") warnings.push({ code: "FOLDER_TRUST", message: `Open Claude Code in ${root} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` });
+  const trust = agent === "claude" ? await folderTrust(root, env, home(context), windows) : null;
+  if (trust === "not-trusted") warnings.push({ code: "FOLDER_TRUST", message: `Open Claude Code in ${root} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` });
+  if (trust === "unknown") warnings.push({ code: "FOLDER_TRUST", message: `It couldn't be checked whether Claude Code trusts ${root}: open Claude Code there once and accept the trust dialog if it asks, or the scheduled run can't use the brain's allow rules.` });
   if (agent === "codex" && jobs.includes("weekly-review")) warnings.push({ code: "NO_SPEND_CEILING", message: NO_CEILING });
   const path = unique([dirname(brainBin), dirname(process.execPath), dirname(executable)]);
   const entry: RunDueEntry = { brain: root, job: RUN_DUE, every: RUN_DUE_EVERY, agent };
-  return { label: labelFor(root, RUN_DUE), entry, command: [brainBin, "run-due", "--brain", root], path };
+  return { label: labelFor(root, RUN_DUE), entry, command: [brainBin, "run-due", "--brain", root], path, trust };
 }
 
 function result(context: CommandContext, job: Job, slot: Slot, setting: ScheduleObject, entry: EntryPlan, installed: Installed, dryRun: boolean, settingWritten: boolean) {
   return {
     job, label: entry.label, platform: rawPlatform(envOf(context)), path: installed.path,
-    times: slot.at, days: slot.days, agent: setting.agent, model: setting.model, prompt: JOBS[job].prompt, command: entry.command,
+    times: slot.at, days: slot.days, agent: setting.agent, model: jobModel(setting, job), prompt: JOBS[job].prompt, command: entry.command, trust: entry.trust,
     setting, setting_written: settingWritten, written: installed.written, replaced: installed.replaced, loaded: installed.loaded, cron: installed.cron, dry_run: dryRun,
   };
 }
@@ -521,6 +703,7 @@ interface Scheduler {
   pathOf(label: string): Promise<string | null>;
   remove(label: string): Promise<{ path: string | null; removed: boolean }>;
   list(): Promise<Array<{ label: string; path: string; entry: AnyEntry }>>;
+  fire(label: string): Promise<void>;
 }
 
 function schedulerFor(context: CommandContext, root: string): Scheduler {
@@ -570,6 +753,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
     },
     find: (label) => exists(fileOf(label)),
     pathOf: async (label) => fileOf(label),
+    fire: (label) => runner.launchctl(["kickstart", `${uid}/${label}`]),
     async remove(label) {
       const file = fileOf(label);
       if (!(await exists(file))) return { path: file, removed: false };
@@ -623,6 +807,9 @@ function taskScheduler(context: CommandContext, root: string): Scheduler {
     },
     find: (label) => exists(copyOf(label)),
     pathOf: async (label) => copyOf(label),
+    fire: async (label) => {
+      await runner.powershell(["$ErrorActionPreference = 'Stop'", `Start-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(label)}`].join("\n"));
+    },
     async remove(label) {
       const copy = copyOf(label);
       const hadCopy = await exists(copy);
@@ -674,6 +861,7 @@ function cron(root: string): Scheduler {
     },
     find: async () => false,
     pathOf: async () => null,
+    fire: async () => { throw new Error("cron lines are yours"); },
     remove: async () => ({ path: null, removed: false }),
     list: async () => [],
   };
@@ -767,6 +955,12 @@ function withSchedule(config: Record<string, unknown>, schedule: ScheduleObject)
   return { ...config, settings: { ...settings, schedule } };
 }
 
+function withCatchUpBudget(config: Record<string, unknown>, budget: number): Record<string, unknown> {
+  const settings = isRecord(config.settings) ? config.settings : {};
+  const unattended = isRecord(settings.unattended) ? settings.unattended : {};
+  return { ...config, settings: { ...settings, unattended: { ...unattended, max_usd: budget } } };
+}
+
 function withWeeklyBudget(config: Record<string, unknown>, budget: number): Record<string, unknown> {
   const settings = isRecord(config.settings) ? config.settings : {};
   const weekly = isRecord(settings.weekly) ? settings.weekly : {};
@@ -794,10 +988,10 @@ function readJob(value: string | undefined): Job {
   return value as Job;
 }
 
-function readModel(agent: Agent, model: string | undefined): void {
-  if (model === undefined) throw new BrainError("USAGE", `--model needs a full ${agent === "claude" ? "Claude model id, e.g. claude-sonnet-5-5" : "Codex model name"}: a schedule pins its model (decision 0051)`);
+function readModel(agent: Agent, model: string | undefined, option = "--model"): void {
+  if (model === undefined) throw new BrainError("USAGE", `${option} needs a full ${agent === "claude" ? "Claude model id, e.g. claude-sonnet-5-5" : "Codex model name"}: a schedule pins its model (decision 0051)`);
   if (!/^[a-z0-9][a-z0-9.-]*$/.test(model) || (agent === "claude" && !/^claude-[a-z0-9][a-z0-9.-]*$/.test(model))) {
-    throw new BrainError("USAGE", `--model needs a full ${agent === "claude" ? "Claude model id, e.g. claude-sonnet-5-5, never an alias like sonnet" : "Codex model name"}: a schedule pins its model (decision 0051)`);
+    throw new BrainError("USAGE", `${option} needs a full ${agent === "claude" ? "Claude model id, e.g. claude-sonnet-5-5, never an alias like sonnet" : "Codex model name"}: a schedule pins its model (decision 0051)`);
   }
 }
 

@@ -39,6 +39,15 @@ export interface ScheduleFacts {
   latestLocal: (Run & { job: Job }) | null;
   lineFailures: Record<Job, { failed: number; failures: string } | null>;
   reviews?: Array<{ job: Job; run: string; slot: string; paths: string[] }>;
+  offer?: boolean;
+}
+
+export const OFFER_AFTER_CATCH_UPS = 3;
+
+export async function scheduleOffered(root: string, config: Record<string, unknown>): Promise<boolean> {
+  if (scheduleSetting(config) !== null) return false;
+  if ((await logLinesOf(root, "upgrade")).length > 0) return true;
+  return (await logLinesOf(root, "catch-up")).filter((line) => line.pairs.mode !== "unattended").length >= OFFER_AFTER_CATCH_UPS;
 }
 
 const OP: Record<Job, string> = { "catch-up": "catch-up", "weekly-review": "weekly" };
@@ -121,5 +130,6 @@ export async function scheduleFacts(root: string, config: Record<string, unknown
     latestLocal,
     lineFailures,
     reviews: (await openReviews(root).catch(() => [])).map(({ review, waiting }) => ({ job: review.job, run: review.run, slot: review.slot, paths: waiting })),
+    offer: await scheduleOffered(root, config).catch(() => false),
   };
 }

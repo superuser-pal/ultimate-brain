@@ -69,6 +69,12 @@ export interface RunEnvironment {
   runDueHold?: (point: "stale-lock-seen" | "due-found") => Promise<void>;
   terminal?: boolean;
   stdin?: InputSource;
+  setupToken?: SetupTokenProcess;
+  terminalOutput?: OutputWriter;
+}
+
+export interface SetupTokenProcess {
+  run(claude: string, env: NodeJS.ProcessEnv, output: (chunk: string) => void): Promise<number | null>;
 }
 
 export interface InputSource {

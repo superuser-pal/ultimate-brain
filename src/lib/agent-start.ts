@@ -15,6 +15,7 @@ export interface AgentCommandInput {
   model: string;
   prompt: string;
   budget?: number;
+  deny?: readonly string[];
   limits: string;
   folders: string[];
 }
@@ -23,7 +24,7 @@ export function agentCommand(input: AgentCommandInput): string[] {
   if (input.agent === "claude") {
     return [
       input.executable, "-p", input.prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)]),
-      "--permission-mode", "dontAsk", "--settings", input.limits, "--add-dir", ...input.folders,
+      "--permission-mode", "dontAsk", "--settings", input.limits, ...(input.deny === undefined ? [] : ["--disallowedTools", ...input.deny]), "--add-dir", ...input.folders,
     ];
   }
   return [
@@ -65,7 +66,7 @@ export interface AgentRun {
   agent: Agent;
   command: string[];
   root: string;
-  job: Job;
+  job: Job | "test";
   slot: string;
   runId: string;
   folder: string;
