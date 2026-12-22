@@ -75,7 +75,7 @@ Decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brai
 
 Apply [the product design principles](design-principles.md) (0104), and record applicable [Windows acceptance follow-up](#windows-acceptance-follow-up) before closing the release. Pending manual testing is a warning; the release gates below remain in force.
 
-The order of decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §6, from 0.19.0 on. The end-to-end run of step 3 replaces 0082's 15-case smoke run, and a failure is no longer released on 0083's reviewed reading (0118 §9). Steps 2, 3 and 5 run in the main checkout (`~/GitHub/ultimate-brain`, on a clean `main`). The run writes only outside it: in its `--out` folder and in the test space's state folder. The commands are written for macOS; on Windows each one runs from PowerShell, with `$env:NOTION_TOKEN = "…"` in place of `NOTION_TOKEN=…` and the paths written for Windows (`$HOME\…`). CI runs the run's and the reset's scripts on Windows against a made-up Notion; the live runs so far were made from macOS.
+The order of decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §6, from 0.19.0 on. The end-to-end run of step 3 replaces 0082's 15-case smoke run, and a failure is released on 0083's reviewed reading only as [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.2 keeps it: named at step 5 with `--reading`, and written into the release commit. Steps 2, 3 and 5 run in the main checkout (`~/GitHub/ultimate-brain`, on a clean `main`). The run writes only outside it: in its `--out` folder and in the test space's state folder. The commands are written for macOS; on Windows each one runs from PowerShell, with `$env:NOTION_TOKEN = "…"` in place of `NOTION_TOKEN=…` and the paths written for Windows (`$HOME\…`). CI runs the run's and the reset's scripts on Windows against a made-up Notion; the live runs so far were made from macOS.
 
 <a id="which-check-a-release-gets"></a>
 
@@ -168,9 +168,9 @@ On macOS the run keeps the Mac from idle-sleeping while it lives (`caffeinate -i
 
 The whole run takes about 1.8 hours of wall time. Add `--setup-copy` only when the release changes setup (spec/setup.md, the setup skill or the template's First things first; 0118 §7): setup's scenario then runs on one fresh duplicate of the published template, made once on the candidate and trashed after. No other copy is made.
 
-*Reading it.* Exit 0 means every scenario passed in both agents: go to step 5. Exit 1 means at least one failed: step 4. The results are `results-<hash>.md` and `.json` in `--out`, one per package hash: every scenario with its verdict per agent, every run's checks, each failure with the state it read, and what is reported. The no-file-read and isolation checks (spec/eligibility.md §12) run on every agent session and are part of each scenario's verdict. **Reported, never a gate:** memory-0.12's scorer, with CC-413's `LEADS_ABSENT` rule and the CC-223 denial cue; `--memory-native`, the native harness on the same package; and a scenario on a package older than the version it blocks from (`blockingSince`): `memory-before-nothing` blocks from 0.19.0, and on an older package it is listed only. Keep the run folder: nothing of it is committed, and [the history file](#the-history) is written from it.
+*Reading it.* On a release's first candidate, which always gets the whole run (0135 §1), exit 0 means every scenario passed in both agents: go to step 5. On a later candidate, run with `--after` ([step 4](#step-4)), exit 0 means every scenario of the plan has a pass in each agent, either on this candidate or carried from the earlier candidate its verdict names, and that no fix since then touches a carried one: go to step 5. Exit 1 means at least one failed, or a scenario that had to run again didn't: step 4. The results are `results-<hash>.md` and `.json` in `--out`, one per package hash: every scenario with its verdict per agent, every run's checks, each failure with the state it read, and what is reported. The no-file-read and isolation checks (spec/eligibility.md §12) run on every agent session and are part of each scenario's verdict. **Reported, never a gate:** memory-0.12's scorer, with CC-413's `LEADS_ABSENT` rule and the CC-223 denial cue; `--memory-native`, the native harness on the same package; and a scenario on a package older than the version it blocks from (`blockingSince`): `memory-before-nothing` blocks from 0.19.0, and on an older package it is listed only. Keep the run folder: nothing of it is committed, and [the history file](#the-history) is written from it.
 
-`release.mjs` doesn't read the results file, so never run step 5 before the run has passed on the candidate. A check of the results file by `release.mjs` is a follow-up, not built.
+`release.mjs` reads the results file at step 5 (rule 13), and refuses the release without it: keep the run folder, and give it there with `--results`.
 
 *e. The package itself,* from 0.21.0 on, on macOS and on Windows, with the same command, from a checkout of the candidate's tag:
 
@@ -206,7 +206,34 @@ On Windows, the same options with the paths and the token of step 3's command. I
 
 **The list.** Any other failure doesn't stop the release. Add one comment per release to [the list, issue #605](https://github.com/superuser-pal/ultimate-brain/issues/605), with a line for each failure: its scenario, its package (version and hash) and the state it read. The results give each line in that form. The issue is public: take out every Notion id, link, local path and account name first. CC-534 triages the list before 0.23.0's first candidate: each line becomes a task of 0.23.0 or is closed with its reason (0144 §4).
 
-*After the whole run.* Each failure is a task in the same release, named by its scenario and the state it read. Once it is merged, cut the next candidate (`0.19.0-rc.2`) and do step 3 again on it (part *a* only for a migration step the fix changed). A failure is never released on a reading, and running the same package again doesn't count: it has the same hash and the same results.
+*After the whole run* (decision [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md), from 0.23.0). Each failure is a task in the same release, named by its scenario and the state it read. A failure is never released on a reading, but for 0083's: a scorer's miss read reply by reply, named at step 5 with `--reading` (rule 13). Once its fix is merged, cut the next candidate (`0.23.0-rc.2`) and do step 3 on it (part *a* only for a migration step the fix changed), but the run itself takes three sets, not the whole run (0135 §2):
+
+- every scenario without a model;
+- every scenario a fix since the last candidate touches: one that runs a skill, a command or a part of the run the fix changed. Name each before the run, with the fix it follows; it runs in both agents;
+- every scenario that failed or didn't finish on the last candidate, in the agent where it did.
+
+Give the runner the last candidate's run folder and the touched scenarios, each after its fix:
+
+```sh
+NOTION_TOKEN=… node eval/e2e/run.mjs --package 0.23.0-rc.2 --out ~/ub-e2e-runs/0.23.0-rc.2 \
+  --after ~/ub-e2e-runs/0.23.0-rc.1 --touched CC-701=catch-up-attended+weekly,CC-702=trust-publish-ask \
+  --claude-config ~/ub-assess-agents/claude --codex-home ~/ub-assess-agents/codex
+```
+
+On Windows, the same options with the paths and the token of step 3's command. The runner reads the last candidate's `results-<hash>.json`, adds its failed and unfinished scenarios and the ones without a model to those you name, and runs them by the plan's pass rules: a trust scenario still runs three times and passes at 3 of 3. Every other verdict is carried. It refuses (exit 3) a first candidate (`-rc.1`) given `--after`, a folder whose record isn't a whole run's (a part of a run, a short check), a record of another plan or another release, and a candidate that doesn't come after the one it follows.
+
+**The release's record** is the latest candidate's `results-<hash>.json` (and its `.md`), in its `--out`: it holds every scenario, not only those that ran. In the JSON, beside what step 3 lists:
+
+- `whole: true`: a whole run's record, the first candidate's or one carried forward; a run narrowed by `--scenarios`, `--only`, `--no-space` or `--break` has `whole: false` and carries nothing;
+- `after`: `{ "version", "hash", "results" }` of the candidate's record it continued, and `touched`: `{ "<task>": ["<scenario>", …] }`, the fixes and the scenarios each touches, as named;
+- per scenario and agent, a verdict with `carried_from: { "version", "hash" }` passed on that earlier candidate and was not run again; a verdict without it was judged on this record's own package (`identity.package`). A carried verdict keeps the candidate it was judged on, through every later candidate;
+- a scenario that had to run again and didn't (named, or failed before) is `incomplete`, never carried.
+
+The release passes when each scenario has passed in each agent on the latest candidate it ran on, and no fix after that candidate touches it (0135 §3). Keep every candidate's run folder.
+
+**A fix outside the package** (the runner, its checks, the reference brain) leaves the package's hash as it was, so it needs no new candidate (0135 §5): once it is merged, run the same candidate again with `--after` its own last run folder and a new `--out`, naming with `--touched` every scenario the fix touches. Its failed and unfinished scenarios run with them; the scenarios without a model don't, since the package didn't change. 0.19.0-rc.5's rerun after CC-483 was one. Running the same package again with nothing changed counts for nothing: the runner refuses `--after` on the same hash without `--touched`.
+
+A fault a fix brings into a scenario nobody named is found only by a later whole run: name generously, and the scenarios without a model run on every new candidate.
 
 *When the failure is a check's misreading.* Fix the check in its task, then read the saved run again with it: `node eval/e2e/rejudge.mjs <the run's folder>`, with no session and no call to Notion ([what it judges and what it keeps as recorded](../eval/e2e/README.md#judge-a-saved-run-again)). The new reading is evidence that the fix does what it should. It clears nothing: the scenario still runs on the next candidate.
 
@@ -217,9 +244,11 @@ On Windows, the same options with the paths and the token of step 3's command. I
 ```sh
 cd ~/GitHub/ultimate-brain
 git pull
-git log --oneline v0.19.0-rc.1..HEAD    # prints nothing: main is still the candidate's commit
-node scripts/release.mjs 0.19.0
+git log --oneline v0.23.0-rc.2..HEAD    # prints nothing: main is still the candidate's commit
+node scripts/release.mjs 0.23.0 --results ~/ub-e2e-runs/0.23.0-rc.2
 ```
+
+`--results` gives the candidate's record (rule 13): a run folder or the file in it. For the whole run, one: the latest candidate's `results-<hash>.json`, which holds every scenario. For a short check, one per run the release used, oldest first: the first candidate's `short-check-<hash>.json`, then each part after it.
 
 When `git log` prints a commit, something merged after the candidate: go back to step 2 with a new candidate.
 
@@ -237,6 +266,7 @@ When `git log` prints a commit, something merged after the candidate: go back to
 10. The version is not lower than the release of any `done` task on `main` whose release has no dated section in CHANGELOG.md yet, a task whose `**Changelog:**` starts `development only` aside: that work would ship in this version under the wrong number (F-0001). The refusal names the tasks. `--allow-partial "<reason>"` releases anyway; the release commit's message then carries the reason and the tasks it leaves out, and a dry run says the same.
 11. Some task row on `HEAD`, in build/TASKS.md or build/HISTORY.md, has `**Release:**` this version (for a prerelease, its release: `0.4.0-rc.1` counts the rows of `0.4.0`); a `dropped` row doesn't count. Otherwise: `no task has **Release:** <version>; merge its PR first`. On 2026-11-07, 0.10.1 was published while its only task was still on its branch, with an empty CHANGELOG section and nothing new in it (#250). `--dry-run` refuses it too.
 12. The comment baseline (decisions [0126](../decisions/0126-code-carries-no-comments.md), [0132](../decisions/0132-every-release-lowers-the-comment-baseline.md)), compared with the last stable release tag reachable from `HEAD`: no file's count is higher than there, and a planned release (x.y.0, and its candidates) holds fewer comments in total, unless it holds none. A patch only may not raise a count. A tag with no baseline passes. `node scripts/comments.mjs release <version>` runs this rule alone.
+13. From 0.23.0 on, the release has its check's verdict (decisions [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.2, [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4, [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md)), given with `--results`. `HEAD` carries a candidate's tag (`v0.23.0-rc.N`; the highest when there are several), and the record is that candidate's: its version, and its package hash, which `release.mjs` reads from the candidate npm serves (`npm pack`). The kind of record is the release's [check](#which-check-a-release-gets), and one is never taken for the other: for 0.23.0, a whole run's `results-<hash>.json` (`whole: true`, not refused, stopped or a planted break), where every scenario whose `since` is at or below the version has, in each agent it runs in, a pass judged on this package or one carried as 0135 allows (from an earlier candidate of the same release; a scenario without a model only from the same package; never one a fix in `touched` names). A scenario added later, one reported until a later release (`blockingSince`) and a conditional one the run skipped (`setupCopy`, `trial`, a seed's missing captures) need none. For 0.24.0, the short check's records, where nothing stops the release on the latest candidate each of the plan's scenarios ran on. Otherwise the refusal names each scenario and agent. A verdict that failed may still release on 0083's reviewed reading, named per scenario with `--reading "<scenario>[/<agent>]=<where the reading is recorded>"` (no local path: the line goes into the commit): never an unfinished or carried verdict, nor a run with a no-file-read or isolation failure (0083 §1.4), and a reading that names no failed verdict is refused. The release commit's message names the record and each reading. A candidate is cut without a verdict; a version with no check in the table (a patch, 1.0.0) gets a warning, and its check is read by hand.
 
 Then it sets the version, writes the CHANGELOG section from the task rows (`- <id> (#N): <text>`, in build/TASKS.md order; from 0.9.0 the section ends with `Skills: <snapshot> <version> (<integrity>)`), commits `0.4.0`, tags `v0.4.0`, publishes and pushes the commit and tag. The release commit comes from no PR, so it has no `merge-ready` status: the push goes through the ruleset's admin bypass, and `git push` says it bypassed the rule. Check with `npm view ultimate-brain version`.
 
@@ -256,7 +286,7 @@ For a candidate, add `--prerelease`. `npm run test:package`, which `release.mjs`
 
 - **patch:** fixes only. **minor:** new commands, skill changes, new template rules. Stay below 1.0.0 until v1 is declared stable.
 - **A candidate:** `node scripts/release.mjs 0.3.0-rc.1` publishes on the `next` tag, never `latest`.
-- **Flags:** `node scripts/release.mjs <version> [--dry-run] [--allow-partial "<reason>"]`, in any order. `--dry-run` runs every check and prints the CHANGELOG section, and changes nothing.
+- **Flags:** `node scripts/release.mjs <version> [--dry-run] [--allow-partial "<reason>"] [--results <file or folder>]… [--reading "<scenario>[/<agent>]=<record>"]…`, in any order. `--dry-run` runs every check and prints the CHANGELOG section and the verdict lines, and changes nothing.
 
 **6. The published template, then the author's own space and brain**, after a full release (not a candidate) is published (0118 §6 step 6).
 

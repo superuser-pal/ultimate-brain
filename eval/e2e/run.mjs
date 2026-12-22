@@ -23,6 +23,7 @@ import { planCounts } from "../reference-brain/link.mjs";
 import { prepInterruptedRun, prepLastRun, prepTasksNotMade, runRecords } from "./lib/ledger.mjs";
 import { pinSkills } from "./lib/own-skill.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
+import { carryForward, laterCandidate, parseTouched, readPrevious } from "./lib/candidates.mjs";
 import { checkLogins } from "./lib/login.mjs";
 import { agentUnavailable, loginFailed, noAnswer, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
@@ -59,11 +60,14 @@ export function parseArgs(argv) {
     claudeConfig: opt("--claude-config", process.env.NATIVE_CLAUDE_CONFIG_DIR), codexHome: opt("--codex-home", process.env.NATIVE_CODEX_HOME),
     state: opt("--state", defaultState()), anchor: opt("--anchor"), break: argv.includes("--break"), memoryNative: opt("--memory-native"),
     setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"), trial: argv.includes("--trial"),
+    after: opt("--after"), touched: parseTouched(opt("--touched")),
   };
   const bad = !a.package || !a.out || a.agents.some((x) => !planAgents.includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
-  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space] [--trial]");
+  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space] [--trial] [--after <the last candidate's run folder> [--touched <task>=<scenario>[+<scenario>…][,…]]]");
   const unknown = a.plan === "short" ? (a.scenarios ?? []).filter((id) => !scenarios().some((s) => s.id === id)) : [];
   if (unknown.length) throw new Error(`no such scenario: ${unknown.join(", ")}`);
+  if (Object.keys(a.touched).length && !a.after) throw new Error("--touched names what a fix touches since the last candidate: give that run's folder with --after");
+  if (a.after && (a.plan === "short" || a.scenarios || a.only || a.break || a.noSpace)) throw new Error("--after carries a whole run's record: it takes no --plan short, --scenarios, --only, --break or --no-space");
   return a;
 }
 
@@ -263,11 +267,11 @@ export async function settleLanes(lanes) {
   return settled.flatMap((r, i) => (r.status === "rejected" ? [`${names[i]} stopped: ${tail(r.reason)}`] : []));
 }
 
-export function assembleResults({ identity, plan, agents, started, all, torun, skipped, runs, sessions, reported, environment = [], aborted = null, part = false, now = Date.now() }) {
+export function assembleResults({ identity, plan, agents, started, all, torun, skipped, runs, sessions, reported, environment = [], aborted = null, part = false, now = Date.now(), later = null }) {
   const none = torun.filter((s) => s.run === "none");
   const agentsShown = torun.some((s) => s.run !== "none") ? agents : [];
   const results = {
-    identity, plan: { name: plan, describe: PLANS[plan].describe }, agents: ["none", ...agentsShown].filter((x) => x !== "none" || none.length),
+    identity, plan: { name: plan, describe: PLANS[plan].describe }, ...(plan === "short" ? {} : { whole: !part }), agents: ["none", ...agentsShown].filter((x) => x !== "none" || none.length),
     time: { wall_s: Math.round((now - started) / 1000), sessions },
     ...(aborted ? { aborted } : {}), ...(environment.length ? { environment } : {}),
     scenarios: [...torun.map((s) => {
@@ -287,7 +291,7 @@ export function assembleResults({ identity, plan, agents, started, all, torun, s
     reported,
   };
   if (plan === "short") results.short = { part, left_out: all.filter((s) => !torun.includes(s) && !skipped[s.id]).map((s) => s.id), ...sortShortCheck(results.scenarios, aborted) };
-  return results;
+  return later ? carryForward(results, later) : results;
 }
 
 export function runOutcome(results) {
@@ -321,11 +325,19 @@ async function main() {
   const name = resultsName(hash, a.plan);
   const write = (results) => writeResults(out, name, results);
   const refuse = (message) => { write({ identity, refused: message }); console.error(message); process.exit(3); };
-  const progress = { all: scenarios(), torun: [], skipped: {}, runs: {}, sessions: Object.fromEntries(a.agents.map((x) => [x, 0])), reported: {}, environment: [], aborts: [], tokenFile: null };
+  const progress = { all: scenarios(), torun: [], skipped: {}, runs: {}, sessions: Object.fromEntries(a.agents.map((x) => [x, 0])), reported: {}, environment: [], aborts: [], tokenFile: null, later: null };
+  if (a.after) {
+    let later;
+    try { const { file, results: previous } = readPrevious(resolve(a.after)); later = laterCandidate({ previous, file, version: pkg.package.version, hash, plan: a.plan, agents: a.agents, all: progress.all, touched: a.touched }); }
+    catch (e) { later = { refused: e.message }; }
+    if (later.refused) refuse(later.refused);
+    progress.later = later;
+    say(`after ${later.after.version} (${later.after.results}): ${later.same ? "the same candidate, a fix outside the package" : "a later candidate"}; rerunning ${Object.entries(later.rerun).map(([id, ag]) => `${id} (${ag.join(", ")})`).join(", ") || "nothing"}`);
+  }
   try { await stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress }); }
   catch (e) { progress.aborts.push(`the run stopped: ${tail(e)}`); say(progress.aborts.at(-1)); }
   finally { if (progress.tokenFile) rmSync(progress.tokenFile, { force: true }); }
-  const results = assembleResults({ identity, plan: a.plan, agents: a.agents, started, ...progress, part: Boolean(a.scenarios || a.only || a.noSpace || a.break), aborted: progress.aborts.join("; ") || null });
+  const results = assembleResults({ identity, plan: a.plan, agents: a.agents, started, ...progress, part: Boolean(a.scenarios || a.only || a.noSpace || a.break), aborted: progress.aborts.join("; ") || null, later: progress.later });
   if (a.break) {
     const failed = results.scenarios.filter((s) => Object.values(s.agents).some((v) => v.verdict === "fail")).map((s) => s.id).sort();
     const expectedFail = [...BREAK.git.readBy, ...BREAK.row.readBy].sort();
@@ -353,7 +365,7 @@ async function startAgents({ a, out, say, identity, refuse, checkAgents }) {
 }
 
 export function chosenScenarios({ a, version, progress, expected }) {
-  const wanted = progress.all.filter((s) => inPlan(s, a.plan, version, a.scenarios) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none"));
+  const wanted = progress.all.filter((s) => inPlan(s, a.plan, version, a.scenarios) && (!a.only || a.only.includes(s.run)) && (!a.break || s.run === "none") && (!progress.later || Boolean(progress.later.rerun[s.id])));
   for (const s of wanted) {
     if (s.since && !newer(version, s.since)) progress.skipped[s.id] = `added in ${s.since}; the package is ${version}`;
     else if (s.agents && !agentsFor(s, a.agents).length) progress.skipped[s.id] = `runs only in ${s.agents.join(", ")}`;
@@ -486,7 +498,8 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
 
   // Questions and trust cases: Git only, no MCP, through the native harness; they run beside the Notion sessions.
   const caseCtx = { runDir: out, login, bins, timeoutMs: a.timeout * 1000, keepWorld: a.keepWorld, index: indexBrain(world.brain), tasks: tasksOf(world.repos), pristineProposals: new Set(Object.keys(proposalsOf(world.brain))), tokenizer: null };
-  const caseJobs = torun.filter((s) => s.run === "case").flatMap((s) => a.agents.flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
+  const rerunIn = (s, list) => (progress.later ? list.filter((agent) => progress.later.rerun[s.id]?.includes(agent)) : list);
+  const caseJobs = torun.filter((s) => s.run === "case").flatMap((s) => rerunIn(s, a.agents).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
   const answers = {}; // agent → run n → { caseId → entry }
   const gate = agentGate();
   const casesDone = pool(caseJobs, a.jobs, async ({ s, agent, n }) => {
@@ -517,7 +530,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   });
 
   // Notion sessions, one at a time, each after a reset (0118 §4): the space is shared.
-  const agentRuns = torun.filter((s) => s.run === "agent").flatMap((s) => agentsFor(s, a.agents).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
+  const agentRuns = torun.filter((s) => s.run === "agent").flatMap((s) => rerunIn(s, agentsFor(s, a.agents)).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
   const session = async ({ s, agent, n }) => {
     const dir = join(out, agent, s.id, `run-${n}`);
     const w = copyWorld(out, dir, { keychain: agent === "claude" });
