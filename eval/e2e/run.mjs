@@ -30,6 +30,7 @@ import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } f
 import { agentsFor, atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
 import { prepConnected } from "./lib/connected.mjs";
 import { leaveYourChange, prepScheduled } from "./lib/scheduled.mjs";
+import { prepNotionSettings } from "./lib/rollback.mjs";
 import { recordRun, table as instructionTable } from "./instructions.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -466,7 +467,8 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       if (s.prep === "template-0031") { const f = join(w.brain, "brain.json"); const j = JSON.parse(readFileSync(f, "utf8")); j.notion.template_version = "0031"; writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); }
       if (s.prep === "failed-run") prepFailedRun(w.brain, new Date());
       if (s.prep === "planted-key") prepPlantedKey(w.brain);
-      const cli = (args, input) => brainCli(out, w.home, args, input === undefined ? {} : { input });
+      if (s.prep === "notion-settings-0-22-0") prepNotionSettings(w.brain);
+      const cli = (args, input, env) => brainCli(out, w.home, args, { ...(input === undefined ? {} : { input }), ...(env === undefined ? {} : { env: sandboxEnv(out, w.home, env) }) });
       const pull = async () => {
         const folder = join(dir, "pull");
         const r = spawnSync(process.execPath, [RESET, "--pull", folder, "--state", a.state], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: token } });

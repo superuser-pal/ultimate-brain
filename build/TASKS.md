@@ -169,6 +169,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `todo` |
 | CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `todo` |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
+| CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
 | CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
 
@@ -497,7 +498,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Reproduce the actual Markdown reader response with synthetic text, including the leaked toggle, and clarify the portable-text conversion contract or skill reference. Keep readable content and required blank lines, and preserve the original source path and permissions. Reuse the existing conversion step before considering another parser. Only a fact requiring hosted Notion uses the existing guarded Scratch path.
 **Acceptance:** A fixture and the existing scenario keep the toggle's text while excluding the renderer tag; no content is ingested or written by this read. A regular Markdown page still reads correctly. Script, leak and PR format checks pass.
 
-### CC-663 · Recover a rollback to 0.21.0 after saving 0.22.0 Notion settings · `todo`
+### CC-663 · Recover a rollback to 0.21.0 after saving 0.22.0 Notion settings · `done` (#804)
 **Release:** 0.23.0
 **Changelog:** The rollback guide shows how to safely return to 0.21.0 after saving Notion settings that version cannot read.
 **Found by:** [#787](https://github.com/superuser-pal/ultimate-brain/issues/787). The published 0.21.0 schema rejects the `notion.token` and `notion.properties` settings written by 0.22.0. Removing the token alone can leave a workspace with a saved properties mapping unable to start.
