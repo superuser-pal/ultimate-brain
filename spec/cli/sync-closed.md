@@ -49,7 +49,7 @@ The deterministic half of capture-and-review §18 (decision [0165](../../decisio
 
 - `query` is the Tasks data source's query, as it is sent: the status filter takes `status` with `status_type` `status`, else `select`. The skill follows `next_cursor` to the end and saves each reply. It is the only Notion read that finds closed tasks: no snapshot or plan of a pull reads them (sync-snapshot.md, sync-plan.md).
 - `by_id`: the offers `waiting` or `accepted`, whose pages the skill reads by id (`API-retrieve-a-page`), since the bookmark has moved past them.
-- **The first look** (no file): `start: true`, `bookmark: null`, `query: null`, `by_id: []` and `bookmark_after` `{ "at": <now, to the minute>, "passed": [] }`. Nothing is read: the skill records it at once with `sync closed-record` and no answers. That minute is **the start** (capture-and-review §18.3).
+- **The first look** (no file): `start: true`, `bookmark: null`, `query: null`, `by_id: []`, an empty `read` (with `left`, `left_out`, `reopened` and `gone` empty, as below) and `bookmark_after` `{ "at": <now, to the minute>, "passed": [] }`. Nothing is read: the skill records it at once with `sync closed-record` and no answers. That minute is **the start** (capture-and-review §18.3).
 
 **With `--input`**, repeated, each a file or a directory (its `.json` files, in name order), it gives the pages to read:
 - **the query's replies** (`"object": "list"` of pages): at least one, and one with `has_more` false, else `INPUT_INVALID` (`INCOMPLETE_READ: …`), as `sync snapshot` says;
@@ -114,7 +114,7 @@ The question holds the `keep` and `why` items: the Won't Do ones first (`keep`, 
 ```
 
 - The first line counts every task to offer (`total`): `1 task you closed has something to keep:`. A Won't Do `keep` ends `→ a decision on <the first project's title>`, or its Area's, or `→ a decision` with neither. An agent's line reads `(Done, by an agent)`. With more after the ten shown, the line before the last is `  <k> more wait: say "more" to see them.`
-- `waiting`: the items to offer that this question doesn't show; `passed`: the `nothing` items. No item to offer: `text` is `""`.
+- `waiting`: the items to offer after the ten shown (a "more" shows them); `passed`: the `nothing` items. No item to offer: `text` is `""`.
 
 Exit 0. Errors: `MODULE_OFF`, `INPUT_UNREADABLE`, `INPUT_INVALID`.
 

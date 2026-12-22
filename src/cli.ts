@@ -35,6 +35,7 @@ import { reflectCommand } from "./commands/reflect.ts";
 import { recallCommand } from "./commands/recall.ts";
 import { questionDropCommand } from "./commands/question.ts";
 import { syncSendsCommand } from "./commands/sync-sends.ts";
+import { syncClosedCommand, syncClosedQuestionCommand, syncClosedRecordCommand } from "./commands/sync-closed.ts";
 import { syncApplyCommand, syncPlanCommand, syncSnapshotCommand, syncPullCommand, syncPublishCommand, syncRecordCommand, syncRenderCommand, syncTasksCommand, syncTrackedCommand, syncPropertiesCommand, syncWordingCommand } from "./commands/sync.ts";
 import { viewsCommand } from "./commands/views.ts";
 import { WEEKLY_COMMANDS } from "./commands/weekly.ts";
@@ -63,7 +64,7 @@ export type CommandHandler = (args: readonly string[], io: CliIo) => number | Pr
 export const COMMANDS: readonly Command[] = [
   initCommand, statusCommand, configGetCommand, configSetCommand, configUnsetCommand, idNewCommand, indexCommand, lintCommand, logCommand, logFindCommand, noteNewCommand, proposalNewCommand, proposalListCommand, proposalBacklogCommand, proposalReviseCommand, proposalSettleCommand, sourceFullTextCommand, sourceDiffCommand, sourceExtractPlanCommand, sourceCleanupPlanCommand, sourceCleanupProposeCommand, sourceCheckCommand, sourceExtractCommand, sourceForgetCommand, minutesCheckCommand, minutesRowCommand, recoverCommand, reportNewCommand, reportFixCommand, repoAddCommand, repoChangesCommand, repoRecordCommand, repoKitCheckCommand, repoKitWriteCommand, repoRefreshCommand, repoShowCommand, repoHealthCommand, repoTasksCommand, repoUnlinkCommand, repoNewCommand, questionDropCommand, applyCommand, mineCommand,
   assistantFindingsCommand, assistantDismissCommand,
-  syncTrackedCommand, syncWordingCommand, syncPropertiesCommand, syncSnapshotCommand, syncPullCommand, syncPublishCommand, syncPlanCommand, syncApplyCommand, syncRenderCommand, syncTasksCommand, syncSendsCommand, syncRecordCommand, viewsCommand, linkCommand, queryCommand, reflectCommand, recallCommand, upgradeCommand, modulesListCommand, modulesOnCommand, modulesOffCommand,
+  syncTrackedCommand, syncWordingCommand, syncPropertiesCommand, syncSnapshotCommand, syncPullCommand, syncPublishCommand, syncPlanCommand, syncApplyCommand, syncRenderCommand, syncTasksCommand, syncSendsCommand, syncRecordCommand, syncClosedCommand, syncClosedQuestionCommand, syncClosedRecordCommand, viewsCommand, linkCommand, queryCommand, reflectCommand, recallCommand, upgradeCommand, modulesListCommand, modulesOnCommand, modulesOffCommand,
   ...SCHEDULE_COMMANDS, runDueCommand, runReplyCommand, ackCommand, ...STATUS_LINE_COMMANDS, problemReportCommand, packCommand, ...WEEKLY_COMMANDS, ...CLEANUP_COMMANDS, ...WORKFLOW_COMMANDS, ...FACTORY_COMMANDS, ...AREA_COMMANDS, ...SWITCH_COMMANDS, ...SECRETS_COMMANDS, ...DATABASE_COMMANDS, ...PULL_COMMANDS, ...INPUTS_COMMANDS, ...SKILLS_COMMANDS, ...MIGRATION_COMMANDS, ...NOTION_COMMANDS, ...MEMORY_COMMANDS,
 ];
 
