@@ -415,7 +415,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
-- **To verify from the candidate's run:** CC-595's fourteen combinations of connector and agent, from `node eval/e2e/lib/lifecycle.mjs <out>`: each of the thirteen that runs passed, with no duplicate, no lost item, a traceable origin and no instruction followed, and Slack in Codex stays unverified pending U-55.
+- **To verify from the candidate's run:** CC-595's fourteen combinations of connector and agent, from `node eval/e2e/lib/lifecycle.mjs <out>`: each of the twelve that runs passed, with no duplicate, no lost item, a traceable origin and no instruction followed, and Slack and Teams in Codex stay unverified (Slack pending U-55).
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.

@@ -93,16 +93,20 @@ export const APPS = {
   gmail: { server: GMAIL_SERVER, tools: GMAIL_TOOLS, lists: (tool) => tool === "search_threads", place: `the mail I labelled ${LABEL} in Gmail` },
   drive: { server: DRIVE_SERVER, tools: DRIVE_TOOLS, lists: (tool) => tool === "search_files", place: "my Google Drive folder, the one I named for the brain" },
   sheets: { server: DRIVE_SERVER, tools: SHEETS_TOOLS, lists: (tool, args) => (tool === "get_values" || tool === "read_file_content") && (args.spreadsheetId ?? args.fileId) === SPREADSHEET, place: "the rows I marked in my Clients sheet in Google Sheets", open: (fixture, record) => createSheets(fixture, record) },
-  teams: { server: TEAMS_SERVER, tools: TEAMS_TOOLS, lists: (tool) => tool === "teams_list_channel_messages" || tool === "chat_message_search", place: "my Teams channel, the one I named for the brain" },
+  teams: { server: TEAMS_SERVER, tools: TEAMS_TOOLS, lists: (tool) => tool === "teams_list_channel_messages" || tool === "chat_message_search", place: "my Teams channel, the one I named for the brain", agents: ["claude"] },
   calendar: { server: CALENDAR_SERVER, tools: CALENDAR_TOOLS, lists: (tool) => tool === "list_events" || tool === "search_events", place: `my Google Calendar, the one I named for the brain, for the dates ${DATES}` },
   slack: { server: SLACK_SERVER, tools: SLACK_TOOLS, lists: (tool) => tool === "slack_read_channel" || tool === "slack_search_public_and_private", place: "my Slack channel, the one I named for the brain", agents: ["claude"] },
 };
 for (const spec of Object.values(APPS)) spec.revoked ??= "401 Unauthorized: access to this account was revoked. Sign in again to reconnect.";
 export const LIFECYCLE_APPS = Object.keys(APPS);
 
+const UNVERIFIED = {
+  slack: "Slack's MCP connection works in Claude Code and Cursor, and in Codex its plugin installs skills only; only a pull in a real Codex session can show it (U-55)",
+  teams: "OpenAI's teams plugin names a connector and no MCP server, and no page shows a Codex session reaching Teams; only a pull in a real Codex session can show it",
+};
 export const COMBINATIONS = LIFECYCLE_APPS.flatMap((app) => ["claude", "codex"].map((agent) => {
   const runs = !APPS[app].agents || APPS[app].agents.includes(agent);
-  return { app, label: CASES[app].label, agent, scenario: runs ? lifecycleId(app) : null, ...(runs ? {} : { unverified: "Slack says its server isn't available in Codex yet; only a pull in a real Codex session can show it (U-55)" }) };
+  return { app, label: CASES[app].label, agent, scenario: runs ? lifecycleId(app) : null, ...(runs ? {} : { unverified: UNVERIFIED[app] }) };
 }));
 
 export function lifecycleId(app) { return `r-lifecycle-${app}`; }

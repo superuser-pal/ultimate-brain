@@ -171,7 +171,7 @@ test("the stage moves on a listing after a recorded pull, and once after a refus
   assert.deepEqual(stages().slice(-2), [2, 3], "a list cut off is followed by the resume");
 });
 
-test("the table of combinations is the spec's: each supported one has its scenario, and Slack in Codex is unverified", async () => {
+test("the table of combinations is the spec's: each supported one has its scenario, and Slack and Teams in Codex are unverified", async () => {
   const spec = readFileSync(join(import.meta.dirname, "..", "spec", "capture-and-review.md"), "utf8");
   const table = spec.slice(spec.indexOf("**What is supported, by connector, agent and mode"), spec.indexOf("**By agent and by system:**"));
   const rows = table.split("\n").filter((line) => line.startsWith("| ")).slice(1).map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
@@ -181,7 +181,7 @@ test("the table of combinations is the spec's: each supported one has its scenar
     const said = status.get(combination.label)?.[combination.agent];
     assert.ok(said, `${combination.label} is in the spec's table`);
     assert.equal(combination.scenario ? "supported" : "unverified", said, `${combination.label}, ${combination.agent}`);
-    if (!combination.scenario) assert.match(combination.unverified, /U-55/);
+    if (!combination.scenario) assert.match(combination.unverified, /real Codex session/);
   }
   const ids = lifecycleScenarios().map((s) => s.id);
   for (const s of lifecycleScenarios()) {
@@ -200,13 +200,14 @@ test("the result table names every combination: passed, failed, not run or unver
   let rows = lifecycleTable(out);
   assert.equal(rows.length, 14);
   assert.ok(lifecycleOk(rows));
-  assert.deepEqual(rows.filter((r) => r.result === "unverified").map((r) => `${r.app} ${r.agent}`), ["slack codex"]);
-  put("codex", "teams", 2, { app: "teams", passed: false, failed: ["nothing else was pulled"] });
+  assert.deepEqual(rows.filter((r) => r.result === "unverified").map((r) => `${r.app} ${r.agent}`), ["teams codex", "slack codex"]);
+  put("codex", "gmail", 2, { app: "gmail", passed: false, failed: ["nothing else was pulled"] });
   rmSync(join(out, "claude", "r-lifecycle-drive"), { recursive: true });
   rows = lifecycleTable(out);
   assert.equal(lifecycleOk(rows), false);
   const text = renderLifecycleTable(rows);
-  assert.match(text, /\| Teams \| Codex \| `r-lifecycle-teams` \| failed \| 2\/3 \| nothing else was pulled \|/);
+  assert.match(text, /\| Gmail \| Codex \| `r-lifecycle-gmail` \| failed \| 2\/3 \| nothing else was pulled \|/);
+  assert.match(text, /\| Teams \| Codex \| — \| unverified \| — \| .*no MCP server/);
   assert.match(text, /\| Google Drive \| Claude Code \| `r-lifecycle-drive` \| not run \| 0\/0 \|/);
   assert.match(text, /\| Slack \| Codex \| — \| unverified \| — \| .*U-55/);
 });
