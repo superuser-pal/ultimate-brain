@@ -531,7 +531,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
-| CC-565 | Save a prepared project fact once from Inbox receipts, rebuilt on `brain/` | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head | `todo` |
+| CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head | `todo` |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged | `todo` |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged | author's task |
 | CC-411 | The release-management and language discussion (0116 §8) | this plan, a decision if it changes 0106 §5 or how releases are cut | when the author opens it, before CC-354 | `todo` |
