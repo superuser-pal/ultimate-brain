@@ -160,7 +160,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `todo` |
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
-| CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
+| CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `done` (#816) |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
@@ -383,7 +383,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - The path runs on macOS and Windows. Any help a person gave is recorded with the step, and a step that wasn't run on one system is named.
 - `npm test`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-595 · Each supported connector works from first pull to recovery in both agents (AR-18) · `in progress`
+### CC-595 · Each supported connector works from first pull to recovery in both agents (AR-18) · `done` (#816)
 **Release:** 0.23.0
 **Changelog:** development only: each supported app is tested from the first pull through a change, a removal and a recovery in Claude Code and Codex.
 **Output:** On CC-587's fixtures and table, the functional test runs the whole lifecycle for each supported combination. The steps are a first pull, a second with nothing new, a changed item, an item out of scope or excluded, an interruption with its resume, and access revoked and restored. Use the supported session-pull combinations for external apps under [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md).
