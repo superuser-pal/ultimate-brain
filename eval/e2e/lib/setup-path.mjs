@@ -23,7 +23,11 @@ const fileText = (path) => { try { return readFileSync(path, "utf8"); } catch { 
 
 export function setupFolders(root) {
   const home = join(root, "home");
-  return { root, home, brain: join(root, "brain"), drop: join(root, "drop"), origin: join(root, "origin.git"), launchAgents: join(home, "launch-agents"), windowsTasks: join(home, "windows-tasks") };
+  return { root, home, brain: join(root, "brain"), drop: join(root, "drop"), origin: join(root, "origin.git"), launchAgents: join(home, "launch-agents"), windowsTasks: join(home, "windows-tasks"), gitconfig: join(home, ".gitconfig") };
+}
+
+export function identityEnv(folders) {
+  return { GIT_CONFIG_GLOBAL: folders.gitconfig, GIT_CONFIG_NOSYSTEM: "1" };
 }
 
 export function captureInput() {
@@ -37,7 +41,7 @@ export function captureInput() {
 }
 
 export function brainRunner({ bin, folders, env = {} }) {
-  const base = { ...process.env, HOME: folders.home, USERPROFILE: folders.home, UB_LAUNCH_AGENTS_DIR: folders.launchAgents, UB_WINDOWS_TASKS_DIR: folders.windowsTasks, NO_COLOR: "1", ...env };
+  const base = { ...process.env, HOME: folders.home, USERPROFILE: folders.home, UB_LAUNCH_AGENTS_DIR: folders.launchAgents, UB_WINDOWS_TASKS_DIR: folders.windowsTasks, NO_COLOR: "1", ...identityEnv(folders), ...env };
   for (const key of ["BRAIN_DIR", "NOTION_TOKEN", "UB_TEST_NOTION_API"]) delete base[key];
   return (args, { input } = {}) => {
     const r = spawnSync(process.execPath, [bin, ...args, "--brain", folders.brain, "--json"], { encoding: "utf8", env: base, input: input ?? "", maxBuffer: 1 << 26 });
@@ -87,6 +91,7 @@ export function setupPath({ folders, run, installed, version, space = null }) {
     install() {},
     async configure() {
       mkdirSync(folders.home, { recursive: true });
+      writeFileSync(folders.gitconfig, `[user]\n\tname = ${IDENTITY.name}\n\temail = ${IDENTITY.email}\n[commit]\n\tgpgsign = false\n`);
       await must(run(["init", folders.brain]), "brain init");
       gitIn(folders.brain, ["config", "user.name", IDENTITY.name]);
       gitIn(folders.brain, ["config", "user.email", IDENTITY.email]);

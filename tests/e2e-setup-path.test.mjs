@@ -8,7 +8,7 @@ import { runCli } from "../src/cli.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { placeholderDatabases } from "../eval/reference-brain/link.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { CAPTURE, NEEDS_NOTION, NOT_IN_CI, SETUP_STEPS, setupFolders, setupPath, stopAndResume, walkSetup } from "../eval/e2e/lib/setup-path.mjs";
+import { CAPTURE, identityEnv, NEEDS_NOTION, NOT_IN_CI, SETUP_STEPS, setupFolders, setupPath, stopAndResume, walkSetup } from "../eval/e2e/lib/setup-path.mjs";
 import { runOk } from "../eval/e2e/lib/verdict.mjs";
 import { testPackageRoot } from "./helpers.ts";
 import { disableGitAutoMaintenance } from "./git-env.ts";
@@ -26,7 +26,11 @@ function inProcess(folders) {
     const out = [];
     const io = { stdout: { write: (v) => out.push(String(v)) }, stderr: { write: () => {} } };
     const env = { UB_LAUNCH_AGENTS_DIR: folders.launchAgents, UB_WINDOWS_TASKS_DIR: folders.windowsTasks };
-    const status = await runCli([...args, "--brain", folders.brain, "--json"], { io, env, homeDirectory: folders.home });
+    const kept = Object.fromEntries(Object.keys(identityEnv(folders)).map((key) => [key, process.env[key]]));
+    Object.assign(process.env, identityEnv(folders));
+    let status;
+    try { status = await runCli([...args, "--brain", folders.brain, "--json"], { io, env, homeDirectory: folders.home }); }
+    finally { for (const [key, value] of Object.entries(kept)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
     let json = null;
     try { json = JSON.parse(out.join("")); } catch {}
     return { status, json, stdout: out.join(""), stderr: "" };
