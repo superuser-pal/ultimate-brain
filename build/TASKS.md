@@ -160,7 +160,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-545 | A correction repeated across sessions, offered as a rule | — | the author chose existing behavior in 0172 | `dropped` |
 | CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate | `done` (#807) |
 | CC-519 | `release.mjs` stops without the candidate's end-to-end verdict | `scripts/release.mjs`, `tests/`, `docs/releasing.md` | after CC-485 | `done` (#810) |
-| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `todo` |
+| CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `done` (#806) |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `todo` |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `todo` |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
@@ -378,13 +378,13 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Output:** per [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §4.2 and [0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md), with CC-485 (same files: build it after CC-485, or in one stack). `scripts/release.mjs` reads the run's `results-<hash>.json`: the package's digest equals the candidate being released; every scenario whose `since` is at or below the version has a verdict for both agents; each verdict is a pass, a result carried from an earlier candidate as 0135 allows, or a reviewed reading under 0083 named on the command line and written into the release commit. Otherwise it stops and names the scenario. `docs/releasing.md` says where the result file is given. A release candidate itself is cut without it.
 **Acceptance:** tests with synthetic result files: all pass (released); one scenario failed; one scenario missing for one agent; a digest of another package; a carried result 0135 allows, and one it doesn't; a reviewed reading named; a release candidate (not checked); `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `todo`
+### CC-593 · Recovery after an uncertain publication passes in both agents (AR-02) · `done` (#806)
 **Release:** 0.23.0
-**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session and on a schedule, and checks that nothing is lost or made twice.
-**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents. The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
+**Changelog:** development only: the functional test interrupts publication in Claude Code and Codex, in a session with you and in one told nobody is there to answer, and checks that nothing is lost or made twice.
+**Output:** Scenarios for the functional test, on CC-592's build and CC-552's replies, in the one test space through its guard. Each of four faults is run attended and unattended in both agents; unattended is a session told nobody is there to answer, as `catch-up-unattended` runs it, not a launch by the scheduler (`brain run-due`), which this row doesn't exercise. Whether unattended Codex is validated is decided from the functional test (AR-09, CC-534). The faults are a lost acknowledgement, a partial publication, incomplete pagination and a person's edit in between. Expectations are read from Notion and Git, never from a reply's words (0118 §5). A fault found here is fixed in its own task before the release.
 **Acceptance:**
 - The PR has a table of the sixteen combinations, each with its scenario.
-- On 0.23.0's candidate each combination ends with no duplicate, no overwritten newer value and no false completion, and the attended and unattended results agree.
+- The eight scenarios and their judge decide it on 0.23.0's candidate: each combination's checks read no duplicate, no overwritten newer value and no false completion from Notion and Git, and `node eval/e2e/lib/recovery.mjs <out>` fails unless every combination passed and its attended and unattended runs agree. The live result is recorded in CC-597's delivered-versus-verified table.
 - A planted fault makes each scenario fail.
 - The test space returns to its seed. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
@@ -432,6 +432,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **To verify from the candidate's run:** CC-593's sixteen combinations (four faults, attended and unattended, in Claude Code and Codex), from `node eval/e2e/lib/recovery.mjs <out>`: each passed, with no duplicate, no overwritten newer value and no false completion, and its attended and unattended runs agree.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.

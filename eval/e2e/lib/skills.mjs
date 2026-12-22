@@ -16,7 +16,7 @@ export const SKILL_SCENARIOS = {
   "brain-reflect": ["r-tidy-later"],
   "brain-repos": ["r-repo-link"],
   "brain-setup": ["r-own-skill", "setup-copy"],
-  "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written"],
+  "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written", ...["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`])],
   "brain-weekly-review": ["weekly", "r-scheduled-weekly"],
   "brain-workflow": ["factory"],
   "brain-workflow-adopt": ["r-adopt-notion-tasks"],
