@@ -2,7 +2,7 @@ import { lineageOf } from "./eligibility.ts";
 import { chainOf, FOLLOW_UP } from "./extract.ts";
 import type { Note } from "./notes.ts";
 import { importedItems, PASSAGE_REF } from "./selection.ts";
-import { contextFor, restrictionOf, type Loaded } from "./suppressions.ts";
+import { contextFor, inputSources, restrictionOf, type Loaded } from "./suppressions.ts";
 
 export interface CleanupNote {
   note: string; path: string; whole: boolean; reason: "passages" | "unmapped text" | "unknown lineage";
@@ -20,7 +20,7 @@ export interface CleanupPlan {
 export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: string): CleanupPlan {
   const suppressions = loaded.suppressions;
   const context = contextFor(notes, loaded);
-  const sources = notes.filter((note) => note.type === "source" && (note.attributes.extract_of === input || note.attributes.source_key === `notion:${input}`));
+  const sources = inputSources(notes, input);
   const latest = sources.filter((source) => source.attributes.extract === true && !sources.some((other) => other.attributes.replaces === source.id)).at(-1);
   const result: CleanupPlan = { input, latest_extract: latest?.id ?? null, notes: [], restore: [], tasks: [], documents: [] };
   const chain = latest === undefined ? [] : chainOf(latest, notes);

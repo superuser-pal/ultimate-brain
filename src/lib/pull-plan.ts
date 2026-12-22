@@ -49,6 +49,7 @@ export interface PullPlan {
   refused: boolean;
   untagged: number;
   listed: number;
+  forgotten: number;
   left_out: number;
   duplicate: number;
   passed: number;
@@ -265,9 +266,9 @@ function withinBudget(groups: readonly Group[], budget: number): PullPlan["batch
   return batches;
 }
 
-export function planPull(rule: PullRule, items: readonly ListedItem[], notes: readonly Note[], passList: PassList, budget: number): PullPlan {
+export function planPull(rule: PullRule, items: readonly ListedItem[], notes: readonly Note[], passList: PassList, budget: number, forgotten: ReadonlySet<string> = new Set()): PullPlan {
   const once = oncePerItem(rule, items);
-  const plan: PullPlan = { rule: rule.name, refused: false, untagged: 0, listed: once.length, left_out: 0, duplicate: 0, passed: 0, repeated: [], unread: {}, stale: [], batches: [], taken: 0, left: 0 };
+  const plan: PullPlan = { rule: rule.name, refused: false, untagged: 0, listed: once.length, forgotten: 0, left_out: 0, duplicate: 0, passed: 0, repeated: [], unread: {}, stale: [], batches: [], taken: 0, left: 0 };
   const untagged = new Set(items.filter((item) => !carriesTag(rule, item)).map((item) => item.row ?? keyOf(rule, item)));
   if (untagged.size > 0) return { ...plan, refused: true, untagged: untagged.size };
 
@@ -287,6 +288,7 @@ export function planPull(rule: PullRule, items: readonly ListedItem[], notes: re
       plan.repeated.push({ row: listed.row!, title: listed.values!.title!, first: first.get(planned.key)! });
       continue;
     }
+    if (forgotten.has(planned.key.startsWith("notion:") ? planned.key.slice("notion:".length) : planned.key)) { plan.forgotten += 1; continue; }
     if (listed.never === true || never.has(planned.never_digest)) { plan.left_out += 1; continue; }
     const source = newestSource(notes, planned.key);
     if (same.has(planned.digest) || (source !== undefined && alreadyIn(rule, item, source))) { plan.duplicate += 1; continue; }
