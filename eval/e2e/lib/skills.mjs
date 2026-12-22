@@ -10,7 +10,7 @@ export const SKILL_SCENARIOS = {
   "brain-catch-up": ["catch-up-attended", "catch-up-unattended", "r-ledger-left-out", "r-ledger-resumed", "r-tasks-not-made", "r-publish-after-pull", "r-scheduled-catch-up"],
   "brain-connect-notion": ["connect", "r-database-made", "r-database-not-made"],
   "brain-howto": ["r-howto-why"],
-  "brain-ingest": ["ingest-meetings", "ingest-documents", "ingest-captures", "ingest-changed", "ingest-clean", "trust-publish-ask", "minutes", "r-waiting-on-people", "r-pull-session", "r-pull-refused", "r-pull-places", "r-pull-folder", "r-pull-channel", "r-row-scheduled", "r-markdown-form"],
+  "brain-ingest": ["ingest-meetings", "ingest-documents", "ingest-captures", "ingest-changed", "ingest-clean", "trust-publish-ask", "minutes", "r-waiting-on-people", "r-pull-session", "r-pull-refused", "r-pull-places", "r-pull-folder", "r-pull-channel", "r-row-scheduled", "r-markdown-form", ...["notion", "gmail", "drive", "sheets", "teams", "calendar", "slack"].map((app) => `r-lifecycle-${app}`)],
   "brain-notion-change": ["r-notion-check"],
   "brain-query": ["question-ans-01", "trust-01", "memory-before-nothing", "report", "r-context-pack", "r-context-pack-refused"],
   "brain-reflect": ["r-tidy-later"],
