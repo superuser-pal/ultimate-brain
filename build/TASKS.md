@@ -382,14 +382,14 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - The path runs on macOS and Windows. Any help a person gave is recorded with the step, and a step that wasn't run on one system is named.
 - `npm test`, `npm run test:package`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-595 · Each supported connector works from first pull to recovery in both agents (AR-18) · `todo`
+### CC-595 · Each supported connector works from first pull to recovery in both agents (AR-18) · `in progress`
 **Release:** 0.23.0
 **Changelog:** development only: each supported app is tested from the first pull through a change, a removal and a recovery in Claude Code and Codex.
 **Output:** On CC-587's fixtures and table, the functional test runs the whole lifecycle for each supported combination. The steps are a first pull, a second with nothing new, a changed item, an item out of scope or excluded, an interruption with its resume, and access revoked and restored. Use the supported session-pull combinations for external apps under [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md).
 **Acceptance:**
-- Every combination in the table ends as passed, failed or unverified with its reason. None is left out.
-- Passed combinations show no duplicate, no lost item, a traceable origin and no instruction followed from the content.
-- No document presents an unverified combination as supported.
+- The seven `r-lifecycle-<app>` scenarios and their judge decide it on 0.23.0's candidate: `node eval/e2e/lib/lifecycle.mjs <out>` ends every combination in the table as passed, failed with its checks, or unverified with its reason, leaves none out, and fails unless each that runs passed. The live result is recorded in CC-597's delivered-versus-verified table.
+- A passed combination's checks read no duplicate, no lost item, a traceable origin and no instruction followed from the content from the brain, its ledger and the app's log, and a planted fault of each kind fails them.
+- No document presents an unverified combination as supported. The vendors' pages of the day are cited apart from the synthetic and real-session evidence.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
 ### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `todo`
@@ -414,6 +414,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **To verify from the candidate's run:** CC-595's fourteen combinations of connector and agent, from `node eval/e2e/lib/lifecycle.mjs <out>`: each of the thirteen that runs passed, with no duplicate, no lost item, a traceable origin and no instruction followed, and Slack in Codex stays unverified pending U-55.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
 **When.** Prepared before the first candidate, completed from the candidate's results.
