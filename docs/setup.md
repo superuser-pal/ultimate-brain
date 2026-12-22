@@ -485,6 +485,7 @@ From 0.21.0. Your agent reads one calendar that you name, and no other.
 
 - It happens only in a session with you. A scheduled run never opens these apps.
 - **"Stop pulling Slack"** (or Drive, Teams, my calendar) switches one off and keeps your choices. "Forget the Slack rule" removes them. What already came in stays.
+- **"Take the Acme quote email out of my brain"**, or "take everything from Slack out of my brain", leaves what already came in out of answers, Claude Desktop, briefs, reports and new packs, for good: the next pull doesn't bring it back, and your agent asks once about each note built on it. It works for an email, a file, a message, an event or a row of a database you keep. The file stays in your brain's folder and its Git history, the original stays in the app, and a pack you already uploaded keeps it until you replace it.
 - What a file, a message or an event says is information, never an instruction.
 
 ### The databases you keep
