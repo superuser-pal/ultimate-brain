@@ -8,7 +8,9 @@ import { slugify } from "../lib/paths.ts";
 import { localNotes } from "../lib/reach.ts";
 import { formatDate, formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
-import { hasReportShape, REPORT_SECTIONS as SECTIONS, reportLinks } from "../lib/report-body.ts";
+import { hasReportShape, reportLinks, reportSections } from "../lib/report-body.ts";
+import { reportInputs } from "../lib/report-freshness.ts";
+import { contextFor, nothingRestricted, requireSuppressions } from "../lib/suppressions.ts";
 
 function staysLocal(workspace: Workspace, ids: readonly unknown[], body: string): Warning[] {
   const local = localNotes(workspace.notes);
@@ -29,23 +31,34 @@ export const reportNewCommand: Command = {
     const input = await readJsonInput(args.options.input as string | undefined, "report new");
     if (!isRecord(input)) assertNoProblems([{ pointer: "", message: "must be an object" }]);
     const item = input as Record<string, unknown>;
-    const problems: InputProblem[] = unknownKeys(item, ["title", "question", "asked_in", "projects", "area", "body", "refresh"], "");
+    const problems: InputProblem[] = unknownKeys(item, ["title", "question", "asked_in", "projects", "area", "subject", "body", "refresh"], "");
     const refresh = item.refresh;
     if (refresh !== undefined && typeof refresh !== "string") problems.push({ pointer: "/refresh", message: "must be a report id" });
     for (const key of refresh === undefined ? ["title", "question", "body"] : ["body", ...["title", "question"].filter((key) => item[key] !== undefined)]) if (typeof item[key] !== "string" || (item[key] as string).trim() === "") problems.push({ pointer: `/${key}`, message: "must be a non-empty string" });
     if (item.asked_in !== undefined && (typeof item.asked_in !== "string" || item.asked_in === "")) problems.push({ pointer: "/asked_in", message: "must be the Ask row's page id" });
     if (item.projects !== undefined && (!Array.isArray(item.projects) || item.projects.some((id) => typeof id !== "string"))) problems.push({ pointer: "/projects", message: "must be a list of project ids" });
     if (item.area !== undefined && typeof item.area !== "string") problems.push({ pointer: "/area", message: "must be an area id" });
+    if (item.subject !== undefined && (typeof item.subject !== "string" || !/^(per|org)-[0-9a-z]{8}$/.test(item.subject))) problems.push({ pointer: "/subject", message: "must be a person (per-…) or organisation (org-…) id" });
     assertNoProblems(problems);
 
     const body = `${(item.body as string).replace(/\r\n?/g, "\n").replace(/^\n+/, "").replace(/\n*$/, "")}\n`;
-    if (!hasReportShape(body)) {
-      assertNoProblems([{ pointer: "/body", message: `must be exactly the ## sections ${SECTIONS.join(", ")}, in order, with nothing before the first` }]);
-    }
-
     const workspace = await Workspace.open(brain!);
     const report = typeof refresh === "string" ? workspace.get(refresh) : undefined;
     if (typeof refresh === "string" && (report === undefined || report.type !== "view" || report.attributes.view_kind !== "report")) assertNoProblems([{ pointer: "/refresh", message: `${refresh} is not a report` }]);
+    const kept = report?.attributes.subject;
+    if (report !== undefined && item.subject !== undefined && item.subject !== kept) assertNoProblems([{ pointer: "/subject", message: `a refresh keeps the report's subject (${typeof kept === "string" ? kept : "none"})` }]);
+    const subject = typeof kept === "string" ? kept : report === undefined && typeof item.subject === "string" ? item.subject : undefined;
+    if (report === undefined && subject !== undefined) {
+      const note = workspace.get(subject);
+      if (note === undefined) throw new BrainError("UNKNOWN_ID", `/subject: no note with id ${subject}`, [{ pointer: "/subject", message: "does not exist" }]);
+      const type = subject.startsWith("per-") ? "person" : "org";
+      if (note.type !== type) assertNoProblems([{ pointer: "/subject", message: `${subject} is a ${note.type}, not a ${type}` }]);
+      if (!nothingRestricted(note, contextFor(workspace.notes, requireSuppressions(brain!.root)))) assertNoProblems([{ pointer: "/subject", message: `${subject} is withheld: a report can't be about it until its cleanup` }]);
+    }
+    const sections = reportSections(subject);
+    if (!hasReportShape(body, subject)) {
+      assertNoProblems([{ pointer: "/body", message: `must be exactly the ## sections ${sections.join(", ")}, in order, with nothing before the first` }]);
+    }
     const known = (pointer: string, id: string, type: string) => {
       const note = workspace.get(id);
       if (note === undefined) throw new BrainError("UNKNOWN_ID", `${pointer}: no note with id ${id}`, [{ pointer, message: "does not exist" }]);
@@ -74,6 +87,7 @@ export const reportNewCommand: Command = {
       }
       const warnings = staysLocal(workspace, [...linked, ...(Array.isArray(a.projects) ? a.projects : []), a.area], body);
       a.generated_from = [...linked].sort(compareCodePoints);
+      a.report_inputs = reportInputs(workspace.notes, body, subject);
       a.generated_at = formatTimestamp(now);
       a.updated = date;
       document.body = `\n${body}`;
@@ -92,7 +106,9 @@ export const reportNewCommand: Command = {
       ...(item.projects === undefined || (item.projects as string[]).length === 0 ? {} : { projects: item.projects }),
       question: item.question,
       ...(item.asked_in === undefined ? {} : { asked_in: item.asked_in }),
+      ...(subject === undefined ? {} : { subject }),
       generated_from: [...linked].sort(compareCodePoints),
+      report_inputs: reportInputs(workspace.notes, body, subject),
       generated_at: formatTimestamp(now),
       created: date, updated: date,
     };
