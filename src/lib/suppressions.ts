@@ -30,7 +30,7 @@ export function loadSuppressions(root: string, overlay?: ReadonlyMap<string, str
       const records = Array.isArray(value.records) ? (value.records as Record<string, unknown>[]) : null;
       const valid = typeof value.input === "string" && records !== null && records.every((record) => record.kind === "restore"
         ? Number.isInteger(record.extract_version) && Array.isArray(record.items) && (record.items as unknown[]).every((item) => item !== null && typeof item === "object" && typeof (item as { note?: unknown }).note === "string" && Number.isInteger((item as { n?: unknown }).n))
-        : Number.isInteger(record.version) && Array.isArray(record.passages) && (record.passages as unknown[]).every((passage) => passage !== null && typeof passage === "object" && Number.isInteger((passage as { n?: unknown }).n)) && (record.status === "active" || record.status === "reconciled"));
+        : (record.kind === undefined || (record.kind === "forget" && typeof record.written === "string")) && Number.isInteger(record.version) && Array.isArray(record.passages) && (record.passages as unknown[]).every((passage) => passage !== null && typeof passage === "object" && Number.isInteger((passage as { n?: unknown }).n)) && (record.status === "active" || record.status === "reconciled"));
       if (!valid) { loaded.problems.push(`_suppressions/${name}: not a suppression record`); continue; }
       for (const record of records!) {
         if (record.kind === "restore") loaded.restores.push({ input: value.input as string, extract_version: record.extract_version as number, items: record.items as Restore["items"] });
@@ -41,6 +41,14 @@ export function loadSuppressions(root: string, overlay?: ReadonlyMap<string, str
     }
   }
   return loaded;
+}
+
+export function suppressionFile(input: string): string {
+  return `_suppressions/${[...Buffer.from(input, "utf8")].map((byte) => /[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("")}.json`;
+}
+
+export function inputSources(notes: readonly Note[], input: string): Note[] {
+  return notes.filter((note) => note.type === "source" && (note.attributes.extract_of === input || note.attributes.source_key === `notion:${input}` || note.attributes.source_key === input));
 }
 
 export function requireSuppressions(root: string): Loaded {
@@ -321,7 +329,7 @@ function judgeView(view: Note, dependencies: ViewDependencies, context: Context,
   }
   let unreadable = provenance === null || Number.isNaN(written);
   for (const record of context.suppressions) {
-    const time = captured.get(`${record.input}\u0000${String(record.version)}`) ?? Number.NaN;
+    const time = record.kind === "forget" ? stamp(record.written) : captured.get(`${record.input}\u0000${String(record.version)}`) ?? Number.NaN;
     if (Number.isNaN(time)) unreadable = true;
     else if (!Number.isNaN(written) && !(written > time)) return "stale";
   }
