@@ -734,7 +734,7 @@ brain schedule remove --here
 
 The older version can't run the entry 0.20.0 installed, and can't remove it either. This also deletes the saved sign-in, if you had one, and keeps your times in your brain. On Linux, delete the line yourself with `crontab -e`. Already went back? [Update](../README.md#update) again, `brain upgrade` included, run the command, then go back once more.
 
-**Going back to a version before 0.22.0 with your Notion token saved?** First, with this version, run `brain notion token remove`, on each computer that has it (with more than one brain, add `--brain` and the brain's folder), then say "save my changes": an older version can't read your brain's settings while they name the token. Your agent then reads and writes Notion for the brain, as it did before.
+**Going back to a version before 0.22.0 with your Notion token saved, or after "check my Notion space"?** First follow [Going back before 0.22.0 after saving Notion settings](#going-back-before-0220-after-saving-notion-settings), with this version: an older version can't read your brain's settings while they name the token or your space's fields.
 
 Then, for any version:
 
@@ -750,6 +750,46 @@ npm install -g ultimate-brain@<the version you had>
 Installing the older version alone isn't enough: on a brain whose skills are newer, `brain lint` reports `skills-incompatible` and `brain upgrade` refuses, and both name the version the skills need.
 
 An upgrade also refreshes the rules and skills in each repository linked to your brain, without committing there. The revert doesn't reach them: in each linked repository, discard those changes with Git, or run `brain link` again once the older version is installed.
+
+### Going back before 0.22.0 after saving Notion settings
+
+From 0.22.0, your brain's settings file, `brain.json`, can hold two things a version before 0.22.0 doesn't know:
+
+- **`notion.token`:** the name of [your Notion token](#your-notion-token-for-the-workspaces-owner), saved with `brain notion token set`. The token itself is in your computer's password store, never in the file.
+- **`notion.properties`:** which field in your Notion space is which, saved when your agent checked your space ("check my Notion space").
+
+An older version refuses a settings file with either one, so every command stops with `BRAIN_CONFIG_INVALID`. Remove them with the version you have now, **before** you go back. To see whether you have them, in your brain folder:
+
+```sh
+brain config get notion
+```
+
+If neither `token` nor `properties` is listed, there's nothing to do here.
+
+**1. On each computer where you saved your Notion token,** remove it. The commands are the same in a Mac's Terminal and in Windows PowerShell:
+
+```sh
+cd ~/brain
+brain notion token remove
+```
+
+With more than one brain, add `--brain` and the brain's folder. On a Mac this deletes the Keychain item `Ultimate Brain: your Notion token`; on Windows, the Credential Manager entry `eu.ultimate-brain/notion-token/…` under Windows Credentials. The token is never shown or copied. The order of the computers doesn't matter: the command deletes this computer's item even after another computer removed the setting. Your agent then reads and writes Notion for the brain, as it did before 0.22.0.
+
+**2. Once, on one computer,** remove the record of your space's fields:
+
+```sh
+brain config unset notion.properties
+```
+
+**3. Say "save my changes".** Both changes go in one commit, and your backup gets it. Nothing earlier in your brain's history is changed.
+
+**4. Check:** `brain config get notion` lists neither `token` nor `properties`. Each step is safe to run again, and does nothing when there was nothing to remove. Your other settings stay as they were, and so does the saved sign-in for scheduled runs.
+
+Then go back as [above](#going-back-to-an-earlier-version): undo the upgrade commit and install the older version.
+
+**Already went back, and the older version says `BRAIN_CONFIG_INVALID`?** Don't edit `brain.json` by hand: the token would stay in your password store, and the older version can't remove it. Install the version you came from again (`npm install -g ultimate-brain@<that version>`). If you already undid the upgrade commit, run `brain upgrade` when the brain asks for it. Then do steps 1 to 4, and go back once more, undoing the newest upgrade commit.
+
+**Coming forward again later:** after `brain upgrade`, run `brain notion token set` in your own terminal on each computer that should use the token, and say "check my Notion space" so the agent records your space's fields again.
 
 ### Removing the check for keys
 
