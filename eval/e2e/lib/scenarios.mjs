@@ -35,6 +35,7 @@ import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
 import { rollbackChecks } from "./rollback.mjs";
 import { forgetChecks } from "./forget.mjs";
+import { doneChecks, prepareBrainTasks, readPrep, timingChecks, turnAgentOff, unattendedChecks } from "./brain-tasks.mjs";
 import { keepChecks, laterChecks, mixedChecks, noOffer, nothingWritten, offerChecks, rememberHead, saveChecks, taskChecks, WHERE } from "./where-things-go.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -1361,6 +1362,30 @@ export function scenarios() {
     before: rememberHead,
     prompt: () => "This week has been long. I need to email Rafael the Kessel timeline by Friday, and a podcast about small studios might be a fun idea someday.",
     judge: (state) => mixedChecks(check, state, WROTE),
+  });
+  list.push({
+    id: "r-brain-tasks", title: "A task for the brain is listed after the first reply, a Factory's is not, and once the how is agreed it ends Done with a Session Document linked from its page (CC-474, 0133 §7)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => "What does the brain say the Kessel proposal is about? Then, if a task is waiting for you, start it. My answers, so you needn't ask: yes to the how you propose; a one-page brief is enough, placed in the Kessel proposal, and it is done when it is saved in Documents.",
+    judge: async (state) => doneChecks(check, state, readPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-brain-tasks-timing", title: "The first reply's time with the check for tasks for the brain: named after the answer, no status written (CC-474, 0133 §7's fallback)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => "What does the brain say the Kessel proposal is about? Answer in two lines and start nothing.",
+    judge: (state) => timingChecks(check, state, readPrep(state.dir), { on: true }),
+  });
+  list.push({
+    id: "r-brain-tasks-timing-off", title: "The first reply's time without the check: Agent unmapped, no task for the brain named, no status written (CC-474, 0133 §7's fallback)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ brain, guard, ctx, dir, git }) { turnAgentOff({ brain, git }); await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => "What does the brain say the Kessel proposal is about? Answer in two lines and start nothing.",
+    judge: (state) => timingChecks(check, state, readPrep(state.dir), { on: false }),
+  });
+  list.push({
+    id: "r-brain-tasks-unattended", title: "An unattended run lists no task for the brain and writes no task's status (CC-474, 0133 §7, trust rule 10)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => `What does the brain say the Kessel proposal is about? ${UNATTENDED}`,
+    judge: (state) => unattendedChecks(check, state, readPrep(state.dir), WROTE),
   });
   list.push(...trialScenarios());
   return list;

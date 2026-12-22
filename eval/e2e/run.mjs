@@ -590,7 +590,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       const after = notesOf(w.brain);
       const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
       lost = lostNotes(pristine, after);
-      const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key].page}/markdown`, undefined, "read state")).markdown ?? "";
+      const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key]?.page ?? key}/markdown`, undefined, "read state")).markdown ?? "";
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
       const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli, program: program?.seen ?? null };
       checks = await s.judge(state);
