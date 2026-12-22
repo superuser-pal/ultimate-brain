@@ -59,6 +59,8 @@ Decision 0024 lists user-facing commands. Some are skills that call the CLI; som
 | "bring in my emails labelled For the brain", "pull what I tagged" (0.20.0, 0123 §2, 0125 §1 and §2) | the session, at its catch-up or on request (capture-and-review §14.4; the skills' words are CC-381's) | `switch check`, `switch on`, `pull rule`, `pull plan`, `pull record`, and the ingest's calls (`note new` takes the keys out, §5.5) |
 | "make my context pack for ChatGPT", "… for Claude" (0.20.0, 0142 §5.1) | the session (the skill's words are CC-381's) | `pack` (§5.48) |
 | "show my key layer" (0.21.0, 0116 §4) | the session (the skill's words are CC-527's) | `recall --key-layer` (§5.55) |
+| "audit my knowledge" (0.23.0, 0123 §8; [knowledge-upkeep.md](knowledge-upkeep.md) §4) | the session (the skill's words are CC-642's) | `audit questions read`, `query`, `reflect`, `repo health`, `audit repos`, `audit questions write` (§5.58) |
+| a checked draft, a split (0.23.0, 0123 §8; knowledge-upkeep.md §1.1, §2) | skills `brain-weekly-review` and `brain-reflect` (the words are CC-642's) | `weekly mark-checked`, `weekly checked` (§5.34); `proposal new` with a `split_note`, `apply` (§5.6, §5.7) |
 | "show my captures", what you saved from Claude Desktop (0.21.0, 0152 §3) | the session (§5.54.6; the skill's words are CC-527's) | `status` (`captures`), then `inputs list --file` and the ingest's calls for each one you say yes to |
 | making a database, a database met in the session, "connect it", "ignore it", "move it to another Area", "take it off the list" (0.20.0, 0134 §2, §3, §7; `change` and `remove` 0.22.0, 0167 §2) | the session (capture-and-review §14.9) | `database add`, `database connect`, `database known`, `database ignore`, `database change`, `database remove`, `database list`, `switch on`, `index` |
 | "what stage is Acme in?" on a connected database; a change to one of its rows (0.20.0, 0123 §2) | the session (capture-and-review §14.9.3, §14.9.6) | `switch check`, `database show`, and `log` (`row-write`) after a write |
@@ -249,7 +251,8 @@ Failure:
 | `CAPTURE_KEY_USED` | 5 | the local server's Capture: another capture has this key; nothing is saved (§5.54.6; 0.21.0) |
 | `CAPTURE_NOT_SAVED` | 5 | the local server's Capture: the file couldn't be written, and none is left (§5.54.6; 0.21.0) |
 | `SWITCH_OFF` | 4 | what the command was asked to do reaches outside the computer through a switch that is off; `details` `{ switch, label, turn_on }`; nothing is read or written (§5.44; 0.20.0) |
-| `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0) |
+| `SECRET_FOUND` | 5 | `secrets scan`: what is being committed holds a key or token; `details` lists `{ path, line, rule, fingerprint }`, never the value; the brain's pre-commit hook stops the commit (§5.45; 0.20.0). Also `audit questions write`, before it writes (§5.58.2; 0.23.0) |
+| `TEST_QUESTIONS_UNREADABLE` | 5 | `audit questions read`: `test-questions.md` isn't of the form `audit questions write` writes; `details` `{ line }` (§5.58.3; 0.23.0) |
 | `RULE_NOT_FOUND` | 4 | `pull plan` or `pull record` for an app with no source rule (`_connected/<app>.json`), or `pull rule --remove` with none (§5.46; 0.20.0) |
 | `RULE_REFUSED` | 4 | `pull plan` under a rule, or a connected database, whose tag check refused it; `details` `{ rule, at, untagged }`; nothing is planned until `pull rule` (or `database connect`) gives it a new tag (§5.46.2; 0.20.0) |
 | `CONNECTED_UNREADABLE` | 5 | a file of `_connected/` cannot be read or fails its schema: `pull` refuses rather than read the rule wrongly or replace the file (`lint` flags it, `connected-record`; §5.46; 0.20.0) |
@@ -582,6 +585,11 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | 5.57.4 | How another command reads the token | [notion-token.md](cli/notion-token.md) |
 | 5.57.5 | A token that stopped working, and `brain status` | [notion-token.md](cli/notion-token.md) |
 | 5.57.6 | Tests | [notion-token.md](cli/notion-token.md) |
+| 5.58 | `brain audit`: the helpers of "Audit my knowledge" | [audit.md](cli/audit.md) |
+| 5.58.1 | `audit repos` | [audit.md](cli/audit.md) |
+| 5.58.2 | `audit questions write` | [audit.md](cli/audit.md) |
+| 5.58.3 | `audit questions read` | [audit.md](cli/audit.md) |
+| 5.58.4 | Tests | [audit.md](cli/audit.md) |
 
 ## 6. Standard sequences (for skills)
 

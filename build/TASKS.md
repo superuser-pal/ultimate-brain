@@ -265,7 +265,7 @@ CC-380 adds a scenario that applies a tick on a seeded Weekly row with a saved i
 
 **Moved by the owner's answer (2026-12-21):** the split proposal, the checked-draft mark, the audit helpers and `report_freshness` in the local server's `read_note` moved to CC-666; a stale record for the reference brain's `stale-0x` reports moved to CC-667. #813 merges with the rest.
 
-### CC-666 · The rest of knowledge upkeep and report freshness: the spec lines, then the CLI · `todo`
+### CC-666 · The rest of knowledge upkeep and report freshness: the spec lines, then the CLI · `in progress`
 **Release:** 0.23.0
 **Changelog:** Your agent can split a long note you approve, mark a checked draft, find repos on your disk the brain doesn't know, and see whether a report is out of date through the local server.
 **Output:** first the spec lines the contracts leave open, then the code and tests for them, before Claude's release review: applying a split (`split_note`, `spec/knowledge-upkeep.md` §1.1) through the existing proposal path; a `brain weekly mark-checked` command that writes the checked-draft mark in `_weekly/state.json` and loses it when the note changes (§2); the audit helpers of 0123 §8, read-only: repos on disk near the linked ones that aren't in the map, and `test-questions.md` written and read back; `report_freshness` in the local server's `read_note`, the same result as `brain query --read` (`spec/cli/report.md` §5.18.1). Fixtures are synthetic. No skill text (CC-642).
