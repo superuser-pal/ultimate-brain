@@ -19,7 +19,9 @@ Takes what a pull brought in out of every answer, pack, view and report, and kee
 **What it writes**, as one operation, after `RECOVERY_NEEDED` and `SUPPRESSIONS_UNREADABLE` are checked (§3.5):
 - for each input with no forget record yet, one record appended to `_suppressions/<file>.json`, `{ input, records: [ … ] }` as §5.23 defines it: `{ "kind": "forget", "version": 0, "passages": [], "full_copies": [<src ids>], "written": <now>, "status": "active" }`. `<file>` is the input with every character other than a letter, a digit, `.`, `_` or `-` written as `%` and its two hex digits, upper case (`app:gmail/18c2…` → `app%3Agmail%2F18c2…`), so the name is valid on macOS and Windows; a Notion page id is its own name, the file §5.23 writes. The file's `input` field, not its name, says which input it is;
 - the derived views, regenerated (`brain views`, §5.9), as `source extract` does;
-- one commit, with a `source-forget` log line naming the count, never a title.
+- one `source-forget` log line with the counts (`inputs`, `sources`), never a title.
+
+All of it is written or none of it (§3.6); the skill commits.
 
 An input that already has a forget record is listed in `already` and nothing is written for it, so forgetting twice writes nothing the second time. A forget record is never removed or edited but for its `status` (capture-and-review §5.3): the brain has no command that brings a forgotten item back.
 

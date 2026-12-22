@@ -31,6 +31,7 @@ import { prepareUncertain, UNCERTAIN_RENDER, uncertainChecks } from "./uncertain
 import { keptChecks, prepareKept } from "./kept-tasks.mjs";
 import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 import { rollbackChecks } from "./rollback.mjs";
+import { forgetChecks } from "./forget.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
 export const PLANTED_KEY = ["sk", "ant", "api03", "E2e0Planted".repeat(5)].join("-");
@@ -1240,6 +1241,10 @@ export function scenarios() {
   list.push({
     id: "r-rollback-notion-settings", title: "Going back before 0.22.0 after saving Notion settings: the token's name and the binding are removed with this version, the brain.json passes 0.21.0's schema, every other setting stays, and no token shows (CC-663)", run: "none", since: "0.23.0", reads: ["git"], prep: "notion-settings-0-22-0",
     judge: ({ cli, world, git, brainJson }) => rollbackChecks({ check, cli, brain: world.brain, git, before: brainJson }),
+  });
+  list.push({
+    id: "r-forget-pulled", title: "A pulled email you forget leaves search and reads, and the next pull doesn't plan it again, though it changed (CC-669)", run: "none", since: "0.23.0", reads: ["git"],
+    judge: ({ cli, world }) => forgetChecks({ check, cli, brain: world.brain }),
   });
   list.push(...trialScenarios());
   return list;
