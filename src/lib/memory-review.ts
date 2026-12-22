@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 
 import type { DeliveryHistory } from "./memory-deliveries.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { NO_CALLER, listMemories, shownMemories } from "./recall.ts";
-import type { contextFor } from "./suppressions.ts";
+import { EVERY_REACH, listMemories, shownMemories } from "./recall.ts";
+import { answerNote, contextFor } from "./suppressions.ts";
+import { isRecord } from "./input.ts";
 import { addDays } from "./weekly-state.ts";
 
 export const INACTIVE_DAYS = 90;
@@ -11,7 +12,7 @@ export const KEEP_DAYS = 30;
 
 export type ReviewReason = "no_delivery" | "review_date";
 export interface ReviewCandidate { note: Note; reasons: ReviewReason[] }
-export interface ReviewEntry { id: string; text: string; confidence: string; path: string | null; cite?: string; version: string; reasons: ReviewReason[]; review_on?: string }
+export interface ReviewEntry { id: string; text: string; confidence: string; path: string | null; cite?: string; version: string; reasons: ReviewReason[]; review_on?: string; archived_projects?: string[] }
 
 type Exclusions = Parameters<typeof contextFor>[1];
 
@@ -38,7 +39,7 @@ export const pausedOn = (note: Note, today: string): boolean => {
 };
 
 export function eligibleForTheBrain(notes: readonly Note[], loaded: Exclusions): Map<string, Note> {
-  return shownMemories(notes, loaded, NO_CALLER, false);
+  return shownMemories(notes, loaded, EVERY_REACH, false);
 }
 
 export function reviewCandidates(notes: readonly Note[], loaded: Exclusions, history: DeliveryHistory | null, today: string): ReviewCandidate[] {
@@ -53,12 +54,20 @@ export function reviewCandidates(notes: readonly Note[], loaded: Exclusions, his
 }
 
 export function reviewEntries(notes: readonly Note[], loaded: Exclusions, history: DeliveryHistory | null, today: string): ReviewEntry[] {
-  const listed = new Map(listMemories(notes, loaded, NO_CALLER).map((memory) => [memory.id, memory]));
+  const listed = new Map(listMemories(notes, loaded, EVERY_REACH).map((memory) => [memory.id, memory]));
+  const archived = archivedProjects(notes, loaded);
   return reviewCandidates(notes, loaded, history, today).map(({ note, reasons }) => {
     const { id, text, confidence, path, cite } = listed.get(note.id)!;
     const reviewOn = day(note.attributes.review_on);
-    return { id, text, confidence, path, ...(cite === undefined ? {} : { cite }), version: memoryVersion(note.raw), reasons, ...(reviewOn === null ? {} : { review_on: reviewOn }) };
+    const projects = note.attributes.scope === "project" && Array.isArray(note.attributes.projects) ? note.attributes.projects.filter((project): project is string => typeof project === "string" && archived.has(project)).sort(compareCodePoints) : [];
+    return { id, text, confidence, path, ...(cite === undefined ? {} : { cite }), version: memoryVersion(note.raw), reasons, ...(reviewOn === null ? {} : { review_on: reviewOn }), ...(projects.length === 0 ? {} : { archived_projects: projects }) };
   });
+}
+
+function archivedProjects(notes: readonly Note[], loaded: Exclusions): Set<string> {
+  const context = contextFor(notes, loaded);
+  const archived = (note: Note) => note.attributes.lifecycle === "archived" || note.path.startsWith("archive/") || (isRecord(note.attributes.notion_fields) && note.attributes.notion_fields.archived === true);
+  return new Set(notes.filter((note) => note.type === "project" && archived(note) && answerNote(note, context) !== null).map((note) => note.id));
 }
 
 export const keepUntil = (today: string): string => addDays(today, KEEP_DAYS);

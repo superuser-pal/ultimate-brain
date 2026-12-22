@@ -35,7 +35,7 @@ async function memory(dir: string, id: string, title: string, extra: Record<stri
   }, "Learned in a session.\n"));
 }
 
-async function reviewWorld(context: TestContext, deliveries: unknown = { version: 1, since: "2026-12-16", memories: { [M.used]: { searches: { count: 2, last: "2027-03-30" } }, [M.overdue]: { loads: { count: 1, last: "2027-04-01" } }, [M.later]: { loads: { count: 1, last: "2027-04-02" } } } }): Promise<string> {
+async function reviewWorld(context: TestContext, deliveries: unknown = { version: 1, since: "2026-12-16", memories: { [M.used]: { searches: { count: 2, last: "2027-03-30" } }, [M.overdue]: { loads: { count: 1, last: "2027-04-01" } }, [M.later]: { loads: { count: 1, last: "2027-04-02" } }, [M.project]: { loads: { count: 1, last: "2027-04-03" } } } }): Promise<string> {
   const dir = await fixtureCopy(context);
   await memory(dir, M.unused, "Ask before a database migration");
   await memory(dir, M.overdue, "Send the invoice on Fridays", { review_on: "2027-04-01" });
@@ -61,7 +61,7 @@ const review = async (dir: string) => (await run(dir, ["memory", "review"])).jso
 const reasons = (data: { candidates: Array<{ id: string; reasons: string[] }> }) => Object.fromEntries(data.candidates.map((entry) => [entry.id, entry.reasons]));
 const fileOf = (dir: string, id: string) => readFile(join(dir, pathOf(id)), "utf8");
 
-test("unused for 90 days, past its review date, or both: one candidate each, with its reasons; used, too new, kept and out of the brain's reach are not", async (context) => {
+test("unused for 90 days, past its review date, or both: one candidate each, with its reasons; used, too new, kept and a future review date are not", async (context) => {
   const dir = await reviewWorld(context);
   const data = await review(dir);
   assert.deepEqual(reasons(data), { [M.unused]: ["no_delivery"], [M.overdue]: ["review_date"], [M.both]: ["no_delivery", "review_date"] });
@@ -178,9 +178,11 @@ test("review-on sets and clears your own date, any date, without touching update
   assert.equal((await run(dir, ["memory", "review-on", M.used, "--date", "soon", "--hash", "x"])).code, 2);
 });
 
-test("a memory out of the brain's reach, a draft or another note can't be reviewed; a scheduled job only counts", async (context) => {
+test("a draft, a replaced memory or another note can't be reviewed; a scheduled job only counts", async (context) => {
   const dir = await reviewWorld(context);
-  assert.equal((await run(dir, ["memory", "retire", M.project, "--hash", "x"])).json.error!.code, "INPUT_INVALID");
+  await memory(dir, "mem-rrrr0009", "A draft lesson", { lifecycle: "draft" });
+  await memory(dir, "mem-rrrr0010", "An old lesson", { relations: [{ type: "superseded_by", target: M.used }] });
+  for (const id of ["mem-rrrr0009", "mem-rrrr0010", "prj-9x4t1b7e"]) assert.equal((await run(dir, ["memory", "retire", id, "--hash", "x"])).json.error?.code, "INPUT_INVALID", id);
   assert.equal((await run(dir, ["memory", "retire", "mem-zzzz9999", "--hash", "x"])).json.error!.code, "UNKNOWN_ID");
   setInstalledProductRootForTests(await testPackageRoot(), false);
   const out: string[] = [];
@@ -189,4 +191,36 @@ test("a memory out of the brain's reach, a draft or another note can't be review
   assert.equal(JSON.parse(out.join("")).error.code, "NOT_IN_A_JOB");
   assert.match(await fileOf(dir, M.unused), /^lifecycle: reviewed$/m);
   await rm(join(dir, FILE));
+});
+
+test("the review in the brain covers every reach: project, area and stack memories unused for 90 days each come up, with an archived project as context (owner's answer, 2026-12-22)", async (context) => {
+  const dir = await reviewWorld(context);
+  await memory(dir, "mem-rrrr0011", "Print the poster proofs on matte stock", { scope: "project", projects: ["prj-arch0001"] });
+  await memory(dir, "mem-rrrr0012", "Water the seedlings before nine", { scope: "area", areas: ["area-2m7c4h8n"] });
+  await memory(dir, "mem-rrrr0013", "Pin the linter to its minor version", { scope: "stack", stacks: ["node"] });
+  await mkdir(join(dir, "archive", "projects"), { recursive: true });
+  await writeFile(join(dir, "archive", "projects", "prj-arch0001.md"), serializeNewFile({
+    id: "prj-arch0001", type: "project", title: "Spring poster run", lifecycle: "archived", area: "area-2m7c4h8n", created: OLD, updated: OLD,
+  }, "Finished.\n"));
+  const data = await review(dir);
+  const found = reasons(data);
+  for (const id of ["mem-rrrr0011", "mem-rrrr0012", "mem-rrrr0013"]) assert.deepEqual(found[id], ["no_delivery"], id);
+  const byId = new Map(data.candidates.map((entry: { id: string }) => [entry.id, entry]));
+  assert.deepEqual((byId.get("mem-rrrr0011") as { archived_projects?: string[] }).archived_projects, ["prj-arch0001"]);
+  assert.equal((byId.get("mem-rrrr0012") as { archived_projects?: string[] }).archived_projects, undefined);
+  assert.equal(found[M.project], undefined, "a project memory delivered recently is no candidate");
+
+  const stack = byId.get("mem-rrrr0013") as { version: string };
+  assert.deepEqual((await run(dir, ["memory", "retire", "mem-rrrr0013", "--hash", stack.version])).json.data, { id: "mem-rrrr0013", result: "retired" });
+  assert.match(await fileOf(dir, "mem-rrrr0013"), /^lifecycle: archived$/m);
+});
+
+test("a linked repo still sees only its own reach: the review adds nothing to its recall", async (context) => {
+  const dir = await reviewWorld(context);
+  await memory(dir, "mem-rrrr0011", "Print the poster proofs on matte stock", { scope: "project", projects: ["prj-arch0001"] });
+  const { mkdtemp } = await import("node:fs/promises");
+  const repo = await mkdtemp(join(dirname(dir), "repo-"));
+  await writeFile(join(repo, ".brain"), JSON.stringify({ project: "prj-9x4t1b7e" }));
+  const listed = await run(dir, ["recall", "--list", "--repo", repo]);
+  assert.equal(listed.json.data.memories.some((entry: { id: string }) => entry.id === "mem-rrrr0011"), false);
 });
