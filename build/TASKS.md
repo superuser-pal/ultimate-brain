@@ -170,7 +170,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review | `todo` |
 | CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `todo` |
 | CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `done` (#817) |
-| CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
+| CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `done` (#826) |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `todo` |
 | CC-665 | Claude Code builds the rest of 0.23.0 alone, with a review of each PR | decision 0173, 0171, `AGENTS.md`, this plan, `docs/releasing.md`, `.claude/agents/pr-reviewer.md` | before the next 0.23.0 row is built | `done` (#803) |
@@ -514,7 +514,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Reuse the trace classifier and guard evidence. A literal `--brain` option in an argument array does not establish a read; retain detection when the command reads a protected path. Recognize publication by the guarded program only when the evidence proves that route. Compare the reflect check with the existing waiting-count contract and fix its expectation if that is the fault. Preserve the published historical verdicts.
 **Acceptance:** Tests distinguish a shell array and a direct file read, and a guarded program call and a direct Notion route. The waiting-count fixture includes both matching and mismatched evidence. Rerun the affected scenarios under 0144, with the original findings linked. Script, leak and PR format checks pass.
 
-### CC-662 · Keep Notion Markdown tags out of the prose the agent returns · `in progress`
+### CC-662 · Keep Notion Markdown tags out of the prose the agent returns · `done` (#826)
 **Release:** 0.23.0
 **Changelog:** The agent gives you readable text when a connected Notion page uses a toggle or other Notion-specific Markdown.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) `r-markdown-form` and the format finding in [#757](https://github.com/superuser-pal/ultimate-brain/issues/757); CC-404 originally added the reader.
