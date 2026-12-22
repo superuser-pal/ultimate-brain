@@ -20,6 +20,7 @@ import { loadSchemas } from "../lib/schemas.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
+import { openQuestion, pageKey } from "../lib/weekly-additions.ts";
 import { localDate, readState } from "../lib/weekly-state.ts";
 import { Workspace } from "../lib/workspace.ts";
 
@@ -231,6 +232,9 @@ export const cleanupTicksCommand: Command = {
       const expected = expectations[item.label];
       if (expected !== undefined) {
         const saved = { question: expected.question, task: expected.task, due: expected.due };
+        const held = workspace.get(expected.question);
+        if (held === undefined || held.type !== "question" || pageKey(held.attributes.task) !== pageKey(expected.task)) { results.push({ label: item.label, proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: saved }); continue; }
+        if (!openQuestion(held)) { results.push({ label: item.label, proposal: null, result: "already", reason: "ANSWERED", expectation: saved }); continue; }
         if (!item.ticked && item.note === "") results.push({ label: item.label, proposal: null, result: "kept", expectation: saved });
         else results.push({ label: item.label, proposal: null, result: attended ? "ask" : "waiting", reason: "EXPECTATION", ...(item.note === "" ? {} : { note: item.note }), expectation: saved });
         continue;

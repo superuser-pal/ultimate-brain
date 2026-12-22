@@ -48,7 +48,7 @@ export interface AdditionsInput {
 }
 
 const dateOf = (value: unknown): string | null => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value instanceof Date ? value.toISOString().slice(0, 10) : null);
-const pageKey = (value: unknown): string => String(value ?? "").replaceAll("-", "").toLowerCase();
+export const pageKey = (value: unknown): string => String(value ?? "").replaceAll("-", "").toLowerCase();
 const titleOf = (note: Note): string => String(note.attributes.title ?? note.id);
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const latest = (dates: ReadonlyArray<string | null>): string | null => dates.filter((date): date is string => date !== null).sort(compareCodePoints).at(-1) ?? null;
@@ -132,7 +132,7 @@ function planning(input: AdditionsInput): Planning | null {
 
 export const goalKey = (id: string): string => `goal_no_movement:${id}`;
 
-function openQuestion(note: Note | undefined): boolean {
+export function openQuestion(note: Note | undefined): boolean {
   return note !== undefined && note.type === "question" && note.attributes.answer === undefined && note.attributes.dropped === undefined && note.attributes.lifecycle !== "archived";
 }
 

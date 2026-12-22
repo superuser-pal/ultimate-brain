@@ -3,9 +3,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { area, areaRow, note, project, projectRow, snapshot, task, world, type NoteSpec } from "./assistant-world.ts";
+import { area, areaRow, meeting, note, project, projectRow, snapshot, task, world, type NoteSpec } from "./assistant-world.ts";
+import { runCli } from "../src/cli.ts";
+import type { SecureStore } from "../src/lib/secure-store.ts";
+import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { testPackageRoot } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
-import { configure, plan, readText, runWeek, withDatabases } from "./weekly-world.ts";
+import { configure, homeOf, plan, readText, runWeek, withDatabases } from "./weekly-world.ts";
 
 const NOW = "2026-11-09T08:00:00Z";
 const NEXT = "2026-11-16T08:00:00Z";
@@ -89,7 +93,7 @@ test("Planning: goals with no open work are capped at 3, by title; a goal with a
 
 test("a due expectation is one of the five Actions, first; its tick never answers it and waits for the session", async (context) => {
   const stalled = ["Orchard fence", "Tide charts", "Kiln repair", "Barn roof", "Seed library"].map((title, index) => project(`prj-${["2c6v8m3q", "5w9h2k7d", "7j3n6r8x", "3d8k2w6p", "8f4m7q2v"][index]}`, title, HEALTH, { notion: P(index + 10) }));
-  const root = await base(context, [...stalled, question("que-8d2k4m6p", "Will Acme sign by 12 Nov?", { task: TASK })]);
+  const root = await base(context, [...stalled, question("que-8d2k4m6p", "Will Acme sign by 12 Nov?", { task: TASK }), meeting("mtg-6k2p8w4d", "Acme check-in", "2026-11-11")]);
   const snap = live({
     projects: [projectRow(1, "prj-9x4t1b7e", "Pinecrest signage"), ...stalled.map((spec, index) => projectRow(index + 10, String(spec.id), String(spec.title), { last_edited: "2026-09-01T09:00:00Z" }))],
     tasks: [task(51, "Will Acme sign by 12 Nov?", { due: "2026-11-12", kind: "Question", check: "Acme signed the contract" } as never)],
@@ -123,6 +127,71 @@ test("a due expectation is one of the five Actions, first; its tick never answer
   assert.equal(question_.includes("answer:"), false, "a tick never answers the question");
   const unticked = await ticks(false);
   assert.equal(unticked.json.data.results[0].result, "kept", "an unticked expectation is no answer and no rejection");
+
+  const questionPath = join(root, "knowledge/questions/que-8d2k4m6p.md");
+  const tracked = await readFile(questionPath, "utf8");
+  await writeFile(questionPath, tracked.replace(`task: ${TASK}`, "task: c0000000-0000-4000-8000-000000000099"));
+  assert.deepEqual((await ticks(true)).json.data.results[0], { label: "A1", proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12" } });
+  await writeFile(questionPath, tracked);
+
+  const inputFile = join(dirname(root), "answer.json");
+  await writeFile(inputFile, JSON.stringify({ proposals: [{ kind: "answer", title: "Did Acme sign: yes", target: "que-8d2k4m6p", answer: "Acme signed the contract on 11 Nov.", why: "The user said: yes, they signed on the 11th.", source: "mtg-6k2p8w4d", passages: ["mtg-6k2p8w4d"] }] }));
+  const written = await brain(["proposal", "new", "--input", inputFile, "--brain", root, "--now", NOW, "--json"]);
+  assert.equal(written.code, 0, written.stdout);
+  const answer = written.json.data.created[0].id as string;
+  await writeFile(inputFile, JSON.stringify({ decisions: [{ proposal: answer, action: "approve", decided_at: NOW, decided_by: "chat", note: "yes, they signed on the 11th" }] }));
+  const applied = await brain(["apply", "--input", inputFile, "--brain", root, "--now", NOW, "--json"]);
+  assert.equal(applied.json.data.decisions[0].result, "applied", applied.stdout);
+  assert.match(await readFile(questionPath, "utf8"), /\nanswer: /, "the session's answer proposal answers the question");
+  assert.deepEqual((await ticks(true)).json.data.results[0], { label: "A1", proposal: null, result: "already", reason: "ANSWERED", expectation: { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12" } });
+});
+
+test("Loose ends: a capture or a meeting younger than 7 days isn't counted", async (context) => {
+  const root = await base(context);
+  const data = (await plan(root, live({
+    inbox_captures: [{ page_id: M(1), brain_status: "New", created: "2026-11-02T09:00:00Z" }, { page_id: M(2), brain_status: "New", created: "2026-11-03T07:00:00Z" }],
+    meetings_to_review: [{ page_id: M(5), title: "Kickoff", date: "2026-11-02", areas: [] }, { page_id: M(6), title: "Sync", date: "2026-11-03", areas: [] }],
+  }), NOW)).json.data;
+  assert.deepEqual(data.additions.loose_ends, [{ kind: "inbox", count: 1, oldest: "2026-11-02" }, { kind: "meetings", count: 1, oldest: "2026-11-02" }]);
+});
+
+test("databases you keep: at most three lines, then one count of the rest", async (context) => {
+  const root = await base(context);
+  const databases = ["Alder", "Birch", "Cedar", "Dogwood", "Elm"].map((title, index) => ({ id: `d0000000-0000-4000-8000-00000000002${index}`, title, parent: "" }));
+  const week = await runWeek(root, live({ databases }), NOW);
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  assert.match(yourWeek(await readText(root, REPORT)), /\*\*Databases in your space\*\*\n- Alder: not known to the brain: connect or ignore\?\n- Birch: [^\n]+\n- Cedar: [^\n]+\n- 2 more: ask in Claude Code or Codex\.\n/);
+});
+
+test("the database compare makes no Notion call: plan reads the snapshot and brain.json only", async (context) => {
+  const root = await base(context);
+  const snapPath = join(dirname(root), "snapshot-offline.json");
+  await writeFile(snapPath, JSON.stringify(live({ databases: [{ id: "d0000000-0000-4000-8000-000000000002", title: "Contacts", parent: AREA_PAGE }] })));
+  const opened: string[] = [];
+  const store: SecureStore = {
+    available: true,
+    async prompt() { opened.push("token"); return { problem: "empty", copyLeft: null }; },
+    async read() { opened.push("token"); return "secret_synthetic"; },
+    async presence() { opened.push("token"); return "absent" as never; },
+    async remove() { opened.push("token"); return { removed: "none" as never, message: "" }; },
+  };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => { opened.push("fetch"); throw new Error("no Notion call expected"); }) as typeof fetch;
+  const out: string[] = [];
+  let code: number;
+  try {
+    setInstalledProductRootForTests(await testPackageRoot());
+    code = await runCli(["weekly", "plan", "--brain", root, "--snapshot", snapPath, "--now", NOW, "--json"], {
+      io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => {} } },
+      env: { PATH: process.env.PATH }, homeDirectory: homeOf(root), secureStore: store,
+    });
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.equal(code, 0, out.join(""));
+  const planned = JSON.parse(await readFile(JSON.parse(out.join("")).data.file, "utf8"));
+  assert.deepEqual(planned.additions.databases.map((entry: { title: string }) => entry.title), ["Contacts"]);
+  assert.deepEqual(opened, [], "no fetch and no token read");
 });
 
 test("databases you keep: an unknown one and one outside an Area are named, ignored and product databases never; no list, no line", async (context) => {
