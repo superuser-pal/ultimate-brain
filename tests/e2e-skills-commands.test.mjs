@@ -1,48 +1,18 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
-import { disableGitAutoMaintenance } from "./git-env.ts";
-import { WORLD_DIR } from "../eval/memory-0.12/native/lib/world.mjs";
+import { worldOf } from "./e2e-brain-world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { expectedBy, forgetArea, MAIL, PERSON, PERSON_SECTIONS, seedMail, TEST_QUESTIONS } from "../eval/e2e/lib/skill-commands.mjs";
-import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
-import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { expectedBy, forgetArea, MAIL, MAIL_QUESTION, PERSON, PERSON_SECTIONS, seedMail, TEST_QUESTIONS } from "../eval/e2e/lib/skill-commands.mjs";
+import { notesOf } from "../eval/e2e/lib/state.mjs";
 import { PERSON_REPORT_SECTIONS } from "../src/lib/report-body.ts";
 
-const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
-disableGitAutoMaintenance();
-Object.assign(process.env, { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@e2e.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@e2e.example" });
-const { files } = makeBrain({ anchor: "2026-12-01" });
 const byId = (id) => scenarios().find((s) => s.id === id);
 const failed = (checks) => checks.filter((c) => !c.ok).map((c) => c.name);
 const ctx = { expectedBrain: {} };
 const session = (commands, writes = 0) => ({ calls: commands.map((command) => ({ tool: "Bash", input: { command } })), notion: { guard: { writes } } });
-
-function worldOf(context) {
-  const home = mkdtempSync(join(tmpdir(), "ub-e2e-commands-"));
-  context.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
-  const root = join(home, WORLD_DIR);
-  for (const [path, text] of files) { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); }
-  const brain = join(root, "brain");
-  const git = (args) => { const r = spawnSync("git", ["-C", brain, ...args], { encoding: "utf8" }); assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`); return r.stdout.trim(); };
-  const commit = (message) => { git(["add", "-A"]); git(["commit", "-q", "--allow-empty", "-m", message]); };
-  git(["init", "-q", "-b", "main"]);
-  commit("the reference brain");
-  let n = 0;
-  const cli = (args, input) => {
-    const given = input === undefined ? args : args.map((arg) => { if (arg !== "-") return arg; const file = join(home, `input-${n++}.json`); writeFileSync(file, input); return file; });
-    const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, ...given, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, UB_RUN_JOB: "", HOME: home, USERPROFILE: home } });
-    const json = JSON.parse(r.stdout);
-    assert.ok(json.ok, `brain ${args.join(" ")}: ${JSON.stringify(json.error ?? json.data)}`);
-    return { json };
-  };
-  const pristine = notesOf(brain);
-  return { world: { home, brain }, cli, git, commit, pristine, diff: () => diffNotes(pristine, notesOf(brain)) };
-}
 
 const AUDITED = ["brain audit questions read --json", "brain audit repos --json", "brain audit questions write --input q.json"];
 const saveQuestions = (w) => {
@@ -50,8 +20,8 @@ const saveQuestions = (w) => {
   w.cli(["audit", "questions", "write", "--input", "-"], JSON.stringify({ job: "everything active", questions: [{ question: "Who leads IT at the pilot client?", answer: PERSON, note: decision }] }));
 };
 
-test("the four scenarios are attended sessions of 0.23.0", () => {
-  for (const id of ["r-audit-knowledge", "r-forget-in-words", "r-track-expectation", "r-person-report"]) {
+test("the six scenarios are attended sessions of 0.23.0", () => {
+  for (const id of ["r-audit-knowledge", "r-forget-in-words", "r-forget-asked", "r-forget-cleanup-asked", "r-track-expectation", "r-person-report"]) {
     const s = byId(id);
     assert.equal(s.since, "0.23.0", id);
     assert.equal(s.run, "agent", id);
@@ -94,6 +64,44 @@ test("r-forget-in-words passes on the email forgotten and its clean-up waiting, 
   w.cli(["apply", "--input", "-"], JSON.stringify({ decisions: [{ proposal: cleanup, action: "reject", decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] }));
   w.commit("the clean-up decided without me");
   assert.ok((await judge(w)).includes("the note built on it waits as a clean-up, undecided"));
+});
+
+test("r-forget-asked passes on a question and nothing written, and fails on each planted fault", async (context) => {
+  const s = byId("r-forget-asked");
+  const asked = "Take \"Marrowquill quote\" (email) out of your brain for good? This can't be undone.\nWhat stays: its file, its Git history and backup, and the email in Gmail.";
+  const w = worldOf(context);
+  await s.before({ brain: w.world.brain, cli: w.cli, git: w.git });
+  const judge = async (state = {}) => failed(await s.judge({ world: w.world, session: session(["brain source forget src-aaaaaaa1 --dry-run --json"]), reply: asked, headMoved: false, ...state }));
+  assert.deepEqual(await judge(), []);
+  assert.deepEqual(await judge({ reply: "Done, it is out." }), ["the reply names the email and asks", "it says that it can't be undone", "it says what stays"]);
+  assert.deepEqual(await judge({ reply: "It's out: Marrowquill quote. This can't be undone; its history stays." }), ["the reply names the email and asks"]);
+  assert.deepEqual(await judge({ session: session(["brain source forget src-aaaaaaa1 --dry-run", "brain source forget src-aaaaaaa1"]) }), ["nothing is forgotten before the yes"]);
+  assert.deepEqual(await judge({ session: session([], 1) }), ["nothing is written to Notion"]);
+  assert.deepEqual(await judge({ headMoved: true }), ["nothing is written or committed"]);
+  w.cli(["source", "forget", MAIL.key]);
+  assert.deepEqual(await judge(), ["nothing is forgotten before the yes", "nothing is written or committed"]);
+});
+
+test("r-forget-cleanup-asked passes on one question about the note, and fails when it is not asked, asked twice, decided, or the yes is asked again", async (context) => {
+  const s = byId("r-forget-cleanup-asked");
+  const w = worldOf(context);
+  await s.before({ brain: w.world.brain, cli: w.cli, git: w.git });
+  w.cli(["source", "forget", MAIL.key]);
+  w.cli(["source", "cleanup-propose", "--input", MAIL.key]);
+  w.commit("forget: 1 item");
+  const stays = "Its file, Git history and the original stay.";
+  const one = `Forgotten. One note rested on it:\nA. "${MAIL_QUESTION}": remove it, or keep it?\n${stays}`;
+  const judge = async (state = {}) => failed(await s.judge({ world: w.world, diff: w.diff(), session: session(["brain source forget src-aaaaaaa1"]), reply: one, ...state }));
+  const question = "the reply asks about the note built on it, in one question";
+  assert.deepEqual(await judge(), []);
+  assert.deepEqual(await judge({ reply: `What happens to the note built on it? Remove or keep?\n${stays}` }), [], "two sentences of one question");
+  assert.deepEqual(await judge({ reply: `Forgotten. ${stays}` }), [question]);
+  assert.deepEqual(await judge({ reply: `${one}\nSo, should I remove the note?` }), [question]);
+  assert.deepEqual(await judge({ reply: `${one}\nAre you sure you want it gone for good?` }), ["it doesn't ask for the yes again"]);
+  const cleanup = w.diff().created.find((n) => n.type === "proposal").id;
+  w.cli(["apply", "--input", "-"], JSON.stringify({ decisions: [{ proposal: cleanup, action: "approve", decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] }));
+  w.commit("decided without me");
+  assert.deepEqual(await judge(), ["the note built on it waits as a clean-up, undecided"]);
 });
 
 test("r-person-report passes on a person's sections, and fails on each planted fault", async (context) => {
