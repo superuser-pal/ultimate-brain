@@ -13,7 +13,8 @@ import { NO_LIFECYCLE_PROPERTY } from "./note-new.ts";
 import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
-import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
+import { itemInputs } from "./cleanup.ts";
+import { acceptCleanupItem, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
 import { loadSchemas } from "./schemas.ts";
 import { forgottenInputs, lineageOf, restrictedSources } from "./eligibility.ts";
 import { citedPassages, linkRefs, proposalWithheld, proposedText } from "./passages.ts";
@@ -466,6 +467,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
   const withheld = withheldItems(workspace, proposal, []);
   const entries: Array<Record<string, unknown>> = [];
   const held: string[] = [];
+  const resolvedInputs = new Set([input]);
   let accepted = 0;
   for (const entry of list(p.items).map(record)) {
     const id = String(entry.item_id);
@@ -473,9 +475,9 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     const stamp = { item_id: id, decided_at: decision.decided_at, decided_by: decision.decided_by };
     if (rejected.has(id)) { entries.push({ ...stamp, decision: "reject" }); continue; }
     if (withheld.ids.has(id)) { held.push(id); entries.push({ ...stamp, decision: "reject", state: "closed", reason: "source_excluded" }); continue; }
-    const proposed = fixes.get(id) ?? (entry.kind === "remove" ? cleanupItemView(proposal, entry, workspace).proposed : entry.kind === "restore" ? "Restore" : "Remove");
-    try { acceptCleanupItem(workspace, proposal, entry, proposed, today); } catch (error) { if (error instanceof CleanupSkip) throw new ItemFailure(error.code, `${id}: ${error.message}`); throw error; }
+    try { acceptCleanupItem(workspace, proposal, entry, fixes.get(id), today); } catch (error) { if (error instanceof CleanupSkip) throw new ItemFailure(error.code, `${id}: ${error.message}`); throw error; }
     accepted += 1;
+    for (const covered of itemInputs(entry, input)) resolvedInputs.add(covered);
     entries.push({ ...stamp, decision: "accept", ...(fixes.has(id) ? { edited: true } : {}) });
   }
   p.item_decisions = [...list(p.item_decisions), ...entries];
@@ -486,7 +488,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     workspace.save(proposal.path, document);
     return { result: "closed", reason: "SOURCE_EXCLUDED", message: "no item has eligible support: the input this cleanup is for is excluded", action, ...extra };
   }
-  const reconciled = accepted > 0 && reconcile(workspace, input, decision.decided_at);
+  const reconciled = accepted > 0 && [...resolvedInputs].filter((covered) => reconcile(workspace, covered, decision.decided_at)).includes(input);
   p.status = "applied";
   workspace.save(proposal.path, document);
   return { result: "applied", action, ...extra, ...(reconciled ? { reconciled } : {}) };

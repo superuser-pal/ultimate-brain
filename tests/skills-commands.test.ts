@@ -31,6 +31,30 @@ test("each skill names the commands 0.23.0 added where it needs them (CC-677)", 
   }
 });
 
+test("the ingest skill's Google Sheet step gives a list and a mapping the CLI takes (CC-679)", async (context) => {
+  const text = await readFile(join(SKILLS, "brain-ingest/references/pull.md"), "utf8");
+  const step = text.slice(text.indexOf("## Marked rows of a connected Google Sheet"));
+  const [map, row] = [/`(\{ "map": .*\})`/.exec(step)![1]!, /^\s*`(\{ "row": .*\})`$/m.exec(step)![1]!].map((json) => JSON.parse(json));
+  const dir = await fixtureCopy(context);
+  const run = async (args: string[], input?: unknown) => {
+    const file = join(dir, "..", "sheet-input.json");
+    if (input !== undefined) await writeFile(file, JSON.stringify(input));
+    const result = await brain([...args, ...(input === undefined ? [] : ["--input", file]), "--brain", dir, "--json"]);
+    assert.equal(result.json.ok, true, result.stdout);
+    return result.json.data;
+  };
+  await run(["database", "add", "clients", "--title", "Clients", "--app", "sheets", "--id", "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "--sheet", "Clients", "--area", "area-2m7c4h8n", "--purpose", "Our clients", "--write", "no"]);
+  await run(["database", "connect", "clients", "--mode", "source"], map);
+  await run(["switch", "on", "database:clients"]);
+  assert.deepEqual((await run(["database", "show", "clients"])).read, { columns: ["Name", "Stage", "For the brain"], sheet: "Clients" });
+  const plan = await run(["pull", "plan", "database:clients"], { items: [row, { ...row, row: 9 }] });
+  const [item] = plan.batches[0].items;
+  assert.equal(item.body, "Title: Acme\nStatus: Proposal\n");
+  assert.deepEqual(plan.repeated, [{ row: 9, title: "Acme", first: 4 }]);
+  await run(["note", "new"], { notes: [{ type: "source", title: "Acme (Clients row)", frontmatter: { source_key: item.key, kind: "row", pulled_by: "database:clients", area: "area-2m7c4h8n", summary: "Acme is at proposal." }, body: item.body }] });
+  await run(["pull", "record", "database:clients"], { plan, taken: [item.key], never: [], same: [], failed: [] });
+});
+
 test("every reference that carries them is linked from its skill, and each says a run without the user does none of it", async () => {
   for (const [name, reference, alone] of [
     ["brain-query", "memory.md", /A scheduled run never does it/],

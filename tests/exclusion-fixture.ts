@@ -6,7 +6,8 @@ import { passageHash } from "../src/lib/selection.ts";
 import { brain } from "./helpers.ts";
 
 export const INPUT = "11111111-2222-4333-8444-555555555555";
-const SECRET = "Pricing was 95,000.";
+export const SECRET = "Pricing was 95,000.";
+export const mark = (n: number, text: string) => `^[src-ex1a3b4c#¶${n}:${passageHash(text)}]`;
 
 function extract(id: string, version: number, replaces: string | null, paragraphs: Array<[number, string]>): string {
   const body = paragraphs.map(([n, text]) => `<!-- passage ¶${n} item s1 -->\n${text}\n`).join("\n");

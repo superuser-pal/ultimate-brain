@@ -381,8 +381,10 @@ export function lintBrain(input: LintInput): Issue[] {
         if (entry === undefined) err("passage-ref", 1, `${id}#¶${n} is not a passage of an extract`);
         else if (entry.hash !== hash) err("passage-ref", 1, `${id}#¶${n} has the hash ${entry.hash}, not ${hash}`);
       }
+      const independentOf = new Set(list(a.lineage_cleared));
       for (const source of list(a.sources).map(String)) {
-        if (byId.get(source)?.attributes.extract === true && !cited.has(source)) err("passage-ref", lineOfKey(note, "sources"), `${source} is an extract: cite its passages with ^[${source}#¶n:hash]`);
+        const extract = byId.get(source)?.attributes;
+        if (extract?.extract === true && !cited.has(source) && !independentOf.has(extract.extract_of)) err("passage-ref", lineOfKey(note, "sources"), `${source} is an extract: cite its passages with ^[${source}#¶n:hash]`);
       }
     }
     if (note.type === "source" && Array.isArray(a.notion_parts)) {

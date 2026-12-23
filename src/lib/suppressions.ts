@@ -108,10 +108,11 @@ function namesInput(id: string, context: Context): boolean {
   return context.sources.has(id) || INPUT_REF.test(id);
 }
 
-export function restrictionOf(note: Note, context: Context): Restriction {
+export function restrictionOf(note: Note, context: Context, only?: ReadonlySet<string>): Restriction {
   const result = NONE();
   if (note.type === "proposal" || note.type === "view") return result;
-  const active = new Set(context.suppressions.filter((entry) => entry.status === "active").map((entry) => entry.input));
+  const inScope = context.suppressions.filter((entry) => only === undefined || only.has(entry.input));
+  const active = new Set(inScope.filter((entry) => entry.status === "active").map((entry) => entry.input));
   const pending = (context.awaitingRestore?.size ?? 0) > 0;
   if (note.type === "source") {
     result.whole = restrictedSources(context).has(note.id);
@@ -131,7 +132,11 @@ export function restrictionOf(note: Note, context: Context): Restriction {
   const cleared = Array.isArray(note.attributes.lineage_cleared) ? (note.attributes.lineage_cleared as string[]) : [];
   const claim = { entries: [], lineage_cleared: cleared, note: note.id };
   const required = new Set<string>();
-  const ever = new Set(context.suppressions.map((entry) => entry.input));
+  const ever = new Set(inScope.map((entry) => entry.input));
+  const restsOnScope = (entries: readonly { source: string }[]): boolean => only === undefined || entries.some((entry) => {
+    const lineage = lineageOf(entry.source, context.sources);
+    return lineage === null ? [...active].some((input) => !cleared.includes(input)) : only.has(lineage);
+  });
   const addLineage = (id: string) => {
     if (!namesInput(id, context)) return;
     const lineage = lineageOf(id, context.sources);
@@ -149,7 +154,7 @@ export function restrictionOf(note: Note, context: Context): Restriction {
     addLineage(passage?.[1] ?? entry.source);
     if (passage === null && !namesInput(entry.source, context)) return;
     const entries = [{ source: passage?.[1] ?? entry.source, ...(passage === null ? {} : { passage: { n: Number(passage[2]), hash: passage[3]! } }) }];
-    if (!eligible({ ...claim, entries }, context)) result.timeline.add(index);
+    if (!eligible({ ...claim, entries }, context) && restsOnScope(entries)) result.timeline.add(index);
   });
   const facts = note.attributes.facts !== null && typeof note.attributes.facts === "object" ? (note.attributes.facts as Record<string, unknown>) : {};
   let unsupportedFact = false;
@@ -162,7 +167,7 @@ export function restrictionOf(note: Note, context: Context): Restriction {
   for (const [index, line] of bodyLines.entries()) {
     if (line.refs.length === 0) continue;
     const entries = line.refs.map((match) => ({ source: match[1] ?? "", passage: { n: Number(match[2]), hash: match[3] ?? "" } }));
-    if (!eligible({ ...claim, entries }, context)) result.lines.add(index);
+    if (!eligible({ ...claim, entries }, context) && restsOnScope(entries)) result.lines.add(index);
   }
   if (required.size === 0) return result;
   const activeNeeded = [...required].filter((input) => active.has(input));
@@ -180,6 +185,18 @@ export function restrictionOf(note: Note, context: Context): Restriction {
 function nothingLeft(note: Note, restriction: Restriction): boolean {
   if (restriction.lines.size === 0 && restriction.timeline.size === 0) return false;
   if (note.body.split(/\r?\n/).some((text, index) => !restriction.lines.has(index) && CONTENT_LENIENT.test(text))) return false;
+  const facts = note.attributes.facts !== null && typeof note.attributes.facts === "object" ? Object.keys(note.attributes.facts as Record<string, unknown>) : [];
+  return facts.every((key) => restriction.facts.has(key));
+}
+
+export function holdsText(line: string): boolean {
+  return CONTENT_LENIENT.test(line);
+}
+
+export function nothingLeftWithout(note: Note, restriction: Restriction): boolean {
+  if (note.body.split(/\r?\n/).some((text, index) => !restriction.lines.has(index) && CONTENT_LENIENT.test(text))) return false;
+  const timeline = Array.isArray(note.attributes.timeline) ? note.attributes.timeline : [];
+  if (timeline.some((_, index) => !restriction.timeline.has(index))) return false;
   const facts = note.attributes.facts !== null && typeof note.attributes.facts === "object" ? Object.keys(note.attributes.facts as Record<string, unknown>) : [];
   return facts.every((key) => restriction.facts.has(key));
 }
@@ -344,7 +361,11 @@ function dependencyEligible(note: Note, dependencies: ViewDependencies, context:
 
 export function nothingRestricted(note: Note, context: Context): boolean {
   const restriction = restrictionOf(note, context);
-  return !(restriction.whole || restriction.lines.size > 0 || restriction.timeline.size > 0 || restriction.facts.size > 0 || restriction.summary);
+  return !(restrictsClaims(restriction) || restriction.summary);
+}
+
+export function restrictsClaims(restriction: Restriction): boolean {
+  return restriction.whole || hasRestrictedClaim(restriction);
 }
 
 function withheldViewForm(view: Note): AnswerNote {

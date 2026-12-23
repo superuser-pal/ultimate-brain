@@ -31,7 +31,7 @@ An input that already has a forget record is listed in `already` and nothing is 
 - a report written before `written` is withheld until it is refreshed (§5.13.1);
 - `pull plan` counts the input's items as `forgotten` and never returns them (§5.46.2 step 3).
 
-**Then the session** runs `source cleanup-propose --input <input>` (§5.26) for each input forgotten, and asks its items as one question (capture-and-review §7.5). Accepted knowledge changes only on those answers.
+**Then the session** runs `source cleanup-propose --input <input>` (§5.26) for each input forgotten, and asks its items as one question (capture-and-review §7.5). A note resting on several of them is in the first proposal only, whose item names each (`inputs`); an input left with nothing else to ask answers `PENDING_EXISTS` with that proposal. Accepted knowledge changes only on those answers.
 
 **What stays**, which the session says in one line: the source's file in the brain's folder, and its text in Git history and the backup (the brain never rewrites history); the item in the app it came from; a pack already uploaded, until it is made again and the old one deleted in the app; a Notion page's history.
 

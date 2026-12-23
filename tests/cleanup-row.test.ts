@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { excludableDecision, INPUT } from "./exclusion-fixture.ts";
+import { excludableDecision, INPUT, mark, SECRET } from "./exclusion-fixture.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -137,4 +137,30 @@ test("cleanup approve with one item turned down: the Restore record is written f
   assert.equal(file.find((record) => record.kind !== "restore")!.status, "reconciled");
   assert.deepEqual((await attributes(dir, path)).item_decisions.map((entry: { decision: string }) => entry.decision), ["reject", "accept"]);
   assert.equal((await run(dir, ["source", "cleanup-plan", "--page", INPUT])).json.data.restore.length, 0, "nothing waits for Restore any more");
+});
+
+test("a note whose only text was excluded: accepting its Remove archives it, and the user's own words keep it, though its extract is cited no more (CC-679)", async (context) => {
+  for (const own of [undefined, "The price is agreed."]) {
+    const dir = await fixtureCopy(context);
+    const { exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+    const created = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Price of 95,000", frontmatter: { summary: "95,000 it is.", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: ["src-ex1a3b4c"] }, body: `${SECRET} ${mark(2, SECRET)}\n` }] });
+    const note = created.json.data.created[0] as { id: string; path: string };
+    await exclude();
+    const proposed = (await run(dir, ["source", "cleanup-propose", "--page", INPUT])).json.data;
+    const item = (await attributes(dir, proposed.path)).items.find((entry: { ref: string }) => entry.ref === note.id);
+    const { applied, result } = await decide(dir, proposed.proposal, own === undefined ? { action: "approve" } : { action: "fix", note: "in my words", fixes: [{ item: item.item_id, value: own }] });
+    assert.deepEqual([result.result, result.reconciled], ["applied", true], applied.stdout);
+    const after = await attributes(dir, note.path);
+    if (own === undefined) assert.deepEqual([after.lifecycle, after.lineage_cleared], ["archived", undefined]);
+    else assert.deepEqual([after.lifecycle === "archived", after.summary, after.sources, after.lineage_cleared], [false, own, ["src-ex1a3b4c"], [INPUT]]);
+    const read = await run(dir, ["query", "--read", note.id]);
+    assert.doesNotMatch(JSON.stringify(read.json.data.notes[0].summary ?? "") + JSON.stringify(read.json.data.notes[0].body ?? ""), /95,000/);
+  }
+});
+
+test("the summary of a note that stays is written again from its own text, so what it said of the excluded content doesn't come back (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, id } = await setup(dir, true);
+  await decide(dir, id, { action: "approve" });
+  assert.equal((await attributes(dir, note.path)).summary, "Kept statement.");
 });
