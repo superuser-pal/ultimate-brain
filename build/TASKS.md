@@ -168,7 +168,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review | `todo` |
-| CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `todo` |
+| CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `done` (#825) |
 | CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `done` (#817) |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
@@ -447,6 +447,7 @@ It covers every row of this release and the review's findings to date. It also r
 **When.** Prepared before the first candidate, completed from the candidate's results.
 **Live-only checks** (proved only by the candidate's run, so they go in this table):
 - CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
+- CC-660: the candidate reruns `catch-up-unattended` and `r-ledger-resumed`, with `weekly`, `r-pull-refused`, `r-scheduled-weekly`, `r-last-run-changed`, `r-brief-not-written`, `r-adopt-notion-tasks`, `r-uncertain-write` and `r-apply-decision`, under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings: each passes its no-file-read check with the skills' CLI reads. The saved runs re-judged give only the real reads the skills now route through the CLI.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
@@ -505,7 +506,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Apply [0132](../decisions/0132-every-release-lowers-the-comment-baseline.md) in `eval/e2e/` after the runner changes settle. Start with `eval/e2e/lib/verdict.mjs`, which still has comments in the 0.22.0 baseline. Keep necessary rationale in the existing tests, README or contract. Lower the baseline only where comments are removed.
 **Acceptance:** `npm run lint:comments` passes; the total falls below 0.22.0 without a per-file increase; the affected runner tests and the script, leak and PR format checks pass. No scenario behavior or released user text changes.
 
-### CC-660 · Keep proof on the CLI path in unattended and resumed runs · `todo`
+### CC-660 · Keep proof on the CLI path in unattended and resumed runs · `done` (#825)
 **Release:** 0.23.0
 **Changelog:** Scheduled catch-up, weekly review and resumed runs use the CLI to check what the brain did.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605), with the grouped scenarios and disposition in CC-534. Review the relevant stale instructions in [#757](https://github.com/superuser-pal/ultimate-brain/issues/757) against shipped guards and commands.
