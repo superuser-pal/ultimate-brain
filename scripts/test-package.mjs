@@ -70,6 +70,7 @@ try {
   assert.equal(shipped.reason, null, `packed snapshot: ${shipped.reason}`);
   assert.ok(satisfies(packedVersion, shipped.manifest.cli), `packed snapshot range ${shipped.manifest.cli} excludes ${packedVersion}`);
   assert.equal(shipped.manifest.name, "ultimate-brain-skills");
+  if (published !== undefined) assert.notEqual(shipped.manifest.version, "0.0.0-local", "the published package ships a development copy of the skills");
   assert.deepEqual((await readdir(join(installed, ".agents", "skills"))).sort(), [...shipped.manifest.skills.map((skill) => skill.name), "LICENSE", "NOTICE.md", "snapshot.json"].sort());
   const help = await exec("npx", ["--no-install", "ultimate-brain", "--help"], { cwd: temp, env });
   assert.match(help.stdout, /^Usage: brain /);

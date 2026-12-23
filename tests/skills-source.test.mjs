@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import { buildSnapshot, checkCopy, readSource, replaceCopy, resolveInput } from "../scripts/skills-snapshot.mjs";
-import { computeIntegrity, serializeManifest, sha256 } from "../src/lib/skills-snapshot.ts";
+import { computeIntegrity, serializeManifest, sha256, validateSnapshot } from "../src/lib/skills-snapshot.ts";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
@@ -143,6 +143,34 @@ function rewriteManifest(root, edit) {
 test("the development copy passes the check from the working tree, the index and a commit", (t) => {
   const root = withCopy(t);
   assert.deepEqual(reasons(root), [null, null, null]);
+});
+
+test("the committed development copy has no integrity line, its reader computes it, and a copy that carries one is not the build (§2.2)", (t) => {
+  const root = withCopy(t);
+  const folder = join(root, ".agents", "skills");
+  const committed = JSON.parse(readFileSync(join(folder, "snapshot.json"), "utf8"));
+  assert.equal("integrity" in committed, false);
+  const read = validateSnapshot(folder);
+  assert.deepEqual([read.reason, read.manifest.integrity], [null, computeIntegrity(committed.skills)]);
+  rewriteManifest(root, () => {});
+  assert.deepEqual([validateSnapshot(folder).reason, checkCopy(root).reason], [null, "changed: snapshot.json"]);
+  writeFileSync(join(folder, "snapshot.json"), JSON.stringify({ ...committed, integrity: `sha256-${"0".repeat(64)}` }));
+  assert.equal(validateSnapshot(folder).reason, "integrity");
+});
+
+test("a release copy carries its integrity, and is refused without it or with a wrong one (§2.2, §2.3)", (t) => {
+  const root = sourceRepo(t);
+  const source = readSource(root);
+  const built = buildSnapshot(source, { version: "1.19.0", cli: source.config.cli, source: { repository: "https://github.com/example/ultimate-brain", commit: HEX("c") } });
+  replaceCopy(root, built.files);
+  const folder = join(root, ".agents", "skills");
+  const path = join(folder, "snapshot.json");
+  const { integrity, ...rest } = JSON.parse(readFileSync(path, "utf8"));
+  assert.equal(integrity, computeIntegrity(rest.skills));
+  writeFileSync(path, JSON.stringify(rest));
+  assert.equal(validateSnapshot(folder).reason, "manifest-schema");
+  writeFileSync(path, JSON.stringify({ ...rest, integrity: `sha256-${"0".repeat(64)}` }));
+  assert.equal(validateSnapshot(folder).reason, "integrity");
 });
 
 test("a hand edit of .agents/skills fails the check, even when it rewrites the manifest to match (skills-delivery §9.13)", (t) => {
