@@ -1,4 +1,4 @@
-# Memory and "My rules": opening recall, "remember this", "wrap up", and what the brain uses about you
+# Memory and "My rules": opening recall, "remember this", "wrap up", what the brain uses about you, and "review my memories"
 
 The product's contract is its spec/memory.md (decision 0074). This file is how the agent carries it out. Memories are lessons for future sessions: preferences, constraints, the reasons behind choices. They are not knowledge about the world, and they never reach Notion.
 
@@ -94,7 +94,7 @@ End with one line: `Saved <n> lessons; <n> declined. Stopped line on <task>.` (o
 
 `brain recall --search "<words>" --json` returns the approved memories that reach this folder, ranked. When a decision needs a memory's whole text, read it with `brain query --read <mem-id> --json`: it returns a memory that reaches this folder, is approved and is replaced by nothing.
 
-**History, only for a question about the past** ("what was the rule before it changed?"): add `--include-superseded` to the search, which also returns the replaced memories that reach this folder and aren't drafts, after the current ones, each marked `superseded_by`. Read a replaced memory's whole text with `brain query --read <mem-id> --historical --json`; without `--historical` it is withheld. Give the old rule as history and name what replaced it. A question about how things are now, and the "Replaces" check of §3.2, never use either form.
+**History, only for a question about the past** ("what was the rule before it changed?"): add `--include-superseded` to the search, which also returns the replaced memories that reach this folder and aren't drafts, after the current ones, each marked `superseded_by`. Read a replaced memory's whole text with `brain query --read <mem-id> --historical --json`; without `--historical` it is withheld. Give the old rule as history and name what replaced it. A memory you retired (§8) has `retired_on` and nothing that replaced it: the search doesn't return it, so read it by its id with `--historical`, and call it retired. A question about how things are now, and the "Replaces" check of §3.2, never use either form.
 
 A memory file found any other way (a grep, a folder listing, `brain index --json`) is not eligible and is never used or mentioned.
 
@@ -142,3 +142,31 @@ Also "what do you know about how I work?". Run `brain recall --list --json` in t
 | What to track | each Area's `track` list | ask to change it: a proposal on the Area |
 
 An item whose title is withheld is listed by its `cite`, as returned. The list is an answer in chat only: never save it, put it in a report or a Document, or send it to Notion.
+
+## 8. "Review my memories"
+
+Also what the weekly row's **Memories to review** line asks for. It goes over memories that may have had their day; nothing is retired without the user's yes to that one. It runs in the brain's own session, over memories of every reach: from a linked repo, say `Say "review my memories" in a session in your brain.` and stop. A scheduled run never does it.
+
+1. **List:** `brain memory review --json`. With no candidates, say `No memories to review.` and stop. Never open the delivery file or say how often a memory was used: the brain only knows when it was given to an agent.
+2. **Show at most five at a time,** numbered, each with its `text` (`(inferred)` or `(unverified)` after it when its `confidence` says so) and why it is here:
+   - `no_delivery`: `no delivery recorded in 90 days`, never "unused";
+   - `review_date`: `its review date, <review_on>, has passed`;
+   - `archived_projects`, when there: `its project <title> is archived`, beside the reason. It is never a reason of its own.
+   Then ask: `Retire, keep or later for each? You can also give one a new review date.` Recommend nothing you can't tell from the text and the reason.
+3. **Apply each answer** with the `version` you showed as `--hash`:
+
+| Answer | Do |
+|---|---|
+| retire | `brain memory retire <id> --hash <version>`. It is archived with nothing in its place, and no session loads it again; it stays in Git |
+| keep | `brain memory keep <id> --hash <version>`. It stays in use, and the review leaves it alone for 30 days |
+| later, or nothing | nothing |
+| "ask me again on 1 March", "no review date" | `brain memory review-on <id> --date <YYYY-MM-DD> --hash <version>`, or `--clear` in place of `--date`. Only the user sets this date: never suggest one |
+| it is wrong, or has changed | a memory that replaces it (§3.2, §3.3) |
+
+   - `MEMORY_CHANGED`: someone edited it since. Run the review again, show its text as it is now and ask again; never reuse the earlier yes.
+   - `not_a_candidate`: say it no longer needs a review; nothing was written. `unchanged`: it was already recorded.
+4. **Commit** each answer in the brain, the memory's file and the month's log only: `memory: retired: <title>`, `memory: kept: <title>` or `memory: review date: <title>`. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to Notion.
+
+End with one line: `<n> retired, <n> kept, <n> left for later.`
+
+**A review date alone** ("review this memory on 1 March") needs no review first. Find the memory with `brain recall --list --json` (`--repo <the linked repo's path>` for one that reaches only that repo). The review gives a `version` only for what it lists, so for another memory call `review-on` once with `--hash unknown`: it writes nothing and answers `MEMORY_CHANGED` with the current `version` in its `details`. Call it again with that.

@@ -53,7 +53,7 @@ When a meeting's summary or a capture has subjects and item ids (escaped or not,
 ## To-do questions and tracked questions (decisions 0071, 0099)
 
 - **"Turn my to-do questions into tasks"** (or "clean up my open questions"), and the one-time offer after the 0.16.0 migration: follow [references/todo-tidy.md](references/todo-tidy.md) instead of the procedure below. It is attended only: never part of a catch-up or an unattended run.
-- **"Track it"** about an open question or risk, and the token `Track: Waiting On —` on a question or risk line: [references/track.md](references/track.md). A question becomes a task only then.
+- **"Track it"** about an open question or risk, **"track that …"** about something expected by a date, and the token `Track: Waiting On —` on a question or risk line: [references/track.md](references/track.md). A question becomes a task only then.
 
 ## A changed document, checked before it goes in (decision 0098 §4 to §7)
 

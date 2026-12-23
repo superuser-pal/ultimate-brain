@@ -19,17 +19,17 @@
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
       "skill": "brain-ingest",
-      "words": 4502
+      "words": 4511
     },
     {
       "operation": "turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071)",
       "skill": "brain-ingest",
-      "words": 4502
+      "words": 4511
     },
     {
       "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",
       "skill": "brain-apply",
-      "words": 3330
+      "words": 3437
     },
     {
       "operation": "pull Notion edits and new rows, republish notes",
@@ -39,7 +39,7 @@
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
       "skill": "brain-query",
-      "words": 2968
+      "words": 3033
     },
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
@@ -69,17 +69,17 @@
     {
       "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",
       "skill": "brain-reflect",
-      "words": 2100
+      "words": 2180
     },
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
       "skill": "brain-weekly-review",
-      "words": 3823
+      "words": 3923
     },
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",
       "skill": "brain-howto",
-      "words": 1640
+      "words": 1663
     },
     {
       "operation": "change the Notion structure (databases, properties, views)",
