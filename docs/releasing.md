@@ -29,7 +29,7 @@ On each push to a PR, once (decision 0143 §1), and on each push to `main`. [017
 - **A required job must end `success` on the head commit,** in every run of it (0124). A skipped one is no pass, so a `test-macos` that was skipped where the PR needs it stays red: merge `main` in, or rerun all jobs of the CI run. A cancelled run is left out when another run of that job passed on the same commit (0176). A `test-macos` that failed blocks also where it isn't required.
 - **After a commit that changes only the task list,** a job that passed on an earlier commit of the PR leaves its suite out ([0177](../decisions/0177-a-commit-of-the-task-list-only-keeps-the-tests-that-passed.md)).
 - **On `main` macOS always runs,** and `release.mjs` refuses while `main`'s newest CI run isn't green ([step 5](#step-5)).
-- **When GitHub gives `test-macos` no runner,** `rerun-macos` starts that job again, up to three attempts in all. After that, or after any other end, rerun it by hand.
+- **A `test-macos` that was cancelled without a failed step,** mostly because GitHub had no runner, is started again by `rerun-macos`, up to three attempts in all. The commit must still be an open PR's head or `main`'s newest, with no other run of the job there running or passed. One you cancel by hand comes back too: cancel it again. After the third attempt, or after a failure, rerun it by hand.
 - **`merge-ready` is computed again** when the `CI` workflow completes.
 
 ## Once per machine

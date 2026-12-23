@@ -19,12 +19,12 @@ A PR waited one to three hours for its tests. From 2026-12-22 to 12-23 a passed 
 
 ### 2. macOS runs on `main`, and on a PR that needs it
 - `test-macos` runs in full on every push to `main`. `release.mjs` refuses until `main`'s newest CI run is green, macOS included.
-- A PR needs it when it adds, changes, removes or renames a file on the list in `scripts/macos-tests.mjs`: launchd, the keychain, the scheduler, real paths, the package test and the CI workflow. CI and `merge-ready` read that one list, and a test fails when a file under `src/`, `templates/`, `tests/`, `scripts/` or `bin/` uses one of these and isn't on it.
+- A PR needs it when it adds, changes, removes or renames a file on the list in `scripts/macos-tests.mjs`: launchd, the keychain, the scheduler, real paths, the package test, `package.json` and its lock file, and the CI workflow. CI and `merge-ready` read that one list, and a test fails when a file under `src/`, `templates/`, `tests/`, `scripts/`, `bin/` or `eval/` uses launchd, the keychain, the scheduler or real paths and isn't on it. Tests count too: they resolve the temporary folder because on macOS it is a link. Only Markdown files are left out, since nothing runs them.
 - **In doubt it is needed:** when the PR's changed files can't be read, the list is cut off, or the head moved meanwhile.
 - **`merge-ready` decides from the changed files,** not from the job having been skipped. A skipped `test-macos` on a PR that needs it stays red. One that failed blocks also on a PR that doesn't need it.
 
-### 3. A `test-macos` that never got a runner starts again
-A workflow restarts that job when GitHub says it got no runner, up to three attempts in all. It leaves alone a run with a failed step, a run that was cancelled, and a commit that is no longer an open PR's head.
+### 3. A cancelled `test-macos` starts again
+A workflow restarts that job when it was cancelled and no step of its run failed, up to three attempts in all. `test` and `test-windows` failing over cancelled parts is no failed step. It leaves the job alone when the commit is no longer an open PR's head or `main`'s newest, as after a newer push, and when another run of the job on that commit is running or has passed. GitHub's reason for the cancel isn't read, so a job cancelled by hand starts again too.
 
 ## Consequences
 - A fault that shows only on macOS, in a file that isn't on the list, reaches `main` and shows there when `main`'s run ends. It blocks the release, not the PR that brought it.
@@ -36,7 +36,7 @@ A workflow restarts that job when GitHub says it got no runner, up to three atte
 The review before the tests, tests picked by hand as the gate, a rule that groups tasks into one PR, and any test dropped from Windows.
 
 ## Evidence
-- The runs of 2026-12-20 to 12-23, read from GitHub's API; `scripts/macos-tests.mjs` applied to the last 60 merged PRs asks for macOS on 34 of them.
+- The runs of 2026-12-20 to 12-23, read from GitHub's API; `scripts/macos-tests.mjs` applied to the last 60 merged PRs asks for macOS on 40 of them.
 - Run 51342042405 on `main`: `test-macos` ended cancelled, with no step and "The job was not acquired by Runner of type hosted even after multiple attempts", as on #811.
 - GitHub's documentation, read 2026-12-23: [limits](https://docs.github.com/en/actions/reference/limits) and [workflow cancellation](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-cancellation).
 - The author's decisions of 2026-12-23, relayed to CC-676.

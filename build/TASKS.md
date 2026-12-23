@@ -651,7 +651,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** [0179](../decisions/0179-the-tests-run-in-parts-and-macos-runs-on-main.md), which amends 0124, 0143, 0149 and 0174.
 - **The suite in parts:** `ci.yml` runs `npm test` in 2 parts on Linux and 3 on Windows, with the package test as its own job on each. `test` and `test-windows` stay as the last jobs, which sum up their parts. 0176 and 0177 read a job through its parts.
 - **macOS:** `test-macos` runs in full on every push to `main`, and on a PR that changes a file on the list in `scripts/macos-tests.mjs`, which CI and `merge-ready` both read.
-- **The rerun:** `rerun-macos.yml` starts `test-macos` again when GitHub never gave it a runner, up to three attempts.
+- **The rerun:** `rerun-macos.yml` starts `test-macos` again when it was cancelled without a failed step, up to three attempts.
 - **`scripts/tick-box.mjs`** ticks several boxes in one write, or none, and the reviewer uses it so.
 - **One place for each rule:** "What CI runs" in `docs/releasing.md`, with `AGENTS.md`, the PR template, `builder.md` and `pr-reviewer.md` pointing there.
 **Acceptance:**
@@ -660,7 +660,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] 0176 and 0177 hold with parts: no part is left out without a pass of its whole job, a replaced run doesn't block a passed commit, and a failed part always does.
 - [ ] `test-macos` runs on every push to `main`. On a PR it runs, and is required, when the changed files need it or can't be read in full. A skipped one where it was needed stays red. A test fails when a file that uses launchd, the keychain, the scheduler or real paths isn't on the list.
 - [ ] A PR whose head has the old job layout neither gets stuck nor passes without its tests.
-- [ ] A `test-macos` that never got a runner starts again, at most twice. A replaced run and a run with a failed step never do.
+- [ ] A `test-macos` that was cancelled without a failed step starts again, at most twice. A replaced run and a run with a failed step never do.
 - [ ] `scripts/tick-box.mjs` ticks several boxes in one write or none, one box still works, and `pr-reviewer.md` uses it.
 - [ ] The PR shows each part's and the whole's time before and after, with one run and with several at once, and the limits on concurrent jobs.
 **Later, only if Windows is still slow:** speed up the end-to-end, evaluation and script tests, about 40% of its time.

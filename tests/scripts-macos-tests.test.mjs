@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { parse } from "yaml";
 
@@ -12,16 +12,24 @@ const REAL_PATHS = /\brealpath/;
 const SCHEDULER_NAME = /schedul|run-due|secure-store/;
 
 test("every file that uses launchd, the keychain, the scheduler or real paths is on the list that brings macOS into a PR (decision 0179)", () => {
-  const files = command(source, ["ls-files", "--cached", "--others", "--exclude-standard", "--", "src", "templates", "tests", "scripts", "bin", ".githooks", ":!tests/fixtures"]).trim().split("\n").filter((file) => existsSync(join(source, file)));
+  const files = command(source, ["ls-files", "--cached", "--others", "--exclude-standard", "--", "src", "templates", "tests", "scripts", "bin", ".githooks", "eval", ":!*.md"]).trim().split("\n").filter((file) => existsSync(join(source, file)));
   assert.ok(files.length > 300, "git listed the files");
   const uses = (file) => {
     const text = readFileSync(join(source, file), "utf8");
-    return MAC_ONLY.test(text) || SCHEDULER_NAME.test(file) || (!file.startsWith("tests/") && REAL_PATHS.test(text));
+    return MAC_ONLY.test(text) || SCHEDULER_NAME.test(file) || REAL_PATHS.test(text);
   };
   assert.deepEqual(files.filter((file) => uses(file) && !MACOS_FILES.includes(file)), [], "add each one to MACOS_FILES in scripts/macos-tests.mjs");
-  for (const file of [".github/workflows/ci.yml", "scripts/macos-tests.mjs"]) assert.ok(MACOS_FILES.includes(file), file);
+  for (const file of [".github/workflows/ci.yml", "scripts/macos-tests.mjs", "package.json", "package-lock.json", "tests/brain-path.test.ts"]) assert.ok(MACOS_FILES.includes(file), file);
   assert.deepEqual(MACOS_FILES.filter((file) => !existsSync(join(source, file))), [], "files that are gone");
   assert.deepEqual(MACOS_FILES, [...new Set(MACOS_FILES)].sort());
+});
+
+test("what the package test imports is on the list with it (decision 0179)", () => {
+  const imports = (file) => [...readFileSync(join(source, file), "utf8").matchAll(/^import .* from "(\.[^"]+)";$/gm)].map(([, path]) => join(dirname(file), path));
+  const reached = new Set(["scripts/test-package.mjs", "scripts/test-extension.mjs"]);
+  for (const file of reached) for (const next of imports(file)) if (next.startsWith("scripts") || next.startsWith("eval")) reached.add(next);
+  assert.ok(reached.has("scripts/package-setup-path.mjs") && reached.has("eval/e2e/lib/setup-path.mjs"));
+  assert.deepEqual([...reached].filter((file) => !MACOS_FILES.includes(file)), []);
 });
 
 test("a PR needs macOS when it changes, adds, removes or renames a listed file (decision 0179)", () => {
