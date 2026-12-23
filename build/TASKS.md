@@ -707,7 +707,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] Migration 0034's Part C replaces the skill page's text in both layouts, tells the new text from the old, and has its undo, its read-back and its Verify lines.
 - [ ] The accepted-wording spec and the ingest skill say that a report's sections follow its subject, and `.agents/skills/` is rebuilt from `brain/`.
 
-### CC-682 · The live checks nothing ran yet have a scenario · `in progress`
+### CC-682 · The live checks nothing ran yet have a scenario · `done` (#844)
 **Release:** 0.23.0
 **Changelog:** development only: the release check covers the live checks that no scenario ran: the withdrawal and restore drills, the twelve gateway questions as final answers, the first reply's time, and the two questions around taking an email out.
 **Live-only:** CC-564's twelve questions as final answers: `run.mjs … --gateway` runs `r-gateway-<case>` in Claude Code and in Codex, 24 sessions, and `node eval/e2e/lib/gateway-answers.mjs <out>` gives citations, privacy, clarification and cost, and lists what waits for a reader (completeness in other words, omissions, what an answer says is missing). They are reported and never decide the release. The other scenarios of this task are on CC-474's, CC-596's and CC-669's lines.
