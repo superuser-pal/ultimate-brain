@@ -596,7 +596,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] CC-673 and CC-674 are in 0.24.0's plan. They change no feature, so the roadmap stays as it is.
 - [ ] The full suite passes on the head.
 
-### CC-675 · A cancelled duplicate CI run no longer holds a passed PR back · `in progress`
+### CC-675 · A cancelled duplicate CI run no longer holds a passed PR back · `done` (#833)
 **Release:** 0.23.0
 **Changelog:** Development only: a PR whose tests passed is no longer held back by a duplicate CI run that GitHub cancelled.
 **Found by:** #830 on 2026-12-23. GitHub started two CI runs for one push and cancelled one; the other passed on all three systems, and `merge-ready` stayed red.
