@@ -32,7 +32,11 @@ Track the work where the folder already tracks it, and only there:
 - else a local Markdown plan or checklist the folder has (`TASKS.md`, `PLAN.md`, a `docs/` plan), edited in its own format;
 - else ask where the user wants the list, and offer a `TASKS.md` checklist.
 
-Follow the folder's instructions (AGENTS.md, `CLAUDE.md`, `CONTRIBUTING`). "The next task" is the first open one in the tracker's order: name it in one line and start, unless the user named another. Mark progress the way the tracker can: an issue's labels or comments; in a Markdown checklist, the box (ticked only when done) plus the folder's own markers if it has any. A checklist has no "ready for approval" state: leave the box open and say in the report that it waits for approval. The steps by work type:
+Follow the folder's instructions (AGENTS.md, `CLAUDE.md`, `CONTRIBUTING`). "The next task" is the first open one in the tracker's order: name it in one line and start, unless the user named another. Mark progress the way the tracker can: an issue's labels or comments; in a Markdown checklist, the box (ticked only when done) plus the folder's own markers if it has any. A checklist has no "ready for approval" state: leave the box open and say in the report that it waits for approval.
+
+**A `TASKS.md` in task sections** (the factory starter's, headed ``### FT-1 · title · `status` ``): keep it as [references/task-sections.md](references/task-sections.md) says.
+
+The steps by work type:
 - **Software:** clarify, plan, implement with tests, run the checks (tests, lint, CI), open the PR. Ready for review once the checks pass and a PR is open; done once it is merged and the acceptance criteria are met.
 - **General:** clarify, plan, execute, verify against the acceptance criteria, then ask the user to approve. Done only when the user accepts the result.
 

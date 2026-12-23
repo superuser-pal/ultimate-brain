@@ -126,9 +126,9 @@ test("a note with no current state is NOT_CURRENT, an unknown id UNKNOWN_ID and 
   assert.equal((await refused(dir, "get_current_state", { note_id: MEMORY.draft })).code, "NOTE_WITHHELD");
 });
 
-test("a withheld note is an error with its reason and nothing of it; a view and a proposal are never read (§5.54.8)", async (context) => {
+test("a withheld note is an error with its reason and nothing of it; a proposal and a view other than a report are never read (§5.54.8)", async (context) => {
   const { dir } = await desktopWorld(context);
-  await put(dir, "reports/2026-12-02-walrus.md", { id: "vw-walrus01", type: "view", title: "The walrus report", view_kind: "report", generated_from: [PROJECT], generated_at: "2026-12-02T09:00:00Z" }, "Walrus.\n");
+  await put(dir, "reports/2026-11-30-weekly-review.md", { id: "vw-walrus01", type: "view", title: "Week of 30 Nov 2026", view_kind: "weekly_review", generated_from: [PROJECT], generated_at: "2026-12-02T09:00:00Z" }, "Walrus.\n");
   for (const [id, reason] of [["src-ex1a3b4c", "restricted"], [PROPOSAL, "not_eligible"], ["vw-walrus01", "not_eligible"], [MEMORY.draft, "not_eligible"], [MEMORY.project, "not_eligible"], [MEMORY.superseded, "not_eligible"]] as const) {
     const refusal = await refused(dir, "read_note", { note_id: id });
     assert.equal(refusal.code, "NOTE_WITHHELD", id);
