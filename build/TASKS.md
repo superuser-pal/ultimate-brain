@@ -767,6 +767,14 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] Migration 0034, `docs/setup.md`, `spec/cli/sync-tasks.md`, `spec/connected-workflows.md` and `eval/e2e/README.md` say what this row's Output says.
 - [ ] CC-680 is in 0.24.0's table and section, and no text says it is in 0.23.0.
 
+### CC-684 · Two new tests are on the list that brings macOS into a PR · `in progress`
+**Release:** 0.23.0
+**Changelog:** development only: the tests of the drills and of guided scheduling bring macOS into a PR that changes them.
+**Found by:** `main`'s CI at 0a4b8e26. #841 added the list and its coverage test while #844 added two tests that use real paths. Each PR passed alone, and `main` holding both failed `test-part (1)`.
+**Output:** `tests/e2e-drills.test.mjs` and `tests/e2e-guided-schedule.test.mjs` in `MACOS_FILES` (`scripts/macos-tests.mjs`, decision 0179).
+**Acceptance:**
+- [ ] `tests/scripts-macos-tests.test.mjs` passes on `main`'s files, and fails without the two lines.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).

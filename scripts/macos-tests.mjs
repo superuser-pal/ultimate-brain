@@ -79,6 +79,8 @@ export const MACOS_FILES = [
   "tests/backup.test.ts",
   "tests/brain-path.test.ts",
   "tests/branch.test.ts",
+  "tests/e2e-drills.test.mjs",
+  "tests/e2e-guided-schedule.test.mjs",
   "tests/e2e-recovery.test.mjs",
   "tests/e2e-rejudge.test.mjs",
   "tests/e2e-run.test.mjs",
