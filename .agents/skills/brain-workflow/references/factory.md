@@ -4,6 +4,8 @@ spec/connected-workflows.md §3.5, §8.4, §15 (decision 0113). A **Factory** is
 
 Everything in SKILL.md section 4 holds in a Factory, with these differences. The overview is in overview.md, and notion.md has the snapshot and the operations. A skill named here that this folder doesn't have (brain-connect-notion, brain-sync) is read in the brain's own `.agents/skills/` (every command's reply gives the brain's path, `brain`).
 
+**A plan in task sections** (the factory starter's `TASKS.md`, task-sections.md): a task you take (step 6) and a request with no task (step 8) get their section there before work starts, as the folder's AGENTS.md says, and at the close (step 12), before the overview, a section still open gets its Stopped line. The section's status is the repo's and the item's is Notion's: neither is copied to the other, and no section becomes a task.
+
 ## A session
 
 **Start**

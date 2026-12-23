@@ -24,7 +24,7 @@ function world(t) {
   writeFileSync(join(brain, "brain.json"), "{}\n");
   git(["add", "-A"]);
   git(["commit", "-q", "-m", "start"]);
-  const dir = join(brain, "..", `${brain.split("/").pop()}-run`);
+  const dir = `${brain}-run`;
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   rememberHead({ brain, dir, git });
   return { brain, dir, git };

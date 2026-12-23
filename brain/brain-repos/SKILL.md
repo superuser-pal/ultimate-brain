@@ -1,6 +1,6 @@
 ---
 name: brain-repos
-description: Link another Git repo to the brain with a link kit, and look after its links. Use when the user says "link the repo at …", "connect my repo", "what is linked", "show my factories", "check my linked repos", "show the repo's tasks", "stop reading …", "unlink …", "change what the brain reads in …", "my repo moved to …", or "start a new repo for …". The kit says what the brain reads and never reads, where the repo's tasks live, how work is done there, and its Area and Projects. Shows a link, changes it, records a moved repo's new folder, unlinks while keeping the knowledge, checks a link's health, and starts a new repo from the generic starter. Writes the kit only after the user's yes to its exact content, and in the same message offers its Factory in Notion and connecting its work; with Factories off, shows a read-only rollup of the repo's tasks.
+description: Link another Git repo to the brain with a link kit, and look after its links. Use when the user says "link the repo at …", "connect my repo", "what is linked", "show my factories", "check my linked repos", "show the repo's tasks", "stop reading …", "unlink …", "change what the brain reads in …", "my repo moved to …", or "start a new repo for …". The kit says what the brain reads and never reads, where the repo's tasks live, how work is done there, and its Area and Projects. Shows a link, changes it, records a moved repo's new folder, unlinks while keeping the knowledge, checks a link's health, and starts a new repo, with the factory starter when agents will build there. Writes the kit only after the user's yes to its exact content, and in the same message offers its Factory in Notion and connecting its work; with Factories off, shows a read-only rollup of the repo's tasks.
 ---
 
 # Linked repos
@@ -97,12 +97,15 @@ With Factories on it isn't written: its counts are a line of the overview. "Show
 
 For `--rollup-as-of`, read the toggle's first line ("As of 3 Nov 2026, 14:20 · …") and pass it as `2026-11-03T14:20:00Z`.
 
-## New repo from the starter
+## New repo from a starter
 
 1. Ask for the name (lowercase kebab-case), the folder (absolute or `~/…`; it must not exist or be empty, and not be inside the brain), the placement and the task mode.
-2. Propose the starter's kit (references/kit.md, "Starter"), and show it above the link's message (Link, step 3; its part 1 then says that it starts the repo too), with the files the starter writes: `README.md`, AGENTS.md, `CLAUDE.md`, `decisions/_template.md`, `docs/README.md`, `.gitignore`, `brain-kit.json`, and `TASKS.md` with tracked-in-repo.
-3. The yes is for the kit **as written**, with `"starter": { "name": "generic", "version": "<the installed brain version, brain --version>" }` added: run `repo kit check` on that file. Then `brain repo new --path <path> --starter generic --input <file without starter> --confirm <its confirm_sha256>`. `GIT_COMMIT_SKIPPED` means Git has no identity: the files are there, and the user commits them.
-4. `brain repo add <name> --path <path> --kit`; commit `brain.json` and the log in the brain: `repo: link <name>`. Then the rest of the link's message (Link, step 3), part 1 being done: parts 2 and 3 as their yes says, and the first overview or rollup (Link, step 6).
+2. **The starter:** `factory` when agents will build there, task by task, in sessions; else `generic`. Say which and why in one line; the user may take the other. A `factory` repo always has tasks, in the repo or connected.
+3. Propose the starter's kit (references/kit.md, "Starter"), and show it above the link's message (Link, step 3; its part 1 then says that it starts the repo too), with the files it writes: `README.md`, AGENTS.md, `CLAUDE.md`, `decisions/_template.md`, `docs/README.md`, `.gitignore`, `brain-kit.json`, and
+   - `generic`: `TASKS.md`, a checklist, with tracked-in-repo;
+   - `factory`: `TASKS.md`, a section per task with what it produces, how it is accepted and where work stopped (with connected work, the detailed plan beside your tasks in Notion); a pull request template whose acceptance boxes take evidence; and an AGENTS.md that says how a session takes a task and closes it.
+4. The yes is for the kit **as written**, with `"starter": { "name": "<generic or factory>", "version": "<the installed brain version, brain --version>" }` added: run `repo kit check` on that file. Then `brain repo new --path <path> --starter <generic or factory> --input <file without starter> --confirm <its confirm_sha256>`. A factory kit's `KIT_INVALID` at `/tasks…` or `/plan`: propose the starter's tasks again. `GIT_COMMIT_SKIPPED` means Git has no identity: the files are there, and the user commits them.
+5. `brain repo add <name> --path <path> --kit`; commit `brain.json` and the log in the brain: `repo: link <name>`. Then the rest of the link's message (Link, step 3), part 1 being done: parts 2 and 3 as their yes says, and the first overview or rollup (Link, step 6).
 
 ## Report
 

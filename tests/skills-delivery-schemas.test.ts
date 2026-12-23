@@ -8,7 +8,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 
 const SPEC = join(import.meta.dirname, "..", "spec");
 const EXAMPLES = join(SPEC, "examples", "skills");
-const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", integration: "skills-integration.schema.json", baseline: "skill-baseline.schema.json", migration: "migration-record.schema.json" } as const;
+const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", baseline: "skill-baseline.schema.json", migration: "migration-record.schema.json" } as const;
 
 const readJson = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 

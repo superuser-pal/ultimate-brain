@@ -168,6 +168,7 @@ test("status on a fresh brain: no check passes, nothing recorded, template versi
     required: { done: 0, total: 9 },
     next: "git_identity",
     finished: false,
+    report: null,
     drop_folder: { proposed: "~/Documents/brain-dropbox/", exists: false, default_read_by: null, others: [] },
   });
   assert.equal(human.split("\n")[0], `Setup: 0 of 9 done · next: set your Git identity · ${SET_UP}`);
@@ -222,6 +223,13 @@ test("status counts each check and recorded step, and next walks setup's order (
   await logSetup(target, "2026-12-10T10:00:00Z", ["step=finished", "result=done"]);
   const done = await status(target, home, true);
   assert.equal(done.data.setup.finished, true);
+  assert.equal(done.data.setup.report, null, "a finished line from before 0.23.0 has no answer to the report's offer");
+  await logSetup(target, "2026-12-10T10:05:00Z", ["step=finished", "result=done", "report=declined"]);
+  assert.equal((await status(target, home, true)).data.setup.report, "declined", "setup.md §3 step 5: not offered again");
+  await logSetup(target, "2026-12-10T10:10:00Z", ["step=finished", "result=done", "report=sent"]);
+  assert.equal((await status(target, home, true)).data.setup.report, "sent");
+  await logSetup(target, "2026-12-10T10:15:00Z", ["step=finished", "result=done", "report=maybe"]);
+  assert.equal((await status(target, home, true)).data.setup.report, null, "only sent and declined are answers");
   assert.deepEqual([done.data.setup.next, done.data.setup.required], [null, { done: 9, total: 9 }]);
   assert.doesNotMatch(done.human, /^Setup:/m);
   assert.equal(done.data.backup.worst, "backup-none", "its origin was never pushed to, and setup's line no longer speaks");

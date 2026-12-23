@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-ce31a575d96d1207821e7aee13c318f4fe0857b32360b87d4aecda07ed1b9cad",
+  "integrity": "sha256-63d21c3b0c2dd1c2bd525a38be78950a4afc36bd698c8e5bd5b7e9be4378921b",
   "skills": [
     {
       "name": "brain-apply",
@@ -321,13 +321,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "d90c6a5ead4a524b4154d13a195e9d22a9ece46b714012333172b49dfaa95062",
-          "bytes": 14671
+          "sha256": "8a739476e380e60239cc8e84361cf66bea587b6c6daed64b3666a75854ac0c74",
+          "bytes": 15375
         },
         {
           "path": "references/kit.md",
-          "sha256": "c6ab7230815efa23d34482daa46a032fcd77e6493260157dd02d3c628a61fff1",
-          "bytes": 8543
+          "sha256": "f0c2f01e5f294d932313173437d806c255f2d39216b1a1ccd12e4724e361e371",
+          "bytes": 9601
         },
         {
           "path": "references/linking.md",
@@ -494,13 +494,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "38f8b1d499fcfcefa38d110c4e240564fc09c160b802b9824c7d7e8090174cb4",
-          "bytes": 14538
+          "sha256": "e04d39719424252ebb845ccaadea6016f144462e0ca3260dabb08fed774077bd",
+          "bytes": 14718
         },
         {
           "path": "references/factory.md",
-          "sha256": "426450bdf065484c3ffd4fbfe86e9179402128e093965580d22fa0cf8a30b9cf",
-          "bytes": 12105
+          "sha256": "ea5249730569886002f4300e621a7a9909f50d6c74950a3be63ea72baf609c4b",
+          "bytes": 12544
         },
         {
           "path": "references/notion.md",
@@ -509,13 +509,18 @@
         },
         {
           "path": "references/overview.md",
-          "sha256": "8648b8f855948fea4a6dde2649ef94de072382bac810dd0d1cd6a5ae8849edf2",
-          "bytes": 5020
+          "sha256": "58592ea653eb74475e6c823d260ed8f695a692b5e95afb80653869e5ca47eb41",
+          "bytes": 5207
         },
         {
           "path": "references/setup.md",
           "sha256": "80e3d1ba37e93b8ecb980103e95f2ba0a1b4516b1ca92995f49e5ab76ebb5dc3",
           "bytes": 7848
+        },
+        {
+          "path": "references/task-sections.md",
+          "sha256": "78b123f041f2a89c4e99bde9b86a7d8096bd240db87033907de24d248dfd0859",
+          "bytes": 1470
         },
         {
           "path": "references/where-things-go.md",
