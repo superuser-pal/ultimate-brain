@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { chmod, cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
@@ -235,11 +235,66 @@ test("a sub-agent's edit asks, and saving it under another name answers it (§13
   assert.ok(!(await w.read(path)).includes("My line."));
 });
 
+const RULES_FILE = ".agents/write-path.md";
+
+test("the write path's file: an edit asks, moving it to My rules answers it, and the upgrade writes the product's back (cli.md §5.15 step 2b, rules_file_edited)", async (context) => {
+  const w = await world(context);
+  const shipped = await w.read(RULES_FILE);
+  await w.write(RULES_FILE, `${shipped}My line.\n`);
+  assert.ok((await w.cli(["lint"], w.a)).json.data.issues.some((issue: { rule: string; path: string }) => issue.rule === "product-file" && issue.path === RULES_FILE));
+  await w.commit();
+  const stopped = await stops(w, [["rules_file_edited", null, [RULES_FILE]]]);
+  assert.match(stopped.json.error.details.items[0].answers[0], /My rules/);
+  assert.equal(await w.read(RULES_FILE), `${shipped}My line.\n`);
+  await w.write("AGENTS.md", `${await w.read("AGENTS.md")}- My line.\n`);
+  await rm(join(w.brain, RULES_FILE));
+  await w.commit();
+  await upgrades(w);
+  assert.equal(await w.read(RULES_FILE), shipped);
+  assert.ok((await w.read("AGENTS.md")).endsWith("- My line.\n"));
+});
+
+test("a brain from before the write path's file gets it with the block that names it, unchanged it stays, and a revert gives the earlier brain back (cli.md §5.15 step 2b)", async (context) => {
+  const w = await world(context);
+  const pointer = /^- \*\*Before your first write in a session,\*\*.*\n/m;
+  const agents = await w.read("AGENTS.md");
+  assert.match(agents, pointer);
+  const earlier = agents.replace(pointer, "").replace(" `.agents/write-path.md`,", "");
+  assert.ok(!earlier.includes("write-path.md"));
+  await w.write("AGENTS.md", earlier);
+  await rm(join(w.brain, RULES_FILE));
+  await w.commit("a brain from before 0.23.0");
+  const before = await w.state();
+  await upgrades(w);
+  assert.equal(await w.read("AGENTS.md"), agents);
+  assert.equal(await w.read(RULES_FILE), await readFile(join(import.meta.dirname, "..", "templates/brain", RULES_FILE), "utf8"));
+  assert.ok((await git(w.brain, ["show", "--name-only", "--format=", "HEAD"])).split("\n").includes(RULES_FILE));
+  assert.deepEqual((await w.cli(["upgrade"])).json.data.files, []);
+  await git(w.brain, ["revert", "--no-edit", "HEAD"]);
+  const after = await w.state();
+  assert.equal(after.index, before.index);
+  assert.equal(existsSync(join(w.brain, RULES_FILE)), false);
+  assert.ok(["## Write path", "## Product files and findings"].every((heading) => earlier.includes(`\n${heading}\n`)));
+  assert.equal(await w.read("AGENTS.md"), earlier);
+});
+
+test("a link in the way of the write path's file is refused before any write (cli.md §5.15, Safety)", { skip: process.platform === "win32" }, async (context) => {
+  const w = await world(context);
+  const outside = join(await temp(context), "mine.md");
+  await writeFile(outside, "mine\n");
+  await rm(join(w.brain, RULES_FILE));
+  await symlink(outside, join(w.brain, RULES_FILE));
+  await w.commit();
+  assert.equal((await w.cli(["upgrade"])).json.error.code, "OUTSIDE_ROOT");
+  assert.equal(await readFile(outside, "utf8"), "mine\n");
+});
+
 test("what isn't an edit asks nothing: line endings, the file manager's files, the sandbox leftover, and bytes of the new release (§13.11.2)", async (context) => {
   const w = await world(context);
   await git(w.brain, ["config", "core.autocrlf", "false"]);
   await w.write(".agents/skills/brain-query/SKILL.md", (await w.read(".agents/skills/brain-query/SKILL.md")).replaceAll("\n", "\r\n"));
   await w.write(".claude/agents/brain-reader.md", (await w.read(".claude/agents/brain-reader.md")).replaceAll("\n", "\r\n"));
+  await w.write(RULES_FILE, (await w.read(RULES_FILE)).replaceAll("\n", "\r\n"));
   await w.both("brain-query/.DS_Store", "finder\n");
   await mkdir(join(w.brain, ".claude/skills/brain-apply/.claude/.cc-writes"), { recursive: true });
   await w.both("brain-apply/SKILL.md", await readFile(join(B, "brain-apply/SKILL.md"), "utf8"));

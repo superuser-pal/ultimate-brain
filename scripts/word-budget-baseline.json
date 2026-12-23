@@ -1,5 +1,5 @@
 {
-  "block": 2823,
+  "block": 2848,
   "operations": [
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
@@ -14,7 +14,7 @@
     {
       "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
       "skill": "brain-catch-up",
-      "words": 3887
+      "words": 3885
     },
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
@@ -84,7 +84,7 @@
     {
       "operation": "change the Notion structure (databases, properties, views)",
       "skill": "brain-notion-change",
-      "words": 1894
+      "words": 1892
     },
     {
       "operation": "change how the brain talks to them (\"talk to me more simply\", \"shorter answers\", \"go back to normal\")",

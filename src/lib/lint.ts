@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { AGREED_PATH, fieldLine, readAgreed, unmatchedFields } from "./agreed.ts";
-import { installedProduct, SUB_AGENTS } from "./skills.ts";
+import { installedProduct, PRODUCT_FILES } from "./skills.ts";
 import { ownSkillProblems } from "./own-skills.ts";
 import { competingCopies, competingMessage } from "./skills-competing.ts";
 import { checkedNames, incompatibleMessage, LOCK, pinState, readLock, skillDrift, type Lock, type Pin } from "./skills-pin.ts";
@@ -634,15 +634,15 @@ function lintProductFiles(input: LintInput, add: Add): void {
   try { product = installedProduct(); } catch (error) { add("error", "product-file", "AGENTS.md", 1, null, `installed package not found: ${String(error)}`); return; }
   const message = `product files differ from ultimate-brain ${product.version}; run brain upgrade, or file a finding`;
   const template = join(product.root, "templates/brain/AGENTS.md");
-  const agentTemplates = SUB_AGENTS.map((path) => [path, join(product.root, "templates/brain", path)] as const);
-  if (!existsSync(template) || agentTemplates.some(([, file]) => !existsSync(file))) { add("error", "product-file", "AGENTS.md", 1, null, "installed package not found: missing product files"); return; }
+  const fileTemplates = PRODUCT_FILES.map((path) => [path, join(product.root, "templates/brain", path)] as const);
+  if (!existsSync(template) || fileTemplates.some(([, file]) => !existsSync(file))) { add("error", "product-file", "AGENTS.md", 1, null, "installed package not found: missing product files"); return; }
   const block = /<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/.exec(readFileSync(template, "utf8"))?.[0];
   const agents = planned?.get("AGENTS.md") ?? (existsSync(join(root, "AGENTS.md")) ? readFileSync(join(root, "AGENTS.md"), "utf8") : null);
   const actual = agents?.match(/<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/g) ?? null;
   if (block === undefined || actual?.length !== 1 || actual[0] !== block) add("error", "product-file", "AGENTS.md", 1, null, message);
-  for (const [path, file] of agentTemplates) {
-    const agent = planned?.has(path) ? planned.get(path)! : readRegularFile(join(root, path));
-    if (agent !== readFileSync(file, "utf8")) add("error", "product-file", path, 1, null, message);
+  for (const [path, file] of fileTemplates) {
+    const content = planned?.has(path) ? planned.get(path)! : readRegularFile(join(root, path));
+    if (content !== readFileSync(file, "utf8")) add("error", "product-file", path, 1, null, message);
   }
   lintSkills(input, product, add);
 }

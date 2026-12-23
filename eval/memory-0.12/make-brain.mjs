@@ -287,7 +287,7 @@ for (const r of REPOS) {
 const template = JSON.parse(readFileSync(join(product, "templates/brain/brain.json"), "utf8"));
 files.set(join("brain", "brain.json"), JSON.stringify({ ...template, owner: { name: OWNER }, repos: repoEntries }, null, 2) + "\n");
 
-for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md", ".claude/settings.json"]) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
+for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md", ".agents/write-path.md", ".claude/settings.json"]) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
 const walk = (dir) => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)).map((p) => join(name, p)) : [name]));
 const skills = join(product, ".agents/skills");
 for (const skill of readdirSync(skills).sort().filter((name) => statSync(join(skills, name)).isDirectory())) {
