@@ -11,6 +11,8 @@ export const BASELINE = fileURLToPath(new URL("instructions-baseline.json", impo
 const RESULTS = /^(?:results|short-check)-[0-9a-f]{16}\.json$/;
 const AGENTS = ["claude", "codex"];
 const RULES = "AGENTS.md";
+export const WRITE_PATH = ".agents/write-path.md";
+const WRITE_PATH_NAMED = /(?:^|[^A-Za-z0-9_-])\.agents[\\/]write-path\.md(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/;
 const SKILL_PATH = /(?:^|[^A-Za-z0-9_-])\.(?:agents|claude|codex)[\\/]skills[\\/]([A-Za-z0-9._-]+)[\\/]([^\s'"`;|&()<>*?$]+)/g;
 const RAISE = "run `node eval/e2e/instructions.mjs update <run> --raise` and name the reason in the PR";
 const USAGE = `usage: instructions.mjs <table | check | update [--raise]> <the run's folder>`;
@@ -23,7 +25,7 @@ const inSkill = (rest) => {
 };
 
 function namedIn(text) {
-  const found = [];
+  const found = WRITE_PATH_NAMED.test(String(text ?? "")) ? [WRITE_PATH] : [];
   for (const [, skill, rest] of String(text ?? "").matchAll(SKILL_PATH)) {
     const file = inSkill(rest.replace(/[.,:]+$/, ""));
     if (file && /\.[A-Za-z0-9]+$/.test(file)) found.push(`${skill}/${file}`);
@@ -42,7 +44,7 @@ export function filesRead(parsed, { inBrain }) {
 }
 
 function wordsIn(brain, file) {
-  const candidates = file === RULES ? [join(brain, RULES)] : [".agents", ".claude"].map((tree) => join(brain, tree, "skills", ...file.split("/")));
+  const candidates = file === RULES || file === WRITE_PATH ? [join(brain, file)] : [".agents", ".claude"].map((tree) => join(brain, tree, "skills", ...file.split("/")));
   const found = candidates.find((path) => existsSync(path) && statSync(path).isFile());
   return found ? words(readFileSync(found, "utf8")) : null;
 }
