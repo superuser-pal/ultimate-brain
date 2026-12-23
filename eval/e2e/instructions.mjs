@@ -38,7 +38,7 @@ export function filesRead(parsed, { inBrain }) {
   for (const call of parsed.calls) {
     if (call.tool === "Skill" && typeof call.input?.skill === "string" && /^[A-Za-z0-9._-]+$/.test(call.input.skill)) files.add(`${call.input.skill}/SKILL.md`);
     else if (call.tool === "Read") for (const f of namedIn(call.input?.file_path)) files.add(f);
-    else if (call.tool === "Bash" || call.tool === "shell") for (const f of namedIn(call.input?.command)) files.add(f);
+    else if (["Bash", "PowerShell", "shell"].includes(call.tool)) for (const f of namedIn(call.input?.command)) files.add(f);
   }
   return [...files];
 }

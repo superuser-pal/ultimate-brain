@@ -34,16 +34,27 @@ function bare(words) {
   return at < 0 ? [] : words.slice(at);
 }
 
-const isShell = (call) => call.tool === "Bash" || call.tool === "shell";
+const isShell = (call) => ["Bash", "PowerShell", "shell"].includes(call.tool);
+const POWERSHELL = /(?:powershell|pwsh)(?:\.exe)?$/i;
+const CMDLET = /(?:^|[\s;|&({])(?:Get-Content|gc|type)\s/i;
+
+function unwrapPowerShell(command) {
+  const words = splitShell(command)[0]?.words ?? [];
+  const at = words.findIndex((word) => /^-(?:c|command)$/i.test(word));
+  return at > 0 && POWERSHELL.test(words[0]) ? words.slice(at + 1).join(" ") : null;
+}
+
 function scriptOf(call) {
   const command = String(call.input?.command ?? "");
-  return unrolled(call.tool === "shell" ? unwrapShell(command) : command);
+  const inner = unwrapPowerShell(command);
+  const script = inner ?? (call.tool === "shell" ? unwrapShell(command) : command);
+  return unrolled(inner !== null || call.tool === "PowerShell" || CMDLET.test(script) ? script.replaceAll("\\", "/") : script);
 }
 const commandsIn = (script) => splitShell(script, {}, { heredoc: true, track: true });
 
 function actionOf(words, wrappers) {
   const all = bare(words.join(" ").split(/\s+/).filter(Boolean));
-  const program = all[0]?.split(/[\\/]/).pop();
+  const program = all[0]?.split(/[\\/]/).pop().replace(/\.(?:cmd|ps1)$/i, "");
   if (program === "git") return all.includes("commit") ? "commit" : null;
   if (program !== "brain" && !wrappers.has(program)) return null;
   const named = all.slice(1).filter((word, at, rest) => !word.startsWith("-") && rest[at - 1] !== "--brain");
@@ -67,9 +78,39 @@ const QUIET = ["cd", "echo", "printf", "true", ":", "pwd", "ls", "wc", "test", "
 const QUIET_GIT = ["status", "branch", "log", "rev-parse"];
 const isQuiet = (all) => all.length === 0 || QUIET.includes(all[0]) || (all[0] === "git" && all.some((word) => QUIET_GIT.includes(word)) && !all.some((word) => /^(?:-p|-u|--patch|show|diff)$/.test(word)));
 
+const first = (n) => (lines) => lines.slice(0, n);
+const last = (n) => (lines) => (n === 0 ? [] : lines.slice(-n));
+const IDENTITY = (lines) => lines;
+
+function cmdletPrinter(program, words) {
+  if (["out-string", "out-host"].includes(program)) return words.length === 0 ? { print: IDENTITY, files: [] } : null;
+  const reads = ["get-content", "gc", "type"].includes(program);
+  if (!reads && !["select-object", "select"].includes(program)) return null;
+  const values = reads ? { path: 0, literalpath: 0, encoding: null, readcount: null, totalcount: first, head: first, first, tail: last, last } : { first, last, skip: (n) => (lines) => lines.slice(n) };
+  const files = [];
+  const cuts = [];
+  for (let at = 0; at < words.length; at++) {
+    const name = words[at].startsWith("-") ? words[at].slice(1).toLowerCase() : null;
+    if (name === "raw" && reads) continue;
+    if (name !== null && !Object.hasOwn(values, name)) return null;
+    const value = name === null ? words[at] : words[++at];
+    if (value === undefined) return null;
+    if (name === null || values[name] === 0) files.push(...value.split(",").filter(Boolean));
+    else if (values[name] !== null) {
+      if (!/^\d+$/.test(value)) return null;
+      cuts.push({ skip: name === "skip", cut: values[name](Number(value)) });
+    }
+  }
+  if (!reads && files.length > 0) return null;
+  const ordered = [...cuts.filter(({ skip }) => skip), ...cuts.filter(({ skip }) => !skip)];
+  return { print: (lines) => ordered.reduce((left, { cut }) => cut(left), lines), files };
+}
+
 function printer(all) {
   const [program, ...rest] = all;
-  if (program === "cat" || program === "nl") return { print: (lines) => lines, files: rest.filter((word) => !word.startsWith("-")) };
+  const cmdlet = cmdletPrinter(String(program ?? "").toLowerCase(), rest);
+  if (cmdlet) return cmdlet;
+  if (program === "cat" || program === "nl") return { print: IDENTITY, files: rest.filter((word) => !word.startsWith("-")) };
   if (program === "sed") {
     const range = rest[0] === "-n" ? /^(\d+)(?:,(\d+|\$))?p$/.exec(rest[1] ?? "") : null;
     return range && rest.length <= 3 ? { print: (lines) => lines.slice(Number(range[1]) - 1, range[2] === "$" ? undefined : Number(range[2] ?? range[1])), files: rest.slice(2) } : null;

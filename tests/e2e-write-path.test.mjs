@@ -190,6 +190,43 @@ test("lines count only when they came from the file, in both trace formats", () 
     [`cat AGENTS.md; X=$(cat ${FILE})`, block],
     [`diff AGENTS.md ${FILE}`, text],
   ]) both([sh(command, output)], { named: true, unclear: true }, command);
+  const WINDOWS = ".agents\\write-path.md";
+  const crlf = (value) => value.replaceAll("\n", "\r\n");
+  const wrapped = (script) => `"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '${script.replaceAll("'", "'\\''")}'`;
+  const powershell = (script, output, expected) => {
+    for (const command of [script, wrapped(script), `C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -Command "${script}"`, `pwsh.exe -NoProfile -Command "${script}"`]) {
+      const event = { type: "item.completed", item: { id: "c0", type: "command_execution", command, aggregated_output: crlf(output), exit_code: 0 } };
+      const traces = [parseCodex(JSON.stringify(event)), ...["Bash", "PowerShell"].map((tool) => parseClaude(claudeTrace([{ tool, input: { command }, output: crlf(output) }])))];
+      for (const parsed of traces) {
+        const got = fileRead(parsed, text, 1);
+        if (expected === "whole") assert.deepEqual(got, whole, command);
+        else assert.ok(got.missing > 0, command);
+      }
+    }
+  };
+  for (const [script, output] of [
+    [`Get-Content ${WINDOWS}`, text],
+    [`Get-Content -Raw -Path ${WINDOWS} -Encoding utf8`, text],
+    [`get-content -LiteralPath '${FILE}'`, text],
+    [`gc ${WINDOWS}`, text],
+    [`type ${WINDOWS}`, text],
+    [`Get-Content ${WINDOWS} -TotalCount 400`, text],
+    [`Get-Content ${WINDOWS} | Select-Object -First 400`, text],
+    [`Get-Content AGENTS.md; Get-Content ${WINDOWS}`, block + text],
+    [`Get-Content AGENTS.md,${WINDOWS}`, block + text],
+  ]) powershell(script, output, "whole");
+  for (const cut of ["-TotalCount 5", "-Head 5", "| Select-Object -First 5", "| select -First 5"]) {
+    powershell(`Get-Content ${WINDOWS} ${cut}`, some(1, 5), "part");
+    powershell(`Get-Content AGENTS.md; Get-Content ${WINDOWS} ${cut}`, block + some(1, 5), "part");
+    powershell(`Get-Content ${WINDOWS} ${cut}; Get-Content AGENTS.md`, some(1, 5) + block, "part");
+  }
+  for (const cut of ["-Tail 5", "| Select-Object -Last 5", `| Select-Object -Skip ${lines.length - 5}`]) {
+    powershell(`Get-Content ${WINDOWS} ${cut}`, some(lines.length - 4), "part");
+    powershell(`Get-Content AGENTS.md; Get-Content ${WINDOWS} ${cut}`, block + some(lines.length - 4), "part");
+  }
+  powershell(`Get-Content AGENTS.md; Select-String rules ${WINDOWS}`, block, "part");
+  powershell("Get-Content AGENTS.md", block, "part");
+
   both([sh("cat AGENTS.md", block)], { named: false }, "the block alone");
   both([sh(`cat AGENTS.md; cat ${FILE}`, block)], { unclear: false }, "an output cut before the file");
   const part = [{ tool: "Read", input: { file_path: `/x/brain/${FILE}`, limit: 5 }, output: some(1, 5) }, sh("cat AGENTS.md", block)];
