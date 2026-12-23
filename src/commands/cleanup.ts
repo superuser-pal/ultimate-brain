@@ -239,13 +239,14 @@ export const cleanupTicksCommand: Command = {
         const held = workspace.get(expected.question);
         if (held === undefined || held.type !== "question" || pageKey(held.attributes.task) !== pageKey(expected.task)) { results.push({ label: item.label, proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: saved }); continue; }
         if (!openQuestion(held)) { results.push({ label: item.label, proposal: null, result: "already", reason: "ANSWERED", expectation: saved }); continue; }
-        if (notYet.has(item.label) && expected.not_yet !== true) {
-          expectations[item.label] = { ...expected, not_yet: true };
-          workspace.writeText(STATE_PATH, serializeState({ ...state!, weeks: { ...state!.weeks, [week]: { ...entry!, expectations } } }));
-        }
-        if (expectations[item.label]!.not_yet === true) { results.push({ label: item.label, proposal: null, result: "already", reason: "NOT_YET", expectation: saved }); continue; }
+        if (notYet.has(item.label)) expectations[item.label] = { ...expected, handled: "not_yet" };
+        if (expectations[item.label]!.handled === "not_yet") { results.push({ label: item.label, proposal: null, result: "already", reason: "NOT_YET", expectation: saved }); continue; }
         if (!item.ticked && item.note === "") results.push({ label: item.label, proposal: null, result: "kept", expectation: saved });
-        else results.push({ label: item.label, proposal: null, result: attended ? "ask" : "waiting", reason: "EXPECTATION", ...(item.note === "" ? {} : { note: item.note }), expectation: saved });
+        else {
+          const { handled: _, ...asked } = expected;
+          expectations[item.label] = asked;
+          results.push({ label: item.label, proposal: null, result: attended ? "ask" : "waiting", reason: "EXPECTATION", ...(item.note === "" ? {} : { note: item.note }), expectation: saved });
+        }
         continue;
       }
       const slot = row[item.label];
@@ -295,6 +296,8 @@ export const cleanupTicksCommand: Command = {
       else results.push({ ...base, result: "failed", reason: outcome.reason ?? outcome.result.toUpperCase() });
     }
     const holding = results.some((result) => result.result === "waiting" || result.result === "ask");
+    if (!holding) for (const { label, result } of results) if (result === "kept" && expectations[label] !== undefined) expectations[label] = { ...expectations[label]!, handled: "unticked" };
+    if (Object.entries(expectations).some(([label, slot]) => slot.handled !== entry!.expectations![label]!.handled)) workspace.writeText(STATE_PATH, serializeState({ ...state!, weeks: { ...state!.weeks, [week]: { ...entry!, expectations } } }));
     for (const item of unticked) {
       const slot = row[item.label]!;
       if (holding) { results.push({ label: item.label, proposal: slot.proposal, result: "open" }); continue; }

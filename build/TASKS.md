@@ -642,7 +642,7 @@ It covers every row of this release and the review's findings to date. It also r
 - **brain-apply:** "take that email out of my brain" ([source-forget.md](../spec/cli/source-forget.md)), a `split_note` to decide, checked drafts as one question, and "Did it happen?".
 - **brain-ingest:** the offer to track a dated expectation ([capture-and-review.md](../spec/capture-and-review.md) §6.4) and the pull's `forgotten` count. **brain-howto:** the guide's entries for all of it.
 - `docs/setup.md` stops saying that something already pulled can't be left out, and the specs and rows that waited for CC-642 point here.
-- "Not yet" to a due expectation is an answer for that week's row: `cleanup ticks --not-yet` marks it in the row's state, so the row isn't asked again and can turn Done, and the question stays open ([weekly-review.md](../spec/weekly-review.md) §17.3).
+- "Not yet" to a due expectation is an answer for that week's row: `cleanup ticks --not-yet` marks it in the row's state, so the row isn't asked again and can turn Done. One left unticked is declined for that week and no longer holds the row open in the publish either. The question stays open in both cases ([weekly-review.md](../spec/weekly-review.md) §17.3).
 - Left to CC-678: writing a fact's `expires`, and the wording of an expectation's check in the weekly line.
 **Acceptance:**
 - [ ] The skills name each of `memory review`, `memory retire`, `memory keep`, `memory review-on`, `audit repos`, `audit questions read` and `write`, `weekly mark-checked`, `weekly checked`, `source forget` and `split_note`, and a test runs each one on a synthetic brain in the form the skill gives.
