@@ -156,7 +156,6 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-624 | What a finished task taught you, offered at catch-up | `spec/`, `src/`, `tests/`, `eval/e2e/`, the fork | after CC-474 |
 | CC-475 | Where things go in a connected folder or a Factory | `spec/linked-repos.md`, `spec/connected-workflows.md`, `src/`, the fork | after CC-473 |
 | CC-500 | The rules block split, tried with today's block as its backup | `templates/brain/`, `spec/cli.md`, `eval/e2e/`, `brain/` | after CC-642 and coordinated with CC-473 and CC-474 |
-| CC-680 | The moved sections leave the rules block, or the trial ends | `templates/brain/`, `scripts/word-budget.mjs` | after `r-write-path` passes on a candidate in both agents, and the author's yes |
 | CC-544 | A memory that is unused or past its review date, proposed for retirement | `spec/memory.md`, `spec/weekly-review.md`, `src/`, `tests/`, the fork | after CC-534 and CC-537; contract with CC-378 |
 | CC-545 | A correction repeated across sessions, offered as a rule | — | the author chose existing behavior in 0172 |
 | CC-485 | A new candidate reruns what its fixes touch and what failed (0135) | `docs/releasing.md`, `eval/e2e/` and `tests/` if the runner changes | before 0.23.0's first candidate |
@@ -359,12 +358,6 @@ Claude Code and Codex both ran the four read commands through isolated native se
 **Moved from 0.21.0 by [0162](../decisions/0162-the-rules-block-split-moves-to-0-23-0.md) (the author, 2026-12-15).** It ships in 0.23.0, whose functional test runs its scenario in Claude Code and in Codex on one candidate (0144 §4). The task itself is unchanged: the author's answer on CC-499's numbers still comes first.
 **Output:** the trial only, per [0139](../decisions/0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3, on the author's answer in 0172: one product file, `.agents/write-path.md`, holding Write path and Product files and findings, read by each skill that writes, written by `brain init` and `brain upgrade` like the two sub-agent files (spec/cli/upgrade.md §5.15), with one line in the block pointing to it. The block keeps both sections. A scenario, `since` 0.23.0, in each agent: a write asked for with no skill loaded reads the file first and ends with `brain index`, `brain views`, `brain lint` and a commit on the working branch. Taking the sections out of the block, or closing the trial without that, is CC-680.
 **Acceptance:** the author's answer is quoted in the PR; no commit removes a rule from the block, and a test holds the file's two sections equal to the block's; the block, its pointer included, stays within 2,850 words (0133 §8, 0175), and no skill's main file grows; `brain upgrade` handles a brain without the file, with it unchanged, with it edited, and one taken back to its version before; a brain upgraded during the trial reads the same rules as before; the scenario's judge tells a session that read the file from one that had the block's copy alone, and fails on each planted fault; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
-
-### CC-680 · The moved sections leave the rules block, or the trial ends (0139 §3, 0175) · `todo`
-**Release:** 0.23.0
-**Changelog:** development only: the rules block's Write path and Product files sections live in the one file the writing skills load, or the trial closed with the block kept whole.
-**Output:** the end of CC-500's trial, which needs two things, both linked in this row: `r-write-path` passed on one candidate in Claude Code and in Codex, and the author's yes given after that. With both, the two sections leave `templates/brain/AGENTS.md`, the pointer stays, and the cap and the baseline come down with it (0175). Without either, the block stays whole and this row closes as `dropped` with its evidence.
-**Acceptance:** the pass in both agents and the author's yes are linked before any commit takes text out of the block; the cap is the new size rounded up to the next 50, and the baseline goes down; the test that held the two copies equal holds that each section is in one place; `r-write-path` passes again in both agents on a later candidate; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
 ### CC-544 · A memory that is unused or past its review date is proposed for retirement (0144 §7) · `done` (#815)
 **Release:** 0.23.0
@@ -730,6 +723,27 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] Without `--gateway` the twelve questions are skipped; with it, or named by id, each runs once per agent, and neither a failure nor a skip stops a release.
 - [ ] The timing command prints both medians and the decision, and says "not measured" or "undecided" where a time can't be read or too few sessions count.
 
+### CC-683 · The review findings a user or the functional test would meet are fixed · `in progress`
+**Release:** 0.23.0
+**Changelog:** `brain schedule sign-in` hides the whole token however the terminal draws it and saves nothing that looks cut, a Session Document is no longer told it has no sources, and a weekly question answered "not yet" shows a note you write on it afterwards.
+**Found by:** the reviews of 0.23.0's PRs ([#808](https://github.com/superuser-pal/ultimate-brain/issues/808)). The author approved on 2026-12-23 fixing, before the first candidate, only the findings that a user or the functional test would meet; the others stay in #808.
+**Output:**
+- **Sign-in (#829):** the mask and the token are read from what the terminal shows, so a control sequence inside the token hides none of it from the mask. A token that looks cut is masked with the lines after it and not saved, and the user is told to copy it from another terminal. `claude setup-token`'s standard error is masked like its output.
+- **Session Documents (#827):** no `no-sources` from `lint` and no `NO_SOURCES` from `note new`; a test holds that reflection leaves them out.
+- **Weekly row (#837):** `cleanup ticks` and the publish use one rule for a question that no longer follows the row's task, so the row turns Done. A note written or changed after "not yet" is asked; the row's state keeps the answered note's hash, never its words.
+- **Words (#842, #822, #831, #839):** migration 0034's recovery covers a replaced report not yet accepted; the setup guide says that a later reply in a forgotten email thread never comes in; the specs agree with the skill on `factory` with `projects` and on 63 words; the runner's README says what `UB_E2E_REPLIES` holds.
+- **Later candidates (#807):** a scenario with `blocking: false` that failed is carried, not run again, unless a fix names it.
+- **The failures of 2026-12-22 in `tests/e2e-connected` and `tests/e2e-pull`:** not load. The skills were rebuilt in the same worktree while the suite ran, and those tests compare a brain's skills with the worktree's. Ten copies of both files at once passed twice on an unchanged copy; editing one skill file during a run gives the same failures. The builder's rules say to edit nothing while tests run, and the two tests now name the cause.
+**Design evidence:** no new command, option, property, database or question; one optional field in `_weekly/state.json`. The same on macOS and Windows.
+**Acceptance:**
+- [ ] A control sequence in the token or its prefix, a pause inside it, and a token printed on standard error show no part of it, and the token is saved whole: `tests/schedule-guided.test.ts`.
+- [ ] A token cut by a lowercase-only continuation, a narrow terminal or an ellipsis is masked and not saved, and the command asks for a paste: `tests/schedule-guided.test.ts`.
+- [ ] A Session Document gets neither warning while another note without sources gets both, and reflection leaves it out: `tests/session-document.test.ts`.
+- [ ] A row whose question follows another task is Done in `cleanup ticks` and in the publish; a note written after "not yet" gives `ask`, and the same note answered again doesn't: `tests/weekly-additions.test.ts`.
+- [ ] A failed scenario with `blocking: false` is carried on the next candidate, and one that blocks, is named or didn't finish runs again: `tests/e2e-run.test.mjs`.
+- [ ] Migration 0034, `docs/setup.md`, `spec/cli/sync-tasks.md`, `spec/connected-workflows.md` and `eval/e2e/README.md` say what this row's Output says.
+- [ ] CC-680 is in 0.24.0's table and section, and no text says it is in 0.23.0.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
@@ -750,6 +764,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged |
 | CC-411 | The release-management and language discussion (0116 §8) | this plan, a decision if it changes 0106 §5 or how releases are cut | when the author opens it, before CC-354 |
+| CC-680 | The moved sections leave the rules block, or the trial ends | `templates/brain/`, `scripts/word-budget.mjs` | after `r-write-path` passes on a candidate in both agents, and the author's yes |
 | CC-598 | A prepared approval is proven before it can apply a change (AR-04) | `spec/`, `src/`, `tests/`, `eval/e2e/` | before enabling the shortcut, starting on #687's branch |
 
 **Added by the architecture review (CC-579, 2026-12-16).** CC-598 decides whether the prepared-edit shortcut that CC-565 (#687) implements can be enabled here. CC-354 takes the Spanish part of CC-530 and CC-591.
@@ -773,6 +788,12 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] The PR shows the times before and after, with one PR's run and with several PRs' runs at once.
 - [ ] Every test still runs on each system: the parts' test counts add up to the whole suite's.
 - [ ] `merge-ready` is red when any part fails or has not run.
+
+### CC-680 · The moved sections leave the rules block, or the trial ends (0139 §3, 0175) · `todo`
+**Release:** 0.24.0
+**Changelog:** development only: the rules block's Write path and Product files sections live in the one file the writing skills load, or the trial closed with the block kept whole.
+**Output:** the end of CC-500's trial, which needs two things, both linked in this row: `r-write-path` passed on one candidate in Claude Code and in Codex, and the author's yes given after that. With both, the two sections leave `templates/brain/AGENTS.md`, the pointer stays, and the cap and the baseline come down with it (0175). Without either, the block stays whole and this row closes as `dropped` with its evidence.
+**Acceptance:** the pass in both agents and the author's yes are linked before any commit takes text out of the block; the cap is the new size rounded up to the next 50, and the baseline goes down; the test that held the two copies equal holds that each section is in one place; `r-write-path` passes again in both agents on a later candidate; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.24.0

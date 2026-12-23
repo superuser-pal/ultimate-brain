@@ -88,7 +88,7 @@ Open **Skills** (on System; "Brain Assistant Skills" in a space built before 0.1
 4. Re-link *[@Brain Data]* with a real @mention of Brain Data under your top page.
 5. **You changed this skill's text yourself:** the agent shows you both texts and asks before it writes. To keep yours, change only its step 3.
 
-**A report about a person or an organisation that already waits** after Accept with the six general headings (by hand, after step 3): its page has the wrong headings now, and a new refresh would keep them. Restore the page from its version history to before you replaced its text, click **Refresh report** again, replace the report's text with what is in the toggle, delete the toggle, and click **Accept**.
+**A report about a person or an organisation whose text you already replaced** with the six general headings, whether or not you clicked **Accept** (by hand, after step 3): its page has the wrong headings now, and a new refresh would keep them. Restore the page from its version history to before you replaced its text, click **Refresh report** again, replace the report's text with what is in the toggle, delete the toggle, and click **Accept**.
 
 **Undo:** put the earlier text back from the page's version history in Notion.
 
