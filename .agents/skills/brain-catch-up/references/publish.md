@@ -4,7 +4,7 @@ Detail for the catch-up's step 4: the publish sub-agent's brief (CC-267), the pa
 
 ## Step 4.1.0a: exclusion cleanup, before the pages
 
-0a. *(Selected inputs)* **Exclusion cleanup, before the pages:** after a new extract version that suppressed or re-included paragraphs, `brain source cleanup-propose --page <id>` (once per input; `PENDING_EXISTS` means it is already waiting; `NOTHING_TO_CLEAN` needs nothing) and commit it (`cleanup: exclusion cleanup waiting`): it is a decision, asked with the others (step 4.7). Unattended this is an addition; nothing is removed.
+0a. *(Selected inputs)* **Exclusion cleanup, before the pages:** after a new extract version that suppressed or re-included paragraphs, `brain source cleanup-propose --page <id>` (once per input; `PENDING_EXISTS` means it is already waiting; `NOTHING_TO_CLEAN` and `TURNED_DOWN` need nothing) and commit it (`cleanup: exclusion cleanup waiting`): it is a decision, asked with the others (step 4.7). Unattended this is an addition; nothing is removed.
 
 ## The publish sub-agent's brief (CC-267)
 

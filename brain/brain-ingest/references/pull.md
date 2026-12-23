@@ -1,6 +1,6 @@
 # What you tag in your apps, and the rows you mark in your databases
 
-What the user tags in Gmail, or puts in the one Drive folder, Slack channel, Teams channel or chat, or Google Calendar they named, comes in as a source, like any input. The steps are written for mail ("bring in my emails labelled For the brain", "pull my tagged mail"). Each other app has its section below, with only its differences; the framing, the source, the tasks and what you say hold for all. **For every app, show the rule in the five lines of "The rule" and wait for the user's yes: only then write the rule and switch the app on.** The contract is spec/capture-and-review.md §14.3 to §14.8, the command spec/cli.md §5.46 (`brain pull`). The marked rows of a connected Notion database take the same way, with the differences at the end of this page.
+What the user tags in Gmail, or puts in the one Drive folder, Slack channel, Teams channel or chat, or Google Calendar they named, comes in as a source, like any input. The steps are written for mail ("bring in my emails labelled For the brain", "pull my tagged mail"). Each other app has its section below, with only its differences; the framing, the source, the tasks and what you say hold for all. **For every app, show the rule in the five lines of "The rule" and wait for the user's yes: only then write the rule and switch the app on.** The contract is spec/capture-and-review.md §14.3 to §14.8, the command spec/cli.md §5.46 (`brain pull`). The marked rows of a connected Notion database or Google Sheet take the same way, with the differences at the end of this page.
 
 **An app is read in a session only:** at a catch-up when its rule says `catch-up`, or when the user asks. A run without the user never opens one. Outlook and Excel aren't read: say so, and offer to paste the text or drop the file.
 
@@ -174,3 +174,18 @@ The rule is the database's entry in `brain.json` (brain-connect-notion reference
 4. The parts, the limit of 3 tasks, `brain pull record database:<name>` and the report are as for mail. Commit `brain.json` too: the record writes the database's check there. Without the user, the notes stay `draft` and no domain, area, goal, project or org is made (parts.md, "Unattended"), the parts wait, and the follow-ups past 3 wait as the source's question.
 
 A row has no Inbox row. **Nothing is written back** to the database, and its mark stays ticked.
+
+## Marked rows of a connected Google Sheet
+
+From 0.21.0. "Bring in the rows I marked in my Clients sheet". One tab of one spreadsheet, read **in a session only**. It works as a Notion database's rows do, with these differences. A sheet that is a file in the pulled Drive folder is a file, not this.
+
+1. **Connect it once.** Register the tab: `brain database add clients --title "Clients" --app sheets --id <spreadsheet id> --sheet "<tab>" --area <area id> --purpose "<text>" --write no` (`DATABASE_EXISTS`: use that entry). Then map it and ask once, as brain-connect-notion references/databases.md, "Connect it", says, in `source` mode. A role names a column by its header, with no `id`, and `tag` is the column the user marks: `{ "map": { "title": { "name": "Name" }, "status": { "name": "Stage" }, "tag": { "name": "For the brain" } } }`. When the tab has no such column, the user adds it: never write to the sheet for it.
+2. **Can it run?** `brain switch check database:<name>`, then `brain database show <name>`: `read` gives the tab and the mapped `columns`. **No Google Drive tools in this session:** "Google Drive isn't connected in this agent: connect it, then ask again."
+3. **Read that spreadsheet only.** With a tool that reads a range (`get_values`), ask for the header row, then for the mapped columns only. In Claude Code, Drive's `read_file_content` returns every tab as CSV: save the reply in the run's folder, and use only the mapped columns of that tab. A mapped header that isn't there: read nothing more, and name it ("Clients: its mapping is out of date. Map it again?").
+4. **List the marked rows,** those whose mark isn't empty and isn't `FALSE`:
+   `{ "row": 4, "tags": ["checked"], "values": { "title": "Acme", "status": "Proposal" } }`
+   `row` is its number in the tab, where the header is row 1. There is no `id` and no `changed`. Put each value on one line. A marked row with no title is left out and named by its number.
+5. **Plan, ledger, read, take in, record:** as for a Notion database's rows. The key is the plan's, `app:sheets/<spreadsheet id>/<row key>`: copy it, never work it out. The values are all there is to read, in the plan's `body`. The row's `area` is its mapped Area when the brain has it, else the entry's.
+6. **`repeated`** in the plan is a marked row with the title of an earlier one. Name each: "Clients has two rows titled Acme: row 4 came in, row 9 didn't. Give one another title to bring both in."
+
+A renamed row is a new row. **The report:** `Clients: 3 rows in, 5 already here`.

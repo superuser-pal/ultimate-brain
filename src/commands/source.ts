@@ -104,15 +104,15 @@ export const sourceCleanupPlanCommand: Command = {
 
 export const sourceCleanupProposeCommand: Command = {
   name: "source cleanup-propose",
-  usage: "brain source cleanup-propose (--page <notion-page-id> | --input <input>) [--json]",
+  usage: "brain source cleanup-propose (--page <notion-page-id> | --input <input>) [--again] [--json]",
   summary: "Write the exclusion cleanup row of an input: Remove, Restore and Keep/Remove items for what its suppressions restrict.",
-  options: { page: "string", input: "string" },
+  options: { page: "string", input: "string", again: "boolean" },
   maxPositionals: 0,
   needsBrain: true,
   async run({ args, brain, now }) {
     const page = inputOption(args.options);
     const workspace = await Workspace.open(brain!);
-    const data = proposeCleanup(workspace, page, formatDate(now));
+    const data = proposeCleanup(workspace, page, formatDate(now), args.options.again === true);
     if (data.result === "WRITTEN") await workspace.commit([{ op: "cleanup-propose", id: data.proposal!, title: page }], now);
     return { data, human: `${data.result}${data.proposal === undefined ? "" : ` ${data.proposal}`}\n` };
   },

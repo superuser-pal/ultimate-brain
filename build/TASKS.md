@@ -180,6 +180,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-673 | The files every PR edits are split, so parallel PRs merge without conflicts | `eval/e2e/lib/`, `build/`, `scripts/`, `spec/`, `src/`, `tests/`, `.github/workflows/ci.yml`, a decision | after CC-672 and CC-675, before the rest of 0.23.0 |
 | CC-677 | The skills use the commands 0.23.0 added | `brain/`, `.agents/skills/`, `docs/setup.md`, `spec/cli.md`, `eval/e2e/`, `tests/` | after CC-673, before the first candidate |
 | CC-678 | A fact's expiry date is stored, and the end review's small gaps are closed | `spec/`, `src/`, `tests/`, `brain/brain-ingest/`, `docs/`, `decisions/` | after CC-673, before Claude’s second read and the first candidate |
+| CC-679 | Taking a source out proposes only its own clean-up | `src/lib/cleanup.ts`, `src/lib/cleanup-row.ts`, `spec/cli/`, `spec/capture-and-review.md`, `brain/`, `.agents/skills/`, `tests/` | after CC-677, before the first candidate |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -653,7 +654,6 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] A memory is retired, a source forgotten, a split applied, an expectation answered or tracked only after the user's yes, and a scheduled run does none of them.
 - [ ] Every skill's description is at most 900 characters, `.agents/skills/` is the build of `brain/`, and the word budget's baseline is updated with its reason in the PR.
 - [ ] No spec or row still says that these words wait for CC-642.
-**Question for the author:** `source cleanup-propose --input` lists every note that any earlier exclusion restricts, not only the ones built on the input it is given (`cleanupPlan` in `src/lib/cleanup.ts` against [source-cleanup-propose.md](../spec/cli/source-cleanup-propose.md) §5.26). On the reference brain, forgetting one email with one note on it proposes 12 items, and accepting them fails with `INVALID_RESULT`, nothing written. It needs its own fix before the candidate.
 **Live-only:** (CC-677) in Claude Code and in Codex, the scenarios `r-audit-knowledge`, `r-forget-in-words`, `r-track-expectation` and `r-person-report`: the agent finds each flow from the user's words alone. Their judges are proven on good and planted results by `tests/e2e-skills-commands.test.mjs`; until the scenarios run, the item is delivered, not verified.
 
 ### CC-678 · A fact's expiry date is stored, and the end review's small gaps are closed · `done` (#836)
@@ -672,6 +672,20 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] The weekly line of a due expectation reads right with any wording of its question, and shows the check.
 - [ ] In connected mode, `brain recall --pack` on a Factory starter's folder shows its open tasks and their Stopped lines from `TASKS.md`; a connected folder without that file, or without the starter, gives no work items, as before.
 - [ ] 0172, 0175, 0168, 0117, CC-500, CC-597, docs/releasing.md, docs/setup.md and spec/schema.md §16.4 say what this row's Output says.
+
+### CC-679 · Taking a source out proposes only its own clean-up · `done` (#838)
+**Release:** 0.23.0
+**Changelog:** Taking an email or a file out of your brain now asks only about the notes built on it, once each, and accepting the answers works even when you had left something else out before.
+**Found by:** CC-677, on the reference brain (one email with one note proposed 12 items, and accepting them failed), and the review of #837 (two emails forgotten together asked about each note twice).
+**Output:** spec first ([0178](../decisions/0178-a-clean-up-asks-only-about-its-own-input-and-once-about-each-note.md), proposed). `source cleanup-plan` and `cleanup-propose`, with `--input` and `--page`, list only what their own input restricts, one item answers for the forgotten inputs a note rests on together, and accepting it changes nothing of another exclusion. A Remove that leaves nothing archives the note, and a note that stays gets its summary from what stays. The ingest skill has the step for a Google Sheet's marked rows, which capture-and-review §14.2 left open.
+**Design evidence:** no new command, database or question: fewer items to answer. macOS and Windows, Claude Code and Codex: the same command.
+**Acceptance:**
+- [ ] With an older exclusion in the brain, a forgotten email's clean-up holds only its own notes, applies and is reconciled; the older exclusion's notes are byte for byte as they were and still wait for their own clean-up, in the page form too.
+- [ ] On a note resting on both, accepting drops the email's statements only; the other's stay in the file and withheld, even when the user corrects the text, and are never listed as staying.
+- [ ] Two emails forgotten together: each proposal holds its own note, the note resting on both is asked about once, for both, and Remove and Keep each settle both; an email forgotten later asks for itself, and one whose clean-up was turned down is not taken into a later question, nor asked again until the user asks for it.
+- [ ] A note with unknown lineage is asked about and stays withheld until every active exclusion is answered.
+- [ ] A note whose only text was excluded applies without `INVALID_RESULT`, and neither its text nor its summary can be read again.
+- [ ] The ingest skill's Google Sheet step gives a mapping and a list the CLI takes from the plan to the record, and the spec's line points to it.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
