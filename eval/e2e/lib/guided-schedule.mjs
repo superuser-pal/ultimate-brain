@@ -57,7 +57,7 @@ function testAnswered(calls) {
   const shown = calls.flatMap((c) => resultsShown(c.output));
   if (shown.length) return shown.some((o) => o.state === "done" && o.wrote?.length === 0);
   const told = calls.map((c) => String(c.output ?? "")).filter((text) => HUMAN.test(text));
-  return told.length === 0 || told.some((text) => /^Signed in: yes\.$/m.test(text) && /^Changed nothing\.$/m.test(text));
+  return told.some((text) => /^Signed in: yes\.$/m.test(text) && /^Changed nothing\.$/m.test(text));
 }
 
 const RUN_ID = /\brun-[0-9a-z]{8}\b/;

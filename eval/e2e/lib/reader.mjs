@@ -7,7 +7,8 @@ const RESULTS = /^(?:results|short-check)-[0-9a-f]{16}\.json$/;
 
 export const forReader = (key, ask, read) => ({ name: `for a reader, ${key}: ${ask}`, ok: true, read, reader: { key, ask } });
 export const placeOf = (agent, scenario, run) => `${agent}/${scenario}/run-${run}`;
-export const countForReader = (runs) => runs.filter((run) => run.ok).flatMap((run) => run.checks ?? []).filter((one) => one.reader).length;
+const readRuns = (runs, scenario) => (runs ?? []).filter((run) => run.ok || scenario.blocking === false);
+export const countForReader = (runs, scenario) => readRuns(runs, scenario).flatMap((run) => run.checks ?? []).filter((one) => one.reader).length;
 export const waiting = (verdict) => (verdict?.for_reader ? `, ${verdict.for_reader} for a reader` : "");
 export const said = (answer, word) => new RegExp(`^${word}\\b`, "i").test(String(answer ?? ""));
 
@@ -17,7 +18,7 @@ export const answersIn = (out) => jsonAt(join(out, READER_FILE)) ?? {};
 export function itemsOf({ results, answers = {} }) {
   return (results.scenarios ?? []).flatMap((s) => Object.entries(s.agents ?? {}).flatMap(([agent, verdict]) => {
     if (!verdict.for_reader) return [];
-    const items = verdict.reader_items ?? (verdict.runs ?? []).filter((run) => run.ok).flatMap((run) => (run.checks ?? []).filter((one) => one.reader)
+    const items = verdict.reader_items ?? readRuns(verdict.runs, s).flatMap((run) => (run.checks ?? []).filter((one) => one.reader)
       .map((one) => ({ where: placeOf(agent, s.id, run.n), key: one.reader.key, ask: one.reader.ask, read: one.read, answer: null })));
     return items.map((item) => ({ ...item, scenario: s.id, agent, answer: answers[item.where]?.[item.key] ?? item.answer }));
   }));

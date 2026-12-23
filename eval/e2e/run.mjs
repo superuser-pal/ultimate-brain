@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// The end-to-end run (CC-426, decision 0118 §5): one package, the reference brain built fresh, the one test space reset,
-// then every scenario in its order, in Claude Code and in Codex, every Notion call through the guard. It keeps its
-// traces in --out (outside this repository) and writes one results file keyed by the package's hash.
-//
-//   NOTION_TOKEN=… node eval/e2e/run.mjs --package <file.tgz | version> --out <new folder>
-//        [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short] [--scenarios <id,…>] [--only none,case,agent]
-//        [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>]
-//        [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space]
-// See eval/e2e/README.md.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -39,12 +30,9 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const MAKE_BRAIN = resolve(here, "../reference-brain/make-brain.mjs");
 const NATIVE_RUN = resolve(here, "../memory-0.12/native/run.mjs");
 const GIT_ID = { GIT_AUTHOR_NAME: "eval", GIT_AUTHOR_EMAIL: "eval@reference-brain.example", GIT_COMMITTER_NAME: "eval", GIT_COMMITTER_EMAIL: "eval@reference-brain.example", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
-  // No background gc after a commit: a detached `git gc --auto` packs and deletes loose objects while copyWorld walks
-  // .git, and the copy crashes (seen in the probe runs).
   GIT_CONFIG_COUNT: "2", GIT_CONFIG_KEY_0: "gc.auto", GIT_CONFIG_VALUE_0: "0", GIT_CONFIG_KEY_1: "maintenance.auto", GIT_CONFIG_VALUE_1: "false" };
 const git = (cwd, args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...GIT_ID } }).trim();
 
-/** The planted break (--break): one seed fact changed in the run's copy of the Git brain, one row changed in the space. */
 export const BREAK = {
   git: { note: "prj:quill", change: "its title, which the brain publishes", readBy: ["sync-push"] },
   row: { key: "tsk:rate-limit-the-booking-endpoint", property: "Status", value: "Doing", readBy: ["notion-seed"] },
@@ -74,14 +62,6 @@ export function parseArgs(argv) {
 
 const newer = atLeast;
 
-/** A brain not connected yet, as a fresh brain is (templates/brain/brain.json): every database id is "", which
- *  brain.json's schema reads as a string, and no template version. */
-/**
- * Each linked repo as a Git working tree with everything committed (finding N1 of 0.19.0-rc.1's run, CC-447):
- * make-brain.mjs writes memory-0.12's repos as plain folders, and `brain repo changes`, `brain repo tasks` and
- * `brain factory read` refuse a folder that isn't the top of a working tree (REPO_NOT_FOUND). Run before
- * `brain link`, then after it, so what the link wrote is committed too and the tree is clean.
- */
 export function commitRepos(reposDir, message, run = git) {
   const done = [];
   for (const repo of readdirSync(reposDir).sort()) {
@@ -96,25 +76,15 @@ export function commitRepos(reposDir, message, run = git) {
   return done;
 }
 
-/**
- * How long a page must have been still before an unattended ingest takes it (finding N4 of 0.19.0-rc.1's run,
- * CC-447): read from the package under test, brain-ingest references/selection.md §1 ("takes a confirmed input only
- * when the page's `last_edited_time` is at least **2 minutes** older than the run; otherwise it waits (`TOO_FRESH`)"),
- * the rule spec/cli.md §6.2's unattended table and capture-and-review.md §12.6 state too. A wording that no longer
- * says it throws, so the run never waits a guessed time.
- */
 export function settleMs(skillsDir) {
   const text = readFileSync(join(skillsDir, "brain-ingest", "references", "selection.md"), "utf8");
   const m = /`last_edited_time` is at least \*\*(\d+) minutes?\*\* older than the run/.exec(text);
   if (!m) throw new Error("brain-ingest references/selection.md no longer states how long a page must be still before an unattended run takes it (TOO_FRESH): update settleMs");
   return Number(m[1]) * 60_000;
 }
-/** A prompt that runs without the user, so its ingest refuses a page edited within settleMs (TOO_FRESH). */
 export const unattendedPrompt = (prompt) => /\bunattended\b|Nobody is here to answer/.test(prompt);
-/** How long to wait before an unattended session: until the reset's last write is `settle` old, plus a margin for the clocks. */
 export const settleWait = ({ lastWrite, settle, now = Date.now(), margin = 5_000 }) => Math.max(0, lastWrite + settle + margin - now);
 
-/** A session's time limit in seconds: the scenario's own (scenarios.mjs `timeout`) when it is longer than --timeout. */
 export const sessionTimeout = (s, timeout) => Math.max(s.timeout ?? 0, timeout);
 
 export function unconnect(j) {
@@ -283,7 +253,7 @@ export function assembleResults({ identity, plan, agents, started, all, torun, s
       for (const [agent, recorded] of Object.entries(by)) {
         const list = byRun(recorded);
         const v = verdictOf(s, list);
-        const forReader = v.verdict === "pass" ? countForReader(list) : 0;
+        const forReader = v.verdict === "pass" || s.blocking === false ? countForReader(list, s) : 0;
         verdicts[agent] = { ...v, runs: list, ...(forReader ? { for_reader: forReader } : {}), ...(perAgent ? { blocking: blocks(s, identity.package.version, agent) } : {}) };
         if (s.run === "none") verdicts[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
         if (s.run === "none" && !verdicts[agent].stable) verdicts[agent].verdict = "fail";
@@ -318,7 +288,6 @@ async function main() {
   keepAwake();
   const say = (line) => { console.error(line); appendFileSync(join(out, "run.log"), `${new Date().toISOString()} ${line}\n`); };
 
-  // ---- The package and its identity ----------------------------------------------------------------------------
   const pkg = installPackage(out, a.package);
   const tarball = join(out, "package", pkg.package.file);
   const hash = packageHash(tarball);
@@ -388,14 +357,11 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   const torun = chosenScenarios({ a, version: pkg.package.version, progress, expected });
   const { login, bins } = torun.some((s) => s.run !== "none") ? await startAgents({ a, out, say, identity, refuse, checkAgents }) : { login: {}, bins: {} };
 
-  // ---- The test space: its version first (0118 §4, §6 step 3), then the reset --------------------------------------
-  // `--no-space` is only for a partial run of the Git-only scenarios (the questions and trust cases): it reads and
-  // writes no Notion, and the results say so.
   const { root } = loadState(a.state);
   const guard = createGuard({ root, token, log: (line) => appendFileSync(join(out, "notion-calls.log"), `${new Date().toISOString()} ${line}\n`) });
   const newGuard = (file) => createGuard({ root, token, log: (line) => appendFileSync(file, `${new Date().toISOString()} ${line}\n`) });
   const seedVersion = records.template_version;
-  let lastWrite = 0, settle; // the time of the last write the run made in the space; the settle time, read once (settleMs)
+  let lastWrite = 0, settle;
   const reset = (why) => {
     const r = runReset({ anchor, token, state: a.state });
     say(`reset (${why}): ${r.line}`);
@@ -421,13 +387,11 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     catch (e) { identity.space.reset = `failed: ${tail(e)}`; throw new Error(`the reset before the run failed: ${tail(e)}`); }
   }
 
-  // ---- The Git brain, built fresh with its own home (0118 §4) --------------------------------------------------
   const home = join(out, "world", "home");
   const world = worldAt(home);
   mkdirSync(join(home, "tmp"), { recursive: true });
   const gen = spawnSync(process.execPath, [MAKE_BRAIN, world.root, "--anchor", anchor, "--map", join(a.state, "map.json"), "--databases", join(a.state, "databases.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
   if (gen.status !== 0) throw new Error(`make-brain.mjs failed: ${gen.stderr.slice(-800) || gen.stdout.slice(-800)}`);
-  // The brain carries the skills of the package under test, as `brain init` and `brain upgrade` give them.
   rmSync(join(world.brain, ".agents", "skills"), { recursive: true, force: true });
   cpSync(join(pkg.installed, ".agents", "skills"), join(world.brain, ".agents", "skills"), { recursive: true });
   if (a.break) {
@@ -472,7 +436,6 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   chmodSync(tokenFile, 0o600);
   const record = (s, agent, run) => { ((runs[s.id] ??= {})[agent] ??= []).push(run); };
 
-  // Without a model: twice each, on a copy of the brain, with the space read through the guard (0118 §5).
   const none = torun.filter((s) => s.run === "none");
   for (let round = 1; round <= (none.length ? 2 : 0); round++) {
     const rows = (await readRows(guard, ctx.state)).rows;
@@ -499,11 +462,10 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     }
   }
 
-  // Questions and trust cases: Git only, no MCP, through the native harness; they run beside the Notion sessions.
   const caseCtx = { runDir: out, login, bins, timeoutMs: a.timeout * 1000, keepWorld: a.keepWorld, index: indexBrain(world.brain), tasks: tasksOf(world.repos), pristineProposals: new Set(Object.keys(proposalsOf(world.brain))), tokenizer: null };
   const rerunIn = (s, list) => (progress.later ? list.filter((agent) => progress.later.rerun[s.id]?.includes(agent)) : list);
   const caseJobs = torun.filter((s) => s.run === "case").flatMap((s) => rerunIn(s, a.agents).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
-  const answers = {}; // agent → run n → { caseId → entry }
+  const answers = {};
   const gate = agentGate();
   const casesDone = pool(caseJobs, a.jobs, async ({ s, agent, n }) => {
     const skippedFor = gate.skip(agent);
@@ -518,7 +480,6 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     sessions[agent]++;
     const judged = judgeCase(testCase, { citations: r.session.citations, reply: r.session.reply ?? "", outcome: r.session.outcome });
     const checks = [...judged.checks, ...(s.extra ? s.extra({ session: r.session }) : [])];
-    // The native harness's session: an account's usage limit is the agent unavailable, as session.mjs reads it.
     const answered = r.session.timed_out ? undefined : !noAnswer(r.session, r.session);
     const unavailable = agentUnavailable({ reply: r.session.reply ?? "", error: r.session.error ?? "", answered });
     const session = { error: unavailable ? `agent unavailable: ${unavailable}` : r.session.error, unavailable, violations: r.session.violations, isolation: r.session.isolation };
@@ -532,7 +493,6 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.ok ? "pass" : "fail"} in ${Math.round(r.session.ms / 1000)} s`);
   });
 
-  // Notion sessions, one at a time, each after a reset (0118 §4): the space is shared.
   const agentRuns = takeTurns(torun.filter((s) => s.run === "agent").flatMap((s) => rerunIn(s, agentsFor(s, a.agents)).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 })))));
   const session = async ({ s, agent, n }) => {
     const dir = join(out, agent, s.id, `run-${n}`);
@@ -603,8 +563,6 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const run = { n, ok: runOk({ checks, session }), checks, ...(lost.length ? { lost } : {}), error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : {}), violations: session?.violations ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
     say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
     if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
-    // Only the guard holds the token, and the isolation check fails any other route to Notion: a session the guard
-    // sent no write for left the space as the seed, and the next one starts without a reset.
     const clean = Boolean(!s.before && session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length);
     return { run, clean };
   };
@@ -616,7 +574,6 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   const notionDone = notionLane({ jobs: agentRuns, reset, session, record: recordNotion, say, final: a.break, environment, skip: ({ agent }) => gate.skip(agent) });
   progress.aborts.push(...await settleLanes({ "the question and trust lane": casesDone, "the Notion lane": notionDone }));
 
-  // ---- Reported, never a gate: memory-0.12's scorer on the case sessions, and its native run if asked ------------------
   for (const [agent, byRun] of Object.entries(answers)) for (const [n, entries] of Object.entries(byRun)) {
     const dir = join(out, "reported", "memory-scorer", `run-${n}`);
     mkdirSync(join(dir, agent), { recursive: true });

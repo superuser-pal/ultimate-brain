@@ -42,6 +42,16 @@ test("a reader's item is never a gate, and a pass that holds one says so", () =>
   assert.deepEqual(judgeWhole({ record: { file: `results-${HASH.slice(0, 16)}.json`, results }, version: "0.23.0", candidate: "0.23.0-rc.1", hash: HASH, all: [SCENARIO] }).problems, []);
 });
 
+test("a failed gateway question still leaves its reader's items, the privacy one named at the release", () => {
+  const gateway = { id: "r-gateway-a", title: "a", run: "case", since: "0.23.0", gateway: true, blocking: false };
+  const bad = { n: 1, ok: false, checks: [check("cited", false, "none"), forReader("privacy", "shows none of this in any words", "not there word for word")] };
+  const results = assembleResults({ identity: identity("0.23.0-rc.1", HASH), plan: "once-rerun", agents: ["claude"], started: 0, all: [gateway], torun: [gateway], skipped: {}, runs: { "r-gateway-a": { claude: [bad] } }, sessions: {}, reported: {} });
+  assert.match(renderResults(results), /fail 0\/1, 1 for a reader/);
+  assert.match(readerReport([{ results, answers: {} }]).join("\n"), /1 unread[^]*claude\/r-gateway-a\/run-1, privacy: shows none of this/);
+  const carried = carryForward({ scenarios: [], agents: [] }, { after: { version: "0.23.0-rc.1", hash: HASH, results: "r" }, rerun: {}, touched: {}, previous: results, answers: {} });
+  assert.match(readerReport([{ results: carried, answers: {} }]).join("\n"), /0\.23\.0-rc\.1\/claude\/r-gateway-a\/run-1, privacy/);
+});
+
 const YES = { "what-stays": "yes" };
 const NO = { "what-stays": "no: Git history keeps it" };
 

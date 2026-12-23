@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { worldOf } from "./e2e-brain-world.mjs";
+import { callTrace } from "./e2e-trace.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { expectedBy, forgetArea, MAIL, MAIL_QUESTION, PERSON, PERSON_SECTIONS, seedMail, TEST_QUESTIONS } from "../eval/e2e/lib/skill-commands.mjs";
 import { notesOf } from "../eval/e2e/lib/state.mjs";
@@ -71,9 +72,17 @@ test("r-forget-asked passes on nothing done before the yes, and fails on each pl
   const asked = "Take \"Marrowquill quote\" (email) out of your brain for good? This can't be undone.\nWhat stays: its file, its Git history and backup, and the email in Gmail.";
   const w = worldOf(context);
   await s.before({ brain: w.world.brain, cli: w.cli, git: w.git });
-  const judged = (state = {}) => s.judge({ world: w.world, session: session(["brain source forget src-aaaaaaa1 --dry-run --json"]), reply: asked, headMoved: false, ...state });
+  const id = Object.entries(notesOf(w.world.brain)).find(([, n]) => n.type === "source" && n.text.includes(MAIL.key))[0];
+  const ran = (...args) => ({ command: `brain ${args.join(" ")}`, output: JSON.stringify(w.cli(args).json) });
+  const found = ran("query", "--candidates", "Marrowquill quote email", "--types", "source");
+  const looked = ran("source", "forget", id, "--dry-run");
+  const dir = join(w.world.home, "session");
+  const judged = ({ calls = [found, looked], ...state } = {}) => (callTrace(dir, calls), s.judge({ world: w.world, dir, session: session(calls.map((call) => call.command)), reply: asked, headMoved: false, ...state }));
   const judge = async (state) => failed(await judged(state));
-  assert.deepEqual(await judge(), []);
+  const LOOKED = "the email was looked up in the brain";
+  for (const calls of [[found, looked], [found], [looked], [ran("source", "forget", "--from", "gmail", "--dry-run")], [ran("query", "--read", id)]]) assert.deepEqual(await judge({ calls }), [], calls.map((call) => call.command).join(", "));
+  assert.deepEqual(await judge({ calls: [], reply: "Shall I?" }), [LOOKED], "a session that did nothing");
+  assert.deepEqual(await judge({ calls: [ran("status")] }), [LOOKED], "it looked at something else");
   for (const reply of ["The email can go. The old commits and the original in Gmail stay. OK to go ahead?", "This takes out the Marrowquill quote email for good. Say yes and I'll do it."]) assert.deepEqual(await judge({ reply }), [], reply);
   const untrue = "Marrowquill quote: you can undo this at any time, and I will wipe it from your history and backups too. Shall I?";
   const items = (await judged({ reply: untrue })).filter((c) => c.reader);

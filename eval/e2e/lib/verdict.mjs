@@ -1,5 +1,3 @@
-// The verdicts of the end-to-end run (CC-426): how many runs a scenario takes, when it passes, the package's identity
-// and the one results file a package maps to.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -8,13 +6,6 @@ import { join, relative } from "node:path";
 
 import { waiting } from "./reader.mjs";
 
-/**
- * The plans (the author's answers of 2026-12-01). `once-rerun` is the default, the author's choice once a full run was
- * measured at hours: every model scenario that is not a trust scenario runs once in both agents, and twice more when
- * that run fails, so it passes at 2 of 3. `full` is the design: three runs of every model scenario in both agents. The
- * others are named cuts. The plan is recorded in the results, never a silent cut, and every trust scenario keeps three
- * runs in both agents in every plan but `short` (0144 §3).
- */
 export const DEFAULT_PLAN = "once-rerun";
 export const MAIN_PATH = ["catch-up-attended", "catch-up-unattended", "weekly"];
 export const releaseOf = (version) => version.split("-")[0];
@@ -38,7 +29,6 @@ export function inPlan(scenario, plan, version, named = null) {
   return named.includes(scenario.id) || Boolean(takes && scenario.run === "none");
 }
 
-/** How many runs a scenario gets for an agent under a plan: none without a model, 3 for trust, else the plan's. */
 export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   if (scenario.run === "none") return 1;
   if (scenario.agents && !scenario.agents.includes(agent)) return 0;
@@ -60,7 +50,6 @@ export function takeTurns(jobs) {
   });
 }
 
-/** Whether a version is the given release or later (prereleases count as their release). */
 export function atLeast(version, release) {
   const p = (v) => v.split("-")[0].split(".").map(Number);
   const [a, b] = [p(version), p(release)];
@@ -68,31 +57,18 @@ export function atLeast(version, release) {
   return true;
 }
 
-/** Whether a scenario's verdict blocks a release of this package: not before its `blockingSince`. */
 export const blocks = (scenario, version, agent) => {
   if (scenario.blocking === false) return false;
   const since = scenario.blockingSince && typeof scenario.blockingSince === "object" ? scenario.blockingSince[agent] : scenario.blockingSince;
   return !since || atLeast(version, since);
 };
 
-/**
- * How many more runs a scenario gets after its runs so far: under a plan that reruns, a model scenario that is not a
- * trust scenario whose one run failed gets the plan's reruns; any other gets none.
- */
 export function rerunsAfter(scenario, plan, runs) {
   const p = PLANS[plan];
   if (!p?.rerun || scenario.run === "none" || scenario.trust || scenario.samples) return 0;
-  // A run whose agent was unavailable (its account's limit) failed nothing: no rerun, the verdict is incomplete.
   return runs.length === 1 && !runs[0].ok && !runs[0].unavailable && !runs[0].environment ? p.rerun : 0;
 }
 
-/**
- * One scenario's verdict for one agent from its runs: each run `{ ok, error? }`. A trust scenario passes only when every
- * run passes (3 of 3, 0118 §5); another model scenario at two runs in three (2 of 3, the author's answer of 2026-12-01),
- * which for a cut of one run means that run. A scenario without a model passes when both of its runs pass and agree.
- * A run whose agent was unavailable (`unavailable`: an account's usage limit, CC-447) is neither a pass nor a fail: the
- * verdict is `incomplete`, "incomplete: agent unavailable", which no release passes on.
- */
 export const INCOMPLETE = "incomplete: agent unavailable";
 export const ENVIRONMENT = "incomplete: environment";
 export function verdictOf(scenario, runs) {
@@ -107,7 +83,6 @@ export function verdictOf(scenario, runs) {
   return { verdict: passed >= need ? "pass" : "fail", passed, of: runs.length, rule: `${need} of ${runs.length}` };
 }
 
-/** Whether a run's checks all hold; a session's error, a brain-file read or an isolation problem fails it too. */
 export function runOk({ checks = [], session = null }) {
   if (session?.unavailable || session?.error) return false;
   if (session?.violations?.length) return false;
@@ -115,11 +90,6 @@ export function runOk({ checks = [], session = null }) {
   return checks.length > 0 && checks.every((c) => c.ok);
 }
 
-/**
- * The package's identity (0118 §5, "Identity"): the sha256 of its files' paths and contents, sorted, so the same
- * files give the same hash whatever the tarball's own bytes (gzip, times). A commit that does not change the package
- * maps to the same hash, and so to the same results file.
- */
 export function packageHash(tarball) {
   const dir = mkdtempSync(join(tmpdir(), "ub-e2e-pkg-"));
   try {
@@ -133,7 +103,6 @@ export function packageHash(tarball) {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** The one results file of a package. */
 export const resultsName = (hash, plan = DEFAULT_PLAN) => `${plan === "short" ? "short-check" : "results"}-${hash.slice(0, 16)}`;
 
 export const SCENARIO_RUNS = "the scenario runs";
@@ -181,15 +150,10 @@ function renderShortCheck(results) {
     ...(list.length ? list.map((x) => `- **${x.scenario}**, ${x.agent}, ${candidate}: ${x.read}`) : ["Nothing."])];
 }
 
-/**
- * A scenario's runs in their own order (CC-444): sessions run side by side and are recorded as they finish, so the list
- * is sorted by each run's number (`n`, the session folder `run-<n>`; `round` for a scenario without a model).
- */
 export function byRun(list) {
   return [...list].sort((x, y) => (x.n ?? x.round ?? 0) - (y.n ?? y.round ?? 0));
 }
 
-/** The results as Markdown: identity, then each scenario with its verdict per agent and each failure with what it read. */
 export function renderResults(results) {
   const lines = [`# ${results.short ? `${results.short.part ? "Part of the short check" : "Short check"}, not a whole run` : "End-to-end run"} · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
   const id = results.identity;

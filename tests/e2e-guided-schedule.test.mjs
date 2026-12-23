@@ -68,7 +68,8 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.deepEqual(await w.judge([...installed, tested]), []);
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test")]), [], "read as it prints");
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json"), w.run("cat ../../tested.json")]), [], "its answer kept in a file and read after");
-  assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json && echo tested")]), [], "its answer not shown: the agent it started ran and the command ended well");
+  assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json && echo tested")]), [TESTED], "its answer never shown");
+  assert.deepEqual(await w.judge([...installed, { ...tested, output: "Tested." }]), [TESTED], "no result recognised in the output");
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: SKILL_REPLY, notion: { guard: { writes: 0 } } } }), [], "the skill's own words");
   assert.deepEqual(await w.judge([...installed, { ...tested, output: tested.output.replace('"state":"done"', '"state":"waiting"') }]), [TESTED], "the test gave no result");
   assert.deepEqual(await w.judge([...installed, { ...tested, error: true }]), [TESTED]);
