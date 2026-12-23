@@ -74,7 +74,7 @@ export interface RunEnvironment {
 }
 
 export interface SetupTokenProcess {
-  run(claude: string, env: NodeJS.ProcessEnv, output: (chunk: string) => void): Promise<number | null>;
+  run(claude: string, env: NodeJS.ProcessEnv, output: (chunk: string, from: "output" | "errors") => void): Promise<number | null>;
 }
 
 export interface InputSource {

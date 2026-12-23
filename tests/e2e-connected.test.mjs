@@ -66,6 +66,7 @@ function worldOf(context, id, { agent = "claude-code", space = emptySpace } = {}
   const world = { home: root, brain: join(root, "brain"), repos: join(root, "repos") };
   const cli = (args) => {
     const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, ...args, "--brain", world.brain, "--json"], { encoding: "utf8", env: { ...process.env, UB_RUN_JOB: "", HOME: root, USERPROFILE: root } });
+    if (r.stdout === "") throw new Error(`brain ${args.join(" ")} gave no reply (exit ${r.status}): ${r.stderr || r.error}`);
     return { status: r.status, stderr: r.stderr, json: JSON.parse(r.stdout) };
   };
   const pristine = notesOf(world.brain);
@@ -301,7 +302,7 @@ test("r-pull-retry starts after a pull that left one mail waiting, and passes wh
   const before = diffNotes(w.ctx.pristine, notesOf(w.brain)).created.filter((n) => n.type === "source");
   assert.deepEqual([before.length, before[0].text.includes(threadKey(HIRE))], [1, true], "the earlier session took one");
   const lint = w.run(["lint"]);
-  assert.equal(lint.errors, 0);
+  assert.deepEqual(lint.issues.filter((issue) => issue.severity === "error"), []);
   const { plan, taken } = await pullChecked(w);
   assert.deepEqual([plan.duplicate, taken], [1, [threadKey(ORDER)]], "only the mail that waited is planned");
   const good = { session: { helpers: [reader()] } };

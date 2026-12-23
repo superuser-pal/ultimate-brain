@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { holdsWholeText } from "../src/lib/reflect.ts";
+import { holdsWholeText, reflectedNotes } from "../src/lib/reflect.ts";
 import { isSessionDocument } from "../src/lib/session-document.ts";
 import type { Note } from "../src/lib/notes.ts";
 import { brain, fixtureCopy, withPassages } from "./helpers.ts";
@@ -91,4 +91,23 @@ test("reflection and the weekly checks treat it as text kept as it is", () => {
   assert.equal(isSessionDocument(note), true);
   assert.equal(holdsWholeText(note), true);
   assert.equal(isSessionDocument({ ...note, attributes: { ...note.attributes, origin: "promoted" } }), false);
+});
+
+test("a Session Document is never told it has no sources, by note new or by lint; another note is (CC-683)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const noted = async (type: string, title: string, frontmatter: Record<string, string>) => (await run(dir, ["note", "new"], { notes: [{ type, title, frontmatter: { ...frontmatter, summary: "A plan." }, body: PLAN }] })).json;
+  const session = await noted("reference", "Zephyrine kickoff plan", { origin: "session" });
+  const plain = await noted("org", "Zephyrine Partners", {});
+  const codes = (reply: { warnings?: { code: string }[] }) => (reply.warnings ?? []).map(({ code }) => code);
+  assert.equal(codes(session).includes("NO_SOURCES"), false, JSON.stringify(session));
+  assert.ok(codes(plain).includes("NO_SOURCES"), JSON.stringify(plain));
+  const flagged = (await run(dir, ["lint"])).json.data.issues.filter((issue: { rule: string }) => issue.rule === "no-sources").map((issue: { path: string }) => issue.path);
+  assert.equal(flagged.includes(session.data.created[0].path), false);
+  assert.ok(flagged.includes(plain.data.created[0].path));
+});
+
+test("reflection leaves a Session Document out, and keeps the same text without that origin (CC-683)", () => {
+  const note = (id: string, origin?: string) => ({ id, type: "reference", path: `knowledge/references/${id}.md`, attributes: { id, type: "reference", title: id, lifecycle: "reviewed", ...(origin === undefined ? {} : { origin }) }, body: PLAN, raw: PLAN }) as unknown as Note;
+  const read = reflectedNotes([note("ref-00000001", "session"), note("ref-00000002")], { suppressions: [] } as never);
+  assert.deepEqual(read.map(({ id }) => id), ["ref-00000002"]);
 });

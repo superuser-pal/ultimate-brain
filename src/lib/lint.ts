@@ -17,6 +17,7 @@ import { rangesProblem, splitParts } from "./parts.ts";
 import { sourceFolder } from "./paths.ts";
 import { extractPassages, PASSAGE_REF, passageHash } from "./selection.ts";
 import { lineageOf } from "./eligibility.ts";
+import { isSessionDocument } from "./session-document.ts";
 import { reportLinks } from "./report-body.ts";
 import { reportFreshnessList } from "./report-freshness.ts";
 import { DISMISSALS_PATH, readDismissals } from "./assistant-dismissals.ts";
@@ -394,7 +395,7 @@ export function lintBrain(input: LintInput): Issue[] {
 
     if (KNOWLEDGE.has(note.type)) {
       if (typeof a.summary === "string" && a.summary.length > 200) warn("summary-length", lineOfKey(note, "summary"), `summary is ${a.summary.length} characters; aim for 200`);
-      if (!["area", "goal", "project", "decision"].includes(note.type) && list(a.sources).length === 0) {
+      if (!["area", "goal", "project", "decision"].includes(note.type) && !isSessionDocument(note) && list(a.sources).length === 0) {
         warn("no-sources", 1, "knowledge without sources can't be traced");
       }
     }

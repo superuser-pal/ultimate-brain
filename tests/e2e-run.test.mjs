@@ -23,7 +23,7 @@ import { choosePeople, preparePublish, publishChecks, publishedBlock, UPDATED, Y
 import { prepareUncertain, uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
 import { BODIES_WITH_AGENT, PLANTED_KEY, programPullChecks, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
-import { laterCandidate, parseTouched, readPrevious } from "../eval/e2e/lib/candidates.mjs";
+import { carryForward, laterCandidate, parseTouched, readPrevious } from "../eval/e2e/lib/candidates.mjs";
 import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, judgeTrace, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
 import { latestMigration, migrationCheck, readTemplateVersion, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
@@ -2041,6 +2041,19 @@ test("a later candidate's plan takes the no-model scenarios, the named ones and 
   const progress = { all: CANDIDATE_SCENARIOS, skipped: {}, later: plan };
   const a = { plan: "once-rerun", scenarios: null, only: null, break: false, agents: ["claude", "codex"], setupCopy: false, trial: false };
   assert.deepEqual(chosenScenarios({ a, version: "0.23.0-rc.2", progress, expected: {} }).map((s) => s.id), ["lint", "ask", "weekly", "steady"]);
+});
+
+test("a scenario that is only reported and failed is carried, not run again; one that didn't finish or is named is (CC-683)", () => {
+  const all = [...CANDIDATE_SCENARIOS, { id: "listed", title: "Listed", run: "case", blocking: false }];
+  const previous = candidateRecord("0.23.0-rc.1", "a");
+  previous.scenarios.push({ id: "listed", run: "case", blocking: false, agents: { claude: { verdict: "fail", runs: [] }, codex: { verdict: "incomplete", runs: [] } } });
+  const planned = (touched) => laterCandidate({ previous, file: "results-prev.json", version: "0.23.0-rc.2", hash: "b".repeat(64), plan: "once-rerun", agents: ["claude", "codex"], all, touched });
+  const plan = planned({});
+  assert.deepEqual(plan.rerun.listed, ["codex"]);
+  assert.deepEqual(plan.rerun.steady, ["codex"], "a failure that blocks still runs again");
+  assert.deepEqual(planned({ "CC-900": ["listed"] }).rerun.listed, ["claude", "codex"]);
+  const carried = carryForward({ scenarios: [], agents: [] }, plan).scenarios.find((s) => s.id === "listed").agents.claude;
+  assert.deepEqual([carried.verdict, carried.carried_from.version], ["fail", "0.23.0-rc.1"]);
 });
 
 test("a pass carried from an earlier candidate is named with that candidate, through every later one (0135 §3)", () => {

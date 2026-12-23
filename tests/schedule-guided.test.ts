@@ -435,7 +435,7 @@ function setupTokenFake(chunks: string[], code: number | null = 0) {
   const process: SetupTokenProcess = {
     async run(claude, env, output) {
       calls.push({ claude, env });
-      for (const chunk of chunks) output(chunk);
+      for (const chunk of chunks) output(chunk, "output");
       return code;
     },
   };
@@ -493,7 +493,72 @@ test("the token is taken from setup-token's output only when it is plainly there
   assert.equal(tokenOf("Visit https://claude.ai/oauth/authorize?code_challenge=Zx81aQ0pLm3nB7vC9dE2fG4hJ6kL8mN0pQ2rS4tU6vW8&state=1\n"), null, "nothing without the token's prefix");
   assert.equal(tokenOf("sk-ant-oat01-short\n"), null, "nor what fails the check");
   const output = new SetupTokenOutput();
-  const shown = [output.push("before sk-"), output.push("ant-o"), output.push(`at${TOKEN.slice(10)}\nafter\n`), output.flush()].join("");
-  assert.equal(shown, `before ${TOKEN_SHOWN}\nafter\n`);
+  const shown = [output.push("before sk-"), output.push("ant-o"), output.push(`at${TOKEN.slice(10)}\n\nafter\n`), output.flush()].join("");
+  assert.equal(shown, `before ${TOKEN_SHOWN}\n\nafter\n`);
   assert.equal(output.token(), TOKEN);
+});
+
+const streamed = (...chunks: (string | null)[]) => {
+  const output = new SetupTokenOutput();
+  const shown = [...chunks.map((chunk) => (chunk === null ? output.flush() : output.push(chunk))), output.flush()].join("");
+  return { shown, token: output.token() };
+};
+
+test("a control sequence inside the token hides none of it from the mask, and the token is still read whole (CC-683)", () => {
+  for (const [name, printed] of Object.entries({
+    "a colour after the prefix": `\x1b[1msk-ant-oat01-\x1b[0m${TOKEN.slice(13)}`,
+    "a colour inside the prefix": `sk-ant-\x1b[1moat01-${TOKEN.slice(13)}\x1b[0m`,
+    "a character set and a cursor sequence": `${TOKEN.slice(0, 30)}\x1b(B\x1b[?25l${TOKEN.slice(30, 60)}\x1b7${TOKEN.slice(60)}`,
+  })) {
+    const { shown, token } = streamed(`Token: ${printed}\r\n\r\nStore it.\r\n`);
+    assert.equal(token, TOKEN, name);
+    assert.ok(shown.includes(TOKEN_SHOWN) && shown.endsWith("\r\n\r\nStore it.\r\n"), `${name}: ${shown}`);
+    assert.doesNotMatch(shown, /Q7xZ/, name);
+  }
+  const halves = streamed(TOKEN.slice(0, 40), null, TOKEN.slice(40, 70), null, `${TOKEN.slice(70)}\n\nafter\n`);
+  assert.deepEqual(halves, { shown: `${TOKEN_SHOWN}\n\nafter\n`, token: TOKEN }, "a pause inside the token shows none of what follows");
+  const link = streamed(`\x1b]8;;https://example.invalid/${TOKEN}\x07open\x1b]8;;\x07\n`);
+  assert.equal(link.shown, "open\x1b]8;;\x07\n", "nor does a link that holds it");
+});
+
+test("a token that looks cut is masked with what follows it and never saved (CC-683)", () => {
+  const letters = `sk-ant-oat01-${"Q7xZ".repeat(17)}abcdefghijklmnopqrstuvwxyz`;
+  for (const [name, printed] of Object.entries({
+    "a continuation of lowercase letters only": `${letters.slice(0, 81)}\n${letters.slice(81)}\n\nDone.\n`,
+    "a continuation with another of a token's characters": `${TOKEN.slice(0, 80)}\nQ7xZ.Q7xZ/abc\n\nDone.\n`,
+    "a narrow terminal": `${TOKEN.slice(0, 45)}\n${TOKEN.slice(45, 90)}\n${TOKEN.slice(90)}\n\nDone.\n`,
+    "a shortened token": `${TOKEN.slice(0, 60)}…\n\nDone.\n`,
+  })) {
+    const { shown, token } = streamed(printed);
+    assert.equal(token, null, name);
+    assert.doesNotMatch(shown, /Q7xZ|ZQ7|abc|xyz/, `${name}: ${shown}`);
+    assert.ok(shown.endsWith("\n\nDone.\n"), name);
+  }
+  assert.equal(tokenOf(`Your OAuth token: ${TOKEN}\nStore this token in CI\n`), TOKEN, "a line of several words is no part of it");
+  assert.equal(tokenOf(`│ ${TOKEN.slice(0, 70)} │\r\r\n│ ${TOKEN.slice(70)} │\r\r\n`), TOKEN, "a wrapped one in a frame is whole");
+});
+
+test("schedule sign-in saves nothing from a token that looks cut, and says where to copy it from (CC-683)", async (context) => {
+  const w = await world(context);
+  await install(w, ["catch-up", "--model", SONNET]);
+  const memory = memoryStore();
+  const screen: string[] = [];
+  const signedIn = await cli(w, ["schedule", "sign-in"], { store: memory.store, setupToken: setupTokenFake([`${TOKEN.slice(0, 80)}\nabcdefgh\n`]).process, terminal: true, screen });
+  assert.deepEqual([signedIn.code, signedIn.json.data.read], [0, "pasted"]);
+  assert.ok(memory.said.every((said) => said.startsWith("prompt ")), memory.said.join());
+  assert.ok(screen.join("").includes("couldn't be read whole, so nothing was saved and it is hidden above. In another terminal, run claude setup-token"));
+  assert.doesNotMatch(screen.join(""), /Q7xZ|abcdefgh/);
+});
+
+test("schedule sign-in on Windows masks what claude setup-token writes to standard error, and takes a token printed there (CC-683)", { skip: process.platform === "win32" ? "the stand-in claude.exe is a script with a shebang" : false }, async (context) => {
+  const w = await world(context, "win32");
+  await install(w, ["catch-up", "--model", SONNET]);
+  await writeFile(join(w.bin, "claude.exe"), `#!/bin/sh\necho "Opening browser"\necho "Token: ${TOKEN}" >&2\n`);
+  const memory = memoryStore();
+  const screen: string[] = [];
+  const signedIn = await cli(w, ["schedule", "sign-in"], { store: memory.store, terminal: true, screen });
+  assert.deepEqual([signedIn.code, signedIn.json.data?.read], [0, "output"], signedIn.stdout);
+  assert.deepEqual([...memory.items.values()], [TOKEN]);
+  assert.ok(screen.join("").includes(`Token: ${TOKEN_SHOWN}`) && screen.join("").includes("Opening browser"), screen.join(""));
+  assert.doesNotMatch(screen.join(""), /Q7xZ/);
 });
