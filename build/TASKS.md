@@ -596,6 +596,15 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] CC-673 and CC-674 are in 0.24.0's plan. They change no feature, so the roadmap stays as it is.
 - [ ] The full suite passes on the head.
 
+### CC-675 · A cancelled duplicate CI run no longer holds a passed PR back · `in progress`
+**Release:** 0.23.0
+**Changelog:** Development only: a PR whose tests passed is no longer held back by a duplicate CI run that GitHub cancelled.
+**Found by:** #830 on 2026-12-23. GitHub started two CI runs for one push and cancelled one; the other passed on all three systems, and `merge-ready` stayed red.
+**Output:** [0176](../decisions/0176-a-cancelled-duplicate-run-does-not-count-against-a-job-that-passed.md), which amends 0124: a cancelled run of a job is left out when another run of that job passed on the same commit. `ciJobsProblem` and `checksPassed` in `scripts/common.mjs` follow it, with tests, and docs/releasing.md says it. CC-676 is added to 0.24.0.
+**Acceptance:**
+- [ ] #830's case, a passed run with a cancelled duplicate, is ready in either order.
+- [ ] A cancelled run with no passed run of that job beside it still blocks, and so does any run that is queued or running, or that ended failed, timed out, skipped or neutral, even beside a passed one.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
@@ -612,6 +621,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 |---|---|---|---|---|
 | CC-673 | The files every PR edits are split, so parallel PRs merge without conflicts | `eval/e2e/lib/`, `build/`, `scripts/`, `spec/`, `src/lib/`, `tests/` | first in 0.24.0, before a second task is started beside it | `todo` |
 | CC-674 | `AGENTS.md` holds only what every agent needs | `AGENTS.md`, `docs/roadmap.md`, `docs/releasing.md`, `.claude/agents/`, a decision | after CC-673, before CC-354 | `todo` |
+| CC-676 | The Windows and macOS tests take less time | `.github/workflows/ci.yml`, `scripts/`, `tests/`, a decision | after CC-673 | `todo` |
 | CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head | `todo` |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged | `todo` |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged | author's task |
@@ -644,6 +654,16 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] `AGENTS.md` is at most 1,000 words. It keeps the product's purpose, the rule against personal knowledge, where to read for each kind of work, specs as contracts, branches and worktrees, the ban on merging and pushing to `main`, the architecture, the layout and the conventions.
 - [ ] The PR lists each rule that left `AGENTS.md` with the one file that now holds it, or the reason it was dropped.
 - [ ] No script, test or decision still points to a line that moved.
+
+### CC-676 · The Windows and macOS tests take less time · `todo`
+**Release:** 0.24.0
+**Changelog:** Development only: a PR's tests finish sooner on Windows and macOS, with every test still run.
+**Found by:** 0.23.0's build. On 2026-12-23 `test` took 17 to 28 minutes, `test-windows` 28 to 51 and `test-macos` 52 to 70, and each new head of a PR waits for all three.
+**Output:** measure first: how long the suite takes in parts (`node --test --test-shard`) on each system, and what more macOS jobs do to the queue, since at most five run at once and a queued one waits (15 minutes on #830). A job split into a matrix changes its check names, so a last job keeps each required name, runs always and fails when a part failed or was cancelled. Then the split that measured best, with a decision for the author if `merge-ready`'s three job names or when macOS runs change (0124, 0149, 0174).
+**Acceptance:**
+- [ ] The PR shows the times before and after, with one PR's run and with several PRs' runs at once.
+- [ ] Every test still runs on each system: the parts' test counts add up to the whole suite's.
+- [ ] `merge-ready` is red when any part fails or has not run.
 
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.24.0
