@@ -1,21 +1,22 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { command, fail, repeatedTableRowProblem, ROOT, sharedDecisionNumberProblem, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { command, fail, liveOnlyChecks, repeatedTableRowProblem, ROOT, sharedDecisionNumberProblem, slug, statusColumnProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
-const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--codex] [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
+const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--codex] [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | live-only <x.y.z> | done <CC-N|CX-N> | clean | next-id";
 const [action, ...args] = process.argv.slice(2);
-const bare = ["clean", "next-id", "check"].includes(action);
+const bare = ["clean", "next-id", "check", "live-only"].includes(action);
 const id = bare ? undefined : args.shift();
 const status = action === "set" ? args.shift() : undefined;
-const positional = action === "check" ? args.splice(0) : [];
+const positional = ["check", "live-only"].includes(action) ? args.splice(0) : [];
 const flags = parseFlags(args);
 const semver = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const allowed = { start: ["--codex", "--from", "--new", "--release", "--resume"], set: ["--pr"] }[action] ?? [];
-if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action ?? "")
+if (flags === undefined || !/^(start|set|check|live-only|done|clean|next-id)$/.test(action ?? "")
   || (!bare && !/^(CC|CX)-\d+$/.test(id ?? ""))
   || Object.keys(flags).some((name) => !allowed.includes(name))
   || (action === "check" && positional.length !== 0 && positional.length !== 2)
+  || (action === "live-only" && !(positional.length === 1 && semver.test(positional[0])))
   || (action === "set" && !(status === "done" && /^\d+$/.test(flags["--pr"] ?? "")))
   || ((flags["--new"] === undefined) !== (flags["--release"] === undefined))
   || (flags["--resume"] !== undefined && flags["--new"] !== undefined)
@@ -31,8 +32,7 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
     const to = `\`done\` (#${flags["--pr"]})`;
     const end = tasks.indexOf("\n", entry.offset);
     const heading = tasks.slice(entry.offset, end);
-    const withHeading = `${tasks.slice(0, entry.offset)}${heading.slice(0, heading.length - `\`${entry.status}\`${entry.suffix}`.length)}${to}${tasks.slice(end)}`;
-    writeFileSync(path, withHeading.replace(new RegExp(`^(\\| ${id} \\|.*\\| )\`(?:todo|in progress|review)\`( \\|)$`, "m"), (_, before, after) => `${before}${to}${after}`));
+    writeFileSync(path, `${tasks.slice(0, entry.offset)}${heading.slice(0, heading.length - `\`${entry.status}\`${entry.suffix}`.length)}${to}${tasks.slice(end)}`);
     process.stdout.write(`${id} is ${to}\n`);
   }
 } else if (action === "check") {
@@ -52,10 +52,13 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   else {
     const [start, main, head] = listed.map(({ stdout }) => stdout.split("\0"));
     const [before, after] = [filesAt(base.stdout), filesAt(commit)];
-    const problem = taskRowProblem(match[2], entriesOf(before), entriesOf(after)) ?? repeatedTableRowProblem(before, after) ?? sharedDecisionNumberProblem({ start, main, head });
+    const problem = taskRowProblem(match[2], entriesOf(before), entriesOf(after)) ?? repeatedTableRowProblem(before, after) ?? statusColumnProblem(after[0].text) ?? sharedDecisionNumberProblem({ start, main, head });
     if (problem !== undefined) fail(problem);
     else process.stdout.write(`${match[2]}: task rows are valid\n`);
   }
+} else if (action === "live-only") {
+  const checks = liveOnlyChecks(positional[0]);
+  process.stdout.write(checks.length === 0 ? `No live-only checks in ${positional[0]}\n` : `${checks.map(({ id: task, check }) => `- ${task}: ${check}`).join("\n")}\n`);
 } else if (action === "next-id") {
   const refs = ["origin/main", ...openTaskBranches()];
   const texts = refs.map((ref) => ["build/TASKS.md", "build/HISTORY.md"].map((file) => tryCommand("git", ["show", `${ref}:${file}`])).map((shown) => (shown.ok ? shown.stdout : "")).join("\n"));

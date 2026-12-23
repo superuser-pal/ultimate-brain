@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 
 import { REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../scripts/common.mjs";
+import { PLANNING_FILES } from "../scripts/passed-suite.mjs";
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
@@ -443,6 +444,26 @@ test("each CI test job typechecks before it runs the suite, so a type error show
     assert.ok(runs.includes("npm run typecheck") && runs.includes("npm test"), job);
     assert.ok(runs.indexOf("npm run typecheck") < runs.indexOf("npm test"), job);
   }
+});
+
+test("a CI test job leaves out only the suite's steps, only on a PR and only after an earlier pass; the leak check always runs (decision 0177)", () => {
+  const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  const always = /^(actions\/|git config |"TEMP=|node --no-warnings --experimental-strip-types scripts\/leak-check\.mjs$)/;
+  for (const job of REQUIRED_CI_JOBS) {
+    const at = jobs[job].steps.findIndex((step) => step.id === "suite");
+    const suite = jobs[job].steps[at];
+    assert.deepEqual([suite.if, suite["continue-on-error"]], ["github.event_name == 'pull_request'", true], job);
+    assert.match(suite.run, /^node scripts\/passed-suite\.mjs "\$\{\{ github\.event\.pull_request\.number \}\}" "\$\{\{ github\.event\.pull_request\.head\.sha \}\}"$/);
+    for (const [index, step] of jobs[job].steps.entries()) {
+      if (index === at) continue;
+      const text = step.uses ?? step.run;
+      assert.equal(step.if, always.test(text) ? undefined : "steps.suite.outputs.passed == ''", `${job}: ${text}`);
+      if (step.if !== undefined) assert.ok(index > at, `${job}: ${text}`);
+    }
+    const runs = jobs[job].steps.map((step) => step.run);
+    assert.equal(runs.indexOf(`git rm --quiet ${PLANNING_FILES.join(" ")}`), runs.indexOf("npm test") - 1, job);
+  }
+  assert.equal(jobs["pr-format"].if, "github.event_name == 'pull_request'");
 });
 
 test("merge-ready's runs for one PR wait for each other, and none is cancelled (decision 0143)", () => {

@@ -12,22 +12,45 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint:comments
+      - name: Whether this job passed on an earlier commit and only the task list changed since (decision 0177)
+        id: suite
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node scripts/passed-suite.mjs "${{ github.event.pull_request.number }}" "${{ github.event.pull_request.head.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
+      - run: npm ci
+        if: steps.suite.outputs.passed == ''
+      - run: npm run typecheck
+        if: steps.suite.outputs.passed == ''
+      - run: npm run lint:comments
+        if: steps.suite.outputs.passed == ''
+      - name: The suite runs without the two files, so no test can come to depend on them
+        if: steps.suite.outputs.passed == ''
+        run: git rm --quiet build/TASKS.md build/HISTORY.md
       - run: npm test
+        if: steps.suite.outputs.passed == ''
       - run: npm run test:package
+        if: steps.suite.outputs.passed == ''
 
   # Windows (decision 0097 §4): the suite on a Windows runner. Git checks files out as they are stored (LF), as on the other jobs.
   test-windows:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     steps:
       # The runner's default temp folder has a short 8.3 name (RUNNER~1) that realpath expands, so the tests use RUNNER_TEMP's long path.
       - run: |
@@ -39,11 +62,26 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Whether this job passed on an earlier commit and only the task list changed since (decision 0177)
+        id: suite
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node scripts/passed-suite.mjs "${{ github.event.pull_request.number }}" "${{ github.event.pull_request.head.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: npm ci
+        if: steps.suite.outputs.passed == ''
       - run: npm run typecheck
+        if: steps.suite.outputs.passed == ''
+      - name: The suite runs without the two files, so no test can come to depend on them
+        if: steps.suite.outputs.passed == ''
+        run: git rm --quiet build/TASKS.md build/HISTORY.md
       - run: npm test
+        if: steps.suite.outputs.passed == ''
       - run: npm run test:package
+        if: steps.suite.outputs.passed == ''
       - name: A checkout that converts line endings builds the same skills (spec/skills-delivery.md §9.13)
+        if: steps.suite.outputs.passed == ''
         run: |
           git -c core.autocrlf=true clone --quiet --no-local . "$env:RUNNER_TEMP/crlf"
           git -C "$env:RUNNER_TEMP/crlf" config core.autocrlf true
@@ -55,18 +93,37 @@ jobs:
 
   test-macos:
     runs-on: macos-15-intel
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint:comments
+      - name: Whether this job passed on an earlier commit and only the task list changed since (decision 0177)
+        id: suite
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node scripts/passed-suite.mjs "${{ github.event.pull_request.number }}" "${{ github.event.pull_request.head.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
+      - run: npm ci
+        if: steps.suite.outputs.passed == ''
+      - run: npm run typecheck
+        if: steps.suite.outputs.passed == ''
+      - run: npm run lint:comments
+        if: steps.suite.outputs.passed == ''
+      - name: The suite runs without the two files, so no test can come to depend on them
+        if: steps.suite.outputs.passed == ''
+        run: git rm --quiet build/TASKS.md build/HISTORY.md
       - run: npm test
+        if: steps.suite.outputs.passed == ''
       - run: npm run test:package
+        if: steps.suite.outputs.passed == ''
 
   pr-format:
     if: github.event_name == 'pull_request'

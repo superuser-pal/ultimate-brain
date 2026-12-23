@@ -61,6 +61,18 @@ export function taskRowProblem(id, base, head) {
   return task.changelog.trim() === "" ? `PR task ${id} has an empty **Changelog:** line` : undefined;
 }
 
+export function liveOnlyChecks(release, tasks = taskFiles()) {
+  return taskEntries(tasks).filter((entry) => entry.release === release && entry.status !== "dropped").flatMap(({ id, offset }) => {
+    const row = tasks.slice(offset).split(/\n(?=#{2,3} )/, 1)[0];
+    return [...row.matchAll(/^\*\*Live-only:\*\* (.+)$/gm)].map((match) => ({ id, check: match[1] }));
+  });
+}
+
+export function statusColumnProblem(tasks) {
+  const lines = tasks.split("\n").flatMap((line, index) => (/^\| Task \|.*\| Status \|\s*$/.test(line) ? [`build/TASKS.md:${index + 1}`] : []));
+  return lines.length === 0 ? undefined : `PR has a task table with a Status column (${lines.join(", ")}): a task's status is only in its heading`;
+}
+
 function tableRowLines(files) {
   const lines = new Map();
   for (const { path, text } of files) {
@@ -136,6 +148,12 @@ export function ciJobsProblem(tsv, sha) {
   return states.length === 0 ? undefined : `CI at ${String(sha).slice(0, 7)}: ${states.join(", ")}`;
 }
 
+export function ciJobState(tsv, job) {
+  const own = withoutCancelledDuplicates(checkRuns(tsv)).filter(({ name }) => name === job);
+  if (own.some(({ status, conclusion }) => status === "completed" && !["success", "cancelled"].includes(conclusion))) return "failed";
+  return own.length > 0 && own.every(({ conclusion }) => conclusion === "success") ? "passed" : "unfinished";
+}
+
 export function ciWorkflowPassed(tsv) {
   return ciWorkflowState(tsv) === "success";
 }
@@ -166,7 +184,7 @@ export function reviewersFor(author) {
   return author === "codex" ? [] : ["Codex", "Claude reviewer"];
 }
 
-function readList(path) {
+export function readList(path) {
   let message;
   for (let attempt = 1; attempt <= READ_TRIES; attempt++) {
     if (attempt > 1) sleep(READ_RETRY_MS);
