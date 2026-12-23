@@ -465,6 +465,7 @@
     "from": {
       "$ref": "note.schema.json#/$defs/dateOrMonth"
     },
+    "expires": { "description": "0.23.0 (decision 0123 §8; spec/schema.md §11.1): the day the source says the new value ceases to be current, copied to its timeline entry.", "$ref": "note.schema.json#/$defs/date" },
     "note": {
       "description": "For new_item: one `brain note new` input item without id (spec/cli.md §5.5).",
       "type": "object",
@@ -755,6 +756,7 @@
     {"description": "due: a date or null.", "if": {"properties": {"property": {"const": "due"}}, "required": ["property"]}, "then": {"properties": {"value_before": {"anyOf": [{"$ref": "note.schema.json#/$defs/date"}, {"type": "null"}]}, "value_after": {"anyOf": [{"$ref": "note.schema.json#/$defs/date"}, {"type": "null"}]}}}},
     {"description": "project and area: a sorted, duplicate-free list of page ids.", "if": {"properties": {"property": {"enum": ["project", "area"]}}, "required": ["property"]}, "then": {"properties": {"value_before": {"$ref": "#/$defs/pageIds"}, "value_after": {"$ref": "#/$defs/pageIds"}}}},
     {"description": "archived: a boolean.", "if": {"properties": {"property": {"const": "archived"}}, "required": ["property"]}, "then": {"properties": {"value_before": {"type": "boolean"}, "value_after": {"type": "boolean"}}}},
+    {"description": "expires belongs to a fact (0.23.0).", "if": {"required": ["expires"]}, "then": {"properties": {"kind": {"enum": ["update_fact", "contradiction"]}}}},
     {"description": "set_field (0072, 0092): the area of a project, decision, question, Document, source or (0.19.0, 0120 §4) meeting, or an Area's domain, as note ids.", "if": {"properties": {"kind": {"const": "set_field"}}, "required": ["kind"]}, "then": {"required": ["target", "field", "after"], "properties": {"field": {"enum": ["area", "domain"]}}, "not": {"anyOf": [{"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["from"]}]}}},
     {"if": {"properties": {"kind": {"const": "set_field"}, "field": {"const": "area"}}, "required": ["kind", "field"]}, "then": {"properties": {"target": {"pattern": "^(prj|dec|que|ref|con|src|mtg)-"}, "before": {"type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}, "after": {"type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}}}},
     {"if": {"properties": {"kind": {"const": "set_field"}, "field": {"const": "domain"}}, "required": ["kind", "field"]}, "then": {"properties": {"target": {"pattern": "^area-"}, "before": {"type": "string", "pattern": "^dom-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}, "after": {"type": "string", "pattern": "^dom-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}}}},
@@ -1782,6 +1784,7 @@
         "from": {
           "$ref": "note.schema.json#/$defs/dateOrMonth"
         },
+        "expires": { "$ref": "note.schema.json#/$defs/date" },
         "content": {
           "type": "string",
           "minLength": 1
@@ -1794,6 +1797,7 @@
         "line_after": { "type": "string", "pattern": "^[^\\n]+$" }
       },
       "allOf": [
+        { "if": { "required": ["expires"] }, "then": { "properties": { "kind": { "const": "update_fact" } } } },
         {
           "if": { "properties": { "kind": { "const": "replace_line" } } },
           "then": { "required": ["line_before", "line_after", "before_hash"], "not": { "anyOf": [{ "required": ["field"] }, { "required": ["before"] }, { "required": ["after"] }, { "required": ["from"] }, { "required": ["content"] }] } },

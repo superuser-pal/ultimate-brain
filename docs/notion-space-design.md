@@ -385,7 +385,7 @@ A new version of a kept file proposes the changed lines to its Documents (an `up
 | Favorite | Checkbox (0.19.0, [0122](../decisions/0122-the-0-19-0-template-is-made-from-the-author-s-space.md); the author's answer of 2026-11-30): a Document you want at hand, listed in Home's Documents tab, view **Favorites** (§5) | You (Notion-only: the brain never reads or writes it, and no sync, proposal or report uses it) |
 
 
-Plus the common properties (a report leaves Summary and Lifecycle empty). Page body: the kept text (brain-written), on a promoted or Session Document yours after the first write, on a report the brain's six sections (Where it stands, Timeline, Decisions in force, Open questions and risks, People involved, Gaps). Accepted, Accepted at and the **Accept** button are in §3.17.
+Plus the common properties (a report leaves Summary and Lifecycle empty). Page body: the kept text (brain-written), on a promoted or Session Document yours after the first write, on a report the brain's sections for its subject (Where it stands, Timeline, Decisions in force, Open questions and risks, People involved, Gaps). Accepted, Accepted at and the **Accept** button are in §3.17.
 
 ### 3.15 Buttons and page layouts (0048)
 

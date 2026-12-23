@@ -297,7 +297,8 @@ test("proposal list marks a held item without its wording; a proposal that is no
     { kind: "add_to_note", title: "Price: 95,000", target: TARGET, content: `The price was 95,000. ^[${EXCLUDED_P}]`, why: "The price was 95,000.", source: "src-ex1a3b4c", passages: [EXCLUDED_P] },
     { kind: "add_to_note", title: "Kept remark", target: TARGET, content: `A kept remark. ^[${LIVE_P}]`, why: "Kept.", source: "src-ex1a3b4c", passages: [LIVE_P] },
     { kind: "review_notes", source: SYNC, notes: [] },
-    { kind: "update_fact", title: "Budget 95,000", target: PROJECT, field: "hosting_budget", after: "95,000", why: "95,000.", source: SYNC, passages: [EXCLUDED_P] },
+    { kind: "update_fact", title: "Budget 95,000", target: PROJECT, field: "hosting_budget", after: "95,000", expires: "2027-03-18", why: "95,000.", source: SYNC, passages: [EXCLUDED_P] },
+    { kind: "update_fact", title: "Budget until March", target: PROJECT, field: "budget", after: "95,000", expires: "2027-03-19", why: "95,000.", source: SYNC, passages: [EXCLUDED_P] },
     { kind: "add_to_note", title: "sync", target: CONCEPT, content: "The sync agreed on row-level security.", why: "Said.", source: SYNC, passages: [SYNC] },
   ] });
   assert.equal(staged.code, 0, staged.stdout);
@@ -313,7 +314,7 @@ test("proposal list marks a held item without its wording; a proposal that is no
   assert.deepEqual(row.changes[0], { kind: "update_fact", target: PROJECT, field: "hosting_budget" });
   assert.equal(row.changes[1].content, "The sync agreed on row-level security.");
   assert.ok(typeof row.title === "string", "one item is not held, so the row keeps its title");
-  for (const wording of ["The price was 95,000", "Price: 95,000", "Budget 95,000", "95,000.", "price-95-000"]) assert.ok(!list.stdout.includes(wording), `no held wording in the listing: ${wording}`);
+  for (const wording of ["The price was 95,000", "Price: 95,000", "Budget 95,000", "95,000.", "price-95-000", "2027-03-18", "2027-03-19"]) assert.ok(!list.stdout.includes(wording), `no held wording in the listing: ${wording}`);
   const human = await brain(["proposal", "list", "--status", "pending", "--brain", dir]);
   assert.match(human.stdout, /held: rests on content you excluded from the brain/);
   assert.ok(!human.stdout.includes("Price: 95,000") && !human.stdout.includes("Budget 95,000"));

@@ -59,6 +59,8 @@ export function expectationKey(task: string, due: string): string {
   return `expectation:notion:${task}:${due}`;
 }
 
+export const expectationQuestion = (event: string, due: string, check: string): string => `Did this happen by ${due}? ${event} · check: ${check} (yes / no / not yet)`;
+
 function looseEnds(input: AdditionsInput): LooseEnd[] {
   if (input.snapshot.notion !== "live") return [];
   const cutoff = addDays(input.local, -LOOSE_DAYS);

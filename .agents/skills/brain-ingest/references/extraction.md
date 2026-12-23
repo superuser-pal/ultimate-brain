@@ -149,11 +149,12 @@ Anything smaller ("send the deck on Friday", "use the blue logo") stays a line i
 ## Facts: change, new, or contradiction
 
 Compare each fact with the loaded notes' current `facts`, as step 5's `brain query --read` returned them (a fact the read left out is not there: it is not compared, proposed against or mentioned):
-- **Same value:** nothing to do.
+- **Same value:** nothing to do, unless the source gives a last day the note's entry doesn't hold: then an `update_fact` with the same value as `after` and that day as `expires` (below).
 - **The minutes state a new value as a change** ("launch moves to February"): `update_fact`, with `after` copied verbatim and `from` = the meeting date (the CLI fills `before`).
 - **No current value:** `update_fact` without `before`. If the field is held only as `contested` entries, the CLI sets `before` to them and the item is asked on its own. Send no `unsure` or `repeat` on it: they are only for folded items.
 - **The minutes disagree without saying it changed** (e.g. "budget is 70k" while the note says 80k and nobody said it was cut): `contradiction`. The user decides which is true.
 - **It may be the same thing in other words** (a role written "Product lead" where the note says "Product Manager"): ask in the pre-check whether it changed. Without an answer, leave it out rather than raise a `contradiction`.
+- **The source says up to which day the value holds** ("the price holds until 31 March 2027"): add `expires: 2027-03-31` to its timeline entry or its proposal, and name the day in the proposal's title and in its part. Only a day the source states: never from a month, a length of time or your own guess, and never ask for one.
 
 Fact keys are lowercase `snake_case` and stable: `launch_date`, `budget`, `deadline`, `owner`, `role`. Reuse an existing key before inventing one. Dates use `YYYY-MM-DD`, months use `YYYY-MM`. Money keeps its unit (`95000 EUR`).
 

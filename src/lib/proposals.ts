@@ -26,12 +26,12 @@ export const TIDY_KINDS = ["pair_half", "moved_link", "repeated_value", "exact_d
 const NOTION_KINDS = new Set(["notion_change", "new_task"]);
 export const PROPOSAL_STATUSES = ["pending", "approved", "rejected", "edited", "applied", "closed"] as const;
 
-const INPUT_KEYS = ["title", "kind", "target", "field", "notes", "answer", "answer_note", "before", "after", "from", "content", "note", "supersedes", "merge_into", "why", "source", "database", "page", "page_title", "property", "value_before", "value_after", "area", "finding", "fingerprint", "evidence", "passages", "note_passages", "note_flags", "unsure", "repeat", "line_before", "line_after", "correction", "needs_clarification", "subject", "section", "tidy", "task_title", "hub_body", "split_into"];
+const INPUT_KEYS = ["title", "kind", "target", "field", "notes", "answer", "answer_note", "before", "after", "from", "expires", "content", "note", "supersedes", "merge_into", "why", "source", "database", "page", "page_title", "property", "value_before", "value_after", "area", "finding", "fingerprint", "evidence", "passages", "note_passages", "note_flags", "unsure", "repeat", "line_before", "line_after", "correction", "needs_clarification", "subject", "section", "tidy", "task_title", "hub_body", "split_into"];
 const ID = /^[a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8}$/;
 const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
 const ADD_LINK_FIELDS = new Set(["aliases", "tags", "projects", "people", "attendees", "deciders"]);
 export const CHANGE_KINDS = ["update_fact", "update_body", "add_to_note", "replace_line"];
-const DEDUPE_KEYS = ["kind", "target", "field", "after", "content", "note", "supersedes", "merge_into", "answer", "answer_note", "line_before", "line_after"];
+const DEDUPE_KEYS = ["kind", "target", "field", "after", "expires", "content", "note", "supersedes", "merge_into", "answer", "answer_note", "line_before", "line_after"];
 const CLAIM_KEY = /^[a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8}(:[a-z][a-z0-9_]*|:rule:prp-[0-9a-hjkmnp-tv-z]{8})?$/;
 const NEVER_LINE_TARGETS = new Set(["meeting", "decision", "memory"]);
 
@@ -317,12 +317,12 @@ export function reviewTitle(workspace: Workspace, source: string, changes: numbe
 }
 
 function changeEntry(fields: Record<string, unknown>): Record<string, unknown> {
-  const keys = ["kind", "target", "why", "field", "before", "after", "from", "content", "before_hash", "line_before", "line_after"];
+  const keys = ["kind", "target", "why", "field", "before", "after", "from", "expires", "content", "before_hash", "line_before", "line_after"];
   return Object.fromEntries(keys.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]]));
 }
 
 function sameChange(change: unknown, fields: Record<string, unknown>): boolean {
-  return isRecord(change) && ["kind", "target", "field", "after", "content", "line_before", "line_after"].every((key) => isDeepStrictEqual(change[key], fields[key]));
+  return isRecord(change) && ["kind", "target", "field", "after", "expires", "content", "line_before", "line_after"].every((key) => isDeepStrictEqual(change[key], fields[key]));
 }
 
 export function bodyOf(content: string): string {
@@ -546,6 +546,7 @@ function checkShape(item: unknown, pointer: string): InputProblem[] {
       else problems.push(...unknownKeys(flags, ["unsure", "repeat"], at2), ...flagProblems(flags, at2));
     }
   }
+  if (item.expires !== undefined && item.kind !== "update_fact" && item.kind !== "contradiction") at("expires", "is only allowed on update_fact and contradiction");
   if (item.kind === "answer" && (typeof item.answer !== "string" || item.answer.trim() === "")) at("answer", "must be a non-empty string");
   if (item.kind === "update_body" && (typeof item.content !== "string" || item.content.trim() === "")) at("content", "must be the whole new body");
   const lineFix = item.kind === "fix_structure" && item.tidy === "moved_link";

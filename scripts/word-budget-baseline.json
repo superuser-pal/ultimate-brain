@@ -19,12 +19,12 @@
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
       "skill": "brain-ingest",
-      "words": 4511
+      "words": 4510
     },
     {
       "operation": "turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071)",
       "skill": "brain-ingest",
-      "words": 4511
+      "words": 4510
     },
     {
       "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",

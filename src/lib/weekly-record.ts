@@ -10,7 +10,7 @@ import { HELD_ITEM, type ShownAttributes, type ShownProposal } from "./proposal-
 import { correctionCursor, taskUrl, type CarryEntry, type PlanData } from "./weekly-plan.ts";
 import { CAPS, type Item, type Selection } from "./weekly-select.ts";
 import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, hashOf, type ExpectationSlot, type RowSlot, type WeeklyState } from "./weekly-state.ts";
-import { additionBlocks, shortDate, type Block } from "./weekly-additions.ts";
+import { additionBlocks, expectationQuestion, shortDate, type Block } from "./weekly-additions.ts";
 
 export const MAX_WORDS = 450;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -202,12 +202,13 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
     if (item.part === "T") continue;
     if (item.expectation !== undefined) {
       const { question, task, due, check } = item.expectation;
+      const event = input.plan.additions?.expectations.find((entry) => entry.key === item.key)?.title ?? item.subject;
       const kept = Object.entries(previousExpectations).find(([, slot]) => slot.question === question && slot.task === task && slot.due === due)?.[0];
       const label = kept ?? `A${(highest.A = (highest.A ?? 0) + 1)}`;
       const note = get(question);
-      const text = `Did [${clip(check, 120)}](${taskUrl(task)}) happen by ${shortDate(due)}? (yes / no / not yet)`;
+      const text = expectationQuestion(`[${clip(event, 120)}](${taskUrl(task)})`, shortDate(due), clip(check, 120));
       row.A.push({ label, proposal: "", text: `${label} · ${text}` });
-      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? "") };
+      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]!.handled !== undefined ? { handled: previousExpectations[kept]!.handled } : {}) };
       continue;
     }
     const proposal = proposalOf(item);

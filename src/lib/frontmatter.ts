@@ -35,7 +35,7 @@ const TYPE_FIELDS: Readonly<Record<string, readonly string[]>> = {
 };
 const SOURCE_SYSTEM = ["notion_text", "notion_parts", "notion_text_requested", "notion", "last_synced", "notion_published", "tasks", "task_items"];
 const PROPOSAL_ORDER = [
-  "id", "type", "title", "created", "updated", "kind", "target", "field", "links", "notes", "answer", "answer_note", "before", "after", "from",
+  "id", "type", "title", "created", "updated", "kind", "target", "field", "links", "notes", "answer", "answer_note", "before", "after", "from", "expires",
   "content", "note", "supersedes", "merge_into", "why", "source", "passages", "status", "decision", "closed_reason",
   "notion", "notion_published",
 ];

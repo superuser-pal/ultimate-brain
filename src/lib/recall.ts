@@ -3,13 +3,14 @@ import { basename, join, resolve } from "node:path";
 
 import { readMarker } from "./brain-marker.ts";
 import { BrainError } from "./errors.ts";
-import { kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type TaskSource } from "./link-kit.ts";
+import { FACTORY_PLAN, FACTORY_STATUS_MAP, FACTORY_TASK_SOURCE, hasFactoryPlan, kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type TaskSource } from "./link-kit.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { queryTerms, queryTypes, queryWords, rankCandidates, retiredMemory } from "./query.ts";
 import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-tasks.ts";
 import { answerNote, citeLabel, contextFor, eligibleNote, nothingRestricted, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
 import type { LocalNotes } from "./reach.ts";
+import { isMissing } from "./unreadable.ts";
 
 type Exclusions = Parameters<typeof contextFor>[1];
 
@@ -186,6 +187,7 @@ export async function readWork(root: string, notes: readonly Note[], config: Rec
   const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, { notes, config, repos: [] }))];
   if (problems.length > 0) return { work: [], unread: KIT_FILE };
   const kit = read.kit as Kit;
+  if (hasFactoryPlan(kit)) return readFactoryPlan(root);
   const source = kit.tasks?.source;
   if (kit.tasks?.mode !== "tracked-in-repo" || source?.kind !== "markdown") return { work: [], unread: null };
   let text: string;
@@ -195,6 +197,16 @@ export async function readWork(root: string, notes: readonly Note[], config: Rec
     return { work: [], unread: source.path };
   }
   return { work: activeItems(text, source, statusMap(kit)), unread: null };
+}
+
+async function readFactoryPlan(root: string): Promise<{ work: WorkItem[]; unread: string | null }> {
+  let text: string;
+  try {
+    text = await readFile(join(root, FACTORY_PLAN), "utf8");
+  } catch (error) {
+    return { work: [], unread: isMissing(error) ? null : FACTORY_PLAN };
+  }
+  return { work: activeItems(text, FACTORY_TASK_SOURCE, new Map(Object.entries(FACTORY_STATUS_MAP))), unread: null };
 }
 
 function activeItems(text: string, source: Extract<TaskSource, { kind: "markdown" }>, map: ReturnType<typeof statusMap>): WorkItem[] {
