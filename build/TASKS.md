@@ -177,6 +177,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-668 | Move CC-565 to 0.24.0, retire the skills integration workflow and close its issue | this plan, `.github/workflows/`; after #812: `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #811, before 0.23.0's rc.1 | `done` (#814) |
 | CC-669 | Forget a pulled item from answers, reports and packs | `spec/`, `src/`, `tests/`, `docs/setup.md`, `eval/e2e/` | before 0.23.0's rc.1 | `done` (#822) |
 | CC-671 | Delete the retired skills-integration script, schema and helpers | `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #812, before 0.23.0's rc.1 | `done` (#823) |
+| CC-672 | Tests fail here as they fail in CI, and the builder's rules live in the repo | `tests/`, `.github/workflows/ci.yml`, `.githooks/`, `.claude/agents/`, `AGENTS.md` | before the next 0.23.0 row is built | `in progress` |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -580,6 +581,18 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] No file outside `decisions/`, `build/`, `CHANGELOG.md` and `docs/acceptance-0.9.0.md` names `skills-integration.mjs`, its schema or the workflow (`git grep`), and the build rows that do name them are CC-668's and this one's or older history.
 - [ ] `task.mjs start` prints no skills-integration line, and nothing imports the deleted script.
 - [ ] `npm test`, `npm run test:scripts`, the typecheck, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
+
+### CC-672 · Tests fail here as they fail in CI, and the builder's rules live in the repo · `in progress`
+**Release:** 0.23.0
+**Changelog:** Development only: the tests hide the machine's Git identity as [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) says, CI and the pre-push hook typecheck first, and a `builder` sub-agent holds the builder's rules.
+**Found by:** the retrospective of 0.23.0's build sessions, 2026-12-20 to 12-23. #809 failed CI in four runs on the same five tests, because Git on a Mac makes up an identity that the Ubuntu runner doesn't have. #831's type error showed only after the full suite, on all three systems. The builders' brief lived outside the repo and asked for a full `npm test` before each push, which [0143](../decisions/0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) leaves to CI.
+**Output:** `tests/git-env.ts` hides the machine's Git identity when it loads (an empty global file, no system file, no identity in the environment, `user.useConfigOnly`), so 0147's "The machine's Git and home are never read" holds in every test file that runs Git. `ci.yml` runs the typecheck before the suite in each test job. The `pre-push` hook typechecks a task branch that changes TypeScript. `.claude/agents/builder.md` holds what a builder does beyond `AGENTS.md`: it tests what the change touches and reads its PR's CI to the end. The `pr-reviewer` also reads the PR's last finished run. No new decision: 0143 and 0147 already say both rules.
+**Acceptance:**
+- [ ] A test process has no Git identity, with the machine's `HOME` and with an empty one, and `tests/e2e-setup-path.test.mjs` at #809's last commit before its fix fails on a Mac with `GIT_IDENTITY_MISSING`, as it did in CI.
+- [ ] Each of `test`, `test-windows` and `test-macos` typechecks before it runs the suite, held by a test.
+- [ ] The `pre-push` hook refuses a task branch that changes TypeScript and doesn't typecheck, and runs no typecheck for one that changes none.
+- [ ] `builder.md` asks for the tests a change touches and for CI read to its end, and points to `AGENTS.md` for the repo's rules.
+- [ ] The full suite passes on the head.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
