@@ -979,6 +979,6 @@ The paragraph of cli/link.md, "Where things go", is the whole of this section in
 
 ### 16.4 Acceptance (0.23.0)
 
-On the reference brain, in Claude Code and in Codex (`eval/e2e/lib/scenarios.mjs`, `since` 0.23.0):
+On the reference brain, in Claude Code and in Codex (`eval/e2e/lib/scenarios/`, `since` 0.23.0):
 1. `r-folder-where`: in harbor-api, a Factory with one Project, three clear requests with the user's yes: the work on the folder is one Task with the Factory and its Project; a call about another project is one Task with that Project and no Factory; an idea is one Inbox capture. No Documents row, no note in the brain and no change in the folder.
 2. `r-folder-settled`: in harbor-api, something settled in passing and a question: nothing is written in Notion, the brain's notes or the folder.

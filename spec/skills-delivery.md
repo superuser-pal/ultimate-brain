@@ -72,7 +72,7 @@ README.md   LICENSE   NOTICE.md        (optional; ignored by readers)
 | `cli` | Declared CLI range (§2.1). |
 | `source` | Where it was built. `repository` is an `https://` URL. `commit` (40 lowercase hex) is required when `name` is `ultimate-brain-skills`, and absent for `ultimate-brain` (§9). |
 | `upstream` | The upstream repository and the exact upstream revision the builder records for the shipped skill text. In phase B this is the fork's merged upstream base. From CC-642 it follows §9.12. Required (an object) for `ultimate-brain-skills` and `null` for `ultimate-brain`. |
-| `integrity` | `sha256-` + 64 lowercase hex (§2.2). |
+| `integrity` | `sha256-` + 64 lowercase hex (§2.2). Required, except in a development copy (`version` `0.0.0-local`, §9.13), which goes without it. |
 | `skills` | Sorted by `name` in byte order, unique names. Each skill: `name` (lowercase kebab-case, equal to its folder), `targets` (sorted, unique, always contains `brain`; `linked_repo` when `brain link` installs it), `files` (sorted by `path` in byte order, unique paths, contains `SKILL.md`). |
 | `files[]` | `path` relative to the skill folder, `/` separators, no `.` or `..` segment, no empty segment, no leading `/`. `sha256` of the file's bytes, lowercase hex. `bytes` its size. |
 
@@ -93,6 +93,8 @@ A version is **newer than the range** when it fails a `<` or `<=` comparator, or
 3. `integrity` = `sha256-` + the lowercase hex SHA-256 of the concatenated lines, UTF-8 encoded.
 
 The hashes come from the manifest's `files` entries. §2.3 rule 5 separately checks that those hashes match the bytes on disk. `snapshot.json`, `README.md`, `LICENSE` and `NOTICE.md` are not covered.
+
+**The development copy goes without it** (0.23.0, CC-673). One hash over every skill makes any two changes to different skills conflict, so the committed `0.0.0-local` copy leaves the field out. A reader that finds it absent there computes it from the manifest before the manifest checks, so whatever it writes from that manifest (a brain's lock, a linked repo's `.brain`) carries it. A development copy that does carry one is checked as any other. Every released snapshot, and so every published package, carries it, and one without it is `manifest-schema`. A lock's manifest always carries it: rule 4 refuses one without it.
 
 ### 2.3 Validating a snapshot
 
@@ -551,7 +553,7 @@ The changes it carries, from `git log --format='%h %s' 458a94e..<P> -- skills/` 
 
 | Use | Snapshot inputs and manifest |
 |---|---|
-| Development and ordinary CI | Use `ultimate-brain-skills 0.0.0-local` for newly generated development copies. Its `cli` accepts the checkout's `package.json` version; do not move the declared release range or the npm version just to run tests. Use the recorded fork import repository and commit as the stable development `source`, identifying the import baseline. The current paths and bytes are identified by the generated file list and integrity. The staged or checked-out source and generated copy must agree. Neither the output commit's eventual hash nor the local Git remote is an input. An unchanged copy from a product release can stay committed when it agrees byte for byte with the release build and the current source. |
+| Development and ordinary CI | Use `ultimate-brain-skills 0.0.0-local` for newly generated development copies. Its `cli` accepts the checkout's `package.json` version; do not move the declared release range or the npm version just to run tests. Use the recorded fork import repository and commit as the stable development `source`, identifying the import baseline. The current paths and bytes are identified by the generated file list, with each file's hash. The staged or checked-out source and generated copy must agree. Neither the output commit's eventual hash nor the local Git remote is an input. An unchanged copy from a product release can stay committed when it agrees byte for byte with the release build and the current source. |
 | An approved product candidate or stable release | Build from the exact source commit that passed the product's release preflight on `main`. The manifest's `source` names the canonical product repository and that already existing commit. Set the snapshot version chosen for the product release and use the declared `snapshot.config.json` CLI range. The range must accept the requested product version, including a candidate under §2.1. Commit the generated copy with the product release metadata. The product tag identifies this release commit, whose parent supplies the source. |
 
 Development copies are for source checkouts and tests. They cannot be released or installed over an existing published pin under §6.3. Test that upgrade path with a release-shaped fixture or a published candidate. At the move, preserve the original config for the import proof, then ensure the chosen range admits 0.23.0 and its candidates before CC-642 merges. A stable product release must ship a stable skills version.
@@ -579,6 +581,7 @@ After the import, and in a separate commit, `snapshot.config.json`'s `cli` moves
 |---|---|---|
 | `version` | `0.0.0-local` | the chosen skills version |
 | `cli` | phase A's rule on `package.json`'s version from the same input: `>=<v> <<major>.<minor + 1>.0` | `snapshot.config.json`'s `cli` |
+| `integrity` | absent (§2.2) | §2.2 |
 | `source` | `import.json` | `https://github.com/<owner>/<name>` from `package.json`'s `repository`, and the commit built |
 
 Commands:

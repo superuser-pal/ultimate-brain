@@ -65,7 +65,8 @@ test("valid snapshot and lock examples carry the integrity §2.2 computes, with 
     if (kind !== "lock" && kind !== "snapshot") continue;
     const value = await readJson(join(EXAMPLES, "valid", file));
     const snapshot = kind === "lock" ? value.snapshot : value;
-    assert.equal(snapshot.integrity, integrity(snapshot.skills), file);
+    if (snapshot.version === "0.0.0-local") assert.equal(snapshot.integrity, undefined, file);
+    else assert.equal(snapshot.integrity, integrity(snapshot.skills), file);
     const names = snapshot.skills.map((skill: { name: string }) => skill.name);
     assert.deepEqual(names, [...new Set(names)].sort(), `${file}: skill names sorted and unique`);
     for (const skill of snapshot.skills) {

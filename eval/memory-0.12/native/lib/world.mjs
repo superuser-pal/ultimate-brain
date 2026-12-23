@@ -83,7 +83,7 @@ export function installPackage(runDir, spec) {
   return {
     package: { file: basename(tarball), sha256: sha256(readFileSync(tarball)), version: JSON.parse(readFileSync(join(installed, "package.json"), "utf8")).version },
     cli_version: version,
-    snapshot: { name: manifest.name, version: manifest.version, integrity: manifest.integrity, source_commit: manifest.source?.commit ?? null, tag: `brain-v${manifest.version}` },
+    snapshot: { name: manifest.name, version: manifest.version, integrity: manifest.integrity ?? "none (a development copy)", source_commit: manifest.source?.commit ?? null, tag: `brain-v${manifest.version}` },
     installed,
   };
 }

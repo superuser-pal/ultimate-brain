@@ -4,10 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { byteOrder, computeIntegrity, serializeManifest, sha256, validateSnapshot } from "../src/lib/skills-snapshot.ts";
+import { byteOrder, computeIntegrity, DEVELOPMENT_VERSION, serializeCopy, sha256, validateSnapshot } from "../src/lib/skills-snapshot.ts";
 import { parseRange, parseVersion } from "../src/lib/skills-range.ts";
 
-export const DEVELOPMENT_VERSION = "0.0.0-local";
 export const SNAPSHOT_NAME = "ultimate-brain-skills";
 export const COPY = ".agents/skills";
 const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -155,7 +154,7 @@ export function buildSnapshot(source, meta = {}) {
     integrity: computeIntegrity(skills),
     skills,
   };
-  const files = new Map([["snapshot.json", Buffer.from(serializeManifest(manifest), "utf8")]]);
+  const files = new Map([["snapshot.json", Buffer.from(serializeCopy(manifest), "utf8")]]);
   for (const [name, bytes] of source.attribution) files.set(name, bytes);
   for (const skill of source.skills) for (const file of skill.files) files.set(`${skill.name}/${file.path}`, file.content);
   return { manifest, files };
