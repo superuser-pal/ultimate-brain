@@ -330,7 +330,7 @@ async function main() {
   const progress = { all: scenarios(), torun: [], skipped: {}, runs: {}, sessions: Object.fromEntries(a.agents.map((x) => [x, 0])), reported: {}, environment: [], aborts: [], tokenFile: null, later: null };
   if (a.after) {
     let later;
-    try { const { file, results: previous } = readPrevious(resolve(a.after)); later = laterCandidate({ previous, file, version: pkg.package.version, hash, plan: a.plan, agents: a.agents, all: progress.all, touched: a.touched }); }
+    try { const { file, results: previous, answers } = readPrevious(resolve(a.after)); later = laterCandidate({ previous, file, version: pkg.package.version, hash, plan: a.plan, agents: a.agents, all: progress.all, touched: a.touched }); later.answers = answers; }
     catch (e) { later = { refused: e.message }; }
     if (later.refused) refuse(later.refused);
     progress.later = later;

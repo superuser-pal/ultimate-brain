@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
-import { waiting } from "../eval/e2e/lib/reader.mjs";
+import { answersIn, itemsOf, renderItems } from "../eval/e2e/lib/reader.mjs";
 import { agentsFor, atLeast, blocks, MAIN_PATH, releaseOf } from "../eval/e2e/lib/verdict.mjs";
 
 export const CHECKS = { "0.23.0": "whole", "0.24.0": "short" };
@@ -48,7 +48,7 @@ export function readRecord(path, kind) {
     const other = kind === "whole" ? "short" : "whole";
     return { problem: KIND[other].name.test(name) ? `${name} is ${KIND[other].label}, and this release's check is ${KIND[kind].label}: one is never read as the other` : `${name} is not ${KIND[kind].label}` };
   }
-  try { return { file: name, results: JSON.parse(readFileSync(file, "utf8")) }; }
+  try { return { file: name, results: JSON.parse(readFileSync(file, "utf8")), answers: answersIn(dirname(file)) }; }
   catch (error) { return { problem: `${name} is not JSON: ${error.message.split("\n")[0]}` }; }
 }
 
@@ -132,7 +132,6 @@ export function judgeWhole({ record, version, candidate, hash, all, readings = [
       });
     }
   }
-  lines.push(...forReader([record]));
   problems.push(...unused(readings, used));
   return { problems, lines };
 }
@@ -163,14 +162,14 @@ export function judgeShort({ records, version, candidate, hash, all, readings = 
       });
     }
   }
-  lines.push(...forReader(ordered));
   problems.push(...unused(readings, used));
   return { problems, lines };
 }
 
-function forReader(records) {
-  return records.flatMap(({ file, results }) => (results.scenarios ?? []).flatMap((s) => Object.entries(s.agents ?? {}).filter(([, v]) => v.for_reader)
-    .map(([agent, v]) => `Left to a reader, not a gate: ${s.id} (${agent})${waiting(v)}, in ${file}`)));
+export function readerReport(records) {
+  const newest = [...records].reverse();
+  const items = newest.flatMap((record, at) => itemsOf(record).filter((item) => !newest.slice(0, at).some((later) => later.results.scenarios?.some((s) => s.id === item.scenario && s.agents?.[item.agent]))));
+  return items.length ? renderItems(items, { full: false }) : [];
 }
 
 function unused(readings, used) {
@@ -197,5 +196,6 @@ export function verdictGate({ version, paths, readingTexts, tags, hashOf, all })
   const judged = check.kind === "whole"
     ? judgeWhole({ record: records[0], version, candidate, hash: hash.hash, all, readings: good })
     : judgeShort({ records, version, candidate, hash: hash.hash, all, readings: good });
-  return { problems: [...problems, ...judged.problems], lines: judged.lines, warnings: [] };
+  const ordered = records.map((r, i) => ({ ...r, i })).sort((a, b) => candidateNumber(a.results.identity?.package?.version) - candidateNumber(b.results.identity?.package?.version) || a.i - b.i);
+  return { problems: [...problems, ...judged.problems], lines: judged.lines, warnings: [], reader: readerReport(ordered) };
 }

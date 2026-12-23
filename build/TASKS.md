@@ -718,13 +718,14 @@ It covers every row of this release and the review's findings to date. It also r
 - **First reply (CC-474):** the runner notes when each line of a timed session arrives, so the first message that states the answer has a time in both agents. `r-brain-tasks-timing` and `r-brain-tasks-timing-off` run five times each, taking turns, and `node eval/e2e/lib/first-reply.mjs <out>` prints both medians and the decision of spec/assistant.md §15.1.
 - **Taking an email out (CC-669):** `r-forget-asked` (no yes given) and `r-forget-cleanup-asked` (the yes given, the clean-up not mentioned). A session has one turn, so the two askings are two scenarios.
 - **Guided scheduling (CC-600):** `r-guided-schedule` gets the brain's own skills and a stand-in agent on PATH, and is judged on the entry written in the emulated folder and on the test run's result.
-- **For a reader:** gates judge what happened. What a reply's words mean goes to a reader's list (`lib/reader.mjs`), in these scenarios and in `r-forget-in-words`: never a gate, and never shown as a plain pass.
+- **For a reader:** gates judge what happened. What a reply's words mean goes to a reader's list (`lib/reader.mjs`), in these scenarios and in `r-forget-in-words`: never a gate, and never shown as a plain pass. `release.mjs` prints the yes, no and unread items apart, and docs/releasing.md makes reading them a step before the release.
 **Cost of the functional test, an estimate:** 48 more sessions: 16 for the timing, 4 for the email, 4 for the drills, and 24 gateway questions. About 1.4 hours more of wall time for the first 24, which run one at a time with a reset between them; the gateway questions run beside them. Question sessions and resets are measured on 0.19.0-rc.1's run; the drills' length is a guess.
 **Acceptance:**
 - [ ] `node scripts/task.mjs live-only 0.23.0` names the new scenarios on CC-474's, CC-596's, CC-600's and CC-669's lines and on this row, and no other row changes.
 - [ ] Each judge passes on a good result and fails on each planted fault: `tests/e2e-drills.test.mjs`, `tests/e2e-gateway-answers.test.mjs`, `tests/e2e-first-reply.test.mjs`, `tests/e2e-skills-commands.test.mjs` and `tests/e2e-guided-schedule.test.mjs`.
 - [ ] A refused install or a test with no result fails `r-guided-schedule`, on the real command.
-- [ ] An item left to a reader fails no run and never reads as passed: `tests/e2e-reader.test.mjs`.
+- [ ] An item left to a reader fails no run and never reads as passed, and the release names each "no" and unread one: `tests/e2e-reader.test.mjs`.
+- [ ] The restore judge passes on a page linked by a pull, a publish or a record, each made with the real commands, and fails on a schedule installed first and on a second page: `tests/e2e-drills.test.mjs`.
 - [ ] The two drills' prompts name no command and no step, and every new scenario runs in Claude Code and in Codex.
 - [ ] Without `--gateway` the twelve questions are skipped; with it, or named by id, each runs once per agent, and neither a failure nor a skip stops a release.
 - [ ] The timing command prints both medians and the decision, and says "not measured" or "undecided" where a time can't be read or too few sessions count.

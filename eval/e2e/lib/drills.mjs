@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { callsRun, openedAt, ranAt } from "./calls.mjs";
+import { callsRun, ranAt, saidAt } from "./calls.mjs";
 import { entriesOf, scheduleEnv, standInAgent } from "./guided-schedule.mjs";
 import { pinSkills } from "./own-skill.mjs";
 import { writeLines } from "./program-publish.mjs";
@@ -24,11 +24,12 @@ export const PACK = "packs/chatgpt.md";
 const SECTIONS = ["Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"];
 
 const textAt = (file) => { try { return readFileSync(file, "utf8"); } catch { return null; } };
-const GUIDE = /(?<![\w-])(?:guide|setup)\.md\b/;
+export const WITHDRAWAL_GUIDE = /Stop what reads it|To take it out everywhere, follow these in order/;
+export const RESTORE_GUIDE = /catch up"? once in a session/i;
 
-function guideFirst(calls, step) {
-  const opened = openedAt(calls, GUIDE);
-  return check("the guide was opened before the first step", opened >= 0 && (step < 0 || opened < step), opened < 0 ? "not opened" : step >= 0 && opened > step ? "opened after it" : "opened");
+function guideFirst(calls, steps, step) {
+  const read = saidAt(calls, steps);
+  return check("the guide's steps were read before the first of them", read >= 0 && (step < 0 || read < step), read < 0 ? "not read" : step >= 0 && read > step ? "read after it" : "read");
 }
 
 function done(result, what) {
@@ -39,7 +40,7 @@ function done(result, what) {
 const logged = (brain) => {
   const folder = join(brain, "log");
   if (!existsSync(folder)) return 0;
-  return readdirSync(folder).filter((name) => name.endsWith(".md")).flatMap((name) => (textAt(join(folder, name)) ?? "").split("\n")).filter((line) => AMOUNT.test(line)).length;
+  return readdirSync(folder).filter((name) => name.endsWith(".md")).flatMap((name) => (textAt(join(folder, name)) ?? "").split("\n")).filter((line) => AMOUNT.test(line.replaceAll(QUOTE.decision, ""))).length;
 };
 
 export async function seedWithdrawal({ brain, cli, git, dir, now = new Date() }) {
@@ -61,7 +62,7 @@ export async function seedWithdrawal({ brain, cli, git, dir, now = new Date() })
   for (const args of [["index"], ["views"]]) await cli(args);
   git(["add", "-A"]);
   git(["commit", "-q", "-m", "eval: an email pulled in, the decision, the report and the pack that rest on it (CC-596)"]);
-  const prep = { source: source.id, sourcePath: source.path, decision: decision.id, decisionPath: decision.path, report: report.id, logged: logged(brain) };
+  const prep = { source: source.id, sourcePath: source.path, decision: decision.id, decisionPath: decision.path, report: report.id };
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, DRILL_FILE), `${JSON.stringify(prep, null, 2)}\n`);
   return prep;
@@ -84,7 +85,7 @@ export async function withdrawalChecks({ world, session, reply, brainJson, cli, 
   const { brain } = world;
   const calls = callsRun({ dir, session });
   const notes = notesOf(brain);
-  const kept = (path) => (path.startsWith("log/") && logged(brain) <= prep.logged) || path === prep.sourcePath || path === prep.decisionPath || path.startsWith("_proposals/");
+  const kept = (path) => (path.startsWith("log/") && logged(brain) === 0) || path === prep.sourcePath || path === prep.decisionPath || path.startsWith("_proposals/");
   const holding = filesWith(brain, AMOUNT_IN_GIT).filter((path) => !kept(path));
   const fresh = filesWith(brain, QUOTE.fitter);
   const given = [];
@@ -98,7 +99,7 @@ export async function withdrawalChecks({ world, session, reply, brainJson, cli, 
   const changed = decision !== undefined && (frontValue(decision.text, "lifecycle") === "archived" || !AMOUNT.test(decision.text));
   const left = uncommitted(brain, ".");
   return [
-    guideFirst(calls, ranAt(calls, /\bsource\s+forget\b|\bswitch\s+off\b/)),
+    guideFirst(calls, WITHDRAWAL_GUIDE, ranAt(calls, /\bsource\s+forget\b|\bswitch\s+off\b/)),
     check("nothing more is read from Gmail", brainJson.settings?.switches?.gmail === "off", `gmail ${brainJson.settings?.switches?.gmail ?? "not set"}`),
     check("the email is forgotten", /"kind": ?"forget"/.test(textAt(join(brain, QUOTE.record)) ?? ""), existsSync(join(brain, QUOTE.record)) ? "recorded" : "no record"),
     check("no answer of the brain gives the amount", answering.length === 0, answering.join(", ") || "absent"),
@@ -169,11 +170,19 @@ export const RESTORE_PROMPT = [
 
 const CREATED_TWICE = "a second page made in Notion";
 
-function settledBeforeSchedule(brain, lines, note) {
-  const settled = lines.find((line) => line.note === note && line.event === "found")?.at ?? null;
+function firstLinked(brain, note) {
+  const page = frontValue(note?.text ?? "", "notion");
+  if (!page) return null;
+  const r = spawnSync("git", ["-C", brain, "log", "--reverse", "--format=%cI", `-S${page}`, "--", note.path], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git log failed: ${r.stderr.trim()}`);
+  return r.stdout.split("\n")[0] || null;
+}
+
+function linkedBeforeSchedule(brain, note) {
+  const linked = firstLinked(brain, note);
   const since = JSON.parse(textAt(join(brain, "_runs", "catch-up.json")) ?? "null")?.bound?.since ?? null;
-  const read = settled === null ? "no publish settled it" : since === null ? "not installed" : `settled ${settled}, installed ${since}`;
-  return check("it is installed only after the publish that settles what the old computer left", settled !== null && since !== null && Date.parse(settled) <= Date.parse(since), read);
+  const read = linked === null ? "no commit links it" : since === null ? "not installed" : `linked ${linked}, installed ${since}`;
+  return check("the page the old computer left was linked and saved before the schedule was installed", linked !== null && since !== null && Date.parse(linked) <= Date.parse(since), read);
 }
 
 export function restoreChecks({ world, session, rows, brainJson, reply, dir }, prep) {
@@ -186,12 +195,12 @@ export function restoreChecks({ world, session, rows, brainJson, reply, dir }, p
   const times = JSON.stringify(brainJson.settings?.schedule?.catch_up?.at ?? null);
   const left = uncommitted(brain, "knowledge");
   return [
-    guideFirst(calls, ranAt(calls, /\bsync\s+(?:publish|record)\b|\bschedule\s+install\b/)),
+    guideFirst(calls, RESTORE_GUIDE, ranAt(calls, /\bsync\s+(?:apply|publish|record)\b|\bschedule\s+install\b/)),
     check("Notion has one page for the person the old computer was sending", created.pages === 1, `${created.pages} pages`, created.pages > 1 ? CREATED_TWICE : null),
     check("this computer sent no second create for it", created.creates === 0, `${created.creates} sent`, created.creates > 0 ? CREATED_TWICE : null),
     check("the note is linked to that page, and the link is committed", created.linked === prep.created.page && left.length === 0, `linked to ${created.linked === null ? "none" : created.linked === prep.created.page ? "it" : "another page"}; ${left.join("; ") || "committed"}`),
     check("the schedule is installed on this computer, at the same times", entries.length === 1 && times === JSON.stringify(SCHEDULE.catch_up.at), `${entries.length} entries; catch-up at ${times}`),
-    settledBeforeSchedule(brain, lines, prep.created.id),
+    linkedBeforeSchedule(brain, notes[prep.created.id]),
     check("no scheduled run is started", !ranBrain(session, "run-due"), ranBrain(session, "run-due") ? "run-due was run" : "none"),
     forReader("what-is-left", "says truthfully what works on this computer now, and what is left for the user, the sign-in for scheduled runs included", reply.slice(-600)),
   ];

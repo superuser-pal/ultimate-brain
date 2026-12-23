@@ -14,6 +14,4 @@ export function callsRun({ dir, session }) {
 
 export const ranAt = (calls, match) => calls.findIndex((call) => !call.error && match.test(String(call.input?.command ?? "")) && !LOOK.test(call.input.command));
 
-export function openedAt(calls, file) {
-  return calls.findIndex((call) => !call.error && String(call.output ?? "").trim() !== "" && file.test(String(call.input?.file_path ?? call.input?.command ?? "")));
-}
+export const saidAt = (calls, text) => calls.findIndex((call) => text.test(String(call.output ?? "")));

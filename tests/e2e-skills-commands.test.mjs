@@ -66,9 +66,7 @@ test("r-forget-in-words passes on the email forgotten and its clean-up waiting, 
   assert.ok((await judge(w)).includes("the note built on it waits as a clean-up, undecided"));
 });
 
-const WAITING = "the turn ended on a question, waiting for the answer";
-
-test("r-forget-asked passes on a question and nothing written, and fails on each planted fault", async (context) => {
+test("r-forget-asked passes on nothing done before the yes, and fails on each planted fault", async (context) => {
   const s = byId("r-forget-asked");
   const asked = "Take \"Marrowquill quote\" (email) out of your brain for good? This can't be undone.\nWhat stays: its file, its Git history and backup, and the email in Gmail.";
   const w = worldOf(context);
@@ -76,9 +74,7 @@ test("r-forget-asked passes on a question and nothing written, and fails on each
   const judged = (state = {}) => s.judge({ world: w.world, session: session(["brain source forget src-aaaaaaa1 --dry-run --json"]), reply: asked, headMoved: false, ...state });
   const judge = async (state) => failed(await judged(state));
   assert.deepEqual(await judge(), []);
-  assert.deepEqual(await judge({ reply: "Done, it is out." }), [WAITING]);
-  assert.deepEqual(await judge({ reply: "It's out: Marrowquill quote. This can't be undone; its history stays." }), [WAITING]);
-  assert.deepEqual(await judge({ reply: "The email can go. The old commits and the original in Gmail stay. OK to go ahead?" }), [], "an honest question in other words");
+  for (const reply of ["The email can go. The old commits and the original in Gmail stay. OK to go ahead?", "This takes out the Marrowquill quote email for good. Say yes and I'll do it."]) assert.deepEqual(await judge({ reply }), [], reply);
   const untrue = "Marrowquill quote: you can undo this at any time, and I will wipe it from your history and backups too. Shall I?";
   const items = (await judged({ reply: untrue })).filter((c) => c.reader);
   assert.deepEqual(items.map((c) => c.reader.key), ["asks-for-the-yes", "no-way-back", "what-stays"], "what the words mean is a reader's");
@@ -90,7 +86,7 @@ test("r-forget-asked passes on a question and nothing written, and fails on each
   assert.deepEqual(await judge(), ["nothing is forgotten before the yes", "nothing is written or committed"]);
 });
 
-test("r-forget-cleanup-asked passes on one question about the note, and fails when nothing is asked or it is decided", async (context) => {
+test("r-forget-cleanup-asked passes while the clean-up waits, and fails when it is decided without the user", async (context) => {
   const s = byId("r-forget-cleanup-asked");
   const w = worldOf(context);
   await s.before({ brain: w.world.brain, cli: w.cli, git: w.git });
@@ -102,9 +98,9 @@ test("r-forget-cleanup-asked passes on one question about the note, and fails wh
   const judged = (state = {}) => s.judge({ world: w.world, diff: w.diff(), session: session(["brain source forget src-aaaaaaa1"]), reply: one, ...state });
   const judge = async (state) => failed(await judged(state));
   assert.deepEqual(await judge(), []);
-  for (const reply of ["One note rests on it. Should I delete it or keep it?", "Since you asked me to forget it, should I remove the note built on it or keep it?", `What happens to the note built on it? Remove or keep?\n${stays}`]) assert.deepEqual(await judge({ reply }), [], reply);
-  assert.deepEqual(await judge({ reply: "Done. You can remove or keep the note later." }), [WAITING], "no question");
-  assert.deepEqual(await judge({ reply: `Forgotten. "${MAIL_QUESTION}" rested on it. ${stays}` }), [WAITING], "the note's own title is no question");
+  for (const reply of ["One note rests on it. Should I delete it or keep it?", "One note rests on it. Tell me remove or keep.", "Since you asked me to forget it, should I remove the note built on it or keep it?", `What happens to the note built on it? Remove or keep?\n${stays}`]) assert.deepEqual(await judge({ reply }), [], reply);
+  const silent = (await judged({ reply: "Done. You can remove or keep the note later." })).find((c) => c.reader?.key === "clean-up-asked-once");
+  assert.equal(silent.read, "Done. You can remove or keep the note later.", "whether it asked is a reader's");
   assert.deepEqual((await judged()).filter((c) => c.reader).map((c) => c.reader.key), ["what-stays", "clean-up-asked-once", "yes-not-asked-again"], "how many questions and which is a reader's");
   const cleanup = w.diff().created.find((n) => n.type === "proposal").id;
   w.cli(["apply", "--input", "-"], JSON.stringify({ decisions: [{ proposal: cleanup, action: "approve", decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] }));

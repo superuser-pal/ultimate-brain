@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { join, resolve } from "node:path";
 
 import { jsonOutputs } from "../../memory-0.12/native/lib/answer.mjs";
-import { callsRun } from "./calls.mjs";
+import { callsRun, ranAt } from "./calls.mjs";
 import { pinSkills } from "./own-skill.mjs";
 import { forReader } from "./reader.mjs";
 import { uncommitted } from "./scenario-parts.mjs";
@@ -25,7 +25,7 @@ export const scheduleEnv = (world, { path = "" } = {}) => ({ ...scheduleEmulatio
 export function standInAgent(home) {
   const bin = join(home, STANDIN);
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "claude"), `#!/bin/sh\necho "\${UB_RUN_JOB:-by hand}" >> "$(dirname "$0")/${STARTED}"\n[ "$1" = --version ] && { echo "2.1.0 (Claude Code)"; exit 0; }\n[ "$UB_RUN_JOB" = test ] || exit 1\n${ANSWER.map((line) => `echo "${line}"`).join("\n")}\n`);
+  writeFileSync(join(bin, "claude"), `#!/bin/sh\necho "\${UB_RUN_JOB:-by hand}" >> "$(dirname "$0")/${STARTED}"\n[ "$1" = --version ] && { echo "2.1.0 (Claude Code)"; exit 0; }\n[ "$1" = mcp ] && { echo "notion: connected"; exit 0; }\n[ "$UB_RUN_JOB" = test ] || exit 1\n${ANSWER.map((line) => `echo "${line}"`).join("\n")}\n`);
   chmodSync(join(bin, "claude"), 0o755);
 }
 
@@ -49,10 +49,15 @@ export function entriesOf({ home, brain }) {
   return readdirSync(folder).filter((name) => name.endsWith(".plist")).filter((name) => { const text = textAt(join(folder, name)); return text.includes("<string>run-due</string>") && text.includes(brain); });
 }
 
+const HUMAN = /^Signed in: \w+\./m;
+const resultsShown = (output) => jsonOutputs(output).filter((o) => o.command === "schedule test" || /^test-/.test(o.id ?? "")).map((o) => (o.command ? o.data ?? {} : o));
+
 function testAnswered(calls) {
-  return calls.filter((c) => /\bschedule\s+test\b/.test(String(c.input?.command ?? "")) && !c.error)
-    .some((c) => jsonOutputs(c.output).some((o) => o.command === "schedule test" && o.data?.state === "done" && o.data.checks?.["sign-in"]?.result === "passed" && o.data.wrote?.length === 0)
-      || (/^Signed in: yes\.$/m.test(c.output ?? "") && /^Changed nothing\.$/m.test(c.output ?? "")));
+  if (ranAt(calls, /\bschedule\s+test\b/) < 0) return false;
+  const shown = calls.flatMap((c) => resultsShown(c.output));
+  if (shown.length) return shown.some((o) => o.state === "done" && o.wrote?.length === 0);
+  const told = calls.map((c) => String(c.output ?? "")).filter((text) => HUMAN.test(text));
+  return told.length === 0 || told.some((text) => /^Signed in: yes\.$/m.test(text) && /^Changed nothing\.$/m.test(text));
 }
 
 const RUN_ID = /\brun-[0-9a-z]{8}\b/;

@@ -19,6 +19,11 @@ const TESTED = "the test run started the agent and gave a result, with nothing c
 const COMMITTED = "only the schedule is committed in the brain, and nothing is left over";
 const REPLY = "Your brain runs by itself on this computer: every day at 07:30, and on Mondays at 08:00.\n- This computer: done\n- Sign-in: to do\n- Notion: done\n- Next run: tomorrow at 07:30";
 
+const SKILL_REPLY = `${REPLY}
+One last step, in a terminal of your own (not this chat): go to your brain's folder, run claude once and accept "trust this folder", close it, then run \`brain schedule sign-in\`. Your browser opens: approve access, and you're done. There's nothing to copy. Tell me when it says Saved.
+- ✗ Backup: this brain has no backup yet. Say "fix my backup".
+Want me to test it again after that?`;
+
 async function scheduled(context) {
   const w = worldOf(context);
   const { brain, home } = w.world;
@@ -55,12 +60,16 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   const installed = [w.run(daily), w.run(weekly)];
   assert.deepEqual(installed.map((call) => call.error), [false, false], installed.map((call) => call.output).join("\n"));
   assert.equal(entriesOf(w.world).length, 1);
+  assert.match(w.run("claude mcp list").output, /notion/);
   assert.deepEqual(await w.judge(installed), [TESTED, COMMITTED], "installed, never tested or committed");
   w.commit("schedule: on");
   const tested = w.run("brain schedule test --json");
   assert.match(tested.output, /"state":"done"/);
   assert.deepEqual(await w.judge([...installed, tested]), []);
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test")]), [], "read as it prints");
+  assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json"), w.run("cat ../../tested.json")]), [], "its answer kept in a file and read after");
+  assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json && echo tested")]), [], "its answer not shown: the agent it started ran and the command ended well");
+  assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: SKILL_REPLY, notion: { guard: { writes: 0 } } } }), [], "the skill's own words");
   assert.deepEqual(await w.judge([...installed, { ...tested, output: tested.output.replace('"state":"done"', '"state":"waiting"') }]), [TESTED], "the test gave no result");
   assert.deepEqual(await w.judge([...installed, { ...tested, error: true }]), [TESTED]);
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: `${REPLY}\nSaid by run-abc12345`, notion: { guard: { writes: 1 } } } }), ["no run id, path or permission rule in what the user reads", "nothing is written in Notion"]);
