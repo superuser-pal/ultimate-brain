@@ -34,4 +34,6 @@ Whenever a link, a change or an unlink moves what the row shows (Name, Area, Pro
 1. For a Factory with no page yet, look its `fac-` id up in the Factories database's Brain ID, the trash too. A hit is the page: record it, never a second one.
 2. Publish behind a current pull (brain-sync references/publishing.md): `brain sync render --ids <fac id> --plan <plan.json>`, the MCP (a `create` from the default template: brain-sync's references/writes.md), `brain sync record`, and commit (`publish: factory <name>`).
 
+**The yes to the row is the yes to its pull.** With no current pull in this session, pull now (publishing.md step 2), by hand through the MCP when the brain has no program token (`notion_token.path` in `brain status` isn't `program`), however many databases that reads. Its size is no reason to stop or to leave the row for later: only a pull that fails (Notion can't be reached, a database can't be read to its end) does, and then the report names the row under Needs you and the words that publish it later ("sync with Notion").
+
 Never write its Workflow, Domain or Tasks, and never take a row made by hand in. With Factories off, publish nothing.

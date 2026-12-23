@@ -1,17 +1,18 @@
 # 0034 · 0.23.0: Documents' Origin gains Session, and tasks for the brain
 
-**Design change:** decision [0133](../../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §3 and §8 (moved to 0.23.0 by [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6), CC-473 (release 0.23.0; docs/notion-space-design.md §3.14, spec/capture-and-review.md §17.4). It is 0.23.0's one Notion migration: Part A is CC-473's, Part B is CC-474's (0133 §7: the Agent select on Tasks, its For the brain template and its tab), written by that task. **Applies to:** every space built or migrated before 0.23.0. Needs migration 0033. A step already done changes nothing, so running this again is safe.
+**Design change:** decision [0133](../../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §3 and §8 (moved to 0.23.0 by [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6), CC-473 (release 0.23.0; docs/notion-space-design.md §3.14, spec/capture-and-review.md §17.4). It is 0.23.0's one Notion migration: Part A is CC-473's, Part B is CC-474's (0133 §7, docs/notion-space-design.md §3.12, spec/assistant.md §15: the Agent select on Tasks, its For the brain template and its tab). **Applies to:** every space built or migrated before 0.23.0. Needs migration 0033. A step already done changes nothing, so running this again is safe.
 
 **What changes:**
 - **Documents' Origin gains Session** (0133 §3): a plan, brief, write-up or draft the agent wrote with you in a session, saved when you said "save it". Its body is yours from then on, and the brain never learns from it.
+- **Tasks for the brain** (0133 §7): Tasks gain **Agent**, a select with one option, **Brain**. Set it on a task, or make the task from the new template **For the brain** (`What I want`, `Done when`), and the next session in the brain lists it, agrees the how with you and takes it to Done. A new tab on the Tasks page, **For the brain**, lists the ones waiting. Empty Agent means the task is yours, as every task is today.
 
 | Part | For | Skip it when |
 |---|---|---|
 | A · Documents' Origin gains Session | every space with the Documents module | Documents is off: A1 says so |
-| B · Tasks for the brain | (CC-474) | (CC-474) |
+| B · Tasks for the brain | every space with the Tasks module and the default Tasks database | Tasks is off, or you mapped your own tasks database: B1 says so |
 | The last steps | every space with a Template version line | it has none |
 
-Run it after `brain upgrade` has put 0.23.0 in place, in an attended session (never from a schedule), in this order: A1, then Part B, then the last steps. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md): its agent steps and the last step. **The template's copy** (CC-443) gets the same steps.
+Run it after `brain upgrade` has put 0.23.0 in place, in an attended session (never from a schedule), in this order: A1, then B1 to B3, then the last steps. **The test space** (decision 0118 §4) gets it from the releasing agent, through the guard, before the end-to-end run (docs/releasing.md): its agent steps and the last step. **The template's copy** (CC-443) gets the same steps.
 
 Who does each step:
 - **agent:** the `brain-notion-change` skill, through your Notion connection, with your yes. Notion's API can answer 200 and still ignore a write, so the agent reads every write back. Before it writes, it reads [the agent notes](README.md#notes-for-the-agent-every-migration) in the README, and records each step with its undo (`brain migration record`, [spec/cli/migration.md](../../spec/cli/migration.md)) before it writes.
@@ -35,7 +36,42 @@ Read the Documents data source first.
 
 ## Part B · Tasks for the brain
 
-Written by CC-474 (0133 §7): the Agent select on Tasks with its one option, Brain, the For the brain template and the For the brain tab.
+### B1 · Tasks · Agent (agent)
+
+Read the Tasks data source first.
+1. **Already done?** Tasks has **Agent**, a select whose options include **Brain**. Then add nothing.
+2. **Tasks is off** (no `notion.tasks.database` in `brain.json`, or the Tasks module off), or **your own tasks database is mapped** (0018: `notion.tasks.database` is not the Tasks database under Brain Data): skip Part B and say so. `brain-connect-notion` offers Agent to your own database once, with your yes (spec/setup.md §6.2.5); the template and the tab are then made by hand, as B2 and B3 say, with your names.
+3. **Missing:** add it with a data source update on Tasks, sending only the new property:
+   ```json
+   { "Agent": { "select": { "options": [ { "name": "Brain", "color": "purple" } ] },
+                "description": "Owner: you. Brain means a task for the brain: the next session in the brain lists it and does it with you. The brain sets it only on a task it makes for itself after your yes." } }
+   ```
+4. **A property already named Agent of another kind, or a select without Brain:** change nothing, report it and ask. Never rename or replace a property of yours, and never add an option to it unasked.
+5. **With a brain**, record it, when `notion.tasks.properties.agent` is empty or absent: `brain config set notion.tasks.properties.agent '"Agent"'` (spec/schema.md §12). Running `brain-connect-notion` does the same check (spec/setup.md §6.2.5).
+
+**Undo:** the agent removes Agent from Tasks (a data source update setting it to `null`), and sets `notion.tasks.properties.agent` back to `""`. While a task has Agent Brain, it doesn't undo: it names those tasks and asks, since removing the property clears their Agent.
+
+**Read back:** Tasks · Agent is a `select` whose options are Brain, with its description, and no task's Agent is set by this step (a query on Tasks filtered on Agent is not empty returns no row).
+
+### B2 · The For the brain template (by hand, or Notion AI)
+
+**Already done?** Tasks has a template named **For the brain**. Then change nothing.
+
+Paste the `[Tasks]` lines of [Prompt 6](../prompts/06-templates.md) for Tasks into Notion AI on the Tasks database, with "Add only this template. Don't change anything else.", or make it by hand: open Tasks as a full page → **New** ▾ → **New template**, named **For the brain**; set Agent to Brain and Status to To Do; in its body, a heading 3 **What I want** with one empty line under it, then a heading 3 **Done when** with one empty line under it. It is not the default template: the default stays as it is. Notion's API lists a database's templates but documents no way to make one.
+
+**Undo:** delete the template (Tasks → **New** ▾ → `•••` beside For the brain → **Delete**). A task made from it keeps its Agent and text.
+
+**Read back** (agent): the Tasks data source's templates hold **For the brain** once (the MCP's list of a data source's templates), and it is not the default.
+
+### B3 · The For the brain tab (by hand, or Notion AI)
+
+**Already done?** The Tasks page has a tab **For the brain**. Then change nothing.
+
+On the Tasks page, add the tab as [Prompt 7g](../prompts/07g-tasks.md) item 7 says (Notion AI, with "Add only this tab. Don't change anything else."), or by hand: in the tabs block, **+** → a linked view of Tasks, List, named **What have I given the brain?**, tab label **For the brain**, last; filter Agent is Brain and Status is To Do or Doing; sort Status (Doing first), then Due ascending; show Name, Status, Project, Due ([views-guide.md](../views-guide.md) §2, view 7). Optional: in a task's layout (**Customize layout**), put Agent after Factory in the property group ([views-guide.md](../views-guide.md) §9).
+
+**Undo:** delete the tab and its view. No task changes.
+
+**Read back** (you): the Tasks page shows the tab For the brain, last, and a task with Agent Brain and Status To Do is in it.
 
 ## The last steps
 
@@ -49,10 +85,11 @@ Written by CC-474 (0133 §7): the Agent select on Tasks with its one option, Bra
 
 ## What this migration doesn't do
 
-- **It deletes nothing of yours**: no row, property, option, page or text. A1 adds one option to a select the brain owns.
+- **It deletes nothing of yours**: no row, property, option, page or text. A1 adds one option to a select the brain owns; B1 adds one property to Tasks, with no value on any task.
 - **It adds no database, relation, formula, automation or paid-plan feature.**
 - **It changes no Document.** No existing Document gets Origin Session: only one the brain saves from a session from now on (spec/capture-and-review.md §17.4).
-- **It changes no mapped tasks database without asking** (0018).
+- **It changes no mapped tasks database without asking** (0018): B1 skips one, and the connect step asks.
+- **It changes no task.** No existing task gets Agent: only one you mark, make from the template, or say yes to ("do this later", spec/assistant.md §15.4).
 
 ## Verify
 
@@ -60,6 +97,12 @@ Three kinds: *(API)* the agent reads it back; *(you)* only you can see it, and t
 
 Part A:
 - [ ] *(API)* Documents' Origin holds Session, and Kept, Learned, Report, Promoted and Workflow keep their ids and their counts of Documents.
+
+Part B:
+- [ ] *(API)* Tasks · Agent is a select with the option Brain and its description; no task has Agent set by the migration.
+- [ ] *(API)* Tasks has the template For the brain, not the default.
+- [ ] *(you)* Make a task from For the brain: it opens with Agent Brain, Status To Do and the headings What I want and Done when, and shows in the Tasks page's tab For the brain. Delete it.
+- [ ] *(with a brain)* `brain config get notion.tasks.properties.agent` reads `"Agent"`.
 
 The last steps:
 - [ ] *(API)* The top page's text holds `Template version: 0034`, read through its callouts and columns.

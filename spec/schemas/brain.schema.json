@@ -588,6 +588,10 @@
                   "type": "string",
                   "description": "The Tasks database's Document asked checkbox, ticked by the Keep as document button (decision 0100, schema.md §12). Empty or absent: the database has none, and a task is kept as a document only when you ask in the session."
                 },
+                "agent": {
+                  "type": "string",
+                  "description": "The Tasks database's Agent select, whose option Brain marks a task for the brain (decision 0133 §7, schema.md §12). Empty or absent: the database has none, and tasks for the brain are off."
+                },
                 "factory": {
                   "type": "string",
                   "description": "The Tasks database's relation to Factories (decision 0113 §3, schema.md §12). Empty or absent: the database has none, and no work can be connected to a Factory."

@@ -17,11 +17,12 @@ import { scheduledCommand, scheduledResult } from "./scheduled.mjs";
 import { allowSkillWrites } from "./skill-writes.mjs";
 import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
 
+export const AS_PERSON_FILE = "as-person.json";
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
 /** The guarded MCP server's launch: the runner's node, the root, the token file and the session's call log. */
 export function mcpServer({ root, tokenFile, callsFile }) {
-  return { command: process.execPath, args: [MCP_SERVER], env: { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile, UB_E2E_REPLIES: join(dirname(callsFile), "notion-replies.jsonl") } };
+  return { command: process.execPath, args: [MCP_SERVER], env: { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile, UB_E2E_REPLIES: join(dirname(callsFile), "notion-replies.jsonl"), UB_E2E_AS_PERSON: join(dirname(callsFile), AS_PERSON_FILE) } };
 }
 
 /**
