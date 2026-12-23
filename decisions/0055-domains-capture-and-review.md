@@ -11,6 +11,7 @@
 **Amended by:** [0096](0096-one-place-to-decide.md) (2026-11-15; 0.16.0): editable Review (the Review page, its tokens and Submit) is retired; the selection is unchanged
 **Amended by:** [0099](0099-notion-without-decisions-and-questions.md) (2026-11-16; 0.16.0): `Track: Waiting On —` also tracks a question or a risk as a task
 **Amended by:** [0105](0105-domains-on-projects-meetings-and-documents-and-domains-without-type.md) (2026-11-17; 0.16.1): a Domain page also lists its Projects, Meetings and Documents, through a Domain rollup from their Area; Domains lose Type
+**Amended by:** [0178](0178-a-clean-up-asks-only-about-its-own-input-and-once-about-each-note.md) (2026-12-23; 0.23.0): a clean-up lists only what its own input restricts, asks once about a note for the inputs forgotten together, archives a note left with nothing, and writes the summary again from what stays
 
 ## Context
 

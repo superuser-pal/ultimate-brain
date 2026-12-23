@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { excludableDecision, INPUT, mark, SECRET } from "./exclusion-fixture.ts";
+import { excludableDecision, INPUT, mark, OTHER_INPUT, sameParagraphBackElsewhere, SECRET } from "./exclusion-fixture.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -163,4 +163,39 @@ test("the summary of a note that stays is written again from its own text, so wh
   const { note, id } = await setup(dir, true);
   await decide(dir, id, { action: "approve" });
   assert.equal((await attributes(dir, note.path)).summary, "Kept statement.");
+});
+
+test("a paragraph back in two inputs is offered for Restore only in the clean-up of the input the note cites (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, exclude, reinclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await exclude();
+  await reinclude();
+  await sameParagraphBackElsewhere(dir);
+  const restore = async (page: string) => (await run(dir, ["source", "cleanup-plan", "--page", page])).json.data.restore.map((entry: { note: string }) => entry.note);
+  assert.deepEqual([await restore(INPUT), await restore(OTHER_INPUT)], [[note.id], []]);
+});
+
+test("a Remove of a note archived after it was proposed changes nothing in it (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, id } = await setup(dir, true);
+  const path = join(dir, note.path);
+  const text = (await readFile(path, "utf8")).replace(/^lifecycle: .*$/m, "lifecycle: archived");
+  assert.match(text, /^lifecycle: archived$/m);
+  await writeFile(path, text);
+  const { result } = await decide(dir, id, { action: "approve" });
+  assert.deepEqual([result.result, result.reconciled], ["applied", true]);
+  assert.equal(await readFile(path, "utf8"), text);
+});
+
+test("an input stays unreconciled while a turned-down line rests on it and on a paragraph another input still waits to restore (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await exclude();
+  const back = await sameParagraphBackElsewhere(dir);
+  const created = (await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Two calls agree", frontmatter: { summary: "s", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: `${SECRET} ${mark(2, SECRET)} ${back}\n` }] })).json.data.created[0];
+  const proposed = (await run(dir, ["source", "cleanup-propose", "--page", INPUT])).json.data;
+  const items = (await attributes(dir, proposed.path)).items as Array<{ item_id: string; ref: string }>;
+  assert.deepEqual(items.map((item) => item.ref).sort(), [note.id, created.id].sort());
+  const { applied, result } = await decide(dir, proposed.proposal, { action: "approve", reject: [{ item: items.find((item) => item.ref === created.id)!.item_id }] });
+  assert.deepEqual([result.result, result.reconciled], ["applied", undefined], applied.stdout);
 });

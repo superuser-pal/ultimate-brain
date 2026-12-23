@@ -24,25 +24,39 @@ export function itemInputs(item: Record<string, unknown>, input: string): string
   return Array.isArray(item.inputs) ? item.inputs.map(String) : [input];
 }
 
-function askedElsewhere(notes: readonly Note[], input: string): Map<string, Map<string, string>> {
-  const asked = new Map<string, Map<string, string>>();
-  for (const proposal of notes) {
-    const cleanup = proposal.attributes.cleanup;
-    if (proposal.type !== "proposal" || proposal.attributes.status !== "pending" || !isRecord(cleanup) || cleanup.input === input || !Array.isArray(proposal.attributes.items)) continue;
-    for (const item of proposal.attributes.items.filter(isRecord)) {
-      if (item.kind === "restore") continue;
-      const byInput = asked.get(String(item.ref)) ?? new Map<string, string>();
-      for (const covered of itemInputs(item, String(cleanup.input))) byInput.set(covered, proposal.id);
-      asked.set(String(item.ref), byInput);
+type InputsByNote = Map<string, Map<string, string>>;
+interface Asked { elsewhere: InputsByNote; turnedDown: InputsByNote; own: Map<string, string[]>; refused: Set<string> }
+
+function record(into: InputsByNote, item: Record<string, unknown>, input: string, proposal: string): void {
+  const byInput = into.get(String(item.ref)) ?? new Map<string, string>();
+  for (const covered of itemInputs(item, input)) byInput.set(covered, proposal);
+  into.set(String(item.ref), byInput);
+}
+
+function askedBefore(notes: readonly Note[], input: string): Asked {
+  const asked: Asked = { elsewhere: new Map(), turnedDown: new Map(), own: new Map(), refused: new Set() };
+  for (const { id, type, attributes: a } of notes) {
+    if (type !== "proposal" || !isRecord(a.cleanup) || !Array.isArray(a.items)) continue;
+    const about = String(a.cleanup.input);
+    const refused = a.status === "closed" && isRecord(a.decision) && a.decision.action === "reject";
+    if (refused) asked.refused.add(about);
+    const rejected = new Set((Array.isArray(a.item_decisions) ? a.item_decisions : []).filter(isRecord).filter((entry) => entry.decision === "reject").map((entry) => entry.item_id));
+    for (const item of a.items.filter(isRecord).filter((entry) => entry.kind !== "restore")) {
+      if (refused || rejected.has(item.item_id)) record(asked.turnedDown, item, about, id);
+      else if (a.status === "pending" && about === input) asked.own.set(String(item.ref), itemInputs(item, about));
+      else if (a.status === "pending") record(asked.elsewhere, item, about, id);
     }
   }
   return asked;
 }
 
-function forgottenTogether(note: Note, context: Context, input: string, asked: ReadonlyMap<string, string> | undefined): string[] {
+function forgottenTogether(note: Note, context: Context, input: string, asked: Asked): string[] {
+  const written = asked.own.get(note.id);
+  if (written !== undefined) return written;
   const forgotten = forgottenInputs(context.suppressions.filter((entry) => entry.status === "active"));
   if (!forgotten.has(input)) return [input];
-  return [input, ...[...forgotten].filter((other) => other !== input && asked?.has(other) !== true && restrictsClaims(restrictionOf(note, context, new Set([other]))))];
+  const askedOrRefused = (other: string): boolean => asked.refused.has(other) || asked.elsewhere.get(note.id)?.has(other) === true || asked.turnedDown.get(note.id)?.has(other) === true;
+  return [input, ...[...forgotten].filter((other) => other !== input && !askedOrRefused(other) && restrictsClaims(restrictionOf(note, context, new Set([other]))))];
 }
 
 export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: string): CleanupPlan {
@@ -50,7 +64,7 @@ export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: strin
   const sources = inputSources(notes, input);
   const latest = sources.filter((source) => source.attributes.extract === true && !sources.some((other) => other.attributes.replaces === source.id)).at(-1);
   const result: CleanupPlan = { input, latest_extract: latest?.id ?? null, notes: [], restore: [], tasks: [], documents: [] };
-  const asked = askedElsewhere(notes, input);
+  const asked = askedBefore(notes, input);
   const chain = latest === undefined ? [] : chainOf(latest, notes);
   const chainIds = new Set([...chain, ...sources].map((source) => source.id));
   const latestPassages = new Set((Array.isArray(latest?.attributes.passages) ? (latest!.attributes.passages as { n: number; hash: string }[]) : []).map((entry) => `${entry.n}:${entry.hash}`));
@@ -60,9 +74,9 @@ export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: strin
     const cited = [...(Array.isArray(note.attributes.sources) ? note.attributes.sources : []), ...(typeof note.attributes.source === "string" ? [note.attributes.source] : [])].filter((value): value is string => typeof value === "string");
     const lineages = cited.map((id) => (context.sources.has(id) || !id.includes(":") ? lineageOf(id, context.sources) : id));
     const everyInput = restrictionOf(note, context);
-    const inputs = restrictsClaims(restrictionOf(note, context, new Set([input]))) ? forgottenTogether(note, context, input, asked.get(note.id)) : [input];
+    const inputs = restrictsClaims(restrictionOf(note, context, new Set([input]))) ? forgottenTogether(note, context, input, asked) : [input];
     const restriction = restrictionOf(note, context, new Set(inputs));
-    const askedIn = asked.get(note.id)?.get(input);
+    const askedIn = asked.elsewhere.get(note.id)?.get(input);
     const lines = note.body.split(/\r?\n/);
     const restricted: CleanupNote["restricted"] = [];
     const kept: CleanupNote["kept"] = [];

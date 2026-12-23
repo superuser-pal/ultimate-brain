@@ -2,11 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { cleanupPlan, itemInputs } from "./cleanup.ts";
-import type { Suppression } from "./eligibility.ts";
 import { generateItemId } from "./ids.ts";
 import type { Note } from "./notes.ts";
 import { bodyOf, writeProposal } from "./proposals.ts";
-import { contextFor, holdsText, inputSources, loadSuppressions, nothingLeftWithout, requireSuppressions, restrictionOf, restrictsClaims, suppressionFile, type Loaded } from "./suppressions.ts";
+import { contextFor, holdsText, inputSources, loadSuppressions, nothingLeftWithout, requireSuppressions, restrictionOf, restrictsClaims, suppressionFile } from "./suppressions.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const CLEANUP_KINDS = ["remove", "restore", "independence"] as const;
@@ -143,12 +142,9 @@ export function reconcile(workspace: Workspace, input: string, now: string): boo
   const { file } = records(workspace, input);
   const active = file.records.filter((record) => record.kind !== "restore" && record.status === "active");
   if (active.length === 0) return false;
-  const loaded: Loaded = { suppressions: [], restores: [], problems: [] };
   const all = loadSuppressions(workspace.root);
-  const mine = file.records.filter((record) => record.kind !== "restore").map((record) => ({ ...record, input, status: "active" }) as unknown as Suppression);
-  loaded.suppressions = [...all.suppressions.filter((entry) => entry.input !== input), ...mine];
-  loaded.restores = [...all.restores.filter((entry) => entry.input !== input), ...file.records.filter((record) => record.kind === "restore").map((record) => ({ input, extract_version: record.extract_version as number, items: record.items as Array<{ note: string; n: number }> }))];
-  const context = contextFor(workspace.notes, loaded);
+  const restores = [...all.restores.filter((entry) => entry.input !== input), ...file.records.filter((record) => record.kind === "restore").map((record) => ({ input, extract_version: record.extract_version as number, items: record.items as Array<{ note: string; n: number }> }))];
+  const context = contextFor(workspace.notes, { suppressions: all.suppressions, restores });
   const open = workspace.notes.some((note) => {
     if (note.type === "source" || note.type === "proposal" || note.type === "view" || note.attributes.lifecycle === "archived") return false;
     return restrictsClaims(restrictionOf(note, context, new Set([input])));

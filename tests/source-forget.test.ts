@@ -382,3 +382,68 @@ test("a note whose source has no known input is asked about for the forgotten em
   assert.ok(!(await w.candidates("Kestrel venue")).includes(unknown.id), "the earlier exclusion still withholds it");
   assert.ok((await w.ok(w.run(["source", "cleanup-plan", "--page", INPUT]))).notes.some((entry: { note: string }) => entry.note === unknown.id));
 });
+
+async function personOnEmails(w: World, emails: Array<[field: string, source: string]>) {
+  const timeline = emails.map(([field, source]) => ({ field, value: `${field} value`, from: "2026-12-05", learned: "2026-12-05", source, assessment: "accepted" }));
+  return w.note("person", "Lena Hartwell", { summary: "Synthetic.", sources: [SYNC], timeline, facts: Object.fromEntries(timeline.map((entry) => [entry.field, entry.value])) }, "");
+}
+
+test("an email whose clean-up was turned down is not taken into a later email's question, and stays withheld (CC-679)", async (context) => {
+  for (const refuse of ["the whole clean-up", "its item"]) {
+    const w = await world(context);
+    const [one, two] = [await w.pulled(KEY, "gmail", "email", "One.\n", "Quote one (email)"), await w.pulled(OTHER_KEY, "gmail", "email", "Two.\n", "Quote two (email)")];
+    const person = await personOnEmails(w, [["role", one.id], ["phone", two.id]]);
+    const own = await w.decision("Zephyrquote accepted", [one.id], "We accepted 48,000.\n");
+    w.settle();
+    await w.ok(w.run(["source", "forget", one.id], undefined, LATER));
+    w.settle();
+    const a = await propose(w, KEY);
+    assert.deepEqual(a.items.map((item) => item.ref).sort(), [person.id, own.id].sort());
+    await decide(w, a.proposal, refuse === "its item" ? { action: "approve", reject: [{ item: a.items.find((item) => item.ref === person.id)!.item_id }] } : { action: "reject" });
+    await w.ok(w.run(["source", "forget", two.id], undefined, LATER));
+    w.settle();
+    const b = await propose(w, OTHER_KEY);
+    assert.deepEqual(b.items.map((item) => [item.ref, item.inputs]), [[person.id, undefined]], refuse);
+    const entry = (await w.ok(w.run(["source", "cleanup-plan", "--input", OTHER_KEY]))).notes[0];
+    assert.deepEqual([entry.inputs, entry.restricted_timeline, entry.restricted_facts, entry.kept], [undefined, [1], ["phone"], []]);
+    const decided = await decide(w, b.proposal);
+    assert.deepEqual([decided.result, decided.reconciled], ["applied", true], JSON.stringify(decided));
+    const after = await frontmatter(w.dir, person.path);
+    assert.deepEqual([after.timeline.map((line: { source: string }) => line.source), after.facts, after.lineage_cleared], [[one.id], { role: "role value" }, [OTHER_KEY]]);
+    assert.deepEqual([await recordStatus(w.dir, KEY), await recordStatus(w.dir, OTHER_KEY)], [["active"], ["reconciled"]]);
+    assert.doesNotMatch(JSON.stringify(await w.read(person.id)), /role value|phone value/);
+    assert.ok((await propose(w, KEY)).items.some((item) => item.ref === person.id), "the user can ask for the first email's clean-up again");
+  }
+});
+
+test("the plan of a clean-up already written shows the inputs its item names, not one forgotten since (CC-679)", async (context) => {
+  const w = await world(context);
+  const third = "app:gmail/18c2f0a1b2c3d4e7";
+  const emails = [];
+  for (const [n, key] of [KEY, OTHER_KEY, third].entries()) emails.push(await w.pulled(key, "gmail", "email", `Mail ${n}.\n`, `Mail ${n} (email)`));
+  await personOnEmails(w, [["role", emails[0]!.id], ["phone", emails[1]!.id], ["city", emails[2]!.id]]);
+  w.settle();
+  for (const email of emails.slice(0, 2)) await w.ok(w.run(["source", "forget", email.id], undefined, LATER));
+  w.settle();
+  assert.deepEqual((await propose(w, KEY)).items[0]!.inputs, [KEY, OTHER_KEY]);
+  await w.ok(w.run(["source", "forget", emails[2]!.id], undefined, LATER));
+  const [entry] = (await w.ok(w.run(["source", "cleanup-plan", "--input", KEY]))).notes;
+  assert.deepEqual([entry.inputs, entry.restricted_timeline], [[KEY, OTHER_KEY], [0, 1]]);
+  w.settle();
+  assert.equal((await propose(w, third)).items[0]!.inputs, undefined, "the third email asks for itself");
+});
+
+test("a clean-up turned down whole also keeps its email out of the question about a note written since (CC-679)", async (context) => {
+  const w = await world(context);
+  const [one, two] = [await w.pulled(KEY, "gmail", "email", "One.\n", "Quote one (email)"), await w.pulled(OTHER_KEY, "gmail", "email", "Two.\n", "Quote two (email)")];
+  await w.decision("Zephyrquote accepted", [one.id], "We accepted 48,000.\n");
+  w.settle();
+  await w.ok(w.run(["source", "forget", one.id], undefined, LATER));
+  w.settle();
+  await decide(w, (await propose(w, KEY)).proposal, { action: "reject" });
+  const later = await personOnEmails(w, [["role", one.id], ["phone", two.id]]);
+  w.settle();
+  await w.ok(w.run(["source", "forget", two.id], undefined, LATER));
+  w.settle();
+  assert.deepEqual((await propose(w, OTHER_KEY)).items.map((item) => [item.ref, item.inputs]), [[later.id, undefined]]);
+});
