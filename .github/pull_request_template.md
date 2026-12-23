@@ -14,7 +14,7 @@
 - [ ] Applicable design principles have evidence in the task, specs and PR; departures are recorded and reconciled with accepted decisions
 - [ ] Manual Windows acceptance coverage is recorded, or not applicable; any outstanding release testing has a Notion follow-up and a visible warning (completion is not a publication gate)
 - [ ] The tests this change touches pass locally (CI's `test`, `test-windows` and `test-macos` run the full suite, and `merge-ready` waits for them)
-- [ ] End-to-end scenario: the one this task adds is named here and is in `eval/e2e/lib/scenarios.mjs` with `since` set to its release, or the PR says why it needs none; no live Notion check of its own, copy of the template or new connection (decision 0118 §2)
+- [ ] End-to-end scenario: the one this task adds is named here and has its file in `eval/e2e/lib/scenarios/` with `since` set to its release, or the PR says why it needs none; no live Notion check of its own, copy of the template or new connection (decision 0118 §2)
 - [ ] A PR that adds or touches a database, the product's or the handling of one you keep, names its line in the routing table or the registry and its end-to-end scenario, or says why none applies (decision 0134 §7)
 - [ ] The task row has a non-empty `**Changelog:**` line
 - [ ] Leak check passes: no real names, client text, Notion ids or emails (fixtures are synthetic)
