@@ -5,6 +5,7 @@ import { decodePath, linkTargets } from "./lint-links.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { QUERY_STOPWORDS } from "./query.ts";
 import { answerNote, citeLabel, contextFor, titleWithheld, type Loaded } from "./suppressions.ts";
+import { isSessionDocument } from "./session-document.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 
 export const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
@@ -45,7 +46,7 @@ export function namesOf(note: Note): string[] {
 }
 
 export function holdsWholeText(note: Note): boolean {
-  return note.type === "reference" && (note.attributes.origin === undefined || ["whole", "part", "workflow"].includes(String(note.attributes.origin)));
+  return note.type === "reference" && (note.attributes.origin === undefined || ["whole", "part", "workflow", "session"].includes(String(note.attributes.origin)));
 }
 
 function day(value: unknown): string {
@@ -240,7 +241,7 @@ export function reflectionNotes(notes: readonly Note[], loaded: Pick<Loaded, "su
 }
 
 export function reflectedNotes(notes: readonly Note[], loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>): Note[] {
-  return reflectionNotes(notes, loaded).filter((note) => note.type !== "memory");
+  return reflectionNotes(notes, loaded).filter((note) => note.type !== "memory" && !isSessionDocument(note));
 }
 
 function shownPath(note: Note): { path: string | null; cite?: string } {

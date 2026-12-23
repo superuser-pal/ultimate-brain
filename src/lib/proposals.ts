@@ -672,6 +672,7 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
   if (kind === "update_body") {
     if (target.type !== "reference") invalid("target", `is a ${target.type}; update_body replaces the body of a reference`);
     if (target.attributes.origin === "promoted") invalid("target", `is a promoted Document; its body is yours, edited in Notion (0049)`);
+    if (target.attributes.origin === "session") invalid("target", `is a Session Document; its body is yours, edited in Notion (0133 §3)`);
     if (target.attributes.origin === "whole") {
       const kept = Array.isArray(target.attributes.sources) ? String(target.attributes.sources[0]) : "";
       if (!laterVersion(workspace, String(item.source), kept)) invalid("source", `must be a later version of ${kept}, the whole Document's source (its replaces chain leads back to it)`);
@@ -680,7 +681,7 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
   }
   if (kind === "replace_line") {
     const archived = target.attributes.lifecycle === "archived" || target.path.startsWith("archive/");
-    const whole = target.type === "reference" && (target.attributes.origin === undefined || ["promoted", "whole", "part", "workflow"].includes(String(target.attributes.origin)));
+    const whole = target.type === "reference" && (target.attributes.origin === undefined || ["promoted", "whole", "part", "workflow", "session"].includes(String(target.attributes.origin)));
     if (NEVER_LINE_TARGETS.has(target.type) || whole || archived) invalid("target", `is ${archived ? "archived" : whole ? "a whole or promoted Document" : `a ${target.type}`}; a replace_line changes a current note's restatement, never a record (weekly-review.md §8.2)`);
     const count = target.body.split("\n").filter((line) => line === item.line_before).length;
     if (count !== 1) invalid("line_before", count === 0 ? `is not a line of ${target.id}'s body` : `is ${count} lines of ${target.id}'s body; it must be exactly one`);

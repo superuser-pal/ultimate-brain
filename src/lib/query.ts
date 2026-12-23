@@ -9,6 +9,7 @@ import { isCjkTerm, withCjkNgrams } from "./cjk.ts";
 import { BrainError } from "./errors.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { SEARCHABLE_KINDS } from "./searchable.ts";
+import { isSessionDocument } from "./session-document.ts";
 import { citeLabel, titleWithheld, type WithheldView } from "./suppressions.ts";
 
 type SearchedKind = Extract<typeof SEARCHABLE_KINDS[number], { query: "by-default" | "when-named" }>;
@@ -528,7 +529,7 @@ export function readNotes(notes: readonly Note[], ids: readonly string[], eligib
     const view = note.type === "view" ? viewWithheld(note) : null;
     if (view !== null) return { id, status: "withheld", reason: "restricted", cause: view.cause, rebuild: view.rebuild };
     const kept = eligible(note);
-    if (kept === null) return { id, status: "withheld", reason: note.type === "memory" ? "not_eligible" : "restricted" };
+    if (kept === null) return { id, status: "withheld", reason: note.type === "memory" || isSessionDocument(note) ? "not_eligible" : "restricted" };
     const target = supersededBy(note);
     const withheld = titleWithheld(kept);
     return {

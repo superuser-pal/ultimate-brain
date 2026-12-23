@@ -1,5 +1,5 @@
 {
-  "block": 2526,
+  "block": 2780,
   "operations": [
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
@@ -57,9 +57,14 @@
       "words": 1072
     },
     {
-      "operation": "review the structure of your work: what's overdue, stalled, missing a next step or misplaced, and turn your thoughts into tasks, projects and captures",
+      "operation": "put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once",
       "skill": "ultimate-assistant",
-      "words": 2194
+      "words": 2267
+    },
+    {
+      "operation": "review the structure of your work: what's overdue, stalled, missing a next step or misplaced",
+      "skill": "ultimate-assistant",
+      "words": 2267
     },
     {
       "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",

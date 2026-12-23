@@ -2,7 +2,7 @@
 
 <!-- Generated from notion/manifest.json by `npm run manifest` (spec/notion-manifest.md §5). Don't edit it: change the manifest, then run the command. -->
 
-Template version 0033. Owner and who may write each property, as docs/notion-space-design.md §2 defines them.
+Template version 0034. Owner and who may write each property, as docs/notion-space-design.md §2 defines them.
 
 ## Domains (`domains`)
 
@@ -182,7 +182,7 @@ Module: Documents.
 | Project | `project` | Relation → Projects | Brain | the brain |  |
 | Area | `area` | Relation → Areas | Brain | the brain |  |
 | Sources | `sources` | Relation → Inbox | Brain | the brain |  |
-| Origin | `origin` | Select: Kept, Learned, Report, Promoted, Workflow | Brain | the brain |  |
+| Origin | `origin` | Select: Kept, Learned, Report, Promoted, Workflow, Session | Brain | the brain |  |
 | Task | `task` | Relation → Tasks | Brain | the brain | Tasks |
 | Asked in | `asked_in` | Relation → Inbox | Brain | the brain | Reports |
 | Update | `update` | Button | You | you | Reports |
