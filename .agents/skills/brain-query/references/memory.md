@@ -165,7 +165,7 @@ Also what the weekly row's **Memories to review** line asks for. It goes over me
 
    - `MEMORY_CHANGED`: someone edited it since. Run the review again, show its text as it is now and ask again; never reuse the earlier yes.
    - `not_a_candidate`: say it no longer needs a review; nothing was written. `unchanged`: it was already recorded.
-4. **Commit** each answer in the brain, once you have read `<brain path>/.agents/write-path.md`, the memory's file and the month's log only: `memory: retired: <title>`, `memory: kept: <title>` or `memory: review date: <title>`. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to Notion.
+4. **Read** `<brain path>/.agents/write-path.md`, if you haven't in this session. Then **commit** each answer in the brain. The commit holds only the memory's file and the month's log; its message is `memory: retired: <title>`, `memory: kept: <title>` or `memory: review date: <title>`. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to Notion.
 
 End with one line: `<n> retired, <n> kept, <n> left for later.`
 
