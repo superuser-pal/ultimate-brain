@@ -70,7 +70,7 @@ async function inputFile(root: string, value: unknown): Promise<string> {
 
 async function contractLists(): Promise<{ refused: string[]; allowed: string[] }> {
   const spec = await readFile(join(import.meta.dirname, "..", "spec", "cli.md"), "utf8");
-  const listOf = (label: string) => [...new RegExp(`^- \\*\\*${label} while a job runs:\\*\\* (.+)$`, "m").exec(spec)![1]!.matchAll(/`([^`]+)`/g)].map((match) => match[1]!);
+  const listOf = (label: string) => [...new RegExp(`^- \\*\\*${label} while a job runs:\\*\\*\\n((?:  - \`[^\`]+\`\\n)+)`, "m").exec(spec)![1]!.matchAll(/`([^`]+)`/g)].map((match) => match[1]!);
   return { refused: listOf("Refused"), allowed: listOf("Allowed") };
 }
 
