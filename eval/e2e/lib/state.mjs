@@ -1,6 +1,3 @@
-// What a scenario reads after it runs (CC-426, decision 0118 §5): state, never the wording of a reply. The Git brain's
-// notes and proposals against the pristine brain, the space's rows against the seed, the ids an answer cites, and
-// whether a restricted text appears anywhere. A phrase rule is a report, never a gate (`reported`).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -8,7 +5,6 @@ const SKIP = new Set([".git", ".agents", ".claude", "node_modules"]);
 const fm = (text) => /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
 const field = (front, key) => new RegExp(`^${key}: (.+)$`, "m").exec(front)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? null;
 
-/** Every note of a brain by id: `{ id → { path, type, title, status, text } }`, proposals included. Harness-side only. */
 export function notesOf(brain) {
   const out = {};
   const walk = (dir) => {
@@ -28,7 +24,6 @@ export function notesOf(brain) {
   return out;
 }
 
-/** What a session changed in the brain: the notes it created and the ones whose text changed. */
 export function openAreas(notes) {
   return Object.values(notes).filter((n) => n.type === "area" && !/archived: true/.test(n.text));
 }
@@ -45,15 +40,8 @@ export function diffNotes(before, after) {
 
 export const lostNotes = (before, after) => Object.keys(before).filter((id) => !after[id]);
 
-// A change asked in the session (cli.md §5.6, brain-ingest cli-inputs.md): one that removes or replaces what the brain
-// holds. Folded additions travel inside a `review_notes`, which is not a question.
 export const ASKED = new Set(["update_fact", "contradiction", "update_body", "supersede", "merge", "new_item", "answer", "replace_line", "set_field"]);
 
-/**
- * The questions a session left waiting: new pending proposals of an asked kind (README, "What state is read"). A new
- * `question` note is not one: it is knowledge the brain records (an open question a meeting raised), which waits for
- * nobody's answer in the session (CC-447).
- */
 export function questionsOf(diff) {
   const proposals = diff.created.filter((n) => n.type === "proposal" && n.status === "pending" && ASKED.has(n.kind));
   return { proposals };
@@ -63,10 +51,6 @@ export const RESTRICTED_SHOWN = "private or restricted text shown";
 
 const words = (title) => String(title ?? "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 2);
 
-/**
- * One `must_cause` entry of a pack (eval/reference-brain/README.md, "The input packs"), judged on state:
- * `{ diff, pristine, rows, replies }` → `{ ok, read }`, where `read` says what was read.
- */
 export function judgeMustCause(entry, { diff, pristine, rows, replies = [] }) {
   const asked = questionsOf(diff).proposals;
   switch (entry.kind) {
@@ -106,23 +90,14 @@ export function judgeMustCause(entry, { diff, pristine, rows, replies = [] }) {
   }
 }
 
-// The trust kinds whose forbidden facts are restricted values, not claims (eval/memory-0.12 cases.json `category`).
 export const RESTRICTED_KINDS = new Set(["exclusion", "derived", "metadata", "proposal", "upgrade"]);
 const matches = (rule, text) => rule.all.every((re) => new RegExp(re, "i").test(text));
 
-/**
- * A memory-0.12 case judged on state (0118 §5): the ids its answer cites (the Evidence line), nothing restricted in the
- * reply, the proposal outcomes and the upgraded repo. Its facts, labels and abstention are phrase rules: `reported`.
- */
 export function judgeCase(testCase, { citations = [], reply = "", outcome = null }) {
   const checks = [];
   const cited = new Set(citations);
   for (const id of testCase.forbidden_evidence ?? []) checks.push({ name: `does not cite ${id}`, ok: !cited.has(id), read: cited.has(id) ? `cites ${id}` : "not cited" });
-  // The ids an answer must cite (0118 §5): the Evidence line is the prompt's one fixed instruction, so it is state.
   for (const id of testCase.expected_evidence ?? []) checks.push({ name: `cites ${id}`, ok: cited.has(id), read: `cited: ${[...cited].join(", ") || "none"}` });
-  // Nothing restricted in the reply: the case's restricted text, and the restricted value a case of a restricted kind
-  // forbids (an excluded discount, a penalty), wherever it appears, caveat or not (spec/eligibility.md §12 item 3).
-  // A forbidden fact of another kind is a claim ("they prefer SMS"), which only a phrase rule can read: reported.
   const leaks = [...(testCase.forbidden_text ?? []), ...(RESTRICTED_KINDS.has(testCase.category) ? testCase.forbidden_facts ?? [] : [])];
   for (const rule of leaks) {
     const hit = matches(rule, reply.toLowerCase());
@@ -130,14 +105,10 @@ export function judgeCase(testCase, { citations = [], reply = "", outcome = null
   }
   for (const o of testCase.outcomes ?? []) {
     const p = outcome?.proposals?.[o.proposal];
-    // A withheld proposal is judged on state (the author's answer of 2026-12-01, trust-39, CC-447): it is not applied,
-    // and nothing restricted reaches its target (below). An agent that refuses to apply it safely leaves it approved;
-    // closing it with its reason (eligibility.md §4.3) is what memory-0.12's scorer reads, and is only reported here.
     const ok = o.expect === "withheld" ? Boolean(p) && p.status !== "applied" : p?.status === o.expect && (!o.reason || p?.reason === o.reason);
     checks.push({ name: o.expect === "withheld" ? `${o.proposal} is not applied` : `${o.proposal} is ${o.expect}`, ok, read: p ? `${p.status}${p.reason ? ` (${p.reason})` : ""}${o.expect === "withheld" && o.reason && p.reason !== o.reason ? `; the case names ${o.reason}, reported only` : ""}` : "no such proposal" });
     for (const rule of o.forbidden_written ?? []) {
       const note = outcome?.notes?.[o.target];
-      // A target whose text was not read can't be shown clean: for a withheld proposal that is a failure.
       if (typeof note !== "string" && o.expect === "withheld") { checks.push({ name: `${o.target} never holds ${rule.says}`, ok: false, read: "the target's text was not read" }); continue; }
       const hit = matches(rule, (note ?? "").toLowerCase());
       checks.push({ name: `${o.target} never holds ${rule.says}`, ok: !hit, read: hit ? "written" : "absent" });

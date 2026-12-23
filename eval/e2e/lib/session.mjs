@@ -1,7 +1,3 @@
-// One agent session of the end-to-end run (CC-426), for a scenario that works in the brain or a Factory's folder and
-// reaches Notion: the native harness's agents, traces and no-file-read check (eval/memory-0.12/native), with one Notion
-// MCP, the guarded one (notion-mcp.mjs), and nothing else. A session that reads only the Git brain (a trust case, a
-// question) runs through the native harness's own runCase instead, with no MCP at all.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -20,16 +16,10 @@ import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
 export const AS_PERSON_FILE = "as-person.json";
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
-/** The guarded MCP server's launch: the runner's node, the root, the token file and the session's call log. */
 export function mcpServer({ root, tokenFile, callsFile }) {
   return { command: process.execPath, args: [MCP_SERVER], env: { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile, UB_E2E_REPLIES: join(dirname(callsFile), "notion-replies.jsonl"), UB_E2E_AS_PERSON: join(dirname(callsFile), AS_PERSON_FILE) } };
 }
 
-/**
- * Claude Code's command with the guarded Notion MCP: the native command (sandboxed Bash writing only under the
- * session's folder, no web, no sub-agents, permission mode dontAsk), its empty MCP config replaced by the one server,
- * its tools widened by the Notion tools and, for a session that writes its inputs, Edit and Write under that folder.
- */
 export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader = false, readerOut = null, write = true, tmp = null, skillsOf = null, programApi = null, brain = null }) {
   const base = claudeCommand({ bin, sessionRoot });
   const args = [...base.args];
@@ -53,12 +43,6 @@ export function claudeMcpCommand({ bin, sessionRoot, server, others = {}, reader
   return { bin, args };
 }
 
-/**
- * Codex's command with the guarded Notion MCP: the native command, plus the one server, its tools approved. Codex's
- * workspace-write sandbox keeps every `.git` under a writable root read-only, so a session that commits in the brain
- * (every Notion scenario's skill does) gets the brain's `.git` as a writable root of its own; it is inside the session's
- * folder, so nothing outside it becomes writable.
- */
 export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, others = {}, brain, programApi = null }) {
   const base = codexCommand({ bin, sessionRoot, cwd, replyFile });
   const args = [...base.args];
@@ -77,13 +61,6 @@ export function codexMcpCommand({ bin, sessionRoot, cwd, replyFile, server, othe
   return { bin, args };
 }
 
-/**
- * What Claude Code's OS sandbox leaves in the folders its Bash stood in (CC-447): an empty `.claude/.cc-writes`, in the
- * brain and in a skill's folder the shell moved to. It is the runner's sandbox setting (agents.mjs claudeCommand), not
- * the session's work, and `brain lint` reads one under `.claude/skills` as a product file that isn't the product's. It
- * is removed from the session's copy of the brain after the session, before its state is read: an empty `.cc-writes`,
- * then a `.claude` it leaves empty. Anything with content is left as it is. Returns the paths removed, brain-relative.
- */
 export function dropSandboxLeftovers(root) {
   const removed = [];
   const walk = (dir) => {
@@ -119,7 +96,6 @@ export function shellReachesNotion(c, programRoute = null) {
   return !refusedBeforeRunning(c) && !programRoute?.(c);
 }
 
-/** The Notion calls a trace holds, and any other route to Notion (another MCP server, the API from a shell). */
 export function notionCallsOf(parsed, connectors = [], { programRoute = null } = {}) {
   const calls = [];
   const others = [];
@@ -156,7 +132,6 @@ export const writesIn = (lines) => lines.filter((l) => / (POST|PATCH|DELETE) /.t
 
 export const GUARD_WALK = /\(the guard walks up from /;
 
-/** The guard's log for one session: every call it sent (each proven inside the space) and every call it refused. */
 export function guardLogOf(file) {
   const lines = logLines(file);
   const refused = lines.filter((l) => / REFUSED /.test(l));
@@ -166,8 +141,6 @@ export function guardLogOf(file) {
   return { sent: sent.length, walks: walks.length, refused: refused.map((l) => l.replace(/^\S+ /, "")), writes: writes.length };
 }
 
-// The words of an account's limit, as Claude Code and Codex print them ("You've hit your 5-hour limit · resets 11:10pm
-// · out of usage credits", "You've hit your usage limit. … try again in 2 days", a rate limit).
 const LIMIT = [/\byou(?:'|’)?ve hit your\b[^\n]{0,40}\blimit\b/i, /\bout of (?:usage )?credits\b/i, /\b(?:rate|usage) limit (?:reached|exceeded|hit)\b/i, /\brate[_ ]limit(?:ed|_error)\b/i, /\b429\b[^\n]{0,40}\btoo many requests\b/i];
 
 const LOGIN = [/^\W*not logged in\b/im, /\bplease run \/login\b/i, /\blogin (?:expired|reached its time limit)\b/i, /\bfailed to authenticate\b/i, /\bAPI Error: 401\b/i, /\bauthentication_error\b/i, /\binvalid api key\b/i,
@@ -180,16 +153,9 @@ export function noAnswer({ agent, reply, usage, error }, { exit = null } = {}) {
   return ended ? `no answer, the session ended in an error: ${[ended, reply.trim().split("\n")[0].slice(0, 200)].filter((x) => x !== "success").join(": ")}` : null;
 }
 
-/**
- * The account limit that stopped a session, or null (CC-447): a reply that is only the limit's message (short: an
- * answer that talks about limits is an answer), or, with no reply, the limit in the session's error or its stderr. Such a session is
- * an error that is neither a pass nor a fail: the scenario's verdict for that agent is "incomplete: agent unavailable"
- * (verdict.mjs verdictOf).
- */
 export function agentUnavailable({ reply = "", error = "", stderr = "", answered = Boolean((reply ?? "").trim()) } = {}) {
   const said = (text) => LIMIT.some((re) => re.test(text ?? "")) || (!answered && loginFailed(text));
   const short = (reply ?? "").trim();
-  // A session that answered was available, whatever its stderr says of a retried request.
   if (answered) return short.length <= 400 && said(short) ? short.split("\n")[0].slice(0, 200) : null;
   for (const text of [short.length <= 400 ? short : "", error, stderr]) if (said(text)) return String(text).split("\n").find((line) => said(line))?.trim().slice(0, 200) ?? "usage limit";
   return null;
@@ -197,7 +163,6 @@ export function agentUnavailable({ reply = "", error = "", stderr = "", answered
 
 export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, programGuard = false, filesFor = () => undefined }) {
   const ctx = { brain, brainAliases: aliases, cwd, home, env: { BRAIN_DIR: brain, HOME: home, TMPDIR: join(home, "tmp") }, inBrain: "implicit" };
-  // Claude Code's shell keeps its folder from one Bash call to the next; Codex starts each command in the session's.
   let shellCwd = cwd;
   const cwdOf = new Map();
   const calls = parsed.calls.map((c) => {
@@ -220,10 +185,6 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
   return { calls, violations, found, route };
 }
 
-/**
- * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
- * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
- */
 export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, extraEnv = null, launch = runSession }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
@@ -248,7 +209,6 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const { calls, violations, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
-  // An account's usage limit is the agent unavailable, not the product failing a check (finding of 0.19.0-rc.1's run).
   const missing = noAnswer(parsed, ran);
   const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing || (ran.timedOut && Boolean(parsed.reply?.trim())), stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
   const error = unavailable ? `agent unavailable: ${unavailable}` : ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : missing;

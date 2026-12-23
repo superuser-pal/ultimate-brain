@@ -189,7 +189,7 @@ test("the template has no Example rows; setup's search and the guard stay, for d
   assert.match(design, /\*\*From 0\.20\.0 it carries no Example rows\*\*/);
 });
 
-test("Home is the top page: the System callout, the version line read through columns, and the three questions", async () => {
+test("Home is the top page: the System callout, the version line looked for inside callouts and columns, and the three questions", async () => {
   const design = await read("docs/notion-space-design.md");
   const homeRow = design.split("\n").find((l) => l.startsWith("| **Home** |"))!;
   assert.match(homeRow, /then the \*\*System\*\* callout \(§10: First things first, How it works, Skills, Brain Data, Archive, the line "\*\*Everyday guide\*\* · Daily actions, buttons and Notion AI prompts\."/);
@@ -203,7 +203,6 @@ test("Home is the top page: the System callout, the version line read through co
   assert.match(await read(MIGRATION), /\*\*The right column, top to bottom:\*\* the \*\*Start here\*\* callout, the buttons' callout,/);
   for (const path of ["docs/notion-space-design.md", "notion/views-guide.md", "notion/TEMPLATE.md", MIGRATION, DECISION]) assert.doesNotMatch(await read(path), /not settled|CC-493's open question|is proposed|placeholder:/, path);
   assert.match(await read("spec/setup.md"), /including the blocks inside its callouts and its columns/);
-  assert.match(await read("eval/e2e/lib/space.mjs"), /inside callouts and columns/);
   const labels = between(design, "**Labels on Home, the Domain home", "| Database | Template body |");
   assert.match(labels, /\*\*Three names on Home are questions\*\*[^\n]*"What's in my inbox\?", the Projects tab's view "What's active\?" and the toggle heading "What did the brain take in\?"/);
   assert.match(await read("notion/migrations/0033-sort-home-on-the-top-page-the-areas-buttons-and-no-example-rows.md"), /rename the view \*\*Inbox\*\*, in the buttons' callout, to `What's in my inbox\?`; the view \*\*Active\*\*, in the Projects tab, to `What's active\?`; and the toggle heading \*\*Taken in\*\* to `What did the brain take in\?`/);

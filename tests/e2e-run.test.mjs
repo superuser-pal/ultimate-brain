@@ -24,8 +24,8 @@ import { prepareUncertain, uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval
 import { BODIES_WITH_AGENT, PLANTED_KEY, programPullChecks, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
 import { laterCandidate, parseTouched, readPrevious } from "../eval/e2e/lib/candidates.mjs";
-import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
-import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
+import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, judgeTrace, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
+import { latestMigration, migrationCheck, readTemplateVersion, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
 import { agentGate, assembleResults, BREAK, chosenScenarios, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionCli, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
@@ -59,6 +59,23 @@ test("the Template version line is read as spec/setup.md §9 says", () => {
   assert.equal(templateVersionIn(["  Template version: 0032  "]), "0032");
   assert.equal(templateVersionIn(["The Template version: 0032 line"]), null);
   assert.equal(templateVersionIn(["Template version: 32"]), null);
+});
+
+test("the Template version line is found inside a column and inside a callout, through the guard", async () => {
+  const block = (id, type, text = "", has_children = false) => ({ id, type, has_children, [type]: { rich_text: text ? [{ plain_text: text }] : [] } });
+  const guardOf = (children) => ({
+    root: "root",
+    call: async (method, path) => {
+      assert.equal(method, "GET");
+      return { results: children[/^\/blocks\/([^/]+)\/children/.exec(path)[1]] ?? [], has_more: false, next_cursor: null };
+    },
+  });
+  const line = block("line", "paragraph", "Template version: 0033");
+  const inColumn = { root: [block("title", "heading_1", "Home"), block("columns", "column_list", "", true)], columns: [block("left", "column", "", true), block("right", "column", "", true)], left: [block("other", "paragraph", "Tasks")], right: [line] };
+  const inCallout = { root: [block("system", "callout", "System", true)], system: [line] };
+  assert.equal(await readTemplateVersion(guardOf(inColumn)), "0033", "inside a column");
+  assert.equal(await readTemplateVersion(guardOf(inCallout)), "0033", "inside a callout");
+  assert.equal(await readTemplateVersion(guardOf({ root: [block("title", "heading_1", "Home")] })), null, "no line anywhere");
 });
 
 test("the package's latest migration is its highest-numbered file", () => {
@@ -428,6 +445,17 @@ test("the guard's log counts a filtered query as a read, as it does a plain one"
     "2026-12-01T00:00:03Z PATCH /pages/x API-patch-page",
   ].join("\n") + "\n");
   assert.deepEqual(guardLogOf(file), { sent: 3, walks: 0, refused: [], writes: 1 });
+});
+
+test("a Claude Code call is read from the folder the call before it moved to, a Codex call from the session's folder", () => {
+  const home = mkdtempSync(join(tmpdir(), "ub-e2e-shell-"));
+  const brain = join(home, "brain");
+  mkdirSync(join(brain, "knowledge", "decisions"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  const parsed = { calls: ["cd knowledge/decisions", "cat a.md"].map((command, i) => ({ id: `c${i}`, tool: "Bash", input: { command }, output: "", error: false })), init: null };
+  const reads = (agent) => judgeTrace({ parsed, agent, cwd: brain, home, brain, aliases: [brain, realpathSync(brain)], servers: ["notion"] }).violations.map((v) => v.id);
+  assert.deepEqual(reads("claude"), ["c1"], "cat a.md stands in knowledge/decisions");
+  assert.deepEqual(reads("codex"), [], "cat a.md stands in the brain's top folder, which holds no a.md");
 });
 
 test("standing in the brain, git's bookkeeping and a written input are not reads; a listing, a search and a note are", () => {

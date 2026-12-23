@@ -6,6 +6,7 @@ import { isAbsolute, join } from "node:path";
 
 import { AGREED_PATH } from "./agreed.ts";
 import { NOTE_FOLDERS } from "./notes.ts";
+import { PRODUCT_FILES } from "./skills.ts";
 import { gitUnreadable, insideRepository } from "./unreadable.ts";
 import { waitForIndex } from "./workflow-store.ts";
 
@@ -332,7 +333,7 @@ export async function fingerprint(root: string, extra: readonly string[]): Promi
       prints.set(path, null);
     }
   };
-  for (const path of ["AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "brain.json", "skills.lock.json", ".claude/settings.json", "index.md", "log", AGREED_PATH]) await add(path);
+  for (const path of ["AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "brain.json", "skills.lock.json", ".claude/settings.json", "index.md", "log", AGREED_PATH, ...PRODUCT_FILES]) await add(path);
   for (const folder of [".agents/skills", ".claude/skills", ".claude/agents", "_suppressions", "log", ...NOTE_FOLDERS]) {
     for (const path of await filesUnder(root, folder)) await add(path);
   }

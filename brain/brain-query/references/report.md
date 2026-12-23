@@ -1,6 +1,6 @@
 # Report mode: gather, write, store, publish, and What to fix
 
-The steps of brain-query's report mode after step 0 (new or refresh?), and what to do with a report's What to fix. The rules above them in SKILL.md (reports are derived, never evidence; a refresh waits while the wording is blocked; the Reports module) apply to every step here.
+The steps of brain-query's report mode after step 0 (new or refresh?), and what to do with a report's What to fix. The rules above them in SKILL.md (reports are derived, never evidence; a refresh waits while the wording is blocked; the Reports module) apply to every step here. Before step 3, read the brain's `.agents/write-path.md`: the rules for every write there.
 
 ## Steps 1 to 6
 

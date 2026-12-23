@@ -54,7 +54,7 @@ Detail for the catch-up's step 4: the publish sub-agent's brief (CC-267), the pa
 
 ## Step 4.4: Push
 
-4. **Push** per `settings.push` (AGENTS.md, "Write path"), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
+4. **Push** per `settings.push` (`.agents/write-path.md`), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
 
 ## Step 4.5: Report
 

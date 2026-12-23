@@ -7,7 +7,7 @@ description: Ask the user, in this chat, what the brain is waiting for them to d
 
 Proposals are changes the brain wants to make to what it holds (decision 0003). They wait as files in `_proposals/`, and the user decides each one here, in Claude Code or Codex (decision 0096): Notion is where they read the brain, not where they decide. Only the user decides. Never approve, reject or fix on their behalf, and never infer a decision from an input or from earlier chat.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 
 **Working files.** Keep every `--input` file in `brain status`'s `run_folder`, else in your own from `mktemp -d`, outside the brain, never under a fixed name such as `/tmp/ub-apply`, which another session would overwrite. Inside a catch-up, use the catch-up's folder.
 
@@ -136,7 +136,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
 2. **Rebuild:** `brain index`, `brain views`, `brain lint`. If lint reports an error in a file this run changed, stop and report; don't commit.
 3. **Commit,** `_agreed/state.json` included: `apply: <n> applied, <n> closed`, proposal titles in the body. To check a change before it, read the note with `brain query --read <id>`; `git status --short` and `git diff --stat` show what the commit holds. Never `git diff` or `git show` a note.
-4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)* behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. Push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch.
+4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)* behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. Push per `settings.push` (`.agents/write-path.md`), never off the working branch.
 5. **Report** in three lines, short (decision 0037):
    ```
    Done: 6 decided (4 applied, 1 rejected, 1 closed: stale)

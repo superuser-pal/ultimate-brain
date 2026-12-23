@@ -428,7 +428,7 @@ The reasons behind `scripts/` and the launcher that their code alone doesn't sho
 **The package**
 
 - `bin/brain.js` is a committed launcher that imports `dist/cli.js`. npm checks the `bin` paths before `prepack` builds `dist/`, and drops a command whose file isn't there. `npm run test:package` deletes `dist/` before it packs, so it fails if that comes back.
-- `scripts/blind-brain.mjs` copies the skills, the brain's AGENTS.md and both sub-agents into its brain: they are product files, so `brain lint` expects them in every brain.
+- `scripts/blind-brain.mjs` copies the skills, the brain's AGENTS.md, both sub-agents and `.agents/write-path.md` into its brain: they are product files, so `brain lint` expects them in every brain.
 
 **Comparing skill pages** (`scripts/skills-pages-check.mjs`): white space, empty lines and a code fence around the whole text don't count. A page is read as holding its text in Description when its body is empty, or when Description is the text whatever the body holds; the leftover body is then what differs.
 

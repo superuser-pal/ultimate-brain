@@ -19,7 +19,7 @@ import { storedBlock, storedModules, withModules } from "../lib/modules.ts";
 import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "../lib/notes.ts";
 import { planStructureText, readAgentsMarkdown, structureBlock } from "../lib/structure.ts";
 import { indexNotes, loadSuppressions, type Loaded } from "../lib/suppressions.ts";
-import { assertPlainPath, installedProduct, SUB_AGENTS } from "../lib/skills.ts";
+import { assertPlainPath, installedProduct, PRODUCT_FILES } from "../lib/skills.ts";
 import { notionMigrations, notionMigrationsLine, requireMigration0027 } from "../lib/notion-migrations.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
@@ -110,13 +110,13 @@ export const upgradeCommand: Command = {
     else changes.push({ path: "AGENTS.md", action: "updated", content: agentsText! });
     if (!(await exists(join(root, "CLAUDE.md")))) changes.push({ path: "CLAUDE.md", action: "created", content: "@AGENTS.md\n" });
     else unchanged += 1;
-    for (const path of SUB_AGENTS) {
-      const agentTemplate = await readFile(join(product.root, "templates/brain", path));
+    for (const path of PRODUCT_FILES) {
+      const shipped = await readFile(join(product.root, "templates/brain", path));
       await assertPlainPath(root, path);
-      const agentBefore = await readOptionalBuffer(join(root, path));
-      if (agentBefore === null) changes.push({ path, action: "created", content: agentTemplate });
-      else if (agentBefore.equals(agentTemplate)) unchanged += 1;
-      else changes.push({ path, action: "updated", content: agentTemplate });
+      const before = await readOptionalBuffer(join(root, path));
+      if (before === null) changes.push({ path, action: "created", content: shipped });
+      else if (before.equals(shipped)) unchanged += 1;
+      else changes.push({ path, action: "updated", content: shipped });
     }
 
     await assertPlainPath(root, ".gitignore");

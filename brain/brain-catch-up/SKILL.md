@@ -45,7 +45,7 @@ Keep text out of the session that nothing needs: never print an input's text (a 
 
 **Working files.** Keep the saved Notion replies, `snapshot.json`, `plan.json` and the conversions in the **run's folder**: `brain status`'s `run_folder`, else your own from `mktemp -d`, never one with a fixed name.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
+Run every CLI command as `brain <command> --brain <brain> --json`. If `brain` isn't found, install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 
 ## 1. Read-only pass
 
@@ -126,7 +126,7 @@ For each input, publishing waits for step 4 below. **Skipped:** an input whose i
    7. *(Factories)* **Overviews,** after the commit of step 4.1.5: for each Factory that changed, the Plan sentences, its Overview toggle and Overview as of, then `--written`: [references/publish.md](references/publish.md), "Step 4.1.7".
 2. **Move the drop-folder files** (sources.md, "The drop folder", step 4): after the publish commit, or right after each file's ingest commit when the run doesn't publish.
 3. **Finish the ledger, then log the run.** `brain inputs finish --run <run>`: when it answers `complete: false`, go back for each input in `open`, then finish again ([references/publish.md](references/publish.md), "Step 4.3"). Then `brain log catch-up - notes_read=<n> seconds=<s>`. Commit it: `log: catch up`.
-4. **Push** per `settings.push` (AGENTS.md, "Write path"), never off the working branch; the report then ends with the backup line ([references/publish.md](references/publish.md), "Step 4.4").
+4. **Push** per `settings.push` (`.agents/write-path.md`), never off the working branch; the report then ends with the backup line ([references/publish.md](references/publish.md), "Step 4.4").
 5. **Report** once, in the shape of brain-ingest step 13, for the whole run: [references/publish.md](references/publish.md), "Step 4.5".
 6. **The first meeting after setup** (decision 0078 §5), said once: when this run ingested a Ready meeting, read [references/publish.md](references/publish.md), "Step 4.6", for when to add its line and how to count it.
 
