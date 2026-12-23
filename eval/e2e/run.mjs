@@ -565,7 +565,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     if (s.connected) {
       const folder = join(out, "connectors", agent, s.id, `run-${n}`);
       mkdirSync(folder, { recursive: true });
-      connected = prepConnected({ kind: s.connected, brain: w.brain, home: w.home, cli: (args) => brainCli(out, w.home, args), ctx, folder, headOf: (repo) => git(join(w.repos, repo), ["rev-parse", "HEAD"]) });
+      connected = (s.prepConnected ?? prepConnected)({ kind: s.connected, brain: w.brain, home: w.home, cli: (args) => brainCli(out, w.home, args), ctx, folder, headOf: (repo) => git(join(w.repos, repo), ["rev-parse", "HEAD"]) });
       git(w.brain, ["add", "-A"]);
       git(w.brain, ["commit", "-q", "--allow-empty", "-m", "eval: connected sources"]);
     }

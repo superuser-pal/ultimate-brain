@@ -14,27 +14,27 @@
     {
       "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
       "skill": "brain-catch-up",
-      "words": 3709
+      "words": 3818
     },
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
       "skill": "brain-ingest",
-      "words": 4469
+      "words": 4502
     },
     {
       "operation": "turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071)",
       "skill": "brain-ingest",
-      "words": 4469
+      "words": 4502
     },
     {
       "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",
       "skill": "brain-apply",
-      "words": 3296
+      "words": 3330
     },
     {
       "operation": "pull Notion edits and new rows, republish notes",
       "skill": "brain-sync",
-      "words": 2570
+      "words": 2598
     },
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
@@ -44,12 +44,12 @@
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
       "skill": "brain-repos",
-      "words": 2429
+      "words": 2547
     },
     {
       "operation": "track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it",
       "skill": "brain-workflow",
-      "words": 2268
+      "words": 2289
     },
     {
       "operation": "take an existing project's plans and tasks (a Markdown plan, issues, Notion tasks) into a connected workflow",
@@ -74,12 +74,12 @@
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
       "skill": "brain-weekly-review",
-      "words": 3799
+      "words": 3823
     },
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",
       "skill": "brain-howto",
-      "words": 1586
+      "words": 1640
     },
     {
       "operation": "change the Notion structure (databases, properties, views)",

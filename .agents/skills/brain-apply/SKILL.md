@@ -133,7 +133,7 @@ You read the user's words, and you **never apply a change they don't clearly ask
    - **`review_notes`** results list `notes` (`reviewed`, `archived`, `kept_draft`, `unchanged`), `changes` (`applied`, `dropped`, `deferred`, `rejected`) and `deferred` (the new pending proposal holding what was left for later). Name the `kept_draft`, `unchanged`, dropped and deferred items once, under Check.
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
 2. **Rebuild:** `brain index`, `brain views`, `brain lint`. If lint reports an error in a file this run changed, stop and report; don't commit.
-3. **Commit,** `_agreed/state.json` included: `apply: <n> applied, <n> closed`, proposal titles in the body.
+3. **Commit,** `_agreed/state.json` included: `apply: <n> applied, <n> closed`, proposal titles in the body. To check a change before it, read the note with `brain query --read <id>`; `git status --short` and `git diff --stat` show what the commit holds. Never `git diff` or `git show` a note.
 4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)* behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. Push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch.
 5. **Report** in three lines, short (decision 0037):
    ```

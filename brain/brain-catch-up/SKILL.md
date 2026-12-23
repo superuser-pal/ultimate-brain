@@ -1,6 +1,6 @@
 ---
 name: brain-catch-up
-description: Do everything that is waiting in one run. Use when the user says "catch up", "what's next", "do what's waiting", "catch up unattended" (a schedule's prompt), "undo clean-up U2", or "schedule my brain". Pulls the user's Notion edits as corrections to ask; writes minutes for meetings with only a transcript; applies the ticks of a Ready Weekly row; ingests Ready meetings and Inbox rows, their attachments, the drop folder and linked repos; reads again the inputs the user corrected; keeps the documents and tasks asked for; offers what the tasks you closed taught you; takes in the changed versions, Documents and refreshes the user accepted; writes the reports asked for; proposes related knowledge; publishes and pushes. Asks the blockers once at the start, each input's parts by subject before writing it, then a round of the decisions waiting. Skips the steps of modules that are off.
+description: Do everything that is waiting in one run. Use when the user says "catch up", "what's next", "do what's waiting", "catch up unattended" (a schedule's prompt), "undo clean-up U2", "schedule my brain", or "what did the last run change?". Pulls the user's Notion edits as corrections to ask; writes minutes for meetings with only a transcript; applies the ticks of a Ready Weekly row; ingests Ready meetings and Inbox rows, their attachments, the drop folder and linked repos; reads again the inputs the user corrected; keeps the documents and tasks asked for; offers what the tasks you closed taught you; takes in the changed versions, Documents and refreshes the user accepted; writes the reports asked for; proposes related knowledge; publishes and pushes. Asks the blockers once at the start, each input's parts by subject before writing it, then a round of the decisions waiting. Skips the steps of modules that are off.
 ---
 
 # Catch up
@@ -39,6 +39,8 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 | [references/read-only-pass.md](references/read-only-pass.md), [references/run-steps.md](references/run-steps.md), [references/publish.md](references/publish.md): the section of each step with work | steps 1–2, 3, 4 | a step has work |
 
 Keep text out of the session that nothing needs: never print an input's text (a transcript, a file) to look at it when the command that takes it returns what the run uses (`brain source extract` returns the extract's passages), and when you need a few fields of a long `--json` reply, save it to a file and read only those.
+
+**Checking what the run did** goes through the CLI too, attended or not: the ledger only through the replies of `brain inputs list`, `close` and `finish` (never `cat`, `ls`, `jq` or a script on `_runs/`); what a run logged with `brain log find <operation>`; a note it wrote with `brain query --read <id>`; a scheduled run with `brain schedule show --run`; what a commit holds with `git status --short` and `git diff --stat`. Never `git diff`, `git show`, `git ls-files` or a search of a note, a report or `log/`, and never list the brain's folders (`ls`, `find`) to see what is there.
 
 **Working files.** Keep the saved Notion replies, `snapshot.json`, `plan.json` and the conversions in the **run's folder**: `brain status`'s `run_folder`, else your own from `mktemp -d`, never one with a fixed name.
 

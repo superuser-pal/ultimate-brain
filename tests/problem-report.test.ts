@@ -97,6 +97,18 @@ test("problem-report names a check that didn't pass beside the outcome, never it
   assert.equal(text.includes("private-plan"), false);
 });
 
+test("problem-report keeps the setup report's answer on the finished line, and drops a value outside its list (CC-594)", async (context) => {
+  const { dir, home } = await brain(context);
+  await appendFile(join(dir, "log", "2026-12.md"), [
+    '- 2026-12-06T07:00:00Z setup - "" step=finished result=done report=declined',
+    '- 2026-12-06T07:05:00Z setup - "" step=finished result=done report=maybe',
+    "",
+  ].join("\n"));
+  const text: string = (await cli(home, ["problem-report", "--agent", "claude", "--brain", dir])).json.data.text;
+  const log = text.split("\n").filter((line) => line.startsWith("- 2026-12-06T07:"));
+  assert.deepEqual(log, ["- 2026-12-06T07:00:00Z setup step=finished result=done report=declined", "- 2026-12-06T07:05:00Z setup step=finished result=done"]);
+});
+
 test("problem-report builds the fields from status, keeps only fixed-grammar log pairs, and gives a link without a label", async (context) => {
   const { dir, home } = await brain(context);
   await appendFile(join(dir, "log", "2026-12.md"), [
