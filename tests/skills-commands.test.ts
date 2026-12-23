@@ -87,7 +87,11 @@ test("each flow the skills describe runs on a brain, in the form they give (CC-6
     assert.equal((await ok(["memory", "review-on", MEMORY, "--date", "2026-12-01", "--hash", unknown.error.details.version])).result, "set");
     const [candidate] = (await ok(["memory", "review"])).candidates;
     assert.deepEqual([candidate.id, candidate.reasons], [MEMORY, ["review_date"]]);
-    assert.equal((await ok(["memory", "retire", MEMORY, "--hash", candidate.version])).result, "retired");
+    assert.equal((await ok(["memory", "keep", MEMORY, "--hash", candidate.version])).result, "kept");
+    assert.equal((await ok(["memory", "review"])).count, 0);
+    const stale = await run(["memory", "retire", MEMORY, "--hash", candidate.version]);
+    assert.equal(stale.error.code, "MEMORY_CHANGED");
+    assert.equal((await ok(["memory", "retire", MEMORY, "--hash", stale.error.details.version])).result, "retired");
     assert.equal((await ok(["query", "--read", MEMORY])).notes[0].status, "withheld");
     assert.equal(typeof (await ok(["query", "--read", MEMORY, "--historical"])).notes[0].retired_on, "string");
   });
