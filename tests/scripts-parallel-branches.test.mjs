@@ -48,7 +48,8 @@ function edit(root, path, change) {
   writeFileSync(join(root, path), after);
 }
 
-const insertSorted = (list, name, lineOf) => list.split("\n").filter(Boolean).concat(lineOf(name)).sort().join("\n") + "\n";
+const nameOn = (line) => /["`](.+)["`]/.exec(line)[1];
+const insertSorted = (list, name, lineOf) => list.split("\n").filter(Boolean).concat(lineOf(name)).sort((a, b) => (nameOn(a) < nameOn(b) ? -1 : 1)).join("\n") + "\n";
 
 function doTheTask(root, { id, scenario, skill, command, after }) {
   const variable = `${scenario.replace(/-(\w)/g, (_, letter) => letter.toUpperCase())}Command`;
