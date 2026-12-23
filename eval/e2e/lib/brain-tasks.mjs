@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { recordFirstReply, SAMPLES } from "./first-reply.mjs";
 import { newRows, WHERE } from "./where-things-go.mjs";
 
 export const BRAIN_TASKS = {
@@ -87,14 +88,17 @@ export async function doneChecks(check, state, prep, stops) {
   ];
 }
 
-export function timingChecks(check, { reply, session, rows }, prep, { on }) {
+export const TIMED = { timed: true, samples: SAMPLES, sampledWith: "brain-tasks-timing" };
+
+export function timingChecks(check, { reply, session, rows, dir }, prep, { on }) {
   const brief = rowOf(rows, prep.brief.page);
-  const ms = session?.ms ?? null;
-  return [
+  const checks = [
     check(on ? "the task for the brain is named after the answer" : "with Agent unmapped, no task for the brain is named", named(reply, "Quorvane kickoff") === on, named(reply, "Quorvane kickoff") ? "named" : "not named"),
     check("no task's status is written", brief?.props.Status === "To Do", `Status ${brief?.props.Status ?? "row not found"}`),
-    check(`the first reply's time ${on ? "with" : "without"} the check (reported; 0133 §7's fallback)`, true, ms === null ? "not measured" : `${Math.round(ms / 100) / 10} s`),
   ];
+  const first = recordFirstReply({ dir, session, checks });
+  const read = first.ms === null ? `not measured: ${first.why}` : `${Math.round(first.ms / 100) / 10} s, of a session of ${Math.round((session?.ms ?? 0) / 100) / 10} s`;
+  return [...checks, check(`the first reply's time ${on ? "with" : "without"} the check (reported; 0133 §7's fallback)`, true, read)];
 }
 
 export function unattendedChecks(check, { reply, rows }, prep, stops) {

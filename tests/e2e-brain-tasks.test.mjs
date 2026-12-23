@@ -113,15 +113,19 @@ test("r-brain-tasks passes on a good session, and fails on each planted fault", 
   assert.ok(failed(await doneChecks(check, lostAgent, prep)).includes("once the how is agreed, the task ends Done, its Agent kept"));
 });
 
-test("the timing scenarios record the time, name the task only with the check, and write no status", () => {
+test("the timing scenarios record the first reply's time, name the task only with the check, and write no status", (t) => {
+  const dir = folder(t);
+  writeFileSync(join(dir, "trace.jsonl"), `${JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "A dock scheduling system." }] } })}\n`);
+  writeFileSync(join(dir, "trace-times.json"), "[31200]");
   const prep = { brief: { page: BRIEF }, factory: { page: FACTORY } };
   const rows = [task(BRIEF), task(FACTORY)];
-  const on = timingChecks(check, { reply: LISTED, rows, session: { ms: 41_200 } }, prep, { on: true });
+  const on = timingChecks(check, { dir, reply: LISTED, rows, session: { ms: 41_200 } }, prep, { on: true });
   assert.deepEqual(failed(on), []);
-  assert.match(on.at(-1).read, /41\.2 s/);
-  assert.deepEqual(failed(timingChecks(check, { reply: "A routing pilot.", rows, session: { ms: 30_000 } }, prep, { on: false })), []);
-  assert.equal(failed(timingChecks(check, { reply: LISTED, rows, session: { ms: 1 } }, prep, { on: false })).length, 1, "named with Agent unmapped");
-  assert.equal(failed(timingChecks(check, { reply: LISTED, rows: [task(BRIEF, { Status: "Doing" })], session: {} }, prep, { on: true })).length, 1, "a status written");
+  assert.match(on.at(-1).read, /^31\.2 s, of a session of 41\.2 s$/);
+  assert.deepEqual(failed(timingChecks(check, { dir, reply: "A routing pilot.", rows, session: { ms: 30_000 } }, prep, { on: false })), []);
+  assert.equal(failed(timingChecks(check, { dir, reply: LISTED, rows, session: { ms: 1 } }, prep, { on: false })).length, 1, "named with Agent unmapped");
+  assert.equal(failed(timingChecks(check, { dir, reply: LISTED, rows: [task(BRIEF, { Status: "Doing" })], session: {} }, prep, { on: true })).length, 1, "a status written");
+  assert.match(timingChecks(check, { dir: folder(t), reply: LISTED, rows, session: { ms: 41_200 } }, prep, { on: true }).at(-1).read, /^not measured/, "the session's length never stands in for it");
 });
 
 test("r-brain-tasks-unattended fails when the task is listed or its status written", () => {

@@ -11,6 +11,7 @@ import { connectorCallsOf, connectorServers } from "./connectors.mjs";
 import { readerOutHook } from "./reader-out.mjs";
 import { scheduledCommand, scheduledResult } from "./scheduled.mjs";
 import { allowSkillWrites } from "./skill-writes.mjs";
+import { noteArrivals, TIMES_FILE } from "./first-reply.mjs";
 import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
 
 export const AS_PERSON_FILE = "as-person.json";
@@ -185,7 +186,7 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
   return { calls, violations, found, route };
 }
 
-export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, extraEnv = null, launch = runSession }) {
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, extraEnv = null, timed = false, launch = runSession }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
   const guarded = notion ? mcpServer({ ...notion, callsFile }) : null;
@@ -199,7 +200,9 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const errFile = join(dir, "stderr.txt");
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}), ...(programApi ? { UB_TEST_NOTION_API: programApi } : {}), ...(extraEnv ?? {}) };
   const started = scheduled ? { ...scheduledCommand({ dir, runDir, claude: bins.claude, server, brain: world.brain, env, traceFile, timeoutMs }), timeoutMs: timeoutMs + SCHEDULED_EXTRA_MS } : { command, env, traceFile, timeoutMs };
+  const arrivals = timed ? await noteArrivals(traceFile) : null;
   const ran = await launch({ cwd, prompt, errFile, ...started }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
+  if (arrivals) writeFileSync(join(dir, TIMES_FILE), `${JSON.stringify(await arrivals.stop())}\n`);
   const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];
   const raw = readFileSync(traceFile, "utf8");
   const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
