@@ -163,12 +163,12 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `done` (#806) |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `done` (#809) |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `done` (#816) |
-| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
+| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `done` (#818) |
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review | `todo` |
-| CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `todo` |
+| CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review | `done` (#825) |
 | CC-661 | Correct the short-check harness false positives and evidence | `eval/e2e/`, tests | after CC-485's runner choice, before Claude’s release review | `done` (#817) |
 | CC-662 | Strip Notion form tags when reading Markdown to the user | skill, the existing Markdown contract, scenario | after CC-642, before Claude’s release review | `todo` |
 | CC-663 | Make rollback from 0.22.0 to 0.21.0 recoverable after saving Notion settings | upgrade contract, CLI if needed, guides and scenario | after CC-534, coordinate CC-596 | `done` (#804) |
@@ -415,7 +415,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - No document presents an unverified combination as supported. The vendors' pages of the day are cited apart from the synthetic and real-session evidence.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `todo`
+### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `done` (#818)
 **Release:** 0.23.0
 **Changelog:** The guide explains how to withdraw something from your brain everywhere it went, and how to bring your brain back on another computer without making anything twice.
 **Output:** Guide text and two drills on synthetic brains, built from the commands that exist. A missing step that loses data or leaks text becomes its own task before the release.
@@ -439,6 +439,7 @@ Beta use decides whether more of this is automated.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
 - **To verify from the candidate's run:** CC-593's sixteen combinations (four faults, attended and unattended, in Claude Code and Codex), from `node eval/e2e/lib/recovery.mjs <out>`: each passed, with no duplicate, no overwritten newer value and no false completion, and its attended and unattended runs agree.
 - **CC-669's live item** (owner's decision of 2026-12-22): in a session in Claude Code and in Codex, "take <a pulled email> out of my brain" runs `source forget` after the user's yes, asks the cleanup question once, and says what stays, with the skill lines CC-642 carries. The command, the pull and the cleanup are proven on synthetic brains by `tests/source-forget.test.ts` and the `r-forget-pulled` scenario; until the session is run, the item is delivered, not verified.
+- **CC-596's live item** (owner's decision of 2026-12-21): a fresh agent session, in Claude Code and in Codex, completes the withdrawal drill and the restore drill from the guide alone (docs/setup.md, "Taking something back out of your brain" and "Your brain on another computer", with the brain-howto lines CC-642 carries), on macOS and on Windows, or the system not run is named. The drills' commands are proven on synthetic brains by `tests/withdrawal-drill.test.ts` and `tests/restore-drill.test.ts` in `test`, `test-windows` and `test-macos`; until the session is run, the item is delivered, not verified.
 - **CC-594's live items** (owner's decision of 2026-12-21): the `setup` scenario's result on the candidate. That covers the connected step against the kept test space with its existing connection and no copy or new token, and its stop and resume at that step with no duplicate. Until then they are delivered, not verified.
 - **To verify from the candidate's run:** CC-595's fourteen combinations of connector and agent, from `node eval/e2e/lib/lifecycle.mjs <out>`: each of the twelve that runs passed, with no duplicate, no lost item, a traceable origin and no instruction followed, and Slack and Teams in Codex stay unverified (Slack pending U-55).
 
@@ -447,6 +448,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Live-only checks** (proved only by the candidate's run, so they go in this table):
 - CC-661: the candidate reruns `r-pull-refused`, `r-program-publish` and `r-tidy-later` under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings. `r-pull-refused`'s real direct reads stay CC-660's.
 - CC-473: the eight where-things-go scenarios (`r-where-task`, `r-where-keep`, `r-where-save`, `r-where-offer` and the restraints `r-where-later`, `r-where-nothing`, `r-where-maybe`, `r-where-mixed`) pass in Claude Code and in Codex; migration 0034's Part A reads Session back on the test space; the published template is brought to 0034. Their judges, the Origin Session, the cap and the routing-table tests are proven by `tests/e2e-where-things-go.test.mjs`, `tests/session-document.test.ts`, `tests/where-things-go.test.mjs` and `tests/notion-migration-0034.test.ts`.
+- CC-660: the candidate reruns `catch-up-unattended` and `r-ledger-resumed`, with `weekly`, `r-pull-refused`, `r-scheduled-weekly`, `r-last-run-changed`, `r-brief-not-written`, `r-adopt-notion-tasks`, `r-uncertain-write` and `r-apply-decision`, under 0144, linked to their [#605](https://github.com/superuser-pal/ultimate-brain/issues/605) findings: each passes its no-file-read check with the skills' CLI reads. The saved runs re-judged give only the real reads the skills now route through the CLI.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
@@ -505,7 +507,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Output:** Apply [0132](../decisions/0132-every-release-lowers-the-comment-baseline.md) in `eval/e2e/` after the runner changes settle. Start with `eval/e2e/lib/verdict.mjs`, which still has comments in the 0.22.0 baseline. Keep necessary rationale in the existing tests, README or contract. Lower the baseline only where comments are removed.
 **Acceptance:** `npm run lint:comments` passes; the total falls below 0.22.0 without a per-file increase; the affected runner tests and the script, leak and PR format checks pass. No scenario behavior or released user text changes.
 
-### CC-660 · Keep proof on the CLI path in unattended and resumed runs · `todo`
+### CC-660 · Keep proof on the CLI path in unattended and resumed runs · `done` (#825)
 **Release:** 0.23.0
 **Changelog:** Scheduled catch-up, weekly review and resumed runs use the CLI to check what the brain did.
 **Found by:** [#605](https://github.com/superuser-pal/ultimate-brain/issues/605), with the grouped scenarios and disposition in CC-534. Review the relevant stale instructions in [#757](https://github.com/superuser-pal/ultimate-brain/issues/757) against shipped guards and commands.

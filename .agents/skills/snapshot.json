@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-36fe8a9dd8da641023ed7b077042c8cc5eb90e2071059ebe0e257cdd3cd63474",
+  "integrity": "sha256-473b29bf4e625dfe90cff0c112342b45aee79870adcfd2dfacc9a00452190f00",
   "skills": [
     {
       "name": "brain-apply",
@@ -21,8 +21,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "49bd481bfbf6e4c9e1277a105c775fc1ceb4557ca47492428637bcee10086458",
-          "bytes": 20257
+          "sha256": "97e284e35c8addae25f2f60f515dfb6a467d49a792febc70a1d5e5257ad63667",
+          "bytes": 20442
         },
         {
           "path": "references/edits-without-your-yes.md",
@@ -49,8 +49,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a5a96cefa8f5851d7ee9ea5e56e96520415b0c522af3ad971bc0169e00dbac26",
-          "bytes": 24780
+          "sha256": "f0df0965429f072b65846b93426ad8289bdaad4912e191ebb164d81300abe846",
+          "bytes": 25399
         },
         {
           "path": "references/publish.md",
@@ -115,8 +115,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "8a6b12265723ebdf0fd469d5ff65b20cebfb512dd24b4e1ad170d236bf78158e",
-          "bytes": 9341
+          "sha256": "9cbe7f49bc8132ee9c7b61459080699cf452387d0a9d25e0d31739e5212de4eb",
+          "bytes": 9645
         },
         {
           "path": "references/everyday-guide.md",
@@ -143,8 +143,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "be737827faed8c306d13ca3e8217acb434a090fc26c3178267cec525865cd6b3",
-          "bytes": 28292
+          "sha256": "79e347ba1af322e2028d2beb9bdf6a6701fabbd0903674869f7e1fa1203ef57d",
+          "bytes": 28460
         },
         {
           "path": "references/checked.md",
@@ -173,8 +173,8 @@
         },
         {
           "path": "references/ledger.md",
-          "sha256": "0c18e1450e392b144344c1646e9076238e5822c7fef2e848fdfb078692e4d88d",
-          "bytes": 6436
+          "sha256": "49bfadcb98b35f9d22526a4232a4263956130c9452658ce0dbc7a4548c7d9695",
+          "bytes": 6817
         },
         {
           "path": "references/minutes.md",
@@ -397,8 +397,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e9d48e9b825b61bc2915563cd3ee63d278db21b7d23cd633e794385659d2d084",
-          "bytes": 16336
+          "sha256": "d6f0cebb582d9554addf6a46f347d12118ad2166af7e5d6bf47a1c0b46bcadb1",
+          "bytes": 16511
         },
         {
           "path": "references/accepted-wording.md",
@@ -412,8 +412,8 @@
         },
         {
           "path": "references/formats.md",
-          "sha256": "c0669e9670a89326357ed44a19bd7e58bad4826eebd29c669dbd2eb7013e2441",
-          "bytes": 14462
+          "sha256": "b413cac51f5202bc5b5db0ee3feae588146ef5b4a080fe346352b5ed4b2df066",
+          "bytes": 14446
         },
         {
           "path": "references/notion-markdown.md",
@@ -445,8 +445,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "cd1255f1c1fce536abb7e51020fb5d29387dbc21e79aee8764ab7034b48fa277",
-          "bytes": 23514
+          "sha256": "389bc567b447db2c660613939ec9d7a800dffee68b0fe6ef5f9617a78fc91d1d",
+          "bytes": 23655
         },
         {
           "path": "references/area-read.md",
@@ -538,8 +538,8 @@
         },
         {
           "path": "references/input.md",
-          "sha256": "3fad95e8d9abc0ab2d912aaa5c7640e52b915536fcb2b2d0b6bd011c0eaeba05",
-          "bytes": 5065
+          "sha256": "e132c6d22ef65d88a5c47a9c3c1739c481d9af81d4048e3676d7496167d1c311",
+          "bytes": 5187
         }
       ]
     },
