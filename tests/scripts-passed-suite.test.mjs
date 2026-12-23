@@ -40,6 +40,18 @@ test("the suite runs when no earlier commit of the PR passed the same job (0177)
   assert.equal(left({ checks: { c2: PASSED }, commits: ["c1", "c2"] }), undefined, "a head GitHub doesn't list");
 });
 
+test("a part leaves its tests out only after a pass of the whole job, never of parts alone (decisions 0177, 0179)", () => {
+  const parts = (...conclusions) => conclusions.map((conclusion, index) => `${index === 0 ? "test-package" : `test-part (${index})`}\t${conclusion === "running" ? "in_progress\t" : `completed\t${conclusion}`}\t1`).join("\n");
+  const all = parts("success", "success", "success");
+  assert.equal(left({ checks: { c2: `${all}\n${PASSED}\t1` } }), "c2");
+  assert.equal(left({ checks: { c2: all } }), undefined, "the parts passed and the last job never ran");
+  assert.equal(left({ checks: { c2: `${all}\ntest\tcompleted\tfailure\t1` } }), undefined);
+  const replaced = `${parts("success", "cancelled", "cancelled")}\ntest\tcompleted\tfailure\t1`;
+  assert.equal(left({ checks: { c1: PASSED, c2: replaced } }), "c1", "a run replaced by a newer push is no result");
+  assert.equal(left({ checks: { c1: PASSED, c2: parts("success", "running", "success") } }), "c1");
+  assert.equal(left({ checks: { c1: PASSED, c2: parts("success", "failure", "cancelled") } }), undefined, "a part failed since that pass");
+});
+
 test("the suite runs when anything else changed since the pass, and after any merge (0177)", () => {
   const checks = { c1: PASSED };
   for (const changed of [[CODE], [TASKS, CODE], [{ filename: "decisions/0143-one.md", status: "modified" }], [{ filename: "build/NOTES.md", status: "added" }], [{ ...TASKS, status: "removed" }], [{ filename: "build/HISTORY.md", previous_filename: "src/cli.ts", status: "renamed" }], []]) {
@@ -63,7 +75,7 @@ test("the CI step names the passed commit, and never does when GitHub can't be r
       "repos/owner/repo/commits/c1/check-runs": `printf 'test\\tcompleted\\tsuccess\\n'`,
       ...answers,
     }).map(([path, answer]) => `'${path}') ${answer} ;;`).join("\n")}\n*) echo "unexpected $*" >&2; exit 1 ;;\nesac`;
-    const result = run("passed-suite.mjs", ["12", "c2"], { root, env: { PATH: fakeCommands(root, { gh }), UB_READ_RETRY_MS: "1", GITHUB_REPOSITORY: "owner/repo", GITHUB_JOB: "test", GITHUB_OUTPUT: output } });
+    const result = run("passed-suite.mjs", ["test", "12", "c2"], { root, env: { PATH: fakeCommands(root, { gh }), UB_READ_RETRY_MS: "1", GITHUB_REPOSITORY: "owner/repo", GITHUB_JOB: "test-part", GITHUB_OUTPUT: output } });
     assert.equal(result.status, 0, result.stderr);
     return { stdout: result.stdout, output: existsSync(output) ? readFileSync(output, "utf8") : "" };
   };
