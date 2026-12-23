@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-688c363b39210be233b870937daa3894dcbb9b496504a2e0da420fbe0e4287bf",
+  "integrity": "sha256-09d2b17f7ce1a38c63e6c863a7d4c81a3b6a76a65159fbd4a7d552b0baddffe0",
   "skills": [
     {
       "name": "brain-apply",
@@ -427,8 +427,8 @@
         },
         {
           "path": "references/notion-markdown.md",
-          "sha256": "65ac4118656e74b69278b8516c26e1c4f471a5505e4b9e42df8a2a0a6d1321bd",
-          "bytes": 5628
+          "sha256": "abc15056874588c74e5f5bd4010cc444f24133b29dfb1177b67598ad36766991",
+          "bytes": 6779
         },
         {
           "path": "references/prepared-edits.md",
