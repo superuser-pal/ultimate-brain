@@ -484,8 +484,8 @@
         },
         {
           "path": "references/additions.md",
-          "sha256": "47a37b42f3cf4dfe74820954c3d720eafc8cd1c259ef1b82071032f468ec29dc",
-          "bytes": 5351
+          "sha256": "7e355248020a9c677f0f874168de64591a84b0bcda528bd15deed59d4409aa18",
+          "bytes": 5337
         },
         {
           "path": "references/area-read.md",

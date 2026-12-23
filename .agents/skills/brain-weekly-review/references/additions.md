@@ -42,7 +42,7 @@ The row's lines are information. Nothing below happens in the weekly run, attend
 | The line | What to do |
 |---|---|
 | **Loose ends:** Inbox captures still New | "catch up" takes in the ones the user sets Ready; name the oldest from Notion when asked |
-| **Loose ends:** meetings with no Area | show them by date and title, ask for each one's Area, set it in Notion after the yes; set Ready is the user's |
+| **Loose ends:** meetings with no Area | show them by date and title, ask for each one's Area, set it in Notion after the yes. Setting the meeting Ready stays the user's |
 | **Goal with no movement**, **Goals with no open work** | ask what the next step is: a task on one of its projects, a new date, or its Status (Achieved, Dropped) in Notion. Never call the goal late or rank it |
 | **Databases:** not known to the brain | the one offer, once per database: connect, keep it known only, or ignore (brain-connect-notion references/databases.md, "The one offer"). `brain database ignore` ends the line |
 | **Databases:** outside an Area | say which Area it is registered under and that its page sits elsewhere; the user moves it in Notion, or changes its Area ("move it to another Area") |
@@ -50,4 +50,4 @@ The row's lines are information. Nothing below happens in the weekly run, attend
 | **Knowledge upkeep:** notes that cite an earlier source version, long notes | brain-reflect references/upkeep.md |
 | **Memories to review** | "review my memories" (brain-query references/memory.md §8) |
 | An Action **Did … happen by …?** | brain-apply references/expectation.md. A tick asks for the question; it answers nothing |
-| **Not shown:** n more notices | read `<base>.additions.json` with the Read tool and tell the user the lines the row left out, in the words above. No file, or one from another week: `brain weekly plan` is the weekly run's; say that the next review shows them again if they still hold |
+| **Not shown:** n more notices | read `<base>.additions.json` with the Read tool and tell the user the lines the row left out, in the words above. No file, or one from another week: say so, and that the next review shows them again if they still hold |
