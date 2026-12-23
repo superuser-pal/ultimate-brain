@@ -767,7 +767,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] Migration 0034, `docs/setup.md`, `spec/cli/sync-tasks.md`, `spec/connected-workflows.md` and `eval/e2e/README.md` say what this row's Output says.
 - [ ] CC-680 is in 0.24.0's table and section, and no text says it is in 0.23.0.
 
-### CC-684 · Two new tests are on the list that brings macOS into a PR · `in progress`
+### CC-684 · Two new tests are on the list that brings macOS into a PR · `done` (#846)
 **Release:** 0.23.0
 **Changelog:** development only: the tests of the drills and of guided scheduling bring macOS into a PR that changes them.
 **Found by:** `main`'s CI at 0a4b8e26. #841 added the list and its coverage test while #844 added two tests that use real paths. Each PR passed alone, and `main` holding both failed `test-part (1)`.
