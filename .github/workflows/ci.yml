@@ -19,11 +19,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run typecheck
-      - run: npm run test:package
-      - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
       - run: npm run lint:comments
+      - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
+      - run: npm test
+      - run: npm run test:package
 
   # Windows (decision 0097 §4): the suite on a Windows runner. Git checks files out as they are stored (LF), as on the other jobs.
   test-windows:
@@ -40,8 +40,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run typecheck
+      - run: npm test
       - run: npm run test:package
       - name: A checkout that converts line endings builds the same skills (spec/skills-delivery.md §9.13)
         run: |
@@ -62,11 +62,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run typecheck
-      - run: npm run test:package
-      - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
       - run: npm run lint:comments
+      - run: node --no-warnings --experimental-strip-types scripts/leak-check.mjs
+      - run: npm test
+      - run: npm run test:package
 
   pr-format:
     if: github.event_name == 'pull_request'

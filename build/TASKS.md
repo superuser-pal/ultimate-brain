@@ -177,6 +177,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-668 | Move CC-565 to 0.24.0, retire the skills integration workflow and close its issue | this plan, `.github/workflows/`; after #812: `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #811, before 0.23.0's rc.1 | `done` (#814) |
 | CC-669 | Forget a pulled item from answers, reports and packs | `spec/`, `src/`, `tests/`, `docs/setup.md`, `eval/e2e/` | before 0.23.0's rc.1 | `done` (#822) |
 | CC-671 | Delete the retired skills-integration script, schema and helpers | `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #812, before 0.23.0's rc.1 | `done` (#823) |
+| CC-672 | Tests fail here as they fail in CI, and the builder's rules live in the repo | `tests/`, `.github/workflows/ci.yml`, `.githooks/`, `.claude/agents/`, `AGENTS.md` | before the next 0.23.0 row is built | `done` (#832) |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -587,6 +588,20 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] `task.mjs start` prints no skills-integration line, and nothing imports the deleted script.
 - [ ] `npm test`, `npm run test:scripts`, the typecheck, `npm run lint:comments`, `node scripts/task.mjs check` and the leak check pass.
 
+### CC-672 · Tests fail here as they fail in CI, and the builder's rules live in the repo · `done` (#832)
+**Release:** 0.23.0
+**Changelog:** Development only: the tests hide the machine's Git identity as [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) says, CI and the pre-push hook typecheck first, a `builder` sub-agent holds the builder's rules, and `merge-ready` reads the reviews again when GitHub fails.
+**Found by:** the retrospective of 0.23.0's build sessions, 2026-12-20 to 12-23. #809 failed CI in four runs on the same five tests, because Git on a Mac makes up an identity that the Ubuntu runner doesn't have. #831's type error showed only after the full suite, on all three systems. The builders' brief lived outside the repo and asked for a full `npm test` before each push, which [0143](../decisions/0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) leaves to CI. On #819 one `merge-ready` run read the pass and, 26 seconds later, another wrote "no pass" over it (#808): a read that failed counted as no pass.
+**Output:** `tests/git-env.ts` hides the machine's Git identity when it loads (an empty global file, no system file, no identity in the environment, `user.useConfigOnly`), so 0147's "The machine's Git and home are never read" holds in every test file that runs Git. `ci.yml` runs the typecheck before the suite in each test job. The `pre-push` hook typechecks a task branch that changes TypeScript. `.claude/agents/builder.md` holds what a builder does beyond `AGENTS.md`: it tests what the change touches and reads its PR's CI to the end. The `pr-reviewer` also reads the PR's last finished run. `scripts/common.mjs` reads a PR's reviews and comments up to three times, and says that it couldn't read them when all three fail. No new decision: 0143 and 0147 already say both rules.
+**Acceptance:**
+- [ ] A test process has no Git identity, with the machine's `HOME` and with an empty one, and `tests/e2e-setup-path.test.mjs` at #809's last commit before its fix fails on a Mac with `GIT_IDENTITY_MISSING`, as it did in CI.
+- [ ] Each of `test`, `test-windows` and `test-macos` typechecks before it runs the suite, held by a test.
+- [ ] The `pre-push` hook refuses a task branch that changes TypeScript and doesn't typecheck, and runs no typecheck for one that changes none.
+- [ ] `builder.md` asks for the tests a change touches and for CI read to its end, and points to `AGENTS.md` for the repo's rules.
+- [ ] `merge-ready` turns green when a read of the reviews fails twice and then answers, and names the failed read, not a missing pass, when it never does.
+- [ ] CC-673 and CC-674 are in 0.24.0's plan. They change no feature, so the roadmap stays as it is.
+- [ ] The full suite passes on the head.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
@@ -601,6 +616,8 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 | Task | Work | Files | When | Status |
 |---|---|---|---|---|
+| CC-673 | The files every PR edits are split, so parallel PRs merge without conflicts | `eval/e2e/lib/`, `build/`, `scripts/`, `spec/`, `src/lib/`, `tests/` | first in 0.24.0, before a second task is started beside it | `todo` |
+| CC-674 | `AGENTS.md` holds only what every agent needs | `AGENTS.md`, `docs/roadmap.md`, `docs/releasing.md`, `.claude/agents/`, a decision | after CC-673, before CC-354 | `todo` |
 | CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head | `todo` |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged | `todo` |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged | author's task |
@@ -608,6 +625,31 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 | CC-598 | A prepared approval is proven before it can apply a change (AR-04) | `spec/`, `src/`, `tests/`, `eval/e2e/` | before enabling the shortcut, starting on #687's branch | `todo` |
 
 **Added by the architecture review (CC-579, 2026-12-16).** CC-598 decides whether the prepared-edit shortcut that CC-565 (#687) implements can be enabled here. CC-354 takes the Spanish part of CC-530 and CC-591.
+
+### CC-673 · The files every PR edits are split, so parallel PRs merge without conflicts · `todo`
+**Release:** 0.24.0
+**Changelog:** Development only: scenarios, task statuses, command lists and the skills copy no longer make parallel changes conflict.
+**Found by:** the retrospective of 0.23.0's build sessions (2026-12-20 to 12-23). 28 PRs took 48 merges of `main`, 78 review passes and 114 CI runs, mostly for conflicts in the same few files. #824 and #825 changed different skills and conflicted only on the `integrity` line of `.agents/skills/snapshot.json`. It waits for 0.24.0 so that the runner doesn't change just before 0.23.0's functional test, and comes first there because Español touches almost every skill.
+**Output:** spec first where a contract changes.
+- **Scenarios:** `eval/e2e/lib/scenarios.mjs` becomes one file per group of scenarios, read from a folder, each scenario with its place in the order.
+- **Task statuses:** a task's status is only in its heading, and the release tables lose their Status column. A check that only the candidate's run can prove is a `**Live-only:**` line on the task's own row, and `scripts/task.mjs` lists them for a release.
+- **The skills copy:** the `integrity` over all skills (spec/skills-delivery.md §2.2) is written when a release is built, and the committed copy goes without it.
+- **Command lists:** the two lists of spec/cli.md §4.1 and `src/lib/command-lists.ts` hold one command per line, in alphabetical order.
+**Acceptance:**
+- [ ] A test merges two branches made from one commit. Each adds a scenario, sets its own task to `done`, adds a live-only line, edits a different skill and adds a command. The merge has no conflict, and every check passes on the result.
+- [ ] The scenarios' ids and their order are the same before and after.
+- [ ] A release's snapshot still carries its `integrity`, and a released snapshot without it or with a wrong one is refused as before.
+- [ ] `task.mjs start`, `set`, `check` and `done` work on the new form, and `build/HISTORY.md` isn't rewritten.
+
+### CC-674 · `AGENTS.md` holds only what every agent needs · `todo`
+**Release:** 0.24.0
+**Changelog:** Development only: the instructions each agent loads are shorter, and the rules for one role live with that role.
+**Found by:** the same retrospective. `AGENTS.md` is about 2,500 words, loaded into every session and every sub-agent. Half of it is process rules that only a builder, a reviewer or the coordinating session uses, and the release table repeats `docs/roadmap.md`.
+**Output:** a short decision for the author to accept, since today's rule has each roadmap decision edit its release's line in `AGENTS.md`. The release table's one home becomes `docs/roadmap.md`, with a pointer that says when to read it. The review and PR rules move to `.claude/agents/builder.md`, `.claude/agents/pr-reviewer.md` and `docs/releasing.md`, each to one place. The lines about who built 0.23.0 (0171, 0173) go once it is released.
+**Acceptance:**
+- [ ] `AGENTS.md` is at most 1,000 words. It keeps the product's purpose, the rule against personal knowledge, where to read for each kind of work, specs as contracts, branches and worktrees, the ban on merging and pushing to `main`, the architecture, the layout and the conventions.
+- [ ] The PR lists each rule that left `AGENTS.md` with the one file that now holds it, or the reason it was dropped.
+- [ ] No script, test or decision still points to a line that moved.
 
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.24.0
