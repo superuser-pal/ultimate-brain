@@ -789,12 +789,6 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] Every test still runs on each system: the parts' test counts add up to the whole suite's.
 - [ ] `merge-ready` is red when any part fails or has not run.
 
-### CC-680 · The moved sections leave the rules block, or the trial ends (0139 §3, 0175) · `todo`
-**Release:** 0.24.0
-**Changelog:** development only: the rules block's Write path and Product files sections live in the one file the writing skills load, or the trial closed with the block kept whole.
-**Output:** the end of CC-500's trial, which needs two things, both linked in this row: `r-write-path` passed on one candidate in Claude Code and in Codex, and the author's yes given after that. With both, the two sections leave `templates/brain/AGENTS.md`, the pointer stays, and the cap and the baseline come down with it (0175). Without either, the block stays whole and this row closes as `dropped` with its evidence.
-**Acceptance:** the pass in both agents and the author's yes are linked before any commit takes text out of the block; the cap is the new size rounded up to the next 50, and the baseline goes down; the test that held the two copies equal holds that each section is in one place; `r-write-path` passes again in both agents on a later candidate; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
-
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.24.0
 **Changelog:** development only: 0.22.0 Español is broken into tasks after its opening scope review.
@@ -818,6 +812,12 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Moved:** from 0.22.0 to 0.24.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10): 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the moved features, and Español follows them; this row's rules are unchanged. Where the row says 0.22.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0.
 **Output:** planning only, from a session the author opens. Raised by the author on 2026-11-27 and kept for its own discussion: how pre-release versions come out (release candidates, previews, the beta's channel and what testers install) and how English and Spanish are managed while both exist (one package with the language setting, 0116 §10's "ideally the same"; the texts of releases before 0.22.0; the Spanish template's upkeep). Read 0106 §1, §5 to §7, 0110 §11, 0116 §8 and §10, and `docs/releasing.md` first, and put the questions to the author with options and a recommendation. The outcome is recorded in this plan, and in a decision if it changes 0106 §5, 0116 §8 or how releases are cut. Until then 0106 §5's rules stand.
 **Acceptance:** each answer is recorded with the author's words; any change to 0106 §5 or to how releases are cut is in a decision with "Amended by" lines; CC-354's row says what it inherits; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
+
+### CC-680 · The moved sections leave the rules block, or the trial ends (0139 §3, 0175) · `todo`
+**Release:** 0.24.0
+**Changelog:** development only: the rules block's Write path and Product files sections live in the one file the writing skills load, or the trial closed with the block kept whole.
+**Output:** the end of CC-500's trial, which needs two things, both linked in this row: `r-write-path` passed on one candidate in Claude Code and in Codex, and the author's yes given after that. With both, the two sections leave `templates/brain/AGENTS.md`, the pointer stays, and the cap and the baseline come down with it (0175). Without either, the block stays whole and this row closes as `dropped` with its evidence.
+**Acceptance:** the pass in both agents and the author's yes are linked before any commit takes text out of the block; the cap is the new size rounded up to the next 50, and the baseline goes down; the test that held the two copies equal holds that each section is in one place; `r-write-path` passes again in both agents on a later candidate; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
 ### CC-598 · A prepared approval is proven before it can apply a change (AR-04) · `todo`
 **Release:** 0.24.0
