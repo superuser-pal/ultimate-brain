@@ -723,7 +723,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] Without `--gateway` the twelve questions are skipped; with it, or named by id, each runs once per agent, and neither a failure nor a skip stops a release.
 - [ ] The timing command prints both medians and the decision, and says "not measured" or "undecided" where a time can't be read or too few sessions count.
 
-### CC-683 · The review findings a user or the functional test would meet are fixed · `in progress`
+### CC-683 · The review findings a user or the functional test would meet are fixed · `done` (#845)
 **Release:** 0.23.0
 **Changelog:** `brain schedule sign-in` hides the whole token however the terminal draws it and saves nothing that looks cut, a Session Document is no longer told it has no sources, and a weekly question answered "not yet" shows a note you write on it afterwards.
 **Found by:** the reviews of 0.23.0's PRs ([#808](https://github.com/superuser-pal/ultimate-brain/issues/808)). The author approved on 2026-12-23 fixing, before the first candidate, only the findings that a user or the functional test would meet; the others stay in #808.
