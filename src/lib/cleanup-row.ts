@@ -28,28 +28,31 @@ function summaryFrom(note: Note, restricted: ReadonlySet<number>): string {
   return plain === "" ? "No summary: it rested on content you excluded." : plain.length > 200 ? `${plain.slice(0, 199)}…` : plain;
 }
 
-export interface CleanupWritten { result: "WRITTEN" | "PENDING_EXISTS" | "NOTHING_TO_CLEAN"; proposal?: string; path?: string; items?: number }
+export interface CleanupWritten { result: "WRITTEN" | "PENDING_EXISTS" | "NOTHING_TO_CLEAN" | "TURNED_DOWN"; proposal?: string; path?: string; items?: number }
 
-export function proposeCleanup(workspace: Workspace, input: string, today: string): CleanupWritten {
+export function proposeCleanup(workspace: Workspace, input: string, today: string, again = false): CleanupWritten {
   const loaded = requireSuppressions(workspace.root);
   const waiting = workspace.notes.find((note) => note.type === "proposal" && note.attributes.status === "pending" && isRecord(note.attributes.cleanup) && note.attributes.cleanup.input === input);
   if (waiting !== undefined) return { result: "PENDING_EXISTS", proposal: waiting.id, path: waiting.path };
   const plan = cleanupPlan(workspace.notes, loaded, input);
+  const asks = (entry: { asked_in?: string; turned_down?: string }): boolean => entry.asked_in === undefined && (again || entry.turned_down === undefined);
   const taken = new Set<string>();
   const fresh = () => { const id = generateItemId(taken); taken.add(id); return id; };
   const items: Array<Record<string, unknown>> = [];
-  for (const entry of plan.notes) if (entry.asked_in === undefined) items.push({ item_id: fresh(), kind: entry.whole ? "independence" : "remove", ref: entry.note, ...(entry.inputs === undefined ? {} : { inputs: entry.inputs }) });
+  for (const entry of plan.notes) if (asks(entry)) items.push({ item_id: fresh(), kind: entry.whole ? "independence" : "remove", ref: entry.note, ...(entry.inputs === undefined ? {} : { inputs: entry.inputs }) });
   const restores = new Set<string>();
-  for (const entry of plan.restore) {
+  for (const entry of plan.restore.filter(asks)) {
     const n = Number(/#¶(\d+):/.exec(entry.passage)?.[1]);
     if (restores.has(`${entry.note}:${n}`)) continue;
     restores.add(`${entry.note}:${n}`);
     items.push({ item_id: fresh(), kind: "restore", ref: entry.note, n });
   }
-  for (const entry of plan.documents) if (entry.asked_in === undefined && !items.some((item) => item.kind !== "restore" && item.ref === entry.note)) items.push({ item_id: fresh(), kind: "independence", ref: entry.note });
+  for (const entry of plan.documents) if (asks(entry) && !items.some((item) => item.kind !== "restore" && item.ref === entry.note)) items.push({ item_id: fresh(), kind: "independence", ref: entry.note });
   if (items.length === 0) {
     const elsewhere = workspace.get([...plan.notes, ...plan.documents].find((entry) => entry.asked_in !== undefined)?.asked_in ?? "");
-    return elsewhere === undefined ? { result: "NOTHING_TO_CLEAN" } : { result: "PENDING_EXISTS", proposal: elsewhere.id, path: elsewhere.path };
+    if (elsewhere !== undefined) return { result: "PENDING_EXISTS", proposal: elsewhere.id, path: elsewhere.path };
+    const refused = workspace.get([...plan.notes, ...plan.restore, ...plan.documents].find((entry) => entry.turned_down !== undefined)?.turned_down ?? "");
+    return refused === undefined ? { result: "NOTHING_TO_CLEAN" } : { result: "TURNED_DOWN", proposal: refused.id, path: refused.path };
   }
   const source = plan.latest_extract ?? inputSources(workspace.notes, input).sort((a, b) => String(b.attributes.captured ?? "").localeCompare(String(a.attributes.captured ?? "")))[0]?.id;
   if (source === undefined) return { result: "NOTHING_TO_CLEAN" };

@@ -682,7 +682,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Acceptance:**
 - [ ] With an older exclusion in the brain, a forgotten email's clean-up holds only its own notes, applies and is reconciled; the older exclusion's notes are byte for byte as they were and still wait for their own clean-up, in the page form too.
 - [ ] On a note resting on both, accepting drops the email's statements only; the other's stay in the file and withheld, even when the user corrects the text, and are never listed as staying.
-- [ ] Two emails forgotten together: each proposal holds its own note, the note resting on both is asked about once, for both, and Remove and Keep each settle both; an email forgotten later asks for itself, and one whose clean-up was turned down is not taken into a later question.
+- [ ] Two emails forgotten together: each proposal holds its own note, the note resting on both is asked about once, for both, and Remove and Keep each settle both; an email forgotten later asks for itself, and one whose clean-up was turned down is not taken into a later question, nor asked again until the user asks for it.
 - [ ] A note with unknown lineage is asked about and stays withheld until every active exclusion is answered.
 - [ ] A note whose only text was excluded applies without `INVALID_RESULT`, and neither its text nor its summary can be read again.
 - [ ] The ingest skill's Google Sheet step gives a mapping and a list the CLI takes from the plan to the record, and the spec's line points to it.

@@ -229,8 +229,8 @@ const frontmatter = async (dir: string, path: string) => parseFrontmatter(await 
 
 type World = Awaited<ReturnType<typeof world>>;
 type Item = { item_id: string; kind: string; ref: string; inputs?: string[] };
-async function propose(w: World, input: string): Promise<{ result: string; proposal: string; path: string; items: Item[] }> {
-  const data = await w.ok(w.run(["source", "cleanup-propose", "--input", input], undefined, LATER));
+async function propose(w: World, input: string, ...more: string[]): Promise<{ result: string; proposal: string; path: string; items: Item[] }> {
+  const data = await w.ok(w.run(["source", "cleanup-propose", "--input", input, ...more], undefined, LATER));
   w.settle();
   return { ...data, items: data.path === undefined ? [] : (await frontmatter(w.dir, data.path)).items };
 }
@@ -412,7 +412,9 @@ test("an email whose clean-up was turned down is not taken into a later email's 
     assert.deepEqual([after.timeline.map((line: { source: string }) => line.source), after.facts, after.lineage_cleared], [[one.id], { role: "role value" }, [OTHER_KEY]]);
     assert.deepEqual([await recordStatus(w.dir, KEY), await recordStatus(w.dir, OTHER_KEY)], [["active"], ["reconciled"]]);
     assert.doesNotMatch(JSON.stringify(await w.read(person.id)), /role value|phone value/);
-    assert.ok((await propose(w, KEY)).items.some((item) => item.ref === person.id), "the user can ask for the first email's clean-up again");
+    const same = await propose(w, KEY);
+    assert.deepEqual([same.result, same.proposal], ["TURNED_DOWN", a.proposal], "it isn't asked again by itself");
+    assert.ok((await propose(w, KEY, "--again")).items.some((item) => item.ref === person.id), "the user can ask for the first email's clean-up again");
   }
 });
 
@@ -446,4 +448,31 @@ test("a clean-up turned down whole also keeps its email out of the question abou
   await w.ok(w.run(["source", "forget", two.id], undefined, LATER));
   w.settle();
   assert.deepEqual((await propose(w, OTHER_KEY)).items.map((item) => [item.ref, item.inputs]), [[later.id, undefined]]);
+});
+
+test("\"take everything from Gmail out\" doesn't ask again about the email whose clean-up was refused (CC-679)", async (context) => {
+  const w = await world(context);
+  const one = await w.pulled(KEY, "gmail", "email", "Zephyrquote at 48,000.\n", "Quote one (email)");
+  const two = await w.pulled(OTHER_KEY, "gmail", "email", "Bramblequote at 51,000.\n", "Quote two (email)");
+  const first = await w.decision("Zephyrquote accepted", [one.id], "We accepted 48,000.\n");
+  const second = await w.decision("Bramblequote accepted", [two.id], "We accepted 51,000.\n");
+  w.settle();
+  await w.ok(w.run(["source", "forget", one.id], undefined, LATER));
+  w.settle();
+  const refused = await propose(w, KEY);
+  await decide(w, refused.proposal, { action: "reject" });
+
+  const all = await w.ok(w.run(["source", "forget", "--from", "gmail"], undefined, AFTER));
+  w.settle();
+  assert.deepEqual([all.forgotten.map((entry: { input: string }) => entry.input), all.already], [[OTHER_KEY], [KEY]]);
+  const head = git(w.dir, "rev-parse", "HEAD");
+  const same = await propose(w, KEY);
+  assert.deepEqual([same.result, same.proposal, git(w.dir, "rev-parse", "HEAD")], ["TURNED_DOWN", refused.proposal, head], "nothing is written");
+  assert.deepEqual((await propose(w, OTHER_KEY)).items.map((item) => item.ref), [second.id]);
+  assert.deepEqual(await w.candidates("Zephyrquote"), [], "what was refused stays withheld");
+  const again = await propose(w, KEY, "--again");
+  assert.deepEqual([again.result, again.items.map((item) => item.ref)], ["WRITTEN", [first.id]]);
+  assert.equal((await propose(w, KEY, "--again")).result, "PENDING_EXISTS");
+  await decide(w, again.proposal);
+  assert.equal((await propose(w, KEY)).result, "NOTHING_TO_CLEAN", "once cleaned, the earlier no is history");
 });

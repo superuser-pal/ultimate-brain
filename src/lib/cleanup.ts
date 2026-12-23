@@ -8,14 +8,14 @@ export interface CleanupNote {
   note: string; path: string; whole: boolean; reason: "passages" | "unmapped text" | "unknown lineage";
   restricted: { line: number; text: string }[]; kept: { line: number; text: string }[];
   restricted_timeline: number[]; restricted_facts: string[];
-  inputs?: string[]; asked_in?: string;
+  inputs?: string[]; asked_in?: string; turned_down?: string;
 }
 export interface CleanupPlan {
   input: string; latest_extract: string | null;
   notes: CleanupNote[];
-  restore: { note: string; line: number; passage: string }[];
+  restore: { note: string; line: number; passage: string; turned_down?: string }[];
   tasks: { task: string; item: string | null; reason: "item no longer selected" | "unknown item" }[];
-  documents: { note: string; sources: string[]; asked_in?: string }[];
+  documents: { note: string; sources: string[]; asked_in?: string; turned_down?: string }[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,7 +25,7 @@ export function itemInputs(item: Record<string, unknown>, input: string): string
 }
 
 type InputsByNote = Map<string, Map<string, string>>;
-interface Asked { elsewhere: InputsByNote; turnedDown: InputsByNote; own: Map<string, string[]>; refused: Set<string> }
+interface Asked { elsewhere: InputsByNote; turnedDown: InputsByNote; own: Map<string, string[]>; refused: Map<string, string>; restores: Map<string, string> }
 
 function record(into: InputsByNote, item: Record<string, unknown>, input: string, proposal: string): void {
   const byInput = into.get(String(item.ref)) ?? new Map<string, string>();
@@ -33,16 +33,19 @@ function record(into: InputsByNote, item: Record<string, unknown>, input: string
   into.set(String(item.ref), byInput);
 }
 
-function askedBefore(notes: readonly Note[], input: string): Asked {
-  const asked: Asked = { elsewhere: new Map(), turnedDown: new Map(), own: new Map(), refused: new Set() };
+function askedBefore(notes: readonly Note[], input: string, version: unknown): Asked {
+  const asked: Asked = { elsewhere: new Map(), turnedDown: new Map(), own: new Map(), refused: new Map(), restores: new Map() };
   for (const { id, type, attributes: a } of notes) {
     if (type !== "proposal" || !isRecord(a.cleanup) || !Array.isArray(a.items)) continue;
     const about = String(a.cleanup.input);
+    const earlierVersion = about === input && a.cleanup.version !== version;
+    if (earlierVersion && a.status !== "pending") continue;
     const refused = a.status === "closed" && isRecord(a.decision) && a.decision.action === "reject";
-    if (refused) asked.refused.add(about);
+    if (refused) asked.refused.set(about, id);
     const rejected = new Set((Array.isArray(a.item_decisions) ? a.item_decisions : []).filter(isRecord).filter((entry) => entry.decision === "reject").map((entry) => entry.item_id));
-    for (const item of a.items.filter(isRecord).filter((entry) => entry.kind !== "restore")) {
-      if (refused || rejected.has(item.item_id)) record(asked.turnedDown, item, about, id);
+    for (const item of a.items.filter(isRecord)) {
+      if (item.kind === "restore") { if (about === input && (refused || rejected.has(item.item_id))) asked.restores.set(`${String(item.ref)}:${String(item.n)}`, id); }
+      else if (refused || rejected.has(item.item_id)) record(asked.turnedDown, item, about, id);
       else if (a.status === "pending" && about === input) asked.own.set(String(item.ref), itemInputs(item, about));
       else if (a.status === "pending") record(asked.elsewhere, item, about, id);
     }
@@ -64,7 +67,7 @@ export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: strin
   const sources = inputSources(notes, input);
   const latest = sources.filter((source) => source.attributes.extract === true && !sources.some((other) => other.attributes.replaces === source.id)).at(-1);
   const result: CleanupPlan = { input, latest_extract: latest?.id ?? null, notes: [], restore: [], tasks: [], documents: [] };
-  const asked = askedBefore(notes, input);
+  const asked = askedBefore(notes, input, latest?.attributes.extract_version);
   const chain = latest === undefined ? [] : chainOf(latest, notes);
   const chainIds = new Set([...chain, ...sources].map((source) => source.id));
   const latestPassages = new Set((Array.isArray(latest?.attributes.passages) ? (latest!.attributes.passages as { n: number; hash: string }[]) : []).map((entry) => `${entry.n}:${entry.hash}`));
@@ -77,6 +80,8 @@ export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: strin
     const inputs = restrictsClaims(restrictionOf(note, context, new Set([input]))) ? forgottenTogether(note, context, input, asked) : [input];
     const restriction = restrictionOf(note, context, new Set(inputs));
     const askedIn = asked.elsewhere.get(note.id)?.get(input);
+    const turnedDown = asked.refused.get(input) ?? asked.turnedDown.get(note.id)?.get(input);
+    const said = { ...(askedIn === undefined ? {} : { asked_in: askedIn }), ...(turnedDown === undefined ? {} : { turned_down: turnedDown }) };
     const lines = note.body.split(/\r?\n/);
     const restricted: CleanupNote["restricted"] = [];
     const kept: CleanupNote["kept"] = [];
@@ -86,13 +91,16 @@ export function cleanupPlan(notes: readonly Note[], loaded: Loaded, input: strin
       const statement = { line: index + 1, text: text.trim().slice(0, 200) };
       if (restriction.lines.has(index)) restricted.push(statement);
       else if (!everyInput.lines.has(index)) kept.push(statement);
-      for (const ref of refs) if (lineageOf(ref[1]!, context.sources) === input && context.awaitingRestore?.has(`${input}|${String(latest?.attributes.transcript_hash)}|${ref[2]}`) && !context.restored?.has(`${input}|${String(latest?.attributes.transcript_hash)}|${ref[2]}|${note.id}`) && latestPassages.has(`${ref[2]}:${ref[3]}`)) result.restore.push({ note: note.id, line: index + 1, passage: `${ref[1]}#¶${ref[2]}:${ref[3]}` });
+      for (const ref of refs) if (lineageOf(ref[1]!, context.sources) === input && context.awaitingRestore?.has(`${input}|${String(latest?.attributes.transcript_hash)}|${ref[2]}`) && !context.restored?.has(`${input}|${String(latest?.attributes.transcript_hash)}|${ref[2]}|${note.id}`) && latestPassages.has(`${ref[2]}:${ref[3]}`)) {
+        const no = asked.refused.get(input) ?? asked.restores.get(`${note.id}:${ref[2]}`);
+        result.restore.push({ note: note.id, line: index + 1, passage: `${ref[1]}#¶${ref[2]}:${ref[3]}`, ...(no === undefined ? {} : { turned_down: no }) });
+      }
     });
     if (restrictsClaims(restriction)) {
-      result.notes.push({ note: note.id, path: note.path, whole: restriction.whole, reason: restriction.whole ? (lineages.includes(null) ? "unknown lineage" : "unmapped text") : "passages", restricted, kept, restricted_timeline: [...restriction.timeline], restricted_facts: [...restriction.facts], ...(inputs.length > 1 ? { inputs } : {}), ...(askedIn === undefined ? {} : { asked_in: askedIn }) });
+      result.notes.push({ note: note.id, path: note.path, whole: restriction.whole, reason: restriction.whole ? (lineages.includes(null) ? "unknown lineage" : "unmapped text") : "passages", restricted, kept, restricted_timeline: [...restriction.timeline], restricted_facts: [...restriction.facts], ...(inputs.length > 1 ? { inputs } : {}), ...said });
     }
     const independent = Array.isArray(note.attributes.lineage_cleared) && note.attributes.lineage_cleared.includes(input);
-    if (note.type === "reference" && !independent && cited.some((id) => chainIds.has(id))) result.documents.push({ note: note.id, sources: cited.filter((id) => chainIds.has(id)), ...(askedIn === undefined ? {} : { asked_in: askedIn }) });
+    if (note.type === "reference" && !independent && cited.some((id) => chainIds.has(id))) result.documents.push({ note: note.id, sources: cited.filter((id) => chainIds.has(id)), ...said });
   }
 
   const selection = (Array.isArray(latest?.attributes.selection) ? latest!.attributes.selection : []) as { id: string; effective: string }[];

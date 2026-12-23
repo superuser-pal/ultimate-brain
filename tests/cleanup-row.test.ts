@@ -199,3 +199,20 @@ test("an input stays unreconciled while a turned-down line rests on it and on a 
   const { applied, result } = await decide(dir, proposed.proposal, { action: "approve", reject: [{ item: items.find((item) => item.ref === created.id)!.item_id }] });
   assert.deepEqual([result.result, result.reconciled], ["applied", undefined], applied.stdout);
 });
+
+test("a page's clean-up turned down is asked again only with --again, until a newer version excludes or brings back something (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { exclude, reinclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await exclude();
+  const propose = async (...more: string[]) => (await run(dir, ["source", "cleanup-propose", "--page", INPUT, ...more])).json.data;
+  const kinds = async (path: string) => (await attributes(dir, path)).items.map((item: { kind: string }) => item.kind);
+  await decide(dir, (await propose()).proposal, { action: "reject" });
+  assert.equal((await propose()).result, "TURNED_DOWN");
+  await reinclude();
+  const newer = await propose();
+  assert.equal(newer.result, "WRITTEN");
+  assert.deepEqual(await kinds(newer.path), ["remove", "restore"]);
+  await decide(dir, newer.proposal, { action: "reject" });
+  assert.equal((await propose()).result, "TURNED_DOWN", "the Restore isn't asked again either");
+  assert.deepEqual(await kinds((await propose("--again")).path), ["remove", "restore"]);
+});
