@@ -11,7 +11,7 @@ const KIND = {
   whole: { name: /^results-([0-9a-f]{16})\.json$/, label: "the whole run's results-<hash>.json" },
   short: { name: /^short-check-([0-9a-f]{16})\.json$/, label: "the short check's short-check-<hash>.json" },
 };
-const conditional = (s) => Boolean(s.setupCopy || s.trial || s.needs);
+const conditional = (s) => Boolean(s.setupCopy || s.trial || s.gateway || s.needs);
 const candidateNumber = (version) => Number(/-rc\.(\d+)$/.exec(version ?? "")?.[1] ?? NaN);
 
 export function checkOf(version) {
