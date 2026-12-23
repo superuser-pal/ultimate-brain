@@ -635,7 +635,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] CI's three test jobs keep their names and end `success`. The full suite is left out only when the same job passed on an earlier commit of the PR and each commit since is no merge and changes only `build/TASKS.md` or `build/HISTORY.md`. Every other case, an unreadable answer from GitHub included, runs it.
 - [ ] The full suite passes without the two files, and the leak check, `pr-format` and the task-row checks run on every head.
 
-### CC-676 · A PR's tests take less time: the suite in parts, macOS on `main` · `in progress`
+### CC-676 · A PR's tests take less time: the suite in parts, macOS on `main` · `done` (#841)
 **Release:** 0.23.0
 **Changelog:** Development only: a PR's tests finish sooner, in parallel parts on Linux and Windows, and macOS runs on `main` and on the PRs that need it, with every test still run.
 **Found by:** 0.23.0's build. On 2026-12-23 `test` took 17 to 28 minutes, `test-windows` 28 to 51 and `test-macos` 52 to 70, and each new head of a PR waited for all three.
