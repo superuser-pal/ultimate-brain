@@ -161,6 +161,12 @@ export function titlesSince(state: WeeklyState | null, now: Date): string {
   return correctionCursor(state, week).checked_on ?? windowOf(state, week, now).from.slice(0, 10);
 }
 
+function lastCurrent(entries: readonly Record<string, unknown>[]): Record<string, unknown> | undefined {
+  const closed = entries.map((entry) => entry.assessment === "contested" ? "still open" : dateOf(entry.until));
+  const onlyClaimed = (index: number): boolean => closed[index] !== null && closed.slice(0, index).some((above) => above !== null && above >= closed[index]!);
+  return entries.filter((_, index) => !onlyClaimed(index)).at(-1);
+}
+
 export function computePlan(input: PlanInput): PlanData {
   const { snapshot, notes, config, state, now } = input;
   const live = snapshot.notion === "live";
@@ -204,7 +210,7 @@ export function computePlan(input: PlanInput): PlanData {
       const learned = dateOf(entry.learned);
       const key = `changed:${note.id}:${entry.field}:${learned}`;
       if (!inWindow(learned, key)) return;
-      const previous = timeline.slice(0, index).filter((other) => other.field === entry.field).at(-1);
+      const previous = lastCurrent(timeline.slice(0, index).filter((other) => other.field === entry.field));
       if (previous === undefined || JSON.stringify(previous.value) === JSON.stringify(entry.value)) return;
       add({ key, kind: "changed", date: learned!, field: entry.field, before: previous.value, after: entry.value, ...fromNote(note) });
     });

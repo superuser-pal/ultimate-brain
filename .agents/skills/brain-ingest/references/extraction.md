@@ -149,7 +149,7 @@ Anything smaller ("send the deck on Friday", "use the blue logo") stays a line i
 ## Facts: change, new, or contradiction
 
 Compare each fact with the loaded notes' current `facts`, as step 5's `brain query --read` returned them (a fact the read left out is not there: it is not compared, proposed against or mentioned):
-- **Same value:** nothing to do, unless the source gives a new last day for it (below).
+- **Same value:** nothing to do, unless the source gives a last day the note's entry doesn't hold: then an `update_fact` with the same value as `after` and that day as `expires` (below).
 - **The minutes state a new value as a change** ("launch moves to February"): `update_fact`, with `after` copied verbatim and `from` = the meeting date (the CLI fills `before`).
 - **No current value:** `update_fact` without `before`. If the field is held only as `contested` entries, the CLI sets `before` to them and the item is asked on its own. Send no `unsure` or `repeat` on it: they are only for folded items.
 - **The minutes disagree without saying it changed** (e.g. "budget is 70k" while the note says 80k and nobody said it was cut): `contradiction`. The user decides which is true.

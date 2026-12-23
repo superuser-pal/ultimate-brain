@@ -234,15 +234,17 @@ test("Knowledge upkeep: a fact that expires this week and a long note changed in
   assert.equal(await readText(root, "knowledge/people/per-3h8w2n6c.md"), before);
 });
 
+const sender = (root: string) => async (command: string[], value: unknown) => {
+  const input = join(dirname(root), "facts.json");
+  await writeFile(input, JSON.stringify(value));
+  const run = await brain([...command, "--input", input, "--brain", root, "--now", NOW, "--json"]);
+  assert.equal(run.code, 0, run.stdout);
+  return run.json.data;
+};
+
 test("Knowledge upkeep: a dated fact written by an ingest, folded into its part or approved as a change passes lint and reaches the weekly line", async (context) => {
   const root = await base(context, [note({ id: "per-3h8w2n6c", type: "person", title: "Lena Ortiz", facts: { role: "Lead" }, timeline: [{ field: "role", value: "Lead", from: "2026-01-01", learned: "2026-01-01", source: "agent:claude-code/2026-01-01", assessment: "accepted" }] })]);
-  const send = async (command: string[], value: unknown) => {
-    const input = join(dirname(root), "facts.json");
-    await writeFile(input, JSON.stringify(value));
-    const run = await brain([...command, "--input", input, "--brain", root, "--now", NOW, "--json"]);
-    assert.equal(run.code, 0, run.stdout);
-    return run.json.data;
-  };
+  const send = sender(root);
   const source = "mtg-5t2k9w4h";
   const org = "org-4d7m2k9x";
   const minutes = "src-6p2v8k4m";
@@ -261,6 +263,48 @@ test("Knowledge upkeep: a dated fact written by an ingest, folded into its part 
   const week = await runWeek(root, live(), NOW);
   assert.equal(week.record!.code, 0, week.record!.stdout);
   assert.match(yourWeek(await readText(root, REPORT)), /- 3 facts expire by 14 Nov: \[Acme\]\([^)]*\) discount \(12 Nov\), \[Lena Ortiz\]\([^)]*\) role \(13 Nov\), \[Pinecrest signage\]\([^)]*\) quote \(14 Nov\)\./);
+});
+
+const LENA = "per-3h8w2n6c";
+const CHECK_IN = "mtg-5t2k9w4h";
+const lead = (over: Record<string, unknown> = {}) => note({ id: LENA, type: "person", title: "Lena Ortiz", facts: { role: "Lead" }, timeline: [{ field: "role", value: "Lead", from: "2026-01-01", learned: "2026-01-01", source: "agent:claude-code/2026-01-01", assessment: "accepted" }], ...over });
+const roleChanges = async (root: string) => (await plan(root, live(), NOW)).json.data.changes.filter((change: { kind: string }) => change.kind === "changed").map((change: { before: unknown; after: unknown }) => [change.before, change.after]);
+
+test("a settled dispute is a change only when the value held before it changed; so is a value of yours", async (context) => {
+  const settle = async (kind: string, after: string, decision: Record<string, unknown> = { action: "approve" }) => {
+    const root = await base(context, [lead(), meeting(CHECK_IN, "Acme check-in", "2026-11-08"), meeting("mtg-6t2k9w4h", "Acme follow-up", "2026-11-09")]);
+    const send = sender(root);
+    const propose = async (fields: Record<string, unknown>, source: string, how: Record<string, unknown>) => {
+      const { created } = await send(["proposal", "new"], { proposals: [{ title: "Lena Ortiz role", target: LENA, field: "role", why: "Said in the meeting.", source, passages: [source], ...fields }] });
+      const { decisions } = await send(["apply"], { decisions: [{ proposal: created[0].id, decided_at: NOW, decided_by: "chat", ...how }] });
+      assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
+    };
+    if (kind === "dispute") {
+      await propose({ kind: "contradiction", after: "Director" }, CHECK_IN, { action: "approve" });
+      assert.deepEqual(await roleChanges(root), [], "a dispute not settled yet is no change");
+    }
+    await propose({ kind: "update_fact", after }, "mtg-6t2k9w4h", decision);
+    return roleChanges(root);
+  };
+  assert.deepEqual(await settle("dispute", "Director"), [["Lead", "Director"]], "settled on the newer claim");
+  assert.deepEqual(await settle("dispute", "Lead"), [], "settled on the older claim, the value held before");
+  assert.deepEqual(await settle("dispute", "Owner"), [["Lead", "Owner"]], "settled on a third value");
+  assert.deepEqual(await settle("update", "Director"), [["Lead", "Director"]]);
+  assert.deepEqual(await settle("update", "Director", { action: "fix", note: "she is the owner", fixes: [{ value: "Owner" }] }), [["Lead", "Owner"]], "the refused value was never current");
+});
+
+test("a fix on a folded dated fact keeps the source's end date off your value", async (context) => {
+  for (const [value, expires] of [["900 EUR", "2026-11-14"], ["950 EUR", undefined]] as const) {
+    const root = await base(context, [meeting(CHECK_IN, "Acme check-in", "2026-11-08")]);
+    const send = sender(root);
+    const { created } = await send(["proposal", "new"], { proposals: [{ kind: "update_fact", title: "Pinecrest signage quote: 900 EUR, until 14 Nov 2026", target: "prj-9x4t1b7e", field: "quote", after: "900 EUR", expires: "2026-11-14", why: "The quote holds until 14 November.", source: CHECK_IN, passages: [CHECK_IN] }, { kind: "review_notes", source: CHECK_IN, notes: [] }] });
+    assert.equal(created.length, 1, "the fact is folded into its part");
+    const { decisions } = await send(["apply"], { decisions: [{ proposal: created[0].id, decided_at: NOW, decided_by: "chat", action: "fix", note: "the quote", fixes: [{ change: 0, value }] }] });
+    assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
+    const { data } = (await brain(["query", "--read", "prj-9x4t1b7e", "--brain", root, "--json"])).json;
+    const entry = data.notes[0].frontmatter.timeline.find((item: { field: string; value: string }) => item.field === "quote" && item.value === value);
+    assert.equal(entry.expires, expires);
+  }
 });
 
 test("a fact renewed with the same value and a later date moves its notice and is no change in Highlights", async (context) => {

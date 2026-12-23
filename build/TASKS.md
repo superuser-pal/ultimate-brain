@@ -643,7 +643,7 @@ It covers every row of this release and the review's findings to date. It also r
 - **Recall in connected mode:** it reads the Factory starter's `TASKS.md` with the pattern `factory read` uses, as 0117 §3 says. spec/linked-repos.md §7.2 had departed from that accepted decision; it and spec/memory.md §5.1 now follow it.
 **Acceptance:**
 - [ ] A test writes a dated fact three ways (a new note, a new fact folded into its part, an approved change), lints the brain without an error and reads the three in the weekly line.
-- [ ] A value the user gives instead of the source's takes no `expires`; the same value with a later day moves the notice and is no change in Highlights.
+- [ ] A value the user gives instead of the source's takes no `expires`; the same value with a later day moves the notice and is no change in Highlights. A dispute settled on the newer claim still shows as "Changed", from the value held before it; settled on that earlier value, it is no change.
 - [ ] `expires` is refused on any other kind of proposal and when it isn't a full date, and a held proposal is listed without it.
 - [ ] The weekly line of a due expectation reads right with any wording of its question, and shows the check.
 - [ ] In connected mode, `brain recall --pack` on a Factory starter's folder shows its open tasks and their Stopped lines from `TASKS.md`; a connected folder without that file, or without the starter, gives no work items, as before.

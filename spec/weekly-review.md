@@ -164,7 +164,7 @@ Each candidate has a `kind`, a `ref` (a note id or a Notion task page id), a `da
 | Kind (label) | A change in the window | Weight |
 |---|---|---|
 | `decided` (Decided:) | a decision note whose `created` or `date` is in the window, or one superseded in it (its `supersede` proposal applied in the window) | 4 |
-| `changed` (Changed:) | a timeline entry with `assessment: accepted` and `learned` in the window, on a field whose entry before it held another value: a fact that changed, not a first value, and not the same value with a new `expires` (schema §5) | 3 |
+| `changed` (Changed:) | a timeline entry with `assessment: accepted` and `learned` in the window, on a field whose **value before it** was another: a fact that changed, not a first value. The value before it is that of the last earlier entry of the field that was current. An earlier entry was only a claim, never current, when an entry above it for the field was still open as long as it was: closed on the same day or later, or still `contested` (what a settled dispute, or a value of yours given instead of the source's, leaves; schema §11.2). So a dispute settled on the newer claim is a change from the value held before the dispute; one settled on the value held before is no change; and neither is a renewal, the same current value with a later `expires` (schema §5) | 3 |
 | `open` (Open:) | a question note created in the window | 2 |
 | `answered` (Answered:) | a question whose `answer` was set in the window (its `answer` proposal applied) | 2 |
 | `next` (Next:) | an open task created in the window, or due within 7 days of `as_of` (live only) | 1 |
