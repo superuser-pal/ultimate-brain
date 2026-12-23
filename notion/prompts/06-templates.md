@@ -56,6 +56,8 @@ Create a default page template for each database below. Each item "Heading: data
 [Factories]   First a toggle heading 2 "Overview" containing one empty paragraph.
 [Factories] [Tasks]   "What should happen next here?": a Board of Tasks grouped by Status, where Factory is this page and (Last edited time is within the past month, or Status is not Done and Status is not Won't Do), sorted Due ascending, showing Name, Due, Project.
 [Factories]   Then a toggle "My notes".
+[Tasks] - Tasks, a template named "For the brain" (not the default; Agent Brain, Status To Do; decision 0133 §7):
+[Tasks]   A heading 3 "What I want" with one empty paragraph under it, then a heading 3 "Done when" with one empty paragraph under it.
 - Inbox, a second template named "Voice note" (not the default; Brain Status New, Kind Capture; decision 0055, notion/voice-format.md):
   A gray callout: "All subjects included unless marked Meeting only. Mark Ready to confirm. Creating the summary never creates a task." followed by a gray line "Record with your phone or Notion, paste the transcript into the Transcript toggle, then ask Notion Brain Assistant: Voice summary."
   A heading 2 "[s1] Voice note", the line "Selection: Use in brain", and three heading 3s "Highlights", "Commitments", "Ideas to explore", each empty.

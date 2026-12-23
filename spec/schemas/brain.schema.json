@@ -79,7 +79,8 @@
               "type": "integer",
               "minimum": 1,
               "default": 10
-            }
+            },
+            "max_usd": { "description": "The scheduled catch-up's hard ceiling with Claude Code, claude -p --max-budget-usd (0.23.0, cli.md §5.21.13). Absent: no ceiling.", "type": "number", "exclusiveMinimum": 0 }
           }
         },
         "weekly": {
@@ -587,6 +588,10 @@
                   "type": "string",
                   "description": "The Tasks database's Document asked checkbox, ticked by the Keep as document button (decision 0100, schema.md §12). Empty or absent: the database has none, and a task is kept as a document only when you ask in the session."
                 },
+                "agent": {
+                  "type": "string",
+                  "description": "The Tasks database's Agent select, whose option Brain marks a task for the brain (decision 0133 §7, schema.md §12). Empty or absent: the database has none, and tasks for the brain are off."
+                },
                 "factory": {
                   "type": "string",
                   "description": "The Tasks database's relation to Factories (decision 0113 §3, schema.md §12). Empty or absent: the database has none, and no work can be connected to a Factory."
@@ -681,7 +686,8 @@
           "additionalProperties": false,
           "properties": {
             "at": { "description": "Local times, 24-hour HH:MM, sorted, without repeats.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" } },
-            "days": { "description": "Days of the week, mon to sun in that order; absent: every day.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } }
+            "days": { "description": "Days of the week, mon to sun in that order; absent: every day.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
+            "model": { "description": "This job's own model, a full id of the agent's models (0.23.0, cli.md §5.21.13); absent: the schedule's model.", "type": "string", "pattern": "^[a-z0-9][a-z0-9.\\-]*$" }
           }
         }
       ]

@@ -1312,6 +1312,7 @@ export function renderTasks(brain: Workspace, targetId: string | undefined, inpu
   const tasks = input.items.map((item, index) => {
     if (!isRecord(item) || typeof item.title !== "string" || item.title === "") throw new BrainError("INPUT_INVALID", "each task needs a title");
     if (item.factory !== undefined) throw new BrainError("INPUT_INVALID", "only a task from a chat names a Factory", [{ pointer: `/items/${index}/factory`, message: "is only allowed with --direct" }]);
+    if (item.agent !== undefined) throw new BrainError("INPUT_INVALID", "only a task from a chat is a task for the brain", [{ pointer: `/items/${index}/agent`, message: "is only allowed with --direct" }]);
     const followUp = item.follow_up;
     if (followUp !== undefined) checkFollowUp(workspace, target, item, index, followUps);
     const projects = taskProjects(workspace, sourceMode ? undefined : target, item.projects, index);
@@ -1382,11 +1383,13 @@ function renderDirectTasks(workspace: Workspace, items: unknown[]): TaskPayloads
       area = note.id;
     }
     const factory = item.factory === undefined ? undefined : taskFactory(workspace, config, item.factory, index);
+    const forBrain = item.agent === undefined ? false : taskForBrain(config, item.agent, waiting, index);
     const projects = taskProjects(workspace, undefined, item.projects, index);
     const properties: Record<string, unknown> = {}; const pending_relations: Array<Record<string, unknown>> = [];
     const put = (key: string, type: string, value: unknown) => { const name = config.properties[key]; if (typeof name === "string" && name !== "") properties[name] = { type, value }; };
     put("title", "title", item.title); put("status", config.status_type, waiting ? config.waiting_on_status : config.new_task_status);
     if (item.due !== undefined) put("due", "date", dateOutput(item.due));
+    if (forBrain) put("agent", "select", BRAIN_AGENT);
     putOwner(workspace, put, config, item, index, waiting, waiting, pending_relations, warnings);
     const projectProperty = config.properties.project;
     if (typeof projectProperty === "string" && projectProperty !== "") {
@@ -1399,6 +1402,16 @@ function renderDirectTasks(workspace: Workspace, items: unknown[]): TaskPayloads
     return { database_id: config.database, properties, pending_relations };
   });
   return { items: tasks, warnings };
+}
+
+const BRAIN_AGENT = "Brain";
+
+function taskForBrain(config: { properties: Record<string, string> }, value: unknown, waiting: boolean, index: number): true {
+  const refuse = (message: string): never => { throw new BrainError("INPUT_INVALID", message, [{ pointer: `/items/${index}/agent`, message }]); };
+  if (value !== "brain") refuse("agent is \"brain\", or absent");
+  if (typeof config.properties.agent !== "string" || config.properties.agent === "") refuse("notion.tasks.properties.agent has no mapping: tasks for the brain are off");
+  if (waiting) refuse("a task for the brain is never a Waiting On task");
+  return true;
 }
 
 function taskFactory(workspace: Workspace, config: { properties: Record<string, string> }, value: unknown, index: number): Factory {

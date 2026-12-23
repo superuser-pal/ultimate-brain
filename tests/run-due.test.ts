@@ -414,7 +414,7 @@ test("only the latest missed slot is caught up, and none before the job was boun
 
 test("a sign-in failure is one keyed problem in Claude Code and Codex, withdrawn by the next good run; a found-nothing run reads as ran", async (context) => {
   for (const [agentName, answer, message] of [
-    ["claude", { code: 1, stderr: "Not logged in · Please run /login" }, "Scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set."],
+    ["claude", { code: 1, stderr: "Not logged in · Please run /login" }, "Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in."],
     ["codex", { code: 1, stderr: "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses" }, "Scheduled runs can't sign in to Codex: run codex login."],
   ] as const) {
     const w = await world(context, { agent: agentName });

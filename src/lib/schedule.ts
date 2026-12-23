@@ -23,12 +23,18 @@ export interface Slot {
   days: Day[] | null;
 }
 
+export interface StoredSlot {
+  at: string[];
+  days?: Day[];
+  model?: string;
+}
+
 export interface ScheduleObject {
   runner?: "system";
   agent: Agent;
   model: string;
-  catch_up?: { at: string[]; days?: Day[] } | "off";
-  weekly_review?: { at: string[]; days?: Day[] } | "off";
+  catch_up?: StoredSlot | "off";
+  weekly_review?: StoredSlot | "off";
   pauses?: Array<{ since: string; until: string | null }>;
   token?: "claude-token";
 }
@@ -74,8 +80,20 @@ export function slotOf(setting: ReturnType<typeof scheduleSetting>, job: Job): S
   return { at: [...value.at], days: Array.isArray(value.days) ? [...value.days] : null };
 }
 
-export function storedSlot(slot: Slot): { at: string[]; days?: Day[] } {
-  return slot.days === null ? { at: slot.at } : { at: slot.at, days: slot.days };
+export function storedSlot(slot: Slot, model?: string | null): StoredSlot {
+  const out: StoredSlot = slot.days === null ? { at: slot.at } : { at: slot.at, days: slot.days };
+  if (model !== undefined && model !== null) out.model = model;
+  return out;
+}
+
+export function ownModelOf(setting: ReturnType<typeof scheduleSetting>, job: Job): string | null {
+  if (setting === null || typeof setting === "string") return null;
+  const value = setting[JOBS[job].key];
+  return isRecord(value) && typeof value.model === "string" ? value.model : null;
+}
+
+export function jobModel(setting: ScheduleObject, job: Job): string {
+  return ownModelOf(setting, job) ?? setting.model;
 }
 
 export function entryMatches(entry: AnyEntry | null, setting: ReturnType<typeof scheduleSetting>): boolean | null {

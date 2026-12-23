@@ -558,7 +558,9 @@ test("schedule install weekly-review: Monday 08:00 by default, its budget cap ke
   assert.equal(capped.code, 0, JSON.stringify(capped.json));
   const config = JSON.parse(await readFile(join(root, "brain.json"), "utf8"));
   assert.deepEqual([config.settings.weekly.max_usd, config.settings.schedule.weekly_review], [1.5, { at: ["07:30"], days: ["sun"] }]);
-  assert.equal((await schedule(root, ["install", "catch-up", "--model", "claude-sonnet-5-5", "--max-budget-usd", "2"], env, home)).json.error.code, "USAGE");
+  assert.equal((await schedule(root, ["install", "catch-up", "--model", "claude-sonnet-5-5", "--max-budget-usd", "2"], env, home)).code, 0);
+  const ceilings = JSON.parse(await readFile(join(root, "brain.json"), "utf8")).settings;
+  assert.deepEqual([ceilings.unattended.max_usd, ceilings.weekly.max_usd], [2, 1.5]);
   assert.equal((await schedule(root, ["install", "weekly-review", "--model", "claude-sonnet-5-5", "--max-budget-usd", "0"], env, home)).json.error.code, "USAGE");
 
   const linux = await scheduleEnv(context, "linux");
