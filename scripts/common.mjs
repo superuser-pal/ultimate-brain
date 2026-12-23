@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 export const ROOT = process.env.UB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const MAX_OUTPUT = 64 * 1024 * 1024;
+const READ_TRIES = 3;
+const READ_RETRY_MS = Number(process.env.UB_READ_RETRY_MS ?? 2000);
 
 export function command(command, args, options = {}) {
   return String(execFileSync(command, args, { cwd: ROOT, encoding: "utf8", maxBuffer: MAX_OUTPUT, stdio: ["ignore", "pipe", "pipe"], ...options }) ?? "").trim();
@@ -159,21 +161,33 @@ export function reviewersFor(author) {
   return author === "codex" ? [] : ["Codex", "Claude reviewer"];
 }
 
-export function hasOtherAgentPass(repo, pr, head, author) {
-  const endpoint = [`repos/${repo}/pulls/${pr}/reviews`, `repos/${repo}/issues/${pr}/comments`];
-  const verdict = new RegExp(`^Review \\((?:${reviewersFor(author).join("|")})\\): pass at ([0-9a-f]{7,})\\b`, "i");
-  return endpoint.some((path) => {
+function readList(path) {
+  let message;
+  for (let attempt = 1; attempt <= READ_TRIES; attempt++) {
+    if (attempt > 1) sleep(READ_RETRY_MS);
     const result = tryCommand("gh", ["api", path, "--paginate", "--slurp"]);
-    if (!result.ok) return false;
-    try {
-      return JSON.parse(result.stdout).flat().some((item) => {
-        const match = verdict.exec(item.body ?? "");
-        return item.user?.login?.toLowerCase() === repo.split("/")[0].toLowerCase() && match !== null && head.toLowerCase().startsWith(match[1].toLowerCase());
-      });
-    } catch {
-      return false;
-    }
-  });
+    if (!result.ok) { message = result.message; continue; }
+    try { return { ok: true, items: JSON.parse(result.stdout).flat() }; }
+    catch { message = "GitHub's answer is not JSON"; }
+  }
+  return { ok: false, message };
+}
+
+function passProblem(repo, pr, head, author) {
+  const reviewers = reviewersFor(author).join("|");
+  const verdict = new RegExp(`^Review \\((?:${reviewers})\\): pass at ([0-9a-f]{7,})\\b`, "i");
+  const isPass = (item) => {
+    const match = verdict.exec(item.body ?? "");
+    return item.user?.login?.toLowerCase() === repo.split("/")[0].toLowerCase() && match !== null && head.toLowerCase().startsWith(match[1].toLowerCase());
+  };
+  let unread;
+  for (const path of [`repos/${repo}/pulls/${pr}/reviews`, `repos/${repo}/issues/${pr}/comments`]) {
+    const list = readList(path);
+    if (list.ok && list.items.some(isPass)) return undefined;
+    if (!list.ok) unread ??= list.message;
+  }
+  if (unread !== undefined) return `cannot read the PR's reviews and comments: ${unread}`;
+  return `no pass from the other agent (${reviewersFor(author).join(" or ")}) at ${String(head).slice(0, 7)}`;
 }
 
 export function sleep(ms) {
@@ -199,8 +213,9 @@ export function readinessProblems(repo, pr, details, { skipPass = false } = {}) 
     else if (task?.status !== "done" || !donePrNumbers(task.suffix)?.includes(Number(pr))) {
       problems.push(`${branch[2]} is ${task === undefined ? "missing" : `\`${task.status}\`${task.suffix}`}, not \`done\` (#${pr})`);
     }
-    if (!skipPass && reviewersFor(branch[1]).length > 0 && !hasOtherAgentPass(repo, pr, details.headRefOid, branch[1])) {
-      problems.push(`no pass from the other agent (${reviewersFor(branch[1]).join(" or ")}) at ${String(details.headRefOid).slice(0, 7)}`);
+    if (!skipPass && reviewersFor(branch[1]).length > 0) {
+      const pass = passProblem(repo, pr, details.headRefOid, branch[1]);
+      if (pass !== undefined) problems.push(pass);
     }
   }
   return problems;

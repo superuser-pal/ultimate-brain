@@ -226,6 +226,25 @@ test("merge-ready is green on a codex/ PR with no verdict and red on a claude/ P
   assert.match(status({ review: '[[{"user":{"login":"owner"},"body":"Review (Claude reviewer): pass at abcdef0"}]]', task: claudeTask, branch: "claude/CC-1-one" }), /^state=success$/m);
 });
 
+test("merge-ready reads the reviews again when GitHub fails, and never calls an unread list a missing pass (CC-672)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const status = (failures, answer) => {
+    const gh = join(mergeReadyPath(root, { review: '[[{"user":{"login":"owner"},"body":"Review (Claude reviewer): pass at abcdef0"}]]', task: claudeTask, branch: "claude/CC-1-one" }).split(":")[0], "gh");
+    const seen = join(root, "seen");
+    writeFileSync(seen, "");
+    const path = fakeCommands(root, { gh: `if [ "$2" = repos/owner/repo/pulls/12/reviews ] && [ "$(wc -l < '${seen}')" -lt ${failures} ]; then echo x >> '${seen}'; ${answer}; fi\nexec '${gh}' "$@"` });
+    const result = run("merge-ready.mjs", ["12"], { root, env: { PATH: path, UB_READ_RETRY_MS: "1" } });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(join(root, "status"), "utf8");
+  };
+  for (const answer of ["echo 'HTTP 502: Bad Gateway' >&2; exit 1", "printf '<html>'; exit 0"]) assert.match(status(2, answer), /^state=success$/m, answer);
+  const failed = status(9, "echo 'HTTP 502: Bad Gateway' >&2; exit 1");
+  assert.match(failed, /^state=failure$/m);
+  assert.match(failed, /^description=cannot read the PR's reviews and comments: HTTP 502: Bad Gateway$/m);
+  assert.doesNotMatch(failed, /no pass/);
+});
+
 test("merge dry-run accepts a user review override with a warning", (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
