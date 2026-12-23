@@ -254,6 +254,7 @@ Module: Tasks.
 | Keep | `keep` | Button | You | you |  |
 | Document asked | `document_asked` | Checkbox | You | you, the brain |  |
 | Factory | `factory` | Relation → Factories | You | you, the brain | Factories |
+| Agent | `agent` | Select: Brain | You | you, the brain |  |
 | Last edited time | `last_edited_time` | Last edited time | System | Notion |  |
 
 ## Meetings (`meetings`)

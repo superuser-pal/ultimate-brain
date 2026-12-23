@@ -11,7 +11,7 @@
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-473b29bf4e625dfe90cff0c112342b45aee79870adcfd2dfacc9a00452190f00",
+  "integrity": "sha256-f72099339893650492523eb9be19d613f130bd3a58ca6381d45cc164c1c0115d",
   "skills": [
     {
       "name": "brain-apply",
@@ -92,8 +92,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "1b6d54c81e713d84e5caf4f091f36b5c7b74cbe5ca37313950d6290b78a24cf0",
-          "bytes": 21108
+          "sha256": "25a5b37dfa24f08e1f8ff33edb17e56196bc06930b9890b0fc2e8a05f87dc8a6",
+          "bytes": 21653
         },
         {
           "path": "references/databases.md",
@@ -102,8 +102,8 @@
         },
         {
           "path": "references/modules.md",
-          "sha256": "9e342c052448d93a5b6d01c3d2fdcd75a58f83782e830208fddac72577de0129",
-          "bytes": 5853
+          "sha256": "475ffb627cf740136c8a76a02394522ed89d65baa480870253a8c118ac99d5e3",
+          "bytes": 6729
         }
       ]
     },
@@ -551,8 +551,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "ec7e7963d4989e9eb430c03d40284a71ef27963a26bb186de348a6c69abdde67",
-          "bytes": 14434
+          "sha256": "71d0273a2e1fe2d8a89354aa25de2a6e38d1cc42262e4d5d822389b34f859c3b",
+          "bytes": 14788
         },
         {
           "path": "references/answers.md",
@@ -578,6 +578,11 @@
           "path": "references/snapshot.md",
           "sha256": "56bd1c4b956b38e5118e016feef80985c063c04d55b99c427d1a88dc831710ae",
           "bytes": 6861
+        },
+        {
+          "path": "references/tasks-for-the-brain.md",
+          "sha256": "95a8129c71b817ba09c54a56f111032d7169d1fed89ba6121226ccfee72902d2",
+          "bytes": 5483
         },
         {
           "path": "references/where-things-go.md",

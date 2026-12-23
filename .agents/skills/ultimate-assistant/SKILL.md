@@ -1,6 +1,6 @@
 ---
 name: ultimate-assistant
-description: Review the structure of the user's work (Areas, Domains, Projects and Tasks), place what the user talks through, and run Notion Brain Assistant's skills by name. Use when the user says "review my projects", "what's stalled?", "anything misplaced?", "place them", "review again", asks for something to be put in its place ("add a task…", "save this plan"), talks through their work, says "move these notes to …", or asks for one of those skills ("prep my 3pm", "what's due today", "tidy that capture"). Finds what is overdue, stalled, misplaced or duplicated, recommends a change for each, and applies a yes, leaves a pending proposal ("propose 5"), or remembers a skip. Places a ramble (tasks, projects, goals, people, captures) after a yes, moves notes to another Area on one yes, and guides setup's seeding. With "report only" in the request it only reports and changes nothing.
+description: Review the structure of the user's work (Areas, Domains, Projects and Tasks), place what the user talks through, and run Notion Brain Assistant's skills by name. Use when the user says "review my projects", "what's stalled?", "anything misplaced?", "place them", "review again", asks for something to be put in its place ("add a task…", "save this plan"), says "your tasks", talks through their work, says "move these notes to …", or asks for one of those skills ("prep my 3pm", "what's due today", "tidy that capture"). Finds what is overdue, stalled, misplaced or duplicated, recommends a change for each, and applies a yes, leaves a pending proposal ("propose 5"), or remembers a skip. Places a ramble (tasks, projects, goals, people, captures) after a yes, moves notes to another Area on one yes, and guides setup's seeding. With "report only" in the request it only reports and changes nothing.
 ---
 
 # Ultimate Assistant
@@ -16,6 +16,10 @@ When the user asks for one of Notion Brain Assistant's skills ("prep my 3pm", "w
 ## Where things go
 
 A request to put something in its place ("add a task to call Sam Friday", "save this plan"), something the user settles in conversation, or a plan to save is not a review: follow [references/where-things-go.md](references/where-things-go.md), in the main session, with no report. Several things at once are a ramble (step 7).
+
+## Tasks for the brain
+
+In an attended session in the brain folder, after your first reply, check once for the tasks the user gave you (Agent Brain), list them, and take one to Done with the user: [references/tasks-for-the-brain.md](references/tasks-for-the-brain.md). So does "your tasks". Never in a sub-agent or an unattended run.
 
 ## Which run this is
 

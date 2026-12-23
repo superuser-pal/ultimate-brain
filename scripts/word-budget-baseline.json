@@ -1,5 +1,5 @@
 {
-  "block": 2780,
+  "block": 2823,
   "operations": [
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
@@ -9,7 +9,7 @@
     {
       "operation": "connect the brain to Notion, or turn a module on or off",
       "skill": "brain-connect-notion",
-      "words": 3278
+      "words": 3352
     },
     {
       "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
@@ -57,14 +57,14 @@
       "words": 1072
     },
     {
-      "operation": "put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once",
+      "operation": "put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once; list and do their tasks for the brain",
       "skill": "ultimate-assistant",
-      "words": 2267
+      "words": 2321
     },
     {
       "operation": "review the structure of your work: what's overdue, stalled, missing a next step or misplaced",
       "skill": "ultimate-assistant",
-      "words": 2267
+      "words": 2321
     },
     {
       "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",
