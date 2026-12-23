@@ -695,6 +695,18 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] A note whose only text was excluded applies without `INVALID_RESULT`, and neither its text nor its summary can be read again.
 - [ ] The ingest skill's Google Sheet step gives a mapping and a list the CLI takes from the plan to the record, and the spec's line points to it.
 
+### CC-681 · A refreshed report about a person or an organisation can be accepted · `done` (#842)
+**Release:** 0.23.0
+**Changelog:** The Refresh report button now works on a report about a person or an organisation: the proposed text keeps that report's own headings, so your brain takes it in after Accept.
+**Found by:** the second look at the PRs Codex built for 0.23.0 ([#834](https://github.com/superuser-pal/ultimate-brain/issues/834), 2026-12-23). The Refresh report prompt always asked for the six general sections, while the acceptance check wants the sections of the report's `subject` (spec/schema.md §16.4), so the refreshed text waited with `INVALID_REPORT_SHAPE`.
+**Output:** the prompt in notion/brain-assistant.md keeps the headings the open report has, in their order, dates the text under the first one, and asks for a timeline's order only where there is a Timeline. An existing space gets it from migration 0034, 0.23.0's one migration, as its new Part C. spec/cli/sync-accepted-wording.md, docs/notion-space-design.md and the ingest skill no longer say that every report has six sections. The check in `src/` is unchanged.
+**Design evidence:** no new command, property, database or question. The user's steps are the same (Refresh report, replace, Accept), on macOS and Windows; without Notion credits, Claude Code and Codex run the same text from the installed copy.
+**Acceptance:**
+- [ ] For a general report, a person's and an organisation's, a test builds the refresh as the prompt says, and `sync plan` and `sync apply` take it in; the person's and the organisation's fail on the earlier prompt. Another kind's sections still wait with `INVALID_REPORT_SHAPE`.
+- [ ] The prompt puts the date under the first heading and nothing above it, and names a section only some reports have under a condition.
+- [ ] Migration 0034's Part C replaces the skill page's text in both layouts, tells the new text from the old, and has its undo, its read-back and its Verify lines.
+- [ ] The accepted-wording spec and the ingest skill say that a report's sections follow its subject, and `.agents/skills/` is rebuilt from `brain/`.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
