@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { setUpgradeHooksForTests } from "../src/commands/upgrade.ts";
+import { PRODUCT_FILES } from "../src/lib/skills.ts";
 import { gitContext, headBytes, ignoredPaths } from "../src/lib/upgrade-git.ts";
 import { brain, initCopy } from "./helpers.ts";
 
@@ -264,6 +265,19 @@ test("upgrade refuses BRAIN_CHANGED when the brain changes between planning and 
   assert.equal(result.json.error.code, "BRAIN_CHANGED", result.stdout);
   assert.equal(result.json.error.message, "The brain changed while the upgrade was planning (late.txt). Nothing was written; run brain upgrade again.");
   assert.ok(!existsSync(join(target, SKILL)));
+
+  await rm(join(target, "late.txt"));
+  for (const path of PRODUCT_FILES) {
+    const before = await readFile(join(target, path));
+    await git(target, ["update-index", "--assume-unchanged", path]);
+    setUpgradeHooksForTests({ afterPlanning: async () => { await writeFile(join(target, path), "edited while planning\n"); } });
+    const late = await run(home, target);
+    assert.equal(late.json.error?.code, "BRAIN_CHANGED", `${path}: ${late.stdout}`);
+    assert.ok(late.json.error.message.includes(`(${path})`), late.json.error.message);
+    assert.equal(await readFile(join(target, path), "utf8"), "edited while planning\n");
+    await writeFile(join(target, path), before);
+    await git(target, ["update-index", "--no-assume-unchanged", path]);
+  }
 
   setUpgradeHooksForTests({ afterPlanning: async () => { await writeFile(join(target, "knowledge/references/draft-pricing.md"), "---\nid: ref-4h7k2m9q\ntype: reference\ntitle: P\nsummary: D.\nlifecycle: draft\n---\nNew.\n"); } });
   const edited = await run(home, target);
