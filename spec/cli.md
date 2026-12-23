@@ -272,7 +272,7 @@ Failure:
 | `SKILL_TREES_DIFFER` | 4 | `skills own`: the two trees hold different edits, or two folders have the name; the message says how to choose (§5.52; 0.21.0) |
 | `SKILL_VERSION_MOVED` | 4 | `skills looked`: the package has another version of the skill than the one named (§5.52; 0.21.0) |
 | `SKILL_NOT_COMMITTED` | 5 | `skills product`: your version isn't all in Git, so it would be lost (§5.52; 0.21.0) |
-| `SKILL_EDITED` | 5 | `skills check`: the commit changes a product skill or sub-agent; `details` lists `{ path, skill }`; the brain's pre-commit hook stops the commit (§5.52.2; 0.21.0) |
+| `SKILL_EDITED` | 5 | `skills check`: the commit changes a product skill, sub-agent or, from 0.23.0, the write path's file; `details` lists `{ path, skill }`; the brain's pre-commit hook stops the commit (§5.52.2; 0.21.0) |
 | `MIGRATION_RECORD_INVALID` | 5 | `migration`: the record of a Notion migration is there and can't be read; nothing is written over it (§5.53; 0.21.0) |
 | `INTERNAL` | 10 | unexpected failure |
 
