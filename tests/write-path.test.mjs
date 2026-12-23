@@ -9,8 +9,8 @@ const root = resolve(import.meta.dirname, "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8").replaceAll("\r\n", "\n");
 const FILE = ".agents/write-path.md";
 const MOVED = ["## Write path", "## Product files and findings"];
-const ELSEWHERE = ["brain-howto", "brain-workflow", "brain-workflow-adopt"];
-const THROUGH_REFERENCES = { "brain-query": ["memory.md", "report.md"] };
+const NO_WRITE = ["brain-howto", "brain-workflow-adopt"];
+const THROUGH_REFERENCES = { "brain-query": ["memory.md", "report.md"], "brain-workflow": ["notion.md", "setup.md", "factory.md"] };
 
 const block = /<!-- ultimate-brain:rules:start\b[^>]*-->\n([\s\S]*?)<!-- ultimate-brain:rules:end -->/.exec(read("templates/brain/AGENTS.md"))[1];
 const file = read(`templates/brain/${FILE}`);
@@ -31,11 +31,20 @@ test("the block keeps every section through the trial, and its first working rul
   assert.match(sections(block)["## How to work"], /^## How to work\n\n- \*\*Before your first write in a session,\*\* with or without a skill, read `\.agents\/write-path\.md` in full/);
 });
 
-test("each skill that writes in the brain's folder loads the file, and the others don't name it (cli.md §5.15 step 2b)", () => {
+test("each skill that writes and commits in the brain itself loads the file, and the others don't name it (cli.md §5.15 step 2b)", () => {
   for (const skill of readdirSync(resolve(root, "brain"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)) {
     const texts = THROUGH_REFERENCES[skill]?.map((name) => read(`brain/${skill}/references/${name}`)) ?? [read(`brain/${skill}/SKILL.md`)];
-    for (const text of texts) assert.equal(/\bread (?:the brain's )?`(?:<brain path>\/)?\.agents\/write-path\.md`/.test(text), !ELSEWHERE.includes(skill), skill);
+    for (const text of texts) assert.equal(/\bread (?:the brain's )?`(?:<brain path>\/)?\.agents\/write-path\.md`/.test(text), !NO_WRITE.includes(skill), skill);
   }
+});
+
+test("every skill file that tells the agent to commit in the brain comes with the file's rules (cli.md §5.15 step 2b)", () => {
+  const commits = /git -C <brain path> commit|git add -A && git commit|\(commit it: `/;
+  const texts = readdirSync(resolve(root, "brain"), { recursive: true }).map((path) => String(path).replaceAll("\\", "/")).filter((path) => path.endsWith(".md")).map((path) => ({ path, text: read(`brain/${path}`) }));
+  const found = texts.filter(({ text }) => commits.test(text));
+  assert.ok(found.some(({ path }) => path === "brain-workflow/references/notion.md") && found.some(({ path }) => path === "brain-query/references/memory.md"), found.map(({ path }) => path).join(", "));
+  const loads = (text) => text.includes(".agents/write-path.md");
+  assert.deepEqual(found.filter(({ path, text }) => !loads(text) && !loads(read(`brain/${path.split("/")[0]}/SKILL.md`))).map(({ path }) => path), []);
 });
 
 test("the sections' words, which leave the block if the trial holds, are most of the file (0139 §3)", () => {

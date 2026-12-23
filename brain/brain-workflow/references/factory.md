@@ -57,13 +57,13 @@ Nothing connects by itself. Linking a repo offers it, in the link's own message 
 Answer: all / 1 / no
 ```
 
-A "no" records it with `brain modules off factories` (commit it: `modules: factories off`), and setup goes on with a Project or an Area (setup.md). **The brain's own folder is never a Factory.**
+Before the first write in the brain here, read `<brain path>/.agents/write-path.md`: the rules for every write there. A "no" records it with `brain modules off factories` (commit it: `modules: factories off`), and setup goes on with a Project or an Area (setup.md). **The brain's own folder is never a Factory.**
 
 **Find, or ask in the same message:** the Area and, if it serves any, the Projects (a linked repo's come from its kit: never ask them); for a plain folder its **plan files**, the files that say what the plan is and hold its checklist, named by the user or confirmed from what the folder has (no other file there is read for the overview); the work type (`software` for a Git working tree, else `general`); the status mapping (setup.md, step 1.6); the level, **Tasks only** suggested, the other three available. Work type and level are kept in the workflow's record, not on the row.
 
 **It needs** what setup.md section 2 says, plus the Factories module and `notion.tasks.properties.factory`. Part 1 of the message is `brain modules on factories`, the Notion steps of `<product.path>/notion/modules/factories.md` and the rows' publish, as brain-connect-notion's "The Factories module" says. On a Tasks database the user mapped, the Factory property may be missing: ask "Add a Factory property to your tasks database?" (the user adds the relation by hand, or you through the MCP after the yes), then `brain config set notion.tasks.properties.factory '"Factory"'`. A no leaves the row and its overview, and no work can be connected to it.
 
-**On the yes, in this order.** Commit what each step writes in the brain before the next one (`workflow` commands refuse a dirty tree). A step that fails stops the rest; the next setup finds what exists (the entry in `factory list` by its folder, the row by its Brain ID, the pointer) and does only what is missing.
+**On the yes, in this order.** Before step 1, read `<brain path>/.agents/write-path.md`. Commit what each step writes in the brain before the next one (`workflow` commands refuse a dirty tree). A step that fails stops the rest; the next setup finds what exists (the entry in `factory list` by its folder, the row by its Brain ID, the pointer) and does only what is missing.
 1. For a folder that isn't a linked repo: `brain factory add --path <path> --name <name> --area <area id>`, with `--project <id>` and `--plan <file>` for each. `FACTORY_EXISTS` names the Factory that has the folder: go on with that one.
 2. **Its row:** look its Brain ID up in the Factories database (the trash too), then publish it behind a current pull (brain-sync references/publishing.md): `brain sync render --ids <fac> --plan <plan.json>`, the MCP (with the default template: brain-sync's references/writes.md), `brain sync record`.
 3. On the row, set `Workflow` = Connected through the MCP, and read it back.

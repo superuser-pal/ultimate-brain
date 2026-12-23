@@ -123,7 +123,7 @@ The user can send it to the other place ("save it as a memory"): say the new pla
 **Write it,** after the yes:
 1. **Look for a contradiction:** read `rules` in `brain recall --list --json`. It holds the brain's rules in every folder, so never open the brain's files for this from a linked repo. When the new rule contradicts a line, show both and ask which stands: the new one replaces that line, the old one stays and nothing is written, or both stay because the user says they don't conflict.
 2. **Edit only the `## My rules` section** of `<brain path>/AGENTS.md` (the path is `brain status --json`'s): add `- <the rule>`, with no date, at the end of the section, before the next `## ` heading or at the end of the file. Never put it inside the style block, the structure block or an HTML comment. No `## My rules` heading after the rules block: add the heading at the end of the file first. The rules block's markers are missing: write nothing and say why.
-3. **Commit that file alone:** `git -C <brain path> commit -m "rules: <the first words of the rule>" -- AGENTS.md`. Uncommitted edits already in `AGENTS.md` would go with it: name them and ask first. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to `brain.json` or to Notion.
+3. **Commit that file alone,** once you have read `<brain path>/.agents/write-path.md`: `git -C <brain path> commit -m "rules: <the first words of the rule>" -- AGENTS.md`. Uncommitted edits already in `AGENTS.md` would go with it: name them and ask first. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to `brain.json` or to Notion.
 
 Confirm in one line: `Added to My rules: "Keep minutes under one page."`
 
@@ -165,7 +165,7 @@ Also what the weekly row's **Memories to review** line asks for. It goes over me
 
    - `MEMORY_CHANGED`: someone edited it since. Run the review again, show its text as it is now and ask again; never reuse the earlier yes.
    - `not_a_candidate`: say it no longer needs a review; nothing was written. `unchanged`: it was already recorded.
-4. **Commit** each answer in the brain, the memory's file and the month's log only: `memory: retired: <title>`, `memory: kept: <title>` or `memory: review date: <title>`. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to Notion.
+4. **Commit** each answer in the brain, once you have read `<brain path>/.agents/write-path.md`, the memory's file and the month's log only: `memory: retired: <title>`, `memory: kept: <title>` or `memory: review date: <title>`. Push per `settings.push`, and end with the backup line, as §3.3 says. Nothing goes to Notion.
 
 End with one line: `<n> retired, <n> kept, <n> left for later.`
 

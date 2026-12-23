@@ -294,8 +294,8 @@
         },
         {
           "path": "references/memory.md",
-          "sha256": "5431f0262370d9fd0fdb4b9de0034810ddb296c475bf45a3fbc8d9521be2ed70",
-          "bytes": 17252
+          "sha256": "53627664f767315c3aa0769c6430f42767b878cfef4c097e9f17977e72acda8d",
+          "bytes": 17366
         },
         {
           "path": "references/pack.md",
@@ -538,13 +538,13 @@
         },
         {
           "path": "references/factory.md",
-          "sha256": "ea5249730569886002f4300e621a7a9909f50d6c74950a3be63ea72baf609c4b",
-          "bytes": 12544
+          "sha256": "9546796c9648b2475814f81c4cef429fc6c3640cbb132104f5069051deb82930",
+          "bytes": 12720
         },
         {
           "path": "references/notion.md",
-          "sha256": "1f90577fe10de8cb5b6e9da56f221e18d6af7df145a0f44852b82aca7fea1040",
-          "bytes": 11191
+          "sha256": "9ce58b798a25efa80f4ce446498aa979f812a528c71036f493657acccaa0727e",
+          "bytes": 11320
         },
         {
           "path": "references/overview.md",
@@ -553,8 +553,8 @@
         },
         {
           "path": "references/setup.md",
-          "sha256": "80e3d1ba37e93b8ecb980103e95f2ba0a1b4516b1ca92995f49e5ab76ebb5dc3",
-          "bytes": 7848
+          "sha256": "93286139f699348425632d44ceb232d3d15c933f7b783aef176f0a90979f9e91",
+          "bytes": 7929
         },
         {
           "path": "references/task-sections.md",
