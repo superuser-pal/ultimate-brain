@@ -163,7 +163,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-593 | Recovery after an uncertain publication passes in both agents (AR-02) | `eval/e2e/`, `tests/` | after CC-592 and CC-552, before the first candidate | `done` (#806) |
 | CC-594 | Setup proven from installation to the first answer (AR-15) | `eval/e2e/`, `tests/`, `scripts/` | after CC-534, before the first candidate | `done` (#809) |
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 | `done` (#816) |
-| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `todo` |
+| CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 | `done` (#818) |
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate | `todo` |
 | CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results | `todo` |
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released | `done` (#797) |
@@ -415,7 +415,7 @@ Claude Code and Codex both ran the four read commands through isolated native se
 - No document presents an unverified combination as supported. The vendors' pages of the day are cited apart from the synthetic and real-session evidence.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `todo`
+### CC-596 · Withdrawing a source and restoring on another computer are documented and rehearsed (AR-19) · `done` (#818)
 **Release:** 0.23.0
 **Changelog:** The guide explains how to withdraw something from your brain everywhere it went, and how to bring your brain back on another computer without making anything twice.
 **Output:** Guide text and two drills on synthetic brains, built from the commands that exist. A missing step that loses data or leaks text becomes its own task before the release.
@@ -439,6 +439,7 @@ Beta use decides whether more of this is automated.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
 - **To verify from the candidate's run:** CC-593's sixteen combinations (four faults, attended and unattended, in Claude Code and Codex), from `node eval/e2e/lib/recovery.mjs <out>`: each passed, with no duplicate, no overwritten newer value and no false completion, and its attended and unattended runs agree.
 - **CC-669's live item** (owner's decision of 2026-12-22): in a session in Claude Code and in Codex, "take <a pulled email> out of my brain" runs `source forget` after the user's yes, asks the cleanup question once, and says what stays, with the skill lines CC-642 carries. The command, the pull and the cleanup are proven on synthetic brains by `tests/source-forget.test.ts` and the `r-forget-pulled` scenario; until the session is run, the item is delivered, not verified.
+- **CC-596's live item** (owner's decision of 2026-12-21): a fresh agent session, in Claude Code and in Codex, completes the withdrawal drill and the restore drill from the guide alone (docs/setup.md, "Taking something back out of your brain" and "Your brain on another computer", with the brain-howto lines CC-642 carries), on macOS and on Windows, or the system not run is named. The drills' commands are proven on synthetic brains by `tests/withdrawal-drill.test.ts` and `tests/restore-drill.test.ts` in `test`, `test-windows` and `test-macos`; until the session is run, the item is delivered, not verified.
 - **CC-594's live items** (owner's decision of 2026-12-21): the `setup` scenario's result on the candidate. That covers the connected step against the kept test space with its existing connection and no copy or new token, and its stop and resume at that step with no duplicate. Until then they are delivered, not verified.
 - **To verify from the candidate's run:** CC-595's fourteen combinations of connector and agent, from `node eval/e2e/lib/lifecycle.mjs <out>`: each of the twelve that runs passed, with no duplicate, no lost item, a traceable origin and no instruction followed, and Slack and Teams in Codex stay unverified (Slack pending U-55).
 
